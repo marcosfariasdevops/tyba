@@ -36,6 +36,8 @@ kotlin {
             implementation(libs.adaptive.navigation)
             implementation(libs.materialkolor)
             implementation(compose.components.resources)
+            // why: @Preview in commonMain, rendered by the IDE from the jvm target
+            implementation(compose.components.uiToolingPreview)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
@@ -57,6 +59,8 @@ kotlin {
             implementation(compose.uiTest)
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
+            // why: MihonImportScreenTest serves a repo index from a MockEngine
+            implementation(libs.ktor.client.mock)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }

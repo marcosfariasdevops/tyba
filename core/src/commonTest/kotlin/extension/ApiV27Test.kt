@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -9,9 +8,8 @@ import kotlin.test.assertFailsWith
 
 class ApiV27Test {
     @Test fun minApi() {
-        assertEquals("1.27.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.27.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.28.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
     }
 
     private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.27.0"), c), { error("no http") }, MemoryStore())

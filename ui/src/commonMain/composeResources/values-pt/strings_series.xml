@@ -1,6 +1,5 @@
 <resources>
     <string name="series_badge">Série</string>
-    <string name="series_follow">Seguir</string>
     <string name="series_following">Seguindo</string>
     <string name="series_follow_title">Seguir %1$s</string>
     <string name="series_continue">Continuar %1$s</string>
@@ -10,4 +9,49 @@
     <string name="series_open">Ir para a série</string>
     <string name="series_read_first">Ler %1$s</string>
     <string name="series_read">Ler</string>
+    <string name="series_views">%1$s visualizações</string>
+    <string name="series_likes">%1$s curtidas</string>
+    <string name="series_comments">%1$s comentários</string>
+    <string name="series_unavailable">Indisponível</string>
+    <string name="series_unavailable_reason">Indisponível: %1$s</string>
+    <string name="series_download_nothing">Nada novo para baixar</string>
+    <string name="series_download_failed">Não foi possível enfileirar os capítulos: %1$s</string>
+    <plurals name="series_download_queued">
+        <item quantity="one">%1$d capítulo na fila</item>
+        <item quantity="other">%1$d capítulos na fila</item>
+    </plurals>
+    <string name="series_download_pick">Baixar…</string>
+    <string name="series_download_title">Baixar capítulos</string>
+    <string name="series_download_which">Capítulos</string>
+    <string name="series_download_unread">Não lidos</string>
+    <string name="series_download_read">Lidos</string>
+    <string name="series_download_count">Quantos</string>
+    <string name="series_download_all_count">Todos (%1$d)</string>
+    <plurals name="series_download_summary">
+        <item quantity="one">%1$d capítulo · Cap. %2$s</item>
+        <item quantity="other">%1$d capítulos · Cap. %2$s</item>
+    </plurals>
+    <string name="series_download_none">Nenhum capítulo para baixar</string>
+    <string name="series_download_skipped">Capítulos já baixados são ignorados</string>
+    <plurals name="series_download_confirm">
+        <item quantity="one">Baixar %1$d</item>
+        <item quantity="other">Baixar %1$d</item>
+    </plurals>
+    <string name="series_download_load_failed">Não foi possível carregar os capítulos: %1$s</string>
+    <string name="series_volume_done">Lido</string>
+    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_finished_count">%1$d lidos</string>
+    <plurals name="series_volume_chapters">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="series_volume_download">Baixar volume</string>
+    <string name="series_volumes">Volumes</string>
+    <string name="series_cover_view">Ver capa</string>
+    <string name="series_cover_change">Trocar capa…</string>
+    <string name="series_cover_reset">Restaurar capa</string>
+    <string name="series_cover_not_image">Esse arquivo não é uma imagem (PNG, JPEG, WebP ou GIF).</string>
+    <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
+    <string name="series_tag_empty">A fonte não lista obras com esta tag.</string>
+    <string name="series_tag_open">Obras com a tag %1$s</string>
 </resources>

@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
 import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentSortPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
@@ -30,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
@@ -77,9 +75,9 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     val b = testLibrary()
     b.restoreBackup(bytes)
     for (p in prefs) {
-        val synced = p.scope == PrefScope.SYNCED
-        assertEquals(synced, "\"${p.key}\"" in text, "exported: ${p.key}")
-        assertEquals(if (synced) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
+        val travels = backupSectionOf(p.key) != null
+        assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
+        assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
     }
 }
 
@@ -149,6 +147,8 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 private val samples: Map<String, Any> by lazy {
     mapOf(
         QualityPref.key to Quality.Auto,
+        BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
+        BrowseTypePref.key to ContentType.MUSIC,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
@@ -165,8 +165,9 @@ private val samples: Map<String, Any> by lazy {
         DownloadLocationPref.key to "/tmp/d",
         AutoBackupFolderPref.key to "abc",
         AutoBackupLastPref.key to "123",
+        AutoBackupKeepPref.key to 5,
+        AutoBackupSectionsPref.key to setOf(BackupSection.TITLES),
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
-        commentSortPref(SAMPLE_ID, null).key to CommentSort.NEWEST,
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),

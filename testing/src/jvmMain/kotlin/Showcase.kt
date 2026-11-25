@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.core.library.*
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -192,6 +193,26 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
                 sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
                 totalBytes = if (i == 7) null else 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * HOUR,
                 completedAtMillis = if (st == DownloadStatus.DONE) now - i * HOUR else null))
+        }
+        // why: chapters of the two fake-channel comics in mixed states, so Downloads shows its comics shelf and a series' detail
+        listOf(
+            Triple("cm1", "v1", 2.0) to DownloadStatus.DONE, Triple("cm1", "v1", 3.0) to DownloadStatus.DONE, Triple("cm1", "v2", 10.0) to DownloadStatus.RUNNING,
+            Triple("cm1", "v2", 10.5) to DownloadStatus.QUEUED, Triple("cm1", "v2", 11.0) to DownloadStatus.FAILED,
+            Triple("cm2", "w1", 1.0) to DownloadStatus.DONE, Triple("cm2", "w1", 2.0) to DownloadStatus.PAUSED,
+        ).forEachIndexed { i, (ref, st) ->
+            val (series, section, n) = ref
+            val number = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
+            val id = "$series-c$number"
+            val done = st == DownloadStatus.DONE
+            f.db.downloads().upsert(DownloadEntry(
+                "fake-channel", id, ContentType.COMIC, "Chapter $number", "https://fake-channel.example.com/comic/$series/$number", "fc-full", "Fake Channel",
+                thumbs.thumb(if (series == "cm1") 5 else 3), kind = DownloadKind.MANUAL, status = st,
+                path = if (done) "/home/user/.local/share/tyba/downloads/$id" else null, sizeBytes = if (done) 42_000_000L else 0,
+                pagesDone = when (st) { DownloadStatus.DONE -> 24; DownloadStatus.RUNNING -> 9; DownloadStatus.PAUSED -> 5; else -> 0 },
+                pageCount = if (st == DownloadStatus.QUEUED || st == DownloadStatus.FAILED) null else 24,
+                error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - (10 + i) * HOUR, completedAtMillis = if (done) now - (10 + i) * HOUR else null,
+                entry = EntryRef(series, if (series == "cm1") "Fixture Comic" else "Fixture Webtoon", section, if (section == "v2") 2 else 1, n),
+            ))
         }
     }
 

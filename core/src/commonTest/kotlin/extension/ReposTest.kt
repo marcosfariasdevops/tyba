@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.core.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
+import io.gitlab.marcosfariasdev.tyba.core.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
@@ -190,7 +193,7 @@ class ReposTest {
         installed().let { it.uninstall("test.ext"); assertTrue(it.db.extensions().listGrants().isEmpty()) }
         installed().let { it.removeRepo(url); assertTrue(it.db.extensions().listGrants().isEmpty()) }
         installed().let {
-            it.restoreBackup(it.previewRestore(backup(keys.public)), trusted = emptySet())
+            it.restoreBackup(it.previewRestore(backup(keys.public)), trusted = emptySet(), mode = RestoreMode.REPLACE)
             assertTrue(it.db.extensions().grantsOf("test.ext").isEmpty())
         }
         installed().let {
@@ -221,5 +224,54 @@ class ReposTest {
         assertTrue(!isNewerVersion("1.0.0", "1.0.0"))
         assertTrue(!isNewerVersion("0.9.0", "1.0.0"))
         assertTrue(!isNewerVersion("bad", "1.0.0"))
+    }
+
+    @Test fun restoreInstallsTheBackedUpExtensionsAgainWithTheirGrantsAndStore() = runBlocking<Unit> {
+        man = manifest(userDomains = true)
+        val src = lib()
+        src.trustRepo(src.previewRepo("repo.test"))
+        src.install(url, entry(), approved = ALL)
+        src.addGrant("test.ext", "video.example.org")
+        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.core.library.StoredValue("test.ext", "token", "t1"))
+        val bytes = src.exportBackup(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
+        val dst = lib()
+        val r = dst.restoreBackup(dst.previewRestore(bytes, "password"))
+        assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.core.library.ExtensionRestore("test.ext", "Test", true)), r.extensions)
+        assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
+        assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
+        assertTrue(dst.db.extensions().installed("test.ext")!!.code.isNotEmpty())
+    }
+
+    @Test fun aBackupWithoutSecretsInstallsTheExtensionButNotItsStore() = runBlocking<Unit> {
+        val src = lib()
+        src.trustRepo(src.previewRepo("repo.test"))
+        src.install(url, entry(), approved = ALL)
+        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.core.library.StoredValue("test.ext", "token", "t1"))
+        val dst = lib()
+        dst.restoreBackup(src.exportBackup())
+        assertTrue(dst.db.extensions().installed("test.ext") != null)
+        assertEquals(emptyList(), dst.db.extensions().storeOf("test.ext"))
+    }
+
+    @Test fun anExtensionThatNowNeedsNewDomainsIsReportedNotInstalled() = runBlocking<Unit> {
+        val src = lib()
+        src.trustRepo(src.previewRepo("repo.test"))
+        src.install(url, entry(), approved = ALL)
+        val bytes = src.exportBackup()
+        man = manifest(domains = listOf("example.org", "new.org"))
+        val dst = lib()
+        val r = dst.restoreBackup(bytes)
+        assertEquals(false, r.extensions.single().installed)
+        assertTrue("new.org" in r.extensions.single().reason!!)
+        assertEquals(null, dst.db.extensions().installed("test.ext"))
+    }
+
+    @Test fun anUntrustedRepoIsNotFetched() = runBlocking<Unit> {
+        val src = lib()
+        src.trustRepo(src.previewRepo("repo.test"))
+        src.install(url, entry(), approved = ALL)
+        val dst = lib()
+        val r = dst.restoreBackup(dst.previewRestore(src.exportBackup()), trusted = emptySet())
+        assertEquals("repo not trusted", r.extensions.single().reason)
     }
 }

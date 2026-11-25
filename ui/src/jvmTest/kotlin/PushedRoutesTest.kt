@@ -7,10 +7,11 @@ import kotlin.test.assertEquals
 class PushedRoutesTest {
     // why: an exhaustive `when` over the sealed marker, so a new PushedRoute stops this test compiling until it is listed
     private fun samples(): List<PushedRoute> = listOf(
-        ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"),
+        ChannelRoute("s", "c"), SeriesRoute("s", "id"), MediaLinkRoute(1), RemotePlaylistRoute("s", "p", "t"), TagRoute("s", "t", "Tag"),
+        BrowseSourceRoute("s"), BrowseSectionRoute("s", "x"), BrowseResultsRoute("s", "q"),
     ).onEach { r ->
         when (r) {
-            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute -> Unit
+            is ChannelRoute, is SeriesRoute, is MediaLinkRoute, is RemotePlaylistRoute, is TagRoute, is BrowseSourceRoute, is BrowseSectionRoute, is BrowseResultsRoute -> Unit
         }
     }
 
@@ -18,6 +19,20 @@ class PushedRoutesTest {
         val registered: Set<KClass<*>> = pushedKinds.map { it.type }.toSet()
         assertEquals(PushedRoute::class.java.permittedSubclasses.map { it.kotlin }.toSet(), registered)
         assertEquals(registered, samples().map { it::class }.toSet())
+    }
+
+    @Test fun diagnosticsNamesAreTheRouteNamesWithoutIds() {
+        assertEquals(
+            mapOf("ChannelRoute" to "channel", "SeriesRoute" to "series", "MediaLinkRoute" to "mediaLink", "RemotePlaylistRoute" to "remotePlaylist", "TagRoute" to "tag",
+                "BrowseSourceRoute" to "browseSource", "BrowseSectionRoute" to "browseSection", "BrowseResultsRoute" to "browseResults",
+            ),
+            pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
+        )
+    }
+
+    @Test fun topLevelScreensAreNamedByTheirFirstSegment() {
+        val named = listOf(Routes.FEED, Routes.SUBSCRIPTIONS, Routes.GROUPS, Routes.LIBRARY, Routes.BROWSE, Routes.SETTINGS, Routes.FAILED_SUBSCRIPTIONS).map(::topLevelScreenName)
+        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings"), named)
     }
 
     @Test fun selectingADestinationPopsEveryPushedRoute() {

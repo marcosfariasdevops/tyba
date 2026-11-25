@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -48,6 +49,7 @@ public suspend fun Library.cachedSectionEntries(source: String, seriesId: String
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
     val page = callSource(source) { it.section(seriesId, sectionId, cursor) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
+    applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
     return page
 }
 
@@ -80,8 +82,22 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
 internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
     val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
-    return rt.section(series.id, section.id).items.map {
+    // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
+    val page = rt.section(series.id, section.id)
+    applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
+    return page.items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
+    }
+}
+
+// why: a failure of the import's leftovers must never fail the page that happens to load the chapters
+private suspend fun Library.applyPendingSafely(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
+    try {
+        applyPendingProgress(source, seriesId, ref, items)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
     }
 }
 
@@ -127,6 +143,22 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
     return next?.let { SeriesContinue(it.toPlayItem(last.source), resume = true) }
 }
 
+/** How far the user is in one section of a series: its entries finished and whether one is part read. */
+public data class SectionReads(val finished: Int, val started: Boolean)
+
+/** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
+public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> =
+    db.history().observeOfSeries(source, seriesId).map { rows ->
+        rows.filter { it.entry?.sectionId != null }.groupBy { it.entry!!.sectionId!! }
+            .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
+    }
+
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
 public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
     db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+
+/** Whether [source] lists works by tag (API 1.30.0), so a series' tags can open them. */
+public suspend fun Library.browsesTags(source: String): Boolean = callSourceOrNull(source) { it.hasTagged() } ?: false
+
+/** The works [source] lists under tag [tagId], a page at a time (API 1.30.0). */
+public suspend fun Library.tagged(source: String, tagId: String, cursor: String? = null): Page<Item> = callSource(source) { it.tagged(tagId, cursor) }

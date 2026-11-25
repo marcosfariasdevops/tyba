@@ -7,10 +7,12 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-public const val API_VERSION: String = "1.27.0"
+public const val API_VERSION: String = "1.31.0"
 
 @Serializable
 public enum class Capability {
@@ -28,6 +30,9 @@ public enum class Capability {
 /**
  * What an extension declares about itself. [commentSorts] (API 1.21.0) lists the orders `comments` accepts as [CommentSort.id] values,
  * the default first; empty means the source's own order only. A [SourceSpec.commentSorts] overrides it, and unknown ids are ignored by the host.
+ * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
+ * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
+ * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  */
 @Serializable
 public data class Manifest(
@@ -48,6 +53,9 @@ public data class Manifest(
     // why: the bundle stays English; the host translates the texts it shows (section titles, categories, setting labels) by language tag, then by English text
     val strings: Map<String, Map<String, String>> = emptyMap(),
     val sources: List<SourceSpec> = emptyList(),
+    val languages: List<String> = emptyList(),
+    val nsfw: Boolean = false,
+    val types: List<ContentType> = emptyList(),
 )
 
 /**
@@ -56,6 +64,8 @@ public data class Manifest(
  * [name]: English; translated through [Manifest.strings]. [icon]: same rules as [Manifest.icon]; null or invalid uses the manifest's.
  * [capabilities]: a subset of the manifest's; empty means all of them.
  * [commentSorts] (API 1.21.0): like [Manifest.commentSorts] for this source; null uses the manifest's.
+ * [languages] and [nsfw] (API 1.28.0): like [Manifest.languages] and [Manifest.nsfw] for this source; null uses the manifest's.
+ * [types] (API 1.31.0): like [Manifest.types] for this source; null uses the manifest's.
  */
 @Serializable
 public data class SourceSpec(
@@ -64,7 +74,25 @@ public data class SourceSpec(
     val icon: String? = null,
     val capabilities: Set<Capability> = emptySet(),
     val commentSorts: List<String>? = null,
+    val languages: List<String>? = null,
+    val nsfw: Boolean? = null,
+    val types: List<ContentType>? = null,
 )
+
+/**
+ * How adult a work or an item is (API 1.28.0), from least to most: the four levels most catalogues use.
+ * Serialized lowercase (`safe`, `suggestive`, `erotica`, `pornographic`).
+ */
+// why: a rating this host does not know must not slip past the user's limit, so an unknown one reads as the strictest
+@Serializable(with = ContentRatingSerializer::class)
+public enum class ContentRating { SAFE, SUGGESTIVE, EROTICA, PORNOGRAPHIC }
+
+public object ContentRatingSerializer : KSerializer<ContentRating> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentRating", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ContentRating): Unit = encoder.encodeString(value.name.lowercase())
+    override fun deserialize(decoder: Decoder): ContentRating =
+        decoder.decodeString().let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
+}
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
 @Serializable
@@ -90,7 +118,7 @@ public const val SETTING_TOGGLE: String = "toggle"
 public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC }
 
 public object ContentTypeSerializer : KSerializer<ContentType> {
-    override val descriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentType): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ContentType =
         decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
@@ -101,7 +129,7 @@ public object ContentTypeSerializer : KSerializer<ContentType> {
 public enum class PartsKind { PARTS, EPISODES }
 
 public object PartsKindSerializer : KSerializer<PartsKind> {
-    override val descriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): PartsKind =
         decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
@@ -114,9 +142,28 @@ public data class Part(val id: String, val title: String, val durationSeconds: L
 @Serializable
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 
-/** A browsable feed an extension offers (API 1.5.0), e.g. Trending or Recent. [id] goes back to `feed(cursor, section)`. */
+/** Reads a content type that may be missing; an unknown name reads as null (not declared), so a newer extension's type never fails a section list. */
+public object OptionalContentTypeSerializer : KSerializer<ContentType?> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("OptionalContentType", PrimitiveKind.STRING).nullable
+    override fun serialize(encoder: Encoder, value: ContentType?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeString(value.name.lowercase())
+    }
+    override fun deserialize(decoder: Decoder): ContentType? {
+        if (!decoder.decodeNotNullMark()) return decoder.decodeNull()
+        return decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } }
+    }
+}
+
+/**
+ * A browsable feed an extension offers (API 1.5.0), e.g. Trending or Recent. [id] goes back to `feed(cursor, section)`.
+ * [type] (API 1.31.0): what the section's items are; null (or an unknown name) when the source does not say, and the host infers it.
+ */
 @Serializable
-public data class FeedSection(val id: String, val title: String)
+public data class FeedSection(
+    val id: String,
+    val title: String,
+    @Serializable(with = OptionalContentTypeSerializer::class) val type: ContentType? = null,
+)
 
 /** One size of an image (API 1.16.0). [width]/[height] in pixels when known. */
 @Serializable
@@ -137,7 +184,7 @@ public data class CreatorRef(
 public enum class ItemKind { MEDIA, SERIES }
 
 public object ItemKindSerializer : KSerializer<ItemKind> {
-    override val descriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ItemKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): ItemKind =
         decoder.decodeString().let { s -> ItemKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ItemKind.MEDIA }
@@ -181,6 +228,8 @@ public enum class EntryTerm(public val key: String) { EPISODE("episode"), CHAPTE
  * missing or unknown, the [type] decides, see [sectionTerm] and [entryTerm].
  * [readingMode] (API 1.26.0): the source's hint for a comic, one of `vertical`, `paged-ltr`, `paged-rtl`; unknown or missing, the host picks its default (see [resolvedReadingMode]).
  * [externalIds] (API 1.27.0): the work's ids in other catalogues, scheme to id; see [Creator.externalIds] for the known schemes.
+ * [languages] (API 1.28.0): the language tags its entries come in, the original first when known. [contentRating] (API 1.28.0): null when the source does not rate it.
+ * [tags] (API 1.30.0): the source's genres and tags with the ids its `tagged` takes; when given the host shows them instead of [genres].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -201,7 +250,14 @@ public data class Series(
     val entryLabel: String? = null,
     val readingMode: String? = null,
     val externalIds: Map<String, String> = emptyMap(),
+    val languages: List<String> = emptyList(),
+    val contentRating: ContentRating? = null,
+    val tags: List<Tag> = emptyList(),
 )
+
+/** A genre or tag of a source (API 1.30.0): [id] is what `tagged(tagId, cursor)` takes, [name] what the host shows. */
+@Serializable
+public data class Tag(val id: String, val name: String)
 
 /** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
 public enum class ReadingMode(public val key: String) {
@@ -236,7 +292,23 @@ public fun Series.sectionTerm(): SectionTerm = SectionTerm.entries.firstOrNull {
 /** The term for this series' entries: [Series.entryLabel] when known, else the content type's default. */
 public fun Series.entryTerm(): EntryTerm = EntryTerm.entries.firstOrNull { it.key == entryLabel } ?: type.defaultEntryTerm()
 
-/** One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series. */
+/**
+ * The counts a source shows for an item (API 1.29.0), e.g. a chapter's views on MangaDex. A null field is a count the source does not show.
+ */
+@Serializable
+public data class ItemStats(
+    val views: Long? = null,
+    val likes: Long? = null,
+    val comments: Long? = null,
+)
+
+/**
+ * One listed thing. API 1.24.0: [kind] [ItemKind.SERIES] makes it a series card whose [id] goes to `series(id)`; [entry] (API 1.25.0, `episode` before) is set when it is one entry of a series.
+ * API 1.28.0: [language] is the language tag of the item's text or audio (a translated chapter: its translation's); [group] is who released this
+ * version (a scanlation or fansub group), so one entry number can come several times; [contentRating] is null when the source does not rate it.
+ * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
+ * means unavailable without a reason), and a null value means it can open. The host keeps an unavailable entry in the list, marks it and never opens it.
+ */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 public data class Item(
@@ -254,6 +326,11 @@ public data class Item(
     val short: Boolean = false,
     val kind: ItemKind = ItemKind.MEDIA,
     @JsonNames("episode") val entry: EntryRef? = null,
+    val language: String? = null,
+    val group: String? = null,
+    val contentRating: ContentRating? = null,
+    val stats: ItemStats? = null,
+    val unavailable: String? = null,
 )
 
 @Serializable
@@ -455,7 +532,7 @@ public data class PlaylistRef(
 public enum class UrlKind { ITEM, CREATOR, PLAYLIST, SERIES, OTHER }
 
 public object UrlKindSerializer : KSerializer<UrlKind> {
-    override val descriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): UrlKind =
         decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
@@ -494,7 +571,7 @@ public data class Post(
 public enum class CommentPosition { SCROLL, TOP, BOTTOM }
 
 public object CommentPositionSerializer : KSerializer<CommentPosition> {
-    override val descriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
     override fun deserialize(decoder: Decoder): CommentPosition =
         decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }

@@ -8,6 +8,9 @@ A media app that plays and organizes content from extension sources.
 A series or comic in the user's tracking lists, with its status, score, progress, rewatch count and start and finish dates. Separate from following it.
 _Avoid_: shelf item, list entry
 
+**Tracking tag**:
+A name the user puts on tracked works, such as "Best adaptations"; a work can have many, and each opens as a view in Library. Exists while a work has it (ADR 0084).
+
 **Tracking status**:
 Which list a tracked work is in: In progress, Planned, Completed, On hold, Dropped or Again; named Watching, Reading or Listening by the work's type.
 _Avoid_: state, category
@@ -155,3 +158,7 @@ _Avoid_: capabilities, type flags
 **Section walk**:
 Moving through a series' entries across pages and sections: the loaded entries, the next page, the next and previous entry, and whether an entry is the last. The player, the series page and the reader share one.
 _Avoid_: episode pager, season cursor
+
+**Chapter download**:
+A comic chapter saved for offline reading: a folder of page files with a `pages.json`, tracked by one manual download row with pages done and page count. The reader reads it before the network (ADR 0079).
+_Avoid_: chapter archive, page cache

@@ -15,7 +15,7 @@ class BackupMappingTest {
     @Test fun roundTripEveryColumn() = runTest {
         val src = testLibrary()
         val file = File.createTempFile("tyba-dl", ".mp4").apply { deleteOnExit() }
-        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", description = "about", tags = "x\ny")
+        val a = Subscription("rss", "ca", "A", url = "http://a", avatar = "av", addedAtMillis = 11, lastRefreshMillis = 99, lastError = "err", alwaysArchiveSinceMillis = 12, category = "cat", uploadGapMillis = 5_000, description = "about", tags = "x\ny")
         val b = Subscription("youtube", "cb", "B", addedAtMillis = 13)
         src.db.subscriptions().insertIgnore(listOf(a, b))
         val g = src.db.groups().insert(Group(name = "G", position = 3, types = setOf(ContentType.MUSIC, ContentType.VIDEO), sources = setOf("rss", "youtube"), allChannels = true, autoCategory = "ac", ruleFields = setOf(RuleField.NAME, RuleField.TAGS), ruleText = "lo-?fi", ruleRegex = true))
@@ -47,11 +47,13 @@ class BackupMappingTest {
         src.setInFolder(folder, smart, true)
         src.setInFolder(folder, src.builtinPlaylist(BuiltinPlaylist.LIKED).id, true)
 
+        src.db.pendingProgress().insertAll(listOf(PendingProgress("rss", "sr", "/c/1?x=1", 1.5, "C1", true, 3, 81)))
+        src.db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "sr", "anilist", "r1", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
         val dst = testLibrary()
         val t0 = src.clock()
         dst.restoreBackup(src.exportBackup())
 
-        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null, description = null, tags = "") }, dst.db.subscriptions().list())
+        assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })
         suspend fun members(l: Library) = run {
         val gs = l.db.groups()
@@ -69,6 +71,8 @@ class BackupMappingTest {
         assertEquals(src.db.settings().list().filter { !it.key.startsWith("device.") }, dst.db.settings().list())
         assertNull(dst.db.settings().get("device.x"))
         assertEquals(src.db.history().list(), dst.db.history().list())
+        assertEquals(src.db.pendingProgress().list(), dst.db.pendingProgress().list())
+        assertEquals(src.db.trackerRecords().list(), dst.db.trackerRecords().list())
         assertEquals(src.db.partProgress().list(), dst.db.partProgress().list())
         assertEquals(src.db.watchSessions().list(), dst.db.watchSessions().list())
         assertEquals(src.db.downloads().list().map { it.copy(downloadedBytes = 0, totalBytes = null, attempts = 0, retryAtMillis = 0, error = null) }, dst.db.downloads().list())

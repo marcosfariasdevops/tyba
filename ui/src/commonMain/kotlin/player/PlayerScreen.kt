@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.ui.levitatedSheet
 import io.gitlab.marcosfariasdev.tyba.ui.windowMargin
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
@@ -93,9 +92,7 @@ import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -120,6 +117,11 @@ import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.filled.ClosedCaptionOff
@@ -164,7 +166,7 @@ import androidx.compose.material.icons.filled.SpeakerNotesOff
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
-import io.gitlab.marcosfariasdev.tyba.ui.entryLabel
+import io.gitlab.marcosfariasdev.tyba.ui.nowPlayingEntryLine
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -198,6 +200,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.core.library.gestures
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.gitlab.marcosfariasdev.tyba.core.player.CommentsState
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import androidx.compose.material.icons.filled.Flag
 import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
@@ -358,24 +363,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                     // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                     if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
-                    n?.error?.let { err ->
-                        Column(
-                            Modifier.align(Alignment.Center).widthIn(max = 480.dp)
-                                .padding(horizontal = Spacing.lg, vertical = 48.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            if (n.item.membersOnly) {
-                                Icon(Icons.Default.Lock, null, tint = Color.White)
-                                Text(stringResource(Res.string.members_only_player), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                                Text(
-                                    shortError(err), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f),
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                                )
-                            } else Text(shortError(err), color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            Button({ controller.open(n.item) }) { Text(stringResource(Res.string.player_retry)) }
-                        }
-                    }
+                    n?.error?.let { err -> PlaybackError(err, n.item.membersOnly, n.item.url, { controller.open(n.item) }, Modifier.fillMaxSize()) }
                 }
             }
             // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
@@ -422,7 +410,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                                 val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
                                 Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
                                     video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                    if (n != null) Details(n, comments, seekFromPage, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
+                                    if (n != null) Details(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
                                 }
                             }
                         }
@@ -506,11 +494,15 @@ private fun Controls(
     centerPlay: Boolean,
     onChapters: () -> Unit,
 ) {
-    val chapters = n.detail?.chapters.orEmpty()
+    val chapters = n.chapters
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
+    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
+    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only when the Comments tab opens
+    LaunchedEffect(comments.below) { comments.below?.nearEnd() }
+    val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
     val sleep by controller.sleepTimer.state.collectAsState()
     val options = controller.options.collectAsState().value.orEmpty()
     val sleepLabel = when (val st = sleep) {
@@ -614,6 +606,7 @@ private fun Controls(
                         controller.seekTo(ms)
                     }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                     marks = bookmarks.map { it.positionMillis },
+                    comments = if (c.live) emptyList() else timedBelow,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
@@ -634,8 +627,13 @@ private fun Controls(
                     chapterAt(es.positionMillis, chapters)?.let {
                         val open = stringResource(Res.string.player_open_chapters)
                         Box(Modifier.weight(1f)) {
-                            TextButton(onChapters, Modifier.padding(start = 4.dp).semantics { onClick(open) { onChapters(); true } }) {
-                                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // why: the default button is 40dp tall, 14sp and primary-coloured; the bar's time text and icon buttons are 48dp, body-sized and in the content colour
+                            TextButton(
+                                onChapters, Modifier.padding(start = 4.dp).heightIn(min = 48.dp).semantics { onClick(open) { onChapters(); true } },
+                                colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                            ) {
+                                Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current)
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                             }
                         }
@@ -730,14 +728,14 @@ private enum class DetailsTab { DESCRIPTION, COMMENTS }
  * over one card. Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
-private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, page: ScrollState, modifier: Modifier) {
+private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier) {
     val library = LocalPlayerUi.current.library
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
     var picked by remember(n.item) { mutableStateOf(DetailsTab.DESCRIPTION) }
     Column(modifier.padding(top = Spacing.md)) {
         Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
         partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            ?: entryLabel(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
         // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description
@@ -779,7 +777,8 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DetailsTab.COMMENTS -> if (below != null) {
-                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), sorts = comments.sorts, sort = comments.sort, onSort = comments.onSort)
+                    CommentsBelow(below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                        chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters)
                 } else DetailsLoading()
             }
         }

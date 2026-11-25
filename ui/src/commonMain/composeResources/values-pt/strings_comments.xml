@@ -6,7 +6,6 @@
     <string name="comments_none">Ainda não há comentários</string>
     <string name="comments_failed">Não foi possível carregar os comentários</string>
     <string name="comments_seek">Ir para este momento</string>
-    <string name="player_comments_below">Comentários</string>
     <string name="comments_below_none">Sem comentários</string>
     <string name="comments_below_failed">Não foi possível carregar os comentários</string>
     <plurals name="comments_replies">
@@ -19,6 +18,22 @@
     <string name="comments_hearted">Curtido pelo criador</string>
     <string name="comments_by_creator">Criador</string>
     <string name="comments_read_more">Ler mais</string>
-    <string name="comments_sort_top">Principais</string>
-    <string name="comments_sort_newest">Mais recentes</string>
+    <string name="comments_order_liked">Mais curtidos</string>
+    <string name="comments_order_recent">Mais recentes</string>
+    <string name="comments_order_hearted">Curtidos pelo criador</string>
+    <string name="comments_order_hearted_none">Nenhum comentário curtido pelo criador</string>
+    <string name="comments_use_chapters">Usar como capítulos (%1$d)</string>
+    <string name="comments_use_chapters_none">Usar como capítulos (nenhuma linha do tempo)</string>
+    <string name="comments_stop_chapters">Parar de usar os capítulos</string>
+    <string name="comments_jump_to">Ir para %1$s</string>
+    <string name="comments_copy_text">Copiar texto</string>
+    <plurals name="comments_use_n_chapters">
+        <item quantity="one">Usar %1$d capítulo</item>
+        <item quantity="other">Usar %1$d capítulos</item>
+    </plurals>
+    <plurals name="comments_chapters_from">
+        <item quantity="one">%1$d capítulo de %2$s</item>
+        <item quantity="other">%1$d capítulos de %2$s</item>
+    </plurals>
+    <string name="comments_chapter_numbered">Capítulo %1$d</string>
 </resources>

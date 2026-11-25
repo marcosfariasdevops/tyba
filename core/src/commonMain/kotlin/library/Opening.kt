@@ -16,9 +16,13 @@ public sealed interface Opening {
     /** The page of the series the card stands for; nothing plays. */
     public data class SeriesPage(val source: String, val seriesId: String, val title: String, val poster: String?) : Opening
 
+    /** The source lists the item but cannot open it (API 1.29.0); the app tells why and opens nothing. */
+    public data object Unavailable : Opening
+
     public companion object {
         /** What opening [item] does. */
         public fun of(item: PlayItem): Opening = when {
+            item.unavailable != null -> Unavailable
             item.kind == ItemKind.SERIES -> SeriesPage(item.source, item.itemId, item.title, item.thumbnail)
             item.type.opensIn == OpensIn.READER -> Read
             else -> Play

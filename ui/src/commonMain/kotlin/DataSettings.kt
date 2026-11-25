@@ -1,20 +1,31 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Restore
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.core.library.AUTO_BACKUP_KEEP_MAX
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolder
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupInterval
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupKeepPref
+import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupSectionsPref
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.vinceglb.filekit.delete
+import io.github.vinceglb.filekit.list
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import io.gitlab.marcosfariasdev.tyba.core.library.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.library.set
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,11 +33,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.filled.Add
 import io.gitlab.marcosfariasdev.tyba.core.library.addRssFeed
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.Badge
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -65,13 +71,21 @@ import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.core.library.importFile
+import io.gitlab.marcosfariasdev.tyba.core.library.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.core.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.core.library.isMihonBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.previewMihon
+import io.gitlab.marcosfariasdev.tyba.core.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.core.library.isEncryptedBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.WrongBackupPassword
 import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.core.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
@@ -87,9 +101,19 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     var busy by remember { mutableStateOf(false) }
     val notices = LocalNotices.current
     var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
+    var pickingBackup by remember { mutableStateOf(false) }
+    var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
+    var backupPassword by remember { mutableStateOf<String?>(null) }
+    var mihon by remember { mutableStateOf<MihonPreview?>(null) }
+    var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
+    var lockedFile by remember { mutableStateOf<ByteArray?>(null) }
     val folderValue = rememberPref(library, AutoBackupFolderPref).value
     val lastValue = rememberPref(library, AutoBackupLastPref).value
     var folderName by remember { mutableStateOf<String?>(null) }
+    val interval = rememberPref(library, AutoBackupIntervalPref).value
+    val keep = rememberPref(library, AutoBackupKeepPref).value
+    val autoSections = rememberPref(library, AutoBackupSectionsPref).value
+    var pickingAutoSections by remember { mutableStateOf(false) }
     LaunchedEffect(folderValue) {
         folderName = if (folderValue == null) null else runCatching { folder(library)?.name }.getOrNull()
     }
@@ -102,7 +126,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 
     val importer = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
-        if (file != null) launchOp {
+        if (file != null && isMihonBackup(file.name)) scope.launch {
+            try {
+                mihon = library.previewMihon(file.readBytes())
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                notices.show(getString(Res.string.common_failed, e.errorText()))
+            }
+        } else if (file != null) launchOp {
             when (val o = library.importFile(file.name, file.readBytes())) {
                 ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
                 is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
@@ -113,11 +143,15 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         if (file != null) launchOp { file.writeString(library.exportOpml()); getString(Res.string.data_exported) }
     }
     val backupSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-        if (file != null) launchOp { file.write(library.exportBackup()); getString(Res.string.data_backed_up) }
+        val password = backupPassword.also { backupPassword = null }
+        if (file != null) launchOp { file.write(library.exportBackup(backupSections, password)); getString(Res.string.data_backed_up) }
     }
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
         if (file != null) scope.launch {
-            try { pendingRestore = library.previewRestore(file.readBytes()) } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+            try {
+                val bytes = file.readBytes()
+                if (isEncryptedBackup(bytes)) lockedFile = bytes else pendingRestore = library.previewRestore(bytes)
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) {
                 notices.show(getString(Res.string.common_failed, e.errorText()))
             }
         }
@@ -129,51 +163,46 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
     }
 
+    mihon?.let { preview ->
+        MihonImportDialog(library, preview, { mihon = null }) { result, reposAdded ->
+            mihon = null
+            if (result.notImported.isNotEmpty()) mihonResult = result
+            scope.launch {
+                notices.show(
+                    listOfNotNull(
+                        getString(Res.string.mihon_result, result.added, result.merged, result.notImported.size),
+                        reposAdded.takeIf { it > 0 }?.let { getPluralString(Res.plurals.mihon_result_repos, it, it) },
+                    ).joinToString(". "),
+                )
+            }
+        }
+    }
+    mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
+    lockedFile?.let { bytes ->
+        BackupPasswordDialog({ lockedFile = null }) { password ->
+            try {
+                pendingRestore = library.previewRestore(bytes, password)
+                lockedFile = null
+                null
+            } catch (e: CancellationException) { throw e } catch (e: WrongBackupPassword) { getString(Res.string.data_restore_password_wrong) } catch (e: BackupRejected) { e.errorText() }
+        }
+    }
     pendingRestore?.let { preview ->
-        val restore: suspend (Set<String>) -> String = { trusted ->
-            val dropped = library.restoreBackup(preview, trusted).droppedGrants
-            if (dropped == 0) getString(Res.string.data_restored) else getString(Res.string.data_restored_dropped, dropped)
+        RestoreDialog(preview, { pendingRestore = null }) { trusted, sections, mode ->
+            launchOp {
+                val r = library.restoreBackup(preview, trusted, sections, mode)
+                val failed = r.extensions.filter { !it.installed }
+                listOfNotNull(
+                    if (r.droppedGrants == 0) getString(Res.string.data_restored) else getString(Res.string.data_restored_dropped, r.droppedGrants),
+                    failed.takeIf { it.isNotEmpty() }?.let { f -> getPluralString(Res.plurals.data_restore_extensions_failed, f.size, f.size, f.joinToString { it.name }) },
+                ).joinToString(". ")
+            }
         }
-        if (preview.repos.isEmpty()) ConfirmDialog(
-            title = stringResource(Res.string.data_restore_title),
-            text = stringResource(Res.string.data_restore_body),
-            confirmLabel = stringResource(Res.string.data_restore_confirm),
-            onConfirm = { launchOp { restore(emptySet()) } },
-            onDismiss = { pendingRestore = null },
-        ) else {
-            val checked = remember(preview) { mutableStateListOf(*preview.repos.filter { it.trustedByDefault }.map { it.url }.toTypedArray()) }
-            AlertDialog(
-                onDismissRequest = { pendingRestore = null },
-                title = { Text(stringResource(Res.string.data_restore_title)) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(Res.string.data_restore_body))
-                        Text(stringResource(Res.string.data_restore_repos), style = MaterialTheme.typography.titleSmall)
-                        preview.repos.forEach { r ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(r.url in checked, { on -> if (on) checked.add(r.url) else checked.remove(r.url) })
-                                Column {
-                                    Text(r.url)
-                                    Text(r.fingerprint, fontFamily = FontFamily.Monospace)
-                                    val changed = r.status == RepoRestore.OTHER_KEY
-                                    Text(
-                                        stringResource(when (r.status) {
-                                            RepoRestore.NEW -> Res.string.data_restore_repo_new
-                                            RepoRestore.SAME_KEY -> Res.string.data_restore_repo_same
-                                            RepoRestore.OTHER_KEY -> Res.string.data_restore_repo_changed
-                                        }),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (changed) MaterialTheme.colorScheme.error else Color.Unspecified,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = { ConfirmButton(stringResource(Res.string.data_restore_confirm), Icons.Default.Restore, { pendingRestore = null; launchOp { restore(checked.toSet()) } }) },
-                dismissButton = { TextButton({ pendingRestore = null }) { Text(stringResource(Res.string.common_cancel)) } },
-            )
-        }
+    }
+    if (pickingBackup) BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
+        backupSections = picked
+        backupPassword = password
+        backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
     }
 
     if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -217,10 +246,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         )
     }
 
+    if (pickingAutoSections) AutoBackupSectionsDialog(
+        autoSections, { pickingAutoSections = false },
+        { picked -> scope.launch { library.set(AutoBackupSectionsPref, picked) } },
+    )
+
     Section(SettingsSection.BACKUP, shown) {
-        ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !busy) {
-            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
-        }
+        ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !busy) { pickingBackup = true }
         ActionRow(Setting.dataRestore, stringResource(Res.string.data_choose_file), !busy) { restorePicker.launch() }
         val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
         ActionRow(
@@ -230,7 +262,35 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
             onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
         ) { folderPicker.launch() }
+        if (folderValue != null) {
+            var intervalDrag by remember(interval) { mutableStateOf(interval.ordinal.toFloat()) }
+            val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
+            SliderSetting(
+                stringResource(Res.string.data_auto_interval), stringResource(shownInterval.label), intervalDrag,
+                0f..AutoBackupInterval.entries.lastIndex.toFloat(), AutoBackupInterval.entries.size - 2, "autobackup-interval",
+                { intervalDrag = it }, { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
+            )
+            var keepDrag by remember(keep) { mutableStateOf(keep.toFloat()) }
+            val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
+            SliderSetting(
+                stringResource(Res.string.data_auto_keep), pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep), keepDrag,
+                1f..AUTO_BACKUP_KEEP_MAX.toFloat(), AUTO_BACKUP_KEEP_MAX - 2, "autobackup-keep",
+                { keepDrag = it }, { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
+            )
+            SettingRow(
+                Setting.dataAutoSections, autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
+                Modifier.testTag("autobackup-sections"), { pickingAutoSections = true }, !busy,
+            ) { OutlinedButton({ pickingAutoSections = true }, enabled = !busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
+        }
     }
+}
+
+private val AutoBackupInterval.label: StringResource get() = when (this) {
+    AutoBackupInterval.HOURS_6 -> Res.string.data_auto_interval_6h
+    AutoBackupInterval.HOURS_12 -> Res.string.data_auto_interval_12h
+    AutoBackupInterval.HOURS_24 -> Res.string.data_auto_interval_24h
+    AutoBackupInterval.DAYS_2 -> Res.string.data_auto_interval_2d
+    AutoBackupInterval.WEEK -> Res.string.data_auto_interval_week
 }
 
 @Composable
@@ -281,7 +341,28 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
     )
 }
 
-/** Writes a due auto-backup into the chosen folder; start-up runs it. */
-internal suspend fun writeAutoBackup(library: Library, name: String, bytes: ByteArray) {
-    folder(library)?.let { (it / name).write(bytes) } ?: error("no folder")
+/** The chosen auto-backup folder, reached through FileKit; every call fails when none is set. */
+internal fun autoBackupFolder(library: Library): AutoBackupFolder = object : AutoBackupFolder {
+    private suspend fun dir(): PlatformFile = folder(library) ?: error("no folder")
+    override suspend fun write(name: String, bytes: ByteArray) { (dir() / name).write(bytes) }
+    override suspend fun list(): List<String> = dir().list().map { it.name }
+    override suspend fun delete(name: String) { (dir() / name).delete() }
+}
+
+/** A slider row for a setting: [title] and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
+@Composable
+private fun SliderSetting(
+    title: String, valueLabel: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String,
+    onChange: (Float) -> Unit, onFinished: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title)
+            Text(valueLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Slider(
+            value, onChange, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = title },
+            valueRange = range, steps = steps, onValueChangeFinished = onFinished,
+        )
+    }
 }

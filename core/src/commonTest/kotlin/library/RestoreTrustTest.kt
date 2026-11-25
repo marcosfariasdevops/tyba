@@ -68,7 +68,7 @@ class RestoreTrustTest {
         l.install("s.ext", same, userDomains = true)
         l.db.extensions().addGrants(listOf(Grant("s.ext", "a.org")))
         val bytes = source(listOf(Grant("s.ext", "a.org")))
-        val r = l.restoreBackup(l.previewRestore(bytes), trusted = emptySet())
+        val r = l.restoreBackup(l.previewRestore(bytes), trusted = emptySet(), mode = RestoreMode.REPLACE)
         assertNull(l.db.extensions().repo(fresh))
         assertEquals(key(2), l.db.extensions().repo(same)!!.publicKey)
         assertEquals(key(9), l.db.extensions().repo(other)!!.publicKey)

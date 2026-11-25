@@ -172,8 +172,6 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     var linking by remember { mutableStateOf(false) }
     val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
     val shell = LocalShell.current
-    var expanded by remember(route) { mutableStateOf(false) }
-    var descriptionOverflows by remember(route) { mutableStateOf(false) }
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
     val state = body.state
@@ -202,7 +200,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
             }
             LoadingBar(state?.loading == true)
             val d = density ?: return@Column
-            val header: @Composable (Dp, Dp, Boolean) -> Unit = header@{ inset, headerWidth, compact ->
+            val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
                         val c = info
                         if (c == null) return@header ChannelHeaderSkeleton(inset, compact)
                         val name = c.name
@@ -244,11 +242,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                                 if (!compact) { subButton(); hideButton() }
                             }
                             if (compact) Row(Modifier.padding(top = Spacing.sm)) { subButton(); hideButton() }
-                            c.description?.takeIf { it.isNotBlank() }?.let {
-                                LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                                    onTextLayout = { if (!expanded) descriptionOverflows = it.hasVisualOverflow })
-                                if (descriptionOverflows || expanded) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
-                            }
+                            c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
                             c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                             if (!c.hasUploads) Text(
                                 stringResource(Res.string.channel_local_note), Modifier.padding(top = Spacing.sm),
@@ -256,11 +250,11 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                             )
                         }
             }
-            HeaderBeside(width, "channel", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
+            HeaderBeside(width, "channel", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
             val layout = gridLayout(d, mainWidth)
             RefreshBox(refreshing, refresh) {
                 MediaGrid(layout) {
-                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
+                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
                     channelBody(body, layout, mainWidth, library, { player.open(it) }, onOpenPlaylist)
                 }
             }

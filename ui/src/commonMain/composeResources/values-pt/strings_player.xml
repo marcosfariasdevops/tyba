@@ -76,4 +76,18 @@
     <string name="player_description">Descrição</string>
     <string name="player_no_description">Sem descrição</string>
     <string name="player_open_chapters">Abrir capítulos</string>
+    <string name="player_error_bot">Bloqueado por uma verificação de robô</string>
+    <string name="player_error_bot_hint">Ela está limitando as requisições da sua conexão. Espere alguns minutos e tente de novo, abra no navegador, ou deixe um dispositivo pareado que retransmite carregar para você (Configurações, Dispositivos).</string>
+    <string name="player_error_age">Restrito por idade</string>
+    <string name="player_error_age_hint">A fonte pede login para confirmar sua idade, e o Tyba não faz login. Abra no navegador para assistir.</string>
+    <string name="player_error_members">Só para membros</string>
+    <string name="player_error_region">Indisponível na sua região</string>
+    <string name="player_error_region_hint">A fonte bloqueia onde este dispositivo está. Um dispositivo pareado em outro lugar que retransmite pode carregar para você (Configurações, Dispositivos).</string>
+    <string name="player_error_unavailable">Este vídeo está indisponível</string>
+    <string name="player_error_unavailable_hint">Ele pode ser privado, ou ter sido removido pelo autor ou pela fonte.</string>
+    <string name="player_error_network">Não foi possível acessar a fonte</string>
+    <string name="player_error_network_hint">Verifique sua conexão e tente de novo.</string>
+    <string name="player_error_other">Não foi possível reproduzir</string>
+    <string name="player_error_details">Detalhes</string>
+    <string name="player_error_hide_details">Ocultar detalhes</string>
 </resources>

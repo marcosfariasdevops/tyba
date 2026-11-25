@@ -29,4 +29,10 @@
     <string name="hidden_channels_unhide">Mostrar de novo</string>
     <string name="hidden_channels_hide">Esconder este canal</string>
     <string name="hidden_channels_hidden_notice">%1$s foi escondido. Desfaça em Configurações › Distrações.</string>
+    <string name="rating_max">Mostrar conteúdo até</string>
+    <string name="rating_max_hint">Itens com classificação acima desta ficam ocultos. Fontes adultas aparecem a partir de Erótico; seus itens sem classificação contam como Erótico. Vale para o que carregar depois: atualize o feed para aplicar.</string>
+    <string name="rating_safe">Livre</string>
+    <string name="rating_suggestive">Sugestivo</string>
+    <string name="rating_erotica">Erótico</string>
+    <string name="rating_pornographic">Pornográfico</string>
 </resources>

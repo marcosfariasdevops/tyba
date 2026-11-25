@@ -79,6 +79,12 @@ globalThis.extension = {
   section(seriesId, sectionId) { return sectionId === "s1" ? { items: [ep(1, 1), ep(1, 2)] } : { items: [ep(2, 1)] }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
+// why: the series call fails once the walk has to leave the section
+private const val FAILING_SERIES_BUNDLE = """globalThis.extension = {
+  series(id) { throw new Error("down"); },
+  section(seriesId, sectionId) { return { items: [{ id: "e21", type: "video", title: "S2E1", url: "https://e/e21" }] }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
 // why: one section over two pages, e11 and e12 then e13
 private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
 globalThis.extension = {
@@ -225,6 +231,21 @@ class ControllerTest {
         c.next()
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(listOf("comic"), handed)
+    }
+
+    @Test fun previousHandsAQueuedComicToTheSinkAndKeepsPlaying() = runTest {
+        val (l, _, c) = setup()
+        val handed = mutableListOf<String>()
+        c.unplayable = UnplayableSink { handed += it.itemId }
+        l.enqueue(rss("comic", ContentType.COMIC))
+        l.enqueue(rss("b"))
+        c.play(rss("x"))
+        c.next()
+        c.next()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+        c.previous()
+        assertEquals(listOf("comic", "comic"), handed)
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     @Test fun openingAComicNeverReachesTheEngine() = runTest {
@@ -455,6 +476,22 @@ class ControllerTest {
             withContext(Dispatchers.Default) { c.close() }
             assertEquals(listOf("v1", "v2"), l.db.watchSessions().list().map { it.itemId }.sorted())
         } finally { realScope.cancel() }
+    }
+
+    @Test fun commentChaptersReplaceTheItemsOwnUntilTheItemChanges() = runTest {
+        val (_, _, c) = setup()
+        c.play(rss("a"))
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
+        c.useCommentChapters("c1", "@alice", listOf(Chapter("Two", 60.0), Chapter("One", 0.0)))
+        val np = c.nowPlaying.value!!
+        assertEquals(listOf("One", "Two"), np.chapters.map { it.title })
+        assertEquals("@alice", np.commentChapters?.author)
+        c.clearCommentChapters()
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
+        c.useCommentChapters("c1", "@alice", listOf(Chapter("One", 0.0)))
+        c.play(rss("b"))
+        assertNull(c.nowPlaying.value!!.commentChapters)
+        assertEquals(emptyList(), c.nowPlaying.value!!.chapters)
     }
 
     @Test fun closeEndsTheSession() = runTest {
@@ -879,6 +916,26 @@ class ControllerTest {
             e.state.update { it.copy(positionMillis = 1_000) }
             c.previous()
             assertEquals("https://e/e11", e.loaded.last().url)
+        }
+    }
+
+    @Test fun previousOnTheFirstEntryOfASectionGoesToTheLastOfTheSectionBefore() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.entries?.isNotEmpty() == true }
+            c.previous()
+            assertEquals("https://e/e12", e.loaded.last().url)
+        }
+    }
+
+    @Test fun aFailingSourceDoesNotBreakPrevious() = runTest {
+        withSeries(FAILING_SERIES_BUNDLE) { _, e, c ->
+            c.play(entry("e21", 2))
+            until { c.nowPlaying.value?.entries?.isNotEmpty() == true }
+            val before = e.loaded.size
+            c.previous()
+            assertEquals(before, e.loaded.size)
+            assertEquals("e21", c.nowPlaying.value!!.item.itemId)
         }
     }
 

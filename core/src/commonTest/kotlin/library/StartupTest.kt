@@ -15,13 +15,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+private class RecordingFolder(val written: MutableList<String>) : AutoBackupFolder {
+    override suspend fun write(name: String, bytes: ByteArray) { written += name }
+    override suspend fun list(): List<String> = emptyList()
+    override suspend fun delete(name: String) {}
+}
+
 class StartupTest {
     private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
         val job = Job()
         try { block(CoroutineScope(Dispatchers.Default + job)) } finally { job.cancel() }
     }
-
-    private val noWrite: suspend (String, ByteArray) -> Unit = { _, _ -> }
 
     @Test fun migrationRunsBeforeTheFirstRefreshAndItsNotices() = startupTest { scope ->
         val l = testLibrary()
@@ -30,7 +34,7 @@ class StartupTest {
             Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
         ))
         val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
-        l.start(scope, writeBackup = noWrite)
+        l.start(scope, backupFolder = MemoryBackupFolder())
         val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }
         assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
         assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
@@ -38,12 +42,12 @@ class StartupTest {
 
     @Test fun startsOncePerLibrary() = startupTest { scope ->
         val now = AtomicLong(0)
-        val l = testLibrary(clock = { now.addAndGet(AUTO_BACKUP_INTERVAL_MILLIS) })
+        val l = testLibrary(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
         l.set(AutoBackupFolderPref, "f")
         val written = CopyOnWriteArrayList<String>()
-        val write: suspend (String, ByteArray) -> Unit = { n, _ -> written += n }
-        l.start(scope, writeBackup = write)
-        l.start(scope, writeBackup = write)
+        val folder = RecordingFolder(written)
+        l.start(scope, backupFolder = folder)
+        l.start(scope, backupFolder = folder)
         withTimeout(10_000) { while (written.isEmpty()) delay(10) }
         delay(300)
         assertEquals(1, written.size)
@@ -52,7 +56,7 @@ class StartupTest {
     @Test fun autoBackupWaitsForAFolder() = startupTest { scope ->
         val l = testLibrary()
         val written = CopyOnWriteArrayList<String>()
-        l.start(scope, 20.milliseconds) { n, _ -> written += n }
+        l.start(scope, 20.milliseconds, RecordingFolder(written))
         delay(300)
         assertTrue(written.isEmpty())
         l.set(AutoBackupFolderPref, "f")

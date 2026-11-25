@@ -1,0 +1,37 @@
+<resources>
+    <string name="browse_type_video">Vídeos</string>
+    <string name="browse_type_live">Ao vivo</string>
+    <string name="browse_type_music">Música</string>
+    <string name="browse_type_podcast">Podcasts</string>
+    <string name="browse_type_comic">Quadrinhos</string>
+    <string name="browse_sources">Fontes</string>
+    <plurals name="browse_sections">
+        <item quantity="one">%1$d seção</item>
+        <item quantity="other">%1$d seções</item>
+    </plurals>
+    <string name="browse_hint_type">Buscar em %1$s</string>
+    <string name="browse_hint_source">Buscar em %1$s</string>
+    <string name="browse_manage">Gerenciar prateleiras</string>
+    <string name="browse_manage_hint">Fixe as seções que você quer no Explorar. Cada tipo mostra suas prateleiras fixadas nesta ordem.</string>
+    <string name="browse_manage_empty">Ainda não há seções para fixar</string>
+    <plurals name="browse_more_sections">
+        <item quantity="one">Mais %1$d seção que você pode fixar</item>
+        <item quantity="other">Mais %1$d seções que você pode fixar</item>
+    </plurals>
+    <string name="browse_all_pinned">Todas as seções estão em prateleiras</string>
+    <string name="browse_see_all">Ver tudo</string>
+    <string name="browse_see_all_n">Ver todos (%1$d)</string>
+    <string name="browse_open_source">Abrir %1$s</string>
+    <string name="browse_pin">Fixar prateleira</string>
+    <string name="browse_unpin">Desafixar prateleira</string>
+    <string name="browse_pin_hint">Fixe uma seção para mantê-la aberta aqui e em %1$s.</string>
+    <string name="browse_more_sections_title">Mais seções</string>
+    <string name="browse_pair">%1$s · %2$s</string>
+    <plurals name="browse_results_head">
+        <item quantity="one">%1$d resultado para “%2$s” em %3$s</item>
+        <item quantity="other">%1$d resultados para “%2$s” em %3$s</item>
+    </plurals>
+    <string name="browse_search_everywhere">Buscar em todo lugar</string>
+    <string name="browse_results_in">“%1$s” em %2$s</string>
+    <string name="browse_where_all">todas as fontes</string>
+</resources>

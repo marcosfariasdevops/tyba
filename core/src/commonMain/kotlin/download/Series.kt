@@ -1,0 +1,73 @@
+package io.gitlab.marcosfariasdev.tyba.core.download
+
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.core.library.paged
+
+/** Which chapters of a series to pick for download. */
+public enum class ChapterSet { UNREAD, READ, ALL }
+
+/** One chapter of a series, in reading order. read = its history row is finished; downloaded = a downloads row exists for it. */
+public data class SeriesChapter(val item: PlayItem, val read: Boolean, val downloaded: Boolean)
+
+/** Drops downloaded ones, keeps those matching [set] (UNREAD = !read, READ = read, ALL), in the given order, then the first [limit] (all when null). */
+public fun pickChapters(chapters: List<SeriesChapter>, set: ChapterSet, limit: Int?): List<SeriesChapter> {
+    val picked = chapters.filter {
+        !it.downloaded && when (set) {
+            ChapterSet.UNREAD -> !it.read
+            ChapterSet.READ -> it.read
+            ChapterSet.ALL -> true
+        }
+    }
+    return if (limit == null) picked else picked.take(limit)
+}
+
+private fun Double.isWhole(): Boolean = this == kotlin.math.floor(this) && !isInfinite()
+
+private fun formatNumber(n: Double): String = if (n.isWhole()) n.toLong().toString() else n.toString()
+
+/** [1,2,3,5,7,8] -> "1–3, 5, 7–8" (en dash U+2013, ", "). Sorted and de-duplicated first. Whole numbers print without ".0"; a fractional number prints as e.g. "10.5" and never joins a run. Empty -> "". */
+public fun chapterRanges(numbers: List<Double>): String {
+    val sorted = numbers.distinct().sorted()
+    val parts = mutableListOf<String>()
+    var i = 0
+    while (i < sorted.size) {
+        val start = sorted[i]
+        var end = start
+        if (start.isWhole()) {
+            while (i + 1 < sorted.size && sorted[i + 1].isWhole() && sorted[i + 1] == end + 1) { end = sorted[i + 1]; i++ }
+        }
+        parts += if (end == start) formatNumber(start) else "${formatNumber(start)}–${formatNumber(end)}"
+        i++
+    }
+    return parts.joinToString(", ")
+}
+
+/** The downloaded chapters of one series, in reading order. */
+public data class SeriesDownloads(val source: String, val seriesId: String, val title: String, val cover: String?, val rows: List<DownloadEntry>) {
+    val done: Int get() = rows.count { it.status == DownloadStatus.DONE }
+    val active: Int get() = rows.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED }
+    val failed: Int get() = rows.count { it.status == DownloadStatus.FAILED || it.status == DownloadStatus.MISSING }
+    val bytes: Long get() = rows.filter { it.status == DownloadStatus.DONE }.sumOf { it.sizeBytes }
+    val fraction: Float? get() = if (active > 0) done.toFloat() / rows.size else null
+}
+
+private val readingOrder: Comparator<DownloadEntry> =
+    compareBy<DownloadEntry, Int?>(nullsFirst()) { it.entry?.section }
+        .thenBy(nullsLast()) { it.entry?.number }
+        .thenBy { it.createdAtMillis }
+
+/**
+ * Groups paged rows (type.paged) by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A paged row with no entry is its own group (seriesId = itemId, title = row title). Non-paged rows are left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
+ */
+public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> =
+    rows.filter { it.type.paged }
+        .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
+        .map { (key, group) ->
+            val sorted = group.sortedWith(readingOrder)
+            SeriesDownloads(key.first, key.second, sorted.first().entry?.seriesTitle ?: sorted.first().title, sorted.first().thumbnail, sorted)
+        }
+        .sortedWith(
+            compareByDescending<SeriesDownloads> { it.active > 0 }.thenByDescending { s -> s.rows.maxOf { it.createdAtMillis } },
+        )

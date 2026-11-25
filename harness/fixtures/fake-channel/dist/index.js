@@ -76,7 +76,10 @@
     const section = comic.sections.find((x) => x.id === sectionId);
     return { id: comic.id + "-c" + n, type: "comic", title: "Chapter " + n, url: BASE + "comic/" + comic.id + "/" + n, creator: FC,
       thumbnail: COMIC + "page-1.png", publishedAtMillis: T0 - (50 - n) * HOUR,
-      entry: { seriesId: comic.id, seriesTitle: comic.title, sectionId, section: section.number, number: n } };
+      entry: { seriesId: comic.id, seriesTitle: comic.title, sectionId, section: section.number, number: n },
+      // API 1.29.0: one chapter shows counts, one is listed but cannot open
+      ...(comic.id === "cm1" && n === 1 ? { stats: { views: 1200, likes: 34, comments: 5 } } : {}),
+      ...(comic.id === "cm2" && n === 2 ? { unavailable: "Licensed elsewhere" } : {}) };
   };
   const comicCard = (comic) => ({ id: comic.id, type: "comic", kind: "series", title: comic.title, url: BASE + "comic/" + comic.id, thumbnail: COMIC + "page-1.png", creator: FC });
   // page images by name: page-N 1000x1500, small 900x1400, spread 2000x1500 (a double-page scan), strip 800x12000, tail 800x1600
@@ -134,6 +137,36 @@
   };
 
   globalThis.extension = {
+    // comments below the video: timestamps, a pinned chapter list, hearts and replies
+    comments(id, cursor) {
+      const who = (k) => ({ id: "u" + k, name: ["mika_draws", "Tomás R.", "pixelpanda", "Joana", "late night viewer", "RetroFan84", "kaito", "Bea Ferraz"][k % 8] });
+      const H = 3600000;
+      if (cursor && cursor.startsWith("r:")) {
+        return { items: [
+          { id: cursor + "-1", text: "2:41 exactly, I rewatched it 5 times", author: who(3), publishedAtMillis: T0 - 2 * H, likes: 40 },
+          { id: cursor + "-2", text: "Same here lol", author: who(6), publishedAtMillis: T0 - H, likes: 3, hearted: true },
+        ] };
+      }
+      const c = (n, text, extra) => Object.assign({ id: id + "-k" + n, text, author: who(n), publishedAtMillis: T0 - n * 5 * H, likes: 900 - n * 37 }, extra || {});
+      return { items: [
+        c(0, "Chapters, since the video has none:\n0:00 Intro\n1:15 The setup\n2:40 The big moment\n7:30 Building the rig\n12:05 First test\n18:20 It breaks\n21:30 The fix\n27:45 Final thoughts", { pinned: true, byCreator: true, author: FC, likes: 4200 }),
+        c(1, "2:40 omg they really did that?", { replies: 2, repliesCursor: "r:" + id + "-k1" }),
+        c(2, "The jump at 2:42 got me"),
+        c(3, "2:40 I screamed", { hearted: true }),
+        c(4, "12:05 that first test was so tense"),
+        c(5, "Nobody talking about 12:07? the sound it made"),
+        c(6, "Loved the whole thing. The editing is great, and the music fits perfectly."),
+        c(7, "21:30 the fix was so simple in the end 😂", { replies: 4, repliesCursor: "r:" + id + "-k7" }),
+        c(8, "18:20 called it"),
+        c(9, "18:22 when it snapped I jumped"),
+        c(10, "2:39 → 2:45 is the best six seconds on this platform"),
+        c(11, "First time here, subscribed!"),
+        c(12, "7:30 what glue is that?"),
+        c(13, "21:33 the face he made 💀"),
+        c(14, "27:50 wholesome ending"),
+        c(15, "Anyone else rewatching 2:40 for the 10th time"),
+      ] };
+    },
     timedComments(id, from) {
       const KINDS = ["scroll", "top", "bottom"], COLORS = ["#ffffff", "#ff5555", "#55ff55", "#5599ff"];
       const comments = [];
@@ -238,6 +271,7 @@
     },
     streams(id) {
       if (id === "up2" || id === "up5" || id === "pv2" || id === "search3") throw new Error(MEMBERS);
+      if (id === "bot1") throw new Error("Sign in to confirm you're not a bot. This helps protect our community.\nyoutube: LOGIN_REQUIRED");
       const out = { streams: [{ url: BASE + id + ".mp4", kind: "progressive", height: 720 }] };
       if (id === "up1") out.subtitles = [
         { url: BASE + "up1.en.vtt", language: "en", label: "English" },

@@ -23,10 +23,10 @@ class HistoryTest {
         assertEquals(10_001, resumePositionOf(entry(10_001, 100_000)))
         assertEquals(0, resumePositionOf(entry(95_000, 100_000, finished = true)))
         assertEquals(50_000, resumePositionOf(entry(50_000, null)))
-        assertTrue(isFinished(95_000, 100_000))
-        assertFalse(isFinished(94_999, 100_000))
-        assertFalse(isFinished(5, null))
-        assertFalse(isFinished(5, 0))
+        assertTrue(Progress.reached(ContentType.VIDEO, 95_000, 100_000))
+        assertFalse(Progress.reached(ContentType.VIDEO, 94_999, 100_000))
+        assertFalse(Progress.reached(ContentType.VIDEO, 5, null))
+        assertFalse(Progress.reached(ContentType.VIDEO, 5, 0))
     }
 
     @Test fun recordAndResume() = runTest {
@@ -98,6 +98,12 @@ class HistoryTest {
         assertEquals(setOf("rss/b"), lib.watched().first().keys)
         lib.clearHistory()
         assertTrue(lib.watched().first().isEmpty())
+    }
+
+    @Test fun aPartUnderTheResumeThresholdStartsOver() = runTest {
+        val lib = testLibrary()
+        lib.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 5_000, 100_000)
+        assertEquals(0, lib.resumePartPosition(item(), "p1"))
     }
 
     @Test fun partProgress() = runTest {

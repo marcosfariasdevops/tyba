@@ -20,4 +20,52 @@
     <string name="downloads_delete_title">Delete this download?</string>
     <string name="downloads_delete_body">The file is removed from this device.</string>
     <string name="downloads_section">%1$s · %2$s</string>
+    <string name="downloads_pages_progress">p. %1$d/%2$d</string>
+    <plurals name="downloads_pages_done">
+        <item quantity="one">%1$d page · %2$s</item>
+        <item quantity="other">%1$d pages · %2$s</item>
+    </plurals>
+    <string name="downloads_filter_comics">Comics</string>
+    <string name="downloads_filter_videos">Videos</string>
+    <string name="downloads_in_progress">In progress · %1$d</string>
+    <string name="downloads_none_in_progress">Nothing is downloading</string>
+    <plurals name="downloads_comics_section">
+        <item quantity="one">Comics · %1$d series · %2$s</item>
+        <item quantity="other">Comics · %1$d series · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_tile">
+        <item quantity="one">%1$d ch · %2$s</item>
+        <item quantity="other">%1$d ch · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_chapters">
+        <item quantity="one">%1$d of %2$d chapter</item>
+        <item quantity="other">%1$d of %2$d chapters</item>
+    </plurals>
+    <plurals name="downloads_series_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <plurals name="downloads_series_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <plurals name="downloads_cancel_count">
+        <item quantity="one">Cancel %1$d</item>
+        <item quantity="other">Cancel %1$d</item>
+    </plurals>
+    <string name="downloads_delete_read">Delete read chapters</string>
+    <string name="downloads_delete_all">Delete all</string>
+    <plurals name="downloads_delete_read_title">
+        <item quantity="one">Delete %1$d read chapter?</item>
+        <item quantity="other">Delete %1$d read chapters?</item>
+    </plurals>
+    <string name="downloads_delete_read_none">No read chapters are downloaded</string>
+    <string name="downloads_delete_all_title">Delete all of %1$s?</string>
+    <plurals name="downloads_delete_all_body">
+        <item quantity="one">%1$d chapter is removed from this device.</item>
+        <item quantity="other">%1$d chapters are removed from this device.</item>
+    </plurals>
+    <string name="downloads_series_downloaded">Downloaded · Ch. %1$s</string>
 </resources>

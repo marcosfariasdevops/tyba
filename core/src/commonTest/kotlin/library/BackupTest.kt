@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -104,8 +105,8 @@ class BackupTest {
         assertEquals(src.mediaLinks().first().links.single().link.createdAtMillis, v.link.createdAtMillis)
     }
 
-    @Test fun backupFormatIsThree() = runTest {
-        assertEquals(3, BACKUP_VERSION)
+    @Test fun backupFormatIsFour() = runTest {
+        assertEquals(4, BACKUP_VERSION)
     }
 
     @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
@@ -124,12 +125,45 @@ class BackupTest {
         assertTrue(dst.mediaLinks().first().isEmpty())
     }
 
+    @Test fun restoreOverALibraryKeepsUploadGapDescriptionAndTags() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive", lastRefreshMillis = 3)))
+        lib.restoreBackup(lib.exportBackup())
+        val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music\nlive", sub.tags)
+        assertEquals(3, sub.lastRefreshMillis)
+    }
+
+    @Test fun aBackupRestoresUploadGapDescriptionAndTagsOnAnEmptyLibrary() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music\nlive")))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val sub = dst.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music\nlive", sub.tags)
+    }
+
+    @Test fun anOlderBackupWithoutUploadGapDescriptionAndTagsKeepsTheLocalOnes() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(a.copy(uploadGapMillis = 86_400_000, description = "about", tags = "music")))
+        lib.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A2"}],"groups":[],"repos":[],"grants":[],"settings":{}}"""), RestoreMode.REPLACE)
+        val sub = lib.db.subscriptions().get(a.source, a.creatorId)!!
+        assertEquals("A2", sub.name)
+        assertEquals(86_400_000, sub.uploadGapMillis)
+        assertEquals("about", sub.description)
+        assertEquals("music", sub.tags)
+    }
+
     @Test fun restoresBackupWithoutHistoryKey() = runTest {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write("""{"version":1,"createdAtMillis":0,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{}}""".encodeToByteArray()) }
         val lib = testLibrary()
         fill(lib)
-        lib.restoreBackup(out.toByteArray())
+        lib.restoreBackup(out.toByteArray(), RestoreMode.REPLACE)
         assertTrue(lib.db.history().list().isEmpty())
     }
 
@@ -157,8 +191,17 @@ class BackupTest {
         src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x"), 1_000, "n")
         val dst = testLibrary()
         fill(dst)
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("x"), dst.db.bookmarks().list().map { it.itemId })
+    }
+
+    @Test fun backupKeepsTheEntryOfABookmark() = runTest {
+        val src = testLibrary()
+        val ref = EntryRef("sr", "Show", "s1", 1, 3.0)
+        src.addBookmark(PlayItem("rss", "x", ContentType.VIDEO, "X", "http://x", entry = ref), 1_000)
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        assertEquals(ref, dst.db.bookmarks().list().single().entry)
     }
 
     @Test fun restoreMarksMissingFiles() = runTest {
@@ -188,7 +231,7 @@ class BackupTest {
         dst.db.subscriptions().insertIgnore(listOf(Subscription("rss", "old", "Old")))
         dst.db.groups().insert(Group(name = "Old", position = 0))
         dst.db.settings().put(Setting("stale", "1"))
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(setOf("A", "B"), dst.db.subscriptions().list().map { it.name }.toSet())
         assertEquals(listOf("One", "Two", "All"), dst.db.groups().list().map { it.name })
         assertNull(dst.db.settings().get("stale"))
@@ -203,7 +246,7 @@ class BackupTest {
             FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
             FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
         ))
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }
@@ -238,26 +281,116 @@ class BackupTest {
         assertEquals("1", src.db.settings().get("b"))
     }
 
-    @Test fun autoBackup() = runTest {
+    private fun autoLib(clock: () -> Long) = Library(
+        Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+        scope = CoroutineScope(Dispatchers.Unconfined), clock = clock,
+    )
+
+    private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(it) to byteArrayOf(1) }
+
+    @Test fun autoBackupFollowsTheInterval() = runTest {
         var now = 1_000_000L
-        val lib = Library(
-            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-            scope = CoroutineScope(Dispatchers.Unconfined), clock = { now },
-        )
-        val written = mutableListOf<String>()
-        val write: suspend (String, ByteArray) -> Unit = { n, _ -> written += n }
-        assertFalse(lib.autoBackupIfDue(write))
-        lib.db.settings().put(Setting(AUTO_BACKUP_FOLDER, "f"))
-        assertTrue(lib.autoBackupIfDue(write))
-        now += AUTO_BACKUP_INTERVAL_MILLIS - 1
-        assertFalse(lib.autoBackupIfDue(write))
+        val lib = autoLib { now }
+        val folder = MemoryBackupFolder()
+        assertFalse(lib.autoBackupIfDue(folder))
+        lib.set(AutoBackupFolderPref, "f")
+        assertTrue(lib.autoBackupIfDue(folder))
+        now += AutoBackupInterval.HOURS_24.millis - 1
+        assertFalse(lib.autoBackupIfDue(folder))
         now += 1
-        assertTrue(lib.autoBackupIfDue(write))
-        assertEquals(2, written.size)
-        assertTrue(written[0].matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")))
-        now += AUTO_BACKUP_INTERVAL_MILLIS
-        val last = lib.db.settings().get(AUTO_BACKUP_LAST)
-        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue { _, _ -> error("disk") } }
-        assertEquals(last, lib.db.settings().get(AUTO_BACKUP_LAST))
+        assertTrue(lib.autoBackupIfDue(folder))
+        assertTrue(folder.files.keys.all { it.matches(Regex("tyba-backup-\\d{4}-\\d\\d-\\d\\d-\\d{4}\\.json\\.gz")) })
+        lib.set(AutoBackupIntervalPref, AutoBackupInterval.HOURS_6)
+        now += AutoBackupInterval.HOURS_6.millis
+        assertTrue(lib.autoBackupIfDue(folder))
+        now += AutoBackupInterval.WEEK.millis
+        val last = lib.prefValue(AutoBackupLastPref)
+        folder.failWrite = true
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertEquals(last, lib.prefValue(AutoBackupLastPref))
+    }
+
+    @Test fun autoBackupKeepsTheNewestCopies() = runTest {
+        val lib = autoLib { 1_800_000_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        val others = listOf("notes.txt", "tyba-backup-old.json.gz", "my-tyba-backup-2026-01-01-0000.json.gz")
+        val folder = MemoryBackupFolder((oldCopies() + others.associateWith { byteArrayOf(2) }).toMutableMap())
+        assertTrue(lib.autoBackupIfDue(folder))
+        val kept = folder.files.keys.filter { it.matches(Regex("tyba-backup-\\d{4}-.*")) && it != "tyba-backup-old.json.gz" }
+        assertEquals(10, kept.size)
+        assertTrue(kept.contains(backupFileName(1_800_000_000_000L)))
+        assertTrue("tyba-backup-2026-01-12-1200.json.gz" in kept)
+        assertFalse("tyba-backup-2026-01-03-1200.json.gz" in kept)
+        assertTrue(others.all { it in folder.files })
+    }
+
+    @Test fun aFailedWritePrunesNothing() = runTest {
+        val lib = autoLib { 1_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failWrite = true)
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertEquals(12, folder.files.size)
+    }
+
+    @Test fun aFailedPruneStillCountsAsABackup() = runTest {
+        for (mode in listOf("delete", "list")) {
+            val lib = autoLib { 1_000_000L }
+            lib.set(AutoBackupFolderPref, "f")
+            val folder = MemoryBackupFolder(oldCopies().toMutableMap(), failDelete = mode == "delete", failList = mode == "list")
+            assertTrue(lib.autoBackupIfDue(folder))
+            assertTrue(backupFileName(1_000_000L) in folder.files)
+            assertEquals("1000000", lib.prefValue(AutoBackupLastPref))
+        }
+    }
+
+    @Test fun autoBackupUsesItsOwnSections() = runTest {
+        val lib = autoLib { 1_000_000L }
+        lib.set(AutoBackupFolderPref, "f")
+        lib.set(AutoBackupSectionsPref, setOf(BackupSection.PLAYLISTS))
+        val folder = MemoryBackupFolder()
+        assertTrue(lib.autoBackupIfDue(folder))
+        assertEquals(setOf(BackupSection.PLAYLISTS), lib.previewRestore(folder.files.values.single()).sections)
+    }
+
+    @Test fun theSectionsPrefNeverHoldsSecrets() {
+        assertEquals(setOf(BackupSection.TITLES), AutoBackupSectionsPref.decode("SECRETS,TITLES"))
+        assertNull(AutoBackupSectionsPref.decode(""))
+        assertNull(AutoBackupSectionsPref.decode("NOPE"))
+        assertEquals(DEFAULT_BACKUP_SECTIONS, AutoBackupSectionsPref.default)
+    }
+
+    @Test fun backupsToPruneKeepsTheNewestMatchingNames() {
+        val names = listOf("tyba-backup-2026-01-02-1200.json.gz", "x.txt", "tyba-backup-2026-01-03-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz")
+        assertEquals(listOf("tyba-backup-2026-01-02-1200.json.gz", "tyba-backup-2026-01-01-1200.json.gz"), backupsToPrune(names, 1))
+        assertEquals(emptyList(), backupsToPrune(names, 30))
+    }
+
+    private fun chapter(id: String, path: String?, done: Int = 4, count: Int? = 4) = DownloadEntry(
+        "rss", id, ContentType.COMIC, "Ch", "http://c", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path,
+        sizeBytes = 8, pagesDone = done, pageCount = count, createdAtMillis = 1, completedAtMillis = 2,
+    )
+
+    @Test fun aChapterBackupCarriesItsPageCountsAndIsDoneWhileItsFolderExists() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("tyba-ch").toFile().also { it.deleteOnExit() }
+        val src = testLibrary()
+        src.db.downloads().upsert(chapter("here", folder.path))
+        src.db.downloads().upsert(chapter("gone", "/nonexistent/chapter", done = 3, count = 7))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val here = dst.db.downloads().get("rss", "here")!!
+        assertEquals(DownloadStatus.DONE, here.status)
+        assertEquals(4 to 4, here.pagesDone to here.pageCount)
+        val gone = dst.db.downloads().get("rss", "gone")!!
+        assertEquals(DownloadStatus.MISSING, gone.status)
+        assertEquals(3 to 7, gone.pagesDone to gone.pageCount)
+    }
+
+    @Test fun anOlderBackupReadsNoPagesForItsDownloads() = runTest {
+        val dst = testLibrary()
+        dst.restoreBackup(gzip("""{"version":3,"createdAtMillis":1,"subscriptions":[],"groups":[],"repos":[],"grants":[],"settings":{},
+            "downloads":[{"source":"rss","itemId":"old","type":"VIDEO","title":"T","url":"http://d","kind":"MANUAL","path":"/nonexistent/x.mp4","createdAtMillis":1}]}"""))
+        val d = dst.db.downloads().get("rss", "old")!!
+        assertEquals(0, d.pagesDone)
+        assertNull(d.pageCount)
     }
 }

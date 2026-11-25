@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 
 /** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
 public data class PlayItem(
@@ -22,6 +23,10 @@ public data class PlayItem(
     override val entry: EntryRef? = null,
     /** [ItemKind.SERIES] for a card standing for a whole series (its page opens, nothing plays); in memory only, never stored. */
     val kind: ItemKind = ItemKind.MEDIA,
+    /** The counts the source shows for the entry (API 1.29.0), e.g. a chapter's views; in memory only, never stored. */
+    val stats: ItemStats? = null,
+    /** Why the source cannot open this entry (API 1.29.0), null when it can; in memory only, never stored. */
+    val unavailable: String? = null,
 ) : ItemRow
 
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry =

@@ -1,0 +1,137 @@
+package io.gitlab.marcosfariasdev.tyba.ui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PublicOff
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** What kind of failure a playback error is, read from the source's message. */
+internal enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, OTHER }
+
+// why: sources only give a message; the first kind whose words appear wins, so "Sign in to confirm your age" reads as AGE and "Video unavailable. … in your country" as REGION
+private val PROBLEM_WORDS = listOf(
+    PlaybackProblem.AGE to listOf("confirm your age", "age-restricted", "age restricted", "inappropriate for some users"),
+    PlaybackProblem.BOT_CHECK to listOf("not a bot", "sign in to confirm you", "captcha", "unusual traffic", "too many requests", "http 429", "status 429"),
+    PlaybackProblem.MEMBERS to listOf("members-only", "members only", "join this channel"),
+    PlaybackProblem.REGION to listOf("in your country", "in your region", "geo", "region", "country"),
+    PlaybackProblem.UNAVAILABLE to listOf("private", "removed", "deleted", "terminated", "no longer available", "unavailable", "not found", "http 404", "status 404"),
+    PlaybackProblem.NETWORK to listOf("timed out", "timeout", "unable to resolve", "unresolved", "connection refused", "connection reset", "no route to host", "network", "offline"),
+)
+
+/** The source's message without the script's stack lines or a leading "Error: ". */
+internal fun errorDetails(error: String): String =
+    error.lineSequence().filterNot { it.trimStart().startsWith("at ") }.joinToString("\n").trim().removePrefix("Error: ").trim()
+
+/** The kind of [error]; a members-only item that fails is [PlaybackProblem.MEMBERS] unless the message says something more specific. */
+internal fun playbackProblem(error: String, membersOnly: Boolean = false): PlaybackProblem {
+    val t = error.lowercase()
+    val found = PROBLEM_WORDS.firstOrNull { (_, words) -> words.any { it in t } }?.first
+    return if (membersOnly && (found == null || found == PlaybackProblem.UNAVAILABLE)) PlaybackProblem.MEMBERS else found ?: PlaybackProblem.OTHER
+}
+
+private class ProblemText(val icon: ImageVector, val title: StringResource, val hint: StringResource?)
+
+private fun PlaybackProblem.text() = when (this) {
+    PlaybackProblem.BOT_CHECK -> ProblemText(Icons.Default.VerifiedUser, Res.string.player_error_bot, Res.string.player_error_bot_hint)
+    PlaybackProblem.AGE -> ProblemText(Icons.Default.Block, Res.string.player_error_age, Res.string.player_error_age_hint)
+    PlaybackProblem.MEMBERS -> ProblemText(Icons.Default.Lock, Res.string.player_error_members, Res.string.members_only_player)
+    PlaybackProblem.REGION -> ProblemText(Icons.Default.PublicOff, Res.string.player_error_region, Res.string.player_error_region_hint)
+    PlaybackProblem.UNAVAILABLE -> ProblemText(Icons.Default.VideocamOff, Res.string.player_error_unavailable, Res.string.player_error_unavailable_hint)
+    PlaybackProblem.NETWORK -> ProblemText(Icons.Default.CloudOff, Res.string.player_error_network, Res.string.player_error_network_hint)
+    PlaybackProblem.OTHER -> ProblemText(Icons.Default.ErrorOutline, Res.string.player_error_other, null)
+}
+
+/**
+ * The failure of the playing item over the black video area: what kind it is, what to do, the source's own message under Details,
+ * and retry and open-in-browser. A short area (a phone's inline player) keeps the title and the buttons only.
+ */
+@Composable
+internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val problem = playbackProblem(error, membersOnly)
+    val text = problem.text()
+    var details by remember(error) { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
+    BoxWithConstraints(modifier.testTag("playback-error"), contentAlignment = Alignment.Center) {
+        val roomy = maxHeight >= 300.dp
+        Column(
+            Modifier.widthIn(max = 520.dp).padding(horizontal = if (roomy) Spacing.lg else Spacing.md, vertical = if (roomy) 56.dp else 44.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = Color.White)
+            if (roomy || !details) Text(
+                stringResource(text.title), Modifier.semantics { heading() },
+                style = if (roomy) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            val body = if (details || text.hint == null) errorDetails(error) else stringResource(text.hint)
+            if (roomy || details) SelectionContainer {
+                Text(
+                    body, style = if (details) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
+                    maxLines = if (roomy) 6 else 2, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Button(onRetry) {
+                    Icon(Icons.Default.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(Res.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                }
+                if (url.isNotBlank()) OutlinedButton({ runCatching { uri.openUri(url) } }) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
+                    Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                }
+                if (text.hint != null) {
+                    val label = stringResource(if (details) Res.string.player_error_hide_details else Res.string.player_error_details)
+                    // why: a phone's inline player has no width for a third labelled button
+                    if (roomy) TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
+                    else IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) }
+                }
+            }
+        }
+    }
+}

@@ -30,6 +30,30 @@ class MpvArgsTest {
         assertEquals(emptyList(), parseTracks { null })
     }
 
+    @Test fun readsHlsVariants() {
+        val master = """
+            #EXTM3U
+            #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1,BANDWIDTH=2149280,CODECS="avc1.64001f",RESOLUTION=1280x720
+            v720.m3u8
+            #EXT-X-I-FRAME-STREAM-INF:BANDWIDTH=9,RESOLUTION=1280x720,URI="i.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS="mp4a.40.2"
+            audio.m3u8
+        """.trimIndent()
+        assertEquals(listOf(HlsVariant(2149280, 720), HlsVariant(64000, null)), hlsVariantsOf(master))
+        assertEquals(emptyList(), hlsVariantsOf("#EXTM3U\n#EXTINF:5.0,\nseg.ts"))
+    }
+
+    @Test fun hlsRateOpensTheTallestVariantUnderTheCap() {
+        // a taller VP9 variant with a lower bandwidth than the AVC ones, as on YouTube
+        val v = listOf(HlsVariant(839_101, 1440), HlsVariant(4_000_000, 1080), HlsVariant(2_500_000, 1080), HlsVariant(1_500_000, 720))
+        assertEquals("4000000", hlsRateOf(v, 1080))
+        assertEquals("839101", hlsRateOf(v, null))
+        assertEquals("839101", hlsRateOf(v, 2160))
+        assertEquals("1500000", hlsRateOf(v, 360))
+        assertEquals("max", hlsRateOf(listOf(HlsVariant(64_000, null)), 720))
+        assertEquals("max", hlsRateOf(emptyList(), 720))
+    }
+
     @Test fun picksVideoTrack() {
         val t = listOf(360, 720, 1080).map { MpvTrack("$it", "video", null, null, it, null) } + MpvTrack("a", "audio", null, null, null, null)
         assertEquals("720", pickVideoTrack(t, 720))

@@ -1,11 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
@@ -21,6 +24,7 @@ public enum class TrackStatus { CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED, RE
 /**
  * A series (or comic) in the user's tracking lists (ADR 0070), keyed like its subscription. [score] is 0-100, null when not rated.
  * [progress]: finished entries in history. [total] and [ongoing] are cached from the series. [startedOn] and [finishedOn] are ISO dates.
+ * [tags]: the user's own tags (ADR 0084), one per line ([tagList]).
  */
 @Entity(tableName = "tracked", primaryKeys = ["source", "seriesId"])
 public data class TrackedWork(
@@ -41,7 +45,34 @@ public data class TrackedWork(
     val notes: String = "",
     val addedAtMillis: Long,
     val updatedAtMillis: Long,
+    @ColumnInfo(defaultValue = "") val tags: String = "",
 )
+
+/** [TrackedWork.tags] as a list. */
+public val TrackedWork.tagList: List<String> get() = tags.split('\n').filter { it.isNotBlank() }
+
+/** This work with [tags], trimmed, blank and repeated ones dropped. */
+public fun TrackedWork.withTags(tags: List<String>): TrackedWork = copy(tags = tagsText(tags.map { it.trim() }.distinct()))
+
+/** Every tag on [rows], each once, sorted ignoring case (ADR 0084). A tag exists while a work has it. */
+public fun trackTags(rows: List<TrackedWork>): List<String> = rows.flatMap { it.tagList }.distinct().sortedBy { it.lowercase() }
+
+/** Renames tag [from] on every work that has it; a work that has [to] already keeps it once. */
+public suspend fun Library.renameTrackTag(from: String, to: String) {
+    val name = to.trim()
+    if (name.isEmpty() || name == from) return
+    retagTracked(from) { tags -> tags.map { if (it == from) name else it } }
+}
+
+/** Takes tag [name] off every work. */
+public suspend fun Library.deleteTrackTag(name: String) {
+    retagTracked(name) { tags -> tags - name }
+}
+
+private suspend fun Library.retagTracked(tag: String, change: (List<String>) -> List<String>) {
+    val now = clock()
+    db.tracked().list().filter { tag in it.tagList }.forEach { db.tracked().upsert(it.withTags(change(it.tagList)).copy(updatedAtMillis = now)) }
+}
 
 @Dao
 public interface TrackedDao {
@@ -53,8 +84,8 @@ public interface TrackedDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<TrackedWork>)
     @Query("DELETE FROM tracked WHERE source = :source AND seriesId = :seriesId") public suspend fun delete(source: String, seriesId: String)
     @Query("DELETE FROM tracked") public suspend fun deleteAll()
-    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
-    @Query("SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId")
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
+    @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
 }
 
@@ -109,7 +140,13 @@ public suspend fun Library.setTrackStatus(source: String, seriesId: String, stat
 }
 
 public suspend fun Library.untrack(source: String, seriesId: String) {
-    db.tracked().delete(source, seriesId)
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            db.tracked().delete(source, seriesId)
+            db.pendingProgress().deleteForWork(source, seriesId)
+            db.trackerRecords().deleteForWork(source, seriesId)
+        }
+    }
 }
 
 /** A status picked by hand: In progress sets the start date and Completed the finish date when they are empty; finishing again (from Again) counts a rewatch. */

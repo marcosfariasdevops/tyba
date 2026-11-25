@@ -1,6 +1,6 @@
 ---
 name: verify-tyba
-description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before mst finish. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
+description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before `mstack pr open`. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
 ---
 
 # Verify Tyba
@@ -65,6 +65,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `slide <testTag> <value>` | Sets a slider to a value through its accessibility action (the library dialog's `score-slider`: 0 is no score, then the scale's steps) |
+| `middle` | Clicks the middle of the window (the comic reader shows or hides its bars) |
 | `hover` | Moves the mouse over the middle of the window (brings back the player's hidden controls) |
 | `key <name>` | Presses a key on the window: `Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape` (the comic reader turns pages with them) |
 | `wait <ms>` | Advances the UI clock |

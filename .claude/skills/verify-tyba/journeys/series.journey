@@ -1,8 +1,9 @@
-# ADR 0066: the Browse "Latest episodes" section lists the series card and season 2 episodes; the card opens the series page; follow it and find it in Subscriptions.
+# ADR 0066 and 0070 (#145): the Browse "Latest episodes" section lists the series card and season 2 episodes; the card opens the series page;
+# add it to the library and follow it from the library dialog, then find it in Subscriptions.
 size desktop
 seed showcase
 click Browse
-click Sections
+click Fake Channel
 click Latest episodes
 expect-card Fixture Show
 expect-card Fixture Show · S2 E3
@@ -14,11 +15,15 @@ shot series-page
 click Season 2
 expect-card S2 E3
 shot season-2
-click Follow
+expect Add to library
+click Add to library
+expect Score
+shot library-dialog
+click Save
 expect Follow Fixture Show
 shot follow-dialog
 click Subscribe
-expect Following
+expect Plan to watch · 0/7 · Following
 shot following
 click Feed
 subscriptions

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.isTrustedLink
 import io.gitlab.marcosfariasdev.tyba.core.library.linkDomain
 import io.gitlab.marcosfariasdev.tyba.core.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.core.player.URL_PATTERN
+import io.gitlab.marcosfariasdev.tyba.core.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -80,25 +83,18 @@ internal sealed interface TextLink {
 internal data class UrlLink(override val start: Int, override val end: Int, val url: String) : TextLink
 internal data class TimeLink(override val start: Int, override val end: Int, val seconds: Long) : TextLink
 
-// why: CJK text often runs straight into a link with no space, so a URL stops at the first wide character
-private val urlPattern = Regex("""(?<![\w./@-])(?:https?://|www\.)[^\s<>"　-￿]+""", RegexOption.IGNORE_CASE)
-private val timePattern = Regex("""(?<![\w:./])(?:(\d{1,2}):([0-5]\d)|(\d{1,2})):([0-5]\d)(?![\w:])""")
 private const val TRAILING = ".,;:!?'\"*"
 
 /** The `http(s)://` and bare `www.` links in [text], trailing punctuation left out, and with [timestamps] the `m:ss` / `h:mm:ss` outside them. */
 internal fun findLinks(text: String, timestamps: Boolean): List<TextLink> {
-    val urls = urlPattern.findAll(text).mapNotNull { m ->
+    val urls = URL_PATTERN.findAll(text).mapNotNull { m ->
         val raw = trimUrl(m.value)
         if (raw.length <= "www.".length || raw.equals("http://", true) || raw.equals("https://", true)) return@mapNotNull null
         val url = if (raw.startsWith("www.", ignoreCase = true)) "https://$raw" else raw
         UrlLink(m.range.first, m.range.first + raw.length, url)
     }.toList()
     if (!timestamps) return urls
-    val times = timePattern.findAll(text).filter { m -> urls.none { m.range.first < it.end && m.range.last >= it.start } }.map { m ->
-        val (h, hm, m1, s) = m.destructured
-        val seconds = if (h.isNotEmpty()) h.toLong() * 3600 + hm.toLong() * 60 + s.toLong() else m1.toLong() * 60 + s.toLong()
-        TimeLink(m.range.first, m.range.last + 1, seconds)
-    }
+    val times = timestampsIn(text).map { TimeLink(it.start, it.end, it.seconds) }
     return (urls + times).sortedBy { it.start }
 }
 
@@ -301,4 +297,20 @@ private fun boldDomain(url: String, domain: String?): AnnotatedString = buildAnn
     append(url, 0, at)
     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(url, at, at + domain.length) }
     append(url, at + domain.length, url.length)
+}
+
+/**
+ * A page header's description, clamped to three lines behind Show more. [startExpanded] opens it at first, for a header in the side pane
+ * where there is room (#159); Show less is offered only when the text runs past three lines.
+ */
+@Composable
+internal fun HeaderDescription(text: String, context: LinkContext, startExpanded: Boolean) {
+    var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }
+    var long by remember(text) { mutableStateOf(false) }
+    LinkedText(
+        text, context, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { long = if (expanded) it.lineCount > 3 else it.hasVisualOverflow },
+    )
+    if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
 }

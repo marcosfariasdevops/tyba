@@ -7,6 +7,8 @@ plugins {
 }
 
 kotlin {
+    // why: :core is the shared library every module compiles against, so public is a rule and not a convention
+    explicitApi()
     jvmToolchain(25)
     jvm()
     android {
@@ -20,6 +22,7 @@ kotlin {
             implementation(libs.quickjs)
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
+            implementation(libs.serialization.protobuf)
             implementation(libs.bouncycastle)
             implementation(libs.bouncycastle.pkix)
             implementation(libs.jmdns)

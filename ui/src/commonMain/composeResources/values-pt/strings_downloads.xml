@@ -20,4 +20,52 @@
     <string name="downloads_delete_title">Excluir este download?</string>
     <string name="downloads_delete_body">O arquivo será removido deste dispositivo.</string>
     <string name="downloads_section">%1$s · %2$s</string>
+    <string name="downloads_pages_progress">p. %1$d/%2$d</string>
+    <plurals name="downloads_pages_done">
+        <item quantity="one">%1$d página · %2$s</item>
+        <item quantity="other">%1$d páginas · %2$s</item>
+    </plurals>
+    <string name="downloads_filter_comics">Quadrinhos</string>
+    <string name="downloads_filter_videos">Vídeos</string>
+    <string name="downloads_in_progress">Em andamento · %1$d</string>
+    <string name="downloads_none_in_progress">Nada sendo baixado</string>
+    <plurals name="downloads_comics_section">
+        <item quantity="one">Quadrinhos · %1$d série · %2$s</item>
+        <item quantity="other">Quadrinhos · %1$d séries · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_tile">
+        <item quantity="one">%1$d cap. · %2$s</item>
+        <item quantity="other">%1$d cap. · %2$s</item>
+    </plurals>
+    <plurals name="downloads_series_chapters">
+        <item quantity="one">%1$d de %2$d capítulo</item>
+        <item quantity="other">%1$d de %2$d capítulos</item>
+    </plurals>
+    <plurals name="downloads_series_left">
+        <item quantity="one">falta %1$d</item>
+        <item quantity="other">faltam %1$d</item>
+    </plurals>
+    <plurals name="downloads_series_failed">
+        <item quantity="one">%1$d com falha</item>
+        <item quantity="other">%1$d com falha</item>
+    </plurals>
+    <string name="downloads_pause_all">Pausar tudo</string>
+    <string name="downloads_resume_all">Retomar tudo</string>
+    <plurals name="downloads_cancel_count">
+        <item quantity="one">Cancelar %1$d</item>
+        <item quantity="other">Cancelar %1$d</item>
+    </plurals>
+    <string name="downloads_delete_read">Excluir capítulos lidos</string>
+    <string name="downloads_delete_all">Excluir tudo</string>
+    <plurals name="downloads_delete_read_title">
+        <item quantity="one">Excluir %1$d capítulo lido?</item>
+        <item quantity="other">Excluir %1$d capítulos lidos?</item>
+    </plurals>
+    <string name="downloads_delete_read_none">Nenhum capítulo lido foi baixado</string>
+    <string name="downloads_delete_all_title">Excluir tudo de %1$s?</string>
+    <plurals name="downloads_delete_all_body">
+        <item quantity="one">%1$d capítulo será removido deste dispositivo.</item>
+        <item quantity="other">%1$d capítulos serão removidos deste dispositivo.</item>
+    </plurals>
+    <string name="downloads_series_downloaded">Baixados · Cap. %1$s</string>
 </resources>

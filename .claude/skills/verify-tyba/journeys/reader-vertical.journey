@@ -3,7 +3,7 @@
 size desktop
 seed showcase
 click Browse
-click Sections
+click Fake Channel
 click Comics
 card Fixture Webtoon
 shot series-page
@@ -14,7 +14,7 @@ desc Reading settings
 shot settings-sheet
 click Vertical
 wait 1000
-desc Close sheet
+desc Close reading settings
 key End
 key PageUp
 wait 1500
@@ -28,7 +28,7 @@ wait 1500
 shot vertical-slice-seam      # the first slice of the strip ends 3600 px down, near the top of this screen
 desc Reading settings
 click Large
-desc Close sheet
+desc Close reading settings
 key End
 key PageUp
 wait 1500

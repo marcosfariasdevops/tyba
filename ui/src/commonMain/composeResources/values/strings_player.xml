@@ -76,4 +76,18 @@
     <string name="player_description">Description</string>
     <string name="player_no_description">No description</string>
     <string name="player_open_chapters">Open chapters</string>
+    <string name="player_error_bot">Blocked by a bot check</string>
+    <string name="player_error_bot_hint">It is limiting requests from your connection. Wait a few minutes and retry, open it in the browser, or let a paired device that relays load it for you (Settings, Devices).</string>
+    <string name="player_error_age">Age-restricted</string>
+    <string name="player_error_age_hint">The source asks you to sign in to confirm your age, and Tyba does not sign in. Open it in the browser to watch.</string>
+    <string name="player_error_members">Members only</string>
+    <string name="player_error_region">Not available in your region</string>
+    <string name="player_error_region_hint">The source blocks it where this device is. A paired device elsewhere that relays can load it for you (Settings, Devices).</string>
+    <string name="player_error_unavailable">This video is unavailable</string>
+    <string name="player_error_unavailable_hint">It may be private, or removed by its uploader or the source.</string>
+    <string name="player_error_network">Can't reach the source</string>
+    <string name="player_error_network_hint">Check your connection, then retry.</string>
+    <string name="player_error_other">Couldn't play this</string>
+    <string name="player_error_details">Details</string>
+    <string name="player_error_hide_details">Hide details</string>
 </resources>

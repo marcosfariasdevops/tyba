@@ -52,4 +52,7 @@
     <string name="playback_keep_awake_hint">Mantém a tela ligada durante vídeos no Android e impede que o computador entre em suspensão durante a reprodução no desktop.</string>
     <string name="playback_normalize_volume">Normalizar volume</string>
     <string name="playback_normalize_volume_hint">Equilibra o volume entre vídeos e dentro deles. Também no menu do player.</string>
+    <string name="lang_reading_section">Idiomas de leitura</string>
+    <string name="lang_reading">Idiomas que você lê</string>
+    <string name="lang_reading_hint">Fontes que publicam em vários idiomas, como quadrinhos traduzidos, mostram capítulos nestes. Vale para o que carregar depois.</string>
 </resources>

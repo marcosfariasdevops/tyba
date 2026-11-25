@@ -146,4 +146,55 @@ class TrackingTest {
         val wire = l.db.tracked().list().map { it.toWire() }
         assertEquals(l.db.tracked().list(), wire.map { it.toEntity() })
     }
+
+    private suspend fun Library.track(id: String, vararg tags: String) =
+        saveTracked(newTracked("x", series).copy(seriesId = id).withTags(tags.toList()))
+
+    @Test fun aWorkKeepsManyTagsAndTheirNamesAreListedOnce() = runBlocking {
+        val l = lib()
+        l.track("s1", "Best adaptations", "Cozy", " Cozy ", "")
+        l.track("s2", "Cozy")
+        assertEquals(listOf("Best adaptations", "Cozy"), l.db.tracked().get("x", "s1")!!.tagList)
+        assertEquals(listOf("Best adaptations", "Cozy"), trackTags(l.db.tracked().list()))
+    }
+
+    @Test fun renamingATagRenamesItOnEveryWorkAndMergesIntoAnExistingOne() = runBlocking {
+        val l = lib()
+        l.track("s1", "Cozy", "Best")
+        l.track("s2", "Cozy")
+        l.track("s3", "Other")
+        l.renameTrackTag("Cozy", "Best")
+        assertEquals(listOf("Best"), l.db.tracked().get("x", "s1")!!.tagList)
+        assertEquals(listOf("Best"), l.db.tracked().get("x", "s2")!!.tagList)
+        assertEquals(listOf("Other"), l.db.tracked().get("x", "s3")!!.tagList)
+    }
+
+    @Test fun deletingATagTakesItOffEveryWorkAndMarksThemUpdated() = runBlocking {
+        var now = 1_000L
+        val l = testLibrary(clock = { now }).also { it.write(CacheEntry.series("x", "s1"), series) }
+        l.track("s1", "Cozy", "Best")
+        l.track("s2", "Other")
+        now = 2_000
+        l.deleteTrackTag("Cozy")
+        assertEquals(listOf("Best"), l.db.tracked().get("x", "s1")!!.tagList)
+        assertEquals(2_000, l.db.tracked().get("x", "s1")!!.updatedAtMillis)
+        assertEquals(1_000, l.db.tracked().get("x", "s2")!!.updatedAtMillis)
+    }
+
+    @Test fun untrackingAWorkDropsItsTags() = runBlocking {
+        val l = lib()
+        l.track("s1", "Cozy")
+        l.untrack("x", "s1")
+        assertEquals(emptyList(), trackTags(l.db.tracked().list()))
+    }
+
+    @Test fun backupCarriesTagsAndAnOlderBackupReadsNone() = runBlocking {
+        val l = lib()
+        l.track("s1", "Cozy", "Best")
+        val dst = testLibrary()
+        dst.restoreBackup(l.exportBackup())
+        assertEquals(listOf("Cozy", "Best"), dst.db.tracked().get("x", "s1")!!.tagList)
+        val old = kotlinx.serialization.json.Json.decodeFromString<BTracked>("""{"source":"x","seriesId":"s1","type":"VIDEO","title":"T","status":"PLANNED","addedAtMillis":1,"updatedAtMillis":1}""")
+        assertEquals(emptyList(), old.toEntity().tagList)
+    }
 }

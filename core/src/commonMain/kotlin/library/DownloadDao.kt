@@ -18,6 +18,8 @@ public interface DownloadDao {
     @Upsert public suspend fun upsert(entry: DownloadEntry)
     @Query("UPDATE downloads SET downloadedBytes = :done, totalBytes = :total WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
     public suspend fun setProgress(source: String, itemId: String, done: Long, total: Long?)
+    @Query("UPDATE downloads SET pagesDone = :done, pageCount = :count WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
+    public suspend fun setPages(source: String, itemId: String, done: Int, count: Int?)
     @Query("UPDATE downloads SET status = 'PAUSED' WHERE source = :source AND itemId = :itemId AND status IN ('QUEUED', 'RUNNING')")
     public suspend fun pause(source: String, itemId: String): Int
     @Query("UPDATE downloads SET pinned = :pinned WHERE source = :source AND itemId = :itemId")

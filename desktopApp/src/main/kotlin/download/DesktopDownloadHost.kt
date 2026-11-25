@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -49,8 +50,9 @@ class DesktopDownloadHost(
         return withContext(Dispatchers.IO) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
             coroutineScope {
-                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion
-                val killer = launch { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
+                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
+                // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
+                val killer = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
                 val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
                 val sb = StringBuilder()
                 p.inputStream.bufferedReader().forEachLine { sb.appendLine(it); onLine(it) }
