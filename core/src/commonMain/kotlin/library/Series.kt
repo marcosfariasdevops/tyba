@@ -30,7 +30,8 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
     val cached = read(entry)
     if (cached?.fresh == true) return SeriesInfo(source, cached.value, sub != null)
     return try {
-        val s = callSource(source) { it.series(seriesId) }
+        val languages = workLanguages(source, seriesId, cached?.value?.languages)
+        val s = callSource(source) { it.series(seriesId, languages) }
         write(entry, s)
         if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) rememberSeriesIds(source, s, seriesId)
         SeriesInfo(source, s, sub != null)
@@ -47,7 +48,8 @@ public suspend fun Library.cachedSectionEntries(source: String, seriesId: String
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
-    val page = callSource(source) { it.section(seriesId, sectionId, cursor) }
+    val languages = workLanguages(source, seriesId)
+    val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
     applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
     return page
@@ -80,10 +82,10 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
  * [known]: the series when the caller has just read it, saving the call. Every item carries an [EntryRef], filled from the section when the source left it out.
  */
 internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription, now: Long, known: Series? = null): List<FeedItem> {
-    val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
+    val series = known ?: rt.series(sub.creatorId, workLanguages(sub.source, sub.creatorId)).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
     // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-    val page = rt.section(series.id, section.id)
+    val page = rt.section(series.id, section.id, languages = workLanguages(sub.source, series.id, series.languages))
     applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
     return page.items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)

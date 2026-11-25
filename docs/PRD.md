@@ -31,7 +31,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Chapter counts and unavailable chapters (API 1.29.0): a source can show an entry's views, likes and comments beside its chapter, and mark an entry it lists but cannot open, with a reason; the app keeps it listed, marks it and never opens it.
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
-- Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden ([ADR 0075](adr/0075-content-languages-and-age-ratings.md)).
+- Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden ([ADR 0075](adr/0075-content-languages-and-age-ratings.md)); a work can override them from its page ([ADR 0089](adr/0089-per-work-reading-languages.md)).
 - Later: comments, live chat, login.
 
 ### Library
