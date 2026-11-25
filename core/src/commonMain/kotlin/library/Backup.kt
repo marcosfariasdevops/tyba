@@ -118,6 +118,7 @@ public class BackupRejected(message: String) : Exception(message)
     val notes: String = "",
     val addedAtMillis: Long,
     val updatedAtMillis: Long,
+    val tags: String = "",
 )
 @Serializable internal data class BWatchSession(
     val source: String,
@@ -267,10 +268,10 @@ internal fun BBookmark.toEntity() = Bookmark(
 )
 
 internal fun TrackedWork.toWire() = BTracked(
-    source, seriesId, type, title, url, poster, status.name, score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
+    source, seriesId, type, title, url, poster, status.name, score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis, tags,
 )
 internal fun BTracked.toEntity() = TrackedWork(
-    source, seriesId, type, title, url, poster, Converters().toTrackStatus(status), score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis,
+    source, seriesId, type, title, url, poster, Converters().toTrackStatus(status), score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis, tags,
 )
 
 internal fun WatchSession.toWire() = BWatchSession(

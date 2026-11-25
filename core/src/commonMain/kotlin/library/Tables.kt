@@ -117,7 +117,7 @@ internal object Tables {
             SyncRole.Synced(SyncType.PLAYLISTS), IdPolicy.Random),
         Table("history", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
             SyncRole.Synced(SyncType.HISTORY)),
-        Table("tracked", BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis")),
+        Table("tracked", BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis", "tags")),
             SyncRole.Synced(SyncType.HISTORY)),
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY)),
