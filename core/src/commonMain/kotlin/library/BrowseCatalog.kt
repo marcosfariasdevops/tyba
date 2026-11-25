@@ -80,16 +80,51 @@ public class BrowseCatalog internal constructor(
     private var pinsRead = false
     private var stored: List<ShelfPin>? = null
 
-    private val sections = HashMap<String, Result<List<FeedSection>>>()
-    private val sectionsStarted = HashSet<String>()
-    private val sectionsQueued = LinkedHashSet<String>()
-    private val pagesQueued = LinkedHashSet<Pair<String, String>>()
-    private val inFlight = HashMap<String, Int>()
-    private var shownPins: Set<Pair<String, String>> = emptySet()
-    private val firsts = HashMap<Pair<String, String>, FeedState>()
-    private val wanted = LinkedHashSet<Pair<String, String>>()
-    private val shelfFlows = HashMap<Pair<String, String>, MutableStateFlow<FeedState>>()
-    private val feedsOpen = HashMap<Pair<String, String>, OpenFeed>()
+    /** A section of a source: what a shelf, a feed and a first page are keyed by. */
+    private data class ShelfKey(val sourceKey: String, val sectionId: String)
+
+    /** One source's loads. Its sections are asked once: [sectionsAsked] turns true when they are queued and never back. */
+    private class SourceLoads {
+        var sections: Result<List<FeedSection>>? = null
+        var sectionsAsked = false
+        var sectionsQueued = false
+
+        /** Loads of this source running now; never above [CATALOG_LOADS_PER_SOURCE]. */
+        var inFlight = 0
+    }
+
+    /** One section's first page and who waits for it. A queued page has a pending [first] (loading, no error). */
+    private class ShelfLoads {
+        var first: FeedState? = null
+
+        /** Place in the page queue: smaller runs first within its source; null when not queued. */
+        var queuedAt: Long? = null
+
+        /** When a shelf or a feed first asked for it; null when nobody did. Wanted pages load in this order. */
+        var wantedAt: Long? = null
+
+        /** A pin shown in the catalog now. */
+        var pinned = false
+        var shelfFlow: MutableStateFlow<FeedState>? = null
+        var feed: OpenFeed? = null
+        val urgent: Boolean get() = wantedAt != null || pinned
+    }
+
+    private val sources = HashMap<String, SourceLoads>()
+    private val shelves = HashMap<ShelfKey, ShelfLoads>()
+    private var ticket = 0L
+
+    private fun source(key: String) = sources.getOrPut(key) { SourceLoads() }
+    private fun loads(key: ShelfKey) = shelves.getOrPut(key) { ShelfLoads() }
+
+    /** Marks [key] as asked for by a shelf or a feed; true the first time. */
+    private fun want(key: ShelfKey): Boolean {
+        val l = loads(key)
+        if (l.wantedAt != null) return false
+        l.wantedAt = ticket++
+        return true
+    }
+
     private val flow = MutableStateFlow<CatalogState?>(null)
 
     /** Null until [show] gets sources and Distractions and the stored pins have been read. */
@@ -115,19 +150,20 @@ public class BrowseCatalog internal constructor(
 
     /** [pin]'s section: its first page, loaded when first asked (the page that told its type is not fetched again). */
     public fun shelf(pin: ShelfPin): StateFlow<FeedState> {
-        val key = pin.sourceKey to pin.sectionId
-        val f = shelfFlows.getOrPut(key) { MutableStateFlow(view(firsts[key])) }
-        if (wanted.add(key)) update()
+        val key = ShelfKey(pin.sourceKey, pin.sectionId)
+        val l = loads(key)
+        val f = l.shelfFlow ?: MutableStateFlow(view(l.first)).also { l.shelfFlow = it }
+        if (want(key)) update()
         return f.asStateFlow()
     }
 
     /** The paged feed of section [sectionId] of [sourceKey]; the same one on every call. */
     public fun section(sourceKey: String, sectionId: String): SectionFeed {
-        val key = sourceKey to sectionId
-        feedsOpen[key]?.let { return it }
+        val key = ShelfKey(sourceKey, sectionId)
+        loads(key).feed?.let { return it }
         val feed = OpenFeed(key)
-        feedsOpen[key] = feed
-        wanted.add(key)
+        loads(key).feed = feed
+        want(key)
         update()
         return feed
     }
@@ -146,52 +182,64 @@ public class BrowseCatalog internal constructor(
     }
 
     private fun loadedSections(): List<Pair<String, List<FeedSection>>> =
-        shown.mapNotNull { s -> sections[s.key]?.getOrNull()?.let { s.key to it } }
+        shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
 
     private fun defaults(): List<ShelfPin> = defaultPins(loadedSections())
 
-    private fun startSections(source: String) {
-        if (sectionsStarted.add(source)) sectionsQueued += source
+    private fun startSections(key: String) {
+        val src = source(key)
+        if (!src.sectionsAsked) { src.sectionsAsked = true; src.sectionsQueued = true }
     }
 
     // why: update() runs after every load ends; asking a failed page again from there retried it at once, forever, and kept every other load waiting
-    private fun loadFirst(key: Pair<String, String>, retry: Boolean = false) {
-        val prev = firsts[key]
+    private fun loadFirst(key: ShelfKey, retry: Boolean = false) {
+        val l = loads(key)
+        val prev = l.first
         if (prev != null && (prev.loading || prev.error == null || !retry)) return
-        firsts[key] = FeedState()
-        pagesQueued += key
+        l.first = FeedState()
+        l.queuedAt = ticket++
     }
 
+    /**
+     * Starts queued loads while there is room: at most [CATALOG_LOADS] at once, [CATALOG_LOADS_PER_SOURCE] of one source. Sources go in shown order; a source's list of
+     * sections goes first, then the queued pages that are urgent, then any queued page, each in the order they were queued.
+     */
     // why: every untyped section is asked for its first page, dozens at once with a few sources; unbounded they starved the pages on screen and left Browse blank
     private fun pump() {
-        while (inFlight.values.sum() < CATALOG_LOADS) {
-            val order = shown.map { it.key }.filter { (inFlight[it] ?: 0) < CATALOG_LOADS_PER_SOURCE }
-            val urgent = wanted + shownPins
-            val source = order.firstOrNull { it in sectionsQueued }
-            val page = if (source != null) null else order.firstNotNullOfOrNull { s -> pagesQueued.firstOrNull { it.first == s && it in urgent } }
-                ?: order.firstNotNullOfOrNull { s -> pagesQueued.firstOrNull { it.first == s } }
-            when {
-                source != null -> { sectionsQueued -= source; launchLoad(source) { fetchSections(source) } }
-                page != null -> { pagesQueued -= page; launchLoad(page.first) { fetchFirst(page) } }
-                else -> return
+        while (sources.values.sumOf { it.inFlight } < CATALOG_LOADS) {
+            val order = shown.map { it.key }.filter { source(it).inFlight < CATALOG_LOADS_PER_SOURCE }
+            val sectionsOf = order.firstOrNull { source(it).sectionsQueued }
+            if (sectionsOf != null) {
+                source(sectionsOf).sectionsQueued = false
+                launchLoad(sectionsOf) { fetchSections(sectionsOf) }
+                continue
             }
+            val page = nextPage(order, urgentOnly = true) ?: nextPage(order, urgentOnly = false) ?: return
+            loads(page).queuedAt = null
+            launchLoad(page.sourceKey) { fetchFirst(page) }
         }
     }
 
+    private fun nextPage(order: List<String>, urgentOnly: Boolean): ShelfKey? = order.firstNotNullOfOrNull { s ->
+        shelves.entries
+            .filter { (k, l) -> k.sourceKey == s && l.queuedAt != null && (!urgentOnly || l.urgent) }
+            .minByOrNull { it.value.queuedAt!! }?.key
+    }
+
     private fun launchLoad(source: String, load: suspend () -> Unit) {
-        inFlight[source] = (inFlight[source] ?: 0) + 1
+        source(source).inFlight++
         scope.launch {
             try {
                 load()
             } finally {
-                inFlight[source] = inFlight.getValue(source) - 1
+                source(source).inFlight--
             }
             update()
         }
     }
 
     private suspend fun fetchSections(source: String) {
-        sections[source] = try {
+        source(source).sections = try {
             Result.success(loadSections(source))
         } catch (e: CancellationException) {
             throw e
@@ -200,10 +248,10 @@ public class BrowseCatalog internal constructor(
         }
     }
 
-    private suspend fun fetchFirst(key: Pair<String, String>) {
+    private suspend fun fetchFirst(key: ShelfKey) {
         val (source, section) = key
         val (ext, sid) = parseSourceKey(source)
-        firsts[key] = try {
+        loads(key).first = try {
             val page = loadPage(source, section, null)
             val items = page.items.map { SourcedItem(ext, it, sid) }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
@@ -224,14 +272,15 @@ public class BrowseCatalog internal constructor(
         }
     }
 
-    private fun publish(key: Pair<String, String>) {
-        shelfFlows[key]?.value = view(firsts[key])
-        feedsOpen[key]?.sync()
+    private fun publish(key: ShelfKey) {
+        val l = loads(key)
+        l.shelfFlow?.value = view(l.first)
+        l.feed?.sync()
     }
 
     private fun publishAll() {
-        shelfFlows.keys.forEach { shelfFlows[it]!!.value = view(firsts[it]) }
-        feedsOpen.values.forEach { it.publish() }
+        shelves.values.forEach { l -> l.shelfFlow?.value = view(l.first) }
+        shelves.values.forEach { it.feed?.publish() }
     }
 
     private fun update() {
@@ -244,13 +293,13 @@ public class BrowseCatalog internal constructor(
         shown.forEach { startSections(it.key) }
         // why: a section whose type no declaration tells is told by its first page, the same page its shelf shows
         shown.forEach { s ->
-            sections[s.key]?.getOrNull()?.forEach { sec -> if (sectionType(sec.type, s.types, null) == null) loadFirst(s.key to sec.id) }
+            source(s.key).sections?.getOrNull()?.forEach { sec -> if (sectionType(sec.type, s.types, null) == null) loadFirst(ShelfKey(s.key, sec.id)) }
         }
-        wanted.forEach(::loadFirst)
+        shelves.entries.filter { it.value.wantedAt != null }.sortedBy { it.value.wantedAt }.forEach { loadFirst(it.key) }
         val catalog = shown.map { s ->
-            val res = sections[s.key]
+            val res = source(s.key).sections
             val list = res?.getOrNull()?.map { sec ->
-                val page = firsts[s.key to sec.id]?.takeIf { !it.loading && it.error == null }?.items?.map { it.item }
+                val page = loads(ShelfKey(s.key, sec.id)).first?.takeIf { !it.loading && it.error == null }?.items?.map { it.item }
                 CatalogSection(sec.id, sec.title, sectionType(sec.type, s.types, page))
             }
             CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, res?.exceptionOrNull()?.errorText())
@@ -260,21 +309,22 @@ public class BrowseCatalog internal constructor(
             val src = byKey[p.sourceKey] ?: return@filter false
             src.sections == null || src.sections.any { it.id == p.sectionId }
         }
-        shownPins = pins.mapTo(HashSet()) { it.sourceKey to it.sectionId }
+        shelves.values.forEach { it.pinned = false }
+        pins.forEach { loads(ShelfKey(it.sourceKey, it.sectionId)).pinned = true }
         pump()
         val keys = shown.map { it.key }.toSet()
-        val loading = sectionsQueued.any { it in keys } || pagesQueued.any { it.first in keys } || inFlight.any { it.key in keys && it.value > 0 }
+        val loading = keys.any { source(it).sectionsQueued || source(it).inFlight > 0 } || shelves.any { (k, l) -> k.sourceKey in keys && l.queuedAt != null }
         flow.value = CatalogState(catalog, typesOf(catalog.map { it.types }), pins, hidden = false, loading = loading)
-        feedsOpen.values.forEach { it.publish() }
+        shelves.values.forEach { it.feed?.publish() }
     }
 
     private fun typesOf(sets: List<Set<ContentType>>): List<ContentType> = BROWSE_TYPE_ORDER.filter { t -> sets.any { t in it } }
 
-    private inner class OpenFeed(private val key: Pair<String, String>) : SectionFeed {
+    private inner class OpenFeed(private val key: ShelfKey) : SectionFeed {
         private var raw: FeedState? = null
         private var paged = false
         private val flow = MutableStateFlow(view(null))
-        private val puller = PagePuller(scope, autoload, { sourceBusy(key.first) }, pull = ::more)
+        private val puller = PagePuller(scope, autoload, { sourceBusy(key.sourceKey) }, pull = ::more)
 
         override val state: StateFlow<FeedState> = flow.asStateFlow()
         override val end: StateFlow<ListEnd> get() = puller.end
@@ -285,7 +335,7 @@ public class BrowseCatalog internal constructor(
         init { sync() }
 
         fun sync() {
-            if (!paged) raw = firsts[key]
+            if (!paged) raw = loads(key).first
             publish()
         }
 
