@@ -147,8 +147,6 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
-    var expanded by remember(route) { mutableStateOf(false) }
-    var descriptionOverflows by remember(route) { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
@@ -195,7 +193,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             LoadingBar(refreshing)
-            val header: @Composable (Dp, Dp, Boolean) -> Unit = { inset, headerWidth, compact ->
+            val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = { inset, headerWidth, compact, beside ->
                 val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
                 Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                     series?.banner?.let {
@@ -232,19 +230,15 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
                         if (body.comic) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
-                    series?.description?.takeIf { it.isNotBlank() }?.let {
-                        LinkedText(it, LinkContext(route.source), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { if (!expanded) descriptionOverflows = it.hasVisualOverflow })
-                        if (descriptionOverflows || expanded) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
-                    }
+                    series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
             }
-            HeaderBeside(width, "series", { inset, w -> header(inset, w, true) }) { mainWidth, beside ->
+            HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
                 RefreshBox(refreshing, { refreshing = true; reload++ }) {
                     MediaGrid(layout) {
-                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage) }
+                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
                         seriesBody(body, layout) { player.open(it) }
                     }
                 }
