@@ -27,6 +27,7 @@ private class CatalogFx(scope: TestScope) {
     val loads = mutableListOf<Triple<String, String, String?>>()
     val distractions = MutableStateFlow(Distractions())
     val stored = MutableStateFlow<List<ShelfPin>?>(null)
+    val order = MutableStateFlow<List<String>>(emptyList())
     var busy: Set<String> = emptySet()
     /** Sources whose sections, or whose pages, never answer. */
     val silent = mutableSetOf<String>()
@@ -43,6 +44,7 @@ private class CatalogFx(scope: TestScope) {
         },
         distractions,
         sourceBusy = { it in busy },
+        order = order,
         pins = stored,
         savePins = { stored.value = it },
     )
@@ -259,5 +261,30 @@ class BrowseCatalogTest {
         runCurrent()
         assertEquals(listOf("a", "b"), f.sectionLoads)
         assertEquals(listOf("a5", "a1", "b2", "b1"), f.loads.map { it.second })
+    }
+
+    @Test fun sourcesListAndLoadInTheUsersSourceOrder() = runTest {
+        val f = CatalogFx(this)
+        f.order.value = listOf("c", "a")
+        for (s in listOf("a", "b", "c")) f.sections[s] = (1..3).map { catSec("$s$it") }
+        f.silentPages += listOf("a", "b", "c")
+        f.catalog.show(listOf(catSource("a"), catSource("b"), catSource("c")))
+        runCurrent()
+        assertEquals(listOf("c", "a", "b"), f.sectionLoads)
+        assertEquals(listOf("c", "a", "b"), f.state.sources.map { it.key })
+        assertEquals(listOf("c1", "c2", "a1", "b1"), f.loads.map { it.second })
+    }
+
+    @Test fun theFirstSourceShowsWhatItHasWhileALaterOneNeverAnswers() = runTest {
+        val f = CatalogFx(this)
+        f.silentPages += "b"
+        f.sections["a"] = listOf(catSec("a1"))
+        f.sections["b"] = listOf(catSec("b1"))
+        f.pages[Triple("a", "a1", null)] = Page(listOf(catItem("1")))
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertTrue(f.state.loading)
+        assertEquals(listOf(ContentType.VIDEO), f.state.types)
+        assertEquals(listOf("1"), f.catalog.shelf(ShelfPin("a", "a1")).value.items.map { it.item.id })
     }
 }

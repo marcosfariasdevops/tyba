@@ -69,9 +69,12 @@ public class BrowseCatalog internal constructor(
     distractions: Flow<Distractions> = flowOf(Distractions()),
     private val autoload: Flow<Boolean> = flowOf(true),
     private val sourceBusy: (String) -> Boolean = { false },
+    order: Flow<List<String>> = flowOf(emptyList()),
     pins: Flow<List<ShelfPin>?> = flowOf(null),
     private val savePins: suspend (List<ShelfPin>) -> Unit = {},
 ) {
+    private var given: List<BrowseSource> = emptyList()
+    private var rank: List<String> = emptyList()
     private var shown: List<BrowseSource> = emptyList()
     private var dist: Distractions? = null
     private var pinsRead = false
@@ -93,13 +96,20 @@ public class BrowseCatalog internal constructor(
     public val state: StateFlow<CatalogState?> = flow.asStateFlow()
 
     init {
+        // why: first, so the first loads already follow the user's source order
+        scope.launch { order.collect { rank = it; reorder() } }
         scope.launch { distractions.collect { dist = it; publishAll(); update() } }
         scope.launch { pins.collect { stored = it; pinsRead = true; update() } }
     }
 
-    /** [sources]: the sources with feeds, in order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
+    /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
     public fun show(sources: List<BrowseSource>) {
-        shown = sources
+        given = sources
+        reorder()
+    }
+
+    private fun reorder() {
+        shown = given.sortedBy { s -> rank.indexOf(s.extensionId).takeIf { it >= 0 } ?: Int.MAX_VALUE }
         update()
     }
 
@@ -311,7 +321,7 @@ public class BrowseCatalog internal constructor(
     }
 }
 
-/** A [BrowseCatalog] over the library's sources, caching sections and first pages as Explore did (ADR 0062) and keeping the pins in [BrowseShelvesPref]. */
+/** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (ADR 0062) and keeping the pins in [BrowseShelvesPref]. */
 public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
     scope,
     // why: a reopened Browse, after a restart or on a synced device, shows what was fetched lately instead of asking the source again (ADR 0062)
@@ -323,6 +333,7 @@ public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseC
     distractions(),
     autoload(AutoloadList.EXPLORE),
     ::sourceBusy,
+    sourceOrder(),
     pref(BrowseShelvesPref),
     { set(BrowseShelvesPref, it) },
 )
