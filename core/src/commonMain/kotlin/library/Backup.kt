@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.deferredTransaction
 import androidx.room.useReaderConnection
+import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -32,6 +33,8 @@ public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
 public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST, PrefScope.DEVICE)
+/** When an auto-backup last tried and failed. */
+internal val AutoBackupTriedPref: Pref<String?> = optionalStringPref("device.autobackup.tried", PrefScope.DEVICE)
 
 /** How often a due auto-backup runs (#172). */
 public enum class AutoBackupInterval(public val millis: Long) {
@@ -571,13 +574,22 @@ internal fun backupsToPrune(names: List<String>, keep: Int): List<String> =
 
 /**
  * Writes a backup of the auto-backup sections into [folder] when one is set and the interval has passed, then deletes the copies beyond
- * [AutoBackupKeepPref]. Returns whether it wrote. A failed write leaves the last-backup time and every old copy alone; a failed prune does not undo the backup.
+ * [AutoBackupKeepPref]. Returns whether it wrote. A failed attempt is logged and waits one interval; it leaves the last-backup time and every old copy alone; a failed prune does not undo the backup.
  */
 public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
     if (prefValue(AutoBackupFolderPref) == null) return false
-    val last = prefValue(AutoBackupLastPref)?.toLongOrNull()
-    if (last != null && clock() - last < prefValue(AutoBackupIntervalPref).millis) return false
-    folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
+    val interval = prefValue(AutoBackupIntervalPref).millis
+    val recent = listOf(AutoBackupLastPref, AutoBackupTriedPref).mapNotNull { prefValue(it)?.toLongOrNull() }.maxOrNull()
+    if (recent != null && clock() - recent < interval) return false
+    try {
+        folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        set(AutoBackupTriedPref, clock().toString())
+        CrashReports.error("autobackup", e)
+        throw e
+    }
     set(AutoBackupLastPref, clock().toString())
     // why: pruning comes after the write so a failed write never costs an old copy
     try {

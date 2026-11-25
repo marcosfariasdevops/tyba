@@ -305,6 +305,21 @@ class BackupTest {
         assertTrue(others.all { it in folder.files })
     }
 
+    @Test fun aFailedAutoBackupWaitsOneInterval() = runTest {
+        var now = 1_000_000L
+        val lib = autoLib { now }
+        lib.set(AutoBackupFolderPref, "f")
+        val folder = MemoryBackupFolder(failWrite = true)
+        assertFailsWith<IllegalStateException> { lib.autoBackupIfDue(folder) }
+        assertNull(lib.prefValue(AutoBackupLastPref))
+        folder.failWrite = false
+        now += AutoBackupInterval.HOURS_24.millis - 1
+        assertFalse(lib.autoBackupIfDue(folder))
+        assertTrue(folder.files.isEmpty())
+        now += 1
+        assertTrue(lib.autoBackupIfDue(folder))
+    }
+
     @Test fun aFailedWritePrunesNothing() = runTest {
         val lib = autoLib { 1_000_000L }
         lib.set(AutoBackupFolderPref, "f")
