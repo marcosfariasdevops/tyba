@@ -4,10 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.sniffSubtitle
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.core.subtitle.transcriptJsonToWebVtt
+import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
-import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -101,12 +99,11 @@ public data class PodcastExtras(val chapters: List<Chapter>, val transcriptVtt: 
     val cues: List<TranscriptCue> get() = transcriptVtt?.let(::parseVttCues).orEmpty()
 }
 
-private suspend fun Library.fetchText(url: String): String? = runCatching {
-    val r = http.get(url)
-    if (r.status.isSuccess()) r.bodyAsText() else null
-}.getOrNull()
+private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 
-/** Fetched through the shared client (so the proxy and DoH apply) when the item plays. The best transcript that fetches and is timed wins. */
+private suspend fun Library.fetchText(url: String): String? = runCatching { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()
+
+/** Fetched through the shared client (so the proxy and DoH apply) when the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins. */
 public suspend fun Library.podcastExtras(source: String, itemId: String): PodcastExtras {
     val row = db.feed().get(source, itemId) ?: return PodcastExtras(emptyList(), null)
     val chapters = row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson).orEmpty()

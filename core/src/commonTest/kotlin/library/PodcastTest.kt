@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -54,5 +59,30 @@ class PodcastTest {
         val json = """{"version":"1.0.0","segments":[{"speaker":"Ann","startTime":1,"endTime":2,"body":"Hi"},{"startTime":3,"body":"Bye"}]}"""
         assertEquals(listOf(TranscriptCue(1000, 2000, "Ann: Hi"), TranscriptCue(3000, 8000, "Bye")), parseVttCues(assertNotNull(transcriptToVtt(json, "application/json"))))
         assertNull(transcriptToVtt("<html>words</html>", "text/html"))
+    }
+
+    @Test fun extrasOverTheCapCountAsNotFetched() = runBlocking<Unit> {
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
+        val big = "x".repeat(2 * 1024 * 1024 + 1)
+        val lib = testLibrary(HttpClient(MockEngine { req ->
+            when (req.url.encodedPath) {
+                "/big.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro","note":"$big"}]}""")
+                "/big.vtt" -> respond(vtt + "\n00:00:03.000 --> 00:00:04.000\n$big\n")
+                "/small.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro"}]}""")
+                else -> respond(vtt)
+            }
+        }) { expectSuccess = true })
+        lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
+        fun row(id: String, chapters: String, transcript: String) = FeedItem(
+            RSS_SOURCE, id, "https://p/feed", "Pod", ContentType.PODCAST, id, "https://p/$id",
+            chaptersUrl = chapters, transcripts = encodeTranscripts(listOf(TranscriptRef(transcript, "text/vtt"))),
+        )
+        lib.db.feed().upsertAll(listOf(row("big", "https://p/big.json", "https://p/big.vtt"), row("small", "https://p/small.json", "https://p/small.vtt")))
+        val big1 = lib.podcastExtras(RSS_SOURCE, "big")
+        assertEquals(emptyList(), big1.chapters)
+        assertNull(big1.transcriptVtt)
+        val small = lib.podcastExtras(RSS_SOURCE, "small")
+        assertEquals(listOf("Intro"), small.chapters.map { it.title })
+        assertNotNull(small.transcriptVtt)
     }
 }

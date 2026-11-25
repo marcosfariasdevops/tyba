@@ -56,4 +56,10 @@ class OpmlTest {
         assertEquals("A <1>", o.feeds.first().title)
         assertEquals("https://s.com", o.feeds.last().htmlUrl)
     }
+
+    @Test fun feedHostMustBeYoutubeOrSubdomain() {
+        fun id(h: String) = youtubeChannelFromFeedUrl("https://$h/feeds/videos.xml?channel_id=UC1")
+        assertNull(id("evilyoutube.com"))
+        for (h in listOf("youtube.com", "www.youtube.com", "m.youtube.com", "www.YouTube.com:443")) assertEquals("UC1", id(h))
+    }
 }

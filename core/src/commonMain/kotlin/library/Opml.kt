@@ -30,7 +30,8 @@ public fun parseOpml(xml: String): Opml {
 
 public fun youtubeChannelFromFeedUrl(xmlUrl: String): String? {
     val m = Regex("^https?://([^/?#]+)/feeds/videos\\.xml\\?([^#]*)", RegexOption.IGNORE_CASE).find(xmlUrl) ?: return null
-    if (!m.groupValues[1].lowercase().substringBefore(':').endsWith("youtube.com")) return null
+    val host = m.groupValues[1].lowercase().substringBefore(':')
+    if (host != "youtube.com" && !host.endsWith(".youtube.com")) return null
     return m.groupValues[2].split('&').map { it.split('=', limit = 2) }
         .firstOrNull { it[0] == "channel_id" && it.size == 2 && it[1].isNotEmpty() }?.get(1)
 }
