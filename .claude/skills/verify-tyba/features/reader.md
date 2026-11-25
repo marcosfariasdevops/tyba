@@ -13,7 +13,7 @@ A comic chapter (ADR 0069) opens in the reader instead of the player, from every
 
 ## How to get to it (user POV)
 
-- `Browse`, `Sections`, `Comics`, then the `Fixture Comic` or `Fixture Webtoon` card, then `Read …` or a chapter row.
+- `Browse`, the `Fake Channel` tile, its `Comics` chip (behind the `+N` chip on a phone), then the `Fixture Comic` or `Fixture Webtoon` card, then `Read …` or a chapter row.
 
 ## Driving it with journey.sh
 

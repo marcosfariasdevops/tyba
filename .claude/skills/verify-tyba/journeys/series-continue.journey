@@ -3,7 +3,7 @@
 size desktop
 seed showcase
 click Browse
-click Sections
+click Fake Channel
 click Latest episodes
 card Fixture Show
 expect Play S1 E1
