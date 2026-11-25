@@ -87,7 +87,14 @@ public interface TrackedDao {
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
     @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
+
+    /** Finished entries per series of [source], counted like [finishedEntries]; series with none are absent. */
+    @Query("SELECT seriesId, SUM(n) AS n FROM (SELECT json_extract(episode, '\$.seriesId') AS seriesId, COUNT(*) AS n FROM history WHERE source = :source AND finished = 1 GROUP BY 1 UNION ALL SELECT seriesId, COUNT(*) AS n FROM pending_progress WHERE source = :source AND finished = 1 GROUP BY seriesId) WHERE seriesId IS NOT NULL GROUP BY seriesId")
+    public suspend fun finishedEntriesBySeries(source: String): List<SeriesCount>
 }
+
+/** The finished entries [n] of one series, from [TrackedDao.finishedEntriesBySeries]. */
+public data class SeriesCount(val seriesId: String, val n: Int)
 
 /** Adds a series the user finishes an episode of to the lists, as In progress (ADR 0070). */
 public val TrackSeriesPref: Pref<Boolean> = boolPref("tracking.auto", PrefScope.SYNCED, true)
