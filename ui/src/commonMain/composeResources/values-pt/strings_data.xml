@@ -30,7 +30,7 @@
     <string name="data_export_action">Exportar</string>
     <string name="data_backup_hint">Escolha o que vai no arquivo: títulos, histórico, playlists, extensões e configurações</string>
     <string name="data_backup_action">Fazer backup</string>
-    <string name="data_auto_hint">Desativado. Escolha uma pasta para guardar um backup recente.</string>
+    <string name="data_auto_hint">Desativado. Escolha uma pasta para guardar os backups recentes.</string>
     <string name="data_auto_off">Backup automático desativado</string>
     <string name="data_change_folder">Alterar</string>
     <string name="data_category_mode">Categorizar automaticamente</string>
@@ -95,4 +95,19 @@
         <item quantity="one">%1$d extensão não pôde ser instalada de novo: %2$s</item>
         <item quantity="other">%1$d extensões não puderam ser instaladas de novo: %2$s</item>
     </plurals>
+    <string name="data_auto_interval">Fazer backup a cada</string>
+    <string name="data_auto_interval_6h">6 horas</string>
+    <string name="data_auto_interval_12h">12 horas</string>
+    <string name="data_auto_interval_24h">24 horas</string>
+    <string name="data_auto_interval_2d">2 dias</string>
+    <string name="data_auto_interval_week">Semana</string>
+    <string name="data_auto_keep">Cópias a manter</string>
+    <plurals name="data_auto_keep_value">
+        <item quantity="one">Manter %1$d cópia</item>
+        <item quantity="other">Manter %1$d cópias</item>
+    </plurals>
+    <string name="data_auto_sections">Seções dos backups automáticos</string>
+    <string name="data_auto_sections_hint">O que cada backup automático guarda</string>
+    <string name="data_auto_sections_note">Backups automáticos nunca são criptografados, então nunca guardam Segredos.</string>
+    <string name="data_auto_sections_action">Escolher</string>
 </resources>

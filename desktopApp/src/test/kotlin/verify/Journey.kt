@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.core.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
@@ -186,7 +187,7 @@ class Journey {
         if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
-        fixture.library.start(CoroutineScope(Job().apply { cancel() })) { _, _ -> }
+        fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         try {

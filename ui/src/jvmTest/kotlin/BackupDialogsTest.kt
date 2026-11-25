@@ -32,6 +32,24 @@ class BackupDialogsTest {
         assertEquals(DEFAULT_BACKUP_SECTIONS - BackupSection.NETWORK - BackupSection.PERSONALIZATION to null, picked)
     }
 
+    @Test fun theAutoBackupDialogNeverOffersSecrets() = runDesktopComposeUiTest(900, 1200) {
+        var picked: Set<BackupSection>? = null
+        setContent { TestHost(testLibrary()) { AutoBackupSectionsDialog(DEFAULT_BACKUP_SECTIONS, {}) { picked = it } } }
+        waitForIdle()
+        onNodeWithTag("section-SECRETS").assertDoesNotExist()
+        onNodeWithTag("section-TITLES").performClick()
+        onNode(hasText("Save")).performClick()
+        waitForIdle()
+        assertEquals(DEFAULT_BACKUP_SECTIONS - BackupSection.TITLES, picked)
+    }
+
+    @Test fun theAutoBackupDialogCannotSaveWithNothingTicked() = runDesktopComposeUiTest(900, 1200) {
+        setContent { TestHost(testLibrary()) { AutoBackupSectionsDialog(setOf(BackupSection.TITLES), {}) {} } }
+        waitForIdle()
+        onNodeWithTag("section-TITLES").performClick()
+        onNode(hasText("Save")).assertIsNotEnabled()
+    }
+
     @Test fun secretsCanBeTickedOnlyOnceAPasswordIsTypedTwice() = runDesktopComposeUiTest(900, 1200) {
         var picked: Pair<Set<BackupSection>, String?>? = null
         setContent { TestHost(testLibrary()) { BackupSectionsDialog({}) { s, p -> picked = s to p } } }
