@@ -151,7 +151,7 @@ private suspend fun Library.typed(m: NewMember): NewMember =
 // why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
+internal fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {

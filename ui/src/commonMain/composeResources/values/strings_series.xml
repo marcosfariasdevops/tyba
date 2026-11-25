@@ -39,4 +39,20 @@
         <item quantity="other">Download %1$d</item>
     </plurals>
     <string name="series_download_load_failed">Could not load the chapters: %1$s</string>
+    <string name="series_volume_done">Read</string>
+    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_finished_count">%1$d read</string>
+    <plurals name="series_volume_chapters">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="series_volume_download">Download volume</string>
+    <string name="series_volumes">Volumes</string>
+    <string name="series_cover_view">View cover</string>
+    <string name="series_cover_change">Change cover…</string>
+    <string name="series_cover_reset">Reset cover</string>
+    <string name="series_cover_not_image">That file is not an image (PNG, JPEG, WebP or GIF).</string>
+    <string name="series_cover_too_large">That image is larger than 10 MB.</string>
+    <string name="series_tag_empty">The source lists no works under this tag.</string>
+    <string name="series_tag_open">Works tagged %1$s</string>
 </resources>

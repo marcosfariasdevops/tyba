@@ -74,6 +74,8 @@ public class Library(
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (ADR 0069). */
+    public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */

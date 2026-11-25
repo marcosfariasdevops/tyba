@@ -11,7 +11,7 @@ The six statuses of [0070](0070-tracking-lists.md) say where a work stands, not 
 - **Each tag is a view.** In Library, the tags follow the statuses under a Tags heading, with their counts. A tag opens the same poster grid as a status, filtered by the tag, with chips for the statuses next to the type chips, and actions to rename or delete the tag.
 - **Sync and backup.** The column syncs with the row, under *History and progress* as 0070 says, and goes into the backup. An older backup reads no tags. With backup sections (#170), tags go with the Titles section.
 - **Untracking drops the tags**, since they live on the row.
-- Database 33 adds the column, which defaults to empty.
+- Database 34 adds the column, which defaults to empty.
 
 ## Alternatives
 - **A tag table and a work-to-tag table.** That allows a tag with no works and a tag order, but it adds two synced tables and their merge rules for a list the user builds by tagging works anyway.

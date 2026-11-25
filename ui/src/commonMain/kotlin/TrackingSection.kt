@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.library.customCover
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -299,6 +300,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
 @Composable
 private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
     val nav = LocalShell.current.nav
+    val custom by remember(w.source, w.seriesId) { library.customCover(w.source, w.seriesId) }.collectAsState(null)
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(Res.string.common_more_options)
@@ -307,7 +309,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
             .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            w.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+            (custom ?: w.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
             w.score?.let { s ->
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))

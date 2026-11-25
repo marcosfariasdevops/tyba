@@ -22,6 +22,9 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+// why: the suggestions are computed off the UI thread, and a loaded CI machine took longer than 5-10 s (#157)
+private const val WAIT = 30_000L
+
 /** Suggested links, one copy per video and the source order (ADR 0040). */
 @OptIn(ExperimentalTestApi::class)
 class MediaLinkMatchingTest {
@@ -45,7 +48,7 @@ class MediaLinkMatchingTest {
         val up = s(Res.string.source_order_up, "youtube")
         val actions = onNodeWithTag("source-order-youtube").performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label == up }.action() }
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(SourceOrderPref) } == listOf("youtube", "peertube", "rss") }
     }
 
     @Test
@@ -58,12 +61,12 @@ class MediaLinkMatchingTest {
             db.feed().upsertAll(pairs)
         }
         setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}) } }
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
         onNodeWithText(s(Res.string.match_dismiss)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(DismissedLinksPref) }.size == 1 }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(DismissedLinksPref) }.size == 1 }
+        waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -80,7 +83,7 @@ class MediaLinkMatchingTest {
             lib.rematchAll()
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = WAIT) { onAllNodes(hasContentDescription("Talk number 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(3, onAllNodes(hasContentDescription("alk number", substring = true) and hasClickAction()).fetchSemanticsNodes().size)
         assertEquals(3, onAllNodes(hasContentDescription(s(Res.string.match_also_on, "peertube")), useUnmergedTree = true).fetchSemanticsNodes().size)
     }

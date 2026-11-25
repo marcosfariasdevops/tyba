@@ -58,7 +58,6 @@ internal fun derivedPlaylistId(builtin: BuiltinPlaylist?, remoteSource: String?,
 
 private const val NEW_IDS = "the restore inserts new ids"
 private const val REFRESH = "refresh state; the next refresh rebuilds it"
-private const val DETAILS = "fetched again from the source by the avatar sweep (ADR 0033)"
 
 /**
  * Every Room table, each with its backup role, sync role and id policy. Synced tables come in apply order: parents before children.
@@ -73,9 +72,8 @@ internal object Tables {
             SyncRole.Synced(SyncType.EXTENSIONS, "R.url != 'local:'")),
         Table("extensions", BackupRole.Left("code is reinstalled from the trusted repos"), SyncRole.Synced(SyncType.EXTENSIONS, "R.repoUrl != 'local:'")),
         Table("grants", BackupRole.Mapped(setOf("extensionId", "domain")), SyncRole.Synced(SyncType.EXTENSIONS)),
-        Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind"),
-            mapOf("lastRefreshMillis" to REFRESH, "lastError" to REFRESH, "uploadGapMillis" to "derived from the feed; the next refresh rebuilds it",
-                "description" to DETAILS, "tags" to DETAILS)),
+        Table("subscriptions", BackupRole.Mapped(setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "description", "tags"),
+            mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (ADR 0083)", "lastError" to "$REFRESH; a restore keeps the local value (ADR 0083)")),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS)),
         Table("user_groups", BackupRole.Mapped(setOf("name", "position", "types", "sources", "allChannels", "autoCategory", "ruleFields", "ruleText", "ruleRegex"), mapOf("id" to NEW_IDS)),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS), IdPolicy.Derived(listOf("autoCategory")) { (category) -> category?.let(::categoryGroupId) }),
@@ -137,6 +135,8 @@ internal object Tables {
                 "attempts" to "retry state of this device", "retryAtMillis" to "retry state of this device", "error" to "retry state of this device",
             )),
             SyncRole.Local("the files are on this device")),
+        Table("custom_covers", BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (ADR 0081)"),
+            SyncRole.Local("images of the user's own, too large for the change log (ADR 0081)")),
         Table("extension_store", BackupRole.Left("an extension's private state on this device"), SyncRole.Local("an extension's private state on this device")),
         Table("sync_log", BackupRole.Left("device sync's change log; a restore is logged as new changes"), SyncRole.Local("the change log itself")),
         Table("sync_state", BackupRole.Left("this device's sync identity and clock"), SyncRole.Local("this device's sync identity and clock")),

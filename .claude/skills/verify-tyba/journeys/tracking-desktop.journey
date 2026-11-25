@@ -5,7 +5,7 @@ click Library
 expect Tracking
 shot library-empty-lists
 click Browse
-click Sections
+click Fake Channel
 click Latest episodes
 card Fixture Show
 expect Add to library
