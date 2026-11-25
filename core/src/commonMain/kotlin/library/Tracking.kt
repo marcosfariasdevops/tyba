@@ -7,6 +7,8 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
@@ -82,8 +84,8 @@ public interface TrackedDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<TrackedWork>)
     @Query("DELETE FROM tracked WHERE source = :source AND seriesId = :seriesId") public suspend fun delete(source: String, seriesId: String)
     @Query("DELETE FROM tracked") public suspend fun deleteAll()
-    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
-    @Query("SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId")
+    // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
+    @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
 }
 
@@ -138,7 +140,13 @@ public suspend fun Library.setTrackStatus(source: String, seriesId: String, stat
 }
 
 public suspend fun Library.untrack(source: String, seriesId: String) {
-    db.tracked().delete(source, seriesId)
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            db.tracked().delete(source, seriesId)
+            db.pendingProgress().deleteForWork(source, seriesId)
+            db.trackerRecords().deleteForWork(source, seriesId)
+        }
+    }
 }
 
 /** A status picked by hand: In progress sets the start date and Completed the finish date when they are empty; finishing again (from Again) counts a rewatch. */

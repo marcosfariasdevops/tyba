@@ -49,6 +49,7 @@ public suspend fun Library.cachedSectionEntries(source: String, seriesId: String
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
     val page = callSource(source) { it.section(seriesId, sectionId, cursor) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
+    applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
     return page
 }
 
@@ -82,8 +83,21 @@ internal suspend fun Library.seriesFeed(rt: ExtensionRuntime, sub: Subscription,
     val series = known ?: rt.series(sub.creatorId).also { keepSeriesDetails(sub, it) }
     val section = series.sections.lastOrNull() ?: return emptyList()
     // why: the feed and its notifications only carry what can open; the series page still lists an unavailable chapter (API 1.29.0)
-    return rt.section(series.id, section.id).items.filter { it.unavailable == null }.map {
+    val page = rt.section(series.id, section.id)
+    applyPendingSafely(sub.source, series.id, EntryRef(series.id, series.title, section.id, section.number), page.items)
+    return page.items.filter { it.unavailable == null }.map {
         it.withEntry(EntryRef(series.id, series.title, section.id, section.number)).toFeedItem(sub, now).copy(creatorName = series.title)
+    }
+}
+
+// why: a failure of the import's leftovers must never fail the page that happens to load the chapters
+private suspend fun Library.applyPendingSafely(source: String, seriesId: String, ref: EntryRef, items: List<Item>) {
+    try {
+        applyPendingProgress(source, seriesId, ref, items)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
     }
 }
 
