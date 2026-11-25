@@ -29,32 +29,8 @@ public enum class BackupSection { TITLES, HISTORY, PLAYLISTS, EXTENSIONS, SETTIN
 /** What a backup holds unless the user picks otherwise: every section but Secrets (ADR 0086). */
 public val DEFAULT_BACKUP_SECTIONS: Set<BackupSection> = BackupSection.entries.toSet() - BackupSection.SECRETS
 
-internal val PROXY_KEY: String = ProxyPref.key
-internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPasswordPref.key)
-
-// why: not the failure count or the wait, which belong to the tries made on this device
-internal val LOCK_KEYS: Set<String> = setOf(AppLockPref.key, LockTimeoutPref.key, LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
-
 /** [MERGE] joins the backup with this device's data; [REPLACE] swaps each picked section for the backup's (ADR 0085). */
 public enum class RestoreMode { MERGE, REPLACE }
-
-// why: an allowlist, so a new device setting stays out of backups until someone decides it belongs to one
-private val PERSONALIZATION_KEYS = listOf(
-    "${DEVICE_PREFIX}theme.", "${DEVICE_PREFIX}ui.", "${DEVICE_PREFIX}gestures", "${DEVICE_PREFIX}language", "${DEVICE_PREFIX}library.start",
-    "${DEVICE_PREFIX}player.anchor", "${DEVICE_PREFIX}player.panelWidth", "${DEVICE_PREFIX}player.keepAwake", "${DEVICE_PREFIX}player.systemBrightness",
-    "${DEVICE_PREFIX}player.systemVolume", "${DEVICE_PREFIX}desktop.closeMinimizes",
-)
-
-/** The section a setting travels in: App settings for a synced one, Personalization or Network for some device ones, null for one never backed up (ADR 0085). */
-public fun backupSectionOf(key: String): BackupSection? = if (PrefScope.of(key) == PrefScope.SYNCED) BackupSection.SETTINGS else deviceSection(key)
-
-/** The section a device setting travels in, or null; null for a synced one too. */
-internal fun deviceSection(key: String): BackupSection? = when {
-    !key.startsWith(DEVICE_PREFIX) -> null
-    key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
-    key == "${DEVICE_PREFIX}net.proxy" || key.startsWith("${DEVICE_PREFIX}relay.") -> BackupSection.NETWORK
-    else -> null
-}
 
 /** A read backup, checked, waiting for the user to pick the repos to trust and the [sections] to restore. */
 public class RestorePreview internal constructor(internal val backup: Backup, public val repos: List<RestoreRepo>) {
@@ -107,10 +83,10 @@ public suspend fun Library.restoreBackup(
             }
             for (section in listOf(BackupSection.PERSONALIZATION, BackupSection.NETWORK)) {
                 if (section !in pick) continue
-                if (replace) db.settings().list().filter { deviceSection(it.key) == section }.forEach { db.settings().delete(it.key) }
+                if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
                 // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
                 val values = if (section == BackupSection.PERSONALIZATION) b.personalization else b.network
-                for ((k, v) in values) if (deviceSection(k) == section) db.settings().put(Setting(k, v))
+                for ((k, v) in values) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
             }
             if (BackupSection.SECRETS in pick) b.secrets?.let { restoreSecrets(it) }
         }

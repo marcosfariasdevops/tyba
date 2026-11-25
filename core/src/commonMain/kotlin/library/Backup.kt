@@ -540,7 +540,7 @@ private suspend fun Library.readBackupTables(): Backup {
     val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
     val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
     val settings = db.settings().list()
-    fun device(section: BackupSection) = settings.filter { deviceSection(it.key) == section }.associate { it.key to it.value }
+    fun device(section: BackupSection) = settings.filter { backupSectionOf(it.key) == section }.associate { it.key to it.value }
     val extensions = db.extensions().list().filter { !it.isLocal }
     val signed = extensions.map { it.id }.toSet()
     return Backup(
