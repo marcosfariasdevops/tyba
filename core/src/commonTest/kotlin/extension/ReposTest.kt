@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.extension
 
+import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.core.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.core.library.Grant
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.Repo
@@ -231,13 +233,24 @@ class ReposTest {
         src.install(url, entry(), approved = ALL)
         src.addGrant("test.ext", "video.example.org")
         src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.core.library.StoredValue("test.ext", "token", "t1"))
-        val bytes = src.exportBackup()
+        val bytes = src.exportBackup(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
         val dst = lib()
-        val r = dst.restoreBackup(bytes)
+        val r = dst.restoreBackup(dst.previewRestore(bytes, "password"))
         assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.core.library.ExtensionRestore("test.ext", "Test", true)), r.extensions)
         assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
         assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
         assertTrue(dst.db.extensions().installed("test.ext")!!.code.isNotEmpty())
+    }
+
+    @Test fun aBackupWithoutSecretsInstallsTheExtensionButNotItsStore() = runBlocking<Unit> {
+        val src = lib()
+        src.trustRepo(src.previewRepo("repo.test"))
+        src.install(url, entry(), approved = ALL)
+        src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.core.library.StoredValue("test.ext", "token", "t1"))
+        val dst = lib()
+        dst.restoreBackup(src.exportBackup())
+        assertTrue(dst.db.extensions().installed("test.ext") != null)
+        assertEquals(emptyList(), dst.db.extensions().storeOf("test.ext"))
     }
 
     @Test fun anExtensionThatNowNeedsNewDomainsIsReportedNotInstalled() = runBlocking<Unit> {

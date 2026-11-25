@@ -10,9 +10,30 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.install
 import io.gitlab.marcosfariasdev.tyba.core.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.semver
+import io.gitlab.marcosfariasdev.tyba.core.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockFailuresPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockRecoveryPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockRetryAtPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretKindPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockSecretPref
+import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPasswordPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.ProxyUserPref
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** What a backup holds and what a restore takes, picked by the user (ADR 0085). */
-public enum class BackupSection { TITLES, HISTORY, PLAYLISTS, EXTENSIONS, SETTINGS, PERSONALIZATION, NETWORK }
+/** What a backup holds and what a restore takes, picked by the user (ADR 0085). [SECRETS] only goes in an encrypted backup (ADR 0086). */
+public enum class BackupSection { TITLES, HISTORY, PLAYLISTS, EXTENSIONS, SETTINGS, PERSONALIZATION, NETWORK, SECRETS }
+
+/** What a backup holds unless the user picks otherwise: every section but Secrets (ADR 0086). */
+public val DEFAULT_BACKUP_SECTIONS: Set<BackupSection> = BackupSection.entries.toSet() - BackupSection.SECRETS
+
+internal val PROXY_KEY: String = ProxyPref.key
+internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPasswordPref.key)
+
+// why: not the failure count or the wait, which belong to the tries made on this device
+internal val LOCK_KEYS: Set<String> = setOf(AppLockPref.key, LockTimeoutPref.key, LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
 
 /** [MERGE] joins the backup with this device's data; [REPLACE] swaps each picked section for the backup's (ADR 0085). */
 public enum class RestoreMode { MERGE, REPLACE }
@@ -47,8 +68,12 @@ public data class ExtensionRestore(val id: String, val name: String, val install
 
 public data class RestoreResult(val droppedGrants: Int, val extensions: List<ExtensionRestore> = emptyList())
 
-/** Reads and checks [bytes] (throws [BackupRejected]) and compares its repos with the pinned ones. Writes nothing. */
-public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = decode(bytes).let { RestorePreview(it, compareRepos(it.repos)) }
+/**
+ * Reads and checks [bytes], decrypting them with [password] when [isEncryptedBackup], and compares its repos with the pinned ones. Writes nothing.
+ * Throws [BackupRejected], for a wrong or missing password too.
+ */
+public suspend fun Library.previewRestore(bytes: ByteArray, password: String? = null): RestorePreview =
+    withContext(Dispatchers.Default) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(it.repos)) }
 
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = restoreBackup(previewRestore(bytes), mode = mode)
@@ -87,10 +112,12 @@ public suspend fun Library.restoreBackup(
                 val values = if (section == BackupSection.PERSONALIZATION) b.personalization else b.network
                 for ((k, v) in values) if (deviceSection(k) == section) db.settings().put(Setting(k, v))
             }
+            if (BackupSection.SECRETS in pick) b.secrets?.let { restoreSecrets(it) }
         }
     }
     ensureBuiltins()
-    val extensions = if (BackupSection.EXTENSIONS in pick) reinstallExtensions(b, replace) else emptyList()
+    val extensions = if (BackupSection.EXTENSIONS in pick) reinstallExtensions(b) else emptyList()
+    if (BackupSection.SECRETS in pick) restoreStore(b.secrets?.extensionStore.orEmpty(), replace)
     return RestoreResult(dropped, extensions)
 }
 
@@ -249,10 +276,25 @@ private suspend fun Library.restorePlaylists(b: Backup, replace: Boolean) {
 }
 
 /**
- * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
- * domains approved on the device that made the backup. Then the extensions' stored values: on a merge only the keys this device lacks.
+ * The backup's values win for the keys it holds, in merge and replace alike, so a restore never turns the lock off or drops a login. The proxy login
+ * only goes onto the proxy address it was made for; the lock's secret starts with no failed tries.
  */
-private suspend fun Library.reinstallExtensions(b: Backup, replace: Boolean): List<ExtensionRestore> {
+private suspend fun Library.restoreSecrets(s: BSecrets) {
+    if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
+        for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) db.settings().put(Setting(k, v))
+    }
+    for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
+    if (LockSecretPref.key in s.lock) {
+        db.settings().delete(LockFailuresPref.key)
+        db.settings().delete(LockRetryAtPref.key)
+    }
+}
+
+/**
+ * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
+ * domains approved on the device that made the backup.
+ */
+private suspend fun Library.reinstallExtensions(b: Backup): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in b.extensions.orEmpty().distinctBy { it.id }) {
         if (db.extensions().installed(e.id) != null) continue
@@ -268,7 +310,12 @@ private suspend fun Library.reinstallExtensions(b: Backup, replace: Boolean): Li
             }
         }.getOrElse { ExtensionRestore(e.id, e.name, false, it.message ?: it::class.simpleName) }
     }
-    val store = b.extensionStore.orEmpty().groupBy { it.extensionId }
+    return outcomes
+}
+
+/** The stored values of installed extensions (ADR 0086): on a merge only the keys this device lacks. */
+private suspend fun Library.restoreStore(values: List<BStored>, replace: Boolean) {
+    val store = values.groupBy { it.extensionId }
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
             for ((id, values) in store) {
@@ -279,5 +326,4 @@ private suspend fun Library.reinstallExtensions(b: Backup, replace: Boolean): Li
             }
         }
     }
-    return outcomes
 }
