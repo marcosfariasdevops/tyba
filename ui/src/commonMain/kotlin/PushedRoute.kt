@@ -19,7 +19,7 @@ internal class PushedKind<T : PushedRoute>(val type: KClass<T>, val name: String
 private inline fun <reified T : PushedRoute> kind(name: String) = PushedKind(T::class, name, { it.hasRoute<T>() }, { it.toRoute<T>() })
 
 /** The one list of pushed routes: a new [PushedRoute] needs an entry here, and `PushedRoutesTest` fails until it has one. */
-internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>("channel"), kind<SeriesRoute>("series"), kind<MediaLinkRoute>("mediaLink"), kind<RemotePlaylistRoute>("remotePlaylist"))
+internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>("channel"), kind<SeriesRoute>("series"), kind<MediaLinkRoute>("mediaLink"), kind<RemotePlaylistRoute>("remotePlaylist"), kind<TagRoute>("tag"))
 
 /** The page's name for diagnostics: a pushed kind's own name, else the top-level route's. Never carries an id or a title. */
 internal fun screenName(destination: NavDestination?): String? =

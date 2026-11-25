@@ -96,6 +96,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.core.library.seriesContinue
+import io.gitlab.marcosfariasdev.tyba.core.library.browsesTags
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.core.library.customCover
 import io.gitlab.marcosfariasdev.tyba.core.library.resetCustomCover
 import androidx.compose.foundation.clickable
@@ -163,6 +165,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val downloads = LocalPlayerUi.current.downloads
     val notices = LocalNotices.current
     var picking by remember { mutableStateOf(false) }
+    val shell = LocalShell.current
+    // why: ADR 0082, the source's tags when it gives them (they carry ids it can list), else its genres by name
+    val seriesTags = series?.let { s -> s.tags.ifEmpty { s.genres.map { Tag("", it) } } }.orEmpty()
+    val browsesTags by produceState(false, route.source) { value = library.browsesTags(route.source) }
     val customCover by remember(route) { library.customCover(route.source, route.seriesId) }.collectAsState(null)
     val cover: Any? = customCover ?: series?.poster ?: route.poster
     var viewingCover by remember { mutableStateOf(false) }
@@ -223,7 +229,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             cover?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
                         }
                         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                            listOfNotNull(series?.year?.toString(), series?.genres?.joinToString(", ")?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
+                            series?.year?.toString()?.let {
                                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(sourceLabel(route.source, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -247,6 +253,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
                         if (body.comic) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
+                    TagChips(seriesTags, browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
                     info?.error?.let { Text(stringResource(Res.string.series_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 }
