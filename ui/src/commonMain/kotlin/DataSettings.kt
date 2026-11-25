@@ -71,6 +71,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.core.library.exportOpml
 import io.gitlab.marcosfariasdev.tyba.core.library.ImportOutcome
 import io.gitlab.marcosfariasdev.tyba.core.library.importFile
+import io.gitlab.marcosfariasdev.tyba.core.library.MihonImportResult
+import io.gitlab.marcosfariasdev.tyba.core.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.core.library.isMihonBackup
+import io.gitlab.marcosfariasdev.tyba.core.library.previewMihon
 import io.gitlab.marcosfariasdev.tyba.core.library.BackupRejected
 import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.core.library.isEncryptedBackup
@@ -100,6 +104,8 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
     var backupPassword by remember { mutableStateOf<String?>(null) }
+    var mihon by remember { mutableStateOf<MihonPreview?>(null) }
+    var mihonResult by remember { mutableStateOf<MihonImportResult?>(null) }
     var lockedFile by remember { mutableStateOf<ByteArray?>(null) }
     val folderValue = rememberPref(library, AutoBackupFolderPref).value
     val lastValue = rememberPref(library, AutoBackupLastPref).value
@@ -120,7 +126,13 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 
     val importer = rememberFilePickerLauncher(type = FileKitType.File()) { file ->
-        if (file != null) launchOp {
+        if (file != null && isMihonBackup(file.name)) scope.launch {
+            try {
+                mihon = library.previewMihon(file.readBytes())
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) {
+                notices.show(getString(Res.string.common_failed, e.errorText()))
+            }
+        } else if (file != null) launchOp {
             when (val o = library.importFile(file.name, file.readBytes())) {
                 ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
                 is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
@@ -151,6 +163,21 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         }
     }
 
+    mihon?.let { preview ->
+        MihonImportDialog(library, preview, { mihon = null }) { result, reposAdded ->
+            mihon = null
+            if (result.notImported.isNotEmpty()) mihonResult = result
+            scope.launch {
+                notices.show(
+                    listOfNotNull(
+                        getString(Res.string.mihon_result, result.added, result.merged, result.notImported.size),
+                        reposAdded.takeIf { it > 0 }?.let { getPluralString(Res.plurals.mihon_result_repos, it, it) },
+                    ).joinToString(". "),
+                )
+            }
+        }
+    }
+    mihonResult?.let { MihonNotImportedDialog(it) { mihonResult = null } }
     lockedFile?.let { bytes ->
         BackupPasswordDialog({ lockedFile = null }) { password ->
             try {

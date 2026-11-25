@@ -6,7 +6,7 @@
     <string name="data_add_feed_url">订阅源地址</string>
     <string name="data_add_feed_error">无法添加订阅源：%1$s</string>
     <string name="data_import">导入订阅</string>
-    <string name="data_import_hint">OPML、Takeout CSV、FreeTube 或 NewPipe 文件</string>
+    <string name="data_import_hint">OPML、Takeout CSV、FreeTube、NewPipe 或 Mihon 备份</string>
     <string name="data_export">导出订阅</string>
     <string name="data_backup">创建备份</string>
     <string name="data_restore">恢复备份</string>

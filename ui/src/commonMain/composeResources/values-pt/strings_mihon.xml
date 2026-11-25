@@ -1,0 +1,43 @@
+<resources>
+    <string name="mihon_title">Importar do Mihon</string>
+    <string name="mihon_import_action">Importar</string>
+    <string name="mihon_summary">%1$d obras, %2$d categorias, %3$d fontes</string>
+    <string name="mihon_sources">Fontes</string>
+    <string name="mihon_fetch_body">Para associar as fontes pelo endereço, o Tyba baixa as listas de fontes destes repositórios. Nada deles é instalado nem executado.</string>
+    <string name="mihon_fetch">Buscar listas de fontes</string>
+    <string name="mihon_fetch_failed">Não foi possível ler: %1$s</string>
+    <string name="mihon_no_repos">Este backup não lista repositórios; as fontes são associadas pelo nome.</string>
+    <string name="mihon_match_domain">Associada pelo endereço</string>
+    <string name="mihon_match_name">Associada pelo nome</string>
+    <string name="mihon_match_picked">Escolhida por você</string>
+    <string name="mihon_match_none">Sem associação: suas obras não serão importadas</string>
+    <string name="mihon_skip">Ignorar</string>
+    <string name="mihon_categories">Categorias</string>
+    <string name="mihon_target_tag">Tag: %1$s</string>
+    <string name="mihon_new_tag">Nova tag…</string>
+    <string name="mihon_new_tag_title">Nova tag</string>
+    <string name="mihon_follow">Seguir novos capítulos</string>
+    <string name="mihon_follow_hint">Adiciona cada obra às Inscrições; os capítulos carregam na próxima atualização.</string>
+    <string name="mihon_repos">Repositórios</string>
+    <string name="mihon_repos_hint">Repositórios do Mihon. O Tyba só adiciona um se for um repositório do Tyba.</string>
+    <string name="mihon_repo_added_already">Já adicionado</string>
+    <string name="mihon_repo_checking">Verificando…</string>
+    <string name="mihon_repo_fingerprint">Chave %1$s</string>
+    <string name="mihon_repo_not_tyba">Não é um repositório do Tyba</string>
+    <string name="mihon_repo_key_changed">A chave mudou desde que você o adicionou</string>
+    <string name="mihon_not_imported">Não importadas (%1$d)</string>
+    <string name="mihon_and_more">e mais %1$d</string>
+    <string name="mihon_result">%1$d obras importadas, %2$d já na biblioteca; %3$d não importadas</string>
+    <string name="mihon_reason_no_source">Nenhuma extensão para a fonte</string>
+    <string name="mihon_reason_not_recognised">A extensão não reconhece o link</string>
+    <string name="mihon_result_title">Obras não importadas</string>
+    <string name="mihon_close">OK</string>
+    <plurals name="mihon_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">%1$d repositório adicionado</item>
+        <item quantity="other">%1$d repositórios adicionados</item>
+    </plurals>
+</resources>

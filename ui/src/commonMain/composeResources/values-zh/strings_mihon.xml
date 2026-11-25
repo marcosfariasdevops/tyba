@@ -1,0 +1,43 @@
+<resources>
+    <string name="mihon_title">从 Mihon 导入</string>
+    <string name="mihon_import_action">导入</string>
+    <string name="mihon_summary">%1$d 部作品，%2$d 个分类，%3$d 个来源</string>
+    <string name="mihon_sources">来源</string>
+    <string name="mihon_fetch_body">为了按地址匹配来源，Tyba 会下载这些仓库的来源列表。其中的内容不会被安装或运行。</string>
+    <string name="mihon_fetch">获取来源列表</string>
+    <string name="mihon_fetch_failed">无法读取：%1$s</string>
+    <string name="mihon_no_repos">此备份没有列出仓库；来源按名称匹配。</string>
+    <string name="mihon_match_domain">按地址匹配</string>
+    <string name="mihon_match_name">按名称匹配</string>
+    <string name="mihon_match_picked">由你选择</string>
+    <string name="mihon_match_none">未匹配：其作品不会被导入</string>
+    <string name="mihon_skip">跳过</string>
+    <string name="mihon_categories">分类</string>
+    <string name="mihon_target_tag">标签：%1$s</string>
+    <string name="mihon_new_tag">新标签…</string>
+    <string name="mihon_new_tag_title">新标签</string>
+    <string name="mihon_follow">关注新章节</string>
+    <string name="mihon_follow_hint">把每部作品加入订阅；章节在下次刷新时加载。</string>
+    <string name="mihon_repos">仓库</string>
+    <string name="mihon_repos_hint">来自 Mihon 的仓库。只有当它是 Tyba 仓库时，Tyba 才会添加。</string>
+    <string name="mihon_repo_added_already">已添加</string>
+    <string name="mihon_repo_checking">检查中…</string>
+    <string name="mihon_repo_fingerprint">密钥 %1$s</string>
+    <string name="mihon_repo_not_tyba">不是 Tyba 仓库</string>
+    <string name="mihon_repo_key_changed">自你添加后其密钥已更改</string>
+    <string name="mihon_not_imported">未导入（%1$d）</string>
+    <string name="mihon_and_more">另有 %1$d 部</string>
+    <string name="mihon_result">已导入 %1$d 部作品，%2$d 部已在书库中；%3$d 部未导入</string>
+    <string name="mihon_reason_no_source">没有对应来源的扩展</string>
+    <string name="mihon_reason_not_recognised">扩展无法识别其链接</string>
+    <string name="mihon_result_title">未导入的作品</string>
+    <string name="mihon_close">确定</string>
+    <plurals name="mihon_works">
+        <item quantity="one">%1$d 部作品</item>
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="mihon_result_repos">
+        <item quantity="one">已添加 %1$d 个仓库</item>
+        <item quantity="other">已添加 %1$d 个仓库</item>
+    </plurals>
+</resources>
