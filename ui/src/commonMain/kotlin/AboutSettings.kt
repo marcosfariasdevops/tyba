@@ -95,7 +95,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
                     item { SettingRow(name, license, onClick = { uri.openUri(url) }) }
                 }
                 item { SectionHeader(stringResource(Res.string.about_assets)) }
-                item { SettingRow("flag-icons", "MIT", onClick = { uri.openUri("https://github.com/lipis/flag-icons") }) }
+                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openUri("https://github.com/catamphetamine/country-flag-icons") }) }
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }

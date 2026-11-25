@@ -70,11 +70,11 @@ internal fun languageName(tag: String): String {
     return Locale.forLanguageTag(t).getDisplayName(Locale.getDefault()).ifEmpty { tag }.replaceFirstChar { it.uppercase() }
 }
 
-/** [tag]'s flag, 4:3 with rounded corners, [height] tall; a generic language icon for an unknown tag. Decorative: the name is shown beside it. */
+/** [tag]'s flag, 3:2 with rounded corners, [height] tall; a generic language icon for an unknown tag. Decorative: the name is shown beside it. */
 @Composable
 internal fun LanguageFlag(tag: String?, modifier: Modifier = Modifier, height: Dp = 12.dp) {
     val country = tag?.let(::flagCountry)
     val flag = country?.let { FLAGS[it] }
     if (country == null || flag == null) Icon(Icons.Default.Translate, null, modifier.testTag("language-flag-none").size(height))
-    else Image(painterResource(flag), null, modifier.testTag("language-flag-$country").height(height).aspectRatio(4f / 3f).clip(RoundedCornerShape(2.dp)))
+    else Image(painterResource(flag), null, modifier.testTag("language-flag-$country").height(height).aspectRatio(3f / 2f).clip(RoundedCornerShape(2.dp)))
 }
