@@ -13,9 +13,9 @@ Core decides the volumes with one pure function, `volumesOf`, and stores own vol
 
 ## Steps
 
-- [ ] ADR 0088 and plan
-- [ ] core tests: volumesOf, own volume storage, block size pref, backup round trip, walking every chapter
-- [ ] core: Volume, CustomVolume, DB 36, Library functions, backup
-- [ ] ui: the shelf draws volumes; walk every chapter; download and read counts per volume
-- [ ] ui: New volume, volume menu (rename, range, cover, delete), Restore source volumes, chapter selection and Move to volume, Chapters per group setting
-- [ ] strings en, pt, zh; screenshots; STATE
+- [x] ADR 0088 and plan
+- [x] core tests: volumesOf, own volume storage, block size pref, backup round trip, walking every chapter
+- [x] core: Volume, CustomVolume, DB 36, Library functions, backup
+- [x] ui: the shelf draws volumes; walk every chapter; download and read counts per volume
+- [x] ui: New volume, volume menu (rename, range, cover, delete), Restore source volumes, chapter selection and Move to volume, Chapters per group setting
+- [x] strings en, pt, zh; screenshots; STATE
