@@ -11,6 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,5 +50,32 @@ class ResolveTest {
 
     @Test fun missingExtensionFails() = runTest {
         assertFailsWith<ExtensionRejected> { testLibrary().resolveMedia(PlayItem("ext.none", "v", ContentType.VIDEO, "T", "u")) }
+    }
+
+    private val web = Stream("https://x/v.mp4", StreamKind.PROGRESSIVE)
+
+    @Test fun extensionSubtitlesKeepOnlyWebAddresses() {
+        val r = Streams(
+            listOf(web),
+            listOf("https://x/a.vtt", "file:///etc/passwd", "/home/u/.ssh/id_rsa", "content://x").map { Subtitle(it, "en") },
+        ).fromExtension()
+        assertEquals(listOf("https://x/a.vtt"), r.subtitles.map { it.url })
+    }
+
+    @Test fun extensionTranslateUrlMustBeWeb() {
+        val r = Streams(
+            listOf(web),
+            listOf(Subtitle("https://x/a.vtt", "en", translateUrl = "file:///x?{lang}"), Subtitle("https://x/b.vtt", "en", translateUrl = "https://t/{lang}")),
+        ).fromExtension()
+        assertNull(r.subtitles[0].translateUrl)
+        assertEquals("https://x/a.vtt", r.subtitles[0].url)
+        assertEquals("https://t/{lang}", r.subtitles[1].translateUrl)
+    }
+
+    @Test fun extensionStreamMustBeWeb() {
+        listOf("file:///etc/passwd", "/etc/passwd").forEach {
+            assertFailsWith<ExtensionRejected> { Streams(listOf(Stream(it, StreamKind.PROGRESSIVE))).fromExtension() }
+        }
+        assertEquals("HTTPS://X/V.MP4", Streams(listOf(Stream("HTTPS://X/V.MP4", StreamKind.PROGRESSIVE))).fromExtension().streams.single().url)
     }
 }
