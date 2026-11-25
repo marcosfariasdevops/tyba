@@ -8,7 +8,9 @@ import kotlinx.coroutines.runBlocking
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrackingTest {
     private val utc = ZoneOffset.UTC
@@ -83,6 +85,14 @@ class TrackingTest {
         val r = l.row()!!
         assertEquals(TrackStatus.COMPLETED, r.status)
         assertEquals(1, r.repeats)
+    }
+
+    @Test fun aFractionalNumberIsNotTheLastEntry() {
+        val s = Series("s1", "Show", "u", sections = listOf(Section("a", "S1", 1, 12)))
+        fun ref(n: Double) = EntryRef("s1", "Show", "a", 1, n)
+        assertFalse(s.isLast(ref(12.5)))
+        assertTrue(s.isLast(ref(12.0)))
+        assertFalse(s.isLast(ref(11.0)))
     }
 
     @Test fun markingUnwatchedRecountsProgressAndKeepsTheStatus() = runBlocking {

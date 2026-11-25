@@ -162,10 +162,10 @@ public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWo
 /** The number of entries of a series when every season says how many it has; null otherwise. */
 public fun Series.totalEntries(): Int? = if (sections.isEmpty() || sections.any { it.entryCount == null }) null else sections.sumOf { it.entryCount!! }
 
-private fun Series.isLast(ref: EntryRef): Boolean {
+internal fun Series.isLast(ref: EntryRef): Boolean {
     val last = sections.lastOrNull() ?: return false
     val count = last.entryCount ?: return false
-    return (ref.sectionId == null || ref.sectionId == last.id) && ref.number?.toInt() == count
+    return (ref.sectionId == null || ref.sectionId == last.id) && ref.number == count.toDouble()
 }
 
 internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()
