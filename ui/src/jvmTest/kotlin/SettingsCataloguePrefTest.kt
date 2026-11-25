@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,6 +19,13 @@ class SettingsCataloguePrefTest {
         val keys = Setting.all.mapNotNull { it.pref?.key }
         assertTrue(keys.isNotEmpty())
         assertEquals(keys.distinct(), keys, "entries sharing a pref key: ${keys.groupBy { it }.filterValues { it.size > 1 }.keys}")
+    }
+
+    @Test
+    fun noEntryTextIsAFormatString() = runBlocking {
+        val formats = Setting.all.flatMap { listOfNotNull(it.title, it.hint, it.searchHint, it.help) }.distinct()
+            .filter { Regex("%\\d*\\$?[sd]").containsMatchIn(getString(it)) }.map { it.key }
+        assertEquals(emptyList(), formats, "settings rows show these strings without their arguments")
     }
 
     @Test
