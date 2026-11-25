@@ -21,7 +21,7 @@ In scope: drawables, the license notice, `LanguageFlag.kt`, the chapter row, the
 Not in scope: core changes, the picker, `SeriesScreen.kt` (002.1 owns it), and `strings_series.xml`.
 
 ## Files
-- `ui/src/commonMain/composeResources/drawable/flag_<cc>.xml` (new, 24 files)
+- `ui/src/commonMain/composeResources/drawable/flag_<cc>.png` (new, 24 files)
 - `ui/src/commonMain/composeResources/files/licenses/flag-icons.txt` (new)
 - `ui/src/commonMain/kotlin/LanguageFlag.kt` (new)
 - `ui/src/commonMain/kotlin/ComicVolumes.kt`
@@ -33,12 +33,7 @@ Not in scope: core changes, the picker, `SeriesScreen.kt` (002.1 owns it), and `
 - `ui/src/jvmTest/kotlin/LanguageFlagTest.kt` (new)
 
 ## Steps
-1. **Get the flags.**
-   - Download flag-icons v7.2.3 into a new empty directory outside the repo, using `curl -L https://github.com/lipis/flag-icons/archive/refs/tags/v7.2.3.tar.gz`.
-   - Take `flags/4x3/<cc>.svg` for: `us br pt es mx cn hk tw jp kr fr de it ru sa in id nl pl se th tr ua vn`. That is 24 countries, the ones in the grill's Q5 map.
-   - Convert each to an Android vector drawable: run `npx --yes svgo --multipass <cc>.svg -o <tmp>.svg`, then `npx --yes svg2vectordrawable -i <tmp>.svg -o ui/src/commonMain/composeResources/drawable/flag_<cc>.xml`.
-   - Use vector XML, not SVG, because Compose Multiplatform reads SVG resources everywhere except Android.
-   - Copy the package's `LICENSE` (MIT, with its copyright line) to `ui/src/commonMain/composeResources/files/licenses/flag-icons.txt`. Note: `files/about` is gitignored and rebuilt, so the notice must not go there.
+1. **Get the flags.** The 24 flags are already in `ui/src/commonMain/composeResources/drawable/flag_<cc>.png` (96×72, rendered from flag-icons v7.2.3 `flags/4x3` with librsvg via `magick -background none -density 300 <cc>.svg -resize 96x72 -strip`; the orchestrator made them because running npx converters was denied). PNG, not SVG, because Compose Multiplatform reads SVG resources everywhere except Android. Countries: `us br pt es mx cn hk tw jp kr fr de it ru sa in id nl pl se th tr ua vn`. Copy the package's `LICENSE` to `ui/src/commonMain/composeResources/files/licenses/flag-icons.txt` (already done if present). Note: `files/about` is gitignored and rebuilt, so the notice must not go there.
 2. **`LanguageFlag.kt`**:
    ```kotlin
    /** The country whose flag stands for [tag] (ADR 0089): a table for tags whose region is not a country, then the tag's own 2-letter region, then the language's usual country; null when unknown. */
@@ -79,7 +74,7 @@ Not in scope: core changes, the picker, `SeriesScreen.kt` (002.1 owns it), and `
 ```sh
 flock /tmp/tyba-gradle.lock ./gradlew :ui:jvmTest --tests '*LanguageFlagTest*' --tests '*ComicVolumesTest*' --tests '*SettingsSearch*'
 flock /tmp/tyba-gradle.lock ./gradlew :androidApp:compileDebugKotlin
-test "$(ls ui/src/commonMain/composeResources/drawable/flag_*.xml | wc -l)" -eq 24
+test "$(ls ui/src/commonMain/composeResources/drawable/flag_*.png | wc -l)" -eq 24
 test -f ui/src/commonMain/composeResources/files/licenses/flag-icons.txt
 grep -q 'fun LanguageFlag' ui/src/commonMain/kotlin/LanguageFlag.kt
 grep -q 'about_assets' ui/src/commonMain/composeResources/values-pt/strings_about.xml
@@ -88,6 +83,4 @@ flock /tmp/tyba-gradle.lock sh scripts/check.sh
 ```
 
 ## Risks
-- Flags with emblems (BR, MX, PT, ES, SA, IN) may convert badly, because `<use>`, patterns and some gradients get dropped. Run svgo first. If a flag still breaks, simplify its SVG by hand, keeping colours and layout. Look at them with the verify-tyba skill or a compose screenshot.
 - `Locale` display names depend on the JVM locale. Tests should match the group text or test tags, never a language name.
-- Android vector XML size: keep the converter's `viewportWidth`/`Height` (640×480) and set `android:width`/`height` to 16dp×12dp.
