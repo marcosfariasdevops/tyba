@@ -165,6 +165,8 @@ private val samples: Map<String, Any> by lazy {
         DownloadLocationPref.key to "/tmp/d",
         AutoBackupFolderPref.key to "abc",
         AutoBackupLastPref.key to "123",
+        AutoBackupKeepPref.key to 5,
+        AutoBackupSectionsPref.key to setOf(BackupSection.TITLES),
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
         DeviceNamePref.key to "Desk",

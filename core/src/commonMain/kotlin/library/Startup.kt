@@ -37,13 +37,13 @@ public fun RefreshResult.notices(): List<StartupNotice> = listOfNotNull(
 /**
  * Runs the app's start-up once per library, whatever screen shows first: one-time migrations, the first refresh,
  * the avatar prefetch, then the playlist sync and the auto-backup loops until [scope] ends.
- * [writeBackup] is the platform's writer for a due auto-backup. Later calls start nothing.
+ * [backupFolder] is the platform's folder for auto-backups. Later calls start nothing.
  * What the user should be told arrives on [startupNotices].
  */
 public fun Library.start(
     scope: CoroutineScope = this.scope,
     backupEvery: Duration = 1.hours,
-    writeBackup: suspend (fileName: String, bytes: ByteArray) -> Unit,
+    backupFolder: AutoBackupFolder,
 ) {
     if (!started.compareAndSet(false, true)) return
     prefsLoaded
@@ -65,7 +65,7 @@ public fun Library.start(
         launch { runPlaylistSync() }
         launch {
             while (true) {
-                attempt { autoBackupIfDue(writeBackup) }
+                attempt { autoBackupIfDue(backupFolder) }
                 delay(backupEvery)
             }
         }

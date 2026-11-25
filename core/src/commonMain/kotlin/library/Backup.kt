@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -24,7 +25,30 @@ public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
 public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST, PrefScope.DEVICE)
-public const val AUTO_BACKUP_INTERVAL_MILLIS: Long = 24 * 60 * 60 * 1000L
+
+/** How often a due auto-backup runs (#172). */
+public enum class AutoBackupInterval(public val millis: Long) {
+    HOURS_6(6 * 3_600_000L), HOURS_12(12 * 3_600_000L), HOURS_24(24 * 3_600_000L), DAYS_2(48 * 3_600_000L), WEEK(7 * 24 * 3_600_000L),
+}
+public val AutoBackupIntervalPref: Pref<AutoBackupInterval> = enumPref("device.autobackup.interval", PrefScope.DEVICE, AutoBackupInterval.HOURS_24)
+public const val AUTO_BACKUP_KEEP_MAX: Int = 30
+/** How many auto-backups stay in the folder; older ones are deleted after each successful write. */
+public val AutoBackupKeepPref: Pref<Int> = Pref("device.autobackup.keep", PrefScope.DEVICE, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 1..AUTO_BACKUP_KEEP_MAX } }
+/** The sections an auto-backup holds; never Secrets, since an auto-backup is never encrypted (ADR 0086). */
+public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref("device.autobackup.sections", PrefScope.DEVICE, DEFAULT_BACKUP_SECTIONS,
+    { s -> s.sortedBy { it.ordinal }.joinToString(",") { it.name } }) { v ->
+    v.split(',').mapNotNull { n -> BackupSection.entries.firstOrNull { it.name == n } }.toSet().minus(BackupSection.SECRETS).ifEmpty { null }
+}
+
+/** The folder auto-backups go to, as the platform reaches it. */
+public interface AutoBackupFolder {
+    /** Writes the file [name] with [bytes]. */
+    public suspend fun write(name: String, bytes: ByteArray)
+    /** The names of the files in the folder. */
+    public suspend fun list(): List<String>
+    /** Deletes the file [name]. */
+    public suspend fun delete(name: String)
+}
 
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 
@@ -543,12 +567,28 @@ private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
 public fun backupFileName(nowMillis: Long): String =
     "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()))}.json.gz"
 
-// shortcut: one timestamped file per run and old files are never pruned, add pruning when users report clutter.
-public suspend fun Library.autoBackupIfDue(write: suspend (fileName: String, bytes: ByteArray) -> Unit): Boolean {
+private val autoBackupName = Regex("""tyba-backup-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz""")
+
+/** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
+internal fun backupsToPrune(names: List<String>, keep: Int): List<String> =
+    // why: the stamp is year-first and zero-padded, so name order is time order
+    names.filter { autoBackupName.matches(it) }.sortedDescending().drop(keep)
+
+/**
+ * Writes a backup of the auto-backup sections into [folder] when one is set and the interval has passed, then deletes the copies beyond
+ * [AutoBackupKeepPref]. Returns whether it wrote. A failed write leaves the last-backup time and every old copy alone; a failed prune does not undo the backup.
+ */
+public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
     if (prefValue(AutoBackupFolderPref) == null) return false
     val last = prefValue(AutoBackupLastPref)?.toLongOrNull()
-    if (last != null && clock() - last < AUTO_BACKUP_INTERVAL_MILLIS) return false
-    write(backupFileName(clock()), exportBackup())
+    if (last != null && clock() - last < prefValue(AutoBackupIntervalPref).millis) return false
+    folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
     set(AutoBackupLastPref, clock().toString())
+    // why: pruning comes after the write so a failed write never costs an old copy
+    try {
+        backupsToPrune(folder.list(), prefValue(AutoBackupKeepPref)).forEach { name ->
+            try { folder.delete(name) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+        }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     return true
 }

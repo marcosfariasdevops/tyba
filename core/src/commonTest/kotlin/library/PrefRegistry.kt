@@ -83,7 +83,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
         SearchTriggerPref, searchKeyPref(SAMPLE_ID),
-        AutoBackupFolderPref, AutoBackupLastPref,
+        AutoBackupFolderPref, AutoBackupLastPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
         TrackSeriesPref, ScoreScalePref, TrackingSeededPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,

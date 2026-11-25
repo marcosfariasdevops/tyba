@@ -30,7 +30,7 @@
     <string name="data_export_action">Export</string>
     <string name="data_backup_hint">Pick what goes in the file: titles, history, playlists, extensions and settings</string>
     <string name="data_backup_action">Back up</string>
-    <string name="data_auto_hint">Off. Choose a folder to keep a recent backup in it.</string>
+    <string name="data_auto_hint">Off. Choose a folder to keep recent backups in it.</string>
     <string name="data_auto_off">Automatic backup turned off</string>
     <string name="data_change_folder">Change</string>
     <string name="data_category_mode">Categorize automatically</string>
@@ -95,4 +95,19 @@
         <item quantity="one">%1$d extension could not be installed again: %2$s</item>
         <item quantity="other">%1$d extensions could not be installed again: %2$s</item>
     </plurals>
+    <string name="data_auto_interval">Back up every</string>
+    <string name="data_auto_interval_6h">6 hours</string>
+    <string name="data_auto_interval_12h">12 hours</string>
+    <string name="data_auto_interval_24h">24 hours</string>
+    <string name="data_auto_interval_2d">2 days</string>
+    <string name="data_auto_interval_week">Week</string>
+    <string name="data_auto_keep">Copies to keep</string>
+    <plurals name="data_auto_keep_value">
+        <item quantity="one">Keep %1$d copy</item>
+        <item quantity="other">Keep %1$d copies</item>
+    </plurals>
+    <string name="data_auto_sections">Sections of automatic backups</string>
+    <string name="data_auto_sections_hint">What each automatic backup holds</string>
+    <string name="data_auto_sections_note">Automatic backups are never encrypted, so they never hold Secrets.</string>
+    <string name="data_auto_sections_action">Choose</string>
 </resources>
