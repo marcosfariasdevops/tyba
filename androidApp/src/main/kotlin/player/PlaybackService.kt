@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
@@ -12,6 +14,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     // why: any app could bind and read or drive playback; Media3 marks the system's own controllers as trusted
+    @OptIn(UnstableApi::class)
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         session.takeIf { controllerInfo.isTrusted || controllerInfo.packageName == packageName }
 
