@@ -267,6 +267,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("library-downloads") { library("Downloads") }
         shot("library-downloads-grid") { e -> density(FeedDensity.AUTO, LayoutScreen.DOWNLOADS)(this, e); library("Downloads") }
         shot("library-downloads-item-menu") { library("Downloads"); clickDesc("More") }
+        shot("library-downloads-series") { library("Downloads"); click("Fixture Comic"); expectText("Chapter 10.5") }
+        shot("library-downloads-in-progress") { library("Downloads"); click("In progress · 7") }
         shot("browse") { click("Browse") }
         // why: with every source in scope the ExploreBar is one "Sections" chip whose popup is grouped by source, so that popup is also the only source menu
         shot("browse-explore-source-menu") { click("Browse"); chooseSources() }
