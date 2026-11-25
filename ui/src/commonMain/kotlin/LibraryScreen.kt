@@ -103,6 +103,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
     val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
     var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
+    var trackTag by rememberSaveable { mutableStateOf<String?>(null) }
     val section = picked ?: start
     if (section == null) {
         Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
@@ -126,7 +127,10 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             list = {
                 Column(Modifier.fillMaxSize()) {
                     AppBar(stringResource(Res.string.nav_library))
-                    SectionList(library, section, trackStatus, margin, select) { trackStatus = it; select(LibrarySection.TRACKING) }
+                    SectionList(library, section, trackStatus, trackTag, margin, select, { trackStatus = it; trackTag = null; select(LibrarySection.TRACKING) }) {
+                        trackTag = it
+                        select(LibrarySection.TRACKING)
+                    }
                 }
             },
             detail = { key, pane ->
@@ -135,7 +139,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
-                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, width, SectionBar(bar.title, pane.back))
+                        LibrarySection.TRACKING -> TrackingSection(library, trackStatus, trackTag, width, SectionBar(bar.title, pane.back)) { trackTag = it }
                         LibrarySection.UPDATES -> UpdatesSection(library, onPlay, width, bar)
                         LibrarySection.QUEUE -> QueueSection(library, width, bar)
                         LibrarySection.HISTORY -> HistorySection(library, onPlay, width, bar)
@@ -156,12 +160,14 @@ private val LibraryPaneAnchors = listOf(
 )
 
 @Composable
-private fun SectionList(library: Library, selected: LibrarySection, trackStatus: TrackStatus, margin: Dp, onSelect: (LibrarySection) -> Unit, onTrack: (TrackStatus) -> Unit) {
+private fun SectionList(
+    library: Library, selected: LibrarySection, trackStatus: TrackStatus, trackTag: String?, margin: Dp, onSelect: (LibrarySection) -> Unit, onTrack: (TrackStatus) -> Unit, onTag: (String) -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, onTrack)
+        TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
         LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
             NavigationDrawerItem(
                 label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },

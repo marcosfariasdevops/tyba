@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +22,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -85,6 +93,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.core.library.tagList
+import io.gitlab.marcosfariasdev.tyba.core.library.withTags
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -124,12 +134,12 @@ internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Bo
 /**
  * ADR 0070, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
  * poster, the list as a menu, the score as a slider in the scale's steps, then dates, times again and notes as list items, and Follow.
- * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row and whether to follow.
+ * The fields scroll; the actions stay pinned under them. [onSave] gets the edited row and whether to follow. [tags]: every tag in use, offered when adding one (ADR 0084).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryDialog(
-    start: TrackedWork, isNew: Boolean, followed: Boolean, scale: ScoreScale, today: String,
+    start: TrackedWork, isNew: Boolean, followed: Boolean, scale: ScoreScale, today: String, tags: List<String>,
     onSave: (TrackedWork, follow: Boolean) -> Unit, onRemove: (() -> Unit)?, onDismiss: () -> Unit,
 ) {
     var row by remember { mutableStateOf(start) }
@@ -147,6 +157,8 @@ internal fun LibraryDialog(
                 }
                 ScoreReadout(row.score, scale)
                 ScoreSlider(row.score, scale) { row = row.copy(score = it) }
+                Spacer(Modifier.height(Spacing.sm))
+                TagsField(row, tags) { row = it }
             }
             Spacer(Modifier.height(Spacing.sm))
             DetailItems(row, { picking = it }) { row = it }
@@ -233,6 +245,44 @@ private fun StatusField(row: TrackedWork, onPick: (TrackStatus) -> Unit) {
                 )
             }
         }
+    }
+}
+
+/**
+ * ADR 0084: the work's tags as input chips, each with a remove button, a field that adds a tag on Enter, and the tags in use that match it as suggestions.
+ * A typed tag that differs from one in use only by case takes that one's spelling.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedWork) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val mine = row.tagList
+    fun add(name: String) {
+        val t = name.trim()
+        if (t.isEmpty()) return
+        onChange(row.withTags(mine + (known.firstOrNull { it.equals(t, ignoreCase = true) } ?: t)))
+        text = ""
+    }
+    Text(stringResource(Res.string.tracking_tags), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (mine.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        mine.forEach { t ->
+            val remove = stringResource(Res.string.tracking_tag_remove, t)
+            InputChip(
+                true, { onChange(row.withTags(mine - t)) }, { Text(t) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(18.dp)) },
+                trailingIcon = { Icon(Icons.Default.Close, remove, Modifier.size(18.dp)) },
+            )
+        }
+    }
+    OutlinedTextField(
+        text, { text = it.replace("\n", "") }, Modifier.fillMaxWidth().testTag("tag-field"), singleLine = true,
+        label = { Text(stringResource(Res.string.tracking_tag_add)) }, supportingText = { Text(stringResource(Res.string.tracking_tag_add_hint)) },
+        trailingIcon = { if (text.isNotBlank()) IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.tracking_tag_add)) } },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add(text) }),
+    )
+    val offered = known.filter { it !in mine && it.contains(text.trim(), ignoreCase = true) }.take(12)
+    if (offered.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        offered.forEach { t -> SuggestionChip({ add(t) }, { Text(t) }) }
     }
 }
 

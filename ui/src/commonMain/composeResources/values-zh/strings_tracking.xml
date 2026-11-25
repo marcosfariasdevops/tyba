@@ -77,4 +77,16 @@
     <string name="tracking_stats_rated">%1$d 个评分</string>
     <string name="tracking_stats_completed_count">完成 %1$d 部</string>
     <string name="tracking_stats_rated_mean">%1$d 个评分 · 平均 %2$s</string>
+    <string name="tracking_tags">标签</string>
+    <string name="tracking_tag_add">添加标签</string>
+    <string name="tracking_tag_add_hint">输入新标签或选择已有标签</string>
+    <string name="tracking_tag_remove">移除标签 %1$s</string>
+    <string name="tracking_tag_rename">重命名标签</string>
+    <string name="tracking_tag_name">标签名称</string>
+    <string name="tracking_tag_delete">删除标签</string>
+    <string name="tracking_tag_delete_title">删除标签“%1$s”？</string>
+    <string name="tracking_tag_empty">此列表中没有带此标签的作品</string>
+    <plurals name="tracking_tag_delete_body">
+        <item quantity="other">它将从 %1$d 部作品上移除。作品仍保留在列表中。</item>
+    </plurals>
 </resources>

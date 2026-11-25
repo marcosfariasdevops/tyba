@@ -137,13 +137,13 @@ internal fun playlistLabel(p: Playlist): String = when (p.builtin) {
 }
 
 @Composable
-internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, icon: ImageVector, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun PlaylistNameDialog(title: String, initial: String, confirmLabel: String, icon: ImageVector, onConfirm: (String) -> Unit, onDismiss: () -> Unit, label: String = stringResource(Res.string.playlists_name)) {
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.playlists_name)) }, singleLine = true)
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true)
         },
         confirmButton = { ConfirmButton(confirmLabel, icon, { onDismiss(); onConfirm(name.trim()) }, enabled = name.isNotBlank()) },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },

@@ -91,7 +91,9 @@ import io.gitlab.marcosfariasdev.tyba.core.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.core.library.newTracked
 import io.gitlab.marcosfariasdev.tyba.core.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.core.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.core.library.trackedWork
+import io.gitlab.marcosfariasdev.tyba.core.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.core.library.untrack
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.library.SectionWalk
@@ -144,6 +146,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var confirmUnfollow by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
     val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
+    val allTracked by remember { library.trackedWorks() }.collectAsState(emptyList())
     val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
@@ -269,7 +272,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     if (editing) series?.let { s ->
         val today = remember { java.time.LocalDate.now().toString() }
         LibraryDialog(
-            tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today,
+            tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today, tags = trackTags(allTracked),
             onSave = { row, follow ->
                 scope.launch { library.saveTracked(row) }
                 if (follow && !followed) following = true
