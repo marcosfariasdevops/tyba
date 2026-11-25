@@ -39,4 +39,13 @@
         <item quantity="other">Baixar %1$d</item>
     </plurals>
     <string name="series_download_load_failed">Não foi possível carregar os capítulos: %1$s</string>
+    <string name="series_volume_done">Lido</string>
+    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_finished_count">%1$d lidos</string>
+    <plurals name="series_volume_chapters">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="series_volume_download">Baixar volume</string>
+    <string name="series_volumes">Volumes</string>
 </resources>
