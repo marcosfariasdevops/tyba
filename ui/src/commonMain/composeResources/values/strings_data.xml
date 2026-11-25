@@ -11,7 +11,7 @@
     <string name="data_backup">Create backup</string>
     <string name="data_restore">Restore backup</string>
     <string name="data_restore_title">Restore backup?</string>
-    <string name="data_restore_body">Restoring replaces your subscriptions, groups and settings</string>
+    <string name="data_restore_body">Made on %1$s. Pick what to restore.</string>
     <string name="data_restore_confirm">Restore</string>
     <string name="data_auto">Automatic backup</string>
     <string name="data_choose_folder">Choose folder</string>
@@ -28,7 +28,7 @@
     <string name="data_choose_file">Choose file</string>
     <string name="data_export_hint">As an OPML file other apps can read</string>
     <string name="data_export_action">Export</string>
-    <string name="data_backup_hint">Subscriptions, groups, history and settings in one file</string>
+    <string name="data_backup_hint">Pick what goes in the file: titles, history, playlists, extensions and settings</string>
     <string name="data_backup_action">Back up</string>
     <string name="data_auto_hint">Off. Choose a folder to keep a recent backup in it.</string>
     <string name="data_auto_off">Automatic backup turned off</string>
@@ -58,4 +58,29 @@
     <string name="data_clear_categories_title">Clear categories?</string>
     <string name="data_clear_categories_body">Every category goes. Turning categories on again looks each channel up again.</string>
     <string name="data_categories_cleared">Categories cleared</string>
+    <string name="data_backup_title">What to back up</string>
+    <string name="data_section_titles">Titles</string>
+    <string name="data_section_titles_hint">Subscriptions, groups, media links and tracking lists with their tags</string>
+    <string name="data_section_history">History and progress</string>
+    <string name="data_section_history_hint">Watch history, progress, Updates and download records</string>
+    <string name="data_section_playlists">Playlists and bookmarks</string>
+    <string name="data_section_playlists_hint">Playlists, folders, bookmarks and the queue</string>
+    <string name="data_section_extensions">Extensions</string>
+    <string name="data_section_extensions_hint">Repositories, extensions (installed again from their repository) and domain grants</string>
+    <string name="data_section_settings">App settings</string>
+    <string name="data_section_settings_hint">The settings your devices share</string>
+    <string name="data_section_personalization">Personalization</string>
+    <string name="data_section_personalization_hint">This device's theme, layout, language, gestures and player panel</string>
+    <string name="data_section_network">Network</string>
+    <string name="data_section_network_hint">Proxy and stream relay; no passwords</string>
+    <string name="data_restore_mode">For what is on both</string>
+    <string name="data_restore_merge">Merge</string>
+    <string name="data_restore_merge_hint">Keeps what this device has and adds the backup. The newer progress wins; groups and playlists of the same name are joined.</string>
+    <string name="data_restore_replace">Replace</string>
+    <string name="data_restore_replace_hint">Each ticked section becomes the backup's. What this device has there is removed.</string>
+    <string name="data_restore_none">Tick at least one section</string>
+    <plurals name="data_restore_extensions_failed">
+        <item quantity="one">%1$d extension could not be installed again: %2$s</item>
+        <item quantity="other">%1$d extensions could not be installed again: %2$s</item>
+    </plurals>
 </resources>
