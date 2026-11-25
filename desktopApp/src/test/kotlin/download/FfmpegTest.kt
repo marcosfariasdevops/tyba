@@ -82,4 +82,25 @@ class FfmpegTest {
     }
 
     @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "https://x/m.m3u8"), probeArgs("https://x/m.m3u8", emptyMap()).takeLast(2))
+
+    @Test fun headerArgsStripLineBreaks() {
+        val a = ffmpegHeaderArgs(mapOf("User-Agent" to "UA\r\nX-Evil: 1", "Referer" to "r\nX: y", "Bad\r\n" to "v", "\r\n" to "z"))
+        assertEquals(listOf("-user_agent", "UAX-Evil: 1", "-headers", "Referer: rX: y\r\nBad: v\r\n"), a)
+    }
+
+    @Test fun networkInputsAreLockedDown() {
+        listOf(probeArgs("https://x/m.m3u8", emptyMap()), manifestArgs("https://x/m.m3u8", emptyMap(), listOf(0), "o")).forEach { a ->
+            val p = a.zipWithNext()
+            assertTrue("-protocol_whitelist" to "http,https,tls,tcp,crypto,httpproxy" in p)
+            assertTrue("-rw_timeout" to "30000000" in p)
+            assertTrue(a.indexOf("-protocol_whitelist") < a.indexOf("-i") && a.indexOf("-rw_timeout") < a.indexOf("-i"))
+        }
+    }
+
+    @Test fun muxReadsOnlyLocalFiles() {
+        val a = muxArgs("v", "a", "o.mkv")
+        val inputs = a.indices.filter { a[it] == "-i" }
+        assertEquals(2, inputs.size)
+        inputs.forEach { assertEquals(listOf("-protocol_whitelist", "file"), a.subList(it - 2, it)) }
+    }
 }
