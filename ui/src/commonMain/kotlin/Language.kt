@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.core.extension.translate
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
@@ -25,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.core.player.ORIGINAL_AUDIO
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.ui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import org.jetbrains.compose.resources.stringResource
