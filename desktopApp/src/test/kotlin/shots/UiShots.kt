@@ -212,6 +212,20 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     fun all() {
         // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
         Dispatchers.setMain(Dispatchers.Unconfined)
+        io.gitlab.marcosfariasdev.tyba.ui.ProtoBrowse.thumbs = List(8) { thumbs.thumb(it) }
+        io.gitlab.marcosfariasdev.tyba.ui.ProtoBrowse.squares = List(8) { thumbs.square(it) }
+        run {
+            val p = io.gitlab.marcosfariasdev.tyba.ui.ProtoBrowse
+            fun reset(v: Int) { p.variant = v; p.type = ContentType.VIDEO; p.managing = false; p.openSection = null; p.bSection = null }
+            for (v in 0..2) shot("proto-browse-$v") { reset(v); click("Browse") }
+            shot("proto-browse-0-live") { reset(0); click("Browse"); click("Live") }
+            shot("proto-browse-0-comics") { reset(0); click("Browse"); click("Comics") }
+            shot("proto-browse-1-live") { reset(1); click("Browse"); click("Live") }
+            shot("proto-browse-0-manage") { reset(0); p.managing = true; click("Browse") }
+            shot("proto-browse-2-manage") { reset(2); p.managing = true; click("Browse") }
+            shot("proto-browse-0-seeall") { reset(0); p.openSection = "yt/trending"; click("Browse") }
+            reset(0)
+        }
         shot("feed-auto")
         listOf(
             "feed-1" to FeedDensity(columns = 1), "feed-2" to FeedDensity(columns = 2), "feed-3" to FeedDensity(columns = 3),

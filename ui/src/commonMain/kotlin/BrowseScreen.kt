@@ -200,8 +200,8 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                     session, ss, bar,
                     onQuery = { val text = session.onType(it, ss.trigger, ss.keys, keys); if (text.isBlank() && !st.loading) session.clear(keepOffers = true) },
                     onSubmit = ::go,
-                ) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
-                if (exploreBar != null) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
+                ) { ProtoManageAction(); ViewAction(library, LayoutScreen.BROWSE, density, width) }
+                if (exploreBar != null && searching) ExploreBar(exploreBar, icons, Modifier.padding(vertical = Spacing.xs), searching, session::clear)
             }
             if (installed == null) return@Column
             if (searchable.isEmpty()) {
@@ -214,6 +214,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             LoadingBar(st.loading)
             val all = st.results
             if (!searching) {
+                ProtoExplore(width); return@Column
                 if (view == BrowseView.EXPLORE_HIDDEN) EmptyState(Icons.Default.Search, stringResource(Res.string.distractions_explore_hidden))
                 else ExplorePane(explore, session.exploreGrid, density?.let { gridLayout(it, width) }, subs, names, icons) { subscribeTo = it }
                 return@Column
@@ -259,6 +260,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
                 }
             }
         }
+        ProtoBrowseSwitcher(Modifier.align(Alignment.BottomCenter))
     }
     }
     subscribeTo?.let { (source, creator) ->
