@@ -87,7 +87,14 @@ public interface TrackedDao {
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
     @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
+
+    /** Finished entries per series of [source], counted like [finishedEntries]; series with none are absent. */
+    @Query("SELECT seriesId, SUM(n) AS n FROM (SELECT json_extract(episode, '\$.seriesId') AS seriesId, COUNT(*) AS n FROM history WHERE source = :source AND finished = 1 GROUP BY 1 UNION ALL SELECT seriesId, COUNT(*) AS n FROM pending_progress WHERE source = :source AND finished = 1 GROUP BY seriesId) WHERE seriesId IS NOT NULL GROUP BY seriesId")
+    public suspend fun finishedEntriesBySeries(source: String): List<SeriesCount>
 }
+
+/** The finished entries [n] of one series, from [TrackedDao.finishedEntriesBySeries]. */
+public data class SeriesCount(val seriesId: String, val n: Int)
 
 /** Adds a series the user finishes an episode of to the lists, as In progress (ADR 0070). */
 public val TrackSeriesPref: Pref<Boolean> = boolPref("tracking.auto", PrefScope.SYNCED, true)
@@ -162,10 +169,10 @@ public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWo
 /** The number of entries of a series when every season says how many it has; null otherwise. */
 public fun Series.totalEntries(): Int? = if (sections.isEmpty() || sections.any { it.entryCount == null }) null else sections.sumOf { it.entryCount!! }
 
-private fun Series.isLast(ref: EntryRef): Boolean {
+internal fun Series.isLast(ref: EntryRef): Boolean {
     val last = sections.lastOrNull() ?: return false
     val count = last.entryCount ?: return false
-    return (ref.sectionId == null || ref.sectionId == last.id) && ref.number?.toInt() == count
+    return (ref.sectionId == null || ref.sectionId == last.id) && ref.number == count.toDouble()
 }
 
 internal fun Library.today(zone: ZoneId): String = Instant.ofEpochMilli(clock()).atZone(zone).toLocalDate().toString()

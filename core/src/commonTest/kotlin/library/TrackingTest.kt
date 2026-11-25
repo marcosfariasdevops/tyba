@@ -8,7 +8,9 @@ import kotlinx.coroutines.runBlocking
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TrackingTest {
     private val utc = ZoneOffset.UTC
@@ -83,6 +85,33 @@ class TrackingTest {
         val r = l.row()!!
         assertEquals(TrackStatus.COMPLETED, r.status)
         assertEquals(1, r.repeats)
+    }
+
+    @Test fun aFractionalNumberIsNotTheLastEntry() {
+        val s = Series("s1", "Show", "u", sections = listOf(Section("a", "S1", 1, 12)))
+        fun ref(n: Double) = EntryRef("s1", "Show", "a", 1, n)
+        assertFalse(s.isLast(ref(12.5)))
+        assertTrue(s.isLast(ref(12.0)))
+        assertFalse(s.isLast(ref(11.0)))
+    }
+
+    @Test fun finishedEntriesBySeriesMatchesThePerSeriesCount() = runBlocking {
+        val l = testLibrary()
+        fun h(src: String, id: String, series: String, finished: Boolean) =
+            HistoryEntry(src, id, ContentType.COMIC, id, "u", lastWatchedAtMillis = 1, finished = finished, entry = EntryRef(series, series, null, null, 1.0))
+        l.db.history().insertAll(listOf(
+            h("x", "a1", "A", true), h("x", "a2", "A", true), h("x", "a3", "A", false), h("x", "b1", "B", true), h("x", "c1", "C", false),
+            h("y", "z1", "A", true),
+        ))
+        l.db.pendingProgress().insertIgnore(listOf(
+            PendingProgress("x", "A", "/p1", 1.0, "p1", finished = true, page = 0, addedAtMillis = 1),
+            PendingProgress("x", "D", "/p2", 1.0, "p2", finished = true, page = 0, addedAtMillis = 1),
+            PendingProgress("x", "D", "/p3", 2.0, "p3", finished = false, page = 2, addedAtMillis = 1),
+            PendingProgress("y", "Q", "/p4", 1.0, "p4", finished = true, page = 0, addedAtMillis = 1),
+        ))
+        val counts = l.db.tracked().finishedEntriesBySeries("x").associate { it.seriesId to it.n }
+        assertEquals(mapOf("A" to 3, "B" to 1, "D" to 1), counts)
+        for (id in listOf("A", "B", "C", "D")) assertEquals(l.db.tracked().finishedEntries("x", id), counts[id] ?: 0)
     }
 
     @Test fun markingUnwatchedRecountsProgressAndKeepsTheStatus() = runBlocking {
