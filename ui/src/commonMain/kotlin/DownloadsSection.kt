@@ -1,6 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -60,22 +64,32 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     val scroll = rememberBarScroll()
-    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+    val series = remember(ProtoDownloads.covers) { protoSeries() }
+    Box(Modifier.fillMaxSize()) {
+    if (ProtoDownloads.seriesOpen) ProtoSeriesPage { ProtoDownloads.seriesOpen = false }
+    else Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, density, width) }
         val rows = loaded
         val layout = density?.let { gridLayout(it, width) }
         when {
             layout == null -> {}
             rows == null -> MediaGrid(layout) { loadingSkeletons(layout) }
-            rows.isEmpty() -> EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty))
+            ProtoDownloads.variant == 1 -> ProtoComicsB(series) { m ->
+                val list = remember(width) { GridLayout(FeedDensity.LIST, width, fixedColumns = 1) }
+                Column(m) {
+                    SectionHeader("Videos · ${bytes(keptBytes(rows))}", inset = 0.dp)
+                    rows.take(4).forEach { DownloadEntryItem(it, list, onPlay) }
+                }
+            }
             else -> {
                 val kept = keptBytes(rows)
                 MediaGrid(layout, gridState) {
+                    if (ProtoDownloads.variant == 0) protoComicsA(series, layout) else protoComicsC(series, layout)
                     for ((kind, title) in listOf(DownloadKind.MANUAL to Res.string.downloads_section_manual, DownloadKind.ARCHIVE to Res.string.downloads_section_archive)) {
                         val list = rows.filter { it.kind == kind }
                         sectionHeader("section/$kind", layout) {
                             val used = if (kind == DownloadKind.MANUAL) bytes(kept) else stringResource(Res.string.downloads_progress, bytes(archiveUsedBytes(rows)), bytes(cap))
-                            stringResource(Res.string.downloads_section, stringResource(title), used)
+                            "Videos · " + stringResource(Res.string.downloads_section, stringResource(title), used)
                         }
                         if (list.isEmpty()) sectionNote("empty/$kind", layout) { stringResource(Res.string.downloads_section_empty) }
                         items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, layout, onPlay) }
@@ -83,6 +97,8 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 }
             }
         }
+    }
+    ProtoSwitcher(Modifier.align(Alignment.BottomCenter))
     }
 }
 
