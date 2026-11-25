@@ -314,6 +314,19 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v34To35AddsTheImportTables() = runBlocking<Unit> {
+        val file = fileAt(34) {}
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val p = PendingProgress("pt", "sr", "/c/1", 1.0, "t", true, 0, 5)
+        val r = TrackerRecord("pt", "sr", "mal", "9", null, "t", "u", 1, 8.0, 3.0, 10, null, null, 6)
+        db.pendingProgress().insertAll(listOf(p))
+        db.trackerRecords().upsertAll(listOf(r))
+        assertEquals(listOf(p), db.pendingProgress().list())
+        assertEquals(listOf(r), db.trackerRecords().list())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

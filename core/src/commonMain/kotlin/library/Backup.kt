@@ -127,6 +127,32 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val createdAtMillis: Long,
     @SerialName("episode") val entry: EntryRef? = null,
 )
+@Serializable internal data class BPending(
+    val source: String,
+    val seriesId: String,
+    val chapterUrl: String,
+    val number: Double? = null,
+    val title: String = "",
+    val finished: Boolean = false,
+    val page: Int = 0,
+    val addedAtMillis: Long,
+)
+@Serializable internal data class BTrackerRecord(
+    val source: String,
+    val seriesId: String,
+    val service: String,
+    val remoteId: String,
+    val libraryId: Long? = null,
+    val title: String = "",
+    val url: String = "",
+    val status: Int = 0,
+    val score: Double = 0.0,
+    val chaptersRead: Double = 0.0,
+    val totalChapters: Int = 0,
+    val startedOn: String? = null,
+    val finishedOn: String? = null,
+    val updatedAtMillis: Long = 0,
+)
 @Serializable internal data class BTracked(
     val source: String,
     val seriesId: String,
@@ -299,6 +325,10 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val bookmarks: List<BBookmark>? = null,
     /** Null in backups made before tracking lists existed (ADR 0070). */
     val tracked: List<BTracked>? = null,
+    /** Null in backups made before imports kept pending progress (ADR 0087). */
+    val pendingProgress: List<BPending>? = null,
+    /** Null in backups made before imports kept tracker records (ADR 0087). */
+    val trackerRecords: List<BTrackerRecord>? = null,
     /** Media links; empty in backups before version 3. */
     val mediaLinks: List<BMediaLink> = emptyList(),
     /** External ids (ADR 0072); empty in backups made before them. */
@@ -353,6 +383,11 @@ internal fun BBookmark.toEntity() = Bookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry,
 )
+
+internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
+internal fun BPending.toEntity() = PendingProgress(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
+internal fun TrackerRecord.toWire() = BTrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
+internal fun BTrackerRecord.toEntity() = TrackerRecord(source, seriesId, service, remoteId, libraryId, title, url, status, score, chaptersRead, totalChapters, startedOn, finishedOn, updatedAtMillis)
 
 internal fun TrackedWork.toWire() = BTracked(
     source, seriesId, type, title, url, poster, status.name, score, progress, total, ongoing, repeats, startedOn, finishedOn, notes, addedAtMillis, updatedAtMillis, tags,
@@ -463,6 +498,7 @@ private fun Backup.only(sections: Set<BackupSection>): Backup {
         sections = sections,
         subscriptions = if (t) subscriptions else emptyList(), groups = if (t) groups else emptyList(), mediaLinks = if (t) mediaLinks else emptyList(),
         externalIds = if (t) externalIds else emptyList(), tracked = if (t) tracked else null,
+        pendingProgress = if (t) pendingProgress else null, trackerRecords = if (t) trackerRecords else null,
         history = if (h) history else emptyList(), partProgress = if (h) partProgress else emptyList(), watchSessions = if (h) watchSessions else null,
         updates = if (h) updates else null, downloads = if (h) downloads else emptyList(),
         playlists = if (p) playlists else null, folders = if (p) folders else emptyList(), bookmarks = if (p) bookmarks else null, queue = if (p) queue else null,
@@ -508,6 +544,8 @@ private suspend fun Library.readBackupTables(): Backup {
         watchSessions = db.watchSessions().list().map { it.toWire() },
         bookmarks = db.bookmarks().list().map { it.toWire() },
         tracked = db.tracked().list().map { it.toWire() },
+        pendingProgress = db.pendingProgress().list().map { it.toWire() },
+        trackerRecords = db.trackerRecords().list().map { it.toWire() },
         mediaLinks = mediaLinksToWire(links, db.mediaLinks().listMembers()),
         externalIds = db.externalIds().list().map { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
         queue = db.queue().list().map { it.toWire() },
