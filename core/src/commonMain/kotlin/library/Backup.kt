@@ -1,13 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.deferredTransaction
-import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
-import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
-import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
-import io.gitlab.marcosfariasdev.tyba.core.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.core.extension.isLocal
+import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.serialization.SerialName
@@ -20,8 +16,8 @@ import java.time.format.DateTimeFormatter
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. */
-public const val BACKUP_VERSION: Int = 3
+/** 2: creators (ADR 0027). 3: media links replace them (ADR 0071); format 2's creators are not read. 4: sections (ADR 0085). */
+public const val BACKUP_VERSION: Int = 4
 public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
@@ -210,14 +206,48 @@ public class BackupRejected(message: String) : Exception(message)
 )
 @Serializable internal data class BExternalId(val localKey: String, val scheme: String, val id: String, val origin: ExternalIdOrigin, val confirmed: Boolean = false)
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
+@Serializable internal data class BQueueItem(
+    val source: String,
+    val itemId: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val current: Boolean = false,
+    @SerialName("episode") val entry: EntryRef? = null,
+)
+@Serializable internal data class BUpdate(
+    val source: String,
+    val itemId: String,
+    val creatorId: String,
+    val creatorName: String,
+    val type: ContentType,
+    val title: String,
+    val url: String,
+    val thumbnail: String? = null,
+    val durationSeconds: Long? = null,
+    val publishedAtMillis: Long? = null,
+    val roundAtMillis: Long,
+    val readAtMillis: Long? = null,
+    @SerialName("episode") val entry: EntryRef? = null,
+)
+/** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
+@Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
+@Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
+/** A field of a section not in [sections] is empty. A null table is one an older file does not have; restore leaves it alone. */
 @Serializable internal data class Backup(
     val version: Int,
     val createdAtMillis: Long,
-    val subscriptions: List<BSub>,
-    val groups: List<BGroup>,
-    val repos: List<BRepo>,
-    val grants: List<BGrant>,
-    val settings: Map<String, String>,
+    /** Null before format 4: see [held]. */
+    val sections: Set<BackupSection>? = null,
+    val subscriptions: List<BSub> = emptyList(),
+    val groups: List<BGroup> = emptyList(),
+    val repos: List<BRepo> = emptyList(),
+    val grants: List<BGrant> = emptyList(),
+    val settings: Map<String, String> = emptyMap(),
     val history: List<BHistory> = emptyList(),
     val downloads: List<BDownload> = emptyList(),
     /** Null in backups made before playlists existed. */
@@ -234,7 +264,19 @@ public class BackupRejected(message: String) : Exception(message)
     val mediaLinks: List<BMediaLink> = emptyList(),
     /** External ids (ADR 0072); empty in backups made before them. */
     val externalIds: List<BExternalId> = emptyList(),
-)
+    val queue: List<BQueueItem>? = null,
+    val updates: List<BUpdate>? = null,
+    val extensions: List<BExtension>? = null,
+    val extensionStore: List<BStored>? = null,
+    val personalization: Map<String, String> = emptyMap(),
+    val network: Map<String, String> = emptyMap(),
+) {
+    /** The sections this file holds; a file before format 4 holds all but Personalization and Network, and Playlists only once it has playlists. */
+    val held: Set<BackupSection> get() = sections ?: buildSet {
+        addAll(listOf(BackupSection.TITLES, BackupSection.HISTORY, BackupSection.EXTENSIONS, BackupSection.SETTINGS))
+        if (playlists != null) add(BackupSection.PLAYLISTS)
+    }
+}
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, description = description, tags = tags)
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
@@ -334,6 +376,12 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
 )
 
+internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry)
+internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) =
+    QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry)
+internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry)
+internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry)
+
 internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }
     return links.map { l ->
@@ -349,11 +397,31 @@ internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMem
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-/** The library as a gzip backup; throws [BackupRejected] when it is larger than a restore accepts. */
-public suspend fun Library.exportBackup(): ByteArray = encodeBackup(readBackup(), MAX_BACKUP_BYTES)
+/** The [sections] of the library as a gzip backup (ADR 0085); throws [BackupRejected] when it is larger than a restore accepts. */
+public suspend fun Library.exportBackup(sections: Set<BackupSection> = BackupSection.entries.toSet()): ByteArray = encodeBackup(readBackup(sections), MAX_BACKUP_BYTES)
 
 // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
-private suspend fun Library.readBackup(): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables() } }
+private suspend fun Library.readBackup(sections: Set<BackupSection>): Backup = db.useReaderConnection { tx -> tx.deferredTransaction { readBackupTables().only(sections) } }
+
+/** [all] with the fields of the sections not in [sections] emptied. */
+private fun Backup.only(sections: Set<BackupSection>): Backup {
+    val t = BackupSection.TITLES in sections
+    val h = BackupSection.HISTORY in sections
+    val p = BackupSection.PLAYLISTS in sections
+    val e = BackupSection.EXTENSIONS in sections
+    return copy(
+        sections = sections,
+        subscriptions = if (t) subscriptions else emptyList(), groups = if (t) groups else emptyList(), mediaLinks = if (t) mediaLinks else emptyList(),
+        externalIds = if (t) externalIds else emptyList(), tracked = if (t) tracked else null,
+        history = if (h) history else emptyList(), partProgress = if (h) partProgress else emptyList(), watchSessions = if (h) watchSessions else null,
+        updates = if (h) updates else null, downloads = if (h) downloads else emptyList(),
+        playlists = if (p) playlists else null, folders = if (p) folders else emptyList(), bookmarks = if (p) bookmarks else null, queue = if (p) queue else null,
+        repos = if (e) repos else emptyList(), grants = if (e) grants else emptyList(), extensions = if (e) extensions else null, extensionStore = if (e) extensionStore else null,
+        settings = if (BackupSection.SETTINGS in sections) settings else emptyMap(),
+        personalization = if (BackupSection.PERSONALIZATION in sections) personalization else emptyMap(),
+        network = if (BackupSection.NETWORK in sections) network else emptyMap(),
+    )
+}
 
 private suspend fun Library.readBackupTables(): Backup {
     val members = db.groups().listMembers().groupBy { it.groupId }
@@ -369,6 +437,10 @@ private suspend fun Library.readBackupTables(): Backup {
     val folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
     val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { folderIndex.getValue(it.folderId) })
     val excluded = db.playlists().listExclusions().groupBy { it.playlistId }
+    val settings = db.settings().list()
+    fun device(section: BackupSection) = settings.filter { deviceSection(it.key) == section }.associate { it.key to it.value }
+    val extensions = db.extensions().list().filter { !it.isLocal }
+    val signed = extensions.map { it.id }.toSet()
     return Backup(
         version = BACKUP_VERSION,
         createdAtMillis = clock(),
@@ -376,7 +448,7 @@ private suspend fun Library.readBackupTables(): Backup {
         groups = groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty(), groupLinks[it.id].orEmpty().sorted()) },
         repos = db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() },
         grants = db.extensions().listGrants().map { it.toWire() },
-        settings = db.settings().list().filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
+        settings = settings.filter { PrefScope.of(it.key) == PrefScope.SYNCED }.associate { it.key to it.value },
         history = db.history().list().map { it.toWire() },
         downloads = db.downloads().list().map { it.toWire() },
         playlists = db.playlists().list().map { it.toWire(entries[it.id].orEmpty(), playlistFolders[it.id].orEmpty().sorted(), excluded[it.id].orEmpty()) },
@@ -387,6 +459,12 @@ private suspend fun Library.readBackupTables(): Backup {
         tracked = db.tracked().list().map { it.toWire() },
         mediaLinks = mediaLinksToWire(links, db.mediaLinks().listMembers()),
         externalIds = db.externalIds().list().map { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
+        queue = db.queue().list().map { it.toWire() },
+        updates = db.updates().list().map { it.toWire() },
+        extensions = extensions.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) },
+        extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
+        personalization = device(BackupSection.PERSONALIZATION),
+        network = device(BackupSection.NETWORK),
     )
 }
 
@@ -398,7 +476,7 @@ internal fun encodeBackup(backup: Backup, maxBytes: Int): ByteArray {
     return out.toByteArray()
 }
 
-private fun decode(bytes: ByteArray): Backup {
+internal fun decode(bytes: ByteArray): Backup {
     val text = try {
         GZIPInputStream(bytes.inputStream()).use { input ->
             val out = ByteArrayOutputStream()
@@ -421,98 +499,6 @@ private fun decode(bytes: ByteArray): Backup {
     }
     if (backup.version < 1 || backup.version > BACKUP_VERSION) throw BackupRejected("Unsupported backup version ${backup.version}")
     return backup
-}
-
-/** A read backup, checked, waiting for the user to pick the repos to trust. */
-public class RestorePreview internal constructor(internal val backup: Backup, public val repos: List<RestoreRepo>)
-
-public data class RestoreResult(val droppedGrants: Int)
-
-/** Reads and checks [bytes] (throws [BackupRejected]) and compares its repos with the pinned ones. Writes nothing. */
-public suspend fun Library.previewRestore(bytes: ByteArray): RestorePreview = decode(bytes).let { RestorePreview(it, compareRepos(it.repos)) }
-
-/** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
-public suspend fun Library.restoreBackup(bytes: ByteArray): RestoreResult = restoreBackup(previewRestore(bytes))
-
-/** Replaces subscriptions, groups, media links, external ids, grants, watch history, watch sessions, bookmarks, playlists and synced settings with the backup's; repos: only the [trusted] ones are added (a different key replaces the pinned one); grants: only those an installed extension accepts, or that wait for an extension not installed yet; downloads are merged; a restored download without its file is MISSING; a backup without playlists, watch sessions or bookmarks (older) keeps the local ones (and the playlists' folders); a subscription keeps its local upload gap, description and tags when the backup lacks them, and always its last refresh (ADR 0083). Nothing is touched if the backup is invalid. */
-public suspend fun Library.restoreBackup(preview: RestorePreview, trusted: Set<String> = preview.repos.filter { it.trustedByDefault }.map { it.url }.toSet()): RestoreResult {
-    val b = preview.backup
-    var dropped = 0
-    db.useWriterConnection { tx ->
-        tx.immediateTransaction {
-            val present = b.subscriptions.map { SubKey(it.source, it.creatorId) }.toSet()
-            // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
-            val localSubs = db.subscriptions().list().associateBy { it.key }
-            localSubs.values.filter { it.key !in present }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
-            db.groups().deleteAll()
-            b.subscriptions.forEach { db.subscriptions().upsert(it.toEntity(localSubs[SubKey(it.source, it.creatorId)])) }
-            val restored = mutableListOf<Pair<Long, BGroup>>()
-            for (g in b.groups) {
-                val id = db.groups().insert(g.toEntity())
-                restored += id to g
-                db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
-                db.groups().addBans(g.banned.filter { SubKey(it.source, it.creatorId) in present }.map { GroupBan(groupId = id, source = it.source, creatorId = it.creatorId) })
-            }
-            val byName = restored.filter { (_, g) -> g.autoCategory == null }.associate { (id, g) -> g.name.lowercase() to id }
-            for ((id, g) in restored) {
-                db.groups().addExclusions(g.excludes.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
-            }
-            db.mediaLinks().deleteAll()
-            val linkIds = arrayOfNulls<Long>(b.mediaLinks.size)
-            for ((index, l) in b.mediaLinks.withIndex()) {
-                // why: members need no subscription (ADR 0071), but a link keeps each member once and needs two of them
-                val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
-                if (members.size < 2) continue
-                val id = db.mediaLinks().insert(
-                    MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
-                )
-                db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
-                linkIds[index] = id
-            }
-            for ((id, g) in restored) {
-                if (g.allChannels || g.autoCategory != null) continue
-                db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
-            }
-            db.externalIds().deleteAll()
-            db.externalIds().putAll(b.externalIds.map { ExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed, b.createdAtMillis) })
-            dropped = restoreTrust(db.extensions(), b.repos, b.grants, trusted, b.createdAtMillis)
-            db.settings().deleteSynced()
-            for ((k, v) in b.settings) if (PrefScope.of(k) == PrefScope.SYNCED) db.settings().put(Setting(k, v))
-            db.history().deleteAll()
-            db.history().insertAll(b.history.map { it.toEntity() })
-            db.partProgress().deleteAll()
-            db.partProgress().insertAll(b.partProgress.map { it.toEntity() })
-            if (b.watchSessions != null) {
-                db.watchSessions().deleteAll()
-                db.watchSessions().insertAll(b.watchSessions.map { it.toEntity() })
-            }
-            if (b.bookmarks != null) {
-                db.bookmarks().deleteAll()
-                db.bookmarks().insertAll(b.bookmarks.map { it.toEntity() })
-            }
-            if (b.tracked != null) {
-                db.tracked().deleteAll()
-                db.tracked().insertAll(b.tracked.map { it.toEntity() })
-            }
-            val local = db.downloads().list().map { it.source to it.itemId }.toSet()
-            db.downloads().insertAll(b.downloads.filter { (it.source to it.itemId) !in local }.map {
-                it.toEntity(if (it.path != null && java.io.File(it.path).exists()) DownloadStatus.DONE else DownloadStatus.MISSING)
-            })
-            if (b.playlists != null) {
-                db.playlists().deleteAll()
-                db.playlists().deleteAllFolders()
-                val folderIds = b.folders.map { db.playlists().insertFolder(PlaylistFolder(name = it.name, createdAtMillis = it.createdAtMillis)) }
-                for (p in b.playlists) {
-                    val id = db.playlists().insert(p.toEntity())
-                    db.playlists().insertEntries(p.items.map { it.toEntity(playlistId = id) })
-                    db.playlists().insertFolderMembers(p.folders.mapNotNull { folderIds.getOrNull(it) }.map { PlaylistFolderMember(it, id) })
-                    db.playlists().insertExclusions(p.excluded.map { SmartExclusion(id, it.source, it.itemId) })
-                }
-            }
-        }
-    }
-    ensureBuiltins()
-    return RestoreResult(dropped)
 }
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")

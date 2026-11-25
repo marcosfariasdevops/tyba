@@ -171,7 +171,7 @@ class ExternalIdsTest {
         src.setExternalId("tracked|s|1", "mal", "1")
         val dst = library()
         dst.setExternalId("tracked|s|2", "mal", "2")
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(emptyList(), dst.ids("tracked|s|2"))
         assertEquals(listOf("1"), dst.ids("tracked|s|1").map { it.id })
     }

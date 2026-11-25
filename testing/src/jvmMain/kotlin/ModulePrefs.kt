@@ -75,9 +75,9 @@ public suspend fun checkModulePrefs(anchor: Class<*>, prefs: List<Pref<*>>, fami
     val b = testLibrary()
     b.restoreBackup(bytes)
     for (p in prefs) {
-        val synced = p.scope == PrefScope.SYNCED
-        assertEquals(synced, "\"${p.key}\"" in text, "exported: ${p.key}")
-        assertEquals(if (synced) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
+        val travels = backupSectionOf(p.key) != null
+        assertEquals(travels, "\"${p.key}\"" in text, "exported: ${p.key}")
+        assertEquals(if (travels) samplePref(p) else p.default, b.prefValue(p.any()), "restored: ${p.key}")
     }
 }
 
