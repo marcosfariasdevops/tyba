@@ -277,11 +277,12 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
                 1f..AUTO_BACKUP_KEEP_MAX.toFloat(), AUTO_BACKUP_KEEP_MAX - 2, "autobackup-keep",
                 { keepDrag = it }, { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
             )
-            SettingRow(
-                Setting.dataAutoSections, autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
-                Modifier.testTag("autobackup-sections"), { pickingAutoSections = true }, !busy,
-            ) { OutlinedButton({ pickingAutoSections = true }, enabled = !busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
         }
+        // why: shown before a folder is chosen, so what the automatic backups hold can be picked first
+        SettingRow(
+            Setting.dataAutoSections, autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
+            Modifier.testTag("autobackup-sections"), { pickingAutoSections = true }, !busy,
+        ) { OutlinedButton({ pickingAutoSections = true }, enabled = !busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
     }
 }
 
