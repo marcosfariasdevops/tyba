@@ -77,7 +77,7 @@ class SeriesTest {
     }
 
     @Test fun aFractionalNumberPrintsAsIsAndNeverJoinsARun() {
-        assertEquals("9, 10, 10.5, 11", chapterRanges(listOf(9.0, 10.0, 10.5, 11.0)))
+        assertEquals("9–10, 10.5, 11", chapterRanges(listOf(9.0, 10.0, 10.5, 11.0)))
         assertEquals("1–2, 2.5, 3–4", chapterRanges(listOf(1.0, 2.0, 2.5, 3.0, 4.0)))
     }
 
