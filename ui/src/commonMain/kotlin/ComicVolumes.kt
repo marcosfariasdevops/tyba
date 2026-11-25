@@ -177,7 +177,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, layout: GridLayout, open
         else -> {
             val listed = page.walk.items.associateBy { it.id }
             items(page.items, key = { "${s.id}/${it.itemId}" }, contentType = { "chapter" }) { play ->
-                ChapterRow(b, play, listed[play.itemId]?.publishedAtMillis, listed[play.itemId]?.group) { open(play) }
+                ChapterRow(b, play, listed[play.itemId]?.publishedAtMillis, listed[play.itemId]?.group, listed[play.itemId]?.language) { open(play) }
             }
             page.next?.let { more ->
                 item(key = "more/${s.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
@@ -214,7 +214,7 @@ private fun VolumeHeading(b: SeriesBody, s: Section, inset: Dp, download: ((Sect
 
 /** A chapter as a list row led by its number, dimmed and checked once read; its menu is the item menu of any row. */
 @Composable
-private fun ChapterRow(b: SeriesBody, play: PlayItem, publishedAtMillis: Long?, group: String?, onClick: () -> Unit) {
+private fun ChapterRow(b: SeriesBody, play: PlayItem, publishedAtMillis: Long?, group: String?, language: String?, onClick: () -> Unit) {
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = b.progress[play.itemId]
@@ -227,7 +227,8 @@ private fun ChapterRow(b: SeriesBody, play: PlayItem, publishedAtMillis: Long?, 
     }
     MediaRow(
         play, onClick,
-        meta = listOfNotNull(pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }, group).joinToString(" · ").ifEmpty { null },
+        meta = listOfNotNull(language?.let(::languageName), group, pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
+        metaLeading = language?.let { { LanguageFlag(it) } },
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         watched = read, downloaded = status.downloaded, creatorLink = false,

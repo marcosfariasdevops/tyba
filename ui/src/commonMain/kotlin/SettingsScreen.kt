@@ -507,8 +507,8 @@ internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
-internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    RowTile(title, hint, null, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) =
+    RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 @Composable
 internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
