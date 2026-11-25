@@ -59,6 +59,8 @@ kotlin {
             implementation(compose.uiTest)
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
+            // why: MihonImportScreenTest serves a repo index from a MockEngine
+            implementation(libs.ktor.client.mock)
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }
