@@ -184,6 +184,7 @@ public class SyncService(
     private val sessions = ConcurrentHashMap<String, Connection>()
     private val dialing = ConcurrentHashMap.newKeySet<String>()
     private val kick = Channel<Unit>(Channel.CONFLATED)
+    private val backoff = DialBackoff(library.clock)
     /** Peers whose connection [syncNow] closed; their end dials again at once. */
     private val restarting = ConcurrentHashMap.newKeySet<String>()
     private val records = PeerRecords(library, store)
@@ -278,6 +279,7 @@ public class SyncService(
      */
     public suspend fun catchUp(timeoutMillis: Long): Boolean {
         records.awaitAfresh()
+        backoff.resetAll()
         kick.trySend(Unit)
         return awaitCaughtUp(timeoutMillis)
     }
@@ -341,6 +343,7 @@ public class SyncService(
         sessions.remove(deviceId)?.close()
         relayProxies.remove(deviceId)?.close()
         records.forget(deviceId)
+        backoff.reset(deviceId)
         selection.forget(deviceId)
     }
 
@@ -348,6 +351,9 @@ public class SyncService(
     public suspend fun setAddress(deviceId: String, address: String?) {
         val p = dao.peer(deviceId) ?: SyncPeer(deviceId)
         dao.putPeer(p.copy(address = address?.trim()?.takeIf { it.isNotEmpty() }))
+        // why: a new address can reach a member the old ones did not, so its failures say nothing about it
+        backoff.reset(deviceId)
+        kick.trySend(Unit)
     }
 
     public suspend fun rename(name: String) {
@@ -359,6 +365,13 @@ public class SyncService(
     /** Reconnects to every member now, so each exchange starts over with this device's current switches. */
     public fun syncNow() {
         sessions.forEach { (id, c) -> restarting += id; c.close() }
+        backoff.resetAll()
+        kick.trySend(Unit)
+    }
+
+    /** The platform's network changed (ADR 0092): every member is dialed again now. */
+    public fun networkChanged() {
+        backoff.resetAll()
         kick.trySend(Unit)
     }
 
@@ -387,19 +400,29 @@ public class SyncService(
     }
 
     private suspend fun dialLoop() {
+        var previousFound: Set<String>? = null
+        var previousAll: List<SyncDevice>? = null
         while (scope.isActive) {
             val me = identity().id
             val all = dao.devices()
             val seenFound = discovery.found.value
             val peers = all.filter { it.id != me }
+            // why: a member list change or a new mDNS find says the old failures no longer predict anything
+            if (previousAll != null && previousAll != all) backoff.resetAll()
+            val foundIds = seenFound.map { it.deviceId }.toSet()
+            previousFound?.let { before -> (foundIds - before).forEach(backoff::reset) }
+            previousAll = all
+            previousFound = foundIds
             for (d in peers) {
-                if (sessions.containsKey(d.id) || !dialing.add(d.id)) continue
+                if (sessions.containsKey(d.id) || !backoff.due(d.id) || !dialing.add(d.id)) continue
                 scope.launch {
                     try { dialPeer(d.id) } finally { dialing.remove(d.id) }
                 }
             }
             // why: compared with what this round saw, so a device added while the round ran is dialed at once, not a round later
-            withTimeoutOrNull(dialEveryMillis) { merge(discovery.found.filter { it != seenFound }, dao.observeDevices().filter { it != all }, kick.receiveAsFlow()).first() }
+            val notConnected = peers.map { it.id }.filter { !sessions.containsKey(it) }
+            val wait = backoff.nextDueIn(notConnected)?.coerceIn(1_000, dialEveryMillis) ?: dialEveryMillis
+            withTimeoutOrNull(wait) { merge(discovery.found.filter { it != seenFound }, dao.observeDevices().filter { it != all }, kick.receiveAsFlow()).first() }
         }
     }
 
@@ -446,13 +469,18 @@ public class SyncService(
     }
 
     private suspend fun dialPeer(id: String) {
+        var tried = false
         for (a in knownAddresses(id).map { it.address }) {
             if (sessions.containsKey(id)) return
             val target = parseAddress(a) ?: continue
+            tried = true
             val c = connect(target) ?: continue
-            handle(c, pairing = false, expect = id, address = a)
+            // why: a lost race with the peer's own dial leaves its connection in place, which is no failure
+            if (!handle(c, pairing = false, expect = id, address = a) && !sessions.containsKey(id)) backoff.failed(id)
             return
         }
+        // why: with no address known nothing was dialed, so there is no cost to back off from
+        if (tried) backoff.failed(id)
         records.unreachable(id)
     }
 
@@ -474,7 +502,14 @@ public class SyncService(
         }.getOrNull()
     }
 
-    private suspend fun handle(c: Connection, pairing: Boolean, expect: String?, address: String?) {
+    /** True once the peer was admitted and its connection kept. */
+    private suspend fun handle(c: Connection, pairing: Boolean, expect: String?, address: String?): Boolean {
+        var admitted = false
+        handleConnection(c, pairing, expect, address) { admitted = true }
+        return admitted
+    }
+
+    private suspend fun handleConnection(c: Connection, pairing: Boolean, expect: String?, address: String?, onAdmitted: () -> Unit) {
         try {
             val me = identity()
             if (!c.dialed) withContext(Dispatchers.IO) {
@@ -517,6 +552,8 @@ public class SyncService(
             }
             c.admit()
             if (!register(c, me.id)) return
+            backoff.succeeded(c.peerId)
+            onAdmitted()
             try {
                 records.connected(c.peerId, c.dialed, address, c.socket.inetAddress?.hostAddress?.substringBefore('%'), c.peerHello)
                 peers.sync(c.channel, c.peerId, hello!!) { sessions[c.peerId] === c }
