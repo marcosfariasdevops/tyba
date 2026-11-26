@@ -9,7 +9,8 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 
 ./gradlew :desktopApp:createReleaseDistributable
 mkdir -p build/release && sh scripts/metainfo.sh > build/release/$APP.metainfo.xml
-flatpak run --user org.flatpak.Builder --user --force-clean --install --repo=build/repo \
+# why: CI sets FLATPAK_BUILDER=flatpak-builder, since the Flathub builder app reaches flatpak through a portal its container lacks
+${FLATPAK_BUILDER:-flatpak run --user org.flatpak.Builder} --user --install-deps-from=flathub --force-clean --install --repo=build/repo \
   --state-dir=build/.flatpak-builder build/flatpak-app "packaging/flatpak/$APP.yml"
 case "${1:-}" in
   --bundle) flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo build/repo build/tyba.flatpak "$APP" ;;
