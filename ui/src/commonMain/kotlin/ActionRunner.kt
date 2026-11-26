@@ -45,9 +45,10 @@ internal class ActionRunner(
                 val text = describe(e)
                 val sink = report
                 if (sink != null) sink(text) else error = text
-            } finally {
-                running--
             }
+        }.also {
+            // why: a job cancelled before it is dispatched never enters its block, so a finally there would leave busy on for good
+            it.invokeOnCompletion { running-- }
         }
     }
 
