@@ -158,6 +158,13 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             val dur = (it.durationSeconds ?: 600) * 1000
             f.at(now - i * 5 * HOUR) { recordProgress(it.toPlayItem(), if (i % 2 == 0) dur else dur / 3, dur, live = false) }
         }
+        // PROTOTYPE (proto/mixed-grid): comic chapters between the videos, so History mixes 2:3 and 16:9 cards
+        fun chapter(series: String, name: String, n: Int, thumb: Int) = PlayItem(
+            "fake-channel", "$series-c$n", ContentType.COMIC, "Chapter $n", "https://fake-channel.example.com/comic/$series/$n", "fc-full", "Fake Channel",
+            thumbs.thumb(thumb), entry = EntryRef(series, name, "v1", 1, n.toDouble()),
+        )
+        listOf(1, 2, 3).forEach { n -> f.at(now - (11 * HOUR + n * 600_000)) { recordProgress(chapter("cm1", "Fixture Comic", n, 5), 12, 24, live = false) } }
+        f.at(now - 21 * HOUR) { recordProgress(chapter("cm2", "Fixture Webtoon", 4, 3), 12, 24, live = false) }
         items.drop(6).take(4).forEachIndexed { i, it -> f.at(now - (30 + i * 20) * HOUR) { recordProgress(it.toPlayItem(), 120_000, 900_000, live = false) } }
         items.take(12).forEachIndexed { i, it ->
             repeat(1 + i % 3) { k ->

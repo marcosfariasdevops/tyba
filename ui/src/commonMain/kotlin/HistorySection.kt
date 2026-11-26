@@ -82,6 +82,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         // why: stats is a page under History, as in Tracking: its icon opens it and Back returns to the list
         AppBar(
@@ -114,14 +115,14 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches))
             else -> {
                 val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.lastWatchedAtMillis } }
-                MediaGrid(layout, gridState) {
+                MediaGrid(layout, gridState, factor = protoFactor(layout)) {
                     days.forEach { (day, rows) ->
                         sectionHeader("day/$day", layout) { dayLabel(day) }
-                        items(rows, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
+                        protoMixedItems(rows, layout, { "${it.source}/${it.itemId}" }, { it.type == ContentType.COMIC }) { e, l, portrait, framed ->
                             val item = remember(e) { e.toPlayItem() }
                             MediaEntry(
-                                item, { onPlay(item) }, layout,
-                                meta = historyMeta(e), portrait = e.type == ContentType.COMIC,
+                                item, { onPlay(item) }, l,
+                                meta = historyMeta(e), portrait = portrait, framed = framed,
                                 actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
                             )
                         }
@@ -129,6 +130,8 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 }
             }
         }
+    }
+    if (!showStats) ProtoMixedSwitcher(Modifier.align(Alignment.BottomCenter))
     }
 
     if (confirmClear) ConfirmDialog(

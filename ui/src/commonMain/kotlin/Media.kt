@@ -230,6 +230,7 @@ internal fun Thumbnail(
     membersOnly: Boolean = false,
     series: Boolean = false,
     aspect: Float = 16f / 9f,
+    framed: Boolean = false,
 ) {
     var failed by remember(url) { mutableStateOf(false) }
     Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
@@ -254,7 +255,10 @@ internal fun Thumbnail(
         if (url != null && !failed) when (type) {
             ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
             ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
-            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+            else -> if (framed) {
+                AsyncImage(url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(), contentScale = ContentScale.Crop, alpha = if (watched) 0.15f else 0.45f)
+                AsyncImage(url, null, Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(PORTRAIT_ASPECT).mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
+            } else AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
         }
         if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -732,6 +736,7 @@ internal fun MediaCard(
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
     portrait: Boolean = false,
+    framed: Boolean = false,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -740,7 +745,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, framed = framed)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -882,7 +887,7 @@ internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolea
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
 @Composable
-internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
+internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, factor: Int = 1, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - Spacing.sm)
     val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
     val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
@@ -891,7 +896,7 @@ internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGr
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
-    LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+    LazyVerticalGrid(GridCells.Fixed(layout.columns * factor), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
 }
 
 internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) =
@@ -950,6 +955,7 @@ internal fun MediaEntry(
     creatorAvatar: CreatorAvatar? = null,
     /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
     portrait: Boolean = false,
+    framed: Boolean = false,
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
@@ -964,7 +970,7 @@ internal fun MediaEntry(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
+        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, framed = framed,
     )
 }
 
