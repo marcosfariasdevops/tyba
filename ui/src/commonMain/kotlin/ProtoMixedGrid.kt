@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 public object ProtoMixed {
     public var variant: Int by mutableIntStateOf(0)
     public val names: List<String> = listOf(
-        "Original", "A · break by type", "B · same height", "C · break + half width", "D · comic strip", "E · 16:9 frame",
+        "Original", "A · break by type", "B · same height", "C · break + half width", "D · comic strip", "E · 16:9 frame", "F · cover beside, frame height", "G · cover beside, card height",
     )
 }
 
@@ -51,7 +51,7 @@ private fun <T> runs(rows: List<T>, comic: (T) -> Boolean): List<Pair<Boolean, L
 /** [entry] draws one item with the layout, portrait and framed flags the variant picks. */
 internal fun <T> LazyGridScope.protoMixedItems(
     rows: List<T>, layout: GridLayout, keyOf: (T) -> String, comic: (T) -> Boolean,
-    entry: @Composable (T, GridLayout, Boolean, Boolean) -> Unit,
+    entry: @Composable (T, GridLayout, Boolean, Boolean, Int) -> Unit,
 ) {
     when (if (layout.list) 0 else ProtoMixed.variant) {
         1, 3 -> {
@@ -60,28 +60,29 @@ internal fun <T> LazyGridScope.protoMixedItems(
             runs(rows, comic).forEachIndexed { i, (isComic, run) ->
                 if (i > 0) item(key = "break/" + keyOf(run.first()), span = { GridItemSpan(maxCurrentLineSpan) }, contentType = "break") {}
                 items(run, key = keyOf, span = { GridItemSpan(if (half && !isComic) 2 else 1) }, contentType = { "item" }) {
-                    entry(it, if (isComic) small else layout, isComic, false)
+                    entry(it, if (isComic) small else layout, isComic, false, 0)
                 }
             }
         }
         2 -> {
             val small = narrow(layout, 3f / 8f)
             items(rows, key = keyOf, span = { GridItemSpan(if (comic(it)) 3 else 8) }, contentType = { "item" }) {
-                if (comic(it)) entry(it, small, true, false) else entry(it, layout, false, false)
+                if (comic(it)) entry(it, small, true, false, 0) else entry(it, layout, false, false, 0)
             }
         }
         4 -> runs(rows, comic).forEach { (isComic, run) ->
-            if (!isComic) items(run, key = keyOf, contentType = { "item" }) { entry(it, layout, false, false) }
+            if (!isComic) items(run, key = keyOf, contentType = { "item" }) { entry(it, layout, false, false, 0) }
             else item(key = "strip/" + keyOf(run.first()), span = { GridItemSpan(maxLineSpan) }, contentType = "strip") {
                 // why: the covers are as tall as a video's frame, so the strip is a row like the others
                 val cell = layout.width / layout.columns
                 val cardW = (cell - Spacing.sm * 2) * (9f / 16f * PORTRAIT_ASPECT) + Spacing.sm * 2
                 val one = GridLayout(layout.density, cardW, fixedColumns = 1)
-                LazyRow { items(run, key = keyOf) { Box(Modifier.width(cardW)) { entry(it, one, true, false) } } }
+                LazyRow { items(run, key = keyOf) { Box(Modifier.width(cardW)) { entry(it, one, true, false, 0) } } }
             }
         }
-        5 -> items(rows, key = keyOf, contentType = { "item" }) { entry(it, layout, false, comic(it)) }
-        else -> items(rows, key = keyOf, contentType = { "item" }) { entry(it, layout, comic(it), false) }
+        5 -> items(rows, key = keyOf, contentType = { "item" }) { entry(it, layout, false, comic(it), 0) }
+        6, 7 -> items(rows, key = keyOf, contentType = { "item" }) { entry(it, layout, comic(it), false, if (comic(it)) ProtoMixed.variant - 5 else 0) }
+        else -> items(rows, key = keyOf, contentType = { "item" }) { entry(it, layout, comic(it), false, 0) }
     }
 }
 

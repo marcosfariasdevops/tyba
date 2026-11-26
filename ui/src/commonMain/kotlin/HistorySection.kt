@@ -118,11 +118,11 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                 MediaGrid(layout, gridState, factor = protoFactor(layout)) {
                     days.forEach { (day, rows) ->
                         sectionHeader("day/$day", layout) { dayLabel(day) }
-                        protoMixedItems(rows, layout, { "${it.source}/${it.itemId}" }, { it.type == ContentType.COMIC }) { e, l, portrait, framed ->
+                        protoMixedItems(rows, layout, { "${it.source}/${it.itemId}" }, { it.type == ContentType.COMIC }) { e, l, portrait, framed, side ->
                             val item = remember(e) { e.toPlayItem() }
                             MediaEntry(
                                 item, { onPlay(item) }, l,
-                                meta = historyMeta(e), portrait = portrait, framed = framed,
+                                meta = historyMeta(e), portrait = portrait, framed = framed, side = side,
                                 actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
                             )
                         }

@@ -737,6 +737,7 @@ internal fun MediaCard(
     creatorAvatar: CreatorAvatar? = null,
     portrait: Boolean = false,
     framed: Boolean = false,
+    side: Int = 0,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -744,7 +745,27 @@ internal fun MediaCard(
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
-        Column(Modifier.padding(Spacing.sm)) {
+        if (side != 0) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.padding(Spacing.sm)) {
+            val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+            val art = maxWidth * (9f / 16f)
+            // why: PROTOTYPE, a video card's text block under its frame: the title's two lines, the meta line and their gaps
+            val text = with(androidx.compose.ui.platform.LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
+            val h = if (side == 2) art + text else art
+            Row(Modifier.height(h)) {
+                Thumbnail(shown.thumbnail, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT)
+                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                    Row {
+                        Text(shown.title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                        }
+                    }
+                    if (meta != null) Text(meta, Modifier.padding(top = Spacing.xs).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, framed = framed)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
@@ -956,6 +977,7 @@ internal fun MediaEntry(
     /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
     portrait: Boolean = false,
     framed: Boolean = false,
+    side: Int = 0,
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
@@ -970,7 +992,7 @@ internal fun MediaEntry(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, framed = framed,
+        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, framed = framed, side = side,
     )
 }
 
