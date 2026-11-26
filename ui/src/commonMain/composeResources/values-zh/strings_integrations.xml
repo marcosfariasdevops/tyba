@@ -17,6 +17,8 @@
     <string name="dearrow_enable_hint">由社区提供的 YouTube 视频标题和缩略图，替代标题党内容</string>
     <string name="dearrow_titles">替换标题</string>
     <string name="dearrow_thumbnails">替换缩略图</string>
+    <string name="dearrow_random_frame">没有提交的缩略图时使用随机画面</string>
+    <string name="dearrow_random_frame_hint">由 DeArrow 从视频中选取的画面，替代原始缩略图</string>
     <string name="dearrow_thumbnail_server">缩略图服务器</string>
     <string name="ryd_title">Return YouTube Dislike</string>
     <string name="ryd_enable">显示点踩数</string>

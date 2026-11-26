@@ -17,6 +17,8 @@
     <string name="dearrow_enable_hint">Títulos e miniaturas de vídeos do YouTube feitos pela comunidade, no lugar de clickbait</string>
     <string name="dearrow_titles">Substituir títulos</string>
     <string name="dearrow_thumbnails">Substituir miniaturas</string>
+    <string name="dearrow_random_frame">Quadro aleatório quando não há miniatura enviada</string>
+    <string name="dearrow_random_frame_hint">Um quadro do vídeo escolhido pelo DeArrow, no lugar da miniatura original</string>
     <string name="dearrow_thumbnail_server">Servidor de miniaturas</string>
     <string name="ryd_title">Return YouTube Dislike</string>
     <string name="ryd_enable">Mostrar não curtidas</string>
