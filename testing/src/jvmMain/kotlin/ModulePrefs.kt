@@ -186,6 +186,7 @@ private val samples: Map<String, Any> by lazy {
         VolumeBlockPref.key to 25,
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
+        workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID).key to PageGap.LARGE,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         "device.sync.seen" to mapOf("peer" to 1_234L),

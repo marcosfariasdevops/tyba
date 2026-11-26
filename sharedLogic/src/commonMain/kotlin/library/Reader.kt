@@ -66,6 +66,37 @@ public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone",
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> =
     Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
+/** The reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0094). */
+public val WorkReaderPrefs: List<Pref<*>> = listOf(
+    PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
+)
+
+/**
+ * The work's own value of the reader setting [default], one of [WorkReaderPrefs]; null (the default) follows [default] (ADR 0094).
+ * The mode has [workReadingModePref], which stores the extension API's key.
+ */
+public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: String): Pref<T?> {
+    require(default in WorkReaderPrefs) { "${default.key} is not a per-work reader setting" }
+    return Pref(workKey(default, source, seriesId), PrefScope.SYNCED, null, { it?.let(default.encode).orEmpty() }) { default.decode(it) }
+}
+
+/** The work's value of [default], else [default] itself, following both as they change. */
+public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> =
+    combine(pref(workReaderPref(default, source, seriesId)), pref(default)) { work, global -> work ?: global }
+
+private fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
+
+private fun workKeys(source: String, seriesId: String) = listOf(workReadingModePref(source, seriesId).key) + WorkReaderPrefs.map { workKey(it, source, seriesId) }
+
+/** Whether the work holds a value of its own for any reader setting, the mode included. */
+public fun Library.workReaderOverridden(source: String, seriesId: String): Flow<Boolean> =
+    combine(workKeys(source, seriesId).map { db.settings().observe(it) }) { values -> values.any { it != null } }
+
+/** Drops every value the work holds, the mode included, so it follows Settings > Reader again. */
+public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
+    workKeys(source, seriesId).forEach { db.settings().delete(it) }
+}
+
 /** The user's pick for the work, else the source's hint, else the global default (ADR 0069). */
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
 
