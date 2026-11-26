@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStats
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary as coreTestLibrary
 import kotlinx.coroutines.withTimeout
 import io.gitlab.marcosfariasdev.tyba.core.library.withCalls
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -19,6 +20,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+
+private const val NOW = 1_800_000_000_000L + 30 * 60_000L
 
 @OptIn(ExperimentalTestApi::class)
 class UpdatesSettingsTest {
@@ -51,16 +54,17 @@ class UpdatesSettingsTest {
 
     @Test
     fun sourceStatsShowTiersCallsAndTheSourceLimit() = runComposeUiTest {
-        val library = testLibrary()
-        val now = System.currentTimeMillis()
+        // why: the screen reads library.clock(); one fixed instant keeps the stored hour bucket and the screen's window the same
+        val library = testFixture(newLibrary = { d, _ -> coreTestLibrary(db = d, clock = { NOW }) }).library
         runBlocking {
             library.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
             withTimeout(10_000) { library.sourceStats("yt").first { it.lastRoundMillis != null } }
-            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = now + 60_000).withCalls(CallCount(40, 3), now))
+            withTimeout(10_000) { library.updates.first { !it.running } }
+            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }
         show(library, SettingsSection.UPDATES_SMART)
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(Res.string.updates_rate_limit)).assertExists()
         onNodeWithText(str(Res.string.updates_channels)).performScrollTo().performClick()
         waitUntil { onAllNodesWithTag("channel-cadences").fetchSemanticsNodes().isNotEmpty() }
