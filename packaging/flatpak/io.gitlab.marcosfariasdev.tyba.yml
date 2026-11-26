@@ -55,6 +55,23 @@ modules:
         url: https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
         sha256: bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd
 
+  # why: a prebuilt release pinned by sha256 (ADR 0092); the tarball holds only the binary, so there is no license file to install
+  - name: wireproxy
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 wireproxy /app/bin/wireproxy
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        strip-components: 0
+        url: https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_amd64.tar.gz
+        sha256: e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c
+      - type: archive
+        only-arches: [aarch64]
+        strip-components: 0
+        url: https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_arm64.tar.gz
+        sha256: 370e00bd2167960d1ecd1c3c1439715bbaa94a0a110a2040468670c9af6021b6
+
   - name: tyba
     buildsystem: simple
     build-commands:
