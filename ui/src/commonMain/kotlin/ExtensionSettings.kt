@@ -34,7 +34,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,37 +58,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.extensionRepos
 import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-
-internal class ActionRunner(private val scope: CoroutineScope) {
-    var busy by mutableStateOf(false)
-    var error by mutableStateOf<String?>(null)
-
-    fun run(block: suspend () -> Unit) {
-        scope.launch {
-            busy = true
-            error = null
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.errorText()
-            } finally {
-                busy = false
-            }
-        }
-    }
-}
-
-@Composable
-internal fun rememberActionRunner(): ActionRunner {
-    val scope = rememberCoroutineScope()
-    return remember { ActionRunner(scope) }
-}
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
 

@@ -1,0 +1,149 @@
+package io.gitlab.marcosfariasdev.tyba.core.sync
+
+import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PairingSessionTest {
+    private val la = testLibrary()
+    private val lb = testLibrary()
+    private val a = DeviceIdentity.generate()
+    private val b = DeviceIdentity.generate()
+    private val peerB = PairingPeer(b.id, "B", b.certificate)
+    private val peerA = PairingPeer(a.id, "A", a.certificate)
+    private val pipe = Pipe()
+
+    private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb, { "B" }, answerTimeoutMillis)
+    private val sa = PairingSession(la, { "A" })
+
+    private fun CoroutineScope.dial(): Job = async { check(sa.claim()); try { sa.exchange(pipe.a, a, peerB, dialed = true, address = "10.0.0.2:4100") } finally { sa.release() } }
+
+    private fun CoroutineScope.listen(sb: PairingSession): Job = async { sb.open(); sb.answerRequest(pipe.b, b, peerA) }
+
+    private suspend fun PairingSession.await(match: (PairingState?) -> Boolean): PairingState? = withTimeout(5_000) { state.first(match) }
+
+    @Test fun bothAcceptingPairsAndStoresEachOther() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        val ca = assertIs<PairingState.Compare>(sa.await { it is PairingState.Compare })
+        val cb = assertIs<PairingState.Compare>(sb.await { it is PairingState.Compare })
+        assertEquals(ca.code, cb.code)
+        assertEquals(b.id, ca.peerId)
+        assertEquals(a.id, cb.peerId)
+        sa.answer(b.id, true)
+        sb.answer(a.id, true)
+        jobs.forEach { it.join() }
+        assertEquals(PairingState.Paired("B"), sa.state.value)
+        assertEquals(PairingState.Paired("A"), sb.state.value)
+        assertEquals(Base64.encode(b.certificate.encoded), la.db.sync().device(b.id)!!.certificate)
+        assertNotNull(la.db.sync().device(a.id))
+        assertNotNull(lb.db.sync().device(a.id))
+        assertNotNull(lb.db.sync().device(b.id))
+        assertEquals("10.0.0.2:4100", la.db.sync().peer(b.id)!!.lastAddress)
+        assertNull(lb.db.sync().peer(a.id)!!.lastAddress)
+        assertEquals(true, la.prefValue(SyncOnPref))
+        assertEquals(true, lb.prefValue(SyncOnPref))
+    }
+
+    @Test fun saidYesShowsWaitingUntilThePeerAnswers() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sa.answer(b.id, true)
+        assertEquals(PairingState.Waiting("B"), sa.await { it is PairingState.Waiting })
+        sb.answer(a.id, true)
+        jobs.forEach { it.join() }
+        assertEquals(PairingState.Paired("B"), sa.state.value)
+    }
+
+    @Test fun noAnswerInTimeIsATimeout() = runBlocking<Unit> {
+        val sb = sessionB(answerTimeoutMillis = 200)
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sa.answer(b.id, true)
+        jobs.forEach { it.join() }
+        assertEquals(PairingState.Failed(PairingFailure.TIMEOUT), sb.state.value)
+        assertEquals(PairingState.Failed(PairingFailure.DECLINED), sa.state.value)
+        assertNull(la.db.sync().device(b.id))
+        assertNull(lb.db.sync().device(a.id))
+        assertNull(la.db.sync().device(a.id))
+        assertNull(lb.db.sync().device(b.id))
+    }
+
+    @Test fun aBrokenCommitmentIsAMismatch() = runBlocking<Unit> {
+        pipe.relayFromA = { m -> if (m is Message.Reveal) listOf(Message.Reveal(Base64.encode(newNonce()))) else listOf(m) }
+        val sb = sessionB()
+        val dialer = dial()
+        val listener = listen(sb)
+        listener.join()
+        assertEquals(PairingState.Failed(PairingFailure.MISMATCH), sb.state.value)
+        // why: the dialer cannot know the listener gave up; it would wait for its user's answer
+        dialer.cancel()
+    }
+
+    @Test fun aSecondRequestWhileBusyIsRefused() = runBlocking<Unit> {
+        val sb = sessionB()
+        sb.open()
+        assertTrue(sb.claim())
+        assertFalse(sb.acceptsRequest)
+        sb.answerRequest(pipe.b, b, peerA)
+        assertEquals(listOf<Message>(Message.Bye(BYE_PAIRING_CLOSED)), pipe.fromB.toList())
+        assertEquals(PairingState.Open, sb.state.value)
+        sb.release()
+        assertTrue(sb.acceptsRequest)
+    }
+
+    @Test fun onlyOpenAcceptsRequests() {
+        val s = sessionB()
+        assertFalse(s.acceptsRequest)
+        s.open()
+        assertTrue(s.acceptsRequest)
+        s.close()
+        assertFalse(s.acceptsRequest)
+        assertNull(s.state.value)
+    }
+
+    @Test fun anAnswerForAnotherPeerIsIgnored() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sb.answer("someone-else", true)
+        assertIs<PairingState.Compare>(sb.state.value)
+        sa.answer(b.id, true)
+        sb.answer(a.id, true)
+        jobs.forEach { it.join() }
+        assertEquals(PairingState.Paired("A"), sb.state.value)
+    }
+
+    @Test fun closingDuringTheCompareDeclines() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sb.close()
+        sa.answer(b.id, true)
+        jobs.forEach { it.join() }
+        assertEquals(PairingState.Failed(PairingFailure.DECLINED), sb.state.value)
+        assertEquals(PairingState.Failed(PairingFailure.DECLINED), sa.state.value)
+    }
+
+    @Test fun theClosedThereFailureShows() {
+        sa.fail(PairingFailure.CLOSED)
+        assertEquals(PairingState.Failed(PairingFailure.CLOSED), sa.state.value)
+    }
+}
