@@ -13,6 +13,8 @@ jobs:
       image: localhost/tyba-ci:1
     env:
       ANDROID_HOME: /ci-cache/android-sdk
+      # why: the job's daemon dies with its container, so its registry stays in the container and not in the shared Gradle home
+      GRADLE_OPTS: -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
     steps:
       - name: tools
         run: |
