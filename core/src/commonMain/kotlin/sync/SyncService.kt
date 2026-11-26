@@ -369,6 +369,16 @@ public class SyncService(
         kick.trySend(Unit)
     }
 
+    @Volatile private var manualOnly = false
+
+    /** Over a VPN only (ADR 0092): dial only members with a manual address, at that address. */
+    public fun dialManualOnly(on: Boolean) {
+        if (manualOnly != on) {
+            manualOnly = on
+            networkChanged()
+        }
+    }
+
     /** The platform's network changed (ADR 0092): every member is dialed again now. */
     public fun networkChanged() {
         backoff.resetAll()
@@ -414,7 +424,9 @@ public class SyncService(
             previousAll = all
             previousFound = foundIds
             for (d in peers) {
-                if (sessions.containsKey(d.id) || !backoff.due(d.id) || !dialing.add(d.id)) continue
+                if (sessions.containsKey(d.id) || !backoff.due(d.id)) continue
+                if (manualOnly && dao.peer(d.id)?.address == null) continue
+                if (!dialing.add(d.id)) continue
                 scope.launch {
                     try { dialPeer(d.id) } finally { dialing.remove(d.id) }
                 }
@@ -470,7 +482,8 @@ public class SyncService(
 
     private suspend fun dialPeer(id: String) {
         var tried = false
-        for (a in knownAddresses(id).map { it.address }) {
+        val known = knownAddresses(id).filter { !manualOnly || it.source == AddressSource.MANUAL }
+        for (a in known.map { it.address }) {
             if (sessions.containsKey(id)) return
             val target = parseAddress(a) ?: continue
             tried = true
