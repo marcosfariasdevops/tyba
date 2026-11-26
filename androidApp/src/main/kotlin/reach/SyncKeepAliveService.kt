@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -19,16 +22,29 @@ import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Keeps device sync (and relaying, ADR 0037) alive with the app off screen while "Keep this device reachable" is on (ADR 0038).
- * A foreground service of type connectedDevice, holding the multicast and Wi-Fi locks; the sync service itself runs in the process as before.
+ * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change, and a Wi-Fi lock only before Android 10; the sync service itself runs in the process as before.
  */
 class SyncKeepAliveService : Service() {
     private var multicast: WifiManager.MulticastLock? = null
     private var wifi: WifiManager.WifiLock? = null
+    private var multicastRelease: Job? = null
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = holdMulticast()
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = holdMulticast()
+    }
+    private var watching = false
+
+    override fun onCreate() {
+        super.onCreate()
+        watching = runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback) }.isSuccess
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,13 +58,16 @@ class SyncKeepAliveService : Service() {
         val notification = notification()
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(ID, notification)
-        acquireLocks()
+        acquireWifiLock()
+        holdMulticast()
         // why: after a reboot nothing else has started the library's sync, as no activity exists
         MainScope().launch { runCatching { lib.deviceSync.start() } }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        if (watching) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
+        multicastRelease?.cancel()
         multicast?.takeIf { it.isHeld }?.release()
         wifi?.takeIf { it.isHeld }?.release()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
@@ -59,17 +78,23 @@ class SyncKeepAliveService : Service() {
         super.onDestroy()
     }
 
-    private fun acquireLocks() {
+    // why: since Android 10 a Wi-Fi lock does nothing for an app in the background, and low latency kept the radio awake while it did
+    private fun acquireWifiLock() {
+        if (Build.VERSION.SDK_INT >= 29) return
+        val manager = applicationContext.getSystemService(WifiManager::class.java) ?: return
+        @Suppress("DEPRECATION")
+        val mode = WifiManager.WIFI_MODE_FULL
+        if (wifi == null) wifi = manager.createWifiLock(mode, "tyba-reachable").apply { setReferenceCounted(false) }
+        wifi?.acquire()
+    }
+
+    private fun holdMulticast() {
         val manager = applicationContext.getSystemService(WifiManager::class.java) ?: return
         if (multicast == null) multicast = manager.createMulticastLock("tyba-reachable").apply { setReferenceCounted(false) }
-        if (wifi == null) {
-            // why: low latency keeps the radio awake in the cases Android honours it; before API 29 only the high-performance mode exists
-            @Suppress("DEPRECATION")
-            val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            wifi = manager.createWifiLock(mode, "tyba-reachable").apply { setReferenceCounted(false) }
-        }
         multicast?.acquire()
-        wifi?.acquire()
+        multicastRelease?.cancel()
+        // why: mDNS finds and announces in the first seconds; afterwards the last and manual addresses keep dialing working
+        multicastRelease = MainScope().launch { delay(MULTICAST_WINDOW_MILLIS); multicast?.takeIf { it.isHeld }?.release() }
     }
 
     private fun notification(): Notification {
@@ -91,6 +116,7 @@ class SyncKeepAliveService : Service() {
     companion object {
         private const val CHANNEL = "reachable"
         private const val ID = 2
+        private const val MULTICAST_WINDOW_MILLIS = 60_000L
         private const val ACTION_STOP = "tyba.reachable.stop"
 
         /** Starts the service; Android refuses from the background (outside a boot broadcast), so a refusal is ignored. */
