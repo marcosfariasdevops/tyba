@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-kotlin { jvmToolchain(25) }
+kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 // why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
 val wireproxyVersion = "v1.1.3"
@@ -60,11 +60,11 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    compileSdk = 37
+    compileSdk = libs.versions.android.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        minSdk = 26
-        targetSdk = 36
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = project.version.toString()
     }

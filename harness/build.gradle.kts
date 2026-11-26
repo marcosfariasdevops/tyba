@@ -4,7 +4,7 @@ plugins {
     application
 }
 
-kotlin { jvmToolchain(25) }
+kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 dependencies {
     implementation(projects.sharedLogic)

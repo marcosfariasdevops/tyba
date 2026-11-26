@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -10,12 +8,12 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(25)
+    jvmToolchain(libs.versions.jdk.get().toInt())
     jvm()
     android {
         namespace = "io.gitlab.marcosfariasdev.tyba.ui"
-        compileSdk = 37
-        minSdk = 26
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources { enable = true }
     }
     sourceSets {
@@ -26,18 +24,18 @@ kotlin {
         }
         commonMain.dependencies {
             api(projects.sharedLogic)
-            implementation(compose.runtime)
+            implementation(libs.compose.runtime)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
-            api(compose.foundation)
+            api(libs.compose.foundation)
             implementation(libs.material3)
             implementation(libs.material3.navigation.suite)
             implementation(libs.adaptive)
             implementation(libs.adaptive.layout)
             implementation(libs.adaptive.navigation)
             implementation(libs.materialkolor)
-            implementation(compose.components.resources)
+            implementation(libs.compose.components.resources)
             // why: @Preview in commonMain, rendered by the IDE from the jvm target
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.navigation.compose)
             implementation(libs.material.icons.core)
             implementation(libs.material.icons.extended)
@@ -56,7 +54,7 @@ kotlin {
             implementation(projects.testing)
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(libs.kotlin.test)
-            implementation(compose.uiTest)
+            implementation(libs.compose.ui.test)
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
             // why: MihonImportScreenTest serves a repo index from a MockEngine

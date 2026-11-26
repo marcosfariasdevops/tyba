@@ -9,12 +9,12 @@ plugins {
 kotlin {
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
     explicitApi()
-    jvmToolchain(25)
+    jvmToolchain(libs.versions.jdk.get().toInt())
     jvm()
     android {
         namespace = "io.gitlab.marcosfariasdev.tyba.core"
-        compileSdk = 37
-        minSdk = 26
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
     }
     sourceSets {
         commonMain.dependencies {

@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-
 import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -12,7 +10,7 @@ plugins {
     alias(libs.plugins.compose)
 }
 
-kotlin { jvmToolchain(25) }
+kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 dependencies {
     implementation(projects.sharedUI)
@@ -31,7 +29,7 @@ dependencies {
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
-    testImplementation(compose.uiTest)
+    testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
@@ -185,7 +183,7 @@ compose.desktop {
 
 // scripts/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
 // OS's jmods (jpackage builds only for its own OS)
-val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.metadata.installationPath.file("bin/jlink") }
+val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.get().toInt()) }.map { it.metadata.installationPath.file("bin/jlink") }
 mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
     val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
     val runtime = configurations.named("runtimeClasspath")
