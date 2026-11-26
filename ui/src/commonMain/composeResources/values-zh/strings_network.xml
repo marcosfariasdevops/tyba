@@ -26,4 +26,24 @@
     <string name="net_doh_url">解析器 URL</string>
     <string name="net_doh_url_hint">一个响应 DNS-over-HTTPS 查询的 https 地址。</string>
     <string name="net_doh_with_proxy">开启代理时，由代理自行查询网站名称，因此不会使用上面的解析器。</string>
+    <string name="net_tunnel">WireGuard 隧道</string>
+    <string name="net_tunnel_hint">让应用自身的流量经由 WireGuard 服务器。若某个来源连续三次拒绝，则改用下一台服务器。隧道中断时，请求会失败，而不会绕过隧道。仅保存在此设备上：备份不包含它。</string>
+    <string name="net_tunnel_servers">服务器</string>
+    <string name="net_tunnel_import">导入配置文件</string>
+    <string name="net_tunnel_import_hint">来自你的 WireGuard 服务商的 .conf 文件。</string>
+    <string name="net_tunnel_remove">移除服务器</string>
+    <string name="net_tunnel_unavailable">此版本不支持 WireGuard。</string>
+    <string name="net_tunnel_connecting">正在连接 %1$s…</string>
+    <string name="net_tunnel_up">已通过 %1$s 连接</string>
+    <string name="net_tunnel_failed">无法连接 %1$s：%2$s</string>
+    <string name="net_tunnel_over_proxy">隧道开启时，它承载所有流量，上面的代理不会被使用。</string>
+    <string name="net_tunnel_invalid">%1$s 不是 WireGuard 配置：%2$s</string>
+    <string name="net_tunnel_problem_too_large">文件过大</string>
+    <string name="net_tunnel_problem_no_interface">没有 [Interface] 部分</string>
+    <string name="net_tunnel_problem_no_private_key">接口没有 PrivateKey</string>
+    <string name="net_tunnel_problem_bad_key">某个密钥不是有效的 32 字节 base64</string>
+    <string name="net_tunnel_problem_no_address">接口没有 Address</string>
+    <string name="net_tunnel_problem_no_peer">没有 [Peer] 部分</string>
+    <string name="net_tunnel_problem_more_than_one_peer">每个文件只能有一个服务器</string>
+    <string name="net_tunnel_problem_no_endpoint">对端没有 Endpoint</string>
 </resources>

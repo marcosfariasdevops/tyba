@@ -26,4 +26,24 @@
     <string name="net_doh_url">URL do resolvedor</string>
     <string name="net_doh_url_hint">Um endereço https que responde a consultas DNS-over-HTTPS.</string>
     <string name="net_doh_with_proxy">Com um proxy ligado, ele mesmo consulta os nomes dos sites, então o resolvedor acima não é usado.</string>
+    <string name="net_tunnel">Túnel WireGuard</string>
+    <string name="net_tunnel_hint">Envia o tráfego do próprio app por um servidor WireGuard. Se uma fonte recusar três vezes seguidas, o próximo servidor é usado. Se o túnel cair, as requisições falham em vez de contorná-lo. Fica só neste aparelho: os backups não o incluem.</string>
+    <string name="net_tunnel_servers">Servidores</string>
+    <string name="net_tunnel_import">Importar arquivo de configuração</string>
+    <string name="net_tunnel_import_hint">Um arquivo .conf do seu provedor WireGuard.</string>
+    <string name="net_tunnel_remove">Remover servidor</string>
+    <string name="net_tunnel_unavailable">O WireGuard não está disponível nesta versão.</string>
+    <string name="net_tunnel_connecting">Conectando a %1$s…</string>
+    <string name="net_tunnel_up">Conectado por %1$s</string>
+    <string name="net_tunnel_failed">Não foi possível conectar a %1$s: %2$s</string>
+    <string name="net_tunnel_over_proxy">Com o túnel ligado, ele leva todo o tráfego e o proxy acima não é usado.</string>
+    <string name="net_tunnel_invalid">%1$s não é uma configuração WireGuard: %2$s</string>
+    <string name="net_tunnel_problem_too_large">O arquivo é grande demais</string>
+    <string name="net_tunnel_problem_no_interface">Não há seção [Interface]</string>
+    <string name="net_tunnel_problem_no_private_key">A interface não tem PrivateKey</string>
+    <string name="net_tunnel_problem_bad_key">Uma chave não é base64 válido de 32 bytes</string>
+    <string name="net_tunnel_problem_no_address">A interface não tem Address</string>
+    <string name="net_tunnel_problem_no_peer">Não há seção [Peer]</string>
+    <string name="net_tunnel_problem_more_than_one_peer">Só um servidor por arquivo</string>
+    <string name="net_tunnel_problem_no_endpoint">O peer não tem Endpoint</string>
 </resources>
