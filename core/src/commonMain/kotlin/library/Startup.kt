@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.watchNetwork
 import kotlinx.coroutines.CancellationException
@@ -93,6 +94,8 @@ private suspend fun <T> attempt(block: suspend () -> T): T? = try {
 
 // why: the stored proxy and resolver are read before anything can make a request, so the first one cannot go around them
 internal fun Library.withNetwork(): Library = apply {
+    AppNetwork.tunnelHooks = tunnelControl
+    tunnelControl.start()
     runBlocking { applyNetwork() }
     watchNetwork()
 }
