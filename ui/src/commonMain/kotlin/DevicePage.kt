@@ -35,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -58,9 +57,9 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.core.sync.KnownAddress
+import io.gitlab.marcosfariasdev.tyba.core.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
-import io.gitlab.marcosfariasdev.tyba.core.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -247,24 +246,16 @@ private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Un
     val saved = peers.firstOrNull { it.deviceId == p.device.id }?.address.orEmpty()
     var address by remember(p.device.id, saved) { mutableStateOf(saved) }
     var removing by remember { mutableStateOf(false) }
-    var round by remember { mutableStateOf(0) }
-    var known by remember { mutableStateOf<List<KnownAddress>?>(null) }
-    val probes = remember { mutableStateMapOf<String, Probe?>() }
+    val check = remember(sync) { sync.connectionCheck(scope) }
+    val st by check.state.collectAsState()
     val port by sync.boundPort.collectAsState()
-    LaunchedEffect(round) {
-        if (round == 0) return@LaunchedEffect
-        probes.clear()
-        val list = sync.knownAddresses(p.device.id)
-        known = list
-        list.forEach { a -> probes[p.device.id + a.address] = null; launch { probes[p.device.id + a.address] = sync.probe(a.address) } }
-    }
-    val running = round > 0 && (known == null || probes.values.any { it == null })
+    val dc = st.devices[p.device.id]
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        CheckButton(running, modifier = Modifier.testTag("device-check")) { known = null; round++ }
-        if (round > 0) Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        CheckButton(st.running, modifier = Modifier.testTag("device-check")) { check.start(listOf(p.device.id)) }
+        if (st.started) Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (port == null) CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
-            else if (known?.isEmpty() == true) CheckLine(Mark.FAIL, stringResource(Res.string.devices_check_none))
-            else DeviceLines(p.device, known, probes, heading = false)
+            else if (dc?.addresses?.isEmpty() == true) CheckLine(Mark.FAIL, stringResource(Res.string.devices_check_none))
+            else DeviceLines(p.device, dc, heading = false)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             OutlinedTextField(

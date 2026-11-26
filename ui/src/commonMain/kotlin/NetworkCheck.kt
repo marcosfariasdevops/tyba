@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,14 +36,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.sync.AddressSource
-import io.gitlab.marcosfariasdev.tyba.core.sync.KnownAddress
+import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceCheck
 import io.gitlab.marcosfariasdev.tyba.core.sync.LocalAddress
 import io.gitlab.marcosfariasdev.tyba.core.sync.Probe
 import io.gitlab.marcosfariasdev.tyba.core.sync.Reach
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.core.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.core.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -79,19 +78,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
     var round by remember { mutableStateOf(0) }
     val network = remember(round, port) { localNetwork() }
-    val known = remember { mutableStateMapOf<String, List<KnownAddress>>() }
-    val probes = remember { mutableStateMapOf<String, Probe?>() }
+    val check = remember(sync) { sync.connectionCheck(scope) }
+    val st by check.state.collectAsState()
     var typed by remember { mutableStateOf("") }
-    var typedProbe by remember { mutableStateOf<Probe?>(null) }
-    var typedRunning by remember { mutableStateOf(false) }
-    LaunchedEffect(round, devices) {
-        probes.clear()
-        devices.forEach { d ->
-            val list = sync.knownAddresses(d.id)
-            known[d.id] = list
-            list.forEach { a -> probes[d.id + a.address] = null; launch { probes[d.id + a.address] = sync.probe(a.address) } }
-        }
-    }
+    LaunchedEffect(round, devices) { check.start(devices.map { it.id }) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.check_title), Modifier.semantics { heading() }) },
@@ -108,21 +98,20 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                     found.isEmpty() -> CheckLine(Mark.WARN, stringResource(Res.string.check_discovery_none), stringResource(Res.string.check_discovery_none_hint))
                     else -> CheckLine(Mark.OK, stringResource(Res.string.check_discovery_found, found.size.toString()), found.joinToString { it.name })
                 }
-                devices.forEach { d -> DeviceLines(d, known[d.id], probes) }
+                devices.forEach { d -> DeviceLines(d, st.devices[d.id]) }
                 CheckHeading(stringResource(Res.string.check_test_title))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(typed, { typed = it; typedProbe = null }, Modifier.weight(1f).testTag("check-address"), label = { Text(stringResource(Res.string.check_test_address)) }, singleLine = true)
+                    OutlinedTextField(typed, { typed = it; check.clearTyped() }, Modifier.weight(1f).testTag("check-address"), label = { Text(stringResource(Res.string.check_test_address)) }, singleLine = true)
                     FilledTonalButton(
-                        { typedRunning = true; scope.launch { typedProbe = sync.probe(typed.trim()); typedRunning = false } },
-                        Modifier.testTag("check-test"), enabled = typed.isNotBlank() && !typedRunning && port != null,
+                        { check.probe(typed) },
+                        Modifier.testTag("check-test"), enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
-                if (typedRunning) CheckLine(Mark.PENDING, typed.trim())
-                typedProbe?.let { ProbeLine(it, expected = null) }
+                st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },
-        dismissButton = { TextButton({ round++; typedProbe = null }, Modifier.testTag("check-again")) { Text(stringResource(Res.string.check_again)) } },
+        dismissButton = { TextButton({ round++; check.clearTyped() }, Modifier.testTag("check-again")) { Text(stringResource(Res.string.check_again)) } },
     )
 }
 
@@ -146,15 +135,16 @@ private fun NetworkLines(network: List<LocalAddress>) {
     )
 }
 
-/** What the check found for [device]: each of its [known] addresses with its probe from [probes], under its name when [heading]. */
+/** What the check found for [device]: each address of [check] with its probe, under its name when [heading]. */
 @Composable
-internal fun DeviceLines(device: SyncDevice, known: List<KnownAddress>?, probes: Map<String, Probe?>, heading: Boolean = true) {
+internal fun DeviceLines(device: SyncDevice, check: DeviceCheck?, heading: Boolean = true) {
     if (heading) CheckHeading(device.name)
+    val known = check?.addresses
     when {
         known == null -> CheckLine(Mark.PENDING, stringResource(Res.string.check_looking))
         known.isEmpty() -> CheckLine(Mark.FAIL, stringResource(Res.string.check_no_address), stringResource(Res.string.check_no_address_hint))
         else -> known.forEach { a ->
-            val p = probes[device.id + a.address]
+            val p = check.probes[a.address]
             val source = stringResource(a.source.label)
             if (p == null) CheckLine(Mark.PENDING, a.address, source)
             else ProbeLine(p, expected = device.id, source = source)
