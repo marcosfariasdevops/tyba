@@ -11,6 +11,7 @@
     <string name="about_source">Source code</string>
     <string name="about_native">Player and runtime</string>
     <string name="about_gradle">Libraries</string>
+    <string name="about_assets">Bundled artwork</string>
     <string name="crash_reports">Crash reports</string>
     <string name="crash_reports_hint">Saved on this device only. Nothing is sent unless you share it</string>
     <string name="crash_reports_empty">No crash reports</string>

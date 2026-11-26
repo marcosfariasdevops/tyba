@@ -50,4 +50,26 @@
     <string name="series_cover_too_large">该图片超过 10 MB。</string>
     <string name="series_tag_empty">该来源在此标签下没有作品。</string>
     <string name="series_tag_open">标签为 %1$s 的作品</string>
+    <string name="series_volume_new">新建卷</string>
+    <string name="series_volume_edit">编辑卷</string>
+    <string name="series_volume_rename">重命名</string>
+    <string name="series_volume_rename_title">重命名卷</string>
+    <string name="series_volume_change_chapters">更改章节</string>
+    <string name="series_volume_change_cover">更换封面</string>
+    <string name="series_volume_delete">删除卷</string>
+    <string name="series_volume_options">卷选项</string>
+    <string name="series_volume_other">其他章节</string>
+    <string name="series_volume_name">名称</string>
+    <string name="series_volume_from">起始章节</string>
+    <string name="series_volume_to">结束章节</string>
+    <string name="series_volume_range_hint">此范围内的章节会归入该卷。手动移动过的章节保持原位。</string>
+    <string name="series_volume_restore">恢复来源的卷</string>
+    <string name="series_volume_restore_confirm">恢复</string>
+    <string name="series_volume_restore_body">将删除你为此系列创建的卷，并重新显示来源提供的卷。</string>
+    <string name="series_volume_move">移到卷</string>
+    <string name="series_volume_per_group">每组章节数</string>
+    <string name="series_selected">已选择 %1$d 项</string>
+    <string name="series_selection_clear">取消选择</string>
+    <string name="series_languages">语言</string>
+    <string name="series_languages_default">使用默认设置</string>
 </resources>

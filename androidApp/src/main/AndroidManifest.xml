@@ -19,7 +19,9 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <!-- why: the database holds the proxy password, the sync key and the lock hash; the app's own backup covers the data -->
     <application
+        android:allowBackup="false"
         android:name=".TybaApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"

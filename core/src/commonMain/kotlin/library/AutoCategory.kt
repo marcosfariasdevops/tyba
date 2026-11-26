@@ -85,37 +85,35 @@ internal fun channelCategory(newestFirst: List<String>): String {
 /** Feed categories with at least one item, most items first. */
 public fun Library.feedCategories(): Flow<List<String>> = db.itemCategories().observeMostUsed()
 
-// why: categories and filings wait here and land in one transaction per batch; [cached] covers the ones not written yet
-private class CategoryWrites(private val lib: Library) {
-    private val categories = LinkedHashMap<Pair<String, String>, ItemCategory>()
-    private val filings = ArrayList<Pair<Subscription, String>>()
-    private val rule = FlushRule()
+// why: categories and filings wait in a write batch and land in one transaction per batch; [cached] covers the ones not written yet
+internal class CategoryWrites(private val lib: Library) {
+    private sealed interface CategoryRow {
+        data class Category(val entry: ItemCategory) : CategoryRow
+        data class Filing(val sub: Subscription, val category: String) : CategoryRow
+    }
+
+    private val batch = WriteBatch<CategoryRow>(lib, subscriptionOf = { (it as? CategoryRow.Filing)?.sub?.key }) { rows -> write(rows) }
     var filed = 0
         private set
 
-    fun cached(item: FeedItem): String? = categories[item.source to item.itemId]?.category
+    suspend fun cached(item: FeedItem): String? =
+        (batch.lastPending { it is CategoryRow.Category && it.entry.source == item.source && it.entry.itemId == item.itemId } as CategoryRow.Category?)?.entry?.category
 
-    suspend fun put(entry: ItemCategory) {
-        categories[entry.source to entry.itemId] = entry
-        if (rule.due(categories.size + filings.size)) flush()
-    }
+    suspend fun put(entry: ItemCategory) = batch.add(CategoryRow.Category(entry))
 
-    suspend fun file(sub: Subscription, category: String) {
-        filings += sub to category
-        if (rule.due(categories.size + filings.size)) flush()
-    }
+    suspend fun file(sub: Subscription, category: String) = batch.add(CategoryRow.Filing(sub, category))
 
-    suspend fun flush() {
-        if (categories.isEmpty() && filings.isEmpty()) return
+    suspend fun flush() = batch.flush()
+
+    private suspend fun write(rows: List<CategoryRow>) {
         lib.db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                lib.db.itemCategories().putAll(categories.values.toList())
-                for ((sub, category) in filings) if (lib.fileNow(sub, category)) filed++
+                lib.db.itemCategories().putAll(rows.filterIsInstance<CategoryRow.Category>().map { it.entry }.associateBy { it.source to it.itemId }.values.toList())
+                for (row in rows) {
+                    if (row is CategoryRow.Filing && lib.fileNow(row.sub, row.category)) filed++
+                }
             }
         }
-        categories.clear()
-        filings.clear()
-        rule.flushed()
     }
 }
 

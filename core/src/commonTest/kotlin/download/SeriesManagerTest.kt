@@ -51,7 +51,19 @@ globalThis.extension = {
 
 private fun chapter(n: Int) = PlayItem(SRC, "c$n", ContentType.COMIC, "Chapter $n", "u", entry = EntryRef("cm", "Comic", if (n < 4) "v1" else "v2", if (n < 4) 1 else 2, n.toDouble()))
 
-private class SeriesEnv {
+// why: v1 cycles (p2 -> p1 -> p2), v2 is plain; every walk must end and list each chapter once
+private const val CYCLE_BUNDLE = """
+const ch = (n) => ({ id: "c" + n, type: "comic", title: "Chapter " + n, url: "u",
+  entry: { seriesId: "cm", seriesTitle: "Comic", sectionId: n < 4 ? "v1" : "v2", section: n < 4 ? 1 : 2, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Comic", url: "u", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 }, { id: "v2", title: "Volume 2", number: 2 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (sectionId === "v1") return cursor === "p2" ? { items: [ch(3)], nextCursor: "p1" } : cursor === "p1" ? { items: [ch(2)], nextCursor: "p2" } : { items: [ch(1), ch(2)], nextCursor: "p2" };
+    return { items: [ch(4)] };
+  },
+  async pages(itemId) { return { images: [{ url: "https://example.org/" + itemId + "/1.png" }] }; } };"""
+
+private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
     val keys = Keys()
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
@@ -67,7 +79,7 @@ private class SeriesEnv {
         runBlocking {
             lib.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
             lib.db.extensions().upsertInstalled(
-                InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, SERIES_BUNDLE, keys.sign(mb.encodeToByteArray(), SERIES_BUNDLE.encodeToByteArray())),
+                InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
         m = DownloadManager(lib, FakeHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
@@ -91,6 +103,12 @@ class SeriesManagerTest {
         assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), all.map { it.item.itemId }, "both sections walked to their end, the unavailable c6 left out")
         assertEquals(listOf("c2"), all.filter { it.read }.map { it.item.itemId })
         assertEquals(listOf("c4"), all.filter { it.downloaded }.map { it.item.itemId })
+    }
+
+    @Test fun aCyclicCursorEndsSeriesChaptersAndDownloadSection() = runBlocking<Unit> {
+        val t = SeriesEnv(CYCLE_BUNDLE)
+        assertEquals(listOf("c1", "c2", "c3", "c4"), t.m.seriesChapters(SRC, "cm", "Comic").map { it.item.itemId })
+        assertEquals(3, t.m.downloadSection(SRC, EntryRef("cm", "Comic", "v1", 1)))
     }
 
     @Test fun downloadChaptersCountsOnlyNewRows() = runBlocking<Unit> {

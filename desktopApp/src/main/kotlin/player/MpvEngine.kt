@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,14 +76,16 @@ class MpvEngine internal constructor(
     @Volatile private var openBack = DEFAULT_LIVE_BACK
     @Volatile private var openElapsedMillis = 0L
 
-    init {
-        if (autoPoll) scope.launch(Dispatchers.Default) {
-            while (true) {
-                delay(250)
-                if (source != null) runCatching { poll() }
-            }
+    // why: a poll already running must finish before mpv is closed under it
+    private val pollLock = Any()
+    @Volatile private var released = false
+
+    private val pollJob: Job? = if (autoPoll) scope.launch(Dispatchers.Default) {
+        while (true) {
+            delay(250)
+            synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
         }
-    }
+    } else null
 
     private fun prop(name: String) = port.get(name)
     private fun cmd(c: String) = port.command(c)
@@ -376,7 +379,11 @@ class MpvEngine internal constructor(
     override fun selectSubtitle(trackId: String?) = set("sid", trackId ?: "no")
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
-    override fun release() = port.close()
+    override fun release() {
+        synchronized(pollLock) { released = true; source = null }
+        pollJob?.cancel()
+        port.close()
+    }
 
     suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
         cmd("screenshot-to-file ${quoted(file.path)} video")

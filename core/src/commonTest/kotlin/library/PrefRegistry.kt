@@ -54,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.core.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.core.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.core.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SpeedPref
@@ -72,7 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
     "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref",
 )
 
@@ -83,18 +84,18 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
         SearchTriggerPref, searchKeyPref(SAMPLE_ID),
-        AutoBackupFolderPref, AutoBackupLastPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
+        AutoBackupFolderPref, AutoBackupLastPref, AutoBackupTriedPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
         TrackSeriesPref, ScoreScalePref, TrackingSeededPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
-        HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, PageChipPref, SkipReadPref, FirstPageAlonePref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
+        HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, PageChipPref, SkipReadPref, FirstPageAlonePref, VolumeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseTypePref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, MaxContentRatingPref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ShortcutsPref,
         SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +

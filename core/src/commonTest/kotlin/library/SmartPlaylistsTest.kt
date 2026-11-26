@@ -47,6 +47,17 @@ class SmartPlaylistsTest {
         assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
     }
 
+    @Test fun aStoredInvalidRegexMatchesNothingAndNeverBreaksAStore() = runTest {
+        val lib = testLibrary()
+        lib.subscribed("a")
+        val bad = lib.db.playlists().insert(Playlist(name = "Bad", createdAtMillis = 0, rules = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))))
+        val good = lib.createSmartPlaylist("Good", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "a"))))
+        lib.storeFeed(listOf(feed("1", "a")))
+        assertEquals(listOf("a"), lib.titles(good))
+        assertEquals(emptyList(), lib.titles(bad))
+        assertFalse(SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(", negate = true))).matcher().matches("rss", "a", ContentType.VIDEO, "a", 1))
+    }
+
     @Test fun createCollectsTheFeedOldestFirstAndRefreshesAddMore() = runTest {
         val lib = testLibrary()
         lib.subscribed("a", "b")

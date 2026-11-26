@@ -125,7 +125,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.stateDescription
 import io.gitlab.marcosfariasdev.tyba.core.library.clonePlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.syncPlaylist
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -223,23 +222,8 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         val entries = remember(items) { items?.map { it.entry } }
         val gridState = rememberLazyGridState()
         ScrollToTopOnReselect(Routes.LIBRARY, gridState)
-        var syncing by remember(id) { mutableStateOf(false) }
-        var syncError by remember(id) { mutableStateOf<String?>(null) }
-        val sync: () -> Unit = {
-            if (!syncing) scope.launch {
-                syncing = true
-                syncError = null
-                try {
-                    library.syncPlaylist(id)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    syncError = e.shortMessage()
-                } finally {
-                    syncing = false
-                }
-            }
-        }
+        val syncer = rememberActionRunner(id)
+        val sync: () -> Unit = { syncer.runIfIdle { library.syncPlaylist(id) } }
         val synced = playlist?.synced == true
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
         LaunchedEffect(id, synced) {
@@ -254,9 +238,9 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
             AppBar(playlist?.let { playlistLabel(it) }.orEmpty(), onBack = { open = null }) {
                 ViewAction(library, LayoutScreen.PLAYLIST, contentsDensity, width)
             }
-            if (syncing) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            if (syncer.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val current = items
-            RefreshBox(syncing, sync, enabled = synced) {
+            RefreshBox(syncer.busy, sync, enabled = synced) {
                 MediaGrid(layout, gridState) {
                     if (summary != null) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
                         val p = summary.playlist
@@ -269,7 +253,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                             val any = !current.isNullOrEmpty()
                             HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, any)
                             HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, any)
-                            if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncing)
+                            if (p.synced) HeaderButton(Icons.Default.Sync, stringResource(Res.string.playlists_sync_now), sync, enabled = !syncer.busy)
                             if (p.smart) HeaderButton(Icons.Default.Tune, stringResource(Res.string.smart_edit), { editingSmart = p })
                             HeaderButton(Icons.Default.ContentCopy, stringResource(Res.string.playlists_clone), { cloning = p }, enabled = any)
                             HeaderButton(Icons.Default.Folder, stringResource(Res.string.folders_pick), { foldersFor = p })
@@ -282,7 +266,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                     if (unmatchedCount > 0) item(key = "unmatched", span = { GridItemSpan(maxLineSpan) }) {
                         UnmatchedBanner(unmatchedCount, Modifier.padding(layout.inset)) { scope.launch { library.removeUnmatched(id) } }
                     }
-                    syncError?.let { msg ->
+                    syncer.error?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.playlists_sync_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }

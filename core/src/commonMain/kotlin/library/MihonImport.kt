@@ -177,6 +177,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
     var pendingChapters = 0
     db.useWriterConnection { tx ->
         tx.immediateTransaction {
+            val written = mutableListOf<TrackedWork>()
             for (w in resolved) {
                 val m = w.manga
                 val inCategories = preview.categories.filter { it.order in m.categories }
@@ -201,6 +202,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                     if (next != old) next.copy(updatedAtMillis = now) else old
                 }
                 db.tracked().upsert(row)
+                written += row
 
                 val pending = m.chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
                     PendingProgress(
@@ -221,13 +223,18 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                 db.trackerRecords().upsertAll(m.tracking.map { t ->
                     TrackerRecord(
                         w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
-                        t.status, t.score.toDouble(), t.lastChapterRead.toDouble(), t.totalChapters,
+                        t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
                         trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
                     )
                 })
-
-                val progress = db.tracked().finishedEntries(w.source, w.seriesId)
-                if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
+            }
+            // why: one grouped count per source instead of a history scan per work
+            for (source in written.map { it.source }.distinct()) {
+                val counts = db.tracked().finishedEntriesBySeries(source).associate { it.seriesId to it.n }
+                for (row in written.filter { it.source == source }) {
+                    val progress = counts[row.seriesId] ?: 0
+                    if (progress != row.progress) db.tracked().upsert(row.copy(progress = progress))
+                }
             }
         }
     }

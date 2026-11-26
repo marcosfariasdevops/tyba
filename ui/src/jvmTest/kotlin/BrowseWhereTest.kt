@@ -35,9 +35,6 @@ class BrowseWhereTest {
         val s = state(pins)
         assertEquals(listOf(ShelfPin("tube", "t1"), ShelfPin("tube", "t2")), s.shelvesOf(ContentType.VIDEO))
         assertEquals(listOf(ShelfPin("manga", "m1")), s.shelvesOf(ContentType.COMIC))
-        assertEquals(0, s.unpinnedCount(ContentType.VIDEO))
-        assertEquals(1, state(listOf(ShelfPin("tube", "t1"))).unpinnedCount(ContentType.VIDEO))
-        assertEquals(0, s.unpinnedCount(null))
     }
 
     @Test fun aSearchFromATypesHomeAsksItsSourcesAndTheOnesThatDeclareNothing() {

@@ -6,12 +6,25 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 // why: a section is a few dozen entries; a source that never ends its pages must not hold the player or the reader
 private const val WALK_MAX_PAGES = 5
 
+// why: a section is walked to its end only for a whole-series view or a download; a source whose pages never end must still let them finish
+internal const val WALK_TO_END_MAX_PAGES: Int = 1000
+
 /**
  * The entries of one section of a series that are loaded so far, and the walk from them to the neighbouring entries, across pages and
  * into the next or previous section (ADR 0066). [ref] names the section; every item in [items] carries an [EntryRef], filled from [ref] when
  * the source left it out, so callers never fill it themselves. Immutable: [load] and [more] return a new walk. Source errors propagate.
  */
-public class SectionWalk(private val library: Library, public val source: String, public val ref: EntryRef, items: List<Item> = emptyList(), public val cursor: String? = null) {
+public class SectionWalk internal constructor(
+    private val library: Library,
+    public val source: String,
+    public val ref: EntryRef,
+    items: List<Item>,
+    public val cursor: String?,
+    private val followed: Set<String>,
+) {
+    public constructor(library: Library, source: String, ref: EntryRef, items: List<Item> = emptyList(), cursor: String? = null) :
+        this(library, source, ref, items, cursor, emptySet())
+
     /** The loaded entries in order, without repeats. */
     public val items: List<Item> = items.distinctBy { it.id }.map { it.withEntry(ref) }
 
@@ -26,20 +39,29 @@ public class SectionWalk(private val library: Library, public val source: String
         if (cached) library.cachedSectionEntries(source, ref.seriesId, id)?.let { hit ->
             if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(library, source, ref, hit.items, hit.nextCursor)
         }
-        return fetch { all -> containing == null || all.any { it.id == containing } }
+        return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
     }
 
-    private suspend fun fetch(done: (List<Item>) -> Boolean): SectionWalk {
+    /** This section from its first page to its last (at most [WALK_TO_END_MAX_PAGES] pages; a cursor already followed ends it). Source errors propagate. */
+    public suspend fun toEnd(): SectionWalk = toEnd(WALK_TO_END_MAX_PAGES)
+
+    /** [toEnd] with a smaller cap, for tests. */
+    internal suspend fun toEnd(maxPages: Int): SectionWalk = fetch(maxPages) { false }
+
+    private suspend fun fetch(maxPages: Int, done: (List<Item>) -> Boolean): SectionWalk {
         val id = sectionId ?: return this
         var all = emptyList<Item>()
         var next: String? = null
+        var seen = emptySet<String>()
         var pages = 0
         do {
             val page = library.sectionEntries(source, ref.seriesId, id, next)
             all = all + page.items
-            next = page.nextCursor
-        } while (next != null && !done(all) && ++pages < WALK_MAX_PAGES)
-        return SectionWalk(library, source, ref, all, next)
+            val step = follow(seen, next, page.nextCursor)
+            seen = step.first
+            next = step.second
+        } while (next != null && !done(all) && ++pages < maxPages)
+        return SectionWalk(library, source, ref, all, next, seen)
     }
 
     /** This walk with the next page appended; itself when everything is loaded. */
@@ -47,7 +69,14 @@ public class SectionWalk(private val library: Library, public val source: String
         val id = sectionId ?: return this
         val from = cursor ?: return this
         val page = library.sectionEntries(source, ref.seriesId, id, from)
-        return SectionWalk(library, source, ref, items + page.items, page.nextCursor)
+        val step = follow(followed, from, page.nextCursor)
+        return SectionWalk(library, source, ref, items + page.items, step.second, step.first)
+    }
+
+    // why: a source whose cursors cycle would otherwise be walked, and its pages repeated, forever; the page's items are kept, its cursor is dropped
+    private fun follow(followed: Set<String>, fetchedWith: String?, nextCursor: String?): Pair<Set<String>, String?> {
+        val seen = if (fetchedWith == null) followed else followed + fetchedWith
+        return seen to nextCursor?.takeIf { it !in seen }
     }
 
     /**
@@ -69,7 +98,7 @@ public class SectionWalk(private val library: Library, public val source: String
         val here = sections.indexOfFirst { it.id == sectionId }
         if (here < 0) return null
         for (s in sections.drop(here + 1)) {
-            var walk = neighbour(s.id, s.number).fetch { false }
+            var walk = neighbour(s.id, s.number).fetch(WALK_MAX_PAGES) { false }
             var page = 0
             while (true) {
                 walk.items.firstOrNull { it.openable }?.let { return it }
@@ -92,7 +121,7 @@ public class SectionWalk(private val library: Library, public val source: String
         val here = sections.indexOfFirst { it.id == sectionId }
         if (here < 0) return null
         for (s in sections.take(here).asReversed()) {
-            var walk = neighbour(s.id, s.number).fetch { false }
+            var walk = neighbour(s.id, s.number).fetch(WALK_MAX_PAGES) { false }
             var page = 0
             while (true) {
                 walk.items.lastOrNull { it.openable }?.let { return it }
@@ -114,8 +143,12 @@ public class SectionWalk(private val library: Library, public val source: String
     private fun neighbour(sectionId: String, number: Int?) = SectionWalk(library, source, ref.copy(sectionId = sectionId, section = number, number = null))
 }
 
-// why: a source may leave the entry out of its items; the section's ref stands in, and a source's own is never overwritten
-internal fun Item.withEntry(ref: EntryRef): Item = if (entry != null) this else copy(entry = ref)
+// why: a source may leave the entry out of its items, or its section id; the section being read stands in, and a source's own values are never overwritten
+internal fun Item.withEntry(ref: EntryRef): Item = when {
+    entry == null -> copy(entry = ref)
+    entry!!.sectionId.isNullOrEmpty() && ref.sectionId != null -> copy(entry = entry!!.copy(sectionId = ref.sectionId))
+    else -> this
+}
 
 /** Whether the source can open this entry (API 1.29.0): an unavailable one is listed but skipped by navigation. */
 internal val Item.openable: Boolean get() = unavailable == null

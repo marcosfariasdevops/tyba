@@ -32,6 +32,17 @@ class FetchTest {
         assertEquals(mapOf("Referer" to "r", "User-Agent" to "ua"), seen)
     }
 
+    @Test fun shortRangedBodyIsNotComplete() = runTest {
+        val http = HttpClient(MockEngine {
+            respond(data.copyOfRange(10, 60), HttpStatusCode.PartialContent,
+                headersOf(HttpHeaders.ContentLength to listOf("50"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000")))
+        })
+        val f = part().also { it.writeBytes(data.copyOfRange(0, 10)); totalFile(it).writeText("100000") }
+        assertFailsWith<java.io.IOException> { fetchTo(http, "http://x/a", emptyMap(), f) }
+        assertEquals(60, f.length())
+        assertEquals("100000", totalFile(f).readText())
+    }
+
     @Test fun resumes() = runTest {
         var range: String? = null
         val http = HttpClient(MockEngine { req ->

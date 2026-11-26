@@ -65,7 +65,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.library.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
@@ -101,7 +100,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.unfollowMember
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -145,15 +143,12 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     var editing by remember { mutableStateOf(false) }
     var addingMember by remember { mutableStateOf(false) }
     var reload by remember(route.id) { mutableIntStateOf(0) }
-    var refreshing by remember(route.id) { mutableStateOf(false) }
+    val refresher = rememberActionRunner(route.id)
     val title = link?.name ?: route.name.orEmpty()
     val selected = page?.members?.firstOrNull { it.view.tabKey == tabKey }
     val refresh: () -> Unit = {
         val members = link?.followed.orEmpty()
-        if (!refreshing) scope.launch {
-            refreshing = true
-            try { members.forEach { library.refreshSubscription(it.source, it.creatorId) } } finally { refreshing = false }
-        }
+        refresher.runIfIdle { members.forEach { library.refreshSubscription(it.source, it.creatorId) } }
         reload++
     }
 
@@ -196,7 +191,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             }
             HeaderBeside(width, "link", { inset, _ -> header(inset) }) { mainWidth, beside ->
                 val layout = if (series != null) gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false) else gridLayout(d, mainWidth)
-                RefreshBox(refreshing, refresh) {
+                RefreshBox(refresher.busy, refresh) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset) }
                         if (p.continues.isNotEmpty()) item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
@@ -408,25 +403,14 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
     val scope = rememberCoroutineScope()
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
     var removing by remember { mutableStateOf<MemberView?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val run: (suspend () -> Unit) -> Unit = { block ->
-        scope.launch {
-            try {
-                error = null
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.errorText()
-            }
-        }
-    }
+    val actions = rememberActionRunner()
+    val run: (suspend () -> Unit) -> Unit = { block -> actions.run(block) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.media_link_edit_members), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("link-edit-list")) {
-                error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(bottom = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                actions.error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(bottom = Spacing.sm), color = MaterialTheme.colorScheme.error) }
                 ReorderableItems(link.members, onCommit = { order -> run { order.forEachIndexed { i, m -> library.moveMember(link.id, m.key, i) } } }) { m, reorder ->
                     val up = stringResource(Res.string.source_order_up, m.name)
                     val down = stringResource(Res.string.source_order_down, m.name)

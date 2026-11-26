@@ -20,6 +20,9 @@ public interface DownloadDao {
     public suspend fun setProgress(source: String, itemId: String, done: Long, total: Long?)
     @Query("UPDATE downloads SET pagesDone = :done, pageCount = :count WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
     public suspend fun setPages(source: String, itemId: String, done: Int, count: Int?)
+    /** Marks a QUEUED row RUNNING; returns the rows changed (0 when it is no longer QUEUED, e.g. paused meanwhile). */
+    @Query("UPDATE downloads SET status = 'RUNNING' WHERE source = :source AND itemId = :itemId AND status = 'QUEUED'")
+    public suspend fun markRunning(source: String, itemId: String): Int
     @Query("UPDATE downloads SET status = 'PAUSED' WHERE source = :source AND itemId = :itemId AND status IN ('QUEUED', 'RUNNING')")
     public suspend fun pause(source: String, itemId: String): Int
     @Query("UPDATE downloads SET pinned = :pinned WHERE source = :source AND itemId = :itemId")

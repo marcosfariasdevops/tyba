@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.core.player
 
+import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.core.download.localMedia
@@ -32,15 +33,24 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
     val local = if (forDownload) null else localMedia(item.source, item.itemId)
     if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
     if (item.source == RSS_SOURCE) return podcastMedia(item)
+    // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
     return callSource(item.source, item.sourceId) {
         val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
         val parts = d?.parts.orEmpty()
-        if (forDownload || parts.isEmpty()) ResolvedMedia(d, it.streams(item.itemId), null, null)
+        if (forDownload || parts.isEmpty()) ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
         else {
             val i = part ?: parts.map { p -> p.id }.let { ids -> resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-            ResolvedMedia(d, it.streams(parts[i].id), i, null)
+            ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
         }
     }
+}
+
+private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
+
+/** What an extension may hand the players (ADR 0003): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
+internal fun Streams.fromExtension(): Streams {
+    if (streams.any { !WEB_URL.containsMatchIn(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
+    return copy(subtitles = subtitles.filter { WEB_URL.containsMatchIn(it.url) }.map { s -> if (s.translateUrl != null && !WEB_URL.containsMatchIn(s.translateUrl!!)) s.copy(translateUrl = null) else s })
 }
 
 private const val EXTRAS_TIMEOUT_MILLIS = 8_000L

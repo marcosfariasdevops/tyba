@@ -11,6 +11,7 @@
     <string name="about_source">Código-fonte</string>
     <string name="about_native">Player e runtime</string>
     <string name="about_gradle">Bibliotecas</string>
+    <string name="about_assets">Arte incluída</string>
     <string name="crash_reports">Relatórios de falhas</string>
     <string name="crash_reports_hint">Salvos só neste dispositivo. Nada é enviado a menos que você compartilhe</string>
     <string name="crash_reports_empty">Nenhum relatório de falha</string>
