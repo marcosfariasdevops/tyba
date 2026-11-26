@@ -82,6 +82,8 @@ val aboutFiles = tasks.register("aboutFiles") {
     val version = project.version.toString()
     val license = rootProject.file("LICENSE")
     val out = aboutDir.asFile
+    // why: the configuration cache cannot store a reference to the build script, so the task keeps its own copy of the provider
+    val changelog = changelog
     inputs.property("version", version)
     inputs.property("changelog", changelog)
     inputs.file(license)

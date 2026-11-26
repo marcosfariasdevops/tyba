@@ -15,6 +15,8 @@ val wireproxyAbis = mapOf(
     "x86" to ("linux_386" to "e24340318d5e9ea5f9e5746ec80370736d8712c76c5fa9868d449d69d2373244"),
 )
 
+// why: cacheable, so a new worktree takes the binaries from the build cache instead of downloading them again
+@CacheableTask
 abstract class FetchWireproxy : DefaultTask() {
     @get:Input abstract val version: Property<String>
 

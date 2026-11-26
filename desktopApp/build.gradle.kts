@@ -80,6 +80,8 @@ val runtimeModules = listOf("java.desktop", "java.instrument", "java.management"
 // from them, and jlink builds each portable target's runtime from that target's jmods; the versions must match the build JDK exactly.
 val jdkBuild = "25.0.5.1+2"
 
+// why: cacheable, so a new worktree takes the extracted jmods from the build cache instead of downloading them again
+@CacheableTask
 abstract class Jmods : DefaultTask() {
     @get:Input abstract val url: Property<String>
 
@@ -214,15 +216,17 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
     tasks.register<Exec>("portableRuntime-$target") {
         val out = layout.buildDirectory.dir("portable/$target/runtime")
         val modulePath = jmods.flatMap { it.into }
+        // why: a local copy, since the configuration cache cannot store the build script the top-level list belongs to
+        val modules = runtimeModules
         inputs.dir(modulePath)
-        inputs.property("modules", runtimeModules)
+        inputs.property("modules", modules)
         outputs.dir(out)
-        doFirst { delete(out) }
+        doFirst { out.get().asFile.deleteRecursively() }
         executable(jlink.get().asFile)
         argumentProviders.add(
             CommandLineArgumentProvider {
                 listOf(
-                    "--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
+                    "--module-path", modulePath.get().asFile.path, "--add-modules", modules.joinToString(","),
                     // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
                     "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path
                 )
