@@ -19,7 +19,9 @@ import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import kotlinx.coroutines.Job
@@ -40,6 +42,7 @@ class SyncKeepAliveService : Service() {
         override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = holdMulticast()
     }
     private var watching = false
+    private var verdictJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -55,27 +58,46 @@ class SyncKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val notification = notification()
+        val notification = notification(paused = false)
         if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         else startForeground(ID, notification)
-        acquireWifiLock()
-        holdMulticast()
-        // why: after a reboot nothing else has started the library's sync, as no activity exists
-        MainScope().launch { runCatching { lib.deviceSync.start() } }
+        verdictJob?.cancel()
+        // why: the service stays while paused, since Android may refuse to start it again from the background
+        verdictJob = MainScope().launch {
+            lib.syncNetworkVerdict().collect { v ->
+                if (v == NetworkVerdict.NONE) {
+                    runCatching { lib.deviceSync.stop() }
+                    releaseLocks()
+                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = true))
+                } else {
+                    lib.deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
+                    // why: after a reboot nothing else has started the library's sync, as no activity exists
+                    runCatching { lib.deviceSync.start() }
+                    acquireWifiLock()
+                    holdMulticast()
+                    getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
+                }
+            }
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        verdictJob?.cancel()
         if (watching) runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback) }
-        multicastRelease?.cancel()
-        multicast?.takeIf { it.isHeld }?.release()
-        wifi?.takeIf { it.isHeld }?.release()
+        releaseLocks()
         // why: with the activity on screen its own lifecycle owns sync; otherwise nothing else would stop it
         if (!AndroidUploads.inForeground) {
             val lib = AndroidDownloads.library(applicationContext)
             MainScope().launch { runCatching { lib.deviceSync.stop() } }
         }
         super.onDestroy()
+    }
+
+    private fun releaseLocks() {
+        multicastRelease?.cancel()
+        multicast?.takeIf { it.isHeld }?.release()
+        wifi?.takeIf { it.isHeld }?.release()
     }
 
     // why: since Android 10 a Wi-Fi lock does nothing for an app in the background, and low latency kept the radio awake while it did
@@ -97,7 +119,7 @@ class SyncKeepAliveService : Service() {
         multicastRelease = MainScope().launch { delay(MULTICAST_WINDOW_MILLIS); multicast?.takeIf { it.isHeld }?.release() }
     }
 
-    private fun notification(): Notification {
+    private fun notification(paused: Boolean): Notification {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.reachable_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -105,7 +127,7 @@ class SyncKeepAliveService : Service() {
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(getString(R.string.reachable_title))
-            .setContentText(getString(R.string.reachable_text))
+            .setContentText(getString(if (paused) R.string.reachable_paused else R.string.reachable_text))
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)

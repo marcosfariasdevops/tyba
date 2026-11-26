@@ -9,5 +9,6 @@
     <string name="reachable_channel">可供你的设备连接</string>
     <string name="reachable_title">可供你的设备连接</string>
     <string name="reachable_text">tyba 与你的其他设备保持同步</string>
+    <string name="reachable_paused">已暂停：不在允许的网络上，或已开启省电模式</string>
     <string name="reachable_stop">停止</string>
 </resources>

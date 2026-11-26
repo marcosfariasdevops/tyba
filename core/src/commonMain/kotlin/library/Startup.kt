@@ -4,13 +4,18 @@ import io.gitlab.marcosfariasdev.tyba.core.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.watchNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.syncShouldRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -58,7 +63,7 @@ public fun Library.start(
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedTrackingOnce() }
         // why: started before the first refresh, which then waits for what the other devices have
-        if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start() }
+        if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
         attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
@@ -73,9 +78,16 @@ public fun Library.start(
 }
 
 /** Keeps device sync running while it is on and the platform allows it. */
-internal suspend fun Library.runDeviceSync() {
-    combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun).distinctUntilChanged().collect { run ->
-        attempt { if (run) deviceSync.start() else deviceSync.stop() }
+internal suspend fun Library.runDeviceSync() = coroutineScope {
+    launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
+    val shouldRun = combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun)
+    combine(shouldRun, syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+        attempt {
+            if (v == NetworkVerdict.NONE) deviceSync.stop() else {
+                deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
+                deviceSync.start()
+            }
+        }
     }
 }
 
