@@ -10,6 +10,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 
 public const val RSS_SOURCE: String = "rss"
 public const val YOUTUBE_SOURCE: String = "youtube"
@@ -133,6 +134,7 @@ public data class FeedItem(
     val transcripts: String? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 /**
@@ -155,6 +157,7 @@ public data class UpdateEntry(
     val readAtMillis: Long? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 /** Last-seen channel data, shown instantly on the next open and then refreshed (grill Q6). [key]: "creator" or "tab:<CreatorTab serial name>"; [json]: the encoded value (see library/Channel.kt). */
@@ -222,6 +225,7 @@ public data class HistoryEntry(
     val deviceName: String? = null,
     /** The series, section and number when the item is an entry (API 1.24.0); null otherwise. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow {
     /** For a comic chapter (API 1.26.0, ADR 0069): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
@@ -256,6 +260,7 @@ public data class QueueEntry(
     @ColumnInfo(defaultValue = "0") val current: Boolean = false,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 public enum class BuiltinPlaylist { LIKED, DISLIKED, WATCH_LATER }
@@ -332,6 +337,7 @@ public data class PlaylistEntry(
     val addedAtMillis: Long,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 public enum class DownloadKind { MANUAL, ARCHIVE }
@@ -375,6 +381,7 @@ public data class DownloadEntry(
     val completedAtMillis: Long? = null,
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 public class Converters {
@@ -400,6 +407,9 @@ public class Converters {
     @TypeConverter public fun fromIds(v: List<String>): String = rulesJson.encodeToString(ListSerializer(String.serializer()), v)
     // why: a row whose JSON no longer reads has no moved chapters
     @TypeConverter public fun toIds(v: String): List<String> = runCatching { rulesJson.decodeFromString(ListSerializer(String.serializer()), v) }.getOrDefault(emptyList())
+    @TypeConverter public fun fromSizes(v: List<SizedImage>): String = rulesJson.encodeToString(ListSerializer(SizedImage.serializer()), v)
+    // why: a row whose JSON no longer reads keeps its single thumbnail
+    @TypeConverter public fun toSizes(v: String): List<SizedImage> = runCatching { rulesJson.decodeFromString(ListSerializer(SizedImage.serializer()), v) }.getOrDefault(emptyList())
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }

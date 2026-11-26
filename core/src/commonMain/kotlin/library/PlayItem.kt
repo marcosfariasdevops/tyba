@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 
 /** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
 public data class PlayItem(
@@ -27,13 +28,15 @@ public data class PlayItem(
     val stats: ItemStats? = null,
     /** Why the source cannot open this entry (API 1.29.0), null when it can; in memory only, never stored. */
     val unavailable: String? = null,
+    /** The sizes of [thumbnail] (API 1.16.0); stored on every row made from it. */
+    override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry =
-    QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry)
+    QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
 
 public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry =
     DownloadEntry(
         source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
-        kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry,
+        kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails,
     )

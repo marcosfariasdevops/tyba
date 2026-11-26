@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.Flow
 
 /** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */
@@ -29,6 +30,7 @@ public data class Bookmark(
     val note: String? = null,
     val createdAtMillis: Long,
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
+    @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
 @Dao
@@ -56,7 +58,7 @@ public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, not
             source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
             creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
             positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
-            entry = item.entry,
+            entry = item.entry, thumbnails = item.thumbnails,
         ),
     )
 

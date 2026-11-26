@@ -40,7 +40,7 @@ private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, 
     val (id, name) = thisDevice()
     val entry = HistoryEntry(
         item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
-        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry,
+        positionMillis, durationMillis, clock(), finished, deviceId = id, deviceName = name, entry = item.entry, thumbnails = item.thumbnails,
     )
     val wasFinished = item.entry != null && db.history().get(item.source, item.itemId)?.finished == true
     db.history().upsert(entry)
@@ -64,7 +64,7 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
         HistoryEntry(
             item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail,
             positionMillis, durationMillis, now, done && part.index == part.count,
-            part.id, part.index, part.count, part.kind, id, name, item.entry,
+            part.id, part.index, part.count, part.kind, id, name, item.entry, thumbnails = item.thumbnails,
         ),
     )
     trackAfterHistory(item, done && part.index == part.count && !wasFinished)
@@ -129,7 +129,7 @@ public suspend fun Library.markWatched(item: PlayItem) {
     val duration = row?.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
     val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
     val (id, name) = thisDevice()
-    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry))
+    val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails))
         .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)
     db.history().upsert(entry)
     shareWithCopies(entry)
