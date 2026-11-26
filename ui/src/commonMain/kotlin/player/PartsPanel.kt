@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.ui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.ui.Terms
 import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.playRes
@@ -53,11 +54,15 @@ internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) -
     stringResource(if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.episodes_position else Res.string.parts_position, i, c)
 }
 
+/** A row's own still when it has one (never replaced by DeArrow), else the item's [itemThumbs]. */
+internal fun ownOrItem(own: String?, itemThumbs: List<String>): List<String> = own?.let(::listOf) ?: itemThumbs
+
 /** True when the side panel lists a section's entries: an entry with no parts whose section has 2+ of them. */
 internal fun showsEntries(n: NowPlaying): Boolean = partPosition(n) == null && n.entries.size >= 2
 
 @Composable
 internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+    val itemThumbs = rememberThumbnailCandidates(n.item)
     val playLabel = stringResource(Terms.of(n.item.type).entry.playRes())
     val list = rememberLazyListState()
     // why: opening the tab lands on the entry playing now, not the first one
@@ -77,9 +82,9 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    e.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
+                    ownOrItem(e.thumbnail, itemThumbs), n.item.type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = e.durationSeconds, progress = fraction.takeIf { done?.finished != true },
-                    watched = done?.finished == true, shape = MaterialTheme.shapes.small,
+                    watched = done?.finished == true, shape = MaterialTheme.shapes.small, itemSource = n.item.source,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(
@@ -101,6 +106,7 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
 
 @Composable
 internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPick: (Int) -> Unit, modifier: Modifier) {
+    val itemThumbs = rememberThumbnailCandidates(n.item)
     val playLabel = stringResource(Res.string.a11y_part_play)
     val list = rememberLazyListState()
     // why: opening the tab lands on the part playing now, not the first one
@@ -119,9 +125,9 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    p.thumbnail ?: n.item.thumbnail, n.item.type, Modifier.width(Sizes.chapterThumbnail),
+                    ownOrItem(p.thumbnail, itemThumbs), n.item.type, Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = p.durationSeconds, progress = fraction.takeIf { done?.finished != true },
-                    watched = done?.finished == true, shape = MaterialTheme.shapes.small,
+                    watched = done?.finished == true, shape = MaterialTheme.shapes.small, itemSource = n.item.source,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(
