@@ -176,5 +176,17 @@ A comic's volumes as the series page shows them: the source's sections, or the u
 _Avoid_: volume list, volume grid
 
 **WireGuard tunnel**:
-The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported, the one in use, and a switch to the next after 3 refusals from one host (ADR 0092). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0037), and not a system VPN.
+The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported or a provider's servers, the one in use, and a switch to the next after 3 refusals from one host (ADR 0092). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0037), and not a system VPN.
 _Avoid_: VPN, relay
+
+**WireGuard provider**:
+A VPN service whose account gives the tunnel every server: Mullvad (by account number, the app registers this device) or Windscribe (one imported generator config). One at a time, next to the imported files; the user picks the source (ADR 0094).
+_Avoid_: VPN account, subscription
+
+**Relay list**:
+A provider's server list (hostname, country, city, key, IP), fetched outside the tunnel when the provider is added and through it at most once a day after that; kept on the device (ADR 0094). Not a sync relay (ADR 0037).
+_Avoid_: server cache
+
+**Server rotation**:
+Moving the tunnel to another server inside the location filter on purpose: for each new video, every N minutes once no video is open, or at app start (ADR 0094). Not block switching, which moves after 3 refusals.
+_Avoid_: hop, shuffle

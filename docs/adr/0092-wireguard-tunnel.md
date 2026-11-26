@@ -40,3 +40,6 @@ Prebuilt release tarballs verified by sha256: Flatpak module into `/app/bin/wire
 
 ## Consequences
 One extra process; about 10 MB per ABI; a Linux Go binary on Android (fallback: build with `GOOS=android`); the endpoint lookup leaves the tunnel; requests in flight during a switch fail; QR import is follow-up #224.
+
+## Update (2026-11-26): providers
+- Besides imported files, the tunnel can use every server of one Mullvad or Windscribe account, filtered by country or city, with optional rotation. See [ADR 0094](0094-wireguard-providers.md).
