@@ -24,7 +24,8 @@ fi
 rm -rf build/flatpak-input && mkdir -p build/flatpak-input && cp -al "$DIST" build/flatpak-input/tyba
 mkdir -p build/release "$STATE" && sh scripts/metainfo.sh > build/release/$APP.metainfo.xml
 # why: two worktrees building at once would share the cache's build directories
-flock "$STATE.lock" flatpak run --user org.flatpak.Builder --user --force-clean --install --repo=build/repo \
+# why: CI sets FLATPAK_BUILDER=flatpak-builder, since the Flathub builder app reaches flatpak through a portal its container lacks
+flock "$STATE.lock" ${FLATPAK_BUILDER:-flatpak run --user org.flatpak.Builder} --user --install-deps-from=flathub --force-clean --install --repo=build/repo \
   --state-dir="$STATE" build/flatpak-app "packaging/flatpak/$APP.yml"
 case "${1:-}" in
   --bundle) flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo build/repo build/tyba.flatpak "$APP" ;;
