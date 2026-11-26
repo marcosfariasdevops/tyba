@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.reach
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
@@ -37,11 +39,22 @@ object Reachable {
 class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
     private val power = activity.getSystemService(PowerManager::class.java)
     private val exempt = MutableStateFlow(read())
+    private val wifiName = MutableStateFlow(readWifiName())
 
     override val batteryExempt: StateFlow<Boolean> get() = exempt
 
-    /** Reads the exemption again; the user may have changed it in the system settings. */
-    fun refresh() { exempt.value = read() }
+    override val wifiNameAllowed: StateFlow<Boolean> get() = wifiName
+
+    /** Reads the exemption and the Wi-Fi name permission again; the user may have changed them in the system settings. */
+    fun refresh() {
+        exempt.value = read()
+        wifiName.value = readWifiName()
+        SyncNetworkMonitor.recheck()
+    }
+
+    override fun requestWifiName() {
+        activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_WIFI_NAME)
+    }
 
     override fun requestBatteryExemption() {
         val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${activity.packageName}"))
@@ -52,6 +65,12 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
     }
 
     private fun read(): Boolean = power?.isIgnoringBatteryOptimizations(activity.packageName) == true
+
+    private fun readWifiName(): Boolean = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private companion object {
+        const val REQUEST_WIFI_NAME = 4107
+    }
 }
 
 /** Starts the service again after a reboot when both switches are on. */

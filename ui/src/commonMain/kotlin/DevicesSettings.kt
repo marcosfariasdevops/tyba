@@ -73,6 +73,11 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PORT
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiNetworksPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
@@ -100,7 +105,7 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     LaunchedEffect(overview, openId) { if (overview != null && openId != null && open == null) openId = null }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
-        LocalBackgroundReach.current?.let { ReachableRows(library, it) }
+        LocalBackgroundReach.current?.let { ReachableRows(library, it); NetworkPolicyRows(library, it) }
         RelaySwitch(library)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
@@ -206,6 +211,55 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
         }
         SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openUri(DONT_KILL_MY_APP) })
     }
+}
+
+// why: which networks sync may use is an Android matter (ADR 0092); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
+@Composable
+private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
+    val policy = rememberPref(library, SyncNetworkPolicyPref)
+    val networks = rememberPref(library, SyncWifiNetworksPref)
+    val allowed by reach.wifiNameAllowed.collectAsState()
+    val current by library.syncHost.network.collectAsState()
+    val verdict by remember(library) { library.syncNetworkVerdict() }.collectAsState(NetworkVerdict.ALL)
+    val options = listOf(
+        SyncNetworkPolicy.AUTOMATIC to stringResource(Res.string.devices_network_automatic),
+        SyncNetworkPolicy.WIFI_LIST to stringResource(Res.string.devices_network_wifi_list),
+        SyncNetworkPolicy.ALWAYS to stringResource(Res.string.devices_network_always),
+    )
+    Box(Modifier.testTag("sync-network")) {
+        ChoiceRow(Setting.devicesNetwork, options, policy.value) { v ->
+            policy.set(v)
+            if (v == SyncNetworkPolicy.WIFI_LIST && !allowed) reach.requestWifiName()
+        }
+    }
+    if (policy.value == SyncNetworkPolicy.WIFI_LIST) {
+        networks.value.forEach { name ->
+            SettingRow(name, modifier = Modifier.testTag("wifi-$name")) {
+                IconButton({ networks.set(networks.value - name) }, Modifier.testTag("wifi-remove-$name")) {
+                    Icon(Icons.Default.Close, stringResource(Res.string.devices_remove))
+                }
+            }
+        }
+        val ssid = current.wifi
+        Box(Modifier.testTag("wifi-add")) {
+            SettingRow(
+                Setting.devicesNetworkAdd, stringResource(Res.string.devices_network_no_wifi).takeIf { ssid == null && allowed },
+                onClick = {
+                    when {
+                        ssid != null -> if (ssid !in networks.value) networks.set(networks.value + ssid)
+                        !allowed -> reach.requestWifiName()
+                    }
+                },
+            ) { Icon(Icons.Default.Add, null) }
+        }
+        SwitchRow(Setting.devicesNetworkVpn, library)
+    }
+    val state = when (verdict) {
+        NetworkVerdict.NONE -> if (current.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
+        NetworkVerdict.MANUAL_ONLY -> Res.string.devices_network_vpn_only
+        NetworkVerdict.ALL -> null
+    }
+    if (state != null) Box(Modifier.testTag("sync-network-state")) { SettingNote(stringResource(state)) }
 }
 
 private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
