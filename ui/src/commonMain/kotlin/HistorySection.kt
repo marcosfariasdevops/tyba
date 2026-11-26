@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -42,6 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.density
 import io.gitlab.marcosfariasdev.tyba.core.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.core.library.history
+import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.core.library.progress
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
@@ -79,6 +83,9 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
     val gridState = rememberLazyGridState()
+    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val icons = rememberSourceIcons(library)
+    val matches = rememberMatchIndex(library)
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
@@ -119,10 +126,12 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                         sectionHeader("day/$day", layout) { dayLabel(day) }
                         items(rows, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
                             val item = remember(e) { e.toPlayItem() }
+                            val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
-                                meta = historyMeta(e), portrait = e.type == ContentType.COMIC,
-                                actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
+                                meta = historyMeta(e), portrait = e.type == ContentType.COMIC, beside = if (e.type == ContentType.COMIC) chapterFacts(e) else null,
+                                source = extras.source,
+                                actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }) + extras.actions,
                             )
                         }
                     }
@@ -169,6 +178,13 @@ private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onS
         }
     }
 }
+
+/** A comic chapter's place and the page reached, each on a line of its own beside its cover. */
+@Composable
+private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
+    (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
+    e.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
+)
 
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable

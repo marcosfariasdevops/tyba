@@ -253,7 +253,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
-                                    val extras = copyExtras(item, matches, installed, icons)
+                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons)
                                     MediaEntry(
                                         play, { player.open(play) }, layout,
                                         meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),

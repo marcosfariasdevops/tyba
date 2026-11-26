@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
@@ -21,13 +23,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Comics keep their 2:3 portrait shape from the loading skeleton to History. */
+/** Comics keep their 2:3 portrait shape from the loading skeleton to History, where a chapter's cover sits beside its text and every entry names its source. */
 @OptIn(ExperimentalTestApi::class)
 class ComicPortraitTest {
     @Test fun aPortraitSkeletonCardIsTwoByThree() = runComposeUiTest {
@@ -66,5 +69,38 @@ class ComicPortraitTest {
         val ratios = (0..1).map { all[it].getBoundsInRoot().let { b -> b.height.value / b.width.value } }.sorted()
         assertEquals(9f / 16f, ratios[0], 0.01f)
         assertEquals(1.5f, ratios[1], 0.01f)
+    }
+
+    @Test fun aHistoryComicSitsBesideItsCoverAsTallAsAVideoCard() = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testLibrary(db)
+        runBlocking {
+            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+            db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
+            db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        val comicCard = onNode(hasContentDescription("Moon Saga", substring = true)).fetchSemanticsNode().boundsInRoot
+        val videoCard = onNode(hasContentDescription("A video whose", substring = true)).fetchSemanticsNode().boundsInRoot
+        val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        val cover = thumbs.maxBy { it.height / it.width }
+        val frame = thumbs.minBy { it.height / it.width }
+        val creator = onNode(hasText("Studio"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(frame.top, cover.top, 0.5f)
+        assertEquals(videoCard.height, comicCard.height, 2f)
+        assertTrue(creator.left >= cover.right, "the text sits beside the cover")
+    }
+
+    @Test fun aHistoryEntryShowsItsSourceBadge() = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testLibrary(db)
+        runBlocking {
+            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+            db.history().upsert(HistoryEntry("rss", "v", ContentType.VIDEO, "Video", "u", lastWatchedAtMillis = 1))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Podcast / RSS"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 }

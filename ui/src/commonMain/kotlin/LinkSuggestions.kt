@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
@@ -68,18 +67,18 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun rememberMatchIndex(library: Library): MatchIndex = remember(library) { library.matchIndex() }.collectAsState(MatchIndex.EMPTY).value
 
-/** What a list shows for [item]'s other copies: its source badge with theirs beside it, and a Play on action per copy. */
+/** What a list shows for an item's other copies: its source badge with theirs beside it, and a Play on action per copy. */
 internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>)
 
 @Composable
-internal fun copyExtras(item: FeedItem, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
+internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
     val player = LocalPlayerUi.current
-    val others = index.otherCopies(ItemKey(item.source, item.itemId))
+    val others = index.otherCopies(ItemKey(source, itemId))
     val also = others.map { SourceBadge(sourceLabel(it.source, installed), icons[it.source]) }
     val actions = others.mapIndexed { i, copy ->
         ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { player.open(copy.toPlayItem()) }
     }
-    return CopyExtras(SourceBadge(sourceLabel(item.source, installed), icons[item.source], also), actions)
+    return CopyExtras(SourceBadge(sourceLabel(source, installed), icons[source], also), actions)
 }
 
 /** The Subscriptions entry that opens the suggested links while there are any. */
