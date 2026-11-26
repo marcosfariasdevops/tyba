@@ -60,7 +60,9 @@ internal class AdmittedPeers(
         combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, library.pref(ProxyPref), library.db.extensions().observeInstalled(), port) { on, allowed, proxy, exts, p ->
             Message.Offer(on && allowed && proxy == null, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
-    private val session = SyncSession(store, dao, library.clock, local, offer, onApplied = onApplied)
+    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0092)
+    private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
+    private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
 
     /** What this device plays now; null when nothing does. Sent to every admitted peer. */
     fun publish(p: RemotePlayback?) { local.value = p }

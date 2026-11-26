@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,7 +44,12 @@ import kotlin.test.assertTrue
 
 private const val SMALL_PAGE = 3
 
-private class Side(val id: String, val peer: String) {
+private class Side(
+    val id: String, val peer: String,
+    val idle: MutableStateFlow<Boolean> = MutableStateFlow(false),
+    val pingEveryMillis: Long = PING_EVERY_MILLIS,
+    val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
+) {
     val library: Library = testLibrary()
     val store = SyncStore(library.db)
     val playback = MutableStateFlow<RemotePlayback?>(null)
@@ -53,7 +59,7 @@ private class Side(val id: String, val peer: String) {
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
-        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE)
+        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
             .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
     }
 
@@ -69,9 +75,7 @@ private val HISTORY = SyncType.HISTORY.tables.toSet()
 
 private fun without(vararg types: SyncType) = Selection(Selection.ALL.tables - types.flatMap { it.tables }.toSet(), handoff = SyncType.HANDOFF !in types)
 
-private suspend fun pair(): Pair<Side, Side> {
-    val a = Side("a", peer = "b")
-    val b = Side("b", peer = "a")
+private suspend fun pair(a: Side = Side("a", peer = "b"), b: Side = Side("b", peer = "a")): Pair<Side, Side> {
     for (s in listOf(a, b)) {
         s.store.start(s.id)
         s.library.db.sync().putPeer(SyncPeer(s.peer))
@@ -86,7 +90,80 @@ private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
 
 private fun ids(n: Int) = Array(n) { "s$it" }
 
+private suspend fun until(what: () -> Boolean) = withTimeout(5_000) { while (!what()) delay(20) }
+
 class SyncSessionTest {
+    @Test fun bothSidesTellTheirPace() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        until { Message.Pace(PING_EVERY_MILLIS) in pipe.fromA && Message.Pace(PING_EVERY_MILLIS) in pipe.fromB }
+        pipe.cut()
+    }
+
+    @Test fun goingIdleSendsTheIdlePace() = runBlocking<Unit> {
+        val a = Side("a", peer = "b")
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        pipe.cut()
+    }
+
+    @Test fun anIdleSideHoldsItsChangesUntilItIsActiveAgain() = runBlocking<Unit> {
+        val a = Side("a", peer = "b", idleFlushEveryMillis = 60_000)
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        a.add("x")
+        delay(500)
+        assertEquals(emptyList(), b.subscriptions())
+        a.idle.value = false
+        until { runBlocking { b.subscriptions() } == listOf("x") }
+        pipe.cut()
+    }
+
+    @Test fun anIdleSideFlushesAfterTheFlushTime() = runBlocking<Unit> {
+        val a = Side("a", peer = "b", idleFlushEveryMillis = 300)
+        val (_, b) = pair(a)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        a.idle.value = true
+        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        a.add("x")
+        withTimeout(2_000) { while (b.subscriptions() != listOf("x")) delay(20) }
+        assertTrue(a.idle.value)
+        pipe.cut()
+    }
+
+    @Test fun aPaceSetsTheReadTimeout() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val pipe = Pipe()
+        val timeouts = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val inner = pipe.b
+        val recording = object : MessageChannel {
+            override suspend fun send(m: Message) = inner.send(m)
+            override suspend fun receive() = inner.receive()
+            override fun close() = inner.close()
+            override fun readTimeout(millis: Int) { timeouts += millis }
+        }
+        with(a) { run(pipe.a) }
+        with(b) { run(recording) }
+        until { readTimeoutFor(PING_EVERY_MILLIS) in timeouts }
+        pipe.cut()
+    }
+
+    @Test fun readTimeoutOutlastsTwoIdlePings() {
+        assertTrue(readTimeoutFor(IDLE_PING_EVERY_MILLIS) > 2 * IDLE_PING_EVERY_MILLIS)
+    }
+
     @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runBlocking<Unit> {
         val (a, b) = pair()
         a.add(*ids(8))
