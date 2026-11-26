@@ -169,7 +169,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Composable
 fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null) =
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) { AppLanguage(library) {
-    DataSaverImageLoader(library)
+    DataSaverImageLoader(library, player.downloads)
     val look by remember(library) { library.appearance() }.collectAsState(Appearance())
     val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
     val uiLayout = look.layout
