@@ -29,6 +29,9 @@ import kotlin.test.assertTrue
 class ThumbnailRetryUiTest {
     private val requested = CopyOnWriteArrayList<String>()
 
+    // why: the fake loader is process-wide and would make every later test in this JVM fail setSingletonImageLoaderFactory
+    @kotlin.test.AfterTest fun resetLoader() = SingletonImageLoader.reset()
+
     /** Fails every URL but "ok" with [code]; serves a 1x1 bitmap for "ok". */
     private fun fakeLoader(code: Int) = SingletonImageLoader.setUnsafe { context ->
         ImageLoader.Builder(context).components {
