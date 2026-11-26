@@ -2,7 +2,27 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.collectAsState
+import io.github.vinceglb.filekit.dialogs.FileKitMode
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
+import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.network.ConfigProblem
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelImport
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServer
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.core.network.importTunnelServer
+import io.gitlab.marcosfariasdev.tyba.core.network.parseWireGuardConfig
+import io.gitlab.marcosfariasdev.tyba.core.network.removeTunnelServer
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +34,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -85,6 +106,7 @@ internal fun NetworkRows(library: Library) {
     }
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
+    TunnelRows(library, proxy != null)
     if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
         editProxy = false
         scope.launch { library.setProxy(next) }
@@ -94,6 +116,83 @@ internal fun NetworkRows(library: Library) {
         scope.launch { library.setCustomDohUrl(url) }
     }
 }
+
+@Composable
+private fun TunnelRows(library: Library, proxySet: Boolean) {
+    val scope = rememberCoroutineScope()
+    val servers = rememberPref(library, TunnelServersPref).value
+    val current = rememberPref(library, TunnelCurrentPref).value
+    val on = rememberPref(library, TunnelOnPref).value
+    val state = library.tunnelControl.state.collectAsState().value
+    // why: a failed import stays on screen until the next one, so the user can read why the file was refused
+    var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
+    // why: Android reports .conf files under assorted MIME types, so the extension filter may hide them there; the parser is the real check
+    val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("conf")), mode = FileKitMode.Multiple()) { files ->
+        if (!files.isNullOrEmpty()) scope.launch {
+            invalid = files.mapNotNull { f ->
+                (library.importTunnelServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
+            }
+        }
+    }
+    SectionHeader(stringResource(Res.string.net_tunnel))
+    val unavailable = state is TunnelState.Unavailable
+    Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = servers.isNotEmpty() && !unavailable) }
+    if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
+    val status = when (state) {
+        is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
+        is TunnelState.Up -> stringResource(Res.string.net_tunnel_up, state.server) to false
+        is TunnelState.Failed -> stringResource(Res.string.net_tunnel_failed, state.server.orEmpty(), state.message) to true
+        else -> null
+    }
+    if (status != null) Box(Modifier.testTag("tunnel-status")) {
+        SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (on && proxySet) SettingNote(stringResource(Res.string.net_tunnel_over_proxy))
+    if (servers.isNotEmpty()) {
+        SectionHeader(stringResource(Res.string.net_tunnel_servers))
+        Column(Modifier.selectableGroup()) {
+            servers.forEachIndexed { i, server ->
+                TunnelServerRow(server, i == current, i, { scope.launch { library.set(TunnelCurrentPref, i) } }) {
+                    scope.launch { library.removeTunnelServer(server.name) }
+                }
+            }
+        }
+    }
+    ActionRow(Setting.netTunnelImport, stringResource(Res.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
+    invalid.forEach { (name, problem) ->
+        SettingNote(stringResource(Res.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun TunnelServerRow(server: TunnelServer, selected: Boolean, index: Int, onPick: () -> Unit, onRemove: () -> Unit) {
+    val host = remember(server) { runCatching { parseWireGuardConfig(server.name, server.config).peer.endpointHost }.getOrNull() }
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).clip(MaterialTheme.shapes.small).testTag("tunnel-server-$index").selectable(selected, role = Role.RadioButton, onClick = onPick).heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected, null)
+            Column(Modifier.padding(start = Spacing.lg)) {
+                Text(server.name, style = MaterialTheme.typography.bodyLarge)
+                if (host != null) Text(host, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        IconButton(onRemove) { Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_remove)) }
+    }
+}
+
+@Composable
+private fun problemText(p: ConfigProblem) = stringResource(when (p) {
+    ConfigProblem.TOO_LARGE -> Res.string.net_tunnel_problem_too_large
+    ConfigProblem.NO_INTERFACE -> Res.string.net_tunnel_problem_no_interface
+    ConfigProblem.NO_PRIVATE_KEY -> Res.string.net_tunnel_problem_no_private_key
+    ConfigProblem.BAD_KEY -> Res.string.net_tunnel_problem_bad_key
+    ConfigProblem.NO_ADDRESS -> Res.string.net_tunnel_problem_no_address
+    ConfigProblem.NO_PEER -> Res.string.net_tunnel_problem_no_peer
+    ConfigProblem.MORE_THAN_ONE_PEER -> Res.string.net_tunnel_problem_more_than_one_peer
+    ConfigProblem.NO_ENDPOINT -> Res.string.net_tunnel_problem_no_endpoint
+})
 
 private fun variantName(v: DohVariant) = when (v) {
     DohVariant.UNFILTERED -> Res.string.net_doh_unfiltered

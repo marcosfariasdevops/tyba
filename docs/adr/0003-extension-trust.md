@@ -20,3 +20,6 @@ The app is a public release, and its legal survival depends on not shipping or p
 - `index.json` holds `{publicKey, extensions: [{id, name, version, manifest, bundle, signature}]}`. `publicKey` is a base64 raw Ed25519 key. `manifest` and `bundle` are paths relative to the index.
 - `signature` is a base64 Ed25519 signature over `sha256(manifest.json) || sha256(bundle.js)`. It covers the manifest, so a repo can't widen `domains` without re-signing.
 - The fingerprint shown for TOFU is the first 16 bytes of `sha256(publicKey)`, as hex in groups of 4.
+
+## Update (2026-11-26): image URLs
+The image loader accepts only http(s) URLs, and local files only under the download folders and the app cache. One Coil interceptor checks every request; anything else shows as a broken image (#199).

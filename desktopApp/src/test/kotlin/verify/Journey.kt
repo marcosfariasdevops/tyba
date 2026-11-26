@@ -182,7 +182,7 @@ class Journey {
         val fixture = AppFixture(
             db, platform.engine, FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat) },
+            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }

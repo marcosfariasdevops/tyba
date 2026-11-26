@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServer
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
@@ -153,6 +155,7 @@ private val samples: Map<String, Any> by lazy {
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
+        TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
         ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,

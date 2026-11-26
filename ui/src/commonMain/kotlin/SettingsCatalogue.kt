@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
@@ -243,6 +244,9 @@ internal class Setting private constructor(
         val netDoh = add(SettingsSection.NETWORK, Res.string.net_doh, Res.string.net_doh_hint)
         val netDohFilter = add(SettingsSection.NETWORK, Res.string.net_doh_filter)
         val netDohUrl = add(SettingsSection.NETWORK, Res.string.net_doh_url, searchOnly = Res.string.net_doh_url_hint)
+        val netTunnel = add(SettingsSection.NETWORK, Res.string.net_tunnel, Res.string.net_tunnel_hint, pref = TunnelOnPref)
+        val netTunnelServers = add(SettingsSection.NETWORK, Res.string.net_tunnel_servers)
+        val netTunnelImport = add(SettingsSection.NETWORK, Res.string.net_tunnel_import, searchOnly = Res.string.net_tunnel_import_hint)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
         val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)

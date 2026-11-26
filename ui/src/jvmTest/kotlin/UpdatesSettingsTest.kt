@@ -2,7 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.UNWATCHED
+import io.gitlab.marcosfariasdev.tyba.core.library.UploadCadence
+import io.gitlab.marcosfariasdev.tyba.core.library.WeeklySlot
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import java.time.DayOfWeek
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -10,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.sourceStats
+import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary as coreTestLibrary
 import kotlinx.coroutines.withTimeout
 import io.gitlab.marcosfariasdev.tyba.core.library.withCalls
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -19,6 +28,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+
+private const val NOW = 1_800_000_000_000L + 30 * 60_000L
+private const val DAY = 24 * 3_600_000L
 
 @OptIn(ExperimentalTestApi::class)
 class UpdatesSettingsTest {
@@ -30,6 +42,21 @@ class UpdatesSettingsTest {
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAndAutoload() =
         assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.UPDATES.sections)
+
+    @Test
+    fun aChannelWithAWeeklySlotShowsItInItsLine() = runComposeUiTest {
+        val sub = Subscription("yt", "a", "A")
+        val cadence = UploadCadence(7 * DAY, NOW - DAY)
+        setContent {
+            TestHost(testLibrary()) {
+                Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000, slot = WeeklySlot(DayOfWeek.TUESDAY, 18 * 60)), NOW), Modifier.testTag("slot"))
+                Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000), NOW), Modifier.testTag("gap"))
+            }
+        }
+        onNode(hasTestTag("slot") and hasText(str(Res.string.updates_slot_tuesday), substring = true)).assertExists()
+        onNode(hasTestTag("gap") and hasText(str(Res.string.updates_slot_tuesday), substring = true)).assertDoesNotExist()
+        onNode(hasTestTag("gap") and hasText("7", substring = true)).assertExists()
+    }
 
     @Test
     fun toggleWritesTheSetting() = runComposeUiTest {
@@ -51,16 +78,17 @@ class UpdatesSettingsTest {
 
     @Test
     fun sourceStatsShowTiersCallsAndTheSourceLimit() = runComposeUiTest {
-        val library = testLibrary()
-        val now = System.currentTimeMillis()
+        // why: the screen reads library.clock(); one fixed instant keeps the stored hour bucket and the screen's window the same
+        val library = testFixture(newLibrary = { d, _ -> coreTestLibrary(db = d, clock = { NOW }) }).library
         runBlocking {
             library.subscriptions.importAll(listOf(Subscription("yt", "a", "A"), Subscription("yt", "b", "B")))
             withTimeout(10_000) { library.sourceStats("yt").first { it.lastRoundMillis != null } }
-            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = now + 60_000).withCalls(CallCount(40, 3), now))
+            withTimeout(10_000) { library.updates.first { !it.running } }
+            library.set(sourceStatsPref("yt"), SourceStats(retryAtMillis = NOW + 60_000).withCalls(CallCount(40, 3), NOW))
         }
         show(library, SettingsSection.UPDATES_SMART)
         waitUntil { onAllNodesWithTag("source-stats-yt").fetchSemanticsNodes().isNotEmpty() }
-        onNode(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).assertExists()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasAnyAncestor(hasTestTag("source-stats-yt")) and hasText("40", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(str(Res.string.updates_rate_limit)).assertExists()
         onNodeWithText(str(Res.string.updates_channels)).performScrollTo().performClick()
         waitUntil { onAllNodesWithTag("channel-cadences").fetchSemanticsNodes().isNotEmpty() }

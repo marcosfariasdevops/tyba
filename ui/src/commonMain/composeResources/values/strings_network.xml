@@ -26,4 +26,24 @@
     <string name="net_doh_url">Resolver URL</string>
     <string name="net_doh_url_hint">An https address that answers DNS-over-HTTPS queries.</string>
     <string name="net_doh_with_proxy">While a proxy is on, it looks up site names itself, so the resolver above isn't used.</string>
+    <string name="net_tunnel">WireGuard tunnel</string>
+    <string name="net_tunnel_hint">Send the app's own traffic through a WireGuard server. If a source refuses three times in a row, the next server is used. If the tunnel is down, requests fail instead of going around it. Stays on this device: backups leave it out.</string>
+    <string name="net_tunnel_servers">Servers</string>
+    <string name="net_tunnel_import">Import config file</string>
+    <string name="net_tunnel_import_hint">A .conf file from your WireGuard provider.</string>
+    <string name="net_tunnel_remove">Remove server</string>
+    <string name="net_tunnel_unavailable">WireGuard isn't available in this build.</string>
+    <string name="net_tunnel_connecting">Connecting to %1$s…</string>
+    <string name="net_tunnel_up">Connected through %1$s</string>
+    <string name="net_tunnel_failed">Couldn't connect to %1$s: %2$s</string>
+    <string name="net_tunnel_over_proxy">While the tunnel is on, it carries all traffic and the proxy above isn't used.</string>
+    <string name="net_tunnel_invalid">%1$s isn't a WireGuard config: %2$s</string>
+    <string name="net_tunnel_problem_too_large">The file is too large</string>
+    <string name="net_tunnel_problem_no_interface">There is no [Interface] section</string>
+    <string name="net_tunnel_problem_no_private_key">The interface has no PrivateKey</string>
+    <string name="net_tunnel_problem_bad_key">A key isn't valid base64 of 32 bytes</string>
+    <string name="net_tunnel_problem_no_address">The interface has no Address</string>
+    <string name="net_tunnel_problem_no_peer">There is no [Peer] section</string>
+    <string name="net_tunnel_problem_more_than_one_peer">Only one server per file</string>
+    <string name="net_tunnel_problem_no_endpoint">The peer has no Endpoint</string>
 </resources>

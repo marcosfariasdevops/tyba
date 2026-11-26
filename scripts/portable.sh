@@ -13,6 +13,12 @@ MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
+# why: the WireGuard helper (ADR 0092), prebuilt and pinned by hash like libmpv
+WIREPROXY_VERSION=v1.1.3
+WIREPROXY_URL=https://github.com/windtf/wireproxy/releases/download/$WIREPROXY_VERSION/wireproxy_
+WIREPROXY_WIN_SHA=bce041ea9fe0f8a3351301dcbe29cdf6a523bb25cf9c62f17ebb5699a8051d0f
+WIREPROXY_MAC_ARM64_SHA=28d34342c48c309b628d9c06ab4efc05b82fba49821f360605c02139c02547a5
+WIREPROXY_MAC_AMD64_SHA=5d89742a0f381d9508d3ad828a0d300dceee24fa49015427eaff42a23f7a50bd
 OUT=build/portable
 CACHE=$OUT/cache
 mkdir -p "$CACHE"
@@ -38,13 +44,22 @@ for t in $TARGETS; do
       7z e -y -bso0 -o"$stage/lib" "$CACHE/mpv-dev-win.7z" libmpv-2.dll
       # why: mpv-kmp looks for mpv-2.dll, libmpv.dll or mpv.dll, not shinchiro's libmpv-2.dll
       mv "$stage/lib/libmpv-2.dll" "$stage/lib/mpv-2.dll"
-      printf '@echo off\r\nset NMT=\r\nif exist "%%USERPROFILE%%\\.local\\share\\tyba\\diagnostics\\native-tracking" set NMT=-XX:NativeMemoryTracking=summary\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" %%NMT%% "--enable-native-access=ALL-UNNAMED" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-XX:+UseCompactObjectHeaders" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
+      download_once "${WIREPROXY_URL}windows_amd64.tar.gz" wireproxy-windows_amd64.tar.gz "$WIREPROXY_WIN_SHA"
+      tar -xzf "$CACHE/wireproxy-windows_amd64.tar.gz" -C "$stage/lib" wireproxy.exe
+      printf '@echo off\r\nset NMT=\r\nif exist "%%USERPROFILE%%\\.local\\share\\tyba\\diagnostics\\native-tracking" set NMT=-XX:NativeMemoryTracking=summary\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" %%NMT%% "--enable-native-access=ALL-UNNAMED" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-XX:+UseCompactObjectHeaders" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" "-Dtyba.wireproxy=%%~dp0lib\\wireproxy.exe" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
       echo "$OUT/$name.zip"
       sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
     macos-*)
       app="$stage/Tyba.app/Contents"
       mkdir -p "$app/MacOS"
+      case "$t" in
+        macos-arm64) wp=darwin_arm64 wpsha=$WIREPROXY_MAC_ARM64_SHA ;;
+        *) wp=darwin_amd64 wpsha=$WIREPROXY_MAC_AMD64_SHA ;;
+      esac
+      download_once "${WIREPROXY_URL}$wp.tar.gz" "wireproxy-$wp.tar.gz" "$wpsha"
+      tar -xzf "$CACHE/wireproxy-$wp.tar.gz" -C "$app/MacOS" wireproxy
+      chmod +x "$app/MacOS/wireproxy"
       cp -r "desktopApp/build/portable/$t/app" "$app/app"
       cp -r "desktopApp/build/portable/$t/runtime" "$app/runtime"
       cat > "$app/Info.plist" <<EOF
@@ -68,7 +83,7 @@ c="\$(cd "\$(dirname "\$0")/.." && pwd)"
 brew=\$( [ -d /opt/homebrew/lib ] && echo /opt/homebrew/lib || echo /usr/local/lib )
 # why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (ADR 0063)
 nmt=; [ -f "\${XDG_DATA_HOME:-\$HOME/.local/share}/tyba/diagnostics/native-tracking" ] && nmt=-XX:NativeMemoryTracking=summary
-exec "\$c/runtime/bin/java" \$nmt -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+UseCompactObjectHeaders "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" -cp "\$c/app/*" $MAIN
+exec "\$c/runtime/bin/java" \$nmt -Dapple.awt.application.name=Tyba --enable-native-access=ALL-UNNAMED -Xmx768m -XX:G1PeriodicGCInterval=60000 -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=30 -XX:+UseCompactObjectHeaders "-Djna.library.path=\$brew" "-Dmpv.kmp.native.dir=\$brew" "-Dtyba.wireproxy=\$c/MacOS/wireproxy" -cp "\$c/app/*" $MAIN
 EOF
       chmod +x "$app/MacOS/tyba"
       tar -czf "$OUT/$name.tar.gz" -C "$stage" Tyba.app

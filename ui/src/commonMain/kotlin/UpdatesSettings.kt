@@ -75,7 +75,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -287,9 +289,26 @@ internal fun span(millis: Long): String =
     else stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
 
 @Composable
+private fun slotDay(day: DayOfWeek): String = stringResource(
+    when (day) {
+        DayOfWeek.MONDAY -> Res.string.updates_slot_monday
+        DayOfWeek.TUESDAY -> Res.string.updates_slot_tuesday
+        DayOfWeek.WEDNESDAY -> Res.string.updates_slot_wednesday
+        DayOfWeek.THURSDAY -> Res.string.updates_slot_thursday
+        DayOfWeek.FRIDAY -> Res.string.updates_slot_friday
+        DayOfWeek.SATURDAY -> Res.string.updates_slot_saturday
+        DayOfWeek.SUNDAY -> Res.string.updates_slot_sunday
+    },
+)
+
+private fun slotTime(minuteOfDay: Int): String =
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60))
+
+@Composable
 internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
     val next = if (c.nextCheckAt <= now) stringResource(Res.string.updates_next_now) else stringResource(Res.string.updates_next_in, span(c.nextCheckAt - now))
     val tier = stringResource(c.watch.tier.title)
+    c.slot?.let { return stringResource(Res.string.updates_channel_slot, tier, slotDay(it.day), slotTime(it.minuteOfDay), next) }
     return c.cadence?.let { stringResource(Res.string.updates_channel_cadence, tier, span(it.typicalGapMillis), next) }
         ?: stringResource(Res.string.updates_channel_no_cadence, tier, next)
 }
