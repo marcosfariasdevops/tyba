@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -126,6 +127,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -753,7 +757,7 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
     }
 }
 
-/** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). */
+/** Grid card: artwork over a two-line title and one meta line. [large] is the single wide card; [compact] hides the overflow button (the menu stays on long-press and right-click). With [beside], a 2:3 cover sits beside the series title, one line per fact and the creator, in a card as tall as a video card. */
 @Composable
 internal fun MediaCard(
     item: PlayItem,
@@ -775,6 +779,7 @@ internal fun MediaCard(
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
     portrait: Boolean = false,
+    beside: List<CardFact>? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -782,25 +787,38 @@ internal fun MediaCard(
     val candidates = rememberThumbnailCandidates(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+    @Composable fun TitleRow(title: String) = Row {
+        Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
+        if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+        }
+    }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
-        Column(Modifier.padding(Spacing.sm)) {
+        if (beside != null) BoxWithConstraints(Modifier.padding(Spacing.sm)) {
+            // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
+            val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
+            val h = maxWidth * (9f / 16f) + text
+            Row(Modifier.height(h)) {
+                Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true)
+                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                    TitleRow(item.entry?.seriesTitle ?: shown.title)
+                    Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
+                        item.creatorName?.let { CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, creatorLink)) }
+                    }
+                    if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else Column(Modifier.padding(Spacing.sm)) {
             Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
                 Column(Modifier.weight(1f)) {
-                    Row {
-                        Text(
-                            shown.title, Modifier.weight(1f).clearAndSetSemantics {},
-                            style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                        // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
-                        if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
-                        }
-                    }
+                    TitleRow(shown.title)
                     if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -809,6 +827,16 @@ internal fun MediaCard(
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
+
+/** One fact about an item, shown behind its [icon] on a line of its own (a comic chapter's place and page). */
+internal class CardFact(val icon: ImageVector, val text: String)
+
+@Composable
+private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modifier: Modifier = Modifier) =
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
@@ -995,6 +1023,8 @@ internal fun MediaEntry(
     creatorAvatar: CreatorAvatar? = null,
     /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
     portrait: Boolean = false,
+    /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it [portrait]. */
+    beside: List<CardFact>? = null,
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
@@ -1010,6 +1040,7 @@ internal fun MediaEntry(
         compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
         creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
+        beside = beside.takeUnless { layout.compact },
     )
 }
 
