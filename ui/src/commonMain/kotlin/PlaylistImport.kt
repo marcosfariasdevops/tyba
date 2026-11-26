@@ -29,52 +29,39 @@ import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_hint
 import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_link
 import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_title
 import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_unknown
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ImportPlaylistDialog(library: Library, onAdded: (Long) -> Unit, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val adding = rememberActionRunner(describe = { getString(Res.string.playlists_import_failed, it.errorText()) })
     val add: () -> Unit = {
-        if (!busy && link.isNotBlank()) scope.launch {
-            busy = true
-            error = null
-            try {
-                val found = library.resolvePlaylistLink(link)
-                if (found == null) error = getString(Res.string.playlists_import_unknown)
-                else {
-                    onAdded(library.addSyncedPlaylist(found.first, found.second))
-                    onDismiss()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = getString(Res.string.playlists_import_failed, e.shortMessage())
-            } finally {
-                busy = false
+        if (link.isNotBlank()) adding.runIfIdle {
+            val found = library.resolvePlaylistLink(link)
+            if (found == null) adding.error = getString(Res.string.playlists_import_unknown)
+            else {
+                onAdded(library.addSyncedPlaylist(found.first, found.second))
+                onDismiss()
             }
         }
     }
     AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (!adding.busy) onDismiss() },
         title = { Text(stringResource(Res.string.playlists_import_title)) },
         text = {
             Column {
                 Text(stringResource(Res.string.playlists_import_hint), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
-                    link, { link = it; error = null }, Modifier.fillMaxWidth().padding(top = Spacing.md),
-                    label = { Text(stringResource(Res.string.playlists_import_link)) }, singleLine = true, enabled = !busy,
-                    isError = error != null, supportingText = error?.let { { Text(it) } },
+                    link, { link = it; adding.error = null }, Modifier.fillMaxWidth().padding(top = Spacing.md),
+                    label = { Text(stringResource(Res.string.playlists_import_link)) }, singleLine = true, enabled = !adding.busy,
+                    isError = adding.error != null, supportingText = adding.error?.let { { Text(it) } },
                 )
-                if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.sm))
+                if (adding.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = Spacing.sm))
             }
         },
-        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_import_add), Icons.Default.FileDownload, add, enabled = !busy && link.isNotBlank()) },
-        dismissButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(Res.string.common_cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(Res.string.playlists_import_add), Icons.Default.FileDownload, add, enabled = !adding.busy && link.isNotBlank()) },
+        dismissButton = { TextButton(onDismiss, enabled = !adding.busy) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }
