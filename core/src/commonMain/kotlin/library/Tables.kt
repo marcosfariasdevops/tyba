@@ -129,6 +129,9 @@ internal object Tables {
             mapOf("id" to NEW_IDS, "position" to "the order of Backup.queue")), SyncRole.Synced(SyncType.QUEUE), IdPolicy.Random),
         Table("feed_items", BackupRole.Left("cache; the next refresh refetches"), SyncRole.Synced(SyncType.FEED)),
         Table("channel_cache", BackupRole.Left("cache"), SyncRole.Synced(SyncType.FEED)),
+        Table("refresh_lease", BackupRole.Left("which device refreshes the group's feed now; sync state"), SyncRole.Synced(SyncType.FEED),
+            // why: one row on every device, so every device derives the same id 0 and the rows merge
+            IdPolicy.Derived(emptyList()) { 0L }),
         Table("item_categories", BackupRole.Left("cache; refetched by categorizing"), SyncRole.Synced(SyncType.FEED)),
         Table("feed_matches", BackupRole.Left("derived from the feed and the links (ADR 0040)"), SyncRole.Local("derived on each device from its feed, links and source order"),
             refs = listOf(Ref("media_links", "linkId"))),
