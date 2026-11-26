@@ -7,14 +7,14 @@ all=$(mktemp)
 page=1
 while :; do
   json=$(curl -sf -H "$auth" "$api/releases?limit=50&page=$page")
-  rows=$(echo "$json" | jq -r '.[] | "\(.created_at) \(.id) \(.tag_name)"')
+  rows=$(printf '%s' "$json" | jq -r '.[] | "\(.created_at) \(.id) \(.tag_name)"')
   [ -n "$rows" ] || break
   echo "$rows" >> "$all"
   page=$((page + 1))
 done
 sort -r "$all" | tail -n +$((keep + 1)) | while read -r _ id tag; do
   assets=$(curl -sf -H "$auth" "$api/releases/$id/assets")
-  for asset in $(echo "$assets" | jq -r '.[].id'); do
+  for asset in $(printf '%s' "$assets" | jq -r '.[].id'); do
     curl -sf -X DELETE -H "$auth" "$api/releases/$id/assets/$asset"
     echo "deleted asset $asset of $tag"
   done
