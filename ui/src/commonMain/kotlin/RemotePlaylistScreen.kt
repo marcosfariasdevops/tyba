@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Box
@@ -49,7 +48,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import androidx.compose.material.icons.filled.Check
@@ -73,28 +71,19 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
     val scope = rememberCoroutineScope()
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
     var cursor by remember(route) { mutableStateOf<String?>(null) }
-    var loading by remember(route) { mutableStateOf(false) }
-    var error by remember(route) { mutableStateOf<String?>(null) }
-    var saving by remember(route) { mutableStateOf(false) }
+    val loader = rememberActionRunner(route)
+    val saver = rememberActionRunner(route)
     val savedPlaylist by remember(route) { library.playlists().map { ps -> ps.firstOrNull { it.playlist.remoteSource == route.source && it.playlist.remoteId == route.playlistId }?.playlist } }.collectAsState(null)
     val saved = savedPlaylist != null
 
     fun load(more: Boolean) {
-        if (loading) return
-        scope.launch {
-            loading = true
-            error = null
+        loader.runIfIdle {
             try {
                 val page = library.remotePlaylist(route.source, route.playlistId, if (more) cursor else null)
                 items = if (more) (items.orEmpty() + page.items).distinctBy { it.id } else page.items
                 cursor = page.nextCursor
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.errorText()
-                if (items == null) items = emptyList()
             } finally {
-                loading = false
+                if (items == null) items = emptyList()
             }
         }
     }
@@ -105,7 +94,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
         val scroll = rememberBarScroll(BarKind.Medium)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
-            if (loading) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            if (loader.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val d = density ?: return@Column
             val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
                         val loaded = items.orEmpty()
@@ -122,27 +111,18 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                             HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
                             if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
                             else HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
-                                if (!saving) scope.launch {
-                                    saving = true
-                                    try {
-                                        library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        error = e.shortMessage()
-                                    } finally {
-                                        saving = false
-                                    }
+                                saver.runIfIdle {
+                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
                                 }
-                            }, enabled = !saving)
+                            }, enabled = !saver.busy)
                         }
             }
             HeaderBeside(width, "playlist", header) { mainWidth, beside ->
             val layout = gridLayout(d, mainWidth)
-            RefreshBox(loading, { load(more = false) }) {
+            RefreshBox(loader.busy, { load(more = false) }) {
                 MediaGrid(layout) {
                     if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
-                    error?.let { msg ->
+                    (loader.error ?: saver.error)?.let { msg ->
                         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
                         }
@@ -158,7 +138,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
                             MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
                         }
                     }
-                    if (cursor != null && !loading) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                    if (cursor != null && !loader.busy) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
                         TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
                     }
                 }
