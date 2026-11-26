@@ -4,8 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 
 /** A source with more subscriptions than this is under heavy load from the start of every round. */
@@ -68,6 +70,19 @@ public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceS
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
 public suspend fun Library.isHeavyLoad(source: String): Boolean =
     heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
+
+/** The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load (as the fetch does). */
+public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> =
+    combine(imagePrefs(), meteredImageQuality(), metered, sourceStats(source)) { base, saver, m, stats ->
+        val q = (if (m) saver[ImageKind.THUMBNAIL] else null) ?: base[ImageKind.THUMBNAIL]
+        if (heavyNow(source, { stats }, { 0 })) q.stepDown() else q
+    }
+
+/** Automatic image retries wait while [source] is under heavy load or a source limit has not lifted yet (grill #213 Q2); a tap always retries. */
+public suspend fun Library.sparesImages(source: String): Boolean =
+    isHeavyLoad(source) || db.subscriptions().sourceLimitErrors(source).any {
+        (it.removePrefix(SOURCE_LIMIT_PREFIX).toLongOrNull() ?: return@any false) > clock()
+    }
 
 // why: the one heavy-load rule between rounds; the lambdas keep RSS and a stored heavy flag from costing a read
 internal inline fun heavyNow(source: String, stats: () -> SourceStats, subscriptions: () -> Int): Boolean =

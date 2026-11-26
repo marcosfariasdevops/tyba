@@ -109,7 +109,7 @@ internal suspend fun Library.channelSignals(): Map<SubKey, ChannelSignals> {
 }
 
 // why: kept in lastError (no schema change); a source limit is not a failure, so readers ask [failed], and SubscriptionDao.observeFailed leaves it out
-private const val SOURCE_LIMIT_PREFIX = "source-limit@"
+internal const val SOURCE_LIMIT_PREFIX = "source-limit@"
 
 /** The lastError of a channel whose refresh the source's rate limit stopped; retried at [retryAt]. */
 public fun sourceLimitError(retryAt: Long): String = SOURCE_LIMIT_PREFIX + retryAt
