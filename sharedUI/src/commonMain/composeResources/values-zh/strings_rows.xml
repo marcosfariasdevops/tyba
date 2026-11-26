@@ -1,0 +1,4 @@
+<resources>
+    <string name="row_scroll_back">向后滚动</string>
+    <string name="row_scroll_forward">向前滚动</string>
+</resources>

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -164,21 +165,24 @@ private fun SourceTiles(sources: List<CatalogSource>, env: ShelfEnv, onOpen: (St
     val texts = LocalExtensionTexts.current
     Column {
         Text(stringResource(Res.string.browse_sources), Modifier.padding(start = margin, top = Spacing.md), style = MaterialTheme.typography.titleMedium)
-        LazyRow(contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(sources, key = { it.key }) { s ->
-                val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
-                Surface({ onOpen(s.key) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        ExtensionIcon(name, env.icons[s.key], 36.dp)
-                        Spacer(Modifier.width(Spacing.md))
-                        Column {
-                            Text(name, style = MaterialTheme.typography.titleSmall)
-                            s.sections?.let {
-                                Text(pluralStringResource(Res.plurals.browse_sections, it.size, it.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val rowState = rememberLazyListState()
+        HorizontalScrollFrame(rowState) {
+            LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                items(sources, key = { it.key }) { s ->
+                    val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
+                    Surface({ onOpen(s.key) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            ExtensionIcon(name, env.icons[s.key], 36.dp)
+                            Spacer(Modifier.width(Spacing.md))
+                            Column {
+                                Text(name, style = MaterialTheme.typography.titleSmall)
+                                s.sections?.let {
+                                    Text(pluralStringResource(Res.plurals.browse_sections, it.size, it.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
+                            Spacer(Modifier.width(Spacing.xs))
+                            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Spacer(Modifier.width(Spacing.xs))
-                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -230,12 +234,15 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
         else -> if (env.width < 600.dp) 260.dp else 300.dp
     }
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
-    LazyRow(contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-        if (feed.items.isEmpty() && feed.loading) {
-            items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
-        } else {
-            items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+    val rowState = rememberLazyListState()
+    HorizontalScrollFrame(rowState) {
+        LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
+            if (feed.items.isEmpty() && feed.loading) {
+                items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
+            } else {
+                items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
+                    Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+                }
             }
         }
     }
