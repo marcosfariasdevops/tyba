@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -37,6 +40,26 @@ class DesktopDownloadHostTest {
         withTimeout(5_000) { job.cancelAndJoin() }
         withTimeout(5_000) { while (handle.isAlive) kotlinx.coroutines.delay(20) }
         assertTrue(!handle.isAlive)
+    }
+
+    @Test fun cancellingWhileReadingOutputCancelsWithoutAnIOException() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        // why: a process that keeps writing keeps the reader inside read() when the kill closes its stream
+        val script = File(dir, "fake-ffmpeg").apply {
+            writeText("#!/bin/sh\nexec yes progress\n")
+            setExecutable(true)
+        }
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path)
+        repeat(30) {
+            val failure = CompletableDeferred<Throwable?>()
+            val job = launch(Dispatchers.Default + SupervisorJob()) {
+                try { host.mux(File("v"), File("a"), File(dir, "out.mkv")) } catch (e: Throwable) { failure.complete(e); throw e }
+            }
+            kotlinx.coroutines.delay(30)
+            withTimeout(5_000) { job.cancelAndJoin() }
+            val e = failure.await()
+            assertTrue(e is CancellationException, "cancelled run threw ${e}")
+        }
     }
 
     @Test fun cancellingBeforeTheKillerHasAThreadStillKillsTheProcess() = runBlocking {
