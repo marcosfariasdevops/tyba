@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,8 @@ public class ConnectionCheck internal constructor(
         fun write(id: String, change: (DeviceCheck) -> DeviceCheck) {
             flow.update { s -> if (!current() || id !in s.devices) s else s.copy(devices = s.devices + (id to change(s.devices.getValue(id)))) }
         }
-        job = scope.launch {
+        // why: lazy, so `round` is set before the first write checks it; on a multi-thread scope the job could write first and be dropped as stale
+        job = scope.launch(start = CoroutineStart.LAZY) {
             deviceIds.forEach { id ->
                 launch {
                     val list = try { known(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
@@ -65,6 +67,7 @@ public class ConnectionCheck internal constructor(
             }
         }
         round = job
+        job.start()
     }
 
     /** Probes [address] (trimmed); one running before is cancelled. */
