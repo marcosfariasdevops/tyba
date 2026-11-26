@@ -219,7 +219,7 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
     }
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     LazyRow(contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard() } }
+        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
         else items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
             Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
         }
@@ -255,11 +255,11 @@ internal fun Shelf(
     }
 }
 
-/** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them. */
+/** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known. */
 @Composable
-internal fun SkeletonShelf(env: ShelfEnv) = Column(Modifier.fillMaxWidth()) {
+internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null) = Column(Modifier.fillMaxWidth()) {
     SkeletonBlock(Modifier.padding(start = LocalGridMargin.current, top = Spacing.lg, bottom = Spacing.sm).size(width = 160.dp, height = 20.dp))
-    ShelfRow(FeedState(), null, env)
+    ShelfRow(FeedState(), type, env)
 }
 
 /** The sources whose sections could not be listed, one line each with the source's error. */
@@ -304,7 +304,7 @@ internal fun TypeHome(
             Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
         }
         // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
-        if (view.state.loading) item(key = "loading", contentType = "shelf") { SkeletonShelf(env) }
+        if (view.state.loading) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
     }
 }
 

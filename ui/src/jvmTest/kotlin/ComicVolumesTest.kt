@@ -5,8 +5,17 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
+import kotlin.test.assertTrue
+import kotlin.math.abs
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
@@ -70,5 +79,40 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.openShelf() {
+        val lib = library()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-2", substring = true), 5_000)
+    }
+
+    @Test fun theSelectedOutlineIsCentredOnTheCover() = runDesktopComposeUiTest(420, 900) {
+        openShelf()
+        val c = onNodeWithTag("volume-cover-v1", useUnmergedTree = true).getBoundsInRoot()
+        val o = onNodeWithTag("volume-outline-v1", useUnmergedTree = true).getBoundsInRoot()
+        listOf(c.left to o.left, c.top to o.top, c.right to o.right, c.bottom to o.bottom).forEach { (x, y) -> assertTrue(abs(x.value - y.value) <= 0.5f, "cover $c outline $o") }
+    }
+
+    @Test fun rightClickOnAVolumeOffersViewCover() = runDesktopComposeUiTest(420, 900) {
+        openShelf()
+        onNodeWithTag("volume-v2").performMouseInput { rightClick() }
+        onNodeWithTag("volume-view-cover").assertExists().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 5_000)
+        onNodeWithTag("volume-v1").assertIsSelected()
+    }
+
+    @Test fun aVolumeCoverViewerHasNoChangeButton() = runDesktopComposeUiTest(420, 900) {
+        openShelf()
+        onNodeWithTag("volume-v2").performMouseInput { rightClick() }
+        onNodeWithTag("volume-view-cover").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 5_000)
+        onAllNodesWithText("Change cover", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun longPressOnAVolumeOffersViewCover() = runDesktopComposeUiTest(420, 900) {
+        openShelf()
+        onNodeWithTag("volume-v2").performTouchInput { longClick() }
+        onNodeWithTag("volume-view-cover").assertExists()
     }
 }
