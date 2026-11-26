@@ -1,0 +1,119 @@
+package io.gitlab.marcosfariasdev.tyba.core.library
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+
+private const val SRC = "src"
+
+class WriteBatchTest {
+    private data class Row(val sub: SubKey?, val n: Int)
+
+    private class Rig(lib: Library, size: Int = 3) {
+        val time = TestTimeSource()
+        val written = ArrayList<List<Row>>()
+        var failNext = false
+        val batch = WriteBatch<Row>(lib, FlushRule(size = size, every = 1.seconds, time = time), subscriptionOf = { it.sub }) { rows ->
+            if (failNext) { failNext = false; throw IllegalStateException("down") }
+            written += rows
+        }
+    }
+
+    private suspend fun rig(vararg subs: String): Rig {
+        val lib = testLibrary()
+        for (s in subs) lib.db.subscriptions().upsert(Subscription(SRC, s, s.uppercase()))
+        return Rig(lib)
+    }
+
+    private fun row(n: Int, sub: String? = null) = Row(sub?.let { SubKey(SRC, it) }, n)
+
+    @Test fun dueAtTheSize() = runBlocking<Unit> {
+        val r = rig()
+        r.batch.add(row(1)); r.batch.add(row(2))
+        assertEquals(0, r.written.size)
+        r.batch.add(row(3))
+        assertEquals(listOf(listOf(row(1), row(2), row(3))), r.written)
+        r.batch.add(row(4))
+        assertEquals(1, r.written.size)
+    }
+
+    @Test fun dueAfterTheTimeWithSomethingBuffered() = runBlocking<Unit> {
+        val r = rig()
+        r.batch.add(row(1))
+        r.time += 999.milliseconds
+        r.batch.add(row(2))
+        assertEquals(0, r.written.size)
+        r.time += 1.milliseconds
+        r.batch.add(row(3))
+        assertEquals(1, r.written.size)
+        assertEquals(3, r.written[0].size)
+        r.time += 5.seconds
+        r.batch.flush()
+        assertEquals(1, r.written.size)
+    }
+
+    @Test fun flushWritesWhatIsBuffered() = runBlocking<Unit> {
+        val r = rig()
+        r.batch.add(row(1)); r.batch.add(row(2))
+        r.batch.flush()
+        assertEquals(listOf(listOf(row(1), row(2))), r.written)
+        r.batch.flush()
+        assertEquals(1, r.written.size)
+    }
+
+    @Test fun aFailedBatchIsDroppedNotRetried() = runBlocking<Unit> {
+        val r = rig()
+        r.failNext = true
+        r.batch.add(row(1)); r.batch.add(row(2))
+        assertFailsWith<IllegalStateException> { r.batch.flush() }
+        r.batch.add(row(3))
+        r.batch.flush()
+        assertEquals(listOf(listOf(row(3))), r.written)
+    }
+
+    @Test fun theTimerRestartsAfterAFailedWriteToo() = runBlocking<Unit> {
+        val r = rig()
+        r.failNext = true
+        r.batch.add(row(1))
+        assertFailsWith<IllegalStateException> { r.batch.flush() }
+        r.time += 500.milliseconds
+        r.batch.add(row(2))
+        assertEquals(0, r.written.size)
+    }
+
+    @Test fun rowsOfRemovedSubscriptionsAreDropped() = runBlocking<Unit> {
+        val lib = testLibrary()
+        lib.db.subscriptions().upsert(Subscription(SRC, "a", "A"))
+        lib.db.subscriptions().upsert(Subscription(SRC, "b", "B"))
+        val r = Rig(lib, size = 10)
+        r.batch.add(row(1, "a")); r.batch.add(row(2, "b")); r.batch.add(row(3))
+        lib.db.subscriptions().delete(SRC, "b")
+        r.batch.flush()
+        assertEquals(listOf(listOf(row(1, "a"), row(3))), r.written)
+    }
+
+    @Test fun lastPendingReadsTheNewestBufferedRow() = runBlocking<Unit> {
+        val r = rig("a")
+        r.batch.add(row(1, "a")); r.batch.add(row(2, "a"))
+        assertEquals(2, r.batch.lastPending { it.sub?.creatorId == "a" }?.n)
+        r.batch.flush()
+        assertNull(r.batch.lastPending { it.sub?.creatorId == "a" })
+    }
+
+    @Test fun concurrentAddsAreAllWritten() = runBlocking<Unit> {
+        val lib = testLibrary()
+        val written = java.util.Collections.synchronizedList(ArrayList<Int>())
+        val batch = WriteBatch<Int>(lib, subscriptionOf = { null }) { rows -> written += rows }
+        (1..100).map { n -> launch(Dispatchers.Default) { batch.add(n) } }.joinAll()
+        batch.flush()
+        assertEquals((1..100).toList(), written.sorted())
+    }
+}
