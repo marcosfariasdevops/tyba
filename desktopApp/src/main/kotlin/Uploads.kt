@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.ui.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.ui.openActionLabel
@@ -29,7 +31,7 @@ fun watchUploads(library: Library, scope: CoroutineScope, tray: TrayState, quiet
         combine(library.pref(NewUploadsPref), library.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
                 delay(TimeUnit.MINUTES.toMillis(every.minutes))
-                library.refreshLater()
+                library.refreshLater(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
             }
         }
     }
