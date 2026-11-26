@@ -5,7 +5,10 @@ import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetwork
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
@@ -94,6 +97,9 @@ class DevicesSettingsTest {
         override val batteryExempt = kotlinx.coroutines.flow.MutableStateFlow(exempt)
         var asked = 0
         override fun requestBatteryExemption() { asked++ }
+        override val wifiNameAllowed = kotlinx.coroutines.flow.MutableStateFlow(true)
+        var wifiAsked = 0
+        override fun requestWifiName() { wifiAsked++ }
     }
 
     private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) =
@@ -128,5 +134,42 @@ class DevicesSettingsTest {
         waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
         assertEquals(0, reach.asked)
         onNodeWithTag("battery-ask").assertDoesNotExist()
+    }
+
+    @Test
+    fun theNetworkChoiceIsHiddenWithoutPlatformSupport() = runComposeUiTest {
+        showWith(testLibrary(), null)
+        onNodeWithTag("sync-network").assertDoesNotExist()
+    }
+
+    @Test
+    fun pickingWifiListShowsTheListAndAddsTheCurrentNetwork() = runComposeUiTest {
+        val library = testLibrary()
+        library.syncHost.network.value = SyncNetwork(wifi = "Home")
+        showWith(library, FakeReach(exempt = true))
+        onNodeWithTag("wifi-add").assertDoesNotExist()
+        onNodeWithTag("sync-network").performScrollTo().performClick()
+        onNodeWithText("Only these Wi-Fi networks").performClick()
+        onNodeWithTag("wifi-add").performScrollTo().performClick()
+        waitUntil { runBlocking { library.pref(SyncWifiNetworksPref).first() } == listOf("Home") }
+        onNodeWithTag("wifi-remove-Home").performScrollTo().performClick()
+        waitUntil { runBlocking { library.pref(SyncWifiNetworksPref).first() }.isEmpty() }
+    }
+
+    @Test
+    fun pickingWifiListAsksForTheWifiNamePermission() = runComposeUiTest {
+        val reach = FakeReach(exempt = true).also { it.wifiNameAllowed.value = false }
+        showWith(testLibrary(), reach)
+        onNodeWithTag("sync-network").performScrollTo().performClick()
+        onNodeWithText("Only these Wi-Fi networks").performClick()
+        waitUntil { reach.wifiAsked == 1 }
+    }
+
+    @Test
+    fun aMeteredNetworkShowsPaused() = runComposeUiTest {
+        val library = testLibrary()
+        library.syncHost.network.value = SyncNetwork(unmetered = false)
+        showWith(library, FakeReach(exempt = true))
+        onNodeWithTag("sync-network-state").performScrollTo().assertExists()
     }
 }

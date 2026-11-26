@@ -83,4 +83,35 @@ class HeavyLoadTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(5)), Subscription("a", "c2", "c2", lastError = "boom")))
         assertEquals(listOf("c2"), l.subscriptions.failed().first().map { it.creatorId })
     }
+
+    @Test fun thumbnailQualityStepsDownUnderHeavyLoad() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
+        l.set(sourceStatsPref("ext"), SourceStats(heavy = true))
+        assertEquals(ImageQuality.MEDIUM, l.thumbnailQuality("ext").first())
+        l.set(sourceStatsPref(RSS_SOURCE), SourceStats(heavy = true))
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality(RSS_SOURCE).first())
+    }
+
+    @Test fun thumbnailQualityUsesSaverWhenMetered() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
+        l.metered.value = true
+        assertEquals(ImageQuality.LOW, l.thumbnailQuality("ext").first())
+        l.metered.value = false
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
+    }
+
+    @Test fun sparesImagesOnSourceLimit() = runBlocking<Unit> {
+        val l = testLibrary()
+        assertFalse(l.sparesImages("a"))
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(l.clock() + 60_000))))
+        assertTrue(l.sparesImages("a"))
+        l.db.subscriptions().setRefreshed("a", "c1", 0, sourceLimitError(l.clock() - 1))
+        assertFalse(l.sparesImages("a"))
+        l.set(sourceStatsPref("a"), SourceStats(heavy = true))
+        assertTrue(l.sparesImages("a"))
+    }
 }

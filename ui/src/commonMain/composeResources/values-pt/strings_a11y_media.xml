@@ -2,4 +2,5 @@
     <string name="a11y_media_live">Ao vivo</string>
     <string name="a11y_media_more">Mais opções</string>
     <string name="a11y_media_downloads_active">%1$d downloads em andamento</string>
+    <string name="a11y_media_thumbnail_retry">Tentar carregar a miniatura de novo</string>
 </resources>

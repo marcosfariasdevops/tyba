@@ -7,6 +7,9 @@ import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiNetworksPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.LastSeenPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetailsPref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RefetchPref
@@ -41,6 +44,9 @@ import io.gitlab.marcosfariasdev.tyba.core.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.core.player.AudioQualityPref
@@ -94,10 +100,10 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
-        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref,
+        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ShortcutsPref,
-        SyncOnPref, SyncReachablePref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +
         SyncType.entries.map { it.onPref } +
         Gesture.entries.map(::gesturePref) +

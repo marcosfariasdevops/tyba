@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -11,8 +12,8 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). */
-public const val SYNC_PROTOCOL: Int = 3
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0092). */
+public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
 /** The largest frame read before the peer is admitted (hellos, pairing): a stranger cannot make this device hold a big buffer. */
 internal const val MAX_GREETING_FRAME_BYTES: Int = 16 * 1024
@@ -61,6 +62,10 @@ public sealed interface Message {
     @Serializable @SerialName("confirm")
     public data class Confirm(val accepted: Boolean) : Message
 
+    /** How often the sender pings from now on; the receiver waits [readTimeoutFor] that long before it gives the connection up. */
+    @Serializable @SerialName("pace")
+    public data class Pace(val pingEveryMillis: Long) : Message
+
     /** Keeps an idle connection's read timeout from firing; a peer silent for longer is gone. */
     @Serializable @SerialName("ping")
     public data object Ping : Message
@@ -100,9 +105,10 @@ public data class WireItem(
     override val thumbnail: String? = null,
     override val durationSeconds: Long? = null,
     @SerialName("episode") override val entry: EntryRef? = null,
+    override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
 @Serializable

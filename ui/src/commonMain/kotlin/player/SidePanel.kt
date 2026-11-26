@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.ui.MediaRow
 import io.gitlab.marcosfariasdev.tyba.ui.Sizes
 import io.gitlab.marcosfariasdev.tyba.ui.Spacing
 import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.ui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -165,7 +166,7 @@ internal fun SidePanel(
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
             }
-            PanelTab.CHAPTERS -> ChapterList(chapters, n.item.thumbnail, n.item.type, positionMillis, durationMillis, onSeek, content)
+            PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
             PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
             PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
             PanelTab.UP_NEXT -> LazyColumn(content) {
@@ -204,7 +205,8 @@ internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: L
 @Composable
 private fun ChapterList(
     chapters: List<Chapter>,
-    fallbackThumbnail: String?,
+    fallbackThumbnails: List<String>,
+    itemSource: String,
     type: ContentType,
     positionMillis: Long,
     durationMillis: Long?,
@@ -234,8 +236,8 @@ private fun ChapterList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    c.thumbnail ?: fallbackThumbnail, type, Modifier.width(Sizes.chapterThumbnail),
-                    durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small,
+                    ownOrItem(c.thumbnail, fallbackThumbnails), type, Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small, itemSource = itemSource,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(

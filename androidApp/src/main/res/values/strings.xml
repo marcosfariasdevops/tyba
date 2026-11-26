@@ -10,5 +10,6 @@
     <string name="reachable_channel">Reachable for your devices</string>
     <string name="reachable_title">Reachable for your devices</string>
     <string name="reachable_text">tyba stays in sync with your other devices</string>
+    <string name="reachable_paused">Paused: not on an allowed network or battery saver is on</string>
     <string name="reachable_stop">Stop</string>
 </resources>

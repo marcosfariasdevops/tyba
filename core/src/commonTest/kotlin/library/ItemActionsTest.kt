@@ -85,10 +85,22 @@ class ItemActionsTest {
         )
     }
 
+    @Test fun aComicChapterOffersReadingActionsOnly() {
+        assertEquals(
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.Watched(false), Download(DownloadOffer.AVAILABLE), ItemAction.OpenInBrowser),
+            itemActions(item(ContentType.COMIC), menu, ItemState(canHide = true, downloadKnown = true)),
+        )
+    }
+
+    @Test fun aComicChapterHasNoQueueEvenWhenTheMenuAllowsIt() {
+        val actions = itemActions(item(ContentType.COMIC), ItemContext.Menu(queue = true), ItemState(downloadKnown = true))
+        assertTrue(actions.none { it is ItemAction.PlayNext || it is ItemAction.Queue || it is Builtin })
+    }
+
     @Test fun anUnavailableChapterOffersOnlyWhatWorksOnItsPage() {
         val unavailable = item(ContentType.COMIC).copy(unavailable = "Removed")
         assertEquals(
-            listOf(ItemAction.HideChannel) + off() + listOf(ItemAction.SaveToPlaylist, ItemAction.OpenInBrowser),
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.OpenInBrowser),
             itemActions(unavailable, menu, ItemState(canHide = true)),
         )
     }

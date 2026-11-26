@@ -94,7 +94,8 @@ class ReaderRoutingTest {
             TestHost(testLibrary()) {
                 val ui = LocalPlayerUi.current
                 ui.showSeries = { shown += it }
-                MediaCard(series, onClick = { ui.open(series) })
+                // why: a thumbnail that fails to load shows a retry button over the card centre, where the click lands
+                MediaCard(series.copy(thumbnail = null), onClick = { ui.open(series) })
             }
         }
         onNodeWithContentDescription("A series, Series").performClick()

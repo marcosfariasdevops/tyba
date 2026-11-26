@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.notify
 
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import android.Manifest
 import android.app.NotificationChannel
@@ -10,6 +12,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -28,12 +31,14 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.NEW_UPLOADS_SHOWN
 import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.core.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.refresh
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -100,13 +105,17 @@ object AndroidUploads {
     }
 }
 
+/** Whether the phone is charging; unknown counts as not charging. */
+fun isCharging(context: Context): Boolean = context.getSystemService(BatteryManager::class.java)?.isCharging == true
+
 /** One smart refresh round; the round's new uploads reach [AndroidUploads] through the library. */
 class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val lib = AndroidDownloads.library(applicationContext)
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
-        if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start() }
-        lib.refresh(RefreshMode.SMART)
+        if (lib.prefValue(SyncOnPref) && lib.syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
+        lib.onBattery.value = !isCharging(applicationContext)
+        lib.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
         if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
         return Result.success()
     }

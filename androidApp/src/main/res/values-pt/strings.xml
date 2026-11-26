@@ -9,5 +9,6 @@
     <string name="reachable_channel">Disponível para seus dispositivos</string>
     <string name="reachable_title">Disponível para seus dispositivos</string>
     <string name="reachable_text">O tyba continua sincronizado com seus outros dispositivos</string>
+    <string name="reachable_paused">Pausado: fora de uma rede permitida ou com a economia de bateria ligada</string>
     <string name="reachable_stop">Parar</string>
 </resources>

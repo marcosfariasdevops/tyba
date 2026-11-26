@@ -178,7 +178,10 @@ private fun BookmarkItemCard(g: BookmarkGroup, selected: Boolean, onOpen: () -> 
             .clickable(onClickLabel = stringResource(Res.string.bookmarks_show), role = Role.Button, onClick = onOpen).padding(Spacing.sm),
     ) {
         Row {
-            Thumbnail(g.item.thumbnail, g.item.type, Modifier.width(Sizes.rowThumbnail), g.item.durationSeconds, shape = MaterialTheme.shapes.medium)
+            Thumbnail(
+                rememberThumbnailCandidates(g.item), g.item.type, Modifier.width(Sizes.rowThumbnail), g.item.durationSeconds,
+                shape = MaterialTheme.shapes.medium, itemSource = g.item.source,
+            )
             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                 Text(g.item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -229,9 +232,9 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
             item(key = "header") {
                 Column(Modifier.widthIn(max = 560.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
                     Thumbnail(
-                        g.item.thumbnail, g.item.type, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                        rememberThumbnailCandidates(g.item), g.item.type, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                             .clickable(onClickLabel = stringResource(Res.string.player_play), role = Role.Button) { player.open(g.item) },
-                        g.item.durationSeconds,
+                        g.item.durationSeconds, itemSource = g.item.source,
                     )
                     Text(g.item.title, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(

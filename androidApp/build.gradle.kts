@@ -1,9 +1,62 @@
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
 kotlin { jvmToolchain(25) }
+
+// why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
+val wireproxyVersion = "v1.1.3"
+val wireproxyAbis = mapOf(
+    "arm64-v8a" to ("linux_arm64" to "370e00bd2167960d1ecd1c3c1439715bbaa94a0a110a2040468670c9af6021b6"),
+    "armeabi-v7a" to ("linux_arm" to "19bbc5571f8f7a00e35f6f0d653201f25de2ce1a25659e4a45fb9e00929c954c"),
+    "x86_64" to ("linux_amd64" to "e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c"),
+    "x86" to ("linux_386" to "e24340318d5e9ea5f9e5746ec80370736d8712c76c5fa9868d449d69d2373244"),
+)
+
+abstract class FetchWireproxy : DefaultTask() {
+    @get:Input abstract val version: Property<String>
+    @get:Input abstract val abis: MapProperty<String, String>
+    @get:Input abstract val shas: MapProperty<String, String>
+    @get:OutputDirectory abstract val cache: DirectoryProperty
+    @get:OutputDirectory abstract val jniLibs: DirectoryProperty
+    @get:Inject abstract val fs: FileSystemOperations
+    @get:Inject abstract val archives: ArchiveOperations
+
+    @TaskAction
+    fun fetch() {
+        for ((abi, asset) in abis.get()) {
+            val archive = cache.get().asFile.resolve("wireproxy_${asset}_${version.get()}.tar.gz")
+            if (!archive.exists()) {
+                archive.parentFile.mkdirs()
+                val url = "https://github.com/windtf/wireproxy/releases/download/${version.get()}/wireproxy_$asset.tar.gz"
+                val part = File(archive.path + ".part")
+                URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
+                val got = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
+                check(got == shas.get().getValue(abi)) { "wireproxy checksum mismatch for $url: $got" }
+                part.renameTo(archive)
+            }
+            val dir = jniLibs.get().asFile.resolve(abi)
+            fs.copy {
+                from(archives.tarTree(archives.gzip(archive))) { include("wireproxy") }
+                into(dir)
+                rename("wireproxy", "libwireproxy.so")
+                filePermissions { unix("rwxr-xr-x") }
+            }
+        }
+    }
+}
+
+val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
+    version = wireproxyVersion
+    abis = wireproxyAbis.mapValues { it.value.first }
+    shas = wireproxyAbis.mapValues { it.value.second }
+    cache = layout.buildDirectory.dir("wireproxy-cache")
+    jniLibs = layout.buildDirectory.dir("generated/wireproxy/jniLibs")
+}
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
@@ -34,6 +87,17 @@ android {
     // why: the BouncyCastle jars (device sync TLS) each ship META-INF/LICENSE.md, and the release merge refuses duplicates
     packaging {
         resources.excludes += "META-INF/LICENSE.md"
+        // why: Android execs only from nativeLibraryDir, which needs extracted libs; it is a Go executable, not a library, so it must not be stripped
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += "**/libwireproxy.so"
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
     }
 }
 

@@ -1,13 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import androidx.room.Room
+import io.gitlab.marcosfariasdev.tyba.core.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.core.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
 import java.io.File
 
 public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
     dataDir.mkdirs()
-    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir(), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
+    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir(), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
+}
+
+// why: the portable launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0092)
+private fun desktopWireproxy(): File? {
+    val names = listOf("wireproxy", "wireproxy.exe")
+    val onPath = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotEmpty() }.flatMap { d -> names.map { File(d, it) } }
+    return (listOfNotNull(System.getProperty("tyba.wireproxy")?.let(::File), File("/app/bin/wireproxy")) + onPath).firstOrNull { it.isFile && it.canExecute() }
 }
 
 /** "Fedora Linux 45 · Flatpak", "Windows 11": the system's own name, and how tyba runs on it. */

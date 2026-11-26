@@ -24,8 +24,8 @@ public data class SourceOverview(
     val stats: SourceStats,
 )
 
-/** One channel's line: its tier, its upload cadence (null under 3 known uploads) and when it is next checked. */
-public data class ChannelUpdate(val sub: Subscription, val watch: Watch, val cadence: UploadCadence?, val nextCheckAt: Long)
+/** One channel's line: its tier, its upload cadence (null under 3 known uploads), its weekly [slot] if any and when it is next checked. */
+public data class ChannelUpdate(val sub: Subscription, val watch: Watch, val cadence: UploadCadence?, val nextCheckAt: Long, val slot: WeeklySlot? = null)
 
 /** Every subscribed source's overview, most subscriptions first, again after every round and subscription change. */
 public fun Library.updateOverview(): Flow<List<SourceOverview>> =
@@ -57,6 +57,6 @@ public suspend fun Library.channelUpdates(source: String): List<ChannelUpdate> {
     val order = planRound(subs, signals, clock(), RefreshMode.ALL, smart = true).due
     return order.map { sub ->
         val s = signals[sub.key] ?: ChannelSignals()
-        ChannelUpdate(sub, s.watch, s.cadence, nextCheckAt(sub.lastRefreshMillis, s.cadence))
+        ChannelUpdate(sub, s.watch, s.cadence, nextCheckAt(sub.lastRefreshMillis, s.cadence, s.slot), s.slot)
     }
 }

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.core.network.hostPort
 import io.gitlab.marcosfariasdev.tyba.core.network.readHead
@@ -68,6 +69,12 @@ class ProxyBridgeTest {
 
 class ProxyBridgeUpstreamAuthTest {
     @AfterTest fun reset() = AppNetwork.apply(NetworkSettings())
+
+    @Test fun `the bridge is used while only a tunnel is set`() {
+        assertEquals(null, ProxyBridge().url())
+        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(1080, "tyba", "pw")))
+        assertTrue(ProxyBridge().url() != null)
+    }
 
     private fun connect(bridge: ProxyBridge): String? {
         val uri = URI(bridge.address())

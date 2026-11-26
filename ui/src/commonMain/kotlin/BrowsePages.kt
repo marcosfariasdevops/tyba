@@ -157,11 +157,11 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
             val layout = env.density?.let { gridLayout(it, width) } ?: return@Column
             when {
                 view?.state?.hidden == true -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
-                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout) }
+                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type == ContentType.COMIC) }
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
                 else -> MediaGrid(layout, rememberLazyGridState()) {
                     sourcedItems(st.items, layout, env, portrait = section?.type == ContentType.COMIC, showSource = false)
-                    if (st.loading) moreSkeletons(layout)
+                    if (st.loading) moreSkeletons(layout, section?.type == ContentType.COMIC)
                     else if (end != ListEnd.NONE) pagedFooter(feed)
                 }
             }

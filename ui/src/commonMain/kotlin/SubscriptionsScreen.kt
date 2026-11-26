@@ -68,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -141,12 +142,17 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
     val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
     val gridState = rememberLazyGridState()
+    var linksOnly by rememberSaveable { mutableStateOf(false) }
 
     val subs = loaded.orEmpty()
     val shown = filter.shown(subs, grouped, categoriesOf)
     val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it, unfiltered = shown.size == subs.size) } }
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
-    val latestRows by rememberUpdatedState(rows.orEmpty())
+    val hasLinks = !links?.links.isNullOrEmpty()
+    // why: the chip is screen-local; with no media link left it must not keep hiding everything
+    LaunchedEffect(hasLinks, links) { if (links != null && !hasLinks) linksOnly = false }
+    val visible = if (linksOnly) rows?.filterIsInstance<SubscriptionRow.Linked>() else rows
+    val latestRows by rememberUpdatedState(visible.orEmpty())
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
@@ -163,8 +169,14 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             onBack,
             scroll = scroll,
             filters = {
-                if (!groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
+                if (hasLinks || !groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
                     listOfNotNull(
+                        if (!hasLinks) null else ChipSegment(
+                            listOf(RowChip("links", linksOnly, pinned = true) {
+                                FilterChip(linksOnly, { linksOnly = !linksOnly }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
+                            }),
+                            divider = true,
+                        ),
                         if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
                         categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
                     ),
@@ -176,9 +188,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         }
         RoundRefreshBox(library) {
             when {
-                loaded == null || rows == null -> {}
+                loaded == null || rows == null || visible == null -> {}
                 subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
-                rows.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+                visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
                 else -> {
                 // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
                 val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
@@ -189,7 +201,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                     contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
                 ) {
                     if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
-                    items(rows, key = { it.key }) { row ->
+                    items(visible, key = { it.key }) { row ->
                         var menu by remember { mutableStateOf(false) }
                         when (row) {
                             is SubscriptionRow.Single -> {

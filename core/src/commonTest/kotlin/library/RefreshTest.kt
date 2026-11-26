@@ -9,6 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -57,6 +60,43 @@ class RefreshTest {
     }
 
     private suspend fun Library.sub(id: String): Subscription = db.subscriptions().list().first { it.creatorId == id }
+
+    private suspend fun leaseLibrary(syncOn: Boolean): Library {
+        val l = sourceLibrary { 200 }
+        l.set(SyncOnPref, syncOn)
+        l.set(SyncType.FEED.onPref, true)
+        l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1)))
+        return l
+    }
+
+    @Test fun aBackgroundRoundLeavesTheFeedToTheDeviceHoldingTheLease() = runBlocking<Unit> {
+        val l = leaseLibrary(syncOn = true)
+        l.db.refreshLease().put(RefreshLease(0, "other", START, START + 10 * 60_000))
+        val left = l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND)
+        assertTrue(left.leftToPeer)
+        assertNull(l.sub("ch1").lastRefreshMillis)
+        val own = l.refresh(RefreshMode.ALL, RefreshTrigger.USER)
+        assertEquals(false, own.leftToPeer)
+        assertNotNull(l.sub("ch1").lastRefreshMillis)
+        l.scope.cancel()
+    }
+
+    @Test fun aRoundWritesTheLeaseAndStampsItsEnd() = runBlocking<Unit> {
+        val l = leaseLibrary(syncOn = true)
+        l.refresh(RefreshMode.ALL)
+        val lease = assertNotNull(l.db.refreshLease().get())
+        assertEquals(l.deviceSync.identity().id, lease.deviceId)
+        assertTrue(lease.untilMillis <= START)
+        assertNotNull(lease.finishedAtMillis)
+        l.scope.cancel()
+    }
+
+    @Test fun withSyncOffNoLeaseIsWritten() = runBlocking<Unit> {
+        val l = leaseLibrary(syncOn = false)
+        l.refresh(RefreshMode.ALL)
+        assertNull(l.db.refreshLease().get())
+        l.scope.cancel()
+    }
 
     @Test fun aSubscriptionRemovedBeforeTheFlushNeverPoisonsTheBuffer() = runBlocking<Unit> {
         val lib = testLibrary()

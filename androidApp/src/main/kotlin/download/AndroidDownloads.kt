@@ -9,8 +9,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.notify.isCharging
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.merge
@@ -26,6 +28,8 @@ object AndroidDownloads {
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
         relayOnlyUnmetered(context.applicationContext, it)
+        SyncNetworkMonitor.attach(context.applicationContext, it)
+        it.onBattery.value = !isCharging(context.applicationContext)
     }
 
     // why: relaying spends this device's data for another one, so a phone relays only on an unmetered network (ADR 0037)

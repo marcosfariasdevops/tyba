@@ -2,16 +2,24 @@ package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.DataInputStream
@@ -25,6 +33,8 @@ internal interface MessageChannel {
     /** Null once the peer has closed its side. */
     suspend fun receive(): Message?
     fun close()
+    /** How long [receive] waits for a frame before the connection counts as gone. */
+    fun readTimeout(millis: Int) {}
 }
 
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
@@ -39,6 +49,7 @@ internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
     override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
     override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
     override fun close() { runCatching { socket.close() } }
+    override fun readTimeout(millis: Int) { runCatching { socket.soTimeout = millis } }
 }
 
 /**
@@ -71,6 +82,11 @@ internal const val BYE_PAIRING_CLOSED = "pairing closed"
 
 internal const val PAGE = 200
 internal const val PING_EVERY_MILLIS = 30_000L
+internal const val IDLE_PING_EVERY_MILLIS = 240_000L
+internal const val IDLE_FLUSH_EVERY_MILLIS = 120_000L
+
+/** How long to wait for a frame from a peer that pings every [pingEveryMillis]: two pings and some slack. */
+internal fun readTimeoutFor(pingEveryMillis: Long): Int = (pingEveryMillis * 2 + 30_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /**
  * The sync protocol between two paired devices once their hellos match (ADR 0028, 0031). Each side asks for the peer's changes after its
@@ -88,6 +104,10 @@ internal class SyncSession(
     private val offer: Flow<Message.Offer> = emptyFlow(),
     private val pageSize: Int = PAGE,
     private val pingEveryMillis: Long = PING_EVERY_MILLIS,
+    /** True while the app is off screen and nothing plays: pings slow down and local changes go out in batches. */
+    private val idle: Flow<Boolean> = flowOf(false),
+    private val idlePingEveryMillis: Long = IDLE_PING_EVERY_MILLIS,
+    private val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
     /** Runs after a batch of the peer's changes is applied, with the tables it touched. */
     private val onApplied: suspend (Set<String>) -> Unit = {},
 ) {
@@ -113,8 +133,15 @@ internal class SyncSession(
     ): String? = try {
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
-            val sender = launch { push(channel, peerId, asked.await(), selection.tables, onSent, onCount) }
-            val pinger = launch { while (isActive) { delay(pingEveryMillis); channel.send(Message.Ping) } }
+            val idleNow = idle.distinctUntilChanged().stateIn(this)
+            val sender = launch { push(channel, peerId, asked.await(), selection.tables, idleNow, onSent, onCount) }
+            val pinger = launch {
+                idleNow.collectLatest { i ->
+                    val every = if (i) idlePingEveryMillis else pingEveryMillis
+                    channel.send(Message.Pace(every))
+                    while (true) { delay(every); channel.send(Message.Ping) }
+                }
+            }
             // why: a peer may still hold what this device played before handoff was turned off here
             val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
             val offers = launch { offer.collect { channel.send(it) } }
@@ -122,7 +149,8 @@ internal class SyncSession(
             try {
                 pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount)
             } finally {
-                sender.cancel(); pinger.cancel(); live.cancel(); offers.cancel()
+                // why: the idle state's own collector is a child too, and the scope waits for it
+                coroutineContext.cancelChildren()
             }
         }
     } catch (_: IOException) {
@@ -153,6 +181,7 @@ internal class SyncSession(
                     peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
                     onCaughtUp()
                 }
+                is Message.Pace -> channel.readTimeout(readTimeoutFor(m.pingEveryMillis))
                 is Message.Now -> if (selection.handoff) onRemote(m.state)
                 is Message.Offer -> onOffer(m)
                 is Message.Bye -> return m.reason
@@ -161,13 +190,15 @@ internal class SyncSession(
         }
     }
 
-    private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, onSent: (Long, Set<String>) -> Unit, onCount: (Int, Int) -> Unit) {
+    private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, idleNow: StateFlow<Boolean>, onSent: (Long, Set<String>) -> Unit, onCount: (Int, Int) -> Unit) {
         val tables = mine intersect asked.tables.toSet()
         val full = tables intersect asked.full.toSet()
         var after = asked.after
         // why: the first round ends with a page even when there is nothing to send, so the peer learns it is caught up
         var first = true
         store.observeLastSeq().conflate().collect {
+            // why: the flow is conflated, so changes made while held go out together; the first round is never held
+            if (!first && idleNow.value) withTimeoutOrNull(idleFlushEveryMillis) { idleNow.first { !it } }
             if (first && full.isNotEmpty()) {
                 // why: the delta round below ends the batch, so these pages say more and carry the delta cursor
                 var from = 0L

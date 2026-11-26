@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
+import java.time.DayOfWeek
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
 import kotlin.math.pow
 
 /** How much the user watches a subscription's channel; refresh walks the tiers in this order. */
@@ -57,6 +62,65 @@ public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?): Long {
     return minOf(maxOf(byUploads, recheck), lastCheck + MAX_UNCHECKED_MILLIS)
 }
 
+/** The weekday and local minute of the day (0..1439) at which a channel usually posts. */
+public data class WeeklySlot(val day: DayOfWeek, val minuteOfDay: Int)
+
+internal const val SLOT_SAMPLE = 6
+internal const val SLOT_MIN_MATCHES = 4
+internal const val SLOT_TOLERANCE_MINUTES = 120
+internal const val SLOT_FIRST_CHECK_MILLIS: Long = 30 * 60 * 1000L
+internal const val SLOT_STEP_MILLIS: Long = HOUR_MILLIS
+internal const val SLOT_WINDOW_MILLIS: Long = 6 * HOUR_MILLIS
+private const val SLOT_SAFETY_MILLIS: Long = 3 * DAY_MILLIS + 12 * HOUR_MILLIS
+private const val SLOT_EARLY_MILLIS: Long = 2 * HOUR_MILLIS
+
+/**
+ * The weekly slot of a channel: at least 4 of its newest 6 distinct uploads fall on one weekday within 2 h of each other
+ * (local time in [zone]); the slot is that weekday at the members' median minute. Null when no such group exists.
+ */
+public fun weeklySlot(publishedAt: Collection<Long>, zone: ZoneId = ZoneId.systemDefault()): WeeklySlot? {
+    val local = publishedAt.distinct().sortedDescending().take(SLOT_SAMPLE).map { java.time.Instant.ofEpochMilli(it).atZone(zone) }
+    if (local.size < SLOT_MIN_MATCHES) return null
+    // why: local is newest first, so maxByOrNull (first max wins) gives a tie to the newer anchor
+    val members = local.map { anchor ->
+        local.filter { it.dayOfWeek == anchor.dayOfWeek && kotlin.math.abs(it.minuteOfDayLocal() - anchor.minuteOfDayLocal()) <= SLOT_TOLERANCE_MINUTES }
+    }.maxByOrNull { it.size } ?: return null
+    if (members.size < SLOT_MIN_MATCHES) return null
+    val minutes = members.map { it.minuteOfDayLocal() }.sorted()
+    val median = if (minutes.size % 2 == 1) minutes[minutes.size / 2] else (minutes[minutes.size / 2 - 1] + minutes[minutes.size / 2]) / 2
+    return WeeklySlot(members.first().dayOfWeek, median)
+}
+
+private fun ZonedDateTime.minuteOfDayLocal(): Int = hour * 60 + minute
+
+/**
+ * When a channel with a weekly [slot] last checked at [lastCheck] is next due. After each slot occurrence S it is checked at
+ * S + 30 min and then hourly until S + 6 h, stopping once [lastUpload] shows this week's upload landed (at or after S - 2 h).
+ * One safety check at S + 3.5 days comes outside the windows. Never checked = due now (0).
+ */
+public fun nextSlotCheckAt(lastCheck: Long?, lastUpload: Long?, slot: WeeklySlot, zone: ZoneId = ZoneId.systemDefault()): Long {
+    if (lastCheck == null) return 0
+    val at = java.time.Instant.ofEpochMilli(lastCheck).atZone(zone)
+    val time = LocalTime.of(slot.minuteOfDay / 60, slot.minuteOfDay % 60)
+    var s = ZonedDateTime.of(at.toLocalDate().with(TemporalAdjusters.previousOrSame(slot.day)), time, zone)
+    if (s.toInstant().toEpochMilli() > lastCheck) s = s.minusWeeks(1)
+    val start = s.toInstant().toEpochMilli()
+    val done = lastUpload != null && lastUpload >= start - SLOT_EARLY_MILLIS
+    if (!done) {
+        val steps = (SLOT_WINDOW_MILLIS - SLOT_FIRST_CHECK_MILLIS) / SLOT_STEP_MILLIS
+        val first = (0..steps).map { start + SLOT_FIRST_CHECK_MILLIS + it * SLOT_STEP_MILLIS }.firstOrNull { it > lastCheck }
+        if (first != null) return first
+    }
+    val nextWindow = s.plusWeeks(1).toInstant().toEpochMilli() + SLOT_FIRST_CHECK_MILLIS
+    // why: one check outside the windows each week catches an off-slot upload or a moved slot, and needs no stored state
+    val safety = start + SLOT_SAFETY_MILLIS
+    return if (safety > lastCheck) minOf(safety, nextWindow) else nextWindow
+}
+
+/** [nextSlotCheckAt] when the channel has a weekly [slot], else the gap-based [nextCheckAt] from its [cadence]. */
+public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?, slot: WeeklySlot?, zone: ZoneId = ZoneId.systemDefault()): Long =
+    if (slot != null) nextSlotCheckAt(lastCheck, cadence?.lastUploadMillis, slot, zone) else nextCheckAt(lastCheck, cadence)
+
 /** SMART checks each channel by its upload cadence; ALL ("Refresh all") checks every subscription, still paced. */
 public enum class RefreshMode { SMART, ALL }
 
@@ -66,7 +130,7 @@ public data class RoundPlan(val due: List<Subscription>, val skippedByCadence: L
 }
 
 /** What a round needs to know about one subscription besides its row. */
-public data class ChannelSignals(val watch: Watch = UNWATCHED, val cadence: UploadCadence? = null)
+public data class ChannelSignals(val watch: Watch = UNWATCHED, val cadence: UploadCadence? = null, val slot: WeeklySlot? = null)
 
 /**
  * Orders [subs] Frequent, Occasional, Rare (most watched first, then oldest added, so an import keeps its file order) and,
@@ -79,6 +143,7 @@ public fun planRound(
     now: Long,
     mode: RefreshMode,
     smart: Boolean,
+    zone: ZoneId = ZoneId.systemDefault(),
 ): RoundPlan {
     if (!smart) return RoundPlan(subs)
     val signalOf = { s: Subscription -> signals[s.key] ?: ChannelSignals() }
@@ -91,7 +156,7 @@ public fun planRound(
         val retryAt = sub.sourceLimitRetryAt()
         if (retryAt != null) return@filter retryAt <= now
         if (sub.lastError != null) return@filter true
-        if (nextCheckAt(sub.lastRefreshMillis, signalOf(sub).cadence) <= now) return@filter true
+        if (signalOf(sub).let { nextCheckAt(sub.lastRefreshMillis, it.cadence, it.slot, zone) } <= now) return@filter true
         byCadence += sub.key
         false
     }
@@ -105,11 +170,11 @@ public val SmartUpdatesPref: Pref<Boolean> = boolPref("updates.smart", PrefScope
 internal suspend fun Library.channelSignals(): Map<SubKey, ChannelSignals> {
     val watch = watchTiers(db.history().list(), clock())
     val uploads = db.feed().publishedTimes().groupBy({ SubKey(it.source, it.creatorId) }, { it.publishedAtMillis })
-    return (watch.keys + uploads.keys).associateWith { k -> ChannelSignals(watch[k] ?: UNWATCHED, uploads[k]?.let(::uploadCadence)) }
+    return (watch.keys + uploads.keys).associateWith { k -> ChannelSignals(watch[k] ?: UNWATCHED, uploads[k]?.let(::uploadCadence), uploads[k]?.let { weeklySlot(it) }) }
 }
 
 // why: kept in lastError (no schema change); a source limit is not a failure, so readers ask [failed], and SubscriptionDao.observeFailed leaves it out
-private const val SOURCE_LIMIT_PREFIX = "source-limit@"
+internal const val SOURCE_LIMIT_PREFIX = "source-limit@"
 
 /** The lastError of a channel whose refresh the source's rate limit stopped; retried at [retryAt]. */
 public fun sourceLimitError(retryAt: Long): String = SOURCE_LIMIT_PREFIX + retryAt

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 
 /**
  * The item fields every row that snapshots an item carries, under the names its columns already have.
@@ -18,6 +19,9 @@ public interface ItemRow {
     public val thumbnail: String?
     public val durationSeconds: Long?
 
+    /** The sizes of [thumbnail] (API 1.16.0), picked at display time; empty for rows that have none. */
+    public val thumbnails: List<SizedImage> get() = emptyList()
+
     /** False for rows that do not store it. */
     public val membersOnly: Boolean get() = false
 
@@ -27,8 +31,8 @@ public interface ItemRow {
 
 /** The one conversion from a stored row to what the player and the cards take. */
 public fun ItemRow.toPlayItem(): PlayItem =
-    this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry)
+    this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails)
 
 /** The playlist row for this item at [position]. */
 public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry =
-    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry)
+    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)

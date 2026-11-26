@@ -200,4 +200,17 @@
     <string name="devices_check_none">没有可尝试的地址：请重新配对，或设置 VPN 地址</string>
     <string name="devices_remove_this">移除此设备</string>
     <string name="sync_help">每种数据各自同步，与每台已配对设备双向同步：本设备发送自己的更改，也接收它们的更改。\n\n关闭：本设备既不发送也不接收。它的副本保持原样，你的其他设备之间仍会继续同步。\n\n重新开启时，会从你的设备完整地重新获取，并发送这段时间里本设备上的更改。</string>
+    <string name="devices_network">同步网络</string>
+    <string name="devices_network_hint">此设备通过哪些网络同步。“自动”会跳过按流量计费的网络；开启 VPN 时，仍可与按地址添加的设备同步。</string>
+    <string name="devices_network_automatic">自动</string>
+    <string name="devices_network_wifi_list">仅限这些 Wi-Fi 网络</string>
+    <string name="devices_network_always">始终</string>
+    <string name="devices_network_wifi">Wi-Fi 网络</string>
+    <string name="devices_network_add">添加当前网络</string>
+    <string name="devices_network_no_wifi">未连接 Wi-Fi，或无法获取网络名称</string>
+    <string name="devices_network_vpn">同时通过 VPN</string>
+    <string name="devices_network_vpn_hint">开启 VPN 时，即使在其他网络上，也与按地址添加的设备同步。</string>
+    <string name="devices_network_paused">同步已暂停：不允许使用此网络。</string>
+    <string name="devices_network_paused_saver">省电模式下同步已暂停。打开应用即可同步。</string>
+    <string name="devices_network_vpn_only">通过此 VPN 仅与按地址添加的设备同步。</string>
 </resources>

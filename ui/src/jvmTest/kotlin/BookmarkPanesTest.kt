@@ -7,6 +7,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -46,7 +50,7 @@ class BookmarkPanesTest {
         runBlocking {
             library.set(StartSectionPref, LibrarySection.BOOKMARKS)
             listOf("Alpha video", "Beta video").forEachIndexed { i, t ->
-                val item = PlayItem("test", "id$i", ContentType.VIDEO, t, "https://x/$i", creatorId = "c1", creatorName = "Chan", durationSeconds = 600)
+                val item = PlayItem("test", "id$i", ContentType.VIDEO, t, "https://x/$i", creatorId = "c1", creatorName = "Chan", durationSeconds = 600, thumbnails = listOf(SizedImage("https://x/$i.jpg", 320, 180)))
                 library.addBookmark(item, 30_000L, "note $t")
                 library.addBookmark(item, 90_000L)
             }
@@ -87,6 +91,14 @@ class BookmarkPanesTest {
         runOnIdle { systemBack() }
         waitUntilAtLeastOneExists(hasTestTag("bookmark-item-empty"))
         onNodeWithTag("bookmark-list-pane").assertExists()
+    }
+
+    @Test fun theItemPageWithStoredThumbnailsRendersWithoutBrandingAndStillPlays() = runDesktopComposeUiTest(400, 800) {
+        openChannel(wide = false)
+        onNode(hasText("Alpha video")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("bookmark-item-page"))
+        val play = s(Res.string.player_play)
+        waitUntilAtLeastOneExists(SemanticsMatcher("Play action") { it.config.getOrNull(SemanticsActions.OnClick)?.label == play })
     }
 
     @Test fun theItemPageIsTitledWithTheItemNotTheChannel() = runDesktopComposeUiTest(400, 800) {

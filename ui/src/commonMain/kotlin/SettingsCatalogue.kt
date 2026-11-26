@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.core.download.ArchivePref
@@ -57,6 +58,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -145,6 +148,7 @@ internal class Setting private constructor(
         val dearrowEnable = add(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint, pref = IntegrationSwitch.DEARROW.pref)
         val dearrowTitles = add(SettingsSection.DEARROW, Res.string.dearrow_titles, pref = IntegrationSwitch.DEARROW_TITLES.pref)
         val dearrowThumbnails = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnails, pref = IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+        val dearrowRandomFrame = add(SettingsSection.DEARROW, Res.string.dearrow_random_frame, Res.string.dearrow_random_frame_hint, pref = IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)
         val dearrowThumbnailServer = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server)
         val rydEnable = add(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint, pref = IntegrationSwitch.RYD.pref)
 
@@ -240,11 +244,18 @@ internal class Setting private constructor(
         val netDoh = add(SettingsSection.NETWORK, Res.string.net_doh, Res.string.net_doh_hint)
         val netDohFilter = add(SettingsSection.NETWORK, Res.string.net_doh_filter)
         val netDohUrl = add(SettingsSection.NETWORK, Res.string.net_doh_url, searchOnly = Res.string.net_doh_url_hint)
+        val netTunnel = add(SettingsSection.NETWORK, Res.string.net_tunnel, Res.string.net_tunnel_hint, pref = TunnelOnPref)
+        val netTunnelServers = add(SettingsSection.NETWORK, Res.string.net_tunnel_servers)
+        val netTunnelImport = add(SettingsSection.NETWORK, Res.string.net_tunnel_import, searchOnly = Res.string.net_tunnel_import_hint)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
         val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)
         val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint)
         val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint)
+        val devicesNetwork = add(SettingsSection.THIS_DEVICE, Res.string.devices_network, Res.string.devices_network_hint, pref = SyncNetworkPolicyPref, androidOnly = true)
+        val devicesNetworkWifi = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_wifi, androidOnly = true)
+        val devicesNetworkAdd = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_add, androidOnly = true)
+        val devicesNetworkVpn = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_vpn, Res.string.devices_network_vpn_hint, pref = SyncWifiVpnPref, androidOnly = true)
         val devicesName = add(SettingsSection.THIS_DEVICE, Res.string.devices_name)
         val devicesPair = add(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint)
         val syncNow = add(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint)

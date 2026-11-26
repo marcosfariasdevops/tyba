@@ -28,6 +28,14 @@
     <string name="updates_rate_limit_hint">在扩展页面中设置</string>
     <string name="updates_channel_cadence">%1$s · 约每 %2$s 发布一次，下次检查%3$s</string>
     <string name="updates_channel_no_cadence">%1$s · 上传太少无法判断，下次检查%2$s</string>
+    <string name="updates_channel_slot">%1$s · %2$s %3$s 左右发布，下次检查%4$s</string>
+    <string name="updates_slot_monday">每周一</string>
+    <string name="updates_slot_tuesday">每周二</string>
+    <string name="updates_slot_wednesday">每周三</string>
+    <string name="updates_slot_thursday">每周四</string>
+    <string name="updates_slot_friday">每周五</string>
+    <string name="updates_slot_saturday">每周六</string>
+    <string name="updates_slot_sunday">每周日</string>
     <string name="updates_days">%1$d 天</string>
     <string name="updates_hours">%1$d 小时</string>
     <string name="updates_next_in">在 %1$s 后</string>

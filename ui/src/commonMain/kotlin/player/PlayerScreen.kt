@@ -157,6 +157,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
@@ -181,6 +182,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.ui.semantics.onClick
 import io.gitlab.marcosfariasdev.tyba.core.player.speedLabel
+import io.gitlab.marcosfariasdev.tyba.ui.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.ui.compactCount
 import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
@@ -739,20 +741,16 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
         n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val d = n.detail
         // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description
-        val facts = listOfNotNull(
-            d?.views?.let { stringResource(Res.string.player_views, compactCount(it)) },
-            d?.item?.publishedAtMillis?.let { relativeTime(it) },
-            d?.category?.let { categoryLabelOrSourceName(it) },
-        ).joinToString(" · ")
+        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val openChannel = creatorLink(n.item)
         val name = n.item.creatorName
         if (name != null) ListItem(
             headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
-            supportingContent = if (facts.isEmpty()) null else ({ Text(facts, maxLines = 1, overflow = TextOverflow.Ellipsis) }),
+            supportingContent = if (!hasFacts) null else ({ DetailsFacts(d?.views, d?.item?.publishedAtMillis, d?.category, LocalTextStyle.current, LocalContentColor.current) }),
             leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
-        ) else if (facts.isNotEmpty()) Text(facts, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) else if (hasFacts) DetailsFacts(d?.views, d?.item?.publishedAtMillis, d?.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
         val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
         // why: ADR 0073, both tabs show from the start and fill in as their content arrives, so the buttons never pop in late
@@ -781,6 +779,24 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
                         chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters)
                 } else DetailsLoading()
             }
+        }
+    }
+}
+
+/** Views, date and category under the channel's name (ADR 0058); the category has its icon before it. Nothing when all three are missing. */
+@Composable
+internal fun DetailsFacts(views: Long?, publishedAtMillis: Long?, category: String?, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    val lead = listOfNotNull(
+        views?.let { stringResource(Res.string.player_views, compactCount(it)) },
+        publishedAtMillis?.let { relativeTime(it) },
+    ).joinToString(" · ")
+    if (lead.isEmpty() && category == null) return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (lead.isNotEmpty()) Text(lead + if (category != null) " · " else "", style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (category != null) {
+            // why: decorative, the label next to it is what a screen reader reads
+            Icon(categoryIcon(category), null, Modifier.padding(end = 4.dp).size(16.dp).testTag("details-category-icon"), tint = color)
+            Text(categoryLabelOrSourceName(category), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

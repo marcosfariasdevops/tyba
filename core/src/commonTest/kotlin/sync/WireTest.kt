@@ -9,6 +9,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class WireTest {
+    @Test fun aPaceRoundTrips() {
+        val pace = Message.Pace(240_000)
+        assertEquals(pace, wireJson.decodeFromString(Message.serializer(), wireJson.encodeToString(Message.serializer(), pace)))
+    }
+
     @Test fun aFrameOverTheCapIsRefusedBeforeItIsRead() {
         val header = ByteArrayOutputStream().also { DataOutputStream(it).writeInt(MAX_GREETING_FRAME_BYTES + 1) }.toByteArray()
         assertFailsWith<IllegalArgumentException> { DataInputStream(header.inputStream()).readMessage(MAX_GREETING_FRAME_BYTES) }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,7 +50,7 @@ class DesktopDownloadHost(
         val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
         return withContext(Dispatchers.IO) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
-            coroutineScope {
+            try { coroutineScope {
                 // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
                 // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
                 val killer = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
@@ -61,6 +62,10 @@ class DesktopDownloadHost(
                 val tail = err.await()
                 if (code != 0) throw IOException("$cmd exited $code: $tail")
                 sb.toString()
+            } } catch (e: IOException) {
+                // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
+                ensureActive()
+                throw e
             }
         }
     }

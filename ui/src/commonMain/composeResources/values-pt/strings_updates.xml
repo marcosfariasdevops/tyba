@@ -28,6 +28,14 @@
     <string name="updates_rate_limit_hint">Definido na página da extensão</string>
     <string name="updates_channel_cadence">%1$s · posta a cada ~%2$s, próxima verificação %3$s</string>
     <string name="updates_channel_no_cadence">%1$s · poucos envios para saber, próxima verificação %2$s</string>
+    <string name="updates_channel_slot">%1$s · posta %2$s por volta das %3$s, próxima verificação %4$s</string>
+    <string name="updates_slot_monday">às segundas</string>
+    <string name="updates_slot_tuesday">às terças</string>
+    <string name="updates_slot_wednesday">às quartas</string>
+    <string name="updates_slot_thursday">às quintas</string>
+    <string name="updates_slot_friday">às sextas</string>
+    <string name="updates_slot_saturday">aos sábados</string>
+    <string name="updates_slot_sunday">aos domingos</string>
     <string name="updates_days">%1$d dias</string>
     <string name="updates_hours">%1$d h</string>
     <string name="updates_next_in">em %1$s</string>

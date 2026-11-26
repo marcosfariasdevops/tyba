@@ -37,3 +37,7 @@ Users want to route tyba through Tor, Orbot or a company proxy, and to keep thei
 - A proxy may have a username and password (`device.net.proxy.user`, `device.net.proxy.password`). Like the address they are device-only, so never in a backup; they are plain text in the local table, as no keystore is shared by Android and the desktop. The password field is masked and the login is cleared with the proxy.
 - HTTP: OkHttp's `proxyAuthenticator` answers a 407 with Basic credentials, once. SOCKS5: the JDK asks one process-wide `Authenticator`, which `AppNetwork` installs and which answers only for SOCKS5 on the configured proxy's port. Both serve the shared client, so Media3 on Android is covered, and the desktop bridge's own upstream dial, so mpv and ffmpeg are too (the bridge sends `Proxy-Authorization` on its `CONNECT`).
 - Fail closed: a 407 that stays, or a SOCKS5 login the proxy rejects, fails the request with a `ProxyAuthException` ("The HTTP proxy rejected the username or password"); there is no retry without credentials and no direct fallback. The bridge answers its client `502 Proxy Authentication Failed`.
+
+## Update (2026-11-26): WireGuard tunnel
+- An optional built-in WireGuard tunnel can replace the proxy as `AppNetwork`'s upstream; while it is on, DoH is used only to resolve the server endpoint.
+- It fails closed like the proxy. See [ADR 0092](0092-wireguard-tunnel.md).

@@ -46,6 +46,16 @@ public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality):
     return sized.minWith(compareBy<SizedImage> { kotlin.math.abs(it.width!! - target) }.thenByDescending { it.width }).url
 }
 
+/** The URLs of [sizes] to try in order: the pick for [q], then each narrower width, widest first, then sizes without a width; empty when [sizes] is. A permanent failure moves to the next. */
+public fun imageLadder(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality): List<String> {
+    val pick = pickImage(sizes, kind, q) ?: return emptyList()
+    val pickWidth = sizes.first { it.url == pick }.width
+    val narrower = if (pickWidth == null) emptyList()
+    else sizes.filter { it.url != pick && it.width != null && it.width!! < pickWidth }.sortedByDescending { it.width }
+    val unsized = if (pickWidth == null) sizes.filter { it.url != pick } else sizes.filter { it.width == null }
+    return (listOf(pick) + narrower.map { it.url } + unsized.map { it.url }).distinct()
+}
+
 internal fun JsonElement.withPickedImages(prefs: ImagePrefs): JsonElement = when (this) {
     is JsonArray -> JsonArray(map { it.withPickedImages(prefs) })
     is JsonObject -> {

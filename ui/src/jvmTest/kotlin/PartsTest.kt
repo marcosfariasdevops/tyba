@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.ui.player.partPosition
+import io.gitlab.marcosfariasdev.tyba.ui.player.ownOrItem
 import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.ui.player.shownTab
 import io.gitlab.marcosfariasdev.tyba.ui.player.showsEntries
@@ -25,6 +26,12 @@ class PartsTest {
         detail = Detail(Item("i", ContentType.VIDEO, "t", "u"), parts = List(parts) { Part("p$it", "P$it") }),
         partIndex = index,
     )
+
+    @Test fun aRowsOwnStillIsNeverReplacedByTheItemsCandidates() {
+        val item = listOf("dearrow", "stored", "orig")
+        assertEquals(listOf("own"), ownOrItem("own", item))
+        assertEquals(item, ownOrItem(null, item))
+    }
 
     @Test fun tabs() {
         assertEquals(listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE), panelTabs(false, false, true, chat = true, parts = true).enabled)

@@ -23,6 +23,37 @@ class ReachableTest {
 
     @Test fun reachableIsOffByDefault() = assertFalse(SyncReachablePref.default)
 
+    @Test fun aMeteredNetworkStopsSyncAndUnmeteredStartsItAgain() = runBlocking {
+        val l = testLibrary()
+        l.set(SyncOnPref, true)
+        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        try {
+            withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
+            l.syncHost.network.value = SyncNetwork(unmetered = false)
+            withTimeout(10_000) { while (l.deviceSync.isRunning) delay(10) }
+            l.syncHost.network.value = SyncNetwork(unmetered = true)
+            withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
+        } finally {
+            job.cancel()
+            l.deviceSync.stop()
+        }
+    }
+
+    @Test fun batterySaverOffScreenStopsSync() = runBlocking {
+        val l = testLibrary()
+        l.set(SyncOnPref, true)
+        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        try {
+            withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
+            l.syncHost.network.value = SyncNetwork(powerSave = true)
+            l.syncHost.onScreen.value = false
+            withTimeout(10_000) { while (l.deviceSync.isRunning) delay(10) }
+        } finally {
+            job.cancel()
+            l.deviceSync.stop()
+        }
+    }
+
     @Test fun aReachableDeviceKeepsListeningAfterTheAppLeavesTheScreen() = runBlocking {
         val l = testLibrary()
         l.set(SyncOnPref, true)

@@ -13,6 +13,8 @@ public interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions ORDER BY name COLLATE NOCASE") public suspend fun list(): List<Subscription>
     // why: keep 'source-limit@' in step with SOURCE_LIMIT_PREFIX in SmartUpdates.kt
     @Query("SELECT * FROM subscriptions WHERE lastError IS NOT NULL AND lastError NOT LIKE 'source-limit@%' ORDER BY name COLLATE NOCASE") public fun observeFailed(): Flow<List<Subscription>>
+    // why: keep 'source-limit@' in step with SOURCE_LIMIT_PREFIX in SmartUpdates.kt
+    @Query("SELECT lastError FROM subscriptions WHERE source = :source AND lastError LIKE 'source-limit@%'") public suspend fun sourceLimitErrors(source: String): List<String>
     @Query("SELECT * FROM subscriptions WHERE source = :source AND creatorId = :creatorId") public suspend fun get(source: String, creatorId: String): Subscription?
     @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(subs: List<Subscription>): List<Long>
     @Upsert public suspend fun upsert(sub: Subscription)
