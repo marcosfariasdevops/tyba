@@ -50,7 +50,7 @@ class MpvHlsQualityTest {
 
     @Test fun opensTheVariantUnderTheCapAndOffersEverySize() {
         engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
-        assertEquals(Triple(url, "4000000", ""), mpv.loads.single())
+        assertEquals(Triple("https://h/v1080.m3u8", "4000000", ""), mpv.loads.single())
         mpv.playing(1.0, 1080)
         engine.poll()
         assertEquals(listOf(1440, 1080, 720), engine.state.value.videoHeights)
@@ -61,7 +61,7 @@ class MpvHlsQualityTest {
         mpv.playing(42.0, 1080)
         engine.poll()
         engine.setMaxHeight(720)
-        assertEquals(Triple(url, "1500000", "+42.0"), mpv.loads.last())
+        assertEquals(Triple("https://h/v720.m3u8", "1500000", "+42.0"), mpv.loads.last())
         assertEquals(42_000, engine.state.value.positionMillis)
         engine.setMaxHeight(720)
         assertEquals(2, mpv.loads.size)
@@ -79,5 +79,10 @@ class MpvHlsQualityTest {
         mpv.playing(1.0, 1440)
         e.poll()
         assertEquals(listOf(1440), e.state.value.videoHeights)
+    }
+
+    @Test fun aLiveStreamOpensTheMaster() {
+        engine.load(MediaSource(url, StreamKind.HLS, live = true, maxHeight = 1080, title = "v"))
+        assertEquals(url, mpv.loads.single().first)
     }
 }
