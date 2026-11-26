@@ -5,6 +5,7 @@ import androidx.room.useReaderConnection
 import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -114,6 +115,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val deviceId: String? = null,
     val deviceName: String? = null,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 @Serializable internal data class BPartProgress(
     val source: String,
@@ -138,6 +140,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val note: String? = null,
     val createdAtMillis: Long,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 @Serializable internal data class BPending(
     val source: String,
@@ -234,6 +237,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val createdAtMillis: Long,
     val completedAtMillis: Long? = null,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 @Serializable internal data class BPlaylistItem(
     val source: String,
@@ -248,6 +252,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val position: Int,
     val addedAtMillis: Long,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 @Serializable internal data class BPlaylist(
     val name: String,
@@ -298,6 +303,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val durationSeconds: Long? = null,
     val current: Boolean = false,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 @Serializable internal data class BUpdate(
     val source: String,
@@ -313,6 +319,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val roundAtMillis: Long,
     val readAtMillis: Long? = null,
     @SerialName("episode") val entry: EntryRef? = null,
+    val thumbnails: List<SizedImage> = emptyList(),
 )
 /** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
@@ -363,11 +370,11 @@ internal fun BGrant.toEntity() = Grant(extensionId = extensionId, domain = domai
 
 internal fun Bookmark.toWire() = BBookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails,
 )
 internal fun BBookmark.toEntity() = Bookmark(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry,
+    durationSeconds = durationSeconds, positionMillis = positionMillis, note = note, createdAtMillis = createdAtMillis, entry = entry, thumbnails = thumbnails,
 )
 
 internal fun PendingProgress.toWire() = BPending(source, seriesId, chapterUrl, number, title, finished, page, addedAtMillis)
@@ -394,12 +401,12 @@ internal fun BWatchSession.toEntity() = WatchSession(
 internal fun HistoryEntry.toWire() = BHistory(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails,
 )
 internal fun BHistory.toEntity() = HistoryEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     positionMillis = positionMillis, durationMillis = durationMillis, lastWatchedAtMillis = lastWatchedAtMillis, finished = finished,
-    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry,
+    partId = partId, partIndex = partIndex, partCount = partCount, partsKind = partsKind, deviceId = deviceId, deviceName = deviceName, entry = entry, thumbnails = thumbnails,
 )
 
 internal fun PartProgress.toWire() = BPartProgress(source = source, itemId = itemId, partId = partId, positionMillis = positionMillis, durationMillis = durationMillis, finished = finished, updatedAtMillis = updatedAtMillis)
@@ -408,12 +415,12 @@ internal fun BPartProgress.toEntity() = PartProgress(source = source, itemId = i
 internal fun DownloadEntry.toWire() = BDownload(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
+    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails,
 )
 internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
     durationSeconds = durationSeconds, kind = kind, status = status, audioOnly = audioOnly, height = height, pinned = pinned, path = path, sizeBytes = sizeBytes,
-    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry,
+    pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails,
 )
 
 internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
@@ -430,18 +437,18 @@ internal fun BPlaylist.toEntity() = Playlist(
 
 internal fun PlaylistEntry.toWire() = BPlaylistItem(
     source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails,
 )
 internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
     playlistId = playlistId, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail,
-    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry,
+    durationSeconds = durationSeconds, position = position, addedAtMillis = addedAtMillis, entry = entry, thumbnails = thumbnails,
 )
 
-internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry)
+internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails)
 internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) =
-    QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry)
-internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry)
-internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry)
+    QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails)
+internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
+internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
 
 internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }

@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -323,6 +324,19 @@ class MigrationTest {
         db.trackerRecords().upsertAll(listOf(r))
         assertEquals(listOf(p), db.pendingProgress().list())
         assertEquals(listOf(r), db.trackerRecords().list())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v36To37KeepsSizes() = runBlocking<Unit> {
+        val file = fileAt(36) {
+            execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss','i','PODCAST','t','u',0,2,0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(emptyList(), db.history().list().single().thumbnails)
+        val sizes = listOf(SizedImage("a", 320), SizedImage("b", 1280))
+        db.history().upsert(db.history().list().single().copy(thumbnails = sizes))
+        assertEquals(sizes, db.history().list().single().thumbnails)
         db.close()
         file.delete()
     }

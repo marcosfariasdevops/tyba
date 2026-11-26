@@ -102,7 +102,7 @@ internal suspend fun Library.applyPendingProgress(source: String, seriesId: Stri
                 val comic = item.type.paged
                 val base = row ?: HistoryEntry(
                     source, item.id, item.type, item.title, item.url, item.creator?.id, item.creator?.name, item.thumbnail,
-                    lastWatchedAtMillis = p.addedAtMillis, entry = item.entry ?: ref,
+                    lastWatchedAtMillis = p.addedAtMillis, entry = item.entry ?: ref, thumbnails = item.thumbnails,
                 )
                 val next = when {
                     p.finished && row?.finished != true -> {
