@@ -170,3 +170,7 @@ _Avoid_: backup field, backup section (a section holds several tables)
 **Comic shelf**:
 A comic's volumes as the series page shows them: the source's sections, or the user's own volumes, the chapters' volume numbers, or blocks of chapters (ADR 0080, 0088); which one is open, each volume's chapters, title and how far it is read, and what Download volume queues. Decided in core; the page only draws it.
 _Avoid_: volume list, volume grid
+
+**WireGuard tunnel**:
+The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported, the one in use, and a switch to the next after 3 refusals from one host (ADR 0092). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0037), and not a system VPN.
+_Avoid_: VPN, relay
