@@ -1,10 +1,8 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("tyba.jvm")
     alias(libs.plugins.kotlin.serialization)
     application
 }
-
-kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 dependencies {
     implementation(projects.sharedLogic)

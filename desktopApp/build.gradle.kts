@@ -5,12 +5,10 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("tyba.jvm")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
 }
-
-kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 dependencies {
     implementation(projects.sharedUI)

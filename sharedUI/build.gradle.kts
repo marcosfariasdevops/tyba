@@ -1,19 +1,13 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
+    id("tyba.kmp.library")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
-    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
 }
 
 kotlin {
-    jvmToolchain(libs.versions.jdk.get().toInt())
-    jvm()
     android {
-        namespace = "io.gitlab.marcosfariasdev.tyba.sharedui"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources { enable = true }
     }
     sourceSets {

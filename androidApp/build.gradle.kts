@@ -2,11 +2,9 @@ import java.net.URI
 import java.security.MessageDigest
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("tyba.android.application")
     alias(libs.plugins.kotlin.compose)
 }
-
-kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 
 // why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
 val wireproxyVersion = "v1.1.3"
@@ -60,11 +58,8 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = project.version.toString()
     }

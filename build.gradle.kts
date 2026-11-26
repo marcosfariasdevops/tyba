@@ -14,12 +14,3 @@ plugins {
 // why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag `mstack release` makes
 val appVersion = providers.exec { commandLine("sh", file("scripts/version.sh").path) }.standardOutput.asText.get().trim()
 allprojects { version = appVersion }
-
-subprojects {
-    plugins.withId("org.jetbrains.kotlin.multiplatform") {
-        tasks.withType<AbstractTestTask>().configureEach {
-            // why: allTests makes multiplatform test tasks succeed with failing tests and fails itself instead, so a cached test task would replay those failures as a pass
-            outputs.doNotCacheIf("multiplatform test tasks succeed with failing tests") { true }
-        }
-    }
-}

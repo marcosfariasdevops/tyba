@@ -51,5 +51,5 @@ marker = "why:"
 [review]
 required = "always"
 auto_merge = "low"
-sensitive = ["mstack.toml", ".forgejo/**", "scripts/**", "packaging/**", "gradle/**", "**/*.gradle.kts", "gradle.properties", "extension-api/**"]
+sensitive = ["mstack.toml", ".forgejo/**", "scripts/**", "packaging/**", "gradle/**", "build-logic/**", "**/*.gradle.kts", "gradle.properties", "extension-api/**"]
 max_lines = 400

@@ -1,7 +1,6 @@
 plugins {
-    alias(libs.plugins.kotlin.multiplatform)
+    id("tyba.kmp.library")
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
@@ -9,13 +8,6 @@ plugins {
 kotlin {
     // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
     explicitApi()
-    jvmToolchain(libs.versions.jdk.get().toInt())
-    jvm()
-    android {
-        namespace = "io.gitlab.marcosfariasdev.tyba.sharedlogic"
-        compileSdk = libs.versions.android.compileSdk.get().toInt()
-        minSdk = libs.versions.android.minSdk.get().toInt()
-    }
     sourceSets {
         commonMain.dependencies {
             api(projects.extensionApi)

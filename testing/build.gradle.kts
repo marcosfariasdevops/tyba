@@ -1,8 +1,6 @@
-plugins { alias(libs.plugins.kotlin.multiplatform) }
+plugins { id("tyba.kmp") }
 
 kotlin {
-    jvmToolchain(libs.versions.jdk.get().toInt())
-    jvm()
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)
