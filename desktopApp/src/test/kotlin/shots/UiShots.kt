@@ -206,7 +206,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         e.library.newMediaLink(subs.first { it.name == "Retro Bytes" }.asMember(), subs.first { it.name == "Fake Channel" }.asMember())
     }
     private val audioOnly = setting(AudioOnlyPref, true)
-    // why: the language Pref is internal to :ui
+    // why: the language Pref is internal to :sharedUI
     private fun language(tag: String) = Scenario { it.db.settings().put(Setting("device.language", tag)) }
 
     @Test

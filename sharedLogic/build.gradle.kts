@@ -7,7 +7,7 @@ plugins {
 }
 
 kotlin {
-    // why: :core is the shared library every module compiles against, so public is a rule and not a convention
+    // why: :sharedLogic is the shared library every module compiles against, so public is a rule and not a convention
     explicitApi()
     jvmToolchain(25)
     jvm()
@@ -18,7 +18,7 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
-            api(project(":extension-api"))
+            api(projects.extensionApi)
             implementation(libs.quickjs)
             implementation(libs.ktor.client.core)
             implementation(libs.ksoup)
@@ -33,7 +33,7 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
         }
         commonTest.dependencies {
-            implementation(project(":testing"))
+            implementation(projects.testing)
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
             implementation(libs.ktor.client.mock)

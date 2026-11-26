@@ -25,7 +25,7 @@ kotlin {
             languageSettings.optIn("androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi")
         }
         commonMain.dependencies {
-            api(project(":core"))
+            api(projects.sharedLogic)
             implementation(compose.runtime)
             // why: :androidApp and :desktopApp draw the video surface with Box/Modifier helpers and have no Compose foundation of their own.
             api(compose.foundation)
@@ -53,7 +53,7 @@ kotlin {
             implementation(libs.zxing.core)
         }
         jvmTest.dependencies {
-            implementation(project(":testing"))
+            implementation(projects.testing)
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(libs.kotlin.test)
             implementation(compose.uiTest)
@@ -67,7 +67,7 @@ kotlin {
     }
 }
 
-// why: zoomimage brings coroutines-swing, which makes Swing the Main of every :ui test and breaks the navigation tests' teardown; the desktop App brings its own
+// why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
 
 compose.resources {

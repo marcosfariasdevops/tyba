@@ -9,8 +9,8 @@ To open a link found in a video description inside the app, the app must know wh
 ## What exists today (from the repo)
 
 - `extension-api/src/commonMain/kotlin/Api.kt`: `Manifest` has `id, name, version, minApi, domains, capabilities, userDomains, segmentSources, icon, idSpace, settings, strings, sources`. Nothing about URLs. `Item`/`Detail` carry `description: String?` (lines 155, 174), so link text reaches the host as plain text.
-- **Precedent already in the API.** ADR 0002, "API 1.10.0": optional `resolvePlaylist(url) -> PlaylistRef | null`, "null when the link is not this source's". It needs no capability and no `minApi` bump: the host checks that the function exists (`core/src/commonMain/kotlin/extension/Runtime.kt:119-120`, with the comment "extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not 'not mine'").
-- The host side of that precedent is `Library.resolvePlaylistLink` (`core/src/commonMain/kotlin/library/SyncedPlaylists.kt:18`): it loops over every installed extension, calls `resolvePlaylist(link)`, returns the first non-null `(extensionId, ref)`, and if an extension recognised the link but then threw (private or deleted playlist), it surfaces that error instead of "nobody knows this link". So the "ask each extension in turn" model is implemented and tested (`SyncedPlaylistsTest`, `ApiV14Test`).
+- **Precedent already in the API.** ADR 0002, "API 1.10.0": optional `resolvePlaylist(url) -> PlaylistRef | null`, "null when the link is not this source's". It needs no capability and no `minApi` bump: the host checks that the function exists (`sharedLogic/src/commonMain/kotlin/extension/Runtime.kt:119-120`, with the comment "extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not 'not mine'").
+- The host side of that precedent is `Library.resolvePlaylistLink` (`sharedLogic/src/commonMain/kotlin/library/SyncedPlaylists.kt:18`): it loops over every installed extension, calls `resolvePlaylist(link)`, returns the first non-null `(extensionId, ref)`, and if an extension recognised the link but then threw (private or deleted playlist), it surfaces that error instead of "nobody knows this link". So the "ask each extension in turn" model is implemented and tested (`SyncedPlaylistsTest`, `ApiV14Test`).
 - Sandbox (ADR 0002): extensions run in QuickJS and can only use `http` (limited to `domains` plus user grants), `html`, `json`, `store`, `settings`, `grants`. A `resolveUrl` call that only parses the string needs no network.
 - `sources` (API 1.14.0): the host appends the source id as a last argument to every call, so a new call must follow that rule (`resolveUrl(url, source)`), as `resolvePlaylist` already does (`tyba-extensions/sdk/tyba.d.ts:92`).
 
@@ -88,7 +88,7 @@ Based on general knowledge of these systems' public designs. I did not fetch the
 
 Option B: add an optional `resolveUrl(url, source?) -> UrlTarget | null` in API 1.17.0, modelled on `resolvePlaylist` (which can later be treated as the playlist case of it, kept for compatibility).
 
-Reasons: it reuses a pattern already implemented and tested in `:core`; it is the only option that works for `userDomains` extensions (PeerTube) without special cases; it keeps one source of truth per extension; it needs no `minApi` bump and leaves older extensions loading.
+Reasons: it reuses a pattern already implemented and tested in `:sharedLogic`; it is the only option that works for `userDomains` extensions (PeerTube) without special cases; it keeps one source of truth per extension; it needs no `minApi` bump and leaves older extensions loading.
 
 Decisions to settle before implementing:
 1. `UrlTarget` shape: reuse `Item`/`CreatorRef`/`PlaylistRef` refs vs a new tagged type.
@@ -100,5 +100,5 @@ Decisions to settle before implementing:
 ## Gaps
 
 - Other systems' details are from general knowledge, not fetched primary sources.
-- Per-call time limits for extension calls were not checked in `:core`.
+- Per-call time limits for extension calls were not checked in `:sharedLogic`.
 - Which URL shapes each extension should claim was inferred from manifests and `ids.ts`, not tested against real descriptions.

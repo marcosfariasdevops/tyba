@@ -5,7 +5,7 @@ kotlin {
     jvm()
     sourceSets {
         commonMain.dependencies {
-            api(project(":core"))
+            api(projects.sharedLogic)
             api(libs.kotlin.test)
             api(libs.coroutines.test)
             implementation(libs.ktor.client.mock)

@@ -42,7 +42,7 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val SOURCE_URL = "https://gitlab.com/marcosFariasDev/tyba"
 
-// why: the Gradle library list sees only :ui's dependencies, not what the Flatpak builds natively or what only :androidApp/:desktopApp link
+// why: the Gradle library list sees only :sharedUI's dependencies, not what the Flatpak builds natively or what only :androidApp/:desktopApp link
 private val NativeProjects = listOf(
     Triple("mpv", "GPL-2.0-or-later", "https://mpv.io"),
     Triple("FFmpeg", "LGPL-2.1-or-later, GPL-2.0-or-later", "https://ffmpeg.org"),

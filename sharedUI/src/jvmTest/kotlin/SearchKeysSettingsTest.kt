@@ -17,7 +17,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class SearchKeysSettingsTest {
-    // why: installing a JS extension needs signing keys from :core tests, so the sections take the sources directly
+    // why: installing a JS extension needs signing keys from :sharedLogic tests, so the sections take the sources directly
     private val sources = listOf(
         BrowseSource("a.ext", null, "Alpha", null, setOf(Capability.SEARCH)),
         BrowseSource("b.ext", null, "Beta", null, setOf(Capability.SEARCH)),

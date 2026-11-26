@@ -7,7 +7,7 @@ plugins {
 kotlin { jvmToolchain(25) }
 
 dependencies {
-    implementation(project(":core"))
+    implementation(projects.sharedLogic)
     implementation(libs.bouncycastle)
     implementation(libs.ktor.client.core)
     runtimeOnly(libs.slf4j.nop)

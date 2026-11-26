@@ -102,7 +102,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation(project(":ui"))
+    implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)

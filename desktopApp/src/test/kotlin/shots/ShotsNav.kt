@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 
-// why: App builds its own Navigator inside :ui, out of a shot's reach, so a shot moves through the app by what the user sees
+// why: App builds its own Navigator inside :sharedUI, out of a shot's reach, so a shot moves through the app by what the user sees
 
 /** Virtual time: transitions and menu animations finish without wall-clock sleeps. */
 @OptIn(ExperimentalTestApi::class)

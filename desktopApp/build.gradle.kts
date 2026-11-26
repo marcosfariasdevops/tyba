@@ -15,7 +15,7 @@ plugins {
 kotlin { jvmToolchain(25) }
 
 dependencies {
-    implementation(project(":ui"))
+    implementation(projects.sharedUI)
     implementation(compose.desktop.currentOs)
     // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
     implementation(libs.coroutines.swing)
@@ -28,7 +28,7 @@ dependencies {
     implementation(libs.dbus.java.unixsocket)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
-    testImplementation(project(":testing"))
+    testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
     testImplementation(compose.uiTest)
