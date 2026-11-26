@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.swipeDown
@@ -27,6 +28,33 @@ class RefreshBoxTest {
     @Test fun pullingDownRunsTheScreensRefresh() = runComposeUiTest {
         var refreshed = 0
         setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        onNodeWithTag("list").performTouchInput { swipeDown() }
+        waitForIdle()
+        assertEquals(1, refreshed)
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.wheel() {
+        repeat(3) {
+            onNodeWithTag("list").performMouseInput { scroll(-600f) }
+            waitForIdle()
+        }
+        onNodeWithTag("list").performMouseInput { scroll(600f) }
+        waitForIdle()
+        onNodeWithTag("list").performMouseInput { scroll(-600f) }
+        waitForIdle()
+    }
+
+    @Test fun theMouseWheelNeverRefreshes() = runComposeUiTest {
+        var refreshed = 0
+        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        wheel()
+        assertEquals(0, refreshed)
+    }
+
+    @Test fun aTouchPullAfterTheWheelStillRefreshes() = runComposeUiTest {
+        var refreshed = 0
+        setContent { TestHost(testLibrary()) { RefreshBox(false, { refreshed++ }) { list() } } }
+        wheel()
         onNodeWithTag("list").performTouchInput { swipeDown() }
         waitForIdle()
         assertEquals(1, refreshed)
