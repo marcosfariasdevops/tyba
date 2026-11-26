@@ -103,6 +103,20 @@ class HandoffTest {
         assertEquals(HandoffEvent.Prepared("Tablet"), soon { b.events.firstOrNull() })
     }
 
+    @Test fun aHandedOffComicIsHandedOnceWhenStateChangesAfterwards() = runBlocking<Unit> {
+        val (_, b) = pairedPair()
+        val comic = PlayItem(RSS_SOURCE, "ch1", ContentType.COMIC, "Chapter", "https://x/ch1", durationSeconds = 20)
+        val at = System.currentTimeMillis() + 1_000
+        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at))
+        soon { b.handed.firstOrNull() }
+        b.engine.setVolume(0.5f)
+        delay(200)
+        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at + 1_000))
+        delay(500)
+        assertEquals(listOf("ch1"), b.handed.toList())
+        assertEquals(1, b.events.count { it is HandoffEvent.Prepared })
+    }
+
     @Test fun aDeviceThatPlaysKeepsItsOwnItem() = runBlocking<Unit> {
         val (a, b) = pairedPair()
         b.controller.play(episode("mine"))
