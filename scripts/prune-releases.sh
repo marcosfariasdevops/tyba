@@ -1,6 +1,6 @@
 #!/bin/sh
-# why: every release carries ~250 MB of packages and the Forgejo disk is small, so only the newest releases keep their files;
-# the older releases keep their tag and notes. sh scripts/prune-releases.sh <api-url> <token> [keep, default 3]
+# why: every release carries ~650 MB of packages and the Forgejo disk is small, so only the newest releases are kept;
+# the tags stay, since scripts/version.sh and mstack release read them. sh scripts/prune-releases.sh <api-url> <token> [keep, default 3]
 set -eu
 api=$1 auth="Authorization: token $2" keep=${3:-3}
 all=$(mktemp)
@@ -13,10 +13,7 @@ while :; do
   page=$((page + 1))
 done
 sort -r "$all" | tail -n +$((keep + 1)) | while read -r _ id tag; do
-  assets=$(curl -sf -H "$auth" "$api/releases/$id/assets")
-  for asset in $(printf '%s' "$assets" | jq -r '.[].id'); do
-    curl -sf -X DELETE -H "$auth" "$api/releases/$id/assets/$asset"
-    echo "deleted asset $asset of $tag"
-  done
+  curl -sf -X DELETE -H "$auth" "$api/releases/$id"
+  echo "deleted release $tag (its tag stays)"
 done
 rm -f "$all"
