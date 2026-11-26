@@ -74,7 +74,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
@@ -130,6 +129,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
+    val more by pager.more.collectAsState()
     val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val subs = grouped?.subscriptions
@@ -286,7 +286,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                     )
                                 }
                             }
-                            if (feedEnd != ListEnd.NONE) pagedFooter(pager)
+                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout)
                         }
                     }
                 }

@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
@@ -142,6 +141,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
     val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
     val st by feed.state.collectAsState()
     val end by feed.end.collectAsState()
+    val more by feed.more.collectAsState()
     val subscribe = rememberSubscribe(library)
     val pin = ShelfPin(route.source, route.section)
     val section = view?.state?.sectionOf(pin)
@@ -170,11 +170,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
 
                 else -> MediaGrid(layout, rememberLazyGridState()) {
                     sourcedItems(st.items, layout, env, portrait = section?.type == ContentType.COMIC, showSource = false)
-                    if (st.loading) {
-                        moreSkeletons(layout, section?.type == ContentType.COMIC)
-                    } else if (end != ListEnd.NONE) {
-                        pagedFooter(feed)
-                    }
+                    pagedTail(feed, more, end, st.items.size, layout, portrait = section?.type == ContentType.COMIC)
                 }
             }
         }
@@ -198,6 +194,7 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
     }
     val st by search.state.collectAsState()
     val end by search.end.collectAsState()
+    val more by search.more.collectAsState()
     val subscribe = rememberSubscribe(library)
     val texts = LocalExtensionTexts.current
     val browse = rememberBrowseSources(library).orEmpty()
@@ -218,11 +215,7 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
 
                 else -> MediaGrid(layout, rememberLazyGridState()) {
                     sourcedItems(list, layout, env, showSource = false)
-                    if (st.loading) {
-                        moreSkeletons(layout)
-                    } else if (end != ListEnd.NONE) {
-                        pagedFooter(search)
-                    }
+                    pagedTail(search, more, end, list.size, layout)
                 }
             }
         }
