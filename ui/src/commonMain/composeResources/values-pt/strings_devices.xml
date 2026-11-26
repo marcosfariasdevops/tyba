@@ -200,4 +200,17 @@
     <string name="devices_check_none">Nenhum endereço para tentar: pareie de novo ou defina um endereço de VPN</string>
     <string name="devices_remove_this">Remover este dispositivo</string>
     <string name="sync_help">Cada tipo de dado sincroniza por conta própria, nos dois sentidos, com cada dispositivo pareado: este dispositivo envia as alterações dele e recebe as dos outros.\n\nDesligado: este dispositivo não envia nem recebe. A cópia dele fica como está, e seus outros dispositivos continuam sincronizando entre si.\n\nAo religar, ele é buscado de novo por inteiro nos seus dispositivos, e o que mudou aqui nesse meio-tempo é enviado.</string>
+    <string name="devices_network">Sincronizar em</string>
+    <string name="devices_network_hint">Em quais redes este dispositivo sincroniza. Automático evita redes com limite de dados; uma VPN ainda permite sincronizar com dispositivos adicionados por endereço.</string>
+    <string name="devices_network_automatic">Automático</string>
+    <string name="devices_network_wifi_list">Somente estas redes Wi-Fi</string>
+    <string name="devices_network_always">Sempre</string>
+    <string name="devices_network_wifi">Redes Wi-Fi</string>
+    <string name="devices_network_add">Adicionar a rede atual</string>
+    <string name="devices_network_no_wifi">Sem Wi-Fi, ou o nome da rede não está disponível</string>
+    <string name="devices_network_vpn">Também por VPN</string>
+    <string name="devices_network_vpn_hint">Sincroniza com dispositivos adicionados por endereço enquanto uma VPN está ligada, mesmo em outras redes.</string>
+    <string name="devices_network_paused">A sincronização está pausada: esta rede não é permitida.</string>
+    <string name="devices_network_paused_saver">A sincronização está pausada com a economia de bateria ligada. Abra o app para sincronizar.</string>
+    <string name="devices_network_vpn_only">Somente dispositivos adicionados por endereço sincronizam por esta VPN.</string>
 </resources>
