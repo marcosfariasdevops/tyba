@@ -26,16 +26,23 @@ fun trayDevices(library: Library): TrayDevices? {
     val sync = library.deviceSync
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     // why: read only to recompose each minute, so "Last seen 2 h ago" does not go stale between sync events
-    val minute = produceState(0) { while (true) { delay(60_000); value++ } }.value
-    val o = overview?.takeIf { minute >= 0 } ?: return null
-    return TrayDevices(o.peers.map { p ->
-        val state = when (o.stateOf(p)) {
-            PeerState.PAUSED -> stringResource(Res.string.tray_device_paused)
-            PeerState.SYNCING -> stringResource(Res.string.tray_device_syncing)
-            PeerState.CONNECTED -> stringResource(Res.string.tray_device_connected)
-            PeerState.PROBLEM, PeerState.LAST_SEEN, PeerState.UNREACHABLE, PeerState.NEVER_SEEN -> peerPresence(p) ?: peerProblem(p)
+    val minute = produceState(0) {
+        while (true) {
+            delay(60_000)
+            value++
         }
-        TrayDevice(p.device.id, "${p.device.name} · $state")
-    }, o.paused)
+    }.value
+    val o = overview?.takeIf { minute >= 0 } ?: return null
+    return TrayDevices(
+        o.peers.map { p ->
+            val state = when (o.stateOf(p)) {
+                PeerState.PAUSED -> stringResource(Res.string.tray_device_paused)
+                PeerState.SYNCING -> stringResource(Res.string.tray_device_syncing)
+                PeerState.CONNECTED -> stringResource(Res.string.tray_device_connected)
+                PeerState.PROBLEM, PeerState.LAST_SEEN, PeerState.UNREACHABLE, PeerState.NEVER_SEEN -> peerPresence(p) ?: peerProblem(p)
+            }
+            TrayDevice(p.device.id, "${p.device.name} · $state")
+        },
+        o.paused
+    )
 }
-

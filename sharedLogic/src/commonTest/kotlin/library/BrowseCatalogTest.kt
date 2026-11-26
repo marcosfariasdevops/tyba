@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,13 +30,18 @@ private class CatalogFx(scope: TestScope) {
     val stored = MutableStateFlow<List<ShelfPin>?>(null)
     val order = MutableStateFlow<List<String>>(emptyList())
     var busy: Set<String> = emptySet()
+
     /** Sources whose sections, or whose pages, never answer. */
     val silent = mutableSetOf<String>()
     val silentPages = mutableSetOf<String>()
     val sectionLoads = mutableListOf<String>()
     val catalog = BrowseCatalog(
         scope.backgroundScope,
-        { k -> sectionLoads += k; if (k in silent) awaitCancellation(); sections[k] ?: error("no sections for $k") },
+        { k ->
+            sectionLoads += k
+            if (k in silent) awaitCancellation()
+            sections[k] ?: error("no sections for $k")
+        },
         { k, s, c ->
             loads += Triple(k, s, c)
             // why: a failure retried at once would spin forever; past a few loads the fake stops answering so such a test ends and fails
@@ -317,9 +322,17 @@ class BrowseCatalogTest {
             { _, sec, _ ->
                 asked += sec
                 when {
-                    sec == "a" && !failedOnce -> { failedOnce = true; error("boom") }
+                    sec == "a" && !failedOnce -> {
+                        failedOnce = true
+                        error("boom")
+                    }
+
                     sec == "a" -> Page(listOf(catItem("1")))
-                    else -> { gate.await(); Page(listOf(catItem(sec))) }
+
+                    else -> {
+                        gate.await()
+                        Page(listOf(catItem(sec)))
+                    }
                 }
             },
         )

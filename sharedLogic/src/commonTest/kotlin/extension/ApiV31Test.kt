@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test

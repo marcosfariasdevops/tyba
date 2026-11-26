@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +54,7 @@ public class Library(
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
+
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
         combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
@@ -62,11 +63,13 @@ public class Library(
             (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
+
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
     internal val prefRows: StateFlow<Map<String, String>?> by lazy {
         db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
     }
     internal val categorizing: Mutex = Mutex()
+
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {
         Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
@@ -74,20 +77,26 @@ public class Library(
         }
     }
     internal val refreshing: Refresh by lazy { Refresh(this) }
+
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
+
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (ADR 0069). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // why: Android sets it from the battery; the desktop counts as plugged in
     public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+
     /** Device sync (ADR 0028). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })

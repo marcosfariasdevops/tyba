@@ -34,7 +34,10 @@ class TunnelRouteTest {
                         i.read()
                         val user = String(i.readNBytes(i.read()))
                         val pass = String(i.readNBytes(i.read()))
-                        if (user != "tyba" || pass != "pw") { o.write(byteArrayOf(1, 1)); return@use }
+                        if (user != "tyba" || pass != "pw") {
+                            o.write(byteArrayOf(1, 1))
+                            return@use
+                        }
                         o.write(byteArrayOf(1, 0))
                         i.readNBytes(3)
                         check(i.read() == 3) { "the proxy should get the name, not an address" }
@@ -50,7 +53,9 @@ class TunnelRouteTest {
         return server
     }
 
-    private fun drain(i: InputStream) { readHead(i) }
+    private fun drain(i: InputStream) {
+        readHead(i)
+    }
 
     @Test fun `the tunnel's SOCKS5 port gets the login and the unresolved name`() {
         val connected = mutableListOf<String>()
@@ -77,7 +82,14 @@ class TunnelRouteTest {
     @Test fun `a tunnel that is not up fails closed and nothing connects`() {
         val origin = ServerSocket(0)
         var connections = 0
-        thread(isDaemon = true) { while (!origin.isClosed) runCatching { origin.accept().close(); connections++ } }
+        thread(isDaemon = true) {
+            while (!origin.isClosed) {
+                runCatching {
+                    origin.accept().close()
+                    connections++
+                }
+            }
+        }
         AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
         assertTrue(assertFailsWith<TunnelDownException> { get("http://127.0.0.1:${origin.localPort}/") }.message!!.contains("not up"))
         assertEquals(0, connections)

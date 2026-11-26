@@ -111,8 +111,12 @@ class BackupTest {
 
     @Test fun aLinkWithAMemberWhoseSubscriptionIsNotInTheBackupStillRestoresWhole() = runTest {
         val dst = testLibrary()
-        dst.restoreBackup(gzip("""{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],
-            "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}"""))
+        dst.restoreBackup(
+            gzip(
+                """{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],
+            "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}"""
+            )
+        )
         val v = dst.mediaLinks().first().links.single()
         assertEquals(listOf(true, false), v.members.map { it.followed })
         assertEquals(2, v.members.size)
@@ -207,10 +211,12 @@ class BackupTest {
         src.db.subscriptions().insertIgnore(listOf(a.copy(name = "Renamed")))
         val dst = testLibrary()
         dst.db.subscriptions().insertIgnore(listOf(a, b))
-        dst.db.feed().upsertAll(listOf(
-            FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
-            FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
-        ))
+        dst.db.feed().upsertAll(
+            listOf(
+                FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
+                FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
+            )
+        )
         dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
@@ -228,7 +234,11 @@ class BackupTest {
         var total = 0L
         java.util.zip.GZIPInputStream(encodeBackup(backup).inputStream()).use { input ->
             val buf = ByteArray(65536)
-            while (true) { val n = input.read(buf); if (n < 0) break; total += n }
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+            }
         }
         assertTrue(total > 64L * 1024 * 1024)
     }
@@ -264,7 +274,8 @@ class BackupTest {
 
     private fun autoLib(clock: () -> Long) = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        scope = CoroutineScope(Dispatchers.Unconfined), clock = clock,
+        scope = CoroutineScope(Dispatchers.Unconfined),
+        clock = clock,
     )
 
     private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(it) to byteArrayOf(1) }

@@ -13,8 +13,11 @@ public data class PlacedDanmaku(val item: DanmakuItem, val lane: Int)
  * Scroll and fixed items are separate layers: fixed items only compete with each other.
  */
 public class DanmakuLayout(
-    public val lanes: Int, public val viewportWidthPx: Float,
-    public val scrollMillis: Long = 8_000, public val fixedMillis: Long = 4_000, public val gapPx: Float = 24f,
+    public val lanes: Int,
+    public val viewportWidthPx: Float,
+    public val scrollMillis: Long = 8_000,
+    public val fixedMillis: Long = 4_000,
+    public val gapPx: Float = 24f,
 ) {
     private val lastScroll = arrayOfNulls<DanmakuItem>(lanes)
     private val fixedUntil = LongArray(lanes) { Long.MIN_VALUE }

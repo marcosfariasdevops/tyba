@@ -57,9 +57,12 @@ class BookmarksTest {
     @Test fun groupsByItemNewestFirst() = runTest {
         var now = 0L
         val lib = testLibrary(clock = { now })
-        now = 1; lib.addBookmark(item("a"), 50_000)
-        now = 2; lib.addBookmark(item("b"), 5_000)
-        now = 3; lib.addBookmark(item("a"), 10_000)
+        now = 1
+        lib.addBookmark(item("a"), 50_000)
+        now = 2
+        lib.addBookmark(item("b"), 5_000)
+        now = 3
+        lib.addBookmark(item("a"), 10_000)
         val groups = groupBookmarks(lib.bookmarks().first())
         assertEquals(listOf("a", "b"), groups.map { it.item.itemId })
         assertEquals(listOf(10_000L, 50_000L), groups[0].bookmarks.map { it.positionMillis })
@@ -71,13 +74,20 @@ class BookmarksTest {
     @Test fun groupsByChannelNewestFirstAndKeepsSourcesApart() = runTest {
         var now = 0L
         val lib = testLibrary(clock = { now })
-        now = 1; lib.addBookmark(on("yt", "a", "c1", "Chan"), 1_000)
-        now = 2; lib.addBookmark(on("pt", "b", "c1", "Chan"), 1_000)
-        now = 3; lib.addBookmark(on("yt", "c", "c2", "Other"), 1_000)
-        now = 4; lib.addBookmark(on("yt", "d", "c1", "Chan renamed"), 1_000)
-        now = 5; lib.addBookmark(on("rss", "e", null, "Feed"), 1_000)
-        now = 6; lib.addBookmark(on("rss", "f", null, "Another feed"), 1_000)
-        now = 7; lib.addBookmark(on("rss", "g", null, "Feed"), 2_000)
+        now = 1
+        lib.addBookmark(on("yt", "a", "c1", "Chan"), 1_000)
+        now = 2
+        lib.addBookmark(on("pt", "b", "c1", "Chan"), 1_000)
+        now = 3
+        lib.addBookmark(on("yt", "c", "c2", "Other"), 1_000)
+        now = 4
+        lib.addBookmark(on("yt", "d", "c1", "Chan renamed"), 1_000)
+        now = 5
+        lib.addBookmark(on("rss", "e", null, "Feed"), 1_000)
+        now = 6
+        lib.addBookmark(on("rss", "f", null, "Another feed"), 1_000)
+        now = 7
+        lib.addBookmark(on("rss", "g", null, "Feed"), 2_000)
         val channels = groupBookmarksByChannel(lib.bookmarks().first())
         assertEquals(listOf("Feed", "Another feed", "Chan renamed", "Other", "Chan"), channels.map { it.name })
         assertEquals(listOf("g", "e"), channels[0].items.map { it.item.itemId })

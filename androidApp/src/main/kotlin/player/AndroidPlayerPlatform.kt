@@ -4,17 +4,17 @@ import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
-import android.net.Uri
-import android.provider.Settings
-import android.view.WindowManager
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Rational
 import android.view.TextureView
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,10 +34,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,9 +72,17 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
             // why: a SurfaceView's picture is a separate window layer that can keep its old bounds when fullscreen rotates and moves the view (#75); a TextureView draws in the view tree, so the video always fills the view's current bounds
             AndroidView(
-                factory = { TextureView(it).also { v -> media3.exo.setVideoTextureView(v); surface = v } },
+                factory = {
+                    TextureView(it).also { v ->
+                        media3.exo.setVideoTextureView(v)
+                        surface = v
+                    }
+                },
                 modifier = if (w != null && h != null) Modifier.aspectRatio(w.toFloat() / h) else Modifier.fillMaxSize(),
-                onRelease = { v -> media3.exo.clearVideoTextureView(v); if (surface === v) surface = null },
+                onRelease = { v ->
+                    media3.exo.clearVideoTextureView(v)
+                    if (surface === v) surface = null
+                },
             )
             // why: the TextureView keeps the previous item's last frame until the new item draws its first
             if (!state.rendered) Box(Modifier.matchParentSize().background(Color.Black))
@@ -88,6 +96,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     private inner class AndroidLevels : Levels {
         private val audio = context.getSystemService(AudioManager::class.java)
         private val resolver = context.contentResolver
+
         // why: held in memory only, so an app-only brightness lasts the session and the next video starts at it
         private var session: Float? = null
 
@@ -109,7 +118,9 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             if (system && mayWrite()) {
                 Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, levelToSteps(level, BRIGHTNESS_MAX))
                 window(WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
-            } else window(level.coerceAtLeast(MIN_WINDOW_BRIGHTNESS))
+            } else {
+                window(level.coerceAtLeast(MIN_WINDOW_BRIGHTNESS))
+            }
         }
 
         override fun playerShown(shown: Boolean, system: Boolean) {
@@ -168,7 +179,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
         private val _inPip = MutableStateFlow(false)
         override val inPictureInPicture: StateFlow<Boolean> = _inPip.asStateFlow()
-        var activity = WeakReference<ComponentActivity>(null); private set
+        var activity = WeakReference<ComponentActivity>(null)
+            private set
 
         private fun videoPlaying(s: EngineState) = s.playing && s.stats.height != null && !(media3.exo.trackSelectionParameters.disabledTrackTypes.contains(androidx.media3.common.C.TRACK_TYPE_VIDEO))
 
@@ -213,6 +225,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
     companion object {
         private const val BRIGHTNESS_MAX = 255
+
         // why: a window brightness of 0 turns some screens fully off
         private const val MIN_WINDOW_BRIGHTNESS = 0.01f
 

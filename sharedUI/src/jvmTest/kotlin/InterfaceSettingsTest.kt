@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,7 +49,10 @@ class InterfaceSettingsTest {
         override val offersSystem = true
         override fun brightness(system: Boolean) = 1f
         override fun setBrightness(level: Float, system: Boolean) {}
-        override fun requestSystemBrightness(): Boolean { asked++; return false }
+        override fun requestSystemBrightness(): Boolean {
+            asked++
+            return false
+        }
     }
 
     @Test

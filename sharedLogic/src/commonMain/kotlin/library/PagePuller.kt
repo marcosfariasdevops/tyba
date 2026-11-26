@@ -58,7 +58,12 @@ public class PagePuller(
     private val loadedFlow = MutableStateFlow(0)
 
     init {
-        scope.launch { autoload.collect { auto = it; refresh() } }
+        scope.launch {
+            autoload.collect {
+                auto = it
+                refresh()
+            }
+        }
     }
 
     override val end: StateFlow<ListEnd> = endFlow.asStateFlow()
@@ -89,7 +94,12 @@ public class PagePuller(
     override fun nearEnd() {
         if (endFlow.value != ListEnd.AUTO) return
         // why: a source under load would only refuse more calls
-        if (!first() && busy()) { paused = true; refresh() } else pull()
+        if (!first() && busy()) {
+            paused = true
+            refresh()
+        } else {
+            pull()
+        }
     }
 
     override fun loadMore() {

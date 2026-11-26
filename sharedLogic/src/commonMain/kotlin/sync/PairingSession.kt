@@ -38,7 +38,9 @@ internal class PairingSession(
     /** A peer may pair with this device now: it shows Open and no exchange runs. */
     val acceptsRequest: Boolean get() = _state.value == PairingState.Open && !busy.get()
 
-    fun open() { _state.value = PairingState.Open }
+    fun open() {
+        _state.value = PairingState.Open
+    }
 
     fun close() {
         pending?.second?.complete(false)
@@ -48,25 +50,43 @@ internal class PairingSession(
     /** Takes the one exchange slot; false when it is taken. */
     fun claim(): Boolean = busy.compareAndSet(false, true)
 
-    fun release() { busy.set(false) }
+    fun release() {
+        busy.set(false)
+    }
 
-    fun connecting(address: String) { _state.value = PairingState.Connecting(address) }
+    fun connecting(address: String) {
+        _state.value = PairingState.Connecting(address)
+    }
 
-    fun fail(reason: PairingFailure) { _state.value = PairingState.Failed(reason) }
+    fun fail(reason: PairingFailure) {
+        _state.value = PairingState.Failed(reason)
+    }
 
     /** The user's answer for [peerId]'s code; ignored when another peer's code is shown. */
-    fun answer(peerId: String, accepted: Boolean) { pending?.takeIf { it.first == peerId }?.second?.complete(accepted) }
+    fun answer(peerId: String, accepted: Boolean) {
+        pending?.takeIf { it.first == peerId }?.second?.complete(accepted)
+    }
 
     /** Answers a peer's request on [channel]: takes the slot, else replies Bye(BYE_PAIRING_CLOSED); then [exchange]; frees the slot. */
     suspend fun answerRequest(channel: MessageChannel, me: DeviceIdentity, peer: PairingPeer) {
-        if (!claim()) channel.send(Message.Bye(BYE_PAIRING_CLOSED))
-        else try { exchange(channel, me, peer, dialed = false, address = null) } finally { release() }
+        if (!claim()) {
+            channel.send(Message.Bye(BYE_PAIRING_CLOSED))
+        } else {
+            try {
+                exchange(channel, me, peer, dialed = false, address = null)
+            } finally {
+                release()
+            }
+        }
     }
 
     /** Runs the exchange on [channel] under a slot already taken; [address]: the one dialed, when this device dialed. Shows and stores the outcome. */
     suspend fun exchange(channel: MessageChannel, me: DeviceIdentity, peer: PairingPeer, dialed: Boolean, address: String?) {
         val failure = exchangePairing(
-            channel, dialed, me.certificate, peer.certificate,
+            channel,
+            dialed,
+            me.certificate,
+            peer.certificate,
             ask = { code ->
                 val asked = CompletableDeferred<Boolean>()
                 pending = peer.id to asked

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -33,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -55,13 +55,23 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
     var interaction by remember { mutableIntStateOf(0) }
     LaunchedEffect(interaction, es.playing) {
         visible = true
-        if (es.playing) { delay(2500); visible = false }
+        if (es.playing) {
+            delay(2500)
+            visible = false
+        }
     }
     val content = @Composable {
         // why: hover enter/exit is unreliable on the always-on-top XWayland window; every pointer event, seen before the drag area takes it, shows the controls
-        Box(Modifier.fillMaxSize().pointerInput(Unit) {
-            awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial); interaction++ } }
-        }) {
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial)
+                        interaction++
+                    }
+                }
+            }
+        ) {
             platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             AnimatedVisibility(visible || !es.playing, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
@@ -73,8 +83,11 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
                             Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), tint = Color.White)
                         }
                         IconButton({ controller.togglePlay() }) {
-                            if (es.playing) Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
-                            else Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
+                            if (es.playing) {
+                                Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
+                            } else {
+                                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
+                            }
                         }
                         IconButton({ controller.perform(PlayerAction.Next) }) {
                             Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), tint = Color.White)

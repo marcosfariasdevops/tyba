@@ -22,7 +22,10 @@ private val wifiCodec = ListSerializer(String.serializer())
 
 /** The Wi-Fi names that allow sync under [SyncNetworkPolicy.WIFI_LIST]. */
 public val SyncWifiNetworksPref: Pref<List<String>> = Pref(
-    "device.sync.wifi", PrefScope.DEVICE, emptyList(), { Json.encodeToString(wifiCodec, it) },
+    "device.sync.wifi",
+    PrefScope.DEVICE,
+    emptyList(),
+    { Json.encodeToString(wifiCodec, it) },
 ) { v -> runCatching { Json.decodeFromString(wifiCodec, v) }.getOrNull() }
 
 /** Under [SyncNetworkPolicy.WIFI_LIST], also sync over a VPN. */
@@ -43,15 +46,21 @@ public enum class NetworkVerdict { ALL, MANUAL_ONLY, NONE }
 /** What device sync may do on [net] under the user's policy; battery saver pauses it unless the app is [onScreen]. */
 public fun networkVerdict(policy: SyncNetworkPolicy, wifiNetworks: List<String>, vpnToo: Boolean, net: SyncNetwork, onScreen: Boolean): NetworkVerdict = when {
     net.powerSave && !onScreen -> NetworkVerdict.NONE
+
     policy == SyncNetworkPolicy.ALWAYS -> NetworkVerdict.ALL
+
     !net.connected -> NetworkVerdict.NONE
+
     policy == SyncNetworkPolicy.AUTOMATIC -> when {
         net.unmetered -> NetworkVerdict.ALL
         net.vpn -> NetworkVerdict.MANUAL_ONLY
         else -> NetworkVerdict.NONE
     }
+
     net.wifi != null && net.wifi in wifiNetworks -> NetworkVerdict.ALL
+
     net.vpn && vpnToo -> NetworkVerdict.MANUAL_ONLY
+
     else -> NetworkVerdict.NONE
 }
 

@@ -35,7 +35,9 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
     /** [subscriptions] in the selected group (by [grouped]'s members) with one of the picked categories ([categoriesOf]). */
     public fun shown(subscriptions: List<Subscription>, grouped: GroupedSubscriptions?, categoriesOf: Map<SubKey, Set<String>>): List<Subscription> {
         val g = group
-        val inGroup = if (g == null) subscriptions else {
+        val inGroup = if (g == null) {
+            subscriptions
+        } else {
             val keys = grouped?.membersOf(g.id).orEmpty().map { it.key }.toSet()
             subscriptions.filter { it.key in keys }
         }

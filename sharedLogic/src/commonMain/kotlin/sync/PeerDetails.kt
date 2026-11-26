@@ -42,7 +42,9 @@ private val detailsByPeer = MapSerializer(String.serializer(), PeerDetails.seria
 internal const val MAX_PEER_TEXT = 120
 
 internal val PeerDetailsPref: Pref<Map<String, PeerDetails>> = Pref(
-    "device.sync.details", PrefScope.DEVICE, emptyMap(),
+    "device.sync.details",
+    PrefScope.DEVICE,
+    emptyMap(),
     { detailsJson.encodeToString(detailsByPeer, it) },
     { s -> runCatching { detailsJson.decodeFromString(detailsByPeer, s) }.getOrNull() },
 )

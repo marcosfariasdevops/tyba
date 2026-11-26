@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -8,9 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
@@ -83,11 +83,17 @@ class HarnessTest {
     // why: runBlocking, not runTest: the live timeout must use real time while runtime calls run on another dispatcher
     @Test fun chatLiveRecordSendsReplies() = runBlocking {
         val sent = mutableListOf<String>()
-        val inbox = Channel<String>(10).also { it.trySend("PING"); it.trySend("MSG m1 1 a - hi"); it.close() }
+        val inbox = Channel<String>(10).also {
+            it.trySend("PING")
+            it.trySend("MSG m1 1 a - hi")
+            it.close()
+        }
         val connector = ChatConnector {
             object : ChatConnection {
                 override val frames: ReceiveChannel<String> = inbox
-                override suspend fun send(frame: String) { sent += frame }
+                override suspend fun send(frame: String) {
+                    sent += frame
+                }
                 override suspend fun close() {}
             }
         }
@@ -116,10 +122,13 @@ class HarnessTest {
 
     @Test fun sourceIdReachesCallsAndReplays() = runTest {
         val m = Manifest("test.src", "Src", "1.0.0", "1.14.0", listOf("example.org"), setOf(Capability.SEARCH), sources = listOf(SourceSpec("a", "A"), SourceSpec("b", "B")))
-        val src = VerifiedExtension(m, """
+        val src = VerifiedExtension(
+            m,
+            """
             const page = (...x) => ({ items: [{ id: "i", type: "video", title: x[x.length - 1], url: "https://example.org/v" }] });
             globalThis.extension = { search: (q, c, s) => page(q, c, s), detail: (id, s) => ({ item: { id, type: "video", title: s, url: "https://example.org/v" } }), feeds: (s) => [{ id: s, title: s }] };
-        """)
+        """
+        )
         val rec = record(src, "search", listOf("q"), live, sourceId = "b")
         assertEquals("b", rec.output.toString().substringAfter("\"title\":\"").substringBefore('"'))
         replay(src, json.decodeFromString(json.encodeToString(rec)))
@@ -136,7 +145,11 @@ class HarnessTest {
 
     @Test fun binaryChatEndpoint() = runBlocking<Unit> {
         val sent = mutableListOf<String>()
-        val inbox = Channel<String>(10).also { it.trySend(Base64.encode("PING".encodeToByteArray())); it.trySend(Base64.encode("MSG m1 1 a - hi".encodeToByteArray())); it.close() }
+        val inbox = Channel<String>(10).also {
+            it.trySend(Base64.encode("PING".encodeToByteArray()))
+            it.trySend(Base64.encode("MSG m1 1 a - hi".encodeToByteArray()))
+            it.close()
+        }
         val connector = object : ChatConnector {
             override suspend fun connect(url: String): ChatConnection = error("text connect used")
             override suspend fun connect(url: String, binary: Boolean): ChatConnection {
@@ -144,7 +157,9 @@ class HarnessTest {
                 return object : ChatConnection {
                     override val frames: ReceiveChannel<String> = inbox
                     override suspend fun send(frame: String) = error("text send used")
-                    override suspend fun sendBinary(frame: ByteArray) { sent += frame.decodeToString() }
+                    override suspend fun sendBinary(frame: ByteArray) {
+                        sent += frame.decodeToString()
+                    }
                     override suspend fun close() {}
                 }
             }

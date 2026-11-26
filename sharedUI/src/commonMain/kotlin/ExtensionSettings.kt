@@ -1,25 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.filled.Check
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.graphics.vector.ImageVector
-import org.jetbrains.compose.resources.pluralStringResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -37,28 +31,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.grants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.extensionRepos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.grants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
@@ -125,7 +125,13 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     }
 
     // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
-    LaunchedEffect(requestedExtensionPage.value) { requestedExtensionPage.value?.let { pageName = ExtPage.INSTALLED.name; openId = it; requestedExtensionPage.value = null } }
+    LaunchedEffect(requestedExtensionPage.value) {
+        requestedExtensionPage.value?.let {
+            pageName = ExtPage.INSTALLED.name
+            openId = it
+            requestedExtensionPage.value = null
+        }
+    }
     val open = installed.firstOrNull { it.id == openId }
     // why: the extension was uninstalled while its page was open
     LaunchedEffect(open) { if (open == null) openId = null }
@@ -148,83 +154,101 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
 
     if (open != null) {
         ExtensionPage(library, open, grants.filter { it.extensionId == open.id }, onBack = { openId = null })
-    } else when (page) {
-        null -> {
-            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
-                NavRow(
-                    stringResource(Res.string.ext_installed_title),
-                    if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
-                    Icons.Default.Extension, { pageName = ExtPage.INSTALLED.name },
-                )
-                NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { pageName = ExtPage.SOURCE_ORDER.name })
-                NavRow(
-                    stringResource(Res.string.ext_repos_title),
-                    if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
-                    Icons.Default.Storage, { pageName = ExtPage.REPOS.name },
-                )
-                NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { pageName = ExtPage.ADD.name })
-            }
-            SearchKeysSection(library, null)
-        }
-        ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
-            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-                r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
-                installed.forEach { ext ->
-                    val update = if (ext.isLocal) null else updateFor(ext, offered)
+    } else {
+        when (page) {
+            null -> {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    val count = pluralStringResource(Res.plurals.ext_installed_count, installed.size, installed.size)
                     NavRow(
-                        ext.name, stringResource(Res.string.ext_meta, ext.version, origin(ext)),
-                        { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, { openId = ext.id },
-                    ) {
-                        if (update != null) FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
-                            Text(stringResource(Res.string.ext_update))
+                        stringResource(Res.string.ext_installed_title),
+                        if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
+                        Icons.Default.Extension,
+                        { pageName = ExtPage.INSTALLED.name },
+                    )
+                    NavRow(stringResource(Res.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { pageName = ExtPage.SOURCE_ORDER.name })
+                    NavRow(
+                        stringResource(Res.string.ext_repos_title),
+                        if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
+                        Icons.Default.Storage,
+                        { pageName = ExtPage.REPOS.name },
+                    )
+                    NavRow(stringResource(Res.string.ext_add_title), stringResource(Res.string.ext_add_hint), Icons.Default.Add, { pageName = ExtPage.ADD.name })
+                }
+                SearchKeysSection(library, null)
+            }
+
+            ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+                    installed.forEach { ext ->
+                        val update = if (ext.isLocal) null else updateFor(ext, offered)
+                        NavRow(
+                            ext.name,
+                            stringResource(Res.string.ext_meta, ext.version, origin(ext)),
+                            { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
+                            { openId = ext.id },
+                        ) {
+                            if (update != null) {
+                                FilledTonalButton(enabled = !r.busy, onClick = { doInstall(update.repoUrl, update.entry, emptySet()) }) {
+                                    Text(stringResource(Res.string.ext_update))
+                                }
+                            }
+                        }
+                    }
+                    if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
+                }
+            }
+
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { pageName = null }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
+
+            ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { pageName = null }) {
+                SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                    InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
+                        message = null
+                        r.run {
+                            val p = library.previewRepo(input)
+                            when (p.key) {
+                                is KeyCheck.FirstUse -> firstUse = p
+                                KeyCheck.Trusted -> message = Res.string.ext_already_added
+                                KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+                            }
+                        }
+                    }
+                    message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
+                    status()
+                    if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
+                    repos.forEach { repo ->
+                        SettingRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
+                            IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                if (installed.isEmpty()) SettingNote(stringResource(Res.string.ext_none_installed))
             }
-        }
-        ExtPage.SOURCE_ORDER -> SubPage(stringResource(Res.string.source_order_title), { pageName = null }) { SourceOrderSection(library, SettingsSection.SOURCE_ORDER) }
-        ExtPage.REPOS -> SubPage(stringResource(Res.string.ext_repos_title), { pageName = null }) {
-            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
-                    message = null
-                    r.run {
-                        val p = library.previewRepo(input)
-                        when (p.key) {
-                            is KeyCheck.FirstUse -> firstUse = p
-                            KeyCheck.Trusted -> message = Res.string.ext_already_added
-                            KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
+
+            ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
+                Section(SettingsSection.AVAILABLE, null) {
+                    status()
+                    available.forEach { a ->
+                        SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
+                            FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
                         }
                     }
-                }
-                message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
-                status()
-                if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
-                repos.forEach { repo ->
-                    SettingRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
-                        IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
+                    if (loaded && available.isEmpty()) {
+                        SettingNote(
+                            stringResource(
+                                when {
+                                    repos.isEmpty() -> Res.string.ext_no_repos
+                                    installed.isEmpty() -> Res.string.ext_none_offered
+                                    else -> Res.string.ext_none_available
+                                }
+                            )
+                        )
                     }
                 }
+                ManualInstallSection(library, null)
             }
-        }
-        ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
-            Section(SettingsSection.AVAILABLE, null) {
-                status()
-                available.forEach { a ->
-                    SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-                        FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
-                    }
-                }
-                if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-                if (loaded && available.isEmpty()) SettingNote(stringResource(when {
-                    repos.isEmpty() -> Res.string.ext_no_repos
-                    installed.isEmpty() -> Res.string.ext_none_offered
-                    else -> Res.string.ext_none_available
-                }))
-            }
-            ManualInstallSection(library, null)
         }
     }
 
@@ -238,7 +262,12 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                     domains.sorted().forEach { Text(it, fontFamily = FontFamily.Monospace) }
                 }
             },
-            confirmButton = { ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, { approval = null; doInstall(url, entry, domains) }) },
+            confirmButton = {
+                ConfirmButton(stringResource(Res.string.ext_approve), Icons.Default.Check, {
+                    approval = null
+                    doInstall(url, entry, domains)
+                })
+            },
             dismissButton = { TextButton({ approval = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
@@ -254,7 +283,13 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                     Text(stringResource(Res.string.ext_trust_warning))
                 }
             },
-            confirmButton = { ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, { firstUse = null; input = ""; r.run { library.trustRepo(p) } }) },
+            confirmButton = {
+                ConfirmButton(stringResource(Res.string.ext_trust), Icons.Default.Check, {
+                    firstUse = null
+                    input = ""
+                    r.run { library.trustRepo(p) }
+                })
+            },
             dismissButton = { TextButton({ firstUse = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
     }
@@ -274,7 +309,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
 internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
     Row(
         Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedTextField(value, onValue, Modifier.weight(1f), label = { Text(label) }, singleLine = true)
         // why: the field's label sits on its top border, so the button is centred on the field's box rather than on the row

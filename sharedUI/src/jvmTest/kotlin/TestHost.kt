@@ -1,37 +1,37 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material3.adaptive.Posture
-import androidx.compose.material3.adaptive.WindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.adaptive.Posture
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
-import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Collections
 import java.util.WeakHashMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
 
 // why: TestHost is handed only the library, so it finds the rest of that library's graph here
 private val fixtures = Collections.synchronizedMap(WeakHashMap<Library, AppFixture>())
@@ -45,7 +45,9 @@ internal fun testFixture(
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
 private class FakePlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
-    @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
+    @Composable override fun VideoSurface(modifier: Modifier) {
+        Box(modifier.background(Color(0xFF101014)))
+    }
     override val windowMode: WindowMode = FakeWindowMode()
     override val screenshots = Screenshots { null }
 }
@@ -53,11 +55,17 @@ private class FakePlatform(override val engine: PlayerEngine, override val level
 internal class FakeWindowMode : WindowMode {
     private val _fullscreen = MutableStateFlow(false)
     override val fullscreen: StateFlow<Boolean> = _fullscreen
-    override fun setFullscreen(on: Boolean) { _fullscreen.value = on }
+    override fun setFullscreen(on: Boolean) {
+        _fullscreen.value = on
+    }
     private val _pip = MutableStateFlow(false)
     override val inPictureInPicture: StateFlow<Boolean> = _pip
-    override fun enterPictureInPicture() { _pip.value = true }
-    override fun exitPictureInPicture() { _pip.value = false }
+    override fun enterPictureInPicture() {
+        _pip.value = true
+    }
+    override fun exitPictureInPicture() {
+        _pip.value = false
+    }
 }
 
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
@@ -75,7 +83,11 @@ internal fun testShell(
 ): Shell {
     stack.onNavigate = { if (it is ChannelRoute) openChannel(it) }
     val suite = if (rail || large) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
-    val info = when { large -> windowInfo(1400, 900); rail || expanded -> windowInfo(1000, 800); else -> windowInfo(400, 800) }
+    val info = when {
+        large -> windowInfo(1400, 900)
+        rail || expanded -> windowInfo(1000, 800)
+        else -> windowInfo(400, 800)
+    }
     return Shell(Navigator(stack, Overlays(PlayerSheet())), suite, info)
 }
 

@@ -29,7 +29,9 @@ public data class KeyCombo(val key: String, val ctrl: Boolean = false, val shift
             return when {
                 // why: "?" is Shift+/ on most layouts and its own key on others; "<" and ">" likewise
                 k == "/" && shift && !ctrl && !alt -> KeyCombo("?")
+
                 k == "?" || k == "<" || k == ">" -> KeyCombo(k, ctrl, false, alt)
+
                 else -> KeyCombo(k, ctrl, shift, alt)
             }
         }
@@ -106,8 +108,10 @@ public sealed interface KeyOwner {
 /** What [Keymap.bind] says about giving a key to an action. */
 public sealed interface Bind {
     public data class Bound(val keymap: Keymap) : Bind
+
     /** An app action needs Ctrl or Alt (or a function key). */
     public data object NeedsModifier : Bind
+
     /** [owner] already holds it; [Keymap.replace] moves it when the owner is an [KeyOwner.Action]. */
     public data class Taken(val owner: KeyOwner) : Bind
 }

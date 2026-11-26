@@ -21,7 +21,9 @@ private val typesByPeer = MapSerializer(String.serializer(), SetSerializer(Strin
 
 /** The types to pull in full from each peer, by its id: turned back on here, and not yet received from it since. */
 internal val RefetchPref: Pref<Map<String, Set<SyncType>>> = Pref(
-    "device.sync.refetch", PrefScope.DEVICE, emptyMap(),
+    "device.sync.refetch",
+    PrefScope.DEVICE,
+    emptyMap(),
     { m -> refetchJson.encodeToString(typesByPeer, m.mapValues { (_, types) -> types.map { it.name }.toSet() }) },
     { s -> runCatching { refetchJson.decodeFromString(typesByPeer, s) }.getOrNull()?.mapValues { (_, names) -> names.mapNotNull { n -> SyncType.entries.firstOrNull { it.name == n } }.toSet() } },
 )

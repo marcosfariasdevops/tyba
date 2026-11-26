@@ -19,7 +19,9 @@ internal actual fun systemReducedMotion(): Boolean {
     var reduced by remember { mutableStateOf(read()) }
     DisposableEffect(resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { reduced = read() }
+            override fun onChange(selfChange: Boolean) {
+                reduced = read()
+            }
         }
         resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, observer)
         onDispose { resolver.unregisterContentObserver(observer) }

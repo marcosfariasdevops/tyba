@@ -33,9 +33,12 @@ class ConnectionCheckTest {
                 gate(a).await()
             },
         )
+
         // why: each call of a round gets its own gate, so a cancelled waiter does not hold the next round
         fun gate(a: String): CompletableDeferred<Probe> = gates.computeIfAbsent(a) { CompletableDeferred() }
-        fun renew(a: String) { gates[a] = CompletableDeferred() }
+        fun renew(a: String) {
+            gates[a] = CompletableDeferred()
+        }
         suspend fun until(cond: (CheckState) -> Boolean) = withTimeout(5_000) { check.state.first(cond) }
         suspend fun calledTimes(a: String, n: Int) = withTimeout(5_000) { while ((calls[a] ?: 0) < n) delay(10) }
         fun close() = scope.cancel()
@@ -43,7 +46,11 @@ class ConnectionCheckTest {
 
     private fun run(addresses: Map<String, List<KnownAddress>>, failing: Boolean = false, body: suspend Fixture.() -> Unit) = runBlocking {
         val f = Fixture(addresses, failing)
-        try { f.body() } finally { f.close() }
+        try {
+            f.body()
+        } finally {
+            f.close()
+        }
     }
 
     @Test fun beforeAnyRoundNothingRuns() = run(emptyMap()) {

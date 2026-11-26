@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref

@@ -1,36 +1,36 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -62,8 +62,10 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.ARCHIVE, shown) {
         SwitchRow(Setting.dlsetArchive, library)
         ChoiceRow(
-            Setting.dlsetCap, library,
-            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) }, enabled = archive.value,
+            Setting.dlsetCap,
+            library,
+            CAPS_GB.map { it * 1_000_000_000L to stringResource(Res.string.dlset_cap_value, it) },
+            enabled = archive.value,
         )
         SwitchRow(Setting.dlsetWifi, library, enabled = archive.value)
         ArchiveRulesSettings(library, enabled = archive.value)
@@ -72,7 +74,8 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
 
     Section(SettingsSection.MANUAL, shown) {
         ChoiceRow(
-            Setting.dlsetQuality, library,
+            Setting.dlsetQuality,
+            library,
             listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
         )
     }
@@ -80,8 +83,10 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.LOCATION, shown) {
         downloads.locations().forEachIndexed { i, loc ->
             SettingRow(
-                if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path, loc.path.takeIf { i == 0 || loc.label != null },
-                Modifier.selectable(loc.path == current?.path, !moving, role = Role.RadioButton) { pending = loc }, enabled = !moving,
+                if (i == 0) stringResource(Res.string.dlset_location_default) else loc.label ?: loc.path,
+                loc.path.takeIf { i == 0 || loc.label != null },
+                Modifier.selectable(loc.path == current?.path, !moving, role = Role.RadioButton) { pending = loc },
+                enabled = !moving,
                 leading = { RadioButton(loc.path == current?.path, null, enabled = !moving) },
             )
         }
@@ -93,18 +98,25 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
     }
 
     pending?.let { loc ->
-        if (loc.path == current?.path) pending = null else ConfirmDialog(
-            title = stringResource(Res.string.dlset_move_title),
-            text = stringResource(Res.string.dlset_move_body, loc.path),
-            confirmLabel = stringResource(Res.string.dlset_move_confirm),
-            onConfirm = {
-                moving = true
-                error = null
-                // why: the library scope lets the move survive leaving Settings
-                library.scope.launch { error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.errorText(); moving = false }
-            },
-            onDismiss = { pending = null },
-        )
+        if (loc.path == current?.path) {
+            pending = null
+        } else {
+            ConfirmDialog(
+                title = stringResource(Res.string.dlset_move_title),
+                text = stringResource(Res.string.dlset_move_body, loc.path),
+                confirmLabel = stringResource(Res.string.dlset_move_confirm),
+                onConfirm = {
+                    moving = true
+                    error = null
+                    // why: the library scope lets the move survive leaving Settings
+                    library.scope.launch {
+                        error = runCatching { downloads.moveTo(loc) }.exceptionOrNull()?.errorText()
+                        moving = false
+                    }
+                },
+                onDismiss = { pending = null },
+            )
+        }
     }
 }
 
@@ -122,8 +134,9 @@ private fun RemovedPage(library: Library, onBack: () -> Unit) {
             SettingNote(stringResource(Res.string.dlset_removed_hint))
         }
         SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-            if (all.isEmpty()) SettingNote(stringResource(Res.string.dlset_removed_empty))
-            else {
+            if (all.isEmpty()) {
+                SettingNote(stringResource(Res.string.dlset_removed_empty))
+            } else {
                 ListFilterField(query, { query = it }, stringResource(Res.string.dlset_removed_search), Modifier.testTag("removed-filter"))
                 val q = query.trim()
                 val shown = if (q.isEmpty()) all else all.filter { it.title.contains(q, true) || it.creatorName?.contains(q, true) == true || it.source.contains(q, true) }
@@ -134,17 +147,21 @@ private fun RemovedPage(library: Library, onBack: () -> Unit) {
                     }
                 }
                 // why: thousands of rows in the settings column would all be laid out at once, so the list grows a page at a time
-                if (shown.size > limit) Box(Modifier.groupTile().padding(Spacing.xs), contentAlignment = Alignment.Center) {
-                    TextButton({ limit += REMOVED_PAGE }) { Text(stringResource(Res.string.dlset_removed_more, minOf(REMOVED_PAGE, shown.size - limit))) }
+                if (shown.size > limit) {
+                    Box(Modifier.groupTile().padding(Spacing.xs), contentAlignment = Alignment.Center) {
+                        TextButton({ limit += REMOVED_PAGE }) { Text(stringResource(Res.string.dlset_removed_more, minOf(REMOVED_PAGE, shown.size - limit))) }
+                    }
                 }
             }
         }
     }
-    if (confirmAll) ConfirmDialog(
-        title = stringResource(Res.string.dlset_removed_all_title, all.size),
-        text = stringResource(Res.string.dlset_removed_hint),
-        confirmLabel = stringResource(Res.string.dlset_removed_clear),
-        onConfirm = { removed.set(emptyList()) },
-        onDismiss = { confirmAll = false },
-    )
+    if (confirmAll) {
+        ConfirmDialog(
+            title = stringResource(Res.string.dlset_removed_all_title, all.size),
+            text = stringResource(Res.string.dlset_removed_hint),
+            confirmLabel = stringResource(Res.string.dlset_removed_clear),
+            onConfirm = { removed.set(emptyList()) },
+            onDismiss = { confirmAll = false },
+        )
+    }
 }

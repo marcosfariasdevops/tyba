@@ -7,14 +7,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -27,7 +27,10 @@ class PlayerTitleBarTest {
         override fun minimize() {}
         override fun toggleMaximize() {}
         override fun close() {}
-        @Composable override fun DragArea(modifier: Modifier, content: @Composable () -> Unit) { Box(modifier) { content() } }
+
+        @Composable override fun DragArea(modifier: Modifier, content: @Composable () -> Unit) {
+            Box(modifier) { content() }
+        }
     }
 
     private fun SkikoComposeUiTest.player() {

@@ -2,20 +2,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString

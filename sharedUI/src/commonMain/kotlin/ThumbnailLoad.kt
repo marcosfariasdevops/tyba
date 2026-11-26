@@ -40,9 +40,13 @@ internal data class ThumbnailAttempt(val candidates: List<String>, val index: In
 }
 
 /** At most 2 automatic image retries in flight in the whole app (grill #213 Q2). */
-internal object ImageRetryLimit { val permits = Semaphore(2) }
+internal object ImageRetryLimit {
+    val permits = Semaphore(2)
+}
 
 /** Whether automatic retries for [source]'s images must wait; the app's asks the Library, tests and previews always allow. */
-internal fun interface RetryPolicy { suspend fun spared(source: String?): Boolean }
+internal fun interface RetryPolicy {
+    suspend fun spared(source: String?): Boolean
+}
 
 internal val LocalRetryPolicy = staticCompositionLocalOf { RetryPolicy { false } }

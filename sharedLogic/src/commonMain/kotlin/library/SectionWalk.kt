@@ -36,8 +36,10 @@ public class SectionWalk internal constructor(
      */
     public suspend fun load(containing: String? = null, cached: Boolean = false): SectionWalk {
         val id = sectionId ?: return this
-        if (cached) library.cachedSectionEntries(source, ref.seriesId, id)?.let { hit ->
-            if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(library, source, ref, hit.items, hit.nextCursor)
+        if (cached) {
+            library.cachedSectionEntries(source, ref.seriesId, id)?.let { hit ->
+                if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(library, source, ref, hit.items, hit.nextCursor)
+            }
         }
         return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
     }

@@ -4,8 +4,8 @@ import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.ktor.client.request.get
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.ktor.client.request.get
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -29,11 +29,9 @@ private fun parseDate(s: String?, now: Long): Long? {
     return parseInstant(v, rfc)?.coerceAtMost(now)
 }
 
-private fun parseInstant(v: String, rfc: String): Long? {
-    return runCatching { java.time.ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
-        ?: runCatching { OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
-        ?: runCatching { Instant.parse(v).toEpochMilli() }.getOrNull()
-}
+private fun parseInstant(v: String, rfc: String): Long? = runCatching { java.time.ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
+    ?: runCatching { OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
+    ?: runCatching { Instant.parse(v).toEpochMilli() }.getOrNull()
 
 private fun parseDuration(s: String?): Long? {
     val parts = s?.trim()?.split(':')?.map { it.trim().toLongOrNull() ?: return null } ?: return null
@@ -77,9 +75,11 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
             publishedAtMillis = parseDate(if (atom) e.txt("published") ?: e.txt("updated") else e.txt("pubDate"), now),
             fetchedAtMillis = now,
             chaptersUrl = e.kid("podcast:chapters")?.takeIf { it.at("type").let { t -> t == null || t.contains("json", true) } }?.at("url"),
-            transcripts = encodeTranscripts(e.kids("podcast:transcript").mapNotNull { t ->
-                t.at("url")?.let { TranscriptRef(it, t.at("type")) }
-            }),
+            transcripts = encodeTranscripts(
+                e.kids("podcast:transcript").mapNotNull { t ->
+                    t.at("url")?.let { TranscriptRef(it, t.at("type")) }
+                }
+            ),
         )
     }
     return ParsedFeed(title, link, image, items)
@@ -104,8 +104,13 @@ public suspend fun Library.addRssFeed(input: String): Subscription {
     val feed = fetchFeed(url)
     val now = clock()
     val sub = Subscription(
-        RSS_SOURCE, url, name = feed.title, url = feed.link, avatar = feed.image,
-        addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now, lastRefreshMillis = now,
+        RSS_SOURCE,
+        url,
+        name = feed.title,
+        url = feed.link,
+        avatar = feed.image,
+        addedAtMillis = db.subscriptions().get(RSS_SOURCE, url)?.addedAtMillis ?: now,
+        lastRefreshMillis = now,
     )
     db.subscriptions().upsert(sub)
     rememberUrlId(sub.memberKey, sub.url)

@@ -26,8 +26,10 @@ internal fun QrCode(text: String, description: String, modifier: Modifier = Modi
     }
     Canvas(modifier.aspectRatio(1f).background(Color.White).padding(12.dp).semantics { contentDescription = description }) {
         val cell = size.width / matrix.width
-        for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
-            if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+        for (y in 0 until matrix.height) {
+            for (x in 0 until matrix.width) {
+                if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+            }
         }
     }
 }

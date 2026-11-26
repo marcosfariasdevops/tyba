@@ -1,11 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,18 +26,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -115,12 +115,18 @@ internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route:
         if (parts.size == 2) stringResource(Res.string.browse_pair, parts[0], parts[1]) else parts.firstOrNull()
     }
     BrowseFrame(
-        library, session, BrowsePlace.Source(route.source), if (searchable) listOf(route.source) else emptyList(),
-        hint = stringResource(Res.string.browse_hint_source, name), where = name, title = name,
+        library,
+        session,
+        BrowsePlace.Source(route.source),
+        if (searchable) listOf(route.source) else emptyList(),
+        hint = stringResource(Res.string.browse_hint_source, name),
+        where = name,
+        title = name,
         header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
     ) { env ->
-        if (view == null || cat == null) LoadingBar(true)
-        else {
+        if (view == null || cat == null) {
+            LoadingBar(true)
+        } else {
             LoadingBar(cat.sections == null && cat.error == null)
             SourcePageBody(view, cat, grid, env) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
         }
@@ -157,12 +163,18 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
             val layout = env.density?.let { gridLayout(it, width) } ?: return@Column
             when {
                 view?.state?.hidden == true -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
+
                 st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type == ContentType.COMIC) }
+
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
+
                 else -> MediaGrid(layout, rememberLazyGridState()) {
                     sourcedItems(st.items, layout, env, portrait = section?.type == ContentType.COMIC, showSource = false)
-                    if (st.loading) moreSkeletons(layout, section?.type == ContentType.COMIC)
-                    else if (end != ListEnd.NONE) pagedFooter(feed)
+                    if (st.loading) {
+                        moreSkeletons(layout, section?.type == ContentType.COMIC)
+                    } else if (end != ListEnd.NONE) {
+                        pagedFooter(feed)
+                    }
                 }
             }
         }
@@ -180,7 +192,9 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
             search.clear()
             search.setScope(listOf(route.source))
             search.submit(route.query)
-        } else search.setScope(listOf(route.source))
+        } else {
+            search.setScope(listOf(route.source))
+        }
     }
     val st by search.state.collectAsState()
     val end by search.end.collectAsState()
@@ -199,11 +213,16 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
             val list = st.results
             when {
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout) }
+
                 list.isEmpty() && !st.loading -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_no_results))
+
                 else -> MediaGrid(layout, rememberLazyGridState()) {
                     sourcedItems(list, layout, env, showSource = false)
-                    if (st.loading) moreSkeletons(layout)
-                    else if (end != ListEnd.NONE) pagedFooter(search)
+                    if (st.loading) {
+                        moreSkeletons(layout)
+                    } else if (end != ListEnd.NONE) {
+                        pagedFooter(search)
+                    }
                 }
             }
         }

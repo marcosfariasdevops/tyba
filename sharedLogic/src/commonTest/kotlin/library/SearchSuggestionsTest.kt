@@ -17,12 +17,18 @@ private class SuggestFx(scope: TestScope) {
     val asked = mutableListOf<Pair<String, String>>()
     var busy: Set<String> = emptySet()
     var answer: suspend (String, String) -> List<String> = { s, q -> listOf("$q $s") }
-    val session = SuggestionsSession(scope.backgroundScope, history, sourcesOn, { s, q -> asked += s to q; answer(s, q) }, { it in busy })
+    val session = SuggestionsSession(scope.backgroundScope, history, sourcesOn, { s, q ->
+        asked += s to q
+        answer(s, q)
+    }, { it in busy })
     val state get() = session.state.value
 }
 
 // why: advanceUntilIdle skips backgroundScope, where the session's history collector never ends
-private fun TestScope.settle() { advanceTimeBy(SUGGEST_DEBOUNCE_MILLIS + SUGGEST_TIMEOUT_MILLIS + 1); runCurrent() }
+private fun TestScope.settle() {
+    advanceTimeBy(SUGGEST_DEBOUNCE_MILLIS + SUGGEST_TIMEOUT_MILLIS + 1)
+    runCurrent()
+}
 
 class SearchSuggestionsTest {
     @Test fun historyKeepsTheNewestFirstWithoutCaseRepeats() {
@@ -91,7 +97,13 @@ class SearchSuggestionsTest {
         val f = SuggestFx(this)
         val never = CompletableDeferred<List<String>>()
         f.busy = setOf("busy")
-        f.answer = { s, q -> when (s) { "bad" -> error("down"); "slow" -> never.await(); else -> listOf("$q ok") } }
+        f.answer = { s, q ->
+            when (s) {
+                "bad" -> error("down")
+                "slow" -> never.await()
+                else -> listOf("$q ok")
+            }
+        }
         f.session.onQuery("cat", listOf("busy", "bad", "slow", "good"))
         settle()
         assertEquals(listOf("bad", "slow", "good"), f.asked.map { it.first })

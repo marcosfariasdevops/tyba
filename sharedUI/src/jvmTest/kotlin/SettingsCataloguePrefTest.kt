@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import kotlinx.coroutines.flow.first

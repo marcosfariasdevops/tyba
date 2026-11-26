@@ -38,8 +38,8 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +66,9 @@ internal class ColumnZoom {
     /** Double tap: in to 2x, or back to 1x. */
     fun toggle(width: Float) = set(if (scale > 1.01f) 1f else 2f, width)
 
-    fun panBy(dx: Float, width: Float) { panX = (panX + dx).coerceIn(-maxPan(width), maxPan(width)) }
+    fun panBy(dx: Float, width: Float) {
+        panX = (panX + dx).coerceIn(-maxPan(width), maxPan(width))
+    }
 
     private fun set(s: Float, width: Float) {
         scale = s.coerceIn(1f, MAX_ZOOM)
@@ -75,7 +77,9 @@ internal class ColumnZoom {
 
     private fun maxPan(width: Float) = (scale - 1f) * width / 2f
 
-    private companion object { const val MAX_ZOOM = 4f }
+    private companion object {
+        const val MAX_ZOOM = 4f
+    }
 }
 
 /**
@@ -172,11 +176,19 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
                 // why: only a whole page tells its shape; a slice's height is a fraction of it
                 if (item.count == 1) s.result.image.let { onSize(item.page, PageSize(it.width, it.height)) }
             },
-            onError = { e -> loading = false; error = e.result.throwable },
+            onError = { e ->
+                loading = false
+                error = e.result.throwable
+            },
             modifier = Modifier.fillMaxSize(),
         )
         if (loading && error == null) LoadingIndicator()
-        error?.let { PageError(it, image.url) { error = null; attempt++ } }
+        error?.let {
+            PageError(it, image.url) {
+                error = null
+                attempt++
+            }
+        }
     }
 }
 

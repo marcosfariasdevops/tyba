@@ -57,7 +57,8 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
             val name = c.name ?: c.creatorId
             val open = stringResource(Res.string.origin_open_channel, name)
             AssistChip(
-                { shell.nav.openChannel(c) }, { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                { shell.nav.openChannel(c) },
+                { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 Modifier.semantics { contentDescription = open },
                 leadingIcon = { Avatar(name, c.avatar, 20.dp) },
             )
@@ -65,9 +66,18 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
         val ext = origin.extensionId
         val scheme = MaterialTheme.colorScheme
         when (origin.kind) {
-            OriginKind.SYNCED -> StatusChip(scheme.secondaryContainer, null, Icons.Default.Sync, ext, icons[ext], extName,
-                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.time_now)))
+            OriginKind.SYNCED -> StatusChip(
+                scheme.secondaryContainer,
+                null,
+                Icons.Default.Sync,
+                ext,
+                icons[ext],
+                extName,
+                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.time_now))
+            )
+
             OriginKind.REMOTE -> StatusChip(scheme.secondaryContainer, null, null, ext, icons[ext], extName, stringResource(Res.string.origin_remote, extName))
+
             OriginKind.LOCAL -> StatusChip(Color.Transparent, BorderStroke(1.dp, scheme.outline), Icons.Default.Edit, null, null, "", stringResource(Res.string.origin_local))
         }
     }

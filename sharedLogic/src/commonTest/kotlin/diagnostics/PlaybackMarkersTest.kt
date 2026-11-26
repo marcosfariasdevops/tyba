@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -18,7 +18,9 @@ import kotlin.test.assertEquals
 class PlaybackMarkersTest {
     private val dir = createTempDirectory("diagnostics").toFile()
 
-    @AfterTest fun reset() { Diagnostics.memory = null }
+    @AfterTest fun reset() {
+        Diagnostics.memory = null
+    }
 
     private fun markers() = currentSession(Diagnostics.memory!!.entries()).filterIsInstance<HistoryEntry.Event>().map { it.text }
 
@@ -66,7 +68,10 @@ class PlaybackMarkersTest {
         val flow = MutableStateFlow<NowPlaying?>(null)
         Diagnostics.watchPlayback(flow, backgroundScope)
         runCurrent()
-        for (v in listOf(playing(), playing(audioOnly = true), null)) { flow.value = v; runCurrent() }
+        for (v in listOf(playing(), playing(audioOnly = true), null)) {
+            flow.value = v
+            runCurrent()
+        }
         assertEquals(listOf(APP_START, "playback opened", "playback closed", "playback opened (audio only)", "playback closed"), markers())
     }
 
@@ -75,7 +80,10 @@ class PlaybackMarkersTest {
         val flow = MutableStateFlow<NowPlaying?>(null)
         Diagnostics.watchPlayback(flow, backgroundScope)
         runCurrent()
-        for (v in listOf(playing(loading = true), playing(loading = false))) { flow.value = v; runCurrent() }
+        for (v in listOf(playing(loading = true), playing(loading = false))) {
+            flow.value = v
+            runCurrent()
+        }
         assertEquals(listOf(APP_START, "playback opened"), markers())
     }
 }

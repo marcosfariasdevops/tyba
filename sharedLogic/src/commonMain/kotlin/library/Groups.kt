@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -36,8 +36,10 @@ public enum class RuleField {
     /** The subscription's name; a media link's name is never matched (ADR 0071). */
     NAME,
     DESCRIPTION,
+
     /** The source's tags for the channel. */
     TAGS,
+
     /** The source categories of the channel's known items. */
     CATEGORIES,
 }
@@ -193,7 +195,9 @@ public suspend fun Library.renameGroup(id: Long, name: String) {
     }
 }
 
-public suspend fun Library.deleteGroup(id: Long) { db.groups().delete(id) }
+public suspend fun Library.deleteGroup(id: Long) {
+    db.groups().delete(id)
+}
 
 public suspend fun Library.moveGroup(id: Long, toIndex: Int) {
     db.useWriterConnection { tx ->

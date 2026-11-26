@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.Json
 
 public enum class SubtitleFormat(public val extension: String) { VTT("vtt"), SRT("srt"), ASS("ass"), TTML("ttml"), BCC("json") }
 

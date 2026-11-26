@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -117,8 +117,9 @@ internal fun MemoryPage(onClose: () -> Unit) {
         }
         ScrollingText {
             val last = samples.lastOrNull()
-            if (last == null) Text(stringResource(Res.string.memory_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else {
+            if (last == null) {
+                Text(stringResource(Res.string.memory_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
                 val total = if ("rss" in last.values) "rss" else "pss"
                 val peak = samples.maxBy { it.values[total] ?: 0 }
                 Figure(stringResource(Res.string.memory_now), "${mb(last.values[total])} MB")
@@ -133,7 +134,10 @@ internal fun MemoryPage(onClose: () -> Unit) {
                     stringResource(Res.string.memory_native_tracking),
                     stringResource(if (tracking != on) Res.string.memory_native_tracking_restart else Res.string.memory_native_tracking_hint),
                     tracking,
-                ) { tracking = it; Diagnostics.nativeTrackingRequested = it }
+                ) {
+                    tracking = it
+                    Diagnostics.nativeTrackingRequested = it
+                }
             }
             if (markers.isNotEmpty()) {
                 SectionHeader(stringResource(Res.string.memory_markers))
@@ -145,14 +149,19 @@ internal fun MemoryPage(onClose: () -> Unit) {
             Text(environment.entries.joinToString("\n") { "${it.key}: ${it.value}" }, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace))
         }
     }
-    if (confirmClear) ConfirmDialog(
-        title = stringResource(Res.string.memory_clear),
-        text = stringResource(Res.string.memory_clear_body),
-        confirmLabel = stringResource(Res.string.memory_clear),
-        destructive = true,
-        onConfirm = { memory?.clear(); confirmClear = false },
-        onDismiss = { confirmClear = false },
-    )
+    if (confirmClear) {
+        ConfirmDialog(
+            title = stringResource(Res.string.memory_clear),
+            text = stringResource(Res.string.memory_clear_body),
+            confirmLabel = stringResource(Res.string.memory_clear),
+            destructive = true,
+            onConfirm = {
+                memory?.clear()
+                confirmClear = false
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
 }
 
 @Composable
@@ -182,7 +191,12 @@ private fun MemoryChart(samples: List<HistoryEntry.Sample>, markers: List<Histor
                 samples.forEach { s ->
                     val v = s.values[key] ?: return@forEach
                     val px = x(s.time.toEpochMilli())
-                    if (started) path.lineTo(px, y(v)) else { path.moveTo(px, y(v)); started = true }
+                    if (started) {
+                        path.lineTo(px, y(v))
+                    } else {
+                        path.moveTo(px, y(v))
+                        started = true
+                    }
                 }
                 if (started) drawPath(path, color, style = Stroke(2.dp.toPx()))
             }

@@ -9,7 +9,11 @@ import kotlin.test.assertEquals
 /** ADR 0022 and 0026's table: which rule applies on which surface. */
 class VisibilityTest {
     private fun item(
-        title: String = "fine", creatorId: String = "good", creatorName: String = "Good", type: ContentType = ContentType.VIDEO, short: Boolean = false,
+        title: String = "fine",
+        creatorId: String = "good",
+        creatorName: String = "Good",
+        type: ContentType = ContentType.VIDEO,
+        short: Boolean = false,
     ) = Candidate("src", creatorId, creatorName, title, type, short)
 
     private enum class Case { TITLE_WORD, CHANNEL_NAME_WORD, CHANNEL_NAME_WORD_NOT_MATCHED, HIDDEN_CHANNEL, HIDDEN_SUBSCRIBED_CHANNEL, SHORT, LIVE }
@@ -41,9 +45,11 @@ class VisibilityTest {
         l.db.subscriptions().insertIgnore(listOf(Subscription("src", "followed", "Followed")))
         val d = l.distractions().first()
         val noSwitches = Distractions(words = d.words, channels = d.channels)
-        for (s in Surface.entries) for (c in Case.entries) {
-            val switches = if (c == Case.SHORT || c == Case.LIVE) d.copy(hideShorts = true, hideLives = true) else noSwitches
-            assertEquals(expected(s, c), switches.hides(s, candidate(c)), "$s / $c")
+        for (s in Surface.entries) {
+            for (c in Case.entries) {
+                val switches = if (c == Case.SHORT || c == Case.LIVE) d.copy(hideShorts = true, hideLives = true) else noSwitches
+                assertEquals(expected(s, c), switches.hides(s, candidate(c)), "$s / $c")
+            }
         }
     }
 

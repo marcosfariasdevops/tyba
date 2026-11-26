@@ -10,9 +10,15 @@ class ExternalIdOfTest {
     @Test fun aYouTubeChannelUrlGivesItsId() {
         val want = ExternalRef("youtube", uc)
         for (u in listOf(
-            "https://www.youtube.com/channel/$uc", "http://youtube.com/channel/$uc", "https://m.youtube.com/channel/$uc",
-            "https://www.youtube.com/channel/$uc/videos", "https://www.youtube.com/channel/$uc?si=abc", "https://www.youtube.com/channel/$uc/",
-        )) assertEquals(want, externalIdOf(u), u)
+            "https://www.youtube.com/channel/$uc",
+            "http://youtube.com/channel/$uc",
+            "https://m.youtube.com/channel/$uc",
+            "https://www.youtube.com/channel/$uc/videos",
+            "https://www.youtube.com/channel/$uc?si=abc",
+            "https://www.youtube.com/channel/$uc/",
+        )) {
+            assertEquals(want, externalIdOf(u), u)
+        }
     }
 
     @Test fun otherYouTubeShapesGiveNothing() {
@@ -20,18 +26,22 @@ class ExternalIdOfTest {
             "https://www.youtube.com/@name", "https://www.youtube.com/user/name", "https://www.youtube.com/c/name", "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "https://youtu.be/dQw4w9WgXcQ", "https://www.youtube.com/channel/UCshort", "https://www.youtube.com/channel/XX_x5XG1OV2P6uZZ5FSM9Ttw", "https://www.youtube.com/channel/",
             "https://example.com/channel/$uc",
-        )) assertNull(externalIdOf(u), u)
+        )) {
+            assertNull(externalIdOf(u), u)
+        }
     }
 
     @Test fun aTwitchLoginIsLowercased() {
-        for (u in listOf("https://www.twitch.tv/Shroud", "http://twitch.tv/shroud", "https://m.twitch.tv/SHROUD/", "https://www.twitch.tv/shroud/videos", "https://www.twitch.tv/shroud?sr=a", "https://www.twitch.tv/shroud/clip/FunnySlug"))
+        for (u in listOf("https://www.twitch.tv/Shroud", "http://twitch.tv/shroud", "https://m.twitch.tv/SHROUD/", "https://www.twitch.tv/shroud/videos", "https://www.twitch.tv/shroud?sr=a", "https://www.twitch.tv/shroud/clip/FunnySlug")) {
             assertEquals(ExternalRef("twitch", "shroud"), externalIdOf(u), u)
+        }
         assertEquals(ExternalRef("twitch", "a_b_1"), externalIdOf("https://twitch.tv/A_B_1"))
     }
 
     @Test fun reservedTwitchPathsAndBadLoginsGiveNothing() {
-        for (p in listOf("directory", "videos", "settings", "p", "search", "downloads", "jobs", "store", "turbo", "subscriptions", "inventory", "wallet", "friends", "messages", "drops", "prime", "login", "signup", "privacy", "legal", "team", "moderator", "popout"))
+        for (p in listOf("directory", "videos", "settings", "p", "search", "downloads", "jobs", "store", "turbo", "subscriptions", "inventory", "wallet", "friends", "messages", "drops", "prime", "login", "signup", "privacy", "legal", "team", "moderator", "popout")) {
             assertNull(externalIdOf("https://www.twitch.tv/$p"), p)
+        }
         assertNull(externalIdOf("https://www.twitch.tv/directory/game/Art"))
         assertNull(externalIdOf("https://clips.twitch.tv/FunnySlug"))
         assertNull(externalIdOf("https://www.twitch.tv/"))

@@ -6,9 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,14 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -57,6 +54,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -68,6 +66,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -92,9 +91,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -102,7 +100,9 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
@@ -114,10 +114,12 @@ import kotlin.math.roundToInt
 /** ADR 0070: the series page's one library button. Not tracked and not followed: Add to library; otherwise the state, as "Watching · 3/12 · Following". */
 @Composable
 internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    if (tracked == null && !followed) return FilledTonalButton(onClick, enabled = enabled) {
-        Icon(Icons.Outlined.LibraryAdd, null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(Res.string.tracking_add))
+    if (tracked == null && !followed) {
+        return FilledTonalButton(onClick, enabled = enabled) {
+            Icon(Icons.Outlined.LibraryAdd, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(Res.string.tracking_add))
+        }
     }
     OutlinedButton(onClick, enabled = enabled) {
         Icon(Icons.Default.LibraryAddCheck, null, Modifier.size(ButtonDefaults.IconSize))
@@ -139,8 +141,15 @@ internal fun LibraryButton(tracked: TrackedWork?, followed: Boolean, enabled: Bo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LibraryDialog(
-    start: TrackedWork, isNew: Boolean, followed: Boolean, scale: ScoreScale, today: String, tags: List<String>,
-    onSave: (TrackedWork, follow: Boolean) -> Unit, onRemove: (() -> Unit)?, onDismiss: () -> Unit,
+    start: TrackedWork,
+    isNew: Boolean,
+    followed: Boolean,
+    scale: ScoreScale,
+    today: String,
+    tags: List<String>,
+    onSave: (TrackedWork, follow: Boolean) -> Unit,
+    onRemove: (() -> Unit)?,
+    onDismiss: () -> Unit,
 ) {
     var row by remember { mutableStateOf(start) }
     var follow by remember { mutableStateOf(followed || isNew) }
@@ -164,7 +173,8 @@ internal fun LibraryDialog(
             DetailItems(row, { picking = it }) { row = it }
             HorizontalDivider()
             ListItem(
-                { Text(stringResource(Res.string.tracking_follow)) }, Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
+                { Text(stringResource(Res.string.tracking_follow)) },
+                Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
                 supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
                 leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
                 trailingContent = { Switch(follow, null) },
@@ -176,7 +186,10 @@ internal fun LibraryDialog(
             if (onRemove != null) TextButton(onRemove) { Text(stringResource(Res.string.tracking_remove), color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.weight(1f))
             TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
-            TextButton({ onSave(row, follow); onDismiss() }) { Text(stringResource(Res.string.common_save)) }
+            TextButton({
+                onSave(row, follow)
+                onDismiss()
+            }) { Text(stringResource(Res.string.common_save)) }
         }
     }
     if (LocalShell.current.window.atLeastMedium) {
@@ -206,7 +219,8 @@ private fun EditorBanner(row: TrackedWork) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, surface))))
         Row(
             Modifier.align(Alignment.BottomStart).padding(horizontal = Spacing.xl, vertical = Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+            verticalAlignment = Alignment.Bottom,
         ) {
             Box(Modifier.width(72.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 row.poster?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -216,11 +230,16 @@ private fun EditorBanner(row: TrackedWork) {
                 val total = row.total
                 Text(
                     if (total != null) stringResource(Res.string.tracking_progress_of, row.progress, total) else row.progressText(),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (total != null && total > 0) LinearProgressIndicator(
-                    { (row.progress.toFloat() / total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth().height(4.dp), drawStopIndicator = {},
-                )
+                if (total != null && total > 0) {
+                    LinearProgressIndicator(
+                        { (row.progress.toFloat() / total).coerceIn(0f, 1f) },
+                        Modifier.fillMaxWidth().height(4.dp),
+                        drawStopIndicator = {},
+                    )
+                }
             }
         }
     }
@@ -233,15 +252,25 @@ private fun StatusField(row: TrackedWork, onPick: (TrackStatus) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(open, { open = it }) {
         OutlinedTextField(
-            trackStatusLabel(row.status, row.type), {}, Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true, singleLine = true, label = { Text(stringResource(Res.string.tracking_list)) },
-            leadingIcon = { Icon(row.status.icon, null) }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
+            trackStatusLabel(row.status, row.type),
+            {},
+            Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            readOnly = true,
+            singleLine = true,
+            label = { Text(stringResource(Res.string.tracking_list)) },
+            leadingIcon = { Icon(row.status.icon, null) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
         )
         ExposedDropdownMenu(open, { open = false }) {
             TrackStatus.entries.forEach { s ->
                 DropdownMenuItem(
-                    { Text(trackStatusLabel(s, row.type)) }, { onPick(s); open = false },
-                    leadingIcon = { Icon(s.icon, null) }, trailingIcon = { if (s == row.status) Icon(Icons.Default.Check, null) },
+                    { Text(trackStatusLabel(s, row.type)) },
+                    {
+                        onPick(s)
+                        open = false
+                    },
+                    leadingIcon = { Icon(s.icon, null) },
+                    trailingIcon = { if (s == row.status) Icon(Icons.Default.Check, null) },
                 )
             }
         }
@@ -264,14 +293,18 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
         text = ""
     }
     Text(stringResource(Res.string.tracking_tags), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (mine.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        mine.forEach { t ->
-            val remove = stringResource(Res.string.tracking_tag_remove, t)
-            InputChip(
-                true, { onChange(row.withTags(mine - t)) }, { Text(t) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(18.dp)) },
-                trailingIcon = { Icon(Icons.Default.Close, remove, Modifier.size(18.dp)) },
-            )
+    if (mine.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            mine.forEach { t ->
+                val remove = stringResource(Res.string.tracking_tag_remove, t)
+                InputChip(
+                    true,
+                    { onChange(row.withTags(mine - t)) },
+                    { Text(t) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null, Modifier.size(18.dp)) },
+                    trailingIcon = { Icon(Icons.Default.Close, remove, Modifier.size(18.dp)) },
+                )
+            }
         }
     }
     OutlinedTextField(
@@ -281,8 +314,10 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add(text) }),
     )
     val offered = known.filter { it !in mine && it.contains(text.trim(), ignoreCase = true) }.take(12)
-    if (offered.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        offered.forEach { t -> SuggestionChip({ add(t) }, { Text(t) }) }
+    if (offered.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            offered.forEach { t -> SuggestionChip({ add(t) }, { Text(t) }) }
+        }
     }
 }
 
@@ -329,21 +364,32 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
             }
         }
     }
-    val unit = when (scale) { ScoreScale.POINT_10 -> 10; ScoreScale.STARS_5 -> 20; else -> 1 }
+    val unit = when (scale) {
+        ScoreScale.POINT_10 -> 10
+        ScoreScale.STARS_5 -> 20
+        else -> 1
+    }
     val max = 100 / unit
     val value = score?.let { scale.snap(it) / unit } ?: 0
     val label = stringResource(Res.string.tracking_score)
     Slider(
-        value.toFloat(), { v -> onChange((v.roundToInt() * unit).takeIf { it > 0 }) },
+        value.toFloat(),
+        { v -> onChange((v.roundToInt() * unit).takeIf { it > 0 }) },
         Modifier.fillMaxWidth().testTag("score-slider").semantics { contentDescription = label },
-        valueRange = 0f..max.toFloat(), steps = max - 1,
+        valueRange = 0f..max.toFloat(),
+        steps = max - 1,
     )
-    if (max <= 10) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {}) {
-        (0..max).forEach { i ->
-            Text(
-                if (i == 0) "–" else i.toString(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
-                color = if (score != null && i == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    if (max <= 10) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {}) {
+            (0..max).forEach { i ->
+                Text(
+                    if (i == 0) "–" else i.toString(),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    color = if (score != null && i == value) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -354,9 +400,11 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     val none = stringResource(Res.string.tracking_date_none)
     val clear = stringResource(Res.string.common_clear)
     val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+
     @Composable
     fun date(label: String, value: String?, icon: ImageVector, started: Boolean, wipe: () -> Unit) = ListItem(
-        { Text(label) }, Modifier.clickable { onPickDate(started) }.padding(horizontal = Spacing.sm),
+        { Text(label) },
+        Modifier.clickable { onPickDate(started) }.padding(horizontal = Spacing.sm),
         supportingContent = { Text(value?.let { formatDate(it) } ?: none) },
         leadingContent = { Icon(icon, null) },
         trailingContent = { if (value != null) IconButton(wipe) { Icon(Icons.Default.Close, clear) } },
@@ -365,7 +413,8 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     date(stringResource(Res.string.tracking_started), row.startedOn, Icons.Outlined.Event, true) { onChange(row.copy(startedOn = null)) }
     date(stringResource(Res.string.tracking_finished), row.finishedOn, Icons.Outlined.EventAvailable, false) { onChange(row.copy(finishedOn = null)) }
     ListItem(
-        { Text(stringResource(Res.string.tracking_repeats)) }, Modifier.padding(horizontal = Spacing.sm),
+        { Text(stringResource(Res.string.tracking_repeats)) },
+        Modifier.padding(horizontal = Spacing.sm),
         leadingContent = { Icon(Icons.Outlined.Replay, null) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -382,14 +431,23 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     )
     var notes by remember { mutableStateOf(row.notes.isNotEmpty()) }
     ListItem(
-        { Text(stringResource(Res.string.tracking_notes)) }, Modifier.clickable { notes = !notes }.padding(horizontal = Spacing.sm),
-        supportingContent = if (notes) null else { { Text(row.notes.ifEmpty { stringResource(Res.string.tracking_add_note) }, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
-        leadingContent = { Icon(Icons.Outlined.EditNote, null) }, colors = colors,
+        { Text(stringResource(Res.string.tracking_notes)) },
+        Modifier.clickable { notes = !notes }.padding(horizontal = Spacing.sm),
+        supportingContent = if (notes) {
+            null
+        } else {
+            { Text(row.notes.ifEmpty { stringResource(Res.string.tracking_add_note) }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
+        leadingContent = { Icon(Icons.Outlined.EditNote, null) },
+        colors = colors,
     )
     AnimatedVisibility(notes) {
         OutlinedTextField(
-            row.notes, { onChange(row.copy(notes = it)) }, Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.sm),
-            label = { Text(stringResource(Res.string.tracking_notes)) }, minLines = 3,
+            row.notes,
+            { onChange(row.copy(notes = it)) },
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.sm),
+            label = { Text(stringResource(Res.string.tracking_notes)) },
+            minLines = 3,
         )
     }
 }

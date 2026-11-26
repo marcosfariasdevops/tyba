@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hostAllowed
 import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -136,7 +136,11 @@ private val indexJson = Json { ignoreUnknownKeys = true }
 
 /** Source id to base URL from a repo's `index.min.json`; entries with an unreadable id or no base URL are skipped. */
 internal fun parseMihonIndex(json: String): Map<Long, String> {
-    val root = try { indexJson.parseToJsonElement(json) } catch (e: SerializationException) { return emptyMap() }
+    val root = try {
+        indexJson.parseToJsonElement(json)
+    } catch (e: SerializationException) {
+        return emptyMap()
+    }
     val out = LinkedHashMap<Long, String>()
     for (ext in (root as? JsonArray).orEmpty()) {
         val sources = (ext as? JsonObject)?.get("sources") as? JsonArray ?: continue
@@ -213,6 +217,7 @@ internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncI
         7 -> TrackStatus.REPEATING
         else -> null
     }
+
     2 -> when (status) {
         1 -> TrackStatus.CURRENT
         2 -> TrackStatus.COMPLETED
@@ -222,6 +227,7 @@ internal fun trackerStatus(syncId: Int, status: Int): TrackStatus? = when (syncI
         6 -> TrackStatus.REPEATING
         else -> null
     }
+
     else -> null
 }
 

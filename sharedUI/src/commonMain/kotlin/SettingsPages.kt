@@ -55,7 +55,9 @@ internal fun SubPage(title: String, onBack: () -> Unit, content: @Composable () 
 internal fun ListFilterField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) =
     Box(modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) {
         OutlinedTextField(
-            query, onQuery, Modifier.fillMaxWidth(),
+            query,
+            onQuery,
+            Modifier.fillMaxWidth(),
             placeholder = { Text(placeholder) },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             singleLine = true,

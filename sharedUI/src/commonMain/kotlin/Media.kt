@@ -1,13 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import org.jetbrains.compose.resources.StringResource
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material3.IconButton
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.withPermit
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -21,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -43,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -55,68 +49,61 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.VideoLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -127,54 +114,67 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import androidx.compose.material.icons.filled.PlaylistRemove
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
 
 /** "5m ago", "3h ago", "2d ago", "3w ago", then a date. */
 @Composable
@@ -274,70 +274,100 @@ internal fun Thumbnail(
     val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
     val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
     Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
-      Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier)) {
-        val fallback = when {
-            type == ContentType.PODCAST -> Icons.Default.Mic
-            type == ContentType.MUSIC -> Icons.Default.MusicNote
-            type == ContentType.LIVE -> Icons.Default.Sensors
-            type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
-            else -> Icons.Default.PlayArrow
-        }
-        // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
-        if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-        val artAlpha = if (watched) 0.4f else 1f
-        val squareArt = type.squareArt
-        // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
-        if (url != null && !broken && squareArt) key(url, loadKey) { AsyncImage(
-            url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
-            contentScale = ContentScale.Crop,
-            alpha = if (watched) 0.15f else 0.35f,
-        ) }
-        // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
-        if (url != null && !broken) key(url, loadKey) { when (type) {
-            ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
-            ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
-            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
-        } }
-        if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
-        if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            if (source != null) {
-                ExtensionIcon(source.name, source.icon, 20.dp, label = true)
-                source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(Res.string.match_also_on, it.name)) }
+        Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier)) {
+            val fallback = when {
+                type == ContentType.PODCAST -> Icons.Default.Mic
+                type == ContentType.MUSIC -> Icons.Default.MusicNote
+                type == ContentType.LIVE -> Icons.Default.Sensors
+                type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+                else -> Icons.Default.PlayArrow
             }
-            if (membersOnly) MembersOnlyBadge()
-            if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
-            if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
-        }
-        if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
-        if (squareArt) Badge(Alignment.BottomStart) {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
-                Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
+            if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+            val artAlpha = if (watched) 0.4f else 1f
+            val squareArt = type.squareArt
+            // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
+            if (url != null && !broken && squareArt) {
+                key(url, loadKey) {
+                    AsyncImage(
+                        url,
+                        null,
+                        Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
+                        contentScale = ContentScale.Crop,
+                        alpha = if (watched) 0.15f else 0.35f,
+                    )
+                }
+            }
+            // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
+            if (url != null && !broken) {
+                key(url, loadKey) {
+                    when (type) {
+                        ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
+                        ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
+                        else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+                    }
+                }
+            }
+            if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
+            if (badge != null || source != null || watched || membersOnly) {
+                Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    if (source != null) {
+                        ExtensionIcon(source.name, source.icon, 20.dp, label = true)
+                        source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(Res.string.match_also_on, it.name)) }
+                    }
+                    if (membersOnly) MembersOnlyBadge()
+                    if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
+                    if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(Res.string.media_watched)) }
+                }
+            }
+            if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge)) }
+            if (squareArt) {
+                Badge(Alignment.BottomStart) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                        Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                    }
+                }
+            }
+            if (type == ContentType.LIVE) {
+                Badge(Alignment.TopEnd, LiveBadge) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PulsingLiveDot()
+                        Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
+                    }
+                }
+            } else if (series) {
+                Badge(Alignment.BottomEnd) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                        BadgeIcon(Icons.Outlined.VideoLibrary, null)
+                        Text(stringResource(Res.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                    }
+                }
+            } else if (durationSeconds != null) {
+                Badge(Alignment.BottomEnd) {
+                    Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                }
+            }
+            if (indeterminate) {
+                LinearProgressIndicator(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
+                    trackColor = OnScrim.copy(alpha = 0.3f),
+                    gapSize = 0.dp,
+                )
+            } else if (progress != null) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
+                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+                }
             }
         }
-        if (type == ContentType.LIVE) Badge(Alignment.TopEnd, LiveBadge) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                PulsingLiveDot()
-                Text(stringResource(Res.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
-            }
-        } else if (series) Badge(Alignment.BottomEnd) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                BadgeIcon(Icons.Outlined.VideoLibrary, null)
-                Text(stringResource(Res.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-            }
-        } else if (durationSeconds != null) Badge(Alignment.BottomEnd) {
-            Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-        }
-        if (indeterminate) LinearProgressIndicator(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
-            trackColor = OnScrim.copy(alpha = 0.3f), gapSize = 0.dp,
-        ) else if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
-            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-        }
-      }
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
-        if (broken) IconButton(onClick = { attempt = attempt.tapped(); loadKey++ }, Modifier.align(Alignment.Center)) {
-            Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+        if (broken) {
+            IconButton(onClick = {
+                attempt = attempt.tapped()
+                loadKey++
+            }, Modifier.align(Alignment.Center)) {
+                Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+            }
         }
     }
 }
@@ -375,8 +405,11 @@ private fun builtinName(b: BuiltinPlaylist): StringResource = when (b) {
 private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -> Unit, onQueue: (QueueChange) -> Unit) {
     when (f) {
         is ItemFeedback.Saved -> show(getString(Res.string.playlists_saved, getString(builtinName(f.playlist))))
+
         ItemFeedback.DownloadAdded -> show(getString(Res.string.dlmenu_added))
+
         is ItemFeedback.ChannelHidden -> show(getString(Res.string.hidden_channels_hidden_notice, f.name))
+
         is ItemFeedback.Queued -> {
             val text = getString(
                 when (f.change) {
@@ -395,6 +428,7 @@ private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -
             }
             onQueue(f.change)
         }
+
         ItemFeedback.ChoosePlaylist, is ItemFeedback.Open -> Unit
     }
 }
@@ -427,22 +461,31 @@ internal fun rememberPerform(
 /** The words and icon an item action goes by, in the item menu. */
 internal fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageVector> = when (a) {
     ItemOffer.HideChannel -> Res.string.hidden_channels_hide to Icons.Default.VisibilityOff
+
     is ItemOffer.Builtin -> when (a.playlist) {
         BuiltinPlaylist.LIKED -> if (a.on) Res.string.playlists_unlike to Icons.Default.ThumbUp else Res.string.playlists_like to Icons.Outlined.ThumbUp
+
         BuiltinPlaylist.DISLIKED -> if (a.on) Res.string.playlists_undislike to Icons.Default.ThumbDown else Res.string.playlists_dislike to Icons.Outlined.ThumbDown
+
         BuiltinPlaylist.WATCH_LATER ->
             if (a.on) Res.string.playlists_watch_later_remove to Icons.Default.WatchLater else Res.string.playlists_watch_later_add to Icons.Outlined.WatchLater
     }
+
     ItemOffer.SaveToPlaylist -> Res.string.playlists_save_to to Icons.Default.BookmarkAdd
+
     // why: a chapter is read, not watched
     is ItemOffer.Watched -> when {
         paged -> if (a.on) Res.string.item_mark_unread to Icons.Default.VisibilityOff else Res.string.item_mark_read to Icons.Default.Visibility
         a.on -> Res.string.history_mark_unwatched to Icons.Default.VisibilityOff
         else -> Res.string.history_mark_watched to Icons.Default.Visibility
     }
+
     ItemOffer.PlayNext -> Res.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
+
     is ItemOffer.Queue -> if (a.on) Res.string.queue_remove to Icons.Default.PlaylistRemove else Res.string.feed_add_to_queue to Icons.AutoMirrored.Filled.PlaylistAdd
+
     is ItemOffer.Download -> if (a.audioOnly) Res.string.dlmenu_download_audio to Icons.Default.Headphones else Res.string.dlmenu_download to Icons.Default.Download
+
     ItemOffer.OpenInBrowser -> Res.string.feed_open_in_browser to Icons.AutoMirrored.Filled.OpenInNew
 }
 
@@ -484,10 +527,16 @@ internal fun ItemMenu(
     val context = ItemContext.Menu(queueActions, creatorLink)
     val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
     val touch = !LocalShell.current.rail || !LocalDesktop.current
-    val run: (ItemOffer) -> Unit = { onDismiss(); perform(it) }
+    val run: (ItemOffer) -> Unit = {
+        onDismiss()
+        perform(it)
+    }
     if (expanded) {
-        if (touch) ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
-        else DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp)) }
+        if (touch) {
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
+        } else {
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp)) }
+        }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
 }
@@ -526,20 +575,41 @@ private fun ItemMenuBody(
                     val open = channel
                     Text(
                         name,
-                        if (open != null) Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) { onDismiss(); open() } else Modifier,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                        if (open != null) {
+                            Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
+                                onDismiss()
+                                open()
+                            }
+                        } else {
+                            Modifier
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
-        if (quick.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
-            quick.forEach { QuickAction(it, run) }
+        if (quick.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
+                quick.forEach { QuickAction(it, run) }
+            }
         }
         VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
-        if (channel != null && item.creatorName == null) MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) { onDismiss(); channel() }
+        extra.forEach { x ->
+            MenuRow(x.label, x.icon, x.enabled) {
+                onDismiss()
+                x.onClick()
+            }
+        }
+        if (channel != null && item.creatorName == null) {
+            MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
+                onDismiss()
+                channel()
+            }
+        }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
             val (label, icon) = offerLook(a, item.type.paged)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
@@ -566,27 +636,34 @@ private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) 
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (votes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            val colors = ToggleButtonDefaults.tonalToggleButtonColors()
-            votes.forEachIndexed { i, v ->
-                val (label, icon) = offerLook(v)
-                val shapes = when {
-                    votes.size == 1 -> ToggleButtonDefaults.shapes()
-                    i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                }
-                val description = stringResource(label)
-                Tip(description) {
-                    ToggleButton(
-                        v.on, { run(v) }, Modifier.height(ActionHeight).semantics { contentDescription = description },
-                        shapes = shapes, colors = colors, contentPadding = PaddingValues(horizontal = Spacing.md),
-                    ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
+        if (votes.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                val colors = ToggleButtonDefaults.tonalToggleButtonColors()
+                votes.forEachIndexed { i, v ->
+                    val (label, icon) = offerLook(v)
+                    val shapes = when {
+                        votes.size == 1 -> ToggleButtonDefaults.shapes()
+                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    }
+                    val description = stringResource(label)
+                    Tip(description) {
+                        ToggleButton(
+                            v.on,
+                            { run(v) },
+                            Modifier.height(ActionHeight).semantics { contentDescription = description },
+                            shapes = shapes,
+                            colors = colors,
+                            contentPadding = PaddingValues(horizontal = Spacing.md),
+                        ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
+                    }
                 }
             }
         }
         val weight = Modifier.weight(1f)
         when {
             full != null && audio != null -> DownloadSplit(full, audio, weight, run)
+
             else -> (full ?: audio)?.let { d ->
                 val (label, icon) = offerLook(d)
                 val text = stringResource(label)
@@ -626,7 +703,10 @@ private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, m
                         }
                     }
                     DropdownMenu(more, { more = false }) {
-                        MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) { more = false; run(audio) }
+                        MenuRow(stringResource(Res.string.item_menu_audio_only), audioIcon, audio.enabled) {
+                            more = false
+                            run(audio)
+                        }
                     }
                 }
             },
@@ -655,7 +735,10 @@ private fun QuickAction(a: ItemOffer, run: (ItemOffer) -> Unit) {
     val full = stringResource(label)
     Column(
         Modifier.width(72.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { run(a) }.padding(vertical = Spacing.xs)
-            .semantics(mergeDescendants = true) { contentDescription = full; selected = on },
+            .semantics(mergeDescendants = true) {
+                contentDescription = full
+                selected = on
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -675,7 +758,10 @@ private class MenuState {
     var atPointer by mutableStateOf(false)
     var anchor by mutableStateOf(Offset.Zero)
     var lastPress = Offset.Zero
-    fun openAt(position: Offset) { anchor = position; atPointer = true }
+    fun openAt(position: Offset) {
+        anchor = position
+        atPointer = true
+    }
 }
 
 /** Click plays, long-press and right-click open the menu where the pointer is. */
@@ -733,7 +819,8 @@ internal fun hoverTone(interaction: MutableInteractionSource): Color {
 /** What a screen reader says for a card or row: the non-empty parts, comma-separated. */
 @Composable
 internal fun mediaDescription(title: String, meta: String?, durationSeconds: Long?, live: Boolean, watched: Boolean, downloaded: Boolean, status: String?): String = listOfNotNull(
-    title, meta,
+    title,
+    meta,
     if (live) stringResource(Res.string.a11y_media_live) else durationSeconds?.let(::duration),
     if (watched) stringResource(Res.string.media_watched) else null,
     if (downloaded) stringResource(Res.string.dlmenu_badge) else null,
@@ -751,8 +838,16 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
         if (selected != null) this.selected = selected
         if (clickable) role = Role.Button
         customActions = listOfNotNull(
-            channel?.let { open -> CustomAccessibilityAction(channelLabel) { open(); true } },
-            CustomAccessibilityAction(moreLabel) { menu.atButton = true; true },
+            channel?.let { open ->
+                CustomAccessibilityAction(channelLabel) {
+                    open()
+                    true
+                }
+            },
+            CustomAccessibilityAction(moreLabel) {
+                menu.atButton = true
+                true
+            },
         )
     }
 }
@@ -788,39 +883,46 @@ internal fun MediaCard(
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+
     @Composable fun TitleRow(title: String) = Row {
         Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
-        if (!compact) Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-            IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+        if (!compact) {
+            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+            }
         }
     }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
-        if (beside != null) BoxWithConstraints(Modifier.padding(Spacing.sm)) {
-            // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
-            val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
-            val h = maxWidth * (9f / 16f) + text
-            Row(Modifier.height(h)) {
-                Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true)
-                Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                    TitleRow(item.entry?.seriesTitle ?: shown.title)
-                    Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
-                        item.creatorName?.let { CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, creatorLink)) }
+        if (beside != null) {
+            BoxWithConstraints(Modifier.padding(Spacing.sm)) {
+                // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
+                val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
+                val h = maxWidth * (9f / 16f) + text
+                Row(Modifier.height(h)) {
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true)
+                    Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                        TitleRow(item.entry?.seriesTitle ?: shown.title)
+                        Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
+                            item.creatorName?.let { CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, creatorLink)) }
+                        }
+                        if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-        } else Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
-            Row(Modifier.padding(top = Spacing.sm)) {
-                // why: a compact card has no room beside its title for a picture
-                if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
-                Column(Modifier.weight(1f)) {
-                    TitleRow(shown.title)
-                    if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            Column(Modifier.padding(Spacing.sm)) {
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
+                Row(Modifier.padding(top = Spacing.sm)) {
+                    // why: a compact card has no room beside its title for a picture
+                    if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
+                    Column(Modifier.weight(1f)) {
+                        TitleRow(shown.title)
+                        if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -888,40 +990,60 @@ internal fun MediaRow(
             }
         }
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
-        if (!large) ListItem(
-            headlineContent = { Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
-            supportingContent = if (meta == null && status == null) null else ({
-                Column {
-                    if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        if (!large) {
+            ListItem(
+                headlineContent = { Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
+                supportingContent = if (meta == null && status == null) {
+                    null
+                } else {
+                    (
+                        {
+                            Column {
+                                if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        )
+                },
+                leadingContent = leading ?: thumb,
+                // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
+                trailingContent = {
+                    Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                        trailing()
+                        overflow()
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+        } else {
+            Row(
+                Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
+                verticalAlignment = Alignment.Top,
+            ) {
+                (leading ?: thumb)()
+                // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
+                val avatarShown = creatorAvatar != null && item.creatorName != null
+                if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
+                    Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (meta != null) {
+                        MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
+                            Text(
+                                meta,
+                                Modifier.channelClick(item, creatorLink),
+                                style = small,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }),
-            leadingContent = leading ?: thumb,
-            // why: the overflow button's own 12dp inset completes the end gutter, so it shifts out of the item's 16dp end padding
-            trailingContent = { Row(Modifier.offset(x = Spacing.md), verticalAlignment = Alignment.CenterVertically) { trailing(); overflow() } },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        ) else Row(
-            Modifier.padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
-            verticalAlignment = Alignment.Top,
-        ) {
-            (leading ?: thumb)()
-            // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
-            val avatarShown = creatorAvatar != null && item.creatorName != null
-            if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
-            Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
-                Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (meta != null) MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
-                    Text(
-                        meta, Modifier.channelClick(item, creatorLink),
-                        style = small, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                trailing()
+                overflow()
             }
-            trailing()
-            overflow()
         }
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
@@ -935,12 +1057,15 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     val list = density.list
     val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
+
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
     val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
+
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
     val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
     val large = !list && columns == 1 && paneSizeClass(width).atLeastMedium
+
     // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
     val inset = if (list && !cardRows) margin else Spacing.sm
 }
@@ -994,9 +1119,11 @@ internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = 
                 LaunchedEffect(loaded) { list.nearEnd() }
                 Spacer(Modifier.fillMaxWidth().height(1.dp))
             }
+
             ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
                 Text(stringResource(if (end == ListEnd.BUSY) Res.string.autoload_busy else label))
             }
+
             ListEnd.NONE -> {}
         }
     }
@@ -1030,18 +1157,22 @@ internal fun MediaEntry(
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
     val shown = progress ?: itemStatus.progress
-    if (layout.list) MediaRow(
-        item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
-        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
-        trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
-    ) else MediaCard(
-        item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-        compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
-        watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
-        beside = beside.takeUnless { layout.compact },
-    )
+    if (layout.list) {
+        MediaRow(
+            item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
+            creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
+            trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
+        )
+    } else {
+        MediaCard(
+            item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+            compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
+            beside = beside.takeUnless { layout.compact },
+        )
+    }
 }
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */
@@ -1073,8 +1204,11 @@ internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDen
         // why: ADR 0060, the button pictures the layout it changes, the way Files and Drive show grid or list
         BarAction(if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.feed_view), { open = true })
         if (open) {
-            if (sheet) ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
-            else DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
+            if (sheet) {
+                ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
+            } else {
+                DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
+            }
         }
     }
 }
@@ -1101,9 +1235,14 @@ internal fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (Fee
         }
         Slider(
             drag ?: shown.toFloat(),
-            { v -> drag = v; v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) } },
+            { v ->
+                drag = v
+                v.roundToInt().let { n -> if (n != d.columns) set(d.copy(columns = n)) }
+            },
             Modifier.fillMaxWidth(),
-            valueRange = 1f..max.toFloat(), steps = max - 2, onValueChangeFinished = { drag = null },
+            valueRange = 1f..max.toFloat(),
+            steps = max - 2,
+            onValueChangeFinished = { drag = null },
         )
     }
     Row(
@@ -1131,6 +1270,12 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
-    if (leading == null) Box(modifier) { text() }
-    else Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) { leading(); text() }
+    if (leading == null) {
+        Box(modifier) { text() }
+    } else {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            leading()
+            text()
+        }
+    }
 }

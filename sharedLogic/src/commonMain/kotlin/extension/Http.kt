@@ -31,7 +31,6 @@ public fun interface HttpFetcher {
     public suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse
 }
 
-
 private const val MAX_REDIRECTS = 5
 
 public class AllowlistedHttp(private val domains: List<String>, private val inner: HttpFetcher) {

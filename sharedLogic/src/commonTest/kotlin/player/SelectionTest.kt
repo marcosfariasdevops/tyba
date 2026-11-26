@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -32,11 +32,15 @@ class SelectionTest {
     }
 
     @Test fun audioQualityCapsBitrateWithinLanguage() {
-        val streams = Streams(listOf(
-            s("v", StreamKind.VIDEO_ONLY, 720), s("en-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "en"),
-            s("pt-48", StreamKind.AUDIO_ONLY, br = 48_000, lang = "pt"), s("pt-128", StreamKind.AUDIO_ONLY, br = 128_000, lang = "pt"),
-            s("pt-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "pt"),
-        ))
+        val streams = Streams(
+            listOf(
+                s("v", StreamKind.VIDEO_ONLY, 720),
+                s("en-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "en"),
+                s("pt-48", StreamKind.AUDIO_ONLY, br = 48_000, lang = "pt"),
+                s("pt-128", StreamKind.AUDIO_ONLY, br = 128_000, lang = "pt"),
+                s("pt-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "pt"),
+            )
+        )
         fun audio(q: AudioQuality) = buildSource(item, streams, DEFAULT_QUALITY, "pt", false, 0, audioQuality = q).audioUrl
         assertEquals("pt-160", audio(AudioQuality.HIGH))
         assertEquals("pt-128", audio(AudioQuality.MEDIUM))
@@ -48,8 +52,10 @@ class SelectionTest {
 
     @Test fun videoOnlyGetsLanguageAudio() {
         val m = build(
-            s("v", StreamKind.VIDEO_ONLY, 720), s("a-en", StreamKind.AUDIO_ONLY, br = 200, lang = "en"),
-            s("a-pt", StreamKind.AUDIO_ONLY, br = 100, lang = "pt"), lang = "pt-BR",
+            s("v", StreamKind.VIDEO_ONLY, 720),
+            s("a-en", StreamKind.AUDIO_ONLY, br = 200, lang = "en"),
+            s("a-pt", StreamKind.AUDIO_ONLY, br = 100, lang = "pt"),
+            lang = "pt-BR",
         )
         assertEquals("v", m.url)
         assertEquals("a-pt", m.audioUrl)
@@ -68,9 +74,12 @@ class SelectionTest {
 
     @Test fun audioOnlyPicksBestInLanguage() {
         val m = build(
-            s("en", StreamKind.AUDIO_ONLY, br = 300, lang = "en"), s("pt-lo", StreamKind.AUDIO_ONLY, br = 64, lang = "pt"),
-            s("pt-hi", StreamKind.AUDIO_ONLY, br = 128, lang = "pt"), s("v", StreamKind.PROGRESSIVE, 360),
-            lang = "pt", audioOnly = true,
+            s("en", StreamKind.AUDIO_ONLY, br = 300, lang = "en"),
+            s("pt-lo", StreamKind.AUDIO_ONLY, br = 64, lang = "pt"),
+            s("pt-hi", StreamKind.AUDIO_ONLY, br = 128, lang = "pt"),
+            s("v", StreamKind.PROGRESSIVE, 360),
+            lang = "pt",
+            audioOnly = true,
         )
         assertEquals("pt-hi", m.url)
         assertTrue(m.audioOnly)
@@ -123,8 +132,11 @@ class SelectionTest {
     @Test fun choices() {
         val st = Streams(
             listOf(
-                s("a", StreamKind.PROGRESSIVE, 480), s("b", StreamKind.VIDEO_ONLY, 720), s("c", StreamKind.VIDEO_ONLY, 480),
-                s("d", StreamKind.AUDIO_ONLY, lang = "en"), s("e", StreamKind.HLS),
+                s("a", StreamKind.PROGRESSIVE, 480),
+                s("b", StreamKind.VIDEO_ONLY, 720),
+                s("c", StreamKind.VIDEO_ONLY, 480),
+                s("d", StreamKind.AUDIO_ONLY, lang = "en"),
+                s("e", StreamKind.HLS),
             ),
         )
         assertEquals(listOf(720, 480), heightsOf(st))

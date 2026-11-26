@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -193,7 +193,9 @@ public class ComicShelf internal constructor(
         val chapters = if (v.volume.kind == VolumeKind.SOURCE) {
             val s = series.sections.firstOrNull { it.id == id } ?: return emptyList()
             SectionWalk(library, source, refOf(s)).toEnd().items
-        } else v.chapters
+        } else {
+            v.chapters
+        }
         return chapters.filter { it.openable }.map { it.toPlayItem(source) }
     }
 
@@ -242,8 +244,10 @@ public class ComicShelf internal constructor(
         running?.second?.cancel()
         val job = scope.launch {
             val empty = SectionWalk(library, source, refOf(section))
-            if (raw.value.pages[section.id] == null) library.cachedSectionEntries(source, series.id, section.id)?.let { c ->
-                setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor), -1, null))
+            if (raw.value.pages[section.id] == null) {
+                library.cachedSectionEntries(source, series.id, section.id)?.let { c ->
+                    setPage(section.id, ShelfPage(SectionWalk(library, source, empty.ref, c.items, c.nextCursor), -1, null))
+                }
             }
             setPage(
                 section.id,
@@ -298,8 +302,11 @@ public class ComicShelf internal constructor(
             VolumeKind.LOOSE -> VolumeTitle.Other
         }
         val count = if (isSource) (if (complete == true) chapters.size else section?.entryCount) else v.itemIds.size
-        val (finished, started) = if (isSource) r.reads[v.id].let { (it?.finished ?: 0) to (it?.started == true) }
-        else v.itemIds.count { r.progress[it]?.finished == true } to v.itemIds.any { r.progress[it]?.finished == false }
+        val (finished, started) = if (isSource) {
+            r.reads[v.id].let { (it?.finished ?: 0) to (it?.started == true) }
+        } else {
+            v.itemIds.count { r.progress[it]?.finished == true } to v.itemIds.any { r.progress[it]?.finished == false }
+        }
         return ShelfVolume(
             v, title, custom, chapters, complete, page?.walk?.cursor != null, page?.error, count,
             numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },

@@ -25,9 +25,13 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
     internal fun put(query: String, source: String, items: List<SourcedItem>, cursor: String?) {
         entries[query to source] = SearchEntry(now(), items, cursor)
     }
-    internal fun remove(query: String, source: String) { entries.remove(query to source) }
+    internal fun remove(query: String, source: String) {
+        entries.remove(query to source)
+    }
     internal fun merged(query: String, sources: List<String>): List<SourcedItem> = merged[query to sources].orEmpty()
-    internal fun putMerged(query: String, sources: List<String>, items: List<SourcedItem>) { merged[query to sources] = items }
+    internal fun putMerged(query: String, sources: List<String>, items: List<SourcedItem>) {
+        merged[query to sources] = items
+    }
 }
 
 /**
@@ -41,7 +45,10 @@ public suspend fun Library.searchScoped(cache: SearchCache, query: String, sourc
 
 internal suspend fun Library.searchScopedWith(
     fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,
-    cache: SearchCache, query: String, sources: List<String>, more: Boolean,
+    cache: SearchCache,
+    query: String,
+    sources: List<String>,
+    more: Boolean,
 ): SearchPage {
     val results = if (more) {
         fetch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
@@ -54,7 +61,12 @@ internal suspend fun Library.searchScopedWith(
         if (r.error != null) continue
         val items = r.items.map { SourcedItem(r.source, it, r.sourceId) }
         val e = cache.entry(query, r.key)
-        if (more && e != null) { e.items += items; e.nextCursor = r.cursor } else cache.put(query, r.key, items, r.cursor)
+        if (more && e != null) {
+            e.items += items
+            e.nextCursor = r.cursor
+        } else {
+            cache.put(query, r.key, items, r.cursor)
+        }
     }
     val held = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
     val items = mergeSearch(held.map { (s, e) -> s to e.items }, if (more) cache.merged(query, sources) else emptyList())

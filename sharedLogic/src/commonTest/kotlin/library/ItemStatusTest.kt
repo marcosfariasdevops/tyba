@@ -15,7 +15,14 @@ class ItemStatusTest {
     )
 
     private fun download(status: DownloadStatus, id: String = "i") = DownloadEntry(
-        "s", id, ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1,
+        "s",
+        id,
+        ContentType.VIDEO,
+        "T",
+        "u",
+        kind = DownloadKind.MANUAL,
+        status = status,
+        createdAtMillis = 1,
     )
 
     @Test fun noneForUnknownItem() = runTest {
@@ -59,5 +66,4 @@ class ItemStatusTest {
         lib.db.history().delete("s", "i")
         assertEquals(ItemStatus.NONE, seen.receive())
     }
-
 }

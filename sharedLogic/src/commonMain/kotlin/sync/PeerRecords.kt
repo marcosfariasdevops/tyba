@@ -65,6 +65,7 @@ public data class PeerOverview(
 internal class PeerRecords(private val library: Library, private val store: SyncStore) {
     private val dao get() = library.db.sync()
     private val lock = Mutex()
+
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
     private val writesJob = SupervisorJob()
     private val writes = CoroutineScope(Dispatchers.IO + writesJob)
@@ -77,12 +78,15 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     val tunnels: StateFlow<Map<String, Int>> = _tunnels.asStateFlow()
     private val _remote = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
     val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
+
     /** Changes sent to and received from each connected peer in its connection now. */
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
     private val sent = MutableStateFlow<Map<String, Pair<Long, Set<String>>>>(emptyMap())
 
     /** Waits until the writes started by [pulled] and [offered] are stored. */
-    suspend fun idle() { writesJob.children.toList().joinAll() }
+    suspend fun idle() {
+        writesJob.children.toList().joinAll()
+    }
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */
     suspend fun connected(peer: String, dialed: Boolean, address: String?, inboundHost: String?, hello: Message.Hello?) {
@@ -106,7 +110,9 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     }
 
     /** [peer] closed the connection saying this device is not in its group. */
-    fun notPaired(peer: String) { _status.update { it + (peer to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) } }
+    fun notPaired(peer: String) {
+        _status.update { it + (peer to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
+    }
 
     /** [peer] said what it takes. */
     fun pulled(peer: String, pull: Message.Pull) {
@@ -130,7 +136,9 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     }
 
     /** Everything of [tables] the peer takes is sent, up to that `seq`. */
-    fun sentUpTo(peer: String, upTo: Long, tables: Set<String>) { sent.update { it + (peer to (upTo to tables)) } }
+    fun sentUpTo(peer: String, upTo: Long, tables: Set<String>) {
+        sent.update { it + (peer to (upTo to tables)) }
+    }
 
     /** Changes went to and came from [peer] in its connection now. */
     fun counted(peer: String, sent: Int, received: Int) {
@@ -145,9 +153,16 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         return before
     }
 
-    fun tunnelOpened(peer: String) { _tunnels.update { it + (peer to (it[peer] ?: 0) + 1) } }
+    fun tunnelOpened(peer: String) {
+        _tunnels.update { it + (peer to (it[peer] ?: 0) + 1) }
+    }
 
-    fun tunnelClosed(peer: String) { _tunnels.update { m -> val n = (m[peer] ?: 1) - 1; if (n <= 0) m - peer else m + (peer to n) } }
+    fun tunnelClosed(peer: String) {
+        _tunnels.update { m ->
+            val n = (m[peer] ?: 1) - 1
+            if (n <= 0) m - peer else m + (peer to n)
+        }
+    }
 
     /** The connection to [peer] ended; [current]: it was the one registered for [peer], not one a newer connection replaced. */
     suspend fun disconnected(peer: String, current: Boolean) {
@@ -169,10 +184,14 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     }
 
     /** Sync stopped: nobody is connected. */
-    fun allDisconnected() { _status.update { m -> m.mapValues { it.value.copy(connected = false) } } }
+    fun allDisconnected() {
+        _status.update { m -> m.mapValues { it.value.copy(connected = false) } }
+    }
 
     /** A catch-up starts: peers not connected must answer afresh. */
-    fun awaitAfresh() { _status.update { s -> s.mapValues { (_, p) -> if (p.connected) p else p.copy(caughtUp = false, unreachable = false) } } }
+    fun awaitAfresh() {
+        _status.update { s -> s.mapValues { (_, p) -> if (p.connected) p else p.copy(caughtUp = false, unreachable = false) } }
+    }
 
     /** [peer] left the group: nothing of it stays, stored or live. */
     suspend fun forget(peer: String) {
@@ -200,8 +219,14 @@ internal class PeerRecords(private val library: Library, private val store: Sync
                 val shown = l.counts[d.id]?.let { (sent, received) -> details.copy(sent = sent, received = received) } ?: details
                 val row = peers.firstOrNull { it.deviceId == d.id }
                 PeerOverview(
-                    d, l.status[d.id] ?: PeerStatus(false), listOfNotNull(seen[d.id], details.connectedAtMillis, row?.lastSeenAtMillis).maxOrNull(), row?.lastSeenAtMillis,
-                    pending[d.id], l.tunnels[d.id] ?: 0, l.offers[d.id]?.relay == true, shown,
+                    d,
+                    l.status[d.id] ?: PeerStatus(false),
+                    listOfNotNull(seen[d.id], details.connectedAtMillis, row?.lastSeenAtMillis).maxOrNull(),
+                    row?.lastSeenAtMillis,
+                    pending[d.id],
+                    l.tunnels[d.id] ?: 0,
+                    l.offers[d.id]?.relay == true,
+                    shown,
                 )
             }
         }

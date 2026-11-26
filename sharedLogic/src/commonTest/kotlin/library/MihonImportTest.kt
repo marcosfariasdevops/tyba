@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -35,10 +35,18 @@ class MihonImportTest {
     private val requests = mutableListOf<String>()
 
     private suspend fun library(): Library {
-        val http = HttpClient(MockEngine { req ->
-            if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
-        }) { expectSuccess = true }
-        val l = testLibrary(http = http, extensionHttp = HttpFetcher { requests += it.url; HttpResponse(it.url, 404, emptyMap(), "") })
+        val http = HttpClient(
+            MockEngine { req ->
+                if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
+            }
+        ) { expectSuccess = true }
+        val l = testLibrary(
+            http = http,
+            extensionHttp = HttpFetcher {
+                requests += it.url
+                HttpResponse(it.url, 404, emptyMap(), "")
+            }
+        )
         val keys = Keys()
         val repo = "https://repo.test/index.json"
         l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
@@ -163,7 +171,10 @@ class MihonImportTest {
                         varint(100, 99)
                     }
                 }
-                message(101) { string(1, "Manga Site"); varint(2, 1001) }
+                message(101) {
+                    string(1, "Manga Site")
+                    varint(2, 1001)
+                }
             },
         )
         val r = l.importMihon(p, l.mapping(p))

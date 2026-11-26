@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 

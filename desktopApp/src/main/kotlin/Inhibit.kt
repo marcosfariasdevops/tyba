@@ -46,10 +46,12 @@ internal fun inhibitWhilePlaying(controller: PlayerController, library: Library,
             held?.let { path -> runCatching { bus.getRemoteObject(PORTAL, path.path, PortalRequest::class.java).Close() } }
             held = null
             val flags = inhibitFlags(awake)
-            if (flags != 0L) held = runCatching {
-                bus.getRemoteObject(PORTAL, "/org/freedesktop/portal/desktop", InhibitPortal::class.java)
-                    .Inhibit("", UInt32(flags), mapOf("reason" to Variant("Playing media")))
-            }.getOrNull()
+            if (flags != 0L) {
+                held = runCatching {
+                    bus.getRemoteObject(PORTAL, "/org/freedesktop/portal/desktop", InhibitPortal::class.java)
+                        .Inhibit("", UInt32(flags), mapOf("reason" to Variant("Playing media")))
+                }.getOrNull()
+            }
         }
     }
 }

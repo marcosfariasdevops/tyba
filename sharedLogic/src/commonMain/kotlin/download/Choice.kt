@@ -1,20 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.bestAudio
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.primary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.bestAudio
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.primary
 
 public sealed interface DownloadChoice {
     /** One file: progressive (video+audio) or audio-only. */
     public data class Single(val stream: Stream) : DownloadChoice
+
     /** Video-only + audio-only, joined by DownloadHost.mux. */
     public data class Separate(val video: Stream, val audio: Stream) : DownloadChoice
+
     /** HLS/DASH through DownloadHost.fetchManifest (desktop only). */
     public data class Manifest(val stream: Stream, val maxHeight: Int?) : DownloadChoice
+
     /** Live, nothing usable, or manifest-only where the host cannot fetch manifests ("Download unavailable"). */
     public data object Unavailable : DownloadChoice
 }
@@ -32,7 +35,9 @@ public fun chooseDownload(
     val audio = bestAudio(streams, audioLanguage)
     val manifest = if (manifests) {
         (all.firstOrNull { it.kind == StreamKind.DASH } ?: all.firstOrNull { it.kind == StreamKind.HLS })
-    } else null
+    } else {
+        null
+    }
     val progressive = all.filter { it.kind == StreamKind.PROGRESSIVE }
 
     if (audioOnly) {
@@ -51,14 +56,23 @@ public fun chooseDownload(
     val prefer = compareBy<DownloadChoice> { it !is DownloadChoice.Single }
     val under = candidates.filter { maxHeight == null || (height(it) ?: Int.MAX_VALUE) <= maxHeight }
     // unknown height ranks lowest; nothing under the cap -> the lowest height
-    val pick = if (under.isNotEmpty()) under.sortedWith(compareByDescending<DownloadChoice> { height(it) ?: -1 }.then(prefer)).first()
-    else candidates.sortedWith(compareBy<DownloadChoice> { height(it) ?: -1 }.then(prefer)).firstOrNull()
+    val pick = if (under.isNotEmpty()) {
+        under.sortedWith(compareByDescending<DownloadChoice> { height(it) ?: -1 }.then(prefer)).first()
+    } else {
+        candidates.sortedWith(compareBy<DownloadChoice> { height(it) ?: -1 }.then(prefer)).firstOrNull()
+    }
     return pick ?: manifest?.let { DownloadChoice.Manifest(it, maxHeight) } ?: DownloadChoice.Unavailable
 }
 
 private val MIME_EXT = mapOf(
-    "video/mp4" to "mp4", "video/webm" to "webm", "audio/mp4" to "m4a", "audio/webm" to "webm",
-    "audio/mpeg" to "mp3", "audio/ogg" to "ogg", "audio/opus" to "opus", "audio/aac" to "aac",
+    "video/mp4" to "mp4",
+    "video/webm" to "webm",
+    "audio/mp4" to "m4a",
+    "audio/webm" to "webm",
+    "audio/mpeg" to "mp3",
+    "audio/ogg" to "ogg",
+    "audio/opus" to "opus",
+    "audio/aac" to "aac",
 )
 
 /** File extension (no dot) for a Single download of [stream]. */

@@ -47,22 +47,30 @@ internal fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () 
         val label = edge.label
         when {
             !edge.known -> LoadingIndicator()
+
             label != null -> {
                 Text(stringResource(if (end) Res.string.reader_next else Res.string.reader_previous), style = MaterialTheme.typography.labelLarge, color = hint)
                 Text(label, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                if (edge.missing > 0) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    // why: the reading surface can be black, white or grey, where the theme's error colour may not read; the icon marks it as a warning
-                    Icon(Icons.Outlined.WarningAmber, null)
-                    Text(pluralStringResource(Res.plurals.reader_missing, edge.missing, edge.missing), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("reader-missing"))
+                if (edge.missing > 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        // why: the reading surface can be black, white or grey, where the theme's error colour may not read; the icon marks it as a warning
+                        Icon(Icons.Outlined.WarningAmber, null)
+                        Text(pluralStringResource(Res.plurals.reader_missing, edge.missing, edge.missing), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("reader-missing"))
+                    }
                 }
-                if (end && edge.missing == 0) LoadingIndicator()
-                else Button(onGo) { Text(stringResource(if (end) Res.string.reader_read_next else Res.string.reader_read_previous)) }
+                if (end && edge.missing == 0) {
+                    LoadingIndicator()
+                } else {
+                    Button(onGo) { Text(stringResource(if (end) Res.string.reader_read_next else Res.string.reader_read_previous)) }
+                }
             }
+
             end -> {
                 Text(stringResource(Res.string.reader_end), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Text(stringResource(Res.string.reader_end_hint), color = hint, textAlign = TextAlign.Center)
                 OutlinedButton(onClose) { Text(stringResource(Res.string.reader_close)) }
             }
+
             else -> {
                 Text(stringResource(Res.string.reader_no_previous), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 OutlinedButton(onClose) { Text(stringResource(Res.string.reader_close)) }

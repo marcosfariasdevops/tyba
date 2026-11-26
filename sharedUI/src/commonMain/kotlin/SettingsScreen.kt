@@ -1,105 +1,105 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.DataSaverOn
-import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -151,6 +151,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
+
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
     SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
     INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
@@ -197,7 +198,9 @@ internal fun Section(section: SettingsSection, shown: SettingsSection?, content:
         // why: a category with one section would only repeat the page's title
         if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
         SettingsGroup { content() }
-    } else if (shown == section) SettingsGroup { content() }
+    } else if (shown == section) {
+        SettingsGroup { content() }
+    }
 }
 
 private val LocalInGroup = staticCompositionLocalOf { false }
@@ -289,7 +292,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
         onSection(hit.setting.section)
     }
     // why: a result whose row is not on the page (a section with no row of its own) would keep the target until the next page that has a row of that title
-    focus.target?.let { target -> LaunchedEffect(target) { delay(4_000); if (focus.target === target) focus.target = null } }
+    focus.target?.let { target ->
+        LaunchedEffect(target) {
+            delay(4_000)
+            if (focus.target === target) focus.target = null
+        }
+    }
 
     val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"), clearOnCollapse = true) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
@@ -300,57 +308,65 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     val multiPane = listDetailTwoPane(window)
     inner.inAppBar = !multiPane
 
-    CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) { Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
-        if (multiPane) {
-            AppBar(title, onBack, search = searchSpec, scroll = scroll)
-            // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
-            Spacer(Modifier.height(Spacing.sm))
-        }
-        ListDetail(
-            selected = section,
-            // why: the app owns which category is open (deep links, restore)
-            onSelect = { onSection(it) },
-            tag = "settings",
-            listWidth = Sizes.settingsNav,
-            anchors = SettingsPaneAnchors,
-            info = window,
-            list = {
-                Column(Modifier.fillMaxSize()) {
-                    if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
-                    val category = (section ?: SettingsSection.entries.first()).category
-                    if (multiPane) CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                        if (c != category) onSection(c.sections.first())
-                    } else SettingsPage {
-                        CategoryGroup.entries.forEach { group ->
-                            group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-                            SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                                categories.filter { it.group == group }.forEach { c ->
-                                    SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+    CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
+            if (multiPane) {
+                AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
+                Spacer(Modifier.height(Spacing.sm))
+            }
+            ListDetail(
+                selected = section,
+                // why: the app owns which category is open (deep links, restore)
+                onSelect = { onSection(it) },
+                tag = "settings",
+                listWidth = Sizes.settingsNav,
+                anchors = SettingsPaneAnchors,
+                info = window,
+                list = {
+                    Column(Modifier.fillMaxSize()) {
+                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                        // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+                        val category = (section ?: SettingsSection.entries.first()).category
+                        if (multiPane) {
+                            CategoryList(categories, category, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                                if (c != category) onSection(c.sections.first())
+                            }
+                        } else {
+                            SettingsPage {
+                                CategoryGroup.entries.forEach { group ->
+                                    group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
+                                    SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                        categories.filter { it.group == group }.forEach { c ->
+                                            SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            },
-            detail = { key, pane ->
-                val category = (key ?: SettingsSection.entries.first()).category
-                if (multiPane) {
-                    // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
-                    Box(
-                        Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
-                            .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
-                    ) {
-                        SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
+                },
+                detail = { key, pane ->
+                    val category = (key ?: SettingsSection.entries.first()).category
+                    if (multiPane) {
+                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
+                        Box(
+                            Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
+                                .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        ) {
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
+                            SettingsPage { CategoryContent(library, category, null, section) }
+                        }
                     }
-                } else Column(Modifier.fillMaxSize()) {
-                    AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                    SettingsPage { CategoryContent(library, category, null, section) }
-                }
-            },
-        )
-    } }
+                },
+            )
+        }
+    }
 }
 
 // why: the list pane's width snaps to narrow, its default, or wide
@@ -368,8 +384,10 @@ private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCat
         // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
         group.title?.let {
             Text(
-                stringResource(it), Modifier.padding(start = Spacing.md, top = Spacing.lg, bottom = Spacing.xs),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                stringResource(it),
+                Modifier.padding(start = Spacing.md, top = Spacing.lg, bottom = Spacing.xs),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
@@ -400,10 +418,13 @@ internal fun SettingsPage(heading: String? = null, content: @Composable ColumnSc
         // why: the window's margin (16dp compact, 24dp from medium) is where a group's edge sits; a group already insets itself by GroupInset
         val inset = (LocalShell.current.window.windowMargin - GroupInset).coerceAtLeast(0.dp)
         Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(start = inset, end = inset, top = Spacing.sm, bottom = Spacing.xl)) {
-            if (heading != null) Text(
-                heading, Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            if (heading != null) {
+                Text(
+                    heading,
+                    Modifier.semantics { heading() }.padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.xs),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
             content()
         }
     }
@@ -457,12 +478,14 @@ private fun RowTile(
     val flash = remember { Animatable(0f) }
     val flashColor = MaterialTheme.colorScheme.primary
     // why: a picked search result lands on its row: scrolled into view, then a tint that fades
-    if (target != null && target.id == setting?.id) LaunchedEffect(target) {
-        requester.bringIntoView()
-        flash.snapTo(1f)
-        delay(600)
-        flash.animateTo(0f, tween(1_200))
-        if (focus.target === target) focus.target = null
+    if (target != null && target.id == setting?.id) {
+        LaunchedEffect(target) {
+            requester.bringIntoView()
+            flash.snapTo(1f)
+            delay(600)
+            flash.animateTo(0f, tween(1_200))
+            if (focus.target === target) focus.target = null
+        }
     }
     val inGroup = LocalInGroup.current
     val (tileShape, place) = rememberTileShape()
@@ -472,10 +495,13 @@ private fun RowTile(
     val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
     val headline: @Composable () -> Unit = {
         val help = setting?.help
-        if (help == null) Text(title)
-        else Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false))
-            HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
+        if (help == null) {
+            Text(title)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f, fill = false))
+                HelpButton(title, stringResource(help), Modifier.padding(start = Spacing.xs))
+            }
         }
     }
     val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
@@ -488,12 +514,19 @@ private fun RowTile(
     when {
         // why: Material's checked list item announces a checkbox, a settings switch row is a switch
         toggle != null -> ListItem(
-            headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier)
+            headline,
+            row.then(if (inGroup) Modifier.clip(tileShape) else Modifier)
                 .toggleable(toggle.checked, enabled, role = Role.Switch, onValueChange = toggle.onChange),
-            supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors,
+            supportingContent = supporting,
+            leadingContent = lead,
+            trailingContent = trail,
+            colors = colors,
         )
+
         onClick != null && inGroup -> SegmentedListItem(onClick, shapes, row, enabled, colors = segmented, leadingContent = lead, trailingContent = trail, supportingContent = supporting, contentPadding = padding, content = headline)
+
         onClick != null -> ListItem(onClick, row, enabled, shapes = shapes, leadingContent = lead, trailingContent = trail, supportingContent = supporting, colors = colors, contentPadding = padding, content = headline)
+
         else -> ListItem(headline, row.then(if (inGroup) Modifier.clip(tileShape) else Modifier), supportingContent = supporting, leadingContent = lead, trailingContent = trail, colors = colors)
     }
 }
@@ -533,7 +566,12 @@ internal fun <T> ChoiceRow(setting: Setting, library: Library, options: List<Pai
 internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
-    if (open) ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }) { open = false; onPick(it) }
+    if (open) {
+        ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }) {
+            open = false
+            onPick(it)
+        }
+    }
 }
 
 /** A choice that is not a setting of its own, one of a list of rows whose titles are computed. */
@@ -541,7 +579,12 @@ internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, sel
 internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
-    if (open) ChoiceDialog(title, hint, options, selected, { open = false }) { open = false; onPick(it) }
+    if (open) {
+        ChoiceDialog(title, hint, options, selected, { open = false }) {
+            open = false
+            onPick(it)
+        }
+    }
 }
 
 @Composable

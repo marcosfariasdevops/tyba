@@ -76,8 +76,10 @@ class CopiesTest {
     @Test fun oneSourceTakesPartInAGroupOnceAndTheNewestWins() {
         val a = series(mangaA, ContentType.COMIC, entry(mangaA, "a3", 3.0))
         val b = series(
-            mangaB, ContentType.COMIC,
-            entry(mangaB, "b3old", 3.0, at = t0), entry(mangaB, "b3new", 3.0, section = 2, at = t0 + day),
+            mangaB,
+            ContentType.COMIC,
+            entry(mangaB, "b3old", 3.0, at = t0),
+            entry(mangaB, "b3new", 3.0, section = 2, at = t0 + day),
         )
         assertEquals(setOf(setOf("a3", "b3new")), members(a, b).ids())
     }

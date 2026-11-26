@@ -3,28 +3,28 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -40,7 +40,10 @@ class BookmarkPanesTest {
     private fun SystemBack(content: @Composable () -> Unit) {
         val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
         val input = remember { DirectNavigationEventInput() }
-        DisposableEffect(dispatcher) { dispatcher?.addInput(input); onDispose { dispatcher?.removeInput(input) } }
+        DisposableEffect(dispatcher) {
+            dispatcher?.addInput(input)
+            onDispose { dispatcher?.removeInput(input) }
+        }
         systemBack = { input.backCompleted() }
         content()
     }

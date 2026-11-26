@@ -19,15 +19,20 @@ private val mac = "mac" in os
 /** HotSpot's native memory tracking summary, or null when the JVM started without `-XX:NativeMemoryTracking`. */
 internal fun nativeMemorySummary(): String? = runCatching {
     val out = ManagementFactory.getPlatformMBeanServer().invoke(
-        ObjectName("com.sun.management:type=DiagnosticCommand"), "vmNativeMemory",
-        arrayOf<Any>(arrayOf("summary", "scale=KB")), arrayOf("[Ljava.lang.String;"),
+        ObjectName("com.sun.management:type=DiagnosticCommand"),
+        "vmNativeMemory",
+        arrayOf<Any>(arrayOf("summary", "scale=KB")),
+        arrayOf("[Ljava.lang.String;"),
     ) as String
     out.takeIf { "Total:" in it }
 }.getOrNull()
 
 // why: K32GetProcessMemoryInfo fills PROCESS_MEMORY_COUNTERS: on 64-bit two DWORDs, then eight SIZE_Ts
 private fun windowsMemory(): Map<String, Long> {
-    val counters = Memory(72).apply { clear(); setInt(0, 72) }
+    val counters = Memory(72).apply {
+        clear()
+        setInt(0, 72)
+    }
     val self = Function.getFunction("kernel32", "GetCurrentProcess").invokePointer(arrayOf())
     if (Function.getFunction("kernel32", "K32GetProcessMemoryInfo").invokeInt(arrayOf(self, counters, 72)) == 0) return emptyMap()
     return mapOf("rss" to counters.getLong(16) / 1024, "peak" to counters.getLong(8) / 1024, "private" to counters.getLong(56) / 1024)

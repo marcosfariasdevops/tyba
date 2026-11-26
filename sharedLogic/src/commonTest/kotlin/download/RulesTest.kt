@@ -1,18 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction as A
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction as A
 
 class RulesTest {
     @Test fun transitionTable() {
@@ -23,8 +23,11 @@ class RulesTest {
             DownloadEvent.FILE_MISSING to mapOf(DONE to MISSING),
             DownloadEvent.RELAUNCH to mapOf(RUNNING to QUEUED),
         )
-        for (ev in DownloadEvent.values()) for (st in DownloadStatus.values())
-            assertEquals(table.getValue(ev)[st], nextStatus(st, ev, attempts = 1), "$st $ev")
+        for (ev in DownloadEvent.values()) {
+            for (st in DownloadStatus.values()) {
+                assertEquals(table.getValue(ev)[st], nextStatus(st, ev, attempts = 1), "$st $ev")
+            }
+        }
         assertEquals(QUEUED, nextStatus(RUNNING, DownloadEvent.FAIL, 2))
         assertEquals(QUEUED, nextStatus(RUNNING, DownloadEvent.FAIL, 3))
         assertEquals(FAILED, nextStatus(RUNNING, DownloadEvent.FAIL, 4))
@@ -45,7 +48,10 @@ class RulesTest {
         val t = ArchiveTrigger()
         var now = 0L
         val fired = mutableListOf<Long>()
-        fun tick(playing: Boolean) { if (t.onState(playing, now)) fired += now; now += 1000 }
+        fun tick(playing: Boolean) {
+            if (t.onState(playing, now)) fired += now
+            now += 1000
+        }
         repeat(10) { tick(true) }
         repeat(20) { tick(false) }
         repeat(40) { tick(true) }
@@ -78,8 +84,12 @@ class RulesTest {
         val b = dl("B", size = 60, completed = 10)
         val c = dl("C", size = 60, completed = 70)
         val all = listOf(
-            dl("M", DownloadKind.MANUAL, size = 500), dl("P", pinned = true, size = 500),
-            a, b, c, dl("D", status = QUEUED),
+            dl("M", DownloadKind.MANUAL, size = 500),
+            dl("P", pinned = true, size = 500),
+            a,
+            b,
+            c,
+            dl("D", status = QUEUED),
         )
         val watched = mapOf("s/A" to 100L, "s/B" to 50L)
         assertEquals(180, archiveUsedBytes(all))
@@ -103,8 +113,12 @@ class RulesTest {
             FeedItem("s", id, creator, creator, type, id, "u", publishedAtMillis = at)
         val yes = item("yes", 1001)
         val items = listOf(
-            item("old", 999), yes, item("nodate", null), item("live", 2000, type = ContentType.LIVE),
-            item("have", 2000), item("off", 5000, creator = "off"),
+            item("old", 999),
+            yes,
+            item("nodate", null),
+            item("live", 2000, type = ContentType.LIVE),
+            item("have", 2000),
+            item("off", 5000, creator = "off"),
         )
         assertEquals(listOf(yes), alwaysArchiveCandidates(subs, items, setOf("s/have")))
     }
@@ -133,7 +147,9 @@ class RulesTest {
 
     @Test fun keptBytesCountsManualAndPinned() {
         val all = listOf(
-            dl("M", DownloadKind.MANUAL, size = 5), dl("P", pinned = true, size = 7), dl("A", size = 100),
+            dl("M", DownloadKind.MANUAL, size = 5),
+            dl("P", pinned = true, size = 7),
+            dl("A", size = 100),
             dl("Q", DownloadKind.MANUAL, status = QUEUED, size = 1000),
         )
         assertEquals(12, keptBytes(all))

@@ -22,7 +22,10 @@ class SearchKeysTest {
 
     @Test fun defaultKeys() {
         val k = searchKeys(names, emptyMap())
-        assertEquals("yt", k["yt.ext"]); assertEquals("tw", k["tw.ext"]); assertEquals("pe", k["pt.ext"]); assertEquals("pi", k["pi.ext"])
+        assertEquals("yt", k["yt.ext"])
+        assertEquals("tw", k["tw.ext"])
+        assertEquals("pe", k["pt.ext"])
+        assertEquals("pi", k["pi.ext"])
         val m = k.getValue("ytm.ext")
         assertTrue(m.startsWith("yo") && m != "yt")
         assertEquals(k.size, k.values.toSet().size)

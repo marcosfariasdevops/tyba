@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.capabilitiesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -89,14 +89,24 @@ public class TimedCommentsTrack(
         val it = windows.iterator()
         while (it.hasNext()) {
             val w = it.next()
-            if (w.from <= u && f <= w.until) { f = minOf(f, w.from); u = maxOf(u, w.until); it.remove() }
+            if (w.from <= u && f <= w.until) {
+                f = minOf(f, w.from)
+                u = maxOf(u, w.until)
+                it.remove()
+            }
         }
         val i = windows.indexOfFirst { it.from > f }.let { if (it < 0) windows.size else it }
         windows.add(i, Window(f, u))
     }
 
     private fun evict(position: Double) {
-        fun dist(w: Window) = if (position < w.from) w.from - position else if (position >= w.until) position - w.until else 0.0
+        fun dist(w: Window) = if (position < w.from) {
+            w.from - position
+        } else if (position >= w.until) {
+            position - w.until
+        } else {
+            0.0
+        }
         while (byTime.size > maxComments && windows.size > 1) {
             val far = windows.maxBy { dist(it) }
             windows.remove(far)
@@ -107,7 +117,10 @@ public class TimedCommentsTrack(
     private fun lowerBound(t: Double): Int {
         var lo = 0
         var hi = byTime.size
-        while (lo < hi) { val m = (lo + hi) ushr 1; if (byTime[m].atSeconds < t) lo = m + 1 else hi = m }
+        while (lo < hi) {
+            val m = (lo + hi) ushr 1
+            if (byTime[m].atSeconds < t) lo = m + 1 else hi = m
+        }
         return lo
     }
 

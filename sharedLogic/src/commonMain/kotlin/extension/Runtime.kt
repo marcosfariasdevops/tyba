@@ -9,6 +9,8 @@ import com.dokar.quickjs.binding.function
 import com.fleeksoft.ksoup.Ksoup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -23,8 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.ktor.http.Url
@@ -136,8 +136,10 @@ public class ExtensionRuntime private constructor(
 ) : AutoCloseable {
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
+
     /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
     public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+
     /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
     public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
 
@@ -157,34 +159,50 @@ public class ExtensionRuntime private constructor(
     }
     public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
     public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+
     // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
     public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
+
     // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
     public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
+
     // why: extensions before API 1.18.0 lack comments; their items have none
     public suspend fun hasComments(): Boolean = implements("comments")
+
     /** The orders this source's `comments` takes (API 1.21.0); empty for an older extension, which has the one order. */
     public fun commentSorts(): List<CommentSort> = manifest.commentSortsOf(sourceId)
+
     // why: the sort is passed only when the manifest lists orders, so an older `comments(id, cursor, source)` still finds the source in third place
     public suspend fun comments(id: String, cursor: String? = null, sort: CommentSort? = null): Page<Comment>? =
-        if (!implements("comments")) null
-        else if (commentSorts().isEmpty()) call("comments", JsonPrimitive(id), cursor.js())
-        else call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
+        if (!implements("comments")) {
+            null
+        } else if (commentSorts().isEmpty()) {
+            call("comments", JsonPrimitive(id), cursor.js())
+        } else {
+            call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
+        }
+
     // why: extensions before API 1.20.0 lack suggestions; they offer none
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
+
     // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
+
     /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
     public suspend fun series(id: String, languages: List<String>? = null): Series =
         call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> =
         call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
+
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
+
     /** The works the source lists under tag [tagId] (API 1.30.0), a page at a time. */
     public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = call("tagged", JsonPrimitive(tagId), cursor.js())
+
     // why: extensions before API 1.26.0 lack pages; their items have no page images
     public suspend fun hasPages(): Boolean = implements("pages")
+
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())

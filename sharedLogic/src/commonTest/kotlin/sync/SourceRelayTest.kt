@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -14,8 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -45,7 +45,10 @@ private class FakePeers(var relaying: List<String> = listOf(PEER), var status: I
     override fun relays(deviceId: String) = deviceId in relaying
     override suspend fun name(deviceId: String) = "Desktop"
     override suspend fun proxy(deviceId: String) = RelayProxy(deviceId, "Desktop", LoopbackProxy { _, _ -> throw IOException("unused") })
-    override suspend fun fetcher(deviceId: String) = HttpFetcher { fetched += it.url; HttpResponse(it.url, status, emptyMap(), "") }
+    override suspend fun fetcher(deviceId: String) = HttpFetcher {
+        fetched += it.url
+        HttpResponse(it.url, status, emptyMap(), "")
+    }
 }
 
 class SourceRelayTest {
@@ -55,7 +58,10 @@ class SourceRelayTest {
     private suspend fun library(peers: RelayPeers): Library {
         val l = Library(
             testDatabase(),
-            extensionHttp = HttpFetcher { direct += it.url; HttpResponse(it.url, directStatus, emptyMap(), "") },
+            extensionHttp = HttpFetcher {
+                direct += it.url
+                HttpResponse(it.url, directStatus, emptyMap(), "")
+            },
             scope = CoroutineScope(Dispatchers.Unconfined),
             relayPeers = peers,
         )

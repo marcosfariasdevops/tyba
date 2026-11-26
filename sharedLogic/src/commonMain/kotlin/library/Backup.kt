@@ -2,10 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.deferredTransaction
 import androidx.room.useReaderConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -14,13 +17,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
@@ -36,20 +36,31 @@ public const val AUTO_BACKUP_FOLDER: String = "device.autobackup.folder"
 public const val AUTO_BACKUP_LAST: String = "device.autobackup.last"
 public val AutoBackupFolderPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_FOLDER, PrefScope.DEVICE)
 public val AutoBackupLastPref: Pref<String?> = optionalStringPref(AUTO_BACKUP_LAST, PrefScope.DEVICE)
+
 /** When an auto-backup last tried and failed. */
 internal val AutoBackupTriedPref: Pref<String?> = optionalStringPref("device.autobackup.tried", PrefScope.DEVICE)
 
 /** How often a due auto-backup runs (#172). */
 public enum class AutoBackupInterval(public val millis: Long) {
-    HOURS_6(6 * 3_600_000L), HOURS_12(12 * 3_600_000L), HOURS_24(24 * 3_600_000L), DAYS_2(48 * 3_600_000L), WEEK(7 * 24 * 3_600_000L),
+    HOURS_6(6 * 3_600_000L),
+    HOURS_12(12 * 3_600_000L),
+    HOURS_24(24 * 3_600_000L),
+    DAYS_2(48 * 3_600_000L),
+    WEEK(7 * 24 * 3_600_000L),
 }
 public val AutoBackupIntervalPref: Pref<AutoBackupInterval> = enumPref("device.autobackup.interval", PrefScope.DEVICE, AutoBackupInterval.HOURS_24)
 public const val AUTO_BACKUP_KEEP_MAX: Int = 30
+
 /** How many auto-backups stay in the folder; older ones are deleted after each successful write. */
 public val AutoBackupKeepPref: Pref<Int> = Pref("device.autobackup.keep", PrefScope.DEVICE, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 1..AUTO_BACKUP_KEEP_MAX } }
+
 /** The sections an auto-backup holds; never Secrets, since an auto-backup is never encrypted (ADR 0086). */
-public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref("device.autobackup.sections", PrefScope.DEVICE, DEFAULT_BACKUP_SECTIONS,
-    { s -> s.sortedBy { it.ordinal }.joinToString(",") { it.name } }) { v ->
+public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref(
+    "device.autobackup.sections",
+    PrefScope.DEVICE,
+    DEFAULT_BACKUP_SECTIONS,
+    { s -> s.sortedBy { it.ordinal }.joinToString(",") { it.name } }
+) { v ->
     v.split(',').mapNotNull { n -> BackupSection.entries.firstOrNull { it.name == n } }.toSet().minus(BackupSection.SECRETS).ifEmpty { null }
 }
 
@@ -57,8 +68,10 @@ public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref("device.autob
 public interface AutoBackupFolder {
     /** Writes the file [name] with [bytes]. */
     public suspend fun write(name: String, bytes: ByteArray)
+
     /** The names of the files in the folder. */
     public suspend fun list(): List<String>
+
     /** Deletes the file [name]. */
     public suspend fun delete(name: String)
 }
@@ -71,9 +84,25 @@ public open class BackupRejected(message: String) : Exception(message)
 public class WrongBackupPassword : BackupRejected("Wrong password, or the file is damaged")
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
-@Serializable internal data class BSub(val source: String, val creatorId: String, val name: String, val url: String? = null, val avatar: String? = null, val addedAtMillis: Long = 0, val alwaysArchiveSinceMillis: Long? = null, val category: String? = null, val notify: Boolean = true, val notifyMode: String? = null, val kind: String? = null,
+
+@Serializable internal data class BSub(
+    val source: String,
+    val creatorId: String,
+    val name: String,
+    val url: String? = null,
+    val avatar: String? = null,
+    val addedAtMillis: Long = 0,
+    val alwaysArchiveSinceMillis: Long? = null,
+    val category: String? = null,
+    val notify: Boolean = true,
+    val notifyMode: String? = null,
+    val kind: String? = null,
     // why: null = a backup from before #168 (or not known when it was made); restore keeps the local value then
-    val uploadGapMillis: Long? = null, val description: String? = null, val tags: String? = null)
+    val uploadGapMillis: Long? = null,
+    val description: String? = null,
+    val tags: String? = null
+)
+
 @Serializable internal data class BGroup(
     val name: String,
     val position: Int,
@@ -93,8 +122,11 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     /** The ticked media links (ADR 0071), indexes into [Backup.mediaLinks]. */
     val mediaLinks: List<Int> = emptyList(),
 )
+
 @Serializable internal data class BRepo(val url: String, val publicKey: String)
+
 @Serializable internal data class BGrant(val extensionId: String, val domain: String)
+
 @Serializable internal data class BHistory(
     val source: String,
     val itemId: String,
@@ -117,6 +149,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 @Serializable internal data class BPartProgress(
     val source: String,
     val itemId: String,
@@ -126,6 +159,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val finished: Boolean = false,
     val updatedAtMillis: Long,
 )
+
 @Serializable internal data class BBookmark(
     val source: String,
     val itemId: String,
@@ -142,6 +176,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 @Serializable internal data class BPending(
     val source: String,
     val seriesId: String,
@@ -152,6 +187,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val page: Int = 0,
     val addedAtMillis: Long,
 )
+
 @Serializable internal data class BTrackerRecord(
     val source: String,
     val seriesId: String,
@@ -168,6 +204,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     val finishedOn: String? = null,
     val updatedAtMillis: Long = 0,
 )
+
 @Serializable internal data class BCustomVolume(
     val source: String,
     val seriesId: String,
@@ -181,6 +218,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
 )
 internal fun CustomVolume.toWire() = BCustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
 internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
+
 @Serializable internal data class BTracked(
     val source: String,
     val seriesId: String,
@@ -201,6 +239,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val updatedAtMillis: Long,
     val tags: String = "",
 )
+
 @Serializable internal data class BWatchSession(
     val source: String,
     val itemId: String,
@@ -214,6 +253,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val deviceId: String? = null,
     val deviceName: String? = null,
 )
+
 @Serializable internal data class BDownload(
     val source: String,
     val itemId: String,
@@ -239,6 +279,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 @Serializable internal data class BPlaylistItem(
     val source: String,
     val itemId: String,
@@ -254,6 +295,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 @Serializable internal data class BPlaylist(
     val name: String,
     val builtin: BuiltinPlaylist? = null,
@@ -270,8 +312,11 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val folders: List<Int> = emptyList(),
     val excluded: List<BItemKey> = emptyList(),
 )
+
 @Serializable internal data class BItemKey(val source: String, val itemId: String)
+
 @Serializable internal data class BMemberKey(val source: String, val kind: SubscriptionKind, val refId: String)
+
 @Serializable internal data class BMember(
     val source: String,
     val kind: SubscriptionKind,
@@ -281,6 +326,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val url: String? = null,
     val type: ContentType? = null,
 )
+
 /** [members] in position order; [avatar] the member whose avatar shows. */
 @Serializable internal data class BMediaLink(
     val name: String,
@@ -289,8 +335,11 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     val avatar: BMemberKey? = null,
     val members: List<BMember> = emptyList(),
 )
+
 @Serializable internal data class BExternalId(val localKey: String, val scheme: String, val id: String, val origin: ExternalIdOrigin, val confirmed: Boolean = false)
+
 @Serializable internal data class BFolder(val name: String, val createdAtMillis: Long = 0)
+
 @Serializable internal data class BQueueItem(
     val source: String,
     val itemId: String,
@@ -305,6 +354,7 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 @Serializable internal data class BUpdate(
     val source: String,
     val itemId: String,
@@ -321,9 +371,12 @@ internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
 )
+
 /** An installed extension, never its code (ADR 0085): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
 @Serializable internal data class BExtension(val id: String, val repoUrl: String, val name: String, val version: String, val domains: List<String> = emptyList())
+
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
+
 /** A backup file: the [sections] it holds and, by table name, each table it carries (ADR 0090). A table absent from [tables] is left alone by a restore. */
 @Serializable internal data class Backup(val version: Int, val createdAtMillis: Long, val sections: Set<BackupSection>, val tables: Map<String, JsonElement> = emptyMap())
 
@@ -337,15 +390,19 @@ internal class Present<W>(val table: BackupTable<W>, val value: W) {
 internal class DecodedBackup(val backup: Backup, val tables: List<Present<*>>) {
     val createdAtMillis: Long get() = backup.createdAtMillis
     val sections: Set<BackupSection> get() = backup.sections
+
     /** The repos the file carries, empty when it has no trust table. */
     val repos: List<BRepo> get() = tables.firstNotNullOfOrNull { (it.value as? BTrust)?.repos }.orEmpty()
 }
 
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, description = description, tags = tags)
+
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
-internal fun BSub.toEntity(local: Subscription? = null) = Subscription(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
+internal fun BSub.toEntity(local: Subscription? = null) = Subscription(
+    source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
     lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
-    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty())
+    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty()
+)
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
     name = name, position = position, types = types, sources = sources, allChannels = allChannels, members = members.map { BKey(source = it.source, creatorId = it.creatorId) },
@@ -463,7 +520,10 @@ internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMem
     }
 }
 
-private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
 
 /**
  * The [sections] of the library as a gzip backup (ADR 0085), encrypted with [password] when one is given (ADR 0086). Secrets need a password.
@@ -552,10 +612,14 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
         throw BackupRejected("Unreadable backup: ${e.message}")
     }
     // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
-    val backup = if (encrypted) read else read.copy(
-        sections = read.sections - BackupSection.SECRETS,
-        tables = read.tables.filterKeys { name -> BackupTables.all.firstOrNull { it.name == name }?.section != BackupSection.SECRETS },
-    )
+    val backup = if (encrypted) {
+        read
+    } else {
+        read.copy(
+            sections = read.sections - BackupSection.SECRETS,
+            tables = read.tables.filterKeys { name -> BackupTables.all.firstOrNull { it.name == name }?.section != BackupSection.SECRETS },
+        )
+    }
     // why: every known table is decoded now, so a bad file is refused before anything is written
     val present = try {
         BackupTables.all.mapNotNull { t -> backup.tables[t.name]?.let { t.presentFrom(it) } }
@@ -607,8 +671,14 @@ public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
     // why: pruning comes after the write so a failed write never costs an old copy
     try {
         backupsToPrune(folder.list(), prefValue(AutoBackupKeepPref)).forEach { name ->
-            try { folder.delete(name) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            try {
+                folder.delete(name)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {}
         }
-    } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {}
     return true
 }

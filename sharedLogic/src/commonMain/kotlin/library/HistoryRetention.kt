@@ -5,7 +5,11 @@ import androidx.room.useWriterConnection
 
 /** How long a history row is kept after it was last watched (ADR 0043). */
 public enum class Retention(public val days: Int?) {
-    FOREVER(null), DAYS_7(7), DAYS_30(30), DAYS_90(90), YEAR(365),
+    FOREVER(null),
+    DAYS_7(7),
+    DAYS_30(30),
+    DAYS_90(90),
+    YEAR(365),
 }
 
 /** Synced; ends up as the rule of every source that has no [historyKeepPref] of its own. */

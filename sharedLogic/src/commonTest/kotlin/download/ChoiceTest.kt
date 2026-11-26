@@ -16,8 +16,13 @@ class ChoiceTest {
     private val hls = Stream("h", StreamKind.HLS)
 
     private fun choose(
-        vararg s: Stream, cap: Int? = null, audioOnly: Boolean = false, lang: String? = null,
-        manifests: Boolean = false, live: Boolean = false, type: ContentType = ContentType.VIDEO,
+        vararg s: Stream,
+        cap: Int? = null,
+        audioOnly: Boolean = false,
+        lang: String? = null,
+        manifests: Boolean = false,
+        live: Boolean = false,
+        type: ContentType = ContentType.VIDEO,
     ) = chooseDownload(Streams(s.toList(), live = live), type, cap, audioOnly, lang, manifests)
 
     @Test fun separateBeatsProgressiveUnderCap() {
@@ -51,7 +56,8 @@ class ChoiceTest {
     }
 
     @Test fun audioOnly() {
-        val en = aud("en", 128); val de = aud("de", 64)
+        val en = aud("en", 128)
+        val de = aud("de", 64)
         assertEquals(DownloadChoice.Single(de), choose(en, de, audioOnly = true, lang = "de"))
         assertEquals(DownloadChoice.Single(en), choose(en, de, audioOnly = true))
         assertEquals(DownloadChoice.Single(prog(null)), choose(prog(null), audioOnly = true))
@@ -65,8 +71,10 @@ class ChoiceTest {
     }
 
     @Test fun subtitles() {
-        val enAuto = Subtitle("1", "en", auto = true); val en = Subtitle("2", "en", auto = false)
-        val de = Subtitle("3", "de", auto = false); val fr = Subtitle("4", "fr", auto = false)
+        val enAuto = Subtitle("1", "en", auto = true)
+        val en = Subtitle("2", "en", auto = false)
+        val de = Subtitle("3", "de", auto = false)
+        val fr = Subtitle("4", "fr", auto = false)
         val all = listOf(enAuto, en, de, fr)
         assertEquals(listOf(de, en), pickSubtitles(all, "de"))
         assertEquals(listOf(en), pickSubtitles(all, "en"))

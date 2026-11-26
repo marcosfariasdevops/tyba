@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -21,7 +21,9 @@ public object Diagnostics {
     @Volatile public var memory: MemoryHistory? = null
     private val probes = CopyOnWriteArrayList<MemoryProbe>(listOf(procStatusProbe(), heapProbe()))
     private val facts = ConcurrentHashMap<String, String>()
+
     @Volatile private var setup: () -> Map<String, String> = { emptyMap() }
+
     @Volatile private var dir: File? = null
 
     /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. */
@@ -35,13 +37,19 @@ public object Diagnostics {
     }
 
     /** A platform's own readings, added to every sample. */
-    public fun addProbe(probe: MemoryProbe) { probes += probe }
+    public fun addProbe(probe: MemoryProbe) {
+        probes += probe
+    }
 
     /** A fact about this run's setup for the report, such as `render` = `OPENGL`; the same [key] again replaces it. */
-    public fun fact(key: String, value: String) { facts[key] = value }
+    public fun fact(key: String, value: String) {
+        facts[key] = value
+    }
 
     /** Notes what happened now, so a jump in the history can be tied to it. Does nothing before [open]. */
-    public fun mark(text: String) { memory?.mark(text) }
+    public fun mark(text: String) {
+        memory?.mark(text)
+    }
 
     public fun sample(): Map<String, Long> = buildMap {
         probes.forEach { p -> runCatching { putAll(p.read()) } }
@@ -79,6 +87,13 @@ public object Diagnostics {
         get() = trackingFlag?.exists() == true
         set(on) {
             val f = trackingFlag ?: return
-            runCatching { if (on) { f.parentFile?.mkdirs(); f.writeText("") } else f.delete() }
+            runCatching {
+                if (on) {
+                    f.parentFile?.mkdirs()
+                    f.writeText("")
+                } else {
+                    f.delete()
+                }
+            }
         }
 }

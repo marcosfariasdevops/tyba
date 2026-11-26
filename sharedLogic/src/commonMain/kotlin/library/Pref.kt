@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /** Where a setting lives: [DEVICE] stays on this device (backups neither export nor restore it); [SYNCED] travels in backups. */
 public enum class PrefScope {
-    DEVICE, SYNCED;
+    DEVICE,
+    SYNCED;
 
     public companion object {
         /** The scope of a stored row, read from its key, so rows without a [Pref] (older or unknown keys) follow the same rule. */

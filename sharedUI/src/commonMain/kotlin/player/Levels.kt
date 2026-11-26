@@ -38,7 +38,9 @@ class VideoDim : Levels {
     private var level by mutableFloatStateOf(1f)
     override val videoDim: Float get() = dimAlpha(level)
     override fun brightness(system: Boolean): Float = level
-    override fun setBrightness(level: Float, system: Boolean) { this.level = level.coerceIn(0f, 1f) }
+    override fun setBrightness(level: Float, system: Boolean) {
+        this.level = level.coerceIn(0f, 1f)
+    }
 }
 
 // why: fully black would look like a broken video, so the lowest level still shows it

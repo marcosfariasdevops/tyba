@@ -3,15 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.watchNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,8 +28,10 @@ import kotlin.time.Duration.Companion.hours
 public sealed interface StartupNotice {
     /** The one-time category split kept some edited groups as the user's. */
     public data object CategoriesSplit : StartupNotice
+
     /** The first refresh could not update [count] subscriptions. */
     public data class RefreshFailed(val count: Int) : StartupNotice
+
     /** [count] subscriptions have no installed extension. */
     public data class NoExtension(val count: Int) : StartupNotice
 }
@@ -84,7 +86,9 @@ internal suspend fun Library.runDeviceSync() = coroutineScope {
     val shouldRun = combine(pref(SyncOnPref), syncHost.deviceSyncAllowed, pref(SyncReachablePref), ::syncShouldRun)
     combine(shouldRun, syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
         attempt {
-            if (v == NetworkVerdict.NONE) deviceSync.stop() else {
+            if (v == NetworkVerdict.NONE) {
+                deviceSync.stop()
+            } else {
                 deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
                 deviceSync.start()
             }

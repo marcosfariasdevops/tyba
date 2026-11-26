@@ -12,13 +12,13 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.asImage
+import coil3.decode.DataSource
 import coil3.intercept.Interceptor
 import coil3.network.HttpException
 import coil3.network.NetworkResponse
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
-import coil3.decode.DataSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -35,14 +35,18 @@ class ThumbnailRetryUiTest {
     /** Fails every URL but "ok" with [code]; serves a 1x1 bitmap for "ok". */
     private fun fakeLoader(code: Int) = SingletonImageLoader.setUnsafe { context ->
         ImageLoader.Builder(context).components {
-            add(Interceptor { chain ->
-                val url = chain.request.data.toString()
-                requested += url
-                if (url == "ok") {
-                    val bmp = org.jetbrains.skia.Bitmap().apply { allocN32Pixels(1, 1) }
-                    SuccessResult(bmp.asImage(), chain.request, DataSource.NETWORK) as ImageResult
-                } else ErrorResult(null, chain.request, HttpException(NetworkResponse(code = code)))
-            })
+            add(
+                Interceptor { chain ->
+                    val url = chain.request.data.toString()
+                    requested += url
+                    if (url == "ok") {
+                        val bmp = org.jetbrains.skia.Bitmap().apply { allocN32Pixels(1, 1) }
+                        SuccessResult(bmp.asImage(), chain.request, DataSource.NETWORK) as ImageResult
+                    } else {
+                        ErrorResult(null, chain.request, HttpException(NetworkResponse(code = code)))
+                    }
+                }
+            )
         }.build()
     }
 

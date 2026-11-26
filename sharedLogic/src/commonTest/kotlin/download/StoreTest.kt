@@ -2,13 +2,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -40,7 +40,8 @@ class StoreTest {
         val f = File(outside, "f.mp4").apply { writeText("x") }
         val sub = File(outside, "f.vtt").apply { writeText("x") }
         store().deleteFiles(row(f.path, listOf(Subtitle(sub.path, "en"))), "T", a)
-        assertTrue(f.exists()); assertTrue(sub.exists())
+        assertTrue(f.exists())
+        assertTrue(sub.exists())
     }
 
     @Test fun moveCopiesThenDeletes() = runTest {
@@ -51,7 +52,8 @@ class StoreTest {
         assertEquals(File(b, "f.mp4").path, saved!!.path)
         assertEquals("video", File(b, "f.mp4").readText())
         assertEquals("sub", File(b, "f.en.vtt").readText())
-        assertFalse(f.exists()); assertFalse(sub.exists())
+        assertFalse(f.exists())
+        assertFalse(sub.exists())
         assertFalse(store().move(row(File(outside, "g").path), b) {})
     }
 

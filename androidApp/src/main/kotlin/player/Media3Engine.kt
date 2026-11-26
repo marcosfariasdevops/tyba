@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import android.content.ComponentName
 import android.content.Context
 import android.media.audiofx.LoudnessEnhancer
@@ -9,6 +7,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -20,15 +19,18 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import androidx.core.net.toUri
 import com.google.common.util.concurrent.ListenableFuture
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
@@ -37,13 +39,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import java.io.File
-import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 
 private const val NORMALIZE_GAIN_MILLIBELS = 600
 
@@ -88,8 +88,12 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyNormalize()
+
             // why: the TextureView keeps the previous item's last frame until the new one draws its first
-            override fun onRenderedFirstFrame() { rendered = true; publish() }
+            override fun onRenderedFirstFrame() {
+                rendered = true
+                publish()
+            }
         })
         exo.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -108,16 +112,24 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     val sessionPlayer: Player = object : ForwardingPlayer(exo) {
         private val nav = setOf(
-            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_NEXT,
+            Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_TO_PREVIOUS,
+            Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
         )
 
         override fun getAvailableCommands(): Player.Commands {
             val b = super.getAvailableCommands().buildUpon()
-            if (hasNext) b.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-            else b.removeAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-            if (hasPrev) b.addAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
-            else b.removeAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            if (hasNext) {
+                b.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            } else {
+                b.removeAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            }
+            if (hasPrev) {
+                b.addAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            } else {
+                b.removeAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            }
             return b.build()
         }
 
@@ -134,10 +146,18 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             super.removeListener(listener)
         }
 
-        override fun seekToNext() { _events.tryEmit(EngineEvent.NextRequested) }
-        override fun seekToNextMediaItem() { _events.tryEmit(EngineEvent.NextRequested) }
-        override fun seekToPrevious() { _events.tryEmit(EngineEvent.PreviousRequested) }
-        override fun seekToPreviousMediaItem() { _events.tryEmit(EngineEvent.PreviousRequested) }
+        override fun seekToNext() {
+            _events.tryEmit(EngineEvent.NextRequested)
+        }
+        override fun seekToNextMediaItem() {
+            _events.tryEmit(EngineEvent.NextRequested)
+        }
+        override fun seekToPrevious() {
+            _events.tryEmit(EngineEvent.PreviousRequested)
+        }
+        override fun seekToPreviousMediaItem() {
+            _events.tryEmit(EngineEvent.PreviousRequested)
+        }
     }
 
     override fun load(source: MediaSource) {
@@ -158,13 +178,15 @@ class Media3Engine(private val context: Context) : PlayerEngine {
                     else -> {}
                 }
             }
-            .setSubtitleConfigurations(source.subtitles.map {
-                MediaItem.SubtitleConfiguration.Builder(if (it.url.contains("://")) it.url.toUri() else Uri.fromFile(File(it.url)))
-                    .setMimeType(subtitleMime(it))
-                    .setLanguage(it.language)
-                    .setLabel(it.label)
-                    .build()
-            })
+            .setSubtitleConfigurations(
+                source.subtitles.map {
+                    MediaItem.SubtitleConfiguration.Builder(if (it.url.contains("://")) it.url.toUri() else Uri.fromFile(File(it.url)))
+                        .setMimeType(subtitleMime(it))
+                        .setLanguage(it.language)
+                        .setLabel(it.label)
+                        .build()
+                }
+            )
             .setMediaMetadata(
                 MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist)
                     .setArtworkUri(source.artworkUrl?.toUri()).build()
@@ -173,7 +195,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             .build()
         val ms = if (source.audioUrl != null) {
             MergingMediaSource(factory.createMediaSource(item), factory.createMediaSource(MediaItem.fromUri(source.audioUrl!!)))
-        } else factory.createMediaSource(item)
+        } else {
+            factory.createMediaSource(item)
+        }
         exo.volume = volume
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, source.audioOnly)
@@ -234,7 +258,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         publish()
     }
 
-    override fun setSkipSilence(enabled: Boolean) { exo.skipSilenceEnabled = enabled }
+    override fun setSkipSilence(enabled: Boolean) {
+        exo.skipSilenceEnabled = enabled
+    }
 
     override fun setNormalizeVolume(enabled: Boolean) {
         normalize = enabled
@@ -247,7 +273,12 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         enhancer = null
         val id = exo.audioSessionId
         if (!normalize || id == C.AUDIO_SESSION_ID_UNSET) return
-        enhancer = runCatching { LoudnessEnhancer(id).apply { setTargetGain(NORMALIZE_GAIN_MILLIBELS); enabled = true } }.getOrNull()
+        enhancer = runCatching {
+            LoudnessEnhancer(id).apply {
+                setTargetGain(NORMALIZE_GAIN_MILLIBELS)
+                enabled = true
+            }
+        }.getOrNull()
     }
 
     override fun setMaxHeight(height: Int?) {
@@ -262,7 +293,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         if (trackId == null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-        } else select(C.TRACK_TYPE_TEXT, trackId)
+        } else {
+            select(C.TRACK_TYPE_TEXT, trackId)
+        }
     }
 
     private fun select(type: Int, id: String) {
@@ -318,8 +351,13 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         val loaded = exo.mediaItemCount > 0
         val st = exo.playbackState
         if (st == Player.STATE_ENDED && loaded) {
-            if (!endedSent) { endedSent = true; _events.tryEmit(EngineEvent.Ended) }
-        } else if (st != Player.STATE_ENDED) endedSent = false
+            if (!endedSent) {
+                endedSent = true
+                _events.tryEmit(EngineEvent.Ended)
+            }
+        } else if (st != Player.STATE_ENDED) {
+            endedSent = false
+        }
         val live = loaded && exo.isCurrentMediaItemLive
         val dur = exo.duration.takeIf { it != C.TIME_UNSET }
         val (audio, selAudio) = trackList(C.TRACK_TYPE_AUDIO)

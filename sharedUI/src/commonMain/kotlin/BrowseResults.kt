@@ -39,8 +39,14 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 internal fun SearchResults(
-    session: BrowseSession, st: SearchState, view: BrowseView, keys: List<String>, everything: List<String>, where: String,
-    env: ShelfEnv, onSeeAll: (String) -> Unit,
+    session: BrowseSession,
+    st: SearchState,
+    view: BrowseView,
+    keys: List<String>,
+    everything: List<String>,
+    where: String,
+    env: ShelfEnv,
+    onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsState()
     val margin = LocalGridMargin.current
@@ -49,7 +55,8 @@ internal fun SearchResults(
         Text(
             stringResource(Res.string.browse_source_failed, env.names[s] ?: s, msg),
             Modifier.padding(horizontal = margin),
-            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
     st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(margin), color = MaterialTheme.colorScheme.error) }
@@ -57,18 +64,29 @@ internal fun SearchResults(
     val channels = list?.let { searchChannels(it, env.subs, st.searched, keys) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
-    val widen = { session.only = null; session.widened = true }
+    val widen = {
+        session.only = null
+        session.widened = true
+    }
     // why: loading more pages also sets loading, so the indicator shows only for a pull
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(st.loading) { if (!st.loading) pulled = false }
-    RefreshBox(pulled && st.loading, { pulled = true; session.submit(st.searched) }) {
+    RefreshBox(pulled && st.loading, {
+        pulled = true
+        session.submit(st.searched)
+    }) {
         when {
             view == BrowseView.LOADING -> MediaGrid(layout) { loadingSkeletons(layout) }
+
             view == BrowseView.NO_RESULTS -> EmptyState(
-                Icons.Default.Search, stringResource(Res.string.browse_no_results),
-                actionLabel = if (canWiden) stringResource(Res.string.browse_search_everywhere) else null, onAction = widen,
+                Icons.Default.Search,
+                stringResource(Res.string.browse_no_results),
+                actionLabel = if (canWiden) stringResource(Res.string.browse_search_everywhere) else null,
+                onAction = widen,
             )
+
             list == null -> {}
+
             channelsOnly -> MediaGrid(layout) {
                 item(key = "channels-head", span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -78,6 +96,7 @@ internal fun SearchResults(
                 }
                 items(channels, key = { "ch/${it.source}/${it.creatorId}" }) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ChannelBubble(it, 88.dp) } }
             }
+
             else -> {
                 val groups = groupBySource(list, keys)
                 MediaGrid(layout, session.grid) {
@@ -85,13 +104,17 @@ internal fun SearchResults(
                         Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 pluralStringResource(Res.plurals.browse_results_head, list.size, list.size, st.searched, where),
-                                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             if (canWiden) TextButton(widen) { Text(stringResource(Res.string.browse_search_everywhere)) }
                         }
                     }
-                    if (channels.isNotEmpty()) item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
-                        ChannelStrip(channels) { channelsOnly = true }
+                    if (channels.isNotEmpty()) {
+                        item(key = "channels", span = { GridItemSpan(maxLineSpan) }, contentType = "channels") {
+                            ChannelStrip(channels) { channelsOnly = true }
+                        }
                     }
                     groups.forEach { (source, rows) ->
                         item(key = "h/$source", span = { GridItemSpan(maxLineSpan) }, contentType = "group") {
@@ -105,8 +128,11 @@ internal fun SearchResults(
                         }
                         sourcedItems(rows.take(rowsPerSource(groups.size)), layout, env, showSource = false)
                     }
-                    if (st.loading) moreSkeletons(layout)
-                    else if (end != ListEnd.NONE) pagedFooter(session.search)
+                    if (st.loading) {
+                        moreSkeletons(layout)
+                    } else if (end != ListEnd.NONE) {
+                        pagedFooter(session.search)
+                    }
                 }
             }
         }

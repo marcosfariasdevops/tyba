@@ -2,30 +2,28 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -33,6 +31,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 // why: the playlist's contents come from the extension store, so a test can change them between syncs
 private const val PLAYLIST_BUNDLE = """globalThis.extension = {
@@ -57,8 +57,10 @@ class SyncedPlaylistsTest {
     private suspend fun library(): Library {
         val l = Library(
             Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-            HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }), HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
-            CoroutineScope(Dispatchers.Unconfined), { now },
+            HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
+            HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
+            CoroutineScope(Dispatchers.Unconfined),
+            { now },
         )
         val keys = Keys()
         val repo = "https://repo.test/index.json"

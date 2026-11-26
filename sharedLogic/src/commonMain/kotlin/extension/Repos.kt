@@ -1,15 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isHeavyLoad
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
@@ -47,7 +46,6 @@ public suspend fun Library.previewRepo(input: String): RepoPreview {
     return RepoPreview(url, index, checkRepoKey(pinned, presented))
 }
 
-
 public fun Repo.fingerprint(): String = fingerprint(decodeKey(publicKey))
 
 public sealed interface InstallResult {
@@ -55,10 +53,7 @@ public sealed interface InstallResult {
     public data class NeedsApproval(val domains: Set<String>) : InstallResult
 }
 
-
-
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
-
 
 private const val STORE_KEY_MAX = 256
 private const val STORE_VALUE_MAX = 1024 * 1024

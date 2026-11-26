@@ -7,9 +7,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,11 +49,15 @@ internal fun BookmarksPanel(
                 Text(stringResource(Res.string.bookmarks_add_here, formatTime(positionMillis)), Modifier.padding(start = Spacing.sm))
             }
         }
-        if (bookmarks.isEmpty()) item(key = "empty") {
-            Text(
-                stringResource(Res.string.bookmarks_item_empty), Modifier.padding(Spacing.gutter),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (bookmarks.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(Res.string.bookmarks_item_empty),
+                    Modifier.padding(Spacing.gutter),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         items(bookmarks, key = { it.id }) { b ->
             BookmarkRow(b, { onSeek(b.positionMillis) }, { editing = b }, { scope.launch { library.deleteBookmark(b.id) } })

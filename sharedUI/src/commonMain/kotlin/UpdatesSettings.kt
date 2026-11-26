@@ -1,19 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.filled.Check
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasFrequentChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,24 +10,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,25 +35,37 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelUpdates
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasFrequentChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
@@ -125,8 +125,11 @@ private fun notifyForLabel(f: NotifyFor): String = stringResource(
 
 @Composable
 private fun checkLabel(c: BackgroundCheck): String =
-    if (c.minutes < 60) pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
-    else pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
+    if (c.minutes < 60) {
+        pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
+    } else {
+        pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
+    }
 
 @Composable
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
@@ -222,10 +225,15 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: 
         StatLines(o)
     }
     SettingRow(Setting.updatesChannels, onClick = { channels = true }) { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-    if (o.source != RSS_SOURCE) SettingRow(
-        Setting.updatesRateLimit,
-        onClick = { requestedExtensionPage.value = o.source; shell.nav.openSettings(SettingsCategory.EXTENSIONS) },
-    ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
+    if (o.source != RSS_SOURCE) {
+        SettingRow(
+            Setting.updatesRateLimit,
+            onClick = {
+                requestedExtensionPage.value = o.source
+                shell.nav.openSettings(SettingsCategory.EXTENSIONS)
+            },
+        ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
+    }
     if (channels) ChannelsList(library, o.source, name) { channels = false }
 }
 
@@ -278,15 +286,23 @@ private fun StatLines(o: SourceOverview) {
 @Composable
 private fun pace(o: SourceOverview): String = when (val l = o.limit) {
     RateLimit.Off -> stringResource(Res.string.updates_pace_off)
+
     is RateLimit.Fixed -> stringResource(Res.string.updates_pace_fixed, l.perMinute)
-    RateLimit.Auto -> if (o.autoGapMillis == 0L) stringResource(Res.string.updates_pace_full)
-        else stringResource(Res.string.updates_pace_gap, "%.1f".format(o.autoGapMillis / 1000.0))
+
+    RateLimit.Auto -> if (o.autoGapMillis == 0L) {
+        stringResource(Res.string.updates_pace_full)
+    } else {
+        stringResource(Res.string.updates_pace_gap, "%.1f".format(o.autoGapMillis / 1000.0))
+    }
 }
 
 @Composable
 internal fun span(millis: Long): String =
-    if (millis >= DAY) stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
-    else stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
+    if (millis >= DAY) {
+        stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
+    } else {
+        stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
+    }
 
 @Composable
 private fun slotDay(day: DayOfWeek): String = stringResource(
@@ -330,13 +346,17 @@ private fun ChannelsList(library: Library, source: String, name: String, onDismi
         }
     }
     // why: as the other sheets decide (ViewAction): a bottom sheet in a one-pane window, a dialog from expanded
-    if (!LocalShell.current.window.atLeastExpanded) ModalBottomSheet(onDismiss) {
-        Text(name, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        Box(Modifier.weight(1f, fill = false)) { body() }
-    } else AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(name, Modifier.semantics { heading() }) },
-        text = { Box(Modifier.heightIn(max = 480.dp)) { body() } },
-        confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
-    )
+    if (!LocalShell.current.window.atLeastExpanded) {
+        ModalBottomSheet(onDismiss) {
+            Text(name, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Box(Modifier.weight(1f, fill = false)) { body() }
+        }
+    } else {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(name, Modifier.semantics { heading() }) },
+            text = { Box(Modifier.heightIn(max = 480.dp)) { body() } },
+            confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
+        )
+    }
 }

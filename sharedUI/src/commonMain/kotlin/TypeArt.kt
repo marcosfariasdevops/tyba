@@ -15,10 +15,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -29,28 +40,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material3.Icon
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -61,15 +61,17 @@ private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.6
 
 @Composable
 internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) =
-    Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) { Box {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2
-            for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
-            drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width, size.height)), r, center)
+    Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) {
+        Box {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension / 2
+                for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
+                drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width, size.height)), r, center)
+            }
+            AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
+            Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
         }
-        AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
-        Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
-    } }
+    }
 
 @Composable
 internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) =
@@ -96,6 +98,7 @@ internal fun PulsingLiveDot() {
 /** The icon for a media link member's kind and type: a person for a channel, the content type for a series. */
 internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVector = when {
     kind == SubscriptionKind.CHANNEL -> Icons.Outlined.AccountCircle
+
     else -> when (type ?: ContentType.VIDEO) {
         ContentType.VIDEO -> Icons.Default.Movie
         ContentType.LIVE -> Icons.Default.Sensors
@@ -118,8 +121,11 @@ internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, Content
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         members.forEach { (key, type) ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (key.isReference) Icon(Icons.Default.Public, stringResource(Res.string.media_link_reference), Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                else ExtensionIcon(sourceLabel(key.source, extensions), icons[key.source], size, label = true)
+                if (key.isReference) {
+                    Icon(Icons.Default.Public, stringResource(Res.string.media_link_reference), Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    ExtensionIcon(sourceLabel(key.source, extensions), icons[key.source], size, label = true)
+                }
                 Icon(memberTypeIcon(key.kind, type), memberTypeLabel(key.kind, type), Modifier.size(size), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

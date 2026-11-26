@@ -30,8 +30,11 @@ class ProxyAuthTest {
                         val lines = readLines(s.getInputStream())
                         val auth = lines.firstOrNull { it.startsWith("Proxy-Authorization:", true) }?.substringAfter(':')?.trim()
                         seen += auth
-                        val reply = if (auth == basic) "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                        else "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        val reply = if (auth == basic) {
+                            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+                        } else {
+                            "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        }
                         s.getOutputStream().write(reply.toByteArray())
                     }
                 }
@@ -74,7 +77,10 @@ class ProxyAuthTest {
                         i.read()
                         val user = String(i.readNBytes(i.read()))
                         val pass = String(i.readNBytes(i.read()))
-                        if (user != "ana" || pass != "s3cret") { o.write(byteArrayOf(1, 1)); return@use }
+                        if (user != "ana" || pass != "s3cret") {
+                            o.write(byteArrayOf(1, 1))
+                            return@use
+                        }
                         o.write(byteArrayOf(1, 0))
                         i.readNBytes(3)
                         val type = i.read()
@@ -122,7 +128,9 @@ private fun readLines(input: InputStream): List<String> {
             if (line.isEmpty()) break
             lines += line.toString()
             line.clear()
-        } else if (b != '\r'.code) line.append(b.toChar())
+        } else if (b != '\r'.code) {
+            line.append(b.toChar())
+        }
     }
     return lines
 }

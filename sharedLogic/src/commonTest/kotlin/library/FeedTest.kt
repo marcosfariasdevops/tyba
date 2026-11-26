@@ -1,8 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -13,9 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.encodeToString
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,8 +33,10 @@ private const val BUNDLE = """globalThis.extension = { async uploads(id) { retur
 
 class FeedTest {
     private val items = listOf(
-        item("1", "a", "c1", ContentType.VIDEO), item("2", "a", "c2", ContentType.PODCAST),
-        item("3", "b", "c3", ContentType.PODCAST), item("4", "b", "c1", ContentType.VIDEO),
+        item("1", "a", "c1", ContentType.VIDEO),
+        item("2", "a", "c2", ContentType.PODCAST),
+        item("3", "b", "c3", ContentType.PODCAST),
+        item("4", "b", "c1", ContentType.VIDEO),
     )
     private val none = FeedFilter()
 
@@ -80,11 +82,13 @@ class FeedTest {
     @Test fun textMatchesTitleOrChannelWithinTheFilter() = runBlocking<Unit> {
         val l = testLibrary()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "Cooking Club"), Subscription("a", "c2", "Tech"), Subscription("b", "c3", "Tech")))
-        l.db.feed().upsertAll(listOf(
-            FeedItem("a", "1", "c1", "Cooking Club", ContentType.VIDEO, "Pasta night", "u1", publishedAtMillis = 3),
-            FeedItem("a", "2", "c2", "Tech", ContentType.PODCAST, "New pasta maker", "u2", publishedAtMillis = 2),
-            FeedItem("b", "3", "c3", "Tech", ContentType.VIDEO, "Kernel 100% done", "u3", publishedAtMillis = 1),
-        ))
+        l.db.feed().upsertAll(
+            listOf(
+                FeedItem("a", "1", "c1", "Cooking Club", ContentType.VIDEO, "Pasta night", "u1", publishedAtMillis = 3),
+                FeedItem("a", "2", "c2", "Tech", ContentType.PODCAST, "New pasta maker", "u2", publishedAtMillis = 2),
+                FeedItem("b", "3", "c3", "Tech", ContentType.VIDEO, "Kernel 100% done", "u3", publishedAtMillis = 1),
+            )
+        )
         suspend fun ids(text: String, f: FeedFilter = none) = l.feed(f, text = text).first().map { it.itemId }
         assertEquals(listOf("1", "2"), ids("PASTA"))
         assertEquals(listOf("1"), ids("cooking"))
@@ -146,17 +150,25 @@ class FeedTest {
         val keys = Keys()
         val man = manifest()
         val mb = lenientJson.encodeToString(man)
-        val l = testLibrary(HttpClient(MockEngine { req ->
-            if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
-        }) { expectSuccess = true })
+        val l = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
+                }
+            ) { expectSuccess = true }
+        )
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         l.db.extensions().upsertInstalled(
             InstalledExtension("test.ext", "https://repo.test/index.json", "Test", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())),
         )
-        l.db.subscriptions().insertIgnore(listOf(
-            Subscription(RSS_SOURCE, "https://h/good", "Good"), Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
-            Subscription("youtube", "yt1", "Yt"), Subscription("test.ext", "ch1", "Chan"),
-        ))
+        l.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription(RSS_SOURCE, "https://h/good", "Good"),
+                Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
+                Subscription("youtube", "yt1", "Yt"),
+                Subscription("test.ext", "ch1", "Chan"),
+            )
+        )
         return l
     }
 
@@ -181,10 +193,14 @@ class FeedTest {
 
     @Test fun refreshWritesInBatchesNotPerSubscription() = runBlocking<Unit> {
         val n = 120
-        val l = testLibrary(HttpClient(MockEngine { req ->
-            val p = req.url.encodedPath
-            respond("<rss><channel><title>T</title><item><title>One</title><link>https://x$p</link><guid>g$p</guid></item></channel></rss>")
-        }) { expectSuccess = true })
+        val l = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    val p = req.url.encodedPath
+                    respond("<rss><channel><title>T</title><item><title>One</title><link>https://x$p</link><guid>g$p</guid></item></channel></rss>")
+                }
+            ) { expectSuccess = true }
+        )
         l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
         val emissions = AtomicInteger()
         val watch = launch(Dispatchers.Default) { l.feed(none, limit = n).collect { emissions.incrementAndGet() } }
@@ -261,7 +277,8 @@ class FeedTest {
     }
 
     private fun rssLibrary(now: () -> Long): Library = testLibrary(
-        HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true }, clock = now,
+        HttpClient(MockEngine { respond(RSS) }) { expectSuccess = true },
+        clock = now,
     )
 
     @Test fun smartRefreshSkipsWhatIsNotDueAndRefreshAllDoesNot() = runBlocking<Unit> {

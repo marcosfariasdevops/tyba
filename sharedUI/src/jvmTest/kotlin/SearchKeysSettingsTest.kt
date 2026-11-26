@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

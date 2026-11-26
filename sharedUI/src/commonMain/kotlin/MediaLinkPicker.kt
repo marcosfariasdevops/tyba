@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
@@ -64,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesTypeOf
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -193,8 +193,11 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
         }
     }
     Column(modifier) {
-        if (creating) NewLinkStep(library, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
-        else LinkStep(library, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
+        if (creating) {
+            NewLinkStep(library, stringResource(Res.string.media_link_new_title, member.name), member.name, setOf(member.key), error, { creating = false }) { create(member, it) }
+        } else {
+            LinkStep(library, member, other, error, onNew = { if (other == null) creating = true else create(member, other) }, onAdd = add)
+        }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
             TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
         }
@@ -208,18 +211,25 @@ private fun LinkStep(library: Library, member: NewMember, other: NewMember?, err
     val choices = links?.let { linkChoices(it.links, member, other, query) }
     Text(
         if (other == null) stringResource(Res.string.media_link_picker_title, member.name) else stringResource(Res.string.media_link_menu),
-        Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+        Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
     )
     error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
     OutlinedTextField(
-        query, { query = it }, Modifier.testTag("link-picker-filter").fillMaxWidth().padding(top = Spacing.md),
-        label = { Text(stringResource(Res.string.media_link_filter)) }, singleLine = true,
+        query,
+        { query = it },
+        Modifier.testTag("link-picker-filter").fillMaxWidth().padding(top = Spacing.md),
+        label = { Text(stringResource(Res.string.media_link_filter)) },
+        singleLine = true,
     )
     LazyColumn(Modifier.testTag("link-picker").padding(top = Spacing.sm).heightIn(max = 420.dp)) {
         item(key = "new") {
             PickRow(
                 if (other == null) stringResource(Res.string.media_link_new) else stringResource(Res.string.media_link_new_with, member.name, other.name),
-                null, Modifier.testTag("link-picker-new"), leading = { Icon(Icons.Default.Add, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.primary) }, onClick = onNew,
+                null,
+                Modifier.testTag("link-picker-new"),
+                leading = { Icon(Icons.Default.Add, null, Modifier.size(Sizes.avatar), tint = MaterialTheme.colorScheme.primary) },
+                onClick = onNew,
             )
         }
         val shown = choices.orEmpty()
@@ -234,8 +244,10 @@ private fun LinkStep(library: Library, member: NewMember, other: NewMember?, err
                 enabled = adds != null,
             ) { if (adds != null) onAdd(c.link.id, adds) }
         }
-        if (choices != null && shown.isEmpty() && other == null) item(key = "none") {
-            Note(if (query.isBlank()) stringResource(Res.string.media_link_none) else stringResource(Res.string.media_link_none_match, query.trim()))
+        if (choices != null && shown.isEmpty() && other == null) {
+            item(key = "none") {
+                Note(if (query.isBlank()) stringResource(Res.string.media_link_none) else stringResource(Res.string.media_link_none_match, query.trim()))
+            }
         }
     }
 }
@@ -259,9 +271,13 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
     Text(stringResource(Res.string.media_link_new_body), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     error?.let { Text(stringResource(Res.string.media_link_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
     OutlinedTextField(
-        query, { query = it }, Modifier.testTag("link-picker-search").fillMaxWidth().padding(top = Spacing.md),
-        label = { Text(stringResource(Res.string.media_link_search)) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search.submit(query) }),
+        query,
+        { query = it },
+        Modifier.testTag("link-picker-search").fillMaxWidth().padding(top = Spacing.md),
+        label = { Text(stringResource(Res.string.media_link_search)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { search.submit(query) }),
         trailingIcon = { IconAction(Icons.Default.Search, stringResource(Res.string.media_link_search), { search.submit(query) }) },
     )
     LoadingBar(st.loading)
@@ -275,14 +291,24 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
             val m = s.asMember()
             // why: a subscription has no stored content type; a series takes the type of its feed items, as when it is added
             val type by produceState(m.type, m.key) { value = library.typed(m).type }
-            PickRow(s.name, null, Modifier.testTag("link-picker-sub"), leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) }) { onPick(m) }
+            PickRow(
+                s.name,
+                null,
+                Modifier.testTag("link-picker-sub"),
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
+                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) }
+            ) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(Res.string.media_link_found), inset = 0.dp) }
         st.error?.let { e -> item(key = "found-error") { Text(stringResource(Res.string.browse_failed, e), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) } }
         items(found, key = { "found/" + it.key.source + "/" + it.key.kind + "/" + it.key.refId }) { m ->
-            PickRow(m.name, null, Modifier.testTag("link-picker-found"), leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) }) { onPick(m) }
+            PickRow(
+                m.name,
+                null,
+                Modifier.testTag("link-picker-found"),
+                leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
+                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) }
+            ) { onPick(m) }
         }
         if (found.isEmpty() && !st.loading && st.error == null && st.results != null) item(key = "found-none") { Note(stringResource(Res.string.media_link_found_none)) }
     }
@@ -303,12 +329,18 @@ private fun PickRow(
 ) = ListItem(
     headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-    supportingContent = if (supporting == null && icons == null) null else ({
-        Column {
-            icons?.invoke()
-            supporting?.let { Text(it) }
-        }
-    }),
+    supportingContent = if (supporting == null && icons == null) {
+        null
+    } else {
+        (
+            {
+                Column {
+                    icons?.invoke()
+                    supporting?.let { Text(it) }
+                }
+            }
+            )
+    },
     leadingContent = leading,
     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
 )

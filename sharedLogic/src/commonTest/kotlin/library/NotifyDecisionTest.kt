@@ -13,9 +13,11 @@ class NotifyDecisionTest {
     }
 
     @Test fun alwaysAndNeverIgnoreTheGlobalChoiceAndTheTier() {
-        for (global in NotifyFor.entries) for (tier in listOf(WatchTier.FREQUENT, WatchTier.RARE, null)) {
-            assertEquals(true, notifies(global, NotifyMode.ALWAYS, tier))
-            assertEquals(false, notifies(global, NotifyMode.NEVER, tier))
+        for (global in NotifyFor.entries) {
+            for (tier in listOf(WatchTier.FREQUENT, WatchTier.RARE, null)) {
+                assertEquals(true, notifies(global, NotifyMode.ALWAYS, tier))
+                assertEquals(false, notifies(global, NotifyMode.NEVER, tier))
+            }
         }
     }
 

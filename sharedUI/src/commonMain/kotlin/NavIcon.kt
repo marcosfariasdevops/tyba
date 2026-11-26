@@ -24,32 +24,44 @@ import androidx.compose.ui.unit.dp
 /** How a navigation icon moves when it is picked, in keeping with what it pictures. */
 internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float>, val target: Float = 0f) {
     /** The house hops and lands with a small second bounce (dp of lift). */
-    HOP(FILL_MILLIS, keyframes {
-        durationMillis = 450
-        0f at 0
-        -5f at 150 using FastOutSlowInEasing
-        0f at 300
-        -1.5f at 380
-        0f at 450
-    }),
+    HOP(
+        FILL_MILLIS,
+        keyframes {
+            durationMillis = 450
+            0f at 0
+            -5f at 150 using FastOutSlowInEasing
+            0f at 300
+            -1.5f at 380
+            0f at 450
+        }
+    ),
+
     /** The shelf tips on its base, as if a title were pulled out (degrees). */
-    SHELVE(FILL_MILLIS, keyframes {
-        durationMillis = 500
-        0f at 0
-        -14f at 150 using FastOutSlowInEasing
-        6f at 320
-        0f at 500
-    }),
+    SHELVE(
+        FILL_MILLIS,
+        keyframes {
+            durationMillis = 500
+            0f at 0
+            -14f at 150 using FastOutSlowInEasing
+            6f at 320
+            0f at 500
+        }
+    ),
+
     /** The compass swings left, then right, and settles on north (degrees). */
-    COMPASS(800, keyframes {
-        durationMillis = 800
-        0f at 0
-        -28f at 160 using FastOutSlowInEasing
-        22f at 340 using FastOutSlowInEasing
-        -12f at 500
-        5f at 640
-        0f at 800
-    }),
+    COMPASS(
+        800,
+        keyframes {
+            durationMillis = 800
+            0f at 0
+            -28f at 160 using FastOutSlowInEasing
+            22f at 340 using FastOutSlowInEasing
+            -12f at 500
+            5f at 640
+            0f at 800
+        }
+    ),
+
     /** The gear turns half a revolution while it fills; half a turn of a gear looks like no turn, so it ends where it began (degrees). */
     SPIN(600, tween(600, easing = FastOutSlowInEasing), target = 180f),
 }
@@ -73,13 +85,20 @@ internal fun NavIcon(outlined: ImageVector, filled: ImageVector, selected: Boole
         }
         was[0] = selected
     }
-    Box(modifier.graphicsLayer {
-        when (motion) {
-            NavMotion.HOP -> translationY = move.value.dp.toPx()
-            NavMotion.SHELVE -> { transformOrigin = TransformOrigin(0.5f, 1f); rotationZ = move.value }
-            NavMotion.COMPASS, NavMotion.SPIN -> rotationZ = move.value
+    Box(
+        modifier.graphicsLayer {
+            when (motion) {
+                NavMotion.HOP -> translationY = move.value.dp.toPx()
+
+                NavMotion.SHELVE -> {
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                    rotationZ = move.value
+                }
+
+                NavMotion.COMPASS, NavMotion.SPIN -> rotationZ = move.value
+            }
         }
-    }) {
+    ) {
         if (fill < 1f) Icon(outlined, null)
         if (fill > 0f) Icon(filled, null, Modifier.drawWithContent { clipRect(top = size.height * (1f - fill)) { this@drawWithContent.drawContent() } })
     }

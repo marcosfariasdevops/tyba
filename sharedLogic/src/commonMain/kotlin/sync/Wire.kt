@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,6 +15,7 @@ import java.io.EOFException
 /** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0092). */
 public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
+
 /** The largest frame read before the peer is admitted (hellos, pairing): a stranger cannot make this device hold a big buffer. */
 internal const val MAX_GREETING_FRAME_BYTES: Int = 16 * 1024
 
@@ -25,7 +26,8 @@ public sealed interface Message {
      * First frame both ways. [pairing]: the sender wants to pair, not sync. [app]: the sender's tyba version; [platform]: its system,
      * as "Android 16 · Google Pixel 8"; both null from a version before they were sent, which also ignores them.
      */
-    @Serializable @SerialName("hello")
+    @Serializable
+    @SerialName("hello")
     public data class Hello(
         val name: String,
         val dbVersion: Int,
@@ -36,59 +38,72 @@ public sealed interface Message {
     ) : Message
 
     /** Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version. */
-    @Serializable @SerialName("pull")
+    @Serializable
+    @SerialName("pull")
     public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList(), val handoff: Boolean? = null) : Message
 
     /**
      * A page of changes; [more]: further pages follow right away, so the receiver applies them together.
      * [remaining]: how many changes the pages still to come of this batch carry, for a progress bar.
      */
-    @Serializable @SerialName("changes")
+    @Serializable
+    @SerialName("changes")
     public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0) : Message
 
-    @Serializable @SerialName("now")
+    @Serializable
+    @SerialName("now")
     public data class Now(val state: RemotePlayback?) : Message
 
-    @Serializable @SerialName("commit")
+    @Serializable
+    @SerialName("commit")
     public data class Commit(val hash: String) : Message
 
-    @Serializable @SerialName("nonce")
+    @Serializable
+    @SerialName("nonce")
     public data class Nonce(val nonce: String) : Message
 
-    @Serializable @SerialName("reveal")
+    @Serializable
+    @SerialName("reveal")
     public data class Reveal(val nonce: String) : Message
 
     /** The user's answer to "do the codes match?". */
-    @Serializable @SerialName("confirm")
+    @Serializable
+    @SerialName("confirm")
     public data class Confirm(val accepted: Boolean) : Message
 
     /** How often the sender pings from now on; the receiver waits [readTimeoutFor] that long before it gives the connection up. */
-    @Serializable @SerialName("pace")
+    @Serializable
+    @SerialName("pace")
     public data class Pace(val pingEveryMillis: Long) : Message
 
     /** Keeps an idle connection's read timeout from firing; a peer silent for longer is gone. */
-    @Serializable @SerialName("ping")
+    @Serializable
+    @SerialName("ping")
     public data object Ping : Message
 
     /**
      * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0037). The peer answers
      * [TunnelOpen], after which the socket carries raw bytes, or [Bye].
      */
-    @Serializable @SerialName("tunnel")
+    @Serializable
+    @SerialName("tunnel")
     public data class Tunnel(val host: String, val port: Int) : Message
 
-    @Serializable @SerialName("tunnel-open")
+    @Serializable
+    @SerialName("tunnel-open")
     public data object TunnelOpen : Message
 
     /**
      * What the sender offers as a relay, sent when a session starts and whenever it changes. [relay]: it accepts tunnels now;
      * [extensions]: the ids installed there; [port]: where it listens, for the tunnel connection.
      */
-    @Serializable @SerialName("offer")
+    @Serializable
+    @SerialName("offer")
     public data class Offer(val relay: Boolean, val extensions: List<String> = emptyList(), val port: Int = 0) : Message
 
     /** Why the sender closes, for the other side's status line. */
-    @Serializable @SerialName("bye")
+    @Serializable
+    @SerialName("bye")
     public data class Bye(val reason: String) : Message
 }
 
@@ -121,7 +136,11 @@ public data class RemotePlayback(
     val atMillis: Long,
 )
 
-internal val wireJson = Json { ignoreUnknownKeys = true; classDiscriminator = "type"; encodeDefaults = true }
+internal val wireJson = Json {
+    ignoreUnknownKeys = true
+    classDiscriminator = "type"
+    encodeDefaults = true
+}
 
 internal fun DataOutputStream.writeMessage(m: Message) {
     val bytes = wireJson.encodeToString(Message.serializer(), m).encodeToByteArray()
@@ -132,7 +151,11 @@ internal fun DataOutputStream.writeMessage(m: Message) {
 
 /** Null at the end of the stream. Throws on a frame over [maxBytes] before reading it. */
 internal fun DataInputStream.readMessage(maxBytes: Int = MAX_FRAME_BYTES): Message? {
-    val size = try { readInt() } catch (_: EOFException) { return null }
+    val size = try {
+        readInt()
+    } catch (_: EOFException) {
+        return null
+    }
     require(size in 0..maxBytes) { "Frame of $size bytes" }
     val bytes = ByteArray(size).also { readFully(it) }
     return wireJson.decodeFromString(Message.serializer(), bytes.decodeToString())

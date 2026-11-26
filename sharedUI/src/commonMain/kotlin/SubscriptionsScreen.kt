@@ -1,23 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.Check
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchAvatarsOnScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -34,27 +16,31 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -63,14 +49,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,41 +66,53 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.setAlwaysArchive
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchAvatarsOnScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupsBySubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.includes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupsOfAll
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Person
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupsOfAll
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceLimitRetryAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -161,85 +161,110 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    val width = maxWidth
-    val scroll = rememberBarScroll()
-    Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        AppBar(
-            stringResource(Res.string.nav_subscriptions),
-            onBack,
-            scroll = scroll,
-            filters = {
-                if (hasLinks || !groups.isNullOrEmpty() || filter.categories.isNotEmpty()) OverflowChipRow(
-                    listOfNotNull(
-                        if (!hasLinks) null else ChipSegment(
-                            listOf(RowChip("links", linksOnly, pinned = true) {
-                                FilterChip(linksOnly, { linksOnly = !linksOnly }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
-                            }),
-                            divider = true,
-                        ),
-                        if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
-                        categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
-                    ),
-                )
-            },
-        ) {
-            ViewAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
-            BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
-        }
-        RoundRefreshBox(library) {
-            when {
-                loaded == null || rows == null || visible == null -> {}
-                subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
-                visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
-                else -> {
-                // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
-                val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
-                LazyVerticalGrid(
-                    GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
-                    Modifier.fillMaxSize(),
-                    gridState,
-                    contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
-                ) {
-                    if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
-                    items(visible, key = { it.key }) { row ->
-                        var menu by remember { mutableStateOf(false) }
-                        when (row) {
-                            is SubscriptionRow.Single -> {
-                                val sub = row.subscription
-                                val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
-                                    ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
-                                    sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
-                                val open = { shell.nav.openSubscription(sub) }
-                                val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
-                                Box {
-                                    if (d.list) ChannelRow(sub, label, categoriesOf[sub.key], gestures)
-                                    else ChannelCell(sub, label, categoriesOf[sub.key], gestures)
-                                    ChannelMenu(menu, { menu = false }, sub, { groupsLink = null; groupsFor = listOf(sub.key) }, { linkFor = sub }, { unsubFor = sub }, library)
-                                }
-                            }
-                            is SubscriptionRow.Linked -> {
-                                val c = row.link
-                                val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
-                                Box {
-                                    MediaLinkEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
-                                    DropdownMenu(menu, { menu = false }) {
-                                        DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, { menu = false; open() }, leadingIcon = { Icon(Icons.Default.Person, null) })
-                                        DropdownMenuItem(
-                                            { Text(stringResource(Res.string.subs_groups_menu)) },
-                                            { menu = false; groupsLink = c.id; groupsFor = emptyList() },
-                                            leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                                        )
+        val width = maxWidth
+        val scroll = rememberBarScroll()
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(
+                stringResource(Res.string.nav_subscriptions),
+                onBack,
+                scroll = scroll,
+                filters = {
+                    if (hasLinks || !groups.isNullOrEmpty() || filter.categories.isNotEmpty()) {
+                        OverflowChipRow(
+                            listOfNotNull(
+                                if (!hasLinks) {
+                                    null
+                                } else {
+                                    ChipSegment(
+                                        listOf(
+                                            RowChip("links", linksOnly, pinned = true) {
+                                                FilterChip(linksOnly, { linksOnly = !linksOnly }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
+                                            }
+                                        ),
+                                        divider = true,
+                                    )
+                                },
+                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
+                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
+                            ),
+                        )
+                    }
+                },
+            ) {
+                ViewAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
+                BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
+            }
+            RoundRefreshBox(library) {
+                when {
+                    loaded == null || rows == null || visible == null -> {}
+
+                    subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.subs_empty), actionLabel = stringResource(Res.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
+
+                    visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_group_empty), actionLabel = stringResource(Res.string.subs_manage_groups), onAction = onManageGroups)
+
+                    else -> {
+                        // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
+                        val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
+                        LazyVerticalGrid(
+                            GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
+                            Modifier.fillMaxSize(),
+                            gridState,
+                            contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
+                        ) {
+                            if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
+                            items(visible, key = { it.key }) { row ->
+                                var menu by remember { mutableStateOf(false) }
+                                when (row) {
+                                    is SubscriptionRow.Single -> {
+                                        val sub = row.subscription
+                                        val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                            ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                                            sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
+                                        val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
+                                        val open = { shell.nav.openSubscription(sub) }
+                                        val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
+                                        Box {
+                                            if (d.list) {
+                                                ChannelRow(sub, label, categoriesOf[sub.key], gestures)
+                                            } else {
+                                                ChannelCell(sub, label, categoriesOf[sub.key], gestures)
+                                            }
+                                            ChannelMenu(menu, { menu = false }, sub, {
+                                                groupsLink = null
+                                                groupsFor = listOf(sub.key)
+                                            }, { linkFor = sub }, { unsubFor = sub }, library)
+                                        }
+                                    }
+
+                                    is SubscriptionRow.Linked -> {
+                                        val c = row.link
+                                        val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
+                                        Box {
+                                            MediaLinkEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
+                                            DropdownMenu(menu, { menu = false }) {
+                                                DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
+                                                    menu = false
+                                                    open()
+                                                }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                                DropdownMenuItem(
+                                                    { Text(stringResource(Res.string.subs_groups_menu)) },
+                                                    {
+                                                        menu = false
+                                                        groupsLink = c.id
+                                                        groupsFor = emptyList()
+                                                    },
+                                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                }
             }
         }
-    }
     }
 
     linkFor?.let { sub -> AddToMediaLinkPicker(library, sub.asMember()) { linkFor = null } }
@@ -256,15 +281,21 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             onDismissRequest = { groupsFor = null },
             title = { Text(stringResource(Res.string.subs_groups_title), Modifier.semantics { heading() }) },
             text = {
-                if (groups.isNullOrEmpty()) Text(stringResource(Res.string.subs_groups_none))
-                else Column(Modifier.verticalScroll(rememberScrollState())) {
-                    groups.orEmpty().forEach { g ->
-                        GroupTickRow(g, g.allChannels || g.id in selected, matches(g)) { selected = if (it) selected + g.id else selected - g.id }
+                if (groups.isNullOrEmpty()) {
+                    Text(stringResource(Res.string.subs_groups_none))
+                } else {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        groups.orEmpty().forEach { g ->
+                            GroupTickRow(g, g.allChannels || g.id in selected, matches(g)) { selected = if (it) selected + g.id else selected - g.id }
+                        }
                     }
                 }
             },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.setGroupsOfAll(keys, selected, listOfNotNull(link)) }; groupsFor = null })
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
+                    scope.launch { library.setGroupsOfAll(keys, selected, listOfNotNull(link)) }
+                    groupsFor = null
+                })
             },
             dismissButton = { TextButton({ groupsFor = null }) { Text(stringResource(Res.string.common_cancel)) } },
         )
@@ -280,7 +311,6 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             onDismiss = { unsubFor = null },
         )
     }
-
 }
 
 // why: a 120dp card fits about four icons; the names are in the chips above, so the icons carry them as descriptions
@@ -314,24 +344,36 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
     DropdownMenu(expanded, dismiss) {
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_groups_menu)) },
-            { dismiss(); onGroups() },
+            {
+                dismiss()
+                onGroups()
+            },
             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
         )
         DropdownMenuItem(
             { Text(stringResource(Res.string.media_link_menu)) },
-            { dismiss(); onLink() },
+            {
+                dismiss()
+                onLink()
+            },
             leadingIcon = { Icon(Icons.Default.Link, null) },
         )
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_always_archive)) },
-            { dismiss(); scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) } },
+            {
+                dismiss()
+                scope.launch { library.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
+            },
             leadingIcon = { Icon(Icons.Default.DownloadForOffline, null) },
             trailingIcon = { Checkbox(sub.alwaysArchiveSinceMillis != null, null) },
         )
         if (rememberPref(library, NewUploadsPref).value) NotifyMenuItems(library, sub, dismiss)
         DropdownMenuItem(
             { Text(stringResource(Res.string.subs_unsubscribe)) },
-            { dismiss(); onUnsub() },
+            {
+                dismiss()
+                onUnsub()
+            },
             leadingIcon = { Icon(Icons.Default.Delete, null) },
         )
     }
@@ -341,18 +383,22 @@ private fun ChannelMenu(expanded: Boolean, dismiss: () -> Unit, sub: Subscriptio
 private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
     // why: the initial is a picture of the name the cell already reads
     Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar, size) }
-    if (sub.alwaysArchiveSinceMillis != null) Icon(
-        Icons.Default.DownloadForOffline,
-        stringResource(Res.string.subs_always_archive_on),
-        Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
-        tint = MaterialTheme.colorScheme.onPrimary,
-    )
-    if (sub.failed) Icon(
-        Icons.Default.Warning,
-        stringResource(Res.string.subs_failed_badge),
-        Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),
-        tint = MaterialTheme.colorScheme.onErrorContainer,
-    )
+    if (sub.alwaysArchiveSinceMillis != null) {
+        Icon(
+            Icons.Default.DownloadForOffline,
+            stringResource(Res.string.subs_always_archive_on),
+            Modifier.align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary, CircleShape).padding(2.dp).size(Spacing.lg),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
+    }
+    if (sub.failed) {
+        Icon(
+            Icons.Default.Warning,
+            stringResource(Res.string.subs_failed_badge),
+            Modifier.testTag("failed-badge").align(Alignment.TopEnd).background(MaterialTheme.colorScheme.errorContainer, CircleShape).padding(2.dp).size(Spacing.lg),
+            tint = MaterialTheme.colorScheme.onErrorContainer,
+        )
+    }
 }
 
 @Composable
@@ -383,18 +429,22 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, ge
     val line = @Composable {
         Box(Modifier.testTag("link-member-icons")) { MemberIcons(library, c.members.map { it.key to it.member.type }) }
     }
-    if (list) GridListItem(
-        headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = Modifier.testTag("link-row").then(gestures),
-        supporting = line,
-        leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
-    ) else Column(
-        Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
-        Text(c.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        line()
+    if (list) {
+        GridListItem(
+            headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.testTag("link-row").then(gestures),
+            supporting = line,
+            leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
+        )
+    } else {
+        Column(
+            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
+            Text(c.name, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            line()
+        }
     }
 }
 

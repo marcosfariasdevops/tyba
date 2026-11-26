@@ -1,69 +1,76 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Icon
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreToQueue
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
-import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
-import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import kotlinx.coroutines.CoroutineScope
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.alpha
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveInQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreToQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.ItemAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderButtons
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = { if (it == SwipeToDismissBoxValue.Settled) false else { onRemove(); true } })
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
+        if (it == SwipeToDismissBoxValue.Settled) {
+            false
+        } else {
+            onRemove()
+            true
+        }
+    })
     val reduce = reduceMotion()
     SwipeToDismissBox(state, backgroundContent = {
         val past = state.targetValue != SwipeToDismissBoxValue.Settled
@@ -75,8 +82,11 @@ internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit
         Box(
             Modifier.fillMaxSize().drawBehind {
                 val o = state.requireOffset()
-                if (o > 0f) drawRect(background, size = Size(o, size.height))
-                else if (o < 0f) drawRect(background, Offset(size.width + o, 0f), Size(-o, size.height))
+                if (o > 0f) {
+                    drawRect(background, size = Size(o, size.height))
+                } else if (o < 0f) {
+                    drawRect(background, Offset(size.width + o, 0f), Size(-o, size.height))
+                }
             }.padding(horizontal = 20.dp),
             side,
         ) {
@@ -130,14 +140,21 @@ fun QueuePanel(
                     SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                         MediaRow(
                             item, { onPlay(e) }, itemMotion().then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
-                            status = if (isNow) stringResource(Res.string.queue_now_playing) else if (i == pointer + 1 && pointer >= 0) stringResource(Res.string.queue_up_next) else null,
+                            status = if (isNow) {
+                                stringResource(Res.string.queue_now_playing)
+                            } else if (i == pointer + 1 && pointer >= 0) {
+                                stringResource(Res.string.queue_up_next)
+                            } else {
+                                null
+                            },
                             statusColor = MaterialTheme.colorScheme.primary,
                             actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                             queueActions = false,
                             thumbnail = thumbnail,
                             trailing = {
                                 ReorderButtons(
-                                    canUp = i > 0, canDown = i < entries.lastIndex,
+                                    canUp = i > 0,
+                                    canDown = i < entries.lastIndex,
                                     onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
                                     onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
                                 )

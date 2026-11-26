@@ -33,7 +33,11 @@ public data class SmartRules(
         for (c in title) {
             require(c.text.isNotBlank()) { "A title condition is empty" }
             if (c.op == TitleOp.REGEX) {
-                try { Regex(c.text) } catch (e: IllegalArgumentException) { throw IllegalArgumentException("Invalid regex: ${c.text}") }
+                try {
+                    Regex(c.text)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalArgumentException("Invalid regex: ${c.text}")
+                }
             }
         }
         minDurationSeconds?.let { require(it >= 0) { "Minimum duration is negative" } }
@@ -49,10 +53,17 @@ public class SmartMatcher internal constructor(private val rules: SmartRules) {
     private val title = rules.title.map { c ->
         val test: (String) -> Boolean = when (c.op) {
             TitleOp.CONTAINS -> { t -> t.contains(c.text, ignoreCase = true) }
+
             TitleOp.STARTS_WITH -> { t -> t.startsWith(c.text, ignoreCase = true) }
+
             TitleOp.ENDS_WITH -> { t -> t.endsWith(c.text, ignoreCase = true) }
+
             TitleOp.REGEX -> {
-                val r = try { Regex(c.text, RegexOption.IGNORE_CASE) } catch (e: IllegalArgumentException) { null }
+                val r = try {
+                    Regex(c.text, RegexOption.IGNORE_CASE)
+                } catch (e: IllegalArgumentException) {
+                    null
+                }
                 return@map { t: String -> r?.containsMatchIn(t) == true }
             }
         }

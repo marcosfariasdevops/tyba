@@ -11,17 +11,23 @@ import kotlinx.serialization.json.Json
 /** A kind of data each device syncs or keeps to itself (ADR 0031); each covers whole synced tables, as the table registry says. */
 public enum class SyncType {
     SETTINGS,
+
     /** Subscriptions, groups and media links. */
     SUBSCRIPTIONS,
+
     /** Playlists with their folders, entries and exclusions, and bookmarks. */
     PLAYLISTS,
+
     /** History, part progress, watch sessions and the Updates list with its read marks. */
     HISTORY,
     QUEUE,
+
     /** Repos, extensions and grants. */
     EXTENSIONS,
+
     /** Feed items, channel cache and item categories. */
     FEED,
+
     /** The now-playing message and handoff; no tables. */
     HANDOFF,
 }
@@ -40,7 +46,9 @@ private val timeByPeer = MapSerializer(String.serializer(), Long.serializer())
 
 /** When each peer was last connected or answered, by its id. */
 internal val LastSeenPref: Pref<Map<String, Long>> = Pref(
-    "device.sync.seen", PrefScope.DEVICE, emptyMap(),
+    "device.sync.seen",
+    PrefScope.DEVICE,
+    emptyMap(),
     { prefJson.encodeToString(timeByPeer, it) },
     { s -> runCatching { prefJson.decodeFromString(timeByPeer, s) }.getOrNull() },
 )

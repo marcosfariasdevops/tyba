@@ -20,8 +20,11 @@ public class RelayProxy internal constructor(public val deviceId: String, public
             .proxy(proxy.proxy())
             .proxyAuthenticator { _, response ->
                 // why: a second 407 means the login was refused, so stop instead of looping
-                if (response.request.header("Proxy-Authorization") != null) null
-                else response.request.newBuilder().header("Proxy-Authorization", proxy.authorization()).build()
+                if (response.request.header("Proxy-Authorization") != null) {
+                    null
+                } else {
+                    response.request.newBuilder().header("Proxy-Authorization", proxy.authorization()).build()
+                }
             }
             .build()
     }

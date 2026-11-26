@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shownVolume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,10 +30,13 @@ private const val SEEK_BADGE_MS = 800L
 internal sealed interface PlayerSnack {
     /** A segment was skipped; [undo] goes back to its start. */
     class Skipped(val segment: Segment, val undo: () -> Unit) : PlayerSnack
+
     /** The segment can be skipped on request; [accept] skips it. */
     class AskSkip(val segment: Segment, val accept: () -> Unit) : PlayerSnack
+
     /** Playback failed with [message] and the screen does not already show it. */
     class Failed(val message: String) : PlayerSnack
+
     /** A screenshot went to [where], or failed when null. */
     class Screenshot(val where: String?) : PlayerSnack
     class BookmarkSaved(val atMillis: Long) : PlayerSnack
@@ -55,29 +58,44 @@ internal class PlayerScreenState(
     private val windowMode get() = player.platform.windowMode
 
     /** Theater hides the side panel while on, and leaves the panel's own open state as it is. */
-    var theater by mutableStateOf(false); private set
-    var showStats by mutableStateOf(false); private set
+    var theater by mutableStateOf(false)
+        private set
+    var showStats by mutableStateOf(false)
+        private set
     var menu by mutableStateOf<Menu?>(null)
+
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
+
     // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
-    var touch by mutableStateOf(false); private set
+    var touch by mutableStateOf(false)
+        private set
+
     /** The volume a drag on the video is setting, while one is in progress. */
-    var dragVolume by mutableStateOf<Float?>(null); private set
+    var dragVolume by mutableStateOf<Float?>(null)
+        private set
 
     /** The brightness a drag on the video is setting, while one is in progress. */
-    var dragBrightness by mutableStateOf<Float?>(null); private set
+    var dragBrightness by mutableStateOf<Float?>(null)
+        private set
+
     /** The play or pause badge after a click: true for play. */
-    var flash by mutableStateOf<Boolean?>(null); private set
+    var flash by mutableStateOf<Boolean?>(null)
+        private set
+
     /** The double-tap seek total in ms, shown on its side while taps keep coming. */
-    var seekBadge by mutableStateOf<Long?>(null); private set
+    var seekBadge by mutableStateOf<Long?>(null)
+        private set
+
     /** Where the bookmark being noted sits; the note dialog is up while set. */
-    var bookmarkAt by mutableStateOf<Long?>(null); private set
+    var bookmarkAt by mutableStateOf<Long?>(null)
+        private set
 
     private var autoHide by mutableStateOf(ControlsAutoHide())
     val controlsShown: Boolean get() = autoHide.shown
 
     private val own = MutableSharedFlow<PlayerSnack>(extraBufferCapacity = 16)
+
     /** Everything the snackbar shows: the controller's notices and this screen's own results. */
     val snacks: Flow<PlayerSnack> = merge(controller.notices.mapNotNull(::snackFor), own)
 
@@ -87,30 +105,43 @@ internal class PlayerScreenState(
 
     /** A key action: the controller's first; what it leaves belongs to the window and this screen. */
     fun perform(a: PlayerAction) {
-        if (!controller.perform(a)) when (a) {
-            PlayerAction.ToggleFullscreen -> toggleFullscreen()
-            PlayerAction.ToggleTheater -> toggleTheater()
-            PlayerAction.Screenshot -> shoot()
-            PlayerAction.ToggleStats -> toggleStats()
-            PlayerAction.AddBookmark -> addBookmark()
-            else -> {}
+        if (!controller.perform(a)) {
+            when (a) {
+                PlayerAction.ToggleFullscreen -> toggleFullscreen()
+                PlayerAction.ToggleTheater -> toggleTheater()
+                PlayerAction.Screenshot -> shoot()
+                PlayerAction.ToggleStats -> toggleStats()
+                PlayerAction.AddBookmark -> addBookmark()
+                else -> {}
+            }
         }
     }
 
     /** Back or Escape: leaves fullscreen first, then collapses the player. */
-    fun collapse() { if (windowMode.fullscreen.value) windowMode.setFullscreen(false) else onCollapse() }
+    fun collapse() {
+        if (windowMode.fullscreen.value) windowMode.setFullscreen(false) else onCollapse()
+    }
 
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
-    fun toggleTheater() { theater = !theater }
+    fun toggleTheater() {
+        theater = !theater
+    }
 
     /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
-    var requestedTab by mutableStateOf<PanelTab?>(null); private set
+    var requestedTab by mutableStateOf<PanelTab?>(null)
+        private set
 
     /** A seek by chapter switches the panel to its chapters; the screen asks only while the panel is open, so a closed panel stays closed. */
-    fun showChapters() { requestedTab = PanelTab.CHAPTERS }
+    fun showChapters() {
+        requestedTab = PanelTab.CHAPTERS
+    }
 
-    fun tabShown() { requestedTab = null }
-    fun toggleStats() { showStats = !showStats }
+    fun tabShown() {
+        requestedTab = null
+    }
+    fun toggleStats() {
+        showStats = !showStats
+    }
 
     /** Opens the note dialog at the current position, unless the item is live, loading or failed. */
     fun addBookmark() {
@@ -126,7 +157,9 @@ internal class PlayerScreenState(
         }
     }
 
-    fun dismissBookmark() { bookmarkAt = null }
+    fun dismissBookmark() {
+        bookmarkAt = null
+    }
 
     fun shoot() {
         scope.launch { own.emit(PlayerSnack.Screenshot(player.platform.screenshots.save())) }
@@ -148,25 +181,33 @@ internal class PlayerScreenState(
     // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
     fun tap() {
         val playing = engine.state.value.playing
-        if (touch) updateAutoHide(autoHide.tap(playing, now()))
-        else {
+        if (touch) {
+            updateAutoHide(autoHide.tap(playing, now()))
+        } else {
             flash = !playing
             flashJob?.cancel()
-            flashJob = scope.launch { delay(FLASH_MS); flash = null }
+            flashJob = scope.launch {
+                delay(FLASH_MS)
+                flash = null
+            }
             controller.togglePlay()
         }
     }
 
     /** A double tap on the [forward] or back half; seeks on touch when [seekGesture] is on. */
     fun doubleTap(forward: Boolean, seekGesture: Boolean) {
-        if (!touch) toggleFullscreen()
-        else if (seekGesture) {
+        if (!touch) {
+            toggleFullscreen()
+        } else if (seekGesture) {
             val step = if (forward) SEEK_STEP_MS else -SEEK_STEP_MS
             controller.seekBy(step)
             // why: repeated double-taps on one side add up in the badge, as on YouTube
             seekBadge = seekBadge.let { if (it != null && (it > 0) == forward) it + step else step }
             seekJob?.cancel()
-            seekJob = scope.launch { delay(SEEK_BADGE_MS); seekBadge = null }
+            seekJob = scope.launch {
+                delay(SEEK_BADGE_MS)
+                seekBadge = null
+            }
         }
     }
 
@@ -176,8 +217,9 @@ internal class PlayerScreenState(
         val systemLevel = if (system) levels.systemVolume() else null
         val v = dragLevel(dragVolume ?: systemLevel ?: shownVolume(engine.state.value), fraction)
         dragVolume = v
-        if (systemLevel == null) controller.setVolume(v)
-        else {
+        if (systemLevel == null) {
+            controller.setVolume(v)
+        } else {
             if (shownVolume(engine.state.value) != 1f) controller.setVolume(1f)
             levels.setSystemVolume(v)
         }
@@ -191,7 +233,10 @@ internal class PlayerScreenState(
         levels.setBrightness(v, system)
     }
 
-    fun endLevelDrag() { dragVolume = null; dragBrightness = null }
+    fun endLevelDrag() {
+        dragVolume = null
+        dragBrightness = null
+    }
 
     private fun updateAutoHide(next: ControlsAutoHide) {
         val before = autoHide.hideAt
@@ -199,7 +244,12 @@ internal class PlayerScreenState(
         val at = next.hideAt
         if (at == before && hideJob?.isActive == true) return
         hideJob?.cancel()
-        hideJob = at?.let { scope.launch { delay(it - now()); autoHide = autoHide.tick(it) } }
+        hideJob = at?.let {
+            scope.launch {
+                delay(it - now())
+                autoHide = autoHide.tick(it)
+            }
+        }
     }
 
     /** What the snackbar shows for a controller notice: undo for a skip, accept for an offer, and a failure the screen does not already show. */

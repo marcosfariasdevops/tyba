@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 
 /** The order of the comments below the video. */
 public enum class CommentOrder { LIKED, RECENT, HEARTED }
@@ -25,12 +25,20 @@ public fun orderThreads(threads: List<CommentThread>, order: CommentOrder, offer
     // why: pages arrive in the source's order; re-sorting what it already ordered would make the list jump
     val sorted = when (order) {
         CommentOrder.HEARTED -> threads.filter { it.comment.hearted }
+
         CommentOrder.LIKED ->
-            if (CommentSort.TOP in offered) threads
-            else threads.sortedWith(compareByDescending<CommentThread> { it.comment.likes != null }.thenByDescending { it.comment.likes ?: 0L })
+            if (CommentSort.TOP in offered) {
+                threads
+            } else {
+                threads.sortedWith(compareByDescending<CommentThread> { it.comment.likes != null }.thenByDescending { it.comment.likes ?: 0L })
+            }
+
         CommentOrder.RECENT ->
-            if (CommentSort.NEWEST in offered) threads
-            else threads.sortedWith(compareByDescending<CommentThread> { it.comment.publishedAtMillis != null }.thenByDescending { it.comment.publishedAtMillis ?: 0L })
+            if (CommentSort.NEWEST in offered) {
+                threads
+            } else {
+                threads.sortedWith(compareByDescending<CommentThread> { it.comment.publishedAtMillis != null }.thenByDescending { it.comment.publishedAtMillis ?: 0L })
+            }
     }
     return sorted.filter { it.comment.pinned } + sorted.filterNot { it.comment.pinned }
 }

@@ -15,9 +15,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -31,8 +31,12 @@ class PipOverlayTest {
         override val engine = FakeEngine()
         override val levels = VideoDim()
         var surfaces = 0
+
         @Composable override fun VideoSurface(modifier: Modifier) {
-            DisposableEffect(Unit) { surfaces++; onDispose { surfaces-- } }
+            DisposableEffect(Unit) {
+                surfaces++
+                onDispose { surfaces-- }
+            }
             Box(modifier)
         }
         override val windowMode = FakeWindowMode()
@@ -48,7 +52,12 @@ class PipOverlayTest {
         val ui = play(platform, library)
         platform.windowMode.enterPictureInPicture()
         assertTrue(platform.windowMode.inPictureInPicture.value)
-        setContent { TestHost(library) { val p = remember { ui }; CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi provides p) { PipOverlay(p, null) } } }
+        setContent {
+            TestHost(library) {
+                val p = remember { ui }
+                CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi provides p) { PipOverlay(p, null) }
+            }
+        }
         waitForIdle()
         assertEquals(1, platform.surfaces)
         onNodeWithContentDescription("Back to the app").performClick()
@@ -60,7 +69,12 @@ class PipOverlayTest {
         val library = testLibrary()
         val platform = Platform()
         val ui = play(platform, library)
-        setContent { TestHost(library) { val p = remember { ui }; PipOverlay(p, null) } }
+        setContent {
+            TestHost(library) {
+                val p = remember { ui }
+                PipOverlay(p, null)
+            }
+        }
         waitForIdle()
         val before = platform.engine.state.value.playing
         onNodeWithContentDescription(if (before) "Pause" else "Play").performClick()

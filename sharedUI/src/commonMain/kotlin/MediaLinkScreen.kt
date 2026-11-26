@@ -25,8 +25,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -154,17 +154,25 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
 
     // why: only the open member's body is composed, so each member's own page is fetched when its tab is first opened
     val memberKey = selected?.view?.key
-    val channel = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.CHANNEL && !memberKey.isReference) key(memberKey) {
-        val info by produceState<ChannelInfo?>(null, memberKey, reload) {
-            value = library.cachedChannelInfo(memberKey.source, memberKey.refId)
-            value = library.channelInfo(memberKey.source, memberKey.refId, selected.view.name)
+    val channel = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.CHANNEL && !memberKey.isReference) {
+        key(memberKey) {
+            val info by produceState<ChannelInfo?>(null, memberKey, reload) {
+                value = library.cachedChannelInfo(memberKey.source, memberKey.refId)
+                value = library.channelInfo(memberKey.source, memberKey.refId, selected.view.name)
+            }
+            rememberChannelBody(library, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, info)
         }
-        rememberChannelBody(library, memberKey.source, memberKey.refId, selected.view.name, selected.view.avatar, info)
-    } else null
-    val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) key(memberKey) {
-        val info by produceState<SeriesInfo?>(null, memberKey, reload) { value = library.seriesInfo(memberKey.source, memberKey.refId) }
-        rememberSeriesBody(library, memberKey.source, memberKey.refId, info, reload, selected.view.member.type)
-    } else null
+    } else {
+        null
+    }
+    val series = if (selected != null && memberKey != null && memberKey.kind == SubscriptionKind.SERIES && !memberKey.isReference) {
+        key(memberKey) {
+            val info by produceState<SeriesInfo?>(null, memberKey, reload) { value = library.seriesInfo(memberKey.source, memberKey.refId) }
+            rememberSeriesBody(library, memberKey.source, memberKey.refId, info, reload, selected.view.member.type)
+        }
+    } else {
+        null
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -173,10 +181,21 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             AppBar(title, onBack = onBack, scroll = scroll, flexible = true) {
                 // why: a series tab lists its entries as rows, as the series page does, so the View button is only for the card grids
                 if (series == null) ViewAction(library, LayoutScreen.CHANNEL, density, width)
-                if (link != null) OverflowAction { close ->
-                    OverflowItem(stringResource(Res.string.media_link_rename), Icons.Default.Edit) { close(); renaming = true }
-                    OverflowItem(stringResource(Res.string.media_link_edit_members), Icons.Default.Group) { close(); editing = true }
-                    OverflowItem(stringResource(Res.string.media_link_add_member), Icons.Default.PersonAdd) { close(); addingMember = true }
+                if (link != null) {
+                    OverflowAction { close ->
+                        OverflowItem(stringResource(Res.string.media_link_rename), Icons.Default.Edit) {
+                            close()
+                            renaming = true
+                        }
+                        OverflowItem(stringResource(Res.string.media_link_edit_members), Icons.Default.Group) {
+                            close()
+                            editing = true
+                        }
+                        OverflowItem(stringResource(Res.string.media_link_add_member), Icons.Default.PersonAdd) {
+                            close()
+                            addingMember = true
+                        }
+                    }
                 }
             }
             LoadingBar(page?.members?.any { it.loading } == true || channel?.state?.loading == true)
@@ -194,14 +213,17 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                 RefreshBox(refresher.busy, refresh) {
                     MediaGrid(layout) {
                         if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset) }
-                        if (p.continues.isNotEmpty()) item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-                            ContinueRow(library, p.continues, layout.inset)
+                        if (p.continues.isNotEmpty()) {
+                            item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
+                                ContinueRow(library, p.continues, layout.inset)
+                            }
                         }
                         item(key = "link-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
                             MemberTabs(p, tabKey, layout.inset) { tabKey = it }
                         }
-                        if (selected == null) recentItems(p.recent, layout, extensions, icons) { player.open(it) }
-                        else {
+                        if (selected == null) {
+                            recentItems(p.recent, layout, extensions, icons) { player.open(it) }
+                        } else {
                             selected.error?.let { e ->
                                 item(key = "member-error", span = { GridItemSpan(maxLineSpan) }) {
                                     Text(stringResource(Res.string.media_link_member_failed, e), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -211,7 +233,9 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                                 selected.view.key.isReference -> item(key = "member-ref", span = { GridItemSpan(maxLineSpan) }) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_reference_note), Modifier.heightIn(max = 320.dp))
                                 }
+
                                 channel != null -> channelBody(channel, layout, mainWidth, library, { player.open(it) }, shell.nav::openPlaylist)
+
                                 series != null -> seriesBody(series, layout) { player.open(it) }
                             }
                         }
@@ -229,7 +253,10 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
             title = { Text(stringResource(Res.string.media_link_rename)) },
             text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.media_link_name)) }, singleLine = true) },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, { scope.launch { library.renameMediaLink(l.id, name) }; renaming = false }, enabled = name.isNotBlank())
+                ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
+                    scope.launch { library.renameMediaLink(l.id, name) }
+                    renaming = false
+                }, enabled = name.isNotBlank())
             },
             dismissButton = { TextButton({ renaming = false }) { Text(stringResource(Res.string.common_cancel)) } },
         )
@@ -244,8 +271,14 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LinkHeader(
-    library: Library, page: MediaLinkPage, watchedMillis: Long, extensions: List<InstalledExtension>, inset: Dp,
-    onOpenMember: (String) -> Unit, onRename: () -> Unit, onEditMembers: () -> Unit,
+    library: Library,
+    page: MediaLinkPage,
+    watchedMillis: Long,
+    extensions: List<InstalledExtension>,
+    inset: Dp,
+    onOpenMember: (String) -> Unit,
+    onRename: () -> Unit,
+    onEditMembers: () -> Unit,
 ) {
     val link = page.link
     val scope = rememberCoroutineScope()
@@ -257,10 +290,13 @@ private fun LinkHeader(
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(link.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(Res.string.media_link), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (watchedMillis > 0) Text(
-                    stringResource(Res.string.media_link_watched, watchTime(watchedMillis)),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (watchedMillis > 0) {
+                    Text(
+                        stringResource(Res.string.media_link_watched, watchTime(watchedMillis)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         FlowRow(Modifier.padding(top = Spacing.md).testTag("link-members"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -277,7 +313,10 @@ private fun LinkHeader(
                     link.members.filter { it.avatar != null }.forEach { m ->
                         DropdownMenuItem(
                             { Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            { picking = false; scope.launch { library.setMediaLinkAvatar(link.id, m.key) } },
+                            {
+                                picking = false
+                                scope.launch { library.setMediaLinkAvatar(link.id, m.key) }
+                            },
                             leadingIcon = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar, 24.dp) } },
                             trailingIcon = if (m.key == link.avatarMember) ({ Icon(Icons.Default.Check, null) }) else null,
                         )
@@ -290,7 +329,10 @@ private fun LinkHeader(
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 DropdownMenu(preferring, { preferring = false }) {
-                    PreferenceChoices(link.sources.filter { it.isNotEmpty() }, link.link.preferredSource, extensions) { s -> preferring = false; scope.launch { library.setPreferredSource(link.id, s) } }
+                    PreferenceChoices(link.sources.filter { it.isNotEmpty() }, link.link.preferredSource, extensions) { s ->
+                        preferring = false
+                        scope.launch { library.setPreferredSource(link.id, s) }
+                    }
                 }
             }
             TextButton(onEditMembers, Modifier.testTag("link-edit-members")) { Text(stringResource(Res.string.media_link_edit_members)) }
@@ -303,8 +345,11 @@ private fun LinkHeader(
 private fun memberDescription(m: MemberState, extensions: List<InstalledExtension>): String {
     val v = m.view
     val type = memberTypeLabel(v.key.kind, v.member.type)
-    val base = if (v.key.isReference) listOf(v.name, type, stringResource(Res.string.media_link_reference)).joinToString(", ")
-    else stringResource(Res.string.media_link_member_label, v.name, type, sourceLabel(v.key.source, extensions))
+    val base = if (v.key.isReference) {
+        listOf(v.name, type, stringResource(Res.string.media_link_reference)).joinToString(", ")
+    } else {
+        stringResource(Res.string.media_link_member_label, v.name, type, sourceLabel(v.key.source, extensions))
+    }
     return listOfNotNull(
         base,
         if (!v.followed && !v.key.isReference) stringResource(Res.string.media_link_not_followed) else null,
@@ -358,7 +403,11 @@ private fun MemberTabs(page: MediaLinkPage, selected: String, inset: Dp, onSelec
     val keys = listOf(RECENT) + page.members.map { it.view.tabKey }
     val tabText: @Composable (String, Boolean) -> Unit = { text, on ->
         Text(
-            text, Modifier.padding(horizontal = Spacing.md), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall,
+            text,
+            Modifier.padding(horizontal = Spacing.md),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleSmall,
             color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -379,18 +428,25 @@ private fun MemberTabs(page: MediaLinkPage, selected: String, inset: Dp, onSelec
 
 /** Recent as the Feed shows items: each copy group once, with its source badge and the other copies' icons and Play on actions. */
 private fun LazyGridScope.recentItems(
-    recent: List<RecentItem>, layout: GridLayout, extensions: List<InstalledExtension>, icons: Map<String, ByteArray>, open: (PlayItem) -> Unit,
+    recent: List<RecentItem>,
+    layout: GridLayout,
+    extensions: List<InstalledExtension>,
+    icons: Map<String, ByteArray>,
+    open: (PlayItem) -> Unit,
 ) {
-    if (recent.isEmpty()) item(key = "recent-empty", span = { GridItemSpan(maxLineSpan) }) {
-        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
-    }
-    else items(recent, key = { "recent/" + it.item.source + "/" + it.item.itemId }, contentType = { "item" }) { r ->
-        val item = r.item
-        val play = item.toPlayItem()
-        val also = r.otherCopies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
-        val actions = r.otherCopies.mapIndexed { i, copy -> ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
-        val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
-        MediaEntry(play, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
+    if (recent.isEmpty()) {
+        item(key = "recent-empty", span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
+        }
+    } else {
+        items(recent, key = { "recent/" + it.item.source + "/" + it.item.itemId }, contentType = { "item" }) { r ->
+            val item = r.item
+            val play = item.toPlayItem()
+            val also = r.otherCopies.map { SourceBadge(sourceLabel(it.source, extensions), icons[it.source]) }
+            val actions = r.otherCopies.mapIndexed { i, copy -> ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { open(copy.toPlayItem()) } }
+            val meta = listOfNotNull(creatorLine(play), item.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ")
+            MediaEntry(play, { open(play) }, layout, meta = meta, actions = actions, source = SourceBadge(sourceLabel(item.source, extensions), icons[item.source], also))
+        }
     }
 }
 
@@ -420,8 +476,22 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
                         Modifier.fillMaxWidth().testTag("link-edit-member").semantics {
                             // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
                             customActions = listOfNotNull(
-                                if (reorder.index > 0) CustomAccessibilityAction(up) { reorder.move(-1); true } else null,
-                                if (reorder.index < reorder.last) CustomAccessibilityAction(down) { reorder.move(1); true } else null,
+                                if (reorder.index > 0) {
+                                    CustomAccessibilityAction(up) {
+                                        reorder.move(-1)
+                                        true
+                                    }
+                                } else {
+                                    null
+                                },
+                                if (reorder.index < reorder.last) {
+                                    CustomAccessibilityAction(down) {
+                                        reorder.move(1)
+                                        true
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         },
                         verticalAlignment = Alignment.CenterVertically,
@@ -441,8 +511,11 @@ private fun EditMembersDialog(library: Library, link: MediaLinkView, states: Lis
                             }
                         }
                         if (!m.key.isReference) {
-                            if (m.followed) TextButton({ run { library.unfollowMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_unfollow)) }
-                            else TextButton({ run { library.followMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_follow)) }
+                            if (m.followed) {
+                                TextButton({ run { library.unfollowMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_unfollow)) }
+                            } else {
+                                TextButton({ run { library.followMember(link.id, m.key) } }) { Text(stringResource(Res.string.media_link_follow)) }
+                            }
                         }
                         IconAction(Icons.Default.LinkOff, stringResource(Res.string.media_link_unlink), { removing = m })
                     }

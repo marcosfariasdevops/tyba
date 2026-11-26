@@ -16,14 +16,14 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
@@ -47,7 +47,12 @@ class ComicPortraitTest {
 
     @Test fun aPortraitSkeletonRowMatchesAPortraitRow() = runComposeUiTest {
         val comic = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
-        setContent { TestHost(testLibrary()) { SkeletonRow(portrait = true); MediaRow(comic, {}, portrait = true) } }
+        setContent {
+            TestHost(testLibrary()) {
+                SkeletonRow(portrait = true)
+                MediaRow(comic, {}, portrait = true)
+            }
+        }
         val s = onNodeWithTag("skeleton-thumb", useUnmergedTree = true).getBoundsInRoot()
         val r = onNodeWithTag("row-thumb", useUnmergedTree = true).getBoundsInRoot()
         assertEquals(r.width.value, s.width.value, 0.5f)

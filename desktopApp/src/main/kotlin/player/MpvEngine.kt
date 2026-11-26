@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
@@ -9,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
-import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,48 +46,73 @@ class MpvEngine internal constructor(
     override val subtitleFormats = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS)
 
     @Volatile private var source: MediaSource? = null
+
     @Volatile private var maxHeight: Int? = null
     private var loggedTracks: String? = null
+
     // why: mpv lists only the HLS variant it opened, so the sizes on offer come from the master playlist and a size change reopens the stream
     @Volatile private var variants: List<HlsVariant> = emptyList()
+
     @Volatile private var hlsRate = "max"
+
     // why: the master of a video on demand, opened through its media playlists (hlsOpenPath); null for live, where the reopen-back logic needs the master
     @Volatile private var vodMaster: String? = null
+
     @Volatile private var endedEmitted = false
+
     @Volatile private var capApplied = false
+
     @Volatile private var skipSilence = false
+
     @Volatile private var normalize = false
+
     @Volatile private var hasVideo = true
+
     // why: poll runs off the main thread; a poll that began before load() must not publish the previous file's position over the new one
     private val stateLock = Any()
+
     @Volatile private var loadGeneration = 0
+
     @Volatile private var started = false
+
     // why: a load keeps the previous picture on screen until mpv decodes the new file's first frame; its video parameters appear with that frame
     @Volatile private var rendered = false
+
     @Volatile private var loadedAtNanos = 0L
+
     // why: mpv handles loadfile on its own thread, so for a moment after load() it still reports the previous file
     @Volatile private var loadedPath: String? = null
+
     // why: a reopen keeps the path, so the playlist entry id is what tells the new file from the old one
     @Volatile private var staleEntry: String? = null
+
     @Volatile private var pendingMillis = 0L
 
     // why: FFmpeg refuses seeks in a live HLS playlist (#25), so a seek outside mpv's cache reopens the stream that many segments back from the edge.
     // The timeline is anchored at load: 0 is the oldest segment then, and the window slides forward with the clock.
     @Volatile private var window: HlsWindow? = null
+
     @Volatile private var anchorNanos = 0L
+
     @Volatile private var openBack = DEFAULT_LIVE_BACK
+
     @Volatile private var openElapsedMillis = 0L
 
     // why: a poll already running must finish before mpv is closed under it
     private val pollLock = Any()
+
     @Volatile private var released = false
 
-    private val pollJob: Job? = if (autoPoll) scope.launch(Dispatchers.Default) {
-        while (true) {
-            delay(250)
-            synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
+    private val pollJob: Job? = if (autoPoll) {
+        scope.launch(Dispatchers.Default) {
+            while (true) {
+                delay(250)
+                synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
+            }
         }
-    } else null
+    } else {
+        null
+    }
 
     private fun prop(name: String) = port.get(name)
     private fun cmd(c: String) = port.command(c)
@@ -163,9 +188,11 @@ class MpvEngine internal constructor(
 
     private fun rewindable(src: MediaSource) = src.live && src.kind == StreamKind.HLS && src.audioUrl == null
     private fun elapsedMillis() = (nanoTime() - anchorNanos) / 1_000_000
+
     /** Timeline position of `time-pos` 0 in the current open. */
     private fun openAt(): Long = window?.let { it.millis + openElapsedMillis - openBack * it.segmentMillis } ?: 0
     private fun liveEdge(w: HlsWindow) = w.millis + elapsedMillis()
+
     // why: two segments of margin, the oldest one may leave the playlist between a seek and the reopen
     private fun liveStart(w: HlsWindow) = elapsedMillis() + 2 * w.segmentMillis
 
@@ -222,8 +249,10 @@ class MpvEngine internal constructor(
             loggedTracks = trackKey
             tracks.forEachIndexed { i, t ->
                 if (t.type == "video" || t.type == "audio") {
-                    trace("track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
-                        "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title}")
+                    trace(
+                        "track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
+                            "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title}"
+                    )
                 }
             }
         }
@@ -242,6 +271,7 @@ class MpvEngine internal constructor(
         }
         fun tracksOf(type: String) = tracks.filter { it.type == type }
         fun sub(t: MpvTrack) = src.subtitles.firstOrNull { it.url == t.externalFilename }
+
         // why: mpv titles an external subtitle after its URL's file name ("timedtext?v=…"), so only the source's label counts
         fun label(t: MpvTrack) = if (t.externalFilename == null) t.title else sub(t)?.label
         val v = tracksOf("video")
@@ -258,45 +288,45 @@ class MpvEngine internal constructor(
             streamKind = if (src.audioUrl != null) "video+audio" else src.kind.name.lowercase(),
         )
         synchronized(stateLock) {
-        if (generation != loadGeneration) return
-        if (!started && running) {
-            started = true
-            trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
-        }
-        if (!rendered && stats.width != null) {
-            rendered = true
-            val hwdec = prop("hwdec-current") ?: "no"
-            // why: MpvRenderer asks libmpv for a software render context, so every frame is drawn by the CPU into a Skia bitmap
-            Diagnostics.fact("mpv video", "hwdec=$hwdec, frames drawn by the CPU (libmpv software render)")
-            Diagnostics.mark("first frame ${stats.width}x${stats.height} ${stats.videoCodec.orEmpty()} hwdec=$hwdec")
-        }
-        _state.value = EngineState(
-            loaded = true,
-            started = started,
-            rendered = rendered,
-            positionMillis = if (started) posMs else pendingMillis,
-            durationMillis = duration,
-            // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
-            bufferedMillis = (if (started) posMs else pendingMillis) + (cacheAhead ?: 0),
-            playing = prop("pause") == "no" && !eof,
-            // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
-            buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||
-                (prop("pause") == "no" && prop("core-idle") == "yes" && !eof),
-            ended = eof && !src.live,
-            speed = prop("speed")?.toFloatOrNull() ?: 1f,
-            volume = volumeOf(),
-            muted = prop("mute") == "yes",
-            live = src.live,
-            seekableStartMillis = w?.let { liveStart(it) } ?: 0,
-            // why: the default open already sits DEFAULT_LIVE_BACK segments behind the playlist's last one
-            atLiveEdge = src.live && (duration ?: 0) - posMs < LIVE_EDGE_MILLIS + (w?.let { DEFAULT_LIVE_BACK * it.segmentMillis } ?: 0),
-            videoHeights = (variants.mapNotNull { it.height }.ifEmpty { v.mapNotNull { it.height } }).distinct().sortedDescending(),
-            audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
-            selectedAudio = prop("aid")?.takeIf { it != "no" },
-            subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
-            selectedSubtitle = prop("sid")?.takeIf { it != "no" },
-            stats = stats,
-        )
+            if (generation != loadGeneration) return
+            if (!started && running) {
+                started = true
+                trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
+            }
+            if (!rendered && stats.width != null) {
+                rendered = true
+                val hwdec = prop("hwdec-current") ?: "no"
+                // why: MpvRenderer asks libmpv for a software render context, so every frame is drawn by the CPU into a Skia bitmap
+                Diagnostics.fact("mpv video", "hwdec=$hwdec, frames drawn by the CPU (libmpv software render)")
+                Diagnostics.mark("first frame ${stats.width}x${stats.height} ${stats.videoCodec.orEmpty()} hwdec=$hwdec")
+            }
+            _state.value = EngineState(
+                loaded = true,
+                started = started,
+                rendered = rendered,
+                positionMillis = if (started) posMs else pendingMillis,
+                durationMillis = duration,
+                // why: demuxer-cache-duration is seconds cached ahead of the playhead, not an absolute position
+                bufferedMillis = (if (started) posMs else pendingMillis) + (cacheAhead ?: 0),
+                playing = prop("pause") == "no" && !eof,
+                // why: paused-for-cache stays "no" while mpv opens the file and while it seeks, which is most of the wait on a remote stream
+                buffering = prop("paused-for-cache") == "yes" || prop("seeking") == "yes" ||
+                    (prop("pause") == "no" && prop("core-idle") == "yes" && !eof),
+                ended = eof && !src.live,
+                speed = prop("speed")?.toFloatOrNull() ?: 1f,
+                volume = volumeOf(),
+                muted = prop("mute") == "yes",
+                live = src.live,
+                seekableStartMillis = w?.let { liveStart(it) } ?: 0,
+                // why: the default open already sits DEFAULT_LIVE_BACK segments behind the playlist's last one
+                atLiveEdge = src.live && (duration ?: 0) - posMs < LIVE_EDGE_MILLIS + (w?.let { DEFAULT_LIVE_BACK * it.segmentMillis } ?: 0),
+                videoHeights = (variants.mapNotNull { it.height }.ifEmpty { v.mapNotNull { it.height } }).distinct().sortedDescending(),
+                audioTracks = tracksOf("audio").map { Track(it.id, it.title, it.lang) },
+                selectedAudio = prop("aid")?.takeIf { it != "no" },
+                subtitleTracks = tracksOf("sub").map { Track(it.id, label(it), it.lang ?: sub(it)?.language) },
+                selectedSubtitle = prop("sid")?.takeIf { it != "no" },
+                stats = stats,
+            )
         }
         if (!eof) endedEmitted = false // a seek back from the end (loop) arms Ended again
         if (eof && !src.live && !endedEmitted) {
@@ -357,6 +387,7 @@ class MpvEngine internal constructor(
         reopen(DEFAULT_LIVE_BACK, liveEdge(w) - DEFAULT_LIVE_BACK * w.segmentMillis)
     }
     override fun setSpeed(speed: Float) = set("speed", speed.toString())
+
     // why: publish at once, the next poll may be 250 ms away and the UI reads the state right after the call
     override fun setVolume(volume: Float) {
         set("volume", (volume * 100).toString())
@@ -368,8 +399,14 @@ class MpvEngine internal constructor(
         synchronized(stateLock) { _state.value = _state.value.copy(muted = muted) }
     }
     private fun volumeOf() = (prop("volume")?.toFloatOrNull() ?: 100f) / 100f
-    override fun setSkipSilence(enabled: Boolean) { skipSilence = enabled; applyFilters() }
-    override fun setNormalizeVolume(enabled: Boolean) { normalize = enabled; applyFilters() }
+    override fun setSkipSilence(enabled: Boolean) {
+        skipSilence = enabled
+        applyFilters()
+    }
+    override fun setNormalizeVolume(enabled: Boolean) {
+        normalize = enabled
+        applyFilters()
+    }
     private fun applyFilters() = set("af", audioFilters(skipSilence, normalize, hasVideo))
 
     override fun setMaxHeight(height: Int?) {
@@ -389,14 +426,20 @@ class MpvEngine internal constructor(
     override fun frameStep(forward: Boolean) = cmd(if (forward) "frame-step" else "frame-back-step")
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {}
     override fun release() {
-        synchronized(pollLock) { released = true; source = null }
+        synchronized(pollLock) {
+            released = true
+            source = null
+        }
         pollJob?.cancel()
         port.close()
     }
 
     suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
-        repeat(12) { if (file.exists()) return@withContext true; delay(250) }
+        repeat(12) {
+            if (file.exists()) return@withContext true
+            delay(250)
+        }
         file.exists()
     }
 }

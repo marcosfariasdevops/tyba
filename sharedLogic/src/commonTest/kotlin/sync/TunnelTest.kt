@@ -8,12 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
-import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.Request
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -32,15 +32,22 @@ import kotlin.test.assertTrue
 
 private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
-    val sync = if (dial == null) SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
-    else SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
+    val sync = if (dial == null) {
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
+    } else {
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
+    }
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
 
 private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
-    while (true) { block()?.let { return@withTimeout it }; kotlinx.coroutines.delay(50) }
-    @Suppress("UNREACHABLE_CODE") error("unreachable")
+    while (true) {
+        block()?.let { return@withTimeout it }
+        kotlinx.coroutines.delay(50)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
 }
 
 private suspend fun pair(a: RelayNode, b: RelayNode) {
@@ -57,8 +64,15 @@ private suspend fun pair(a: RelayNode, b: RelayNode) {
 /** A server that answers every connection by sending back what it reads, reversed in blocks of four bytes. */
 private fun reverser(): ServerSocket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { s ->
     thread(isDaemon = true) {
-        while (!s.isClosed) runCatching { s.accept() }.onSuccess { c ->
-            thread(isDaemon = true) { c.use { val b = ByteArray(4); while (c.getInputStream().readNBytes(b, 0, 4) == 4) c.getOutputStream().write(b.reversedArray()) } }
+        while (!s.isClosed) {
+            runCatching { s.accept() }.onSuccess { c ->
+                thread(isDaemon = true) {
+                    c.use {
+                        val b = ByteArray(4)
+                        while (c.getInputStream().readNBytes(b, 0, 4) == 4) c.getOutputStream().write(b.reversedArray())
+                    }
+                }
+            }
         }
     }
 }
@@ -68,7 +82,17 @@ class TunnelTest {
     private val origin = reverser()
     private var dialed: Pair<String, Int>? = null
     private fun node(name: String, local: Boolean = true) =
-        RelayNode(name, if (!local) null else { h, p -> dialed = h to p; Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) } })
+        RelayNode(
+            name,
+            if (!local) {
+                null
+            } else {
+                { h, p ->
+                    dialed = h to p
+                    Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+                }
+            }
+        )
             .also { nodes += it }
 
     @AfterTest fun stop() = runBlocking {
@@ -80,8 +104,10 @@ class TunnelTest {
         fun lookup(vararg ips: String): (String) -> List<InetAddress> = { ips.map(InetAddress::getByName) }
         assertEquals("93.184.215.14", relayTarget("example.com", 443, lookup("93.184.215.14")).hostAddress)
         assertEquals("2606:2800:21f:cb07:6820:80da:af6b:8b2c", relayTarget("example.com", 80, lookup("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).hostAddress)
-        listOf("127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "100.127.255.254", "224.0.0.251", "255.255.255.255",
-            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1")
+        listOf(
+            "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "100.127.255.254", "224.0.0.251", "255.255.255.255",
+            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1"
+        )
             .forEach { ip -> assertEquals(BYE_REFUSED, assertFailsWith<TunnelException>(ip) { relayTarget("x.example", 443, lookup(ip)) }.reason) }
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("x.example", 443, lookup("93.184.215.14", "10.0.0.1")) }.reason)
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("example.com", 22, lookup("93.184.215.14")) }.reason)
@@ -154,8 +180,16 @@ class TunnelTest {
         val a = node("Phone")
         val web = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         var head = ""
-        thread(isDaemon = true) { web.accept().use { s -> head = readHead(s.getInputStream())!!; s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray()) } }
-        val b = RelayNode("Desktop") { h, p -> dialed = h to p; Socket("127.0.0.1", web.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) } }.also { nodes += it }
+        thread(isDaemon = true) {
+            web.accept().use { s ->
+                head = readHead(s.getInputStream())!!
+                s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray())
+            }
+        }
+        val b = RelayNode("Desktop") { h, p ->
+            dialed = h to p
+            Socket("127.0.0.1", web.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+        }.also { nodes += it }
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()

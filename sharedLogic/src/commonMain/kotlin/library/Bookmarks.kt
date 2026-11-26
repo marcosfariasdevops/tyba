@@ -36,14 +36,27 @@ public data class Bookmark(
 @Dao
 public interface BookmarkDao {
     @Insert public suspend fun insert(row: Bookmark): Long
-    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<Bookmark>)
-    @Query("UPDATE bookmarks SET note = :note WHERE id = :id") public suspend fun setNote(id: Long, note: String?)
-    @Query("DELETE FROM bookmarks WHERE id = :id") public suspend fun delete(id: Long)
-    @Query("DELETE FROM bookmarks") public suspend fun deleteAll()
-    @Query("SELECT * FROM bookmarks") public suspend fun list(): List<Bookmark>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun insertAll(rows: List<Bookmark>)
+
+    @Query("UPDATE bookmarks SET note = :note WHERE id = :id")
+    public suspend fun setNote(id: Long, note: String?)
+
+    @Query("DELETE FROM bookmarks WHERE id = :id")
+    public suspend fun delete(id: Long)
+
+    @Query("DELETE FROM bookmarks")
+    public suspend fun deleteAll()
+
+    @Query("SELECT * FROM bookmarks")
+    public suspend fun list(): List<Bookmark>
+
     @Query("SELECT * FROM bookmarks WHERE source = :source AND itemId = :itemId ORDER BY positionMillis, id")
     public fun observeFor(source: String, itemId: String): Flow<List<Bookmark>>
-    @Query("SELECT * FROM bookmarks ORDER BY createdAtMillis DESC, id DESC") public fun observeAll(): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmarks ORDER BY createdAtMillis DESC, id DESC")
+    public fun observeAll(): Flow<List<Bookmark>>
 }
 
 /** Longest note kept; a longer one is cut. */
@@ -53,14 +66,18 @@ internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOT
 
 /** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic has no time to save: nothing is stored and the result is -1. */
 public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long =
-    if (item.type.paged) -1 else db.bookmarks().insert(
-        Bookmark(
-            source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
-            creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
-            positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
-            entry = item.entry, thumbnails = item.thumbnails,
-        ),
-    )
+    if (item.type.paged) {
+        -1
+    } else {
+        db.bookmarks().insert(
+            Bookmark(
+                source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
+                creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
+                positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
+                entry = item.entry, thumbnails = item.thumbnails,
+            ),
+        )
+    }
 
 public suspend fun Library.setBookmarkNote(id: Long, note: String?): Unit = db.bookmarks().setNote(id, cleanNote(note))
 

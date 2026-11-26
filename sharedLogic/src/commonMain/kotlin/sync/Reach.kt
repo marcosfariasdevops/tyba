@@ -7,15 +7,20 @@ import java.net.URLEncoder
 public enum class Reach {
     /** A tyba device answered; [Probe.deviceId] says which. */
     REACHABLE,
+
     /** The address leads back to this device. */
     THIS_DEVICE,
+
     /** The host answered but nothing listens on that port: tyba is closed there, sync is off, or it uses another port. */
     REFUSED,
+
     /** No answer in time: a firewall or VPN drops the packets, or the host is off. */
     TIMED_OUT,
+
     /** This device has no route there: often a VPN kill switch, or another network. */
     NO_ROUTE,
     UNKNOWN_HOST,
+
     /** Something answered on that port, but not tyba. */
     NOT_TYBA,
     INVALID,

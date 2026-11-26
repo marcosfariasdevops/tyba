@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.STORED_AS_IS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.forEngine
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import java.io.File
@@ -16,7 +16,12 @@ internal data class Artifact(val file: File, val subtitles: List<Subtitle>)
 internal class ArtifactFetcher(private val http: HttpClient, private val host: DownloadHost) {
     /** Writes [choice] of [streams] into [dir] as `<base>.<ext>`: fetches into `<base>.part` (resuming), or video+audio parts then mux, or the manifest; then the subtitles picked for [language] (converted, else kept with a fallback suffix); then renames the part. [choice] is never Unavailable. */
     suspend fun fetch(
-        choice: DownloadChoice, streams: Streams, audioOnly: Boolean, dir: File, base: String, language: String,
+        choice: DownloadChoice,
+        streams: Streams,
+        audioOnly: Boolean,
+        dir: File,
+        base: String,
+        language: String,
         http: HttpClient = this.http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
@@ -26,35 +31,59 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress)
                 fileExtension(choice.stream)
             }
+
             is DownloadChoice.Separate -> {
-                val v = File(dir, "$base.video.part"); val a = File(dir, "$base.audio.part")
-                var vd = 0L; var vt: Long? = null; var ad = 0L; var at: Long? = null
-                fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t -> vd = d; vt = t; onProgress(vd + ad, vt?.let { x -> at?.let { x + it } }) }
-                fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t -> ad = d; at = t; onProgress(vd + ad, vt?.let { x -> at?.let { x + it } }) }
+                val v = File(dir, "$base.video.part")
+                val a = File(dir, "$base.audio.part")
+                var vd = 0L
+                var vt: Long? = null
+                var ad = 0L
+                var at: Long? = null
+                fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t ->
+                    vd = d
+                    vt = t
+                    onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
+                }
+                fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t ->
+                    ad = d
+                    at = t
+                    onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
+                }
                 host.mux(v, a, part)
-                v.delete(); a.delete(); totalFile(v).delete(); totalFile(a).delete()
+                v.delete()
+                a.delete()
+                totalFile(v).delete()
+                totalFile(a).delete()
                 host.muxExtension
             }
+
             is DownloadChoice.Manifest -> {
                 host.manifests!!.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, audioOnly, part) { onProgress(it, null) }
                 host.muxExtension
             }
+
             DownloadChoice.Unavailable -> error("unreachable")
         }
         val subs = pickSubtitles(streams.subtitles, language).mapNotNull { s ->
             runCatching {
                 val lang = s.language.replace(Regex("[^A-Za-z0-9-]"), "_")
                 val sub = File(dir, "$base.$lang.sub.part")
-                sub.delete(); totalFile(sub).delete()
+                sub.delete()
+                totalFile(sub).delete()
                 fetchTo(http, s.url, streams.playerHeaders, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
-                if (sub.length() > 10L shl 20) { sub.delete(); totalFile(sub).delete(); return@runCatching null }
+                if (sub.length() > 10L shl 20) {
+                    sub.delete()
+                    totalFile(sub).delete()
+                    return@runCatching null
+                }
                 val out = runCatching { forEngine(sub.readText(), s.format, s.url, STORED_AS_IS) }.getOrNull()
                 if (out != null) {
                     val f = File(dir, "$base.$lang.${out.format.extension}")
                     f.delete()
                     f.writeText(out.text)
-                    sub.delete(); totalFile(sub).delete()
+                    sub.delete()
+                    totalFile(sub).delete()
                     s.copy(url = f.path, format = out.format.name.lowercase())
                 } else {
                     val suffix = s.url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
@@ -76,7 +105,8 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
 
     /** Deletes what [fetch] wrote (the row was cancelled meanwhile). */
     fun discard(a: Artifact) {
-        a.file.delete(); a.subtitles.forEach { File(it.url).delete() }
+        a.file.delete()
+        a.subtitles.forEach { File(it.url).delete() }
     }
 }
 
@@ -88,7 +118,12 @@ private fun String.truncateUtf8(maxBytes: Int): String {
     var end = 0
     while (end < length) {
         val cp = codePointAt(end)
-        bytes += when { cp < 0x80 -> 1; cp < 0x800 -> 2; cp < 0x10000 -> 3; else -> 4 }
+        bytes += when {
+            cp < 0x80 -> 1
+            cp < 0x800 -> 2
+            cp < 0x10000 -> 3
+            else -> 4
+        }
         if (bytes > maxBytes) break
         end += Character.charCount(cp)
     }

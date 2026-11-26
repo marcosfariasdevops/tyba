@@ -73,12 +73,18 @@ public class SearchSession internal constructor(
     }
     private var sources: List<String> = emptyList()
     private var pending: String? = null
+
     /** The scope the shown results were fetched for. */
     private var ranScope: Set<String> = emptySet()
     private var generation = 0
 
     init {
-        scope.launch { distractions.collect { hidden = it; publish() } }
+        scope.launch {
+            distractions.collect {
+                hidden = it
+                publish()
+            }
+        }
     }
 
     public val state: StateFlow<SearchState> = visible.asStateFlow()
@@ -87,11 +93,17 @@ public class SearchSession internal constructor(
     public fun setScope(sources: List<String>) {
         this.sources = sources
         if (sources.isEmpty()) return
-        pending?.let { pending = null; return start(it) }
+        pending?.let {
+            pending = null
+            return start(it)
+        }
         val now = sources.toSet()
         val st = flow.value
         val shown = st.results != null || st.error != null || st.loading
-        if (!shown || st.searched.isEmpty() || now == ranScope) { if (!shown) ranScope = now; return }
+        if (!shown || st.searched.isEmpty() || now == ranScope) {
+            if (!shown) ranScope = now
+            return
+        }
         val had = if (st.results == null) emptySet() else ranScope
         ranScope = now
         // why: removing a source filters what is shown; adding one fetches only that source (the rest come from the cache)
@@ -144,10 +156,14 @@ public class SearchSession internal constructor(
         scope.launch {
             try {
                 val page = run(cache, query, sources, more)
-                if (gen == generation) edit {
-                    if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
-                        it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
-                    } else it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
+                if (gen == generation) {
+                    edit {
+                        if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
+                            it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), failed = emptyMap())
+                        } else {
+                            it.copy(results = page.items, cursors = page.cursors, failed = page.failed)
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

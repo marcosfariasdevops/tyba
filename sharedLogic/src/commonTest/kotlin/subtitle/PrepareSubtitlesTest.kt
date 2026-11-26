@@ -17,9 +17,17 @@ class PrepareSubtitlesTest {
     private val requests = ArrayList<io.ktor.client.request.HttpRequestData>()
 
     private fun client(status: HttpStatusCode = HttpStatusCode.OK, body: String = bcc) =
-        HttpClient(MockEngine { requests += it; respond(body, status) })
+        HttpClient(
+            MockEngine {
+                requests += it
+                respond(body, status)
+            }
+        )
 
-    private fun dir() = File.createTempFile("subs", "").let { it.delete(); it }
+    private fun dir() = File.createTempFile("subs", "").let {
+        it.delete()
+        it
+    }
     private val vtt = setOf(SubtitleFormat.VTT)
 
     @Test fun readableUntouchedNoRequest() = runBlocking {
@@ -32,7 +40,9 @@ class PrepareSubtitlesTest {
         val s = Subtitle("https://e/sub?id=1", "zh", "ZH", auto = true, format = "bcc")
         val out = prepareSubtitles(listOf(s), mapOf("Referer" to "https://r"), vtt, client(), dir()).single()
         assertEquals("vtt", out.format)
-        assertEquals("zh", out.language); assertEquals("ZH", out.label); assertTrue(out.auto)
+        assertEquals("zh", out.language)
+        assertEquals("ZH", out.label)
+        assertTrue(out.auto)
         assertTrue(out.url.endsWith(".vtt"))
         assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", File(out.url).readText())
         assertEquals("https://r", requests.single().headers["Referer"])
@@ -53,7 +63,8 @@ class PrepareSubtitlesTest {
     }
 
     @Test fun secondCallUsesCache() = runBlocking {
-        val d = dir(); val http = client()
+        val d = dir()
+        val http = client()
         val s = Subtitle("https://e/sub", "en", format = "bcc")
         val a = prepareSubtitles(listOf(s), emptyMap(), vtt, http, d)
         val b = prepareSubtitles(listOf(s), emptyMap(), vtt, http, d)

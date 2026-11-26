@@ -10,13 +10,15 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 private class RecordingFolder(val written: MutableList<String>) : AutoBackupFolder {
-    override suspend fun write(name: String, bytes: ByteArray) { written += name }
+    override suspend fun write(name: String, bytes: ByteArray) {
+        written += name
+    }
     override suspend fun list(): List<String> = emptyList()
     override suspend fun delete(name: String) {}
 }
@@ -24,15 +26,21 @@ private class RecordingFolder(val written: MutableList<String>) : AutoBackupFold
 class StartupTest {
     private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
         val job = Job()
-        try { block(CoroutineScope(Dispatchers.Default + job)) } finally { job.cancel() }
+        try {
+            block(CoroutineScope(Dispatchers.Default + job))
+        } finally {
+            job.cancel()
+        }
     }
 
     @Test fun migrationRunsBeforeTheFirstRefreshAndItsNotices() = startupTest { scope ->
         val l = testLibrary()
-        l.db.subscriptions().insertIgnore(listOf(
-            Subscription("youtube", "a", "A", category = "Gaming"),
-            Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
-        ))
+        l.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("youtube", "a", "A", category = "Gaming"),
+                Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
+            )
+        )
         val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
         l.start(scope, backupFolder = MemoryBackupFolder())
         val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }

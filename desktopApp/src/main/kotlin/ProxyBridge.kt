@@ -14,9 +14,7 @@ internal class ProxyBridge(dial: (String, Int) -> Upstream = ::dialLikeApp) {
     private val proxy = LoopbackProxy(dial)
 
     /** The proxy URL for mpv and ffmpeg, or null while the app connects directly through the system resolver. */
-    fun url(): String? {
-        return if (!AppNetwork.settings.routed) null else address()
-    }
+    fun url(): String? = if (!AppNetwork.settings.routed) null else address()
 
     internal fun address() = proxy.address()
 

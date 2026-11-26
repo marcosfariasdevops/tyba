@@ -1,25 +1,25 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.security.MessageDigest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.security.MessageDigest
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -37,8 +37,9 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
     return callSource(item.source, item.sourceId) {
         val d = reuse ?: runCatching { it.detail(item.itemId) }.getOrNull()
         val parts = d?.parts.orEmpty()
-        if (forDownload || parts.isEmpty()) ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
-        else {
+        if (forDownload || parts.isEmpty()) {
+            ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
+        } else {
             val i = part ?: parts.map { p -> p.id }.let { ids -> resumePart(item, ids)?.let(ids::indexOf) } ?: 0
             ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
         }

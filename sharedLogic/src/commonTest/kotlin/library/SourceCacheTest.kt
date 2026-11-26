@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.encodeToString
 import java.io.File
@@ -26,7 +26,10 @@ class SourceCacheTest {
         val l = testLibrary(clock = { now })
         l.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
         var calls = 0
-        suspend fun get() = l.cachedOrFetch(ENTRY) { calls++; listOf(FeedSection("v$calls", "V")) }
+        suspend fun get() = l.cachedOrFetch(ENTRY) {
+            calls++
+            listOf(FeedSection("v$calls", "V"))
+        }
         assertEquals("v1", get().single().id)
         now += 6 * 60 * 60_000L - 1
         assertEquals("v1", get().single().id)
@@ -57,9 +60,15 @@ class SourceCacheTest {
             val l = Library(testDatabase(), clock = { now }, cacheDir = dir)
             l.write(CacheEntry.channelHeader("s", "old"), Creator("old", "O", "u"))
             val subs = File(dir, SUBTITLES_DIR).apply { mkdirs() }
-            val oldFile = File(subs, "old.vtt").apply { writeText("x"); setLastModified(1_000) }
+            val oldFile = File(subs, "old.vtt").apply {
+                writeText("x")
+                setLastModified(1_000)
+            }
             now += CACHE_KEEP_MILLIS + 1
-            val newFile = File(subs, "new.vtt").apply { writeText("x"); setLastModified(now) }
+            val newFile = File(subs, "new.vtt").apply {
+                writeText("x")
+                setLastModified(now)
+            }
             l.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
             l.pruneCaches()
             assertNull(l.db.channelCache().get("s", "old", "creator"))
@@ -73,7 +82,8 @@ class SourceCacheTest {
 
     @Test fun lruMapKeepsTheEntriesUsedLast() {
         val m = lruMap<String, Int>(2)
-        m["a"] = 1; m["b"] = 2
+        m["a"] = 1
+        m["b"] = 2
         m["a"]
         m["c"] = 3
         assertEquals(setOf("a", "c"), m.keys)
@@ -85,7 +95,10 @@ class SourceCacheTest {
         l.write(ENTRY, SECTIONS)
         assertFalse(l.read(ENTRY)!!.fresh)
         var calls = 0
-        l.cachedOrFetch(ENTRY) { calls++; SECTIONS }
+        l.cachedOrFetch(ENTRY) {
+            calls++
+            SECTIONS
+        }
         assertEquals(1, calls)
     }
 

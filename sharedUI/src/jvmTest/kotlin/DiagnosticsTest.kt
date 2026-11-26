@@ -26,7 +26,12 @@ class DiagnosticsTest {
     private val dir = createTempDirectory("diagnostics").toFile()
     private val memory = Diagnostics.open(dir) { mapOf("render" to "SOFTWARE_FAST", "native memory tracking" to "off") }
 
-    @AfterTest fun reset() { Diagnostics.memory = null; Diagnostics.nativeTrackingRequested = false; CrashReports.store = null; CrashReports.errors = null }
+    @AfterTest fun reset() {
+        Diagnostics.memory = null
+        Diagnostics.nativeTrackingRequested = false
+        CrashReports.store = null
+        CrashReports.errors = null
+    }
 
     @Test fun diagnosticsListsCrashReportsAndMemoryWithWhatIsInUseNow() = runComposeUiTest {
         CrashReports.open(dir) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))

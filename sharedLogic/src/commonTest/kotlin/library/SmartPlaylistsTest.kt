@@ -116,11 +116,16 @@ class SmartPlaylistsTest {
         val a = lib.createSmartPlaylist("A", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, "hardcore"))))
         lib.removeFromPlaylist(a, "rss", "2")
         val b = lib.createSmartPlaylist("B", SmartRules(title = listOf(TitleCondition(TitleOp.ENDS_WITH, "2"))))
-        lib.storeFeed(listOf(
-            feed("4", "Hardcore 4", published = 4), feed("2", "Hardcore 2", published = 2), feed("1", "Hardcore 1", published = 1),
-            feed("3", "Vlog 2", published = 3), feed("4", "Hardcore 4", published = 4),
-            feed("1", "Hardcore 1", published = 0).copy(source = "yt"),
-        ))
+        lib.storeFeed(
+            listOf(
+                feed("4", "Hardcore 4", published = 4),
+                feed("2", "Hardcore 2", published = 2),
+                feed("1", "Hardcore 1", published = 1),
+                feed("3", "Vlog 2", published = 3),
+                feed("4", "Hardcore 4", published = 4),
+                feed("1", "Hardcore 1", published = 0).copy(source = "yt"),
+            )
+        )
         assertEquals(listOf("rss" to "1", "yt" to "1", "rss" to "4"), lib.db.playlists().entries(a).map { it.source to it.itemId })
         assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(a).map { it.position })
         assertEquals(listOf("2", "3"), lib.db.playlists().entries(b).map { it.itemId })

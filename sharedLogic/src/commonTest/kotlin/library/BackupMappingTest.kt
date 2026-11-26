@@ -35,10 +35,12 @@ class BackupMappingTest {
         src.db.history().upsert(HistoryEntry("rss", "h", ContentType.MUSIC, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk", thumbnails = SIZES))
         src.db.watchSessions().upsert(WatchSession("rss", "h", ContentType.MUSIC, "H", "hc", "hn", 24, 25, 26, "dev", "Desk"))
         src.db.partProgress().upsert(PartProgress("rss", "h", "p", 31, 32, true, 33))
-        src.db.downloads().upsert(DownloadEntry(
-            "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
-            downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47, thumbnails = SIZES,
-        ))
+        src.db.downloads().upsert(
+            DownloadEntry(
+                "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
+                downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47, thumbnails = SIZES,
+            )
+        )
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
         src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
         src.addBookmark(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
@@ -62,10 +64,10 @@ class BackupMappingTest {
         assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })
         suspend fun members(l: Library) = run {
-        val gs = l.db.groups()
-        val all = gs.listMembers()
-        gs.list().flatMap { x -> all.filter { it.groupId == x.id }.map { Triple(x.name, it.source, it.creatorId) } }.toSet()
-    }
+            val gs = l.db.groups()
+            val all = gs.listMembers()
+            gs.list().flatMap { x -> all.filter { it.groupId == x.id }.map { Triple(x.name, it.source, it.creatorId) } }.toSet()
+        }
         assertEquals(members(src), members(dst))
         assertEquals(setOf(Triple("G", "rss", "ca"), Triple("G", "youtube", "cb")), members(dst))
         assertEquals(listOf(b.source to b.creatorId), dst.db.groups().listBans().map { it.source to it.creatorId })
@@ -89,9 +91,9 @@ class BackupMappingTest {
         assertEquals(src.db.downloads().list().map { it.copy(downloadedBytes = 0, totalBytes = null, attempts = 0, retryAtMillis = 0, error = null) }, dst.db.downloads().list())
         assertEquals(src.db.playlists().list().map { it.copy(id = 0) }, dst.db.playlists().list().map { it.copy(id = 0) })
         suspend fun entries(l: Library) = l.db.playlists().listEntries().map { e ->
-        val p = l.db.playlists().get(e.playlistId)!!
-        (p.builtin?.name ?: p.name) to e.copy(playlistId = 0)
-    }.toSet()
+            val p = l.db.playlists().get(e.playlistId)!!
+            (p.builtin?.name ?: p.name) to e.copy(playlistId = 0)
+        }.toSet()
         assertEquals(entries(src), entries(dst))
         assertTrue(entries(dst).isNotEmpty())
         assertEquals(listOf(SIZES), dst.db.playlists().listEntries().map { it.thumbnails })

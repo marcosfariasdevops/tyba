@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.ktor.client.HttpClient
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File

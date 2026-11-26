@@ -31,7 +31,11 @@ private class UploadsFx {
         lib.onNewUploads = { items -> announced += items.map { it.itemId.substringAfter('#') } }
     }
 
-    suspend fun round(): List<List<String>> { announced.clear(); lib.refresh(RefreshMode.ALL); return announced.toList() }
+    suspend fun round(): List<List<String>> {
+        announced.clear()
+        lib.refresh(RefreshMode.ALL)
+        return announced.toList()
+    }
 }
 
 class NewUploadsTest {

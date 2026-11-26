@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasChat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -15,10 +15,13 @@ import kotlinx.coroutines.flow.flow
 public enum class SurfaceOff {
     /** The source (or the source id) does not implement it. */
     UNSUPPORTED,
+
     /** Live items have chat only; on-demand items have the others. */
     LIVE,
+
     /** Settings -> Distractions turned comments below the video off for every source (ADR 0022). */
     GLOBAL_SWITCH,
+
     /** The source's own comments switch is off. */
     SOURCE_SWITCH,
 }
@@ -49,27 +52,35 @@ public fun Library.commentSurfaces(source: String, sourceId: String?, live: Bool
     val comments = hasComments(source, sourceId)
     val chat = hasChat(source, sourceId)
     val timed = hasTimedComments(source, sourceId)
-    emitAll(combine(pref(CommentsBelowPref), pref(commentsPref(source))) { all, one ->
-        CommentSurfaces(
-            below = Surface(when {
-                !comments -> SurfaceOff.UNSUPPORTED
-                live -> SurfaceOff.LIVE
-                !all -> SurfaceOff.GLOBAL_SWITCH
-                !one -> SurfaceOff.SOURCE_SWITCH
-                else -> null
-            }),
-            chat = Surface(when {
-                !chat -> SurfaceOff.UNSUPPORTED
-                !live -> SurfaceOff.LIVE
-                else -> null
-            }),
-            timed = Surface(when {
-                !timed -> SurfaceOff.UNSUPPORTED
-                live -> SurfaceOff.LIVE
-                else -> null
-            }),
-            belowSwitch = all,
-            sourceSwitch = one,
-        )
-    })
+    emitAll(
+        combine(pref(CommentsBelowPref), pref(commentsPref(source))) { all, one ->
+            CommentSurfaces(
+                below = Surface(
+                    when {
+                        !comments -> SurfaceOff.UNSUPPORTED
+                        live -> SurfaceOff.LIVE
+                        !all -> SurfaceOff.GLOBAL_SWITCH
+                        !one -> SurfaceOff.SOURCE_SWITCH
+                        else -> null
+                    }
+                ),
+                chat = Surface(
+                    when {
+                        !chat -> SurfaceOff.UNSUPPORTED
+                        !live -> SurfaceOff.LIVE
+                        else -> null
+                    }
+                ),
+                timed = Surface(
+                    when {
+                        !timed -> SurfaceOff.UNSUPPORTED
+                        live -> SurfaceOff.LIVE
+                        else -> null
+                    }
+                ),
+                belowSwitch = all,
+                sourceSwitch = one,
+            )
+        }
+    )
 }

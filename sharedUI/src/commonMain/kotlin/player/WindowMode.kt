@@ -10,6 +10,7 @@ interface WindowMode {
     /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. */
     val inPictureInPicture: StateFlow<Boolean>
     fun enterPictureInPicture()
+
     /** Desktop only: Android leaves picture-in-picture through the system's own controls. */
     fun exitPictureInPicture() {}
 }

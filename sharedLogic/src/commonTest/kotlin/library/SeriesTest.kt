@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -72,7 +72,10 @@ class SeriesTest {
     private fun library(bundle: String = SERIES_BUNDLE, clock: () -> Long = { 1_000_000L }): Library {
         val l = Library(
             testDatabase(),
-            extensionHttp = HttpFetcher { seriesCalls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
+            extensionHttp = HttpFetcher {
+                seriesCalls.incrementAndGet()
+                HttpResponse(it.url, 200, emptyMap(), "{}")
+            },
             scope = CoroutineScope(Dispatchers.Unconfined),
             clock = clock,
         )
@@ -378,7 +381,13 @@ class SeriesTest {
     fun sectionReadsCountFinishedAndStartedEntriesPerSectionFromHistory() = runBlocking {
         val l = library()
         fun row(id: String, section: String?, finished: Boolean, series: String = "sr") = HistoryEntry(
-            SOURCE, id, ContentType.COMIC, id, "https://example.org/$id", lastWatchedAtMillis = 1, finished = finished,
+            SOURCE,
+            id,
+            ContentType.COMIC,
+            id,
+            "https://example.org/$id",
+            lastWatchedAtMillis = 1,
+            finished = finished,
             entry = EntryRef(series, "Show", section, null, 1.0),
         )
         listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"))

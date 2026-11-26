@@ -89,8 +89,11 @@ class SmartUpdatesTest {
     @Test fun roundSkipsWhatIsNotDueAndCountsWhy() {
         val justChecked = NOW - HOUR_MILLIS
         val subs = listOf(
-            sub("freq", justChecked), sub("rare", justChecked), sub("monthly", justChecked),
-            sub("failed", justChecked, error = "boom"), sub("limited", justChecked, error = sourceLimitError(NOW - 1)),
+            sub("freq", justChecked),
+            sub("rare", justChecked),
+            sub("monthly", justChecked),
+            sub("failed", justChecked, error = "boom"),
+            sub("limited", justChecked, error = sourceLimitError(NOW - 1)),
             sub("limitedLater", justChecked, error = sourceLimitError(NOW + HOUR_MILLIS)),
         )
         val signals = mapOf(

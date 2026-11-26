@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,10 +18,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -34,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.runtime.DisposableEffect
 
 /** One chip of an [OverflowChipRow]. A [pinned] chip never moves into the popup; neither does a [selected] one. */
 internal class RowChip(val key: Any, val selected: Boolean, val pinned: Boolean = false, val content: @Composable () -> Unit)
@@ -108,13 +108,17 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
         }
         val hidden = hiddenChips(slots, c.maxWidth, spacing, divider, dividers, moreGuess)
         val hiddenKeys = flat.filterIndexed { i, _ -> i in hidden }.map { (si, chip) -> si to chip.key }.toSet()
-        val more = if (hidden.isEmpty()) null else subcompose(Slot.More) {
-            Box {
-                DisposableEffect(Unit) { onDispose { open = false } }
-                MoreChip(hidden.size, open) { open = true }
-                if (open) ChipPopup({ open = false }) { HiddenChips(segments, hiddenKeys) }
-            }
-        }.single().measure(loose)
+        val more = if (hidden.isEmpty()) {
+            null
+        } else {
+            subcompose(Slot.More) {
+                Box {
+                    DisposableEffect(Unit) { onDispose { open = false } }
+                    MoreChip(hidden.size, open) { open = true }
+                    if (open) ChipPopup({ open = false }) { HiddenChips(segments, hiddenKeys) }
+                }
+            }.single().measure(loose)
+        }
         val shown = slots.indices.filter { it !in hidden }
         val chips = shown.associateWith { i -> flat[i].let { (si, chip) -> subcompose(Slot.Chip(si, chip.key)) { chip.content() }.map { it.measure(loose) } } }
         val dividerSlots = shown.zipWithNext().filter { (a, b) -> slots[a].segment != slots[b].segment && slots[b].segment in dividers }.map { it.second }
@@ -124,8 +128,14 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
             var x = 0
             shown.forEachIndexed { n, i ->
                 if (n > 0) x += spacing
-                dividerPlaceables[i]?.let { d -> d.place(x, (height - d.height) / 2); x += d.width + spacing }
-                chips.getValue(i).forEach { p -> p.place(x, (height - p.height) / 2); x += p.width }
+                dividerPlaceables[i]?.let { d ->
+                    d.place(x, (height - d.height) / 2)
+                    x += d.width + spacing
+                }
+                chips.getValue(i).forEach { p ->
+                    p.place(x, (height - p.height) / 2)
+                    x += p.width
+                }
             }
             more?.let { m -> m.place(x + if (shown.isEmpty()) 0 else spacing, (height - m.height) / 2) }
         }
@@ -139,7 +149,10 @@ private fun RowDivider() = VerticalDivider(Modifier.padding(horizontal = Spacing
 private fun MoreChip(count: Int, open: Boolean, onClick: () -> Unit) {
     val label = if (count == 1) stringResource(Res.string.chips_more_filter_one) else stringResource(Res.string.chips_more_filters, count)
     FilterChip(
-        open, onClick, { Text("+$count") }, Modifier.testTag("chips-more").semantics { contentDescription = label },
+        open,
+        onClick,
+        { Text("+$count") },
+        Modifier.testTag("chips-more").semantics { contentDescription = label },
         trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
 }

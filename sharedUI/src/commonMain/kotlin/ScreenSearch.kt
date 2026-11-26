@@ -1,32 +1,28 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.SearchBar
-import androidx.compose.material3.Surface
 import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarScrollBehavior
 import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -51,6 +47,10 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -81,10 +81,15 @@ internal fun Modifier.barScroll(scroll: BarScroll?): Modifier = if (scroll == nu
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 internal class BarSearch(val state: SearchBarState, val query: String, private val onQuery: (String) -> Unit, private val scope: CoroutineScope) {
-    fun collapse() { scope.launch { state.animateToCollapsed() } }
+    fun collapse() {
+        scope.launch { state.animateToCollapsed() }
+    }
 
     /** Ends the search: empties the field and puts the bar back. */
-    fun close() { onQuery(""); collapse() }
+    fun close() {
+        onQuery("")
+        collapse()
+    }
 
     /**
      * The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button.
@@ -156,32 +161,56 @@ internal fun ScreenSearchBar(
             onQueryChange = spec.onQuery,
             onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
-            onExpandedChange = { if (inline) Unit else if (it) scope.launch { state.animateToExpanded() } else spec.collapse() },
+            onExpandedChange = {
+                if (inline) {
+                    Unit
+                } else if (it) {
+                    scope.launch { state.animateToExpanded() }
+                } else {
+                    spec.collapse()
+                }
+            },
             modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape && inline) { spec.onQuery(""); focus.clearFocus() }
-                else if (escape && expanded) spec.collapse()
+                if (escape && inline) {
+                    spec.onQuery("")
+                    focus.clearFocus()
+                } else if (escape && expanded) {
+                    spec.collapse()
+                }
                 escape && (inline || expanded)
             },
             placeholder = { SearchHint(spec.hint) },
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
-                if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), spec.collapse)
-                else Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            trailingIcon = if (spec.query.isEmpty() && spec.trailing == null) null else ({
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    spec.trailing?.invoke()
-                    if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { spec.onQuery("") }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (fullScreen && expanded) {
+                    IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), spec.collapse)
+                } else {
+                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }),
+            },
+            trailingIcon = if (spec.query.isEmpty() && spec.trailing == null) {
+                null
+            } else {
+                (
+                    {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            spec.trailing?.invoke()
+                            if (spec.query.isNotEmpty()) IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { spec.onQuery("") }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    )
+            },
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = spec.results ?: {}
     SearchTopBar(state, inputField, chrome, onBack, scroll, actions)
     if (inline) return
-    if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
-    else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
+    if (fullScreen) {
+        ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
+    } else {
+        ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
+    }
 }
 
 /** A search field's placeholder: one line, cut short in a narrow bar rather than wrapped. */

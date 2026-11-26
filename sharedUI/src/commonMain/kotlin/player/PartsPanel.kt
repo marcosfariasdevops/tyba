@@ -4,17 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,19 +27,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.playRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,13 +82,21 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    ownOrItem(e.thumbnail, itemThumbs), n.item.type, Modifier.width(Sizes.chapterThumbnail),
-                    durationSeconds = e.durationSeconds, progress = fraction.takeIf { done?.finished != true },
-                    watched = done?.finished == true, shape = MaterialTheme.shapes.small, itemSource = n.item.source,
+                    ownOrItem(e.thumbnail, itemThumbs),
+                    n.item.type,
+                    Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = e.durationSeconds,
+                    progress = fraction.takeIf { done?.finished != true },
+                    watched = done?.finished == true,
+                    shape = MaterialTheme.shapes.small,
+                    itemSource = n.item.source,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(
-                        if (number != null) "$number. ${e.title}" else e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        if (number != null) "$number. ${e.title}" else e.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -125,13 +133,21 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    ownOrItem(p.thumbnail, itemThumbs), n.item.type, Modifier.width(Sizes.chapterThumbnail),
-                    durationSeconds = p.durationSeconds, progress = fraction.takeIf { done?.finished != true },
-                    watched = done?.finished == true, shape = MaterialTheme.shapes.small, itemSource = n.item.source,
+                    ownOrItem(p.thumbnail, itemThumbs),
+                    n.item.type,
+                    Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = p.durationSeconds,
+                    progress = fraction.takeIf { done?.finished != true },
+                    watched = done?.finished == true,
+                    shape = MaterialTheme.shapes.small,
+                    itemSource = n.item.source,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(
-                        "${i + 1}. ${p.title}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        "${i + 1}. ${p.title}",
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }

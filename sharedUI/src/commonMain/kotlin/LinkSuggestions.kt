@@ -40,20 +40,20 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MatchIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.dismissLinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SuggestionEvidence
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
@@ -110,11 +110,14 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
         text = {
             Column {
                 Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (suggestions.isEmpty()) Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
-                else LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 420.dp)) {
-                    items(suggestions, key = { it.key }) { s ->
-                        SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
-                        HorizontalDivider()
+                if (suggestions.isEmpty()) {
+                    Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
+                } else {
+                    LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 420.dp)) {
+                        items(suggestions, key = { it.key }) { s ->
+                            SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
+                            HorizontalDivider()
+                        }
                     }
                 }
             }
@@ -160,17 +163,26 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
             }
         }
         val evidence = evidenceText(s)
-        if (evidence != null) Text(evidence, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else TextButton({ open = !open }) {
-            Text(stringResource(Res.string.match_suggested_matches, s.matches.size) + " · " +
-                stringResource(if (open) Res.string.match_suggested_hide else Res.string.match_suggested_show))
+        if (evidence != null) {
+            Text(evidence, Modifier.padding(vertical = Spacing.sm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            TextButton({ open = !open }) {
+                Text(
+                    stringResource(Res.string.match_suggested_matches, s.matches.size) + " · " +
+                        stringResource(if (open) Res.string.match_suggested_hide else Res.string.match_suggested_show)
+                )
+            }
         }
-        if (open) s.matches.forEach { (a, _) ->
-            Text(
-                listOfNotNull(a.title, a.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · "),
-                Modifier.padding(start = Spacing.md, bottom = Spacing.xs),
-                style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
+        if (open) {
+            s.matches.forEach { (a, _) ->
+                Text(
+                    listOfNotNull(a.title, a.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · "),
+                    Modifier.padding(start = Spacing.md, bottom = Spacing.xs),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
             TextButton(onDismiss) { Text(stringResource(Res.string.match_dismiss)) }
@@ -194,12 +206,27 @@ internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
             val up = stringResource(Res.string.source_order_up, name)
             val down = stringResource(Res.string.source_order_down, name)
             SettingRow(
-                name, leading = { ExtensionIcon(name, icons[s]) },
+                name,
+                leading = { ExtensionIcon(name, icons[s]) },
                 modifier = Modifier.testTag("source-order-$s").semantics {
                     // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
                     customActions = listOfNotNull(
-                        if (reorder.index > 0) CustomAccessibilityAction(up) { reorder.move(-1); true } else null,
-                        if (reorder.index < reorder.last) CustomAccessibilityAction(down) { reorder.move(1); true } else null,
+                        if (reorder.index > 0) {
+                            CustomAccessibilityAction(up) {
+                                reorder.move(-1)
+                                true
+                            }
+                        } else {
+                            null
+                        },
+                        if (reorder.index < reorder.last) {
+                            CustomAccessibilityAction(down) {
+                                reorder.move(1)
+                                true
+                            }
+                        } else {
+                            null
+                        },
                     )
                 },
             ) { DragGrip(reorder) }
@@ -215,12 +242,14 @@ internal fun preferenceLabel(preferred: String?, installed: List<InstalledExtens
 @Composable
 internal fun PreferenceChoices(sources: List<String>, preferred: String?, installed: List<InstalledExtension>, onPick: (String?) -> Unit) {
     androidx.compose.material3.DropdownMenuItem(
-        { Text(stringResource(Res.string.match_follow_order)) }, { onPick(null) },
+        { Text(stringResource(Res.string.match_follow_order)) },
+        { onPick(null) },
         trailingIcon = if (preferred == null) ({ Icon(Icons.Default.Check, null) }) else null,
     )
     sources.forEach { s ->
         androidx.compose.material3.DropdownMenuItem(
-            { Text(stringResource(Res.string.match_prefer, sourceLabel(s, installed))) }, { onPick(s) },
+            { Text(stringResource(Res.string.match_prefer, sourceLabel(s, installed))) },
+            { onPick(s) },
             trailingIcon = if (preferred == s) ({ Icon(Icons.Default.Check, null) }) else null,
         )
     }

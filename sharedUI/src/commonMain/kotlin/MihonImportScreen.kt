@@ -39,9 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
@@ -72,7 +73,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchMihonSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -120,7 +120,8 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
                             onDone(result, added)
                         }
                     },
-                    Modifier.testTag("mihon-import"), enabled = !importing.busy && (loaded?.importable ?: 0) > 0,
+                    Modifier.testTag("mihon-import"),
+                    enabled = !importing.busy && (loaded?.importable ?: 0) > 0,
                 ) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(Spacing.sm))
@@ -155,7 +156,8 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
         item("summary") {
             Text(
                 stringResource(Res.string.mihon_summary, preview.works, preview.categories.size, preview.sources.size),
-                Modifier.padding(Spacing.lg), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.padding(Spacing.lg),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         item("sources-title") { SectionHeader(stringResource(Res.string.mihon_sources)) }
@@ -164,7 +166,9 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                 draft.hosts?.failed?.takeIf { it.isNotEmpty() }?.let { failed ->
                     Text(
                         stringResource(Res.string.mihon_fetch_failed, failed.joinToString()),
-                        Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                        Modifier.padding(horizontal = Spacing.lg),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             } else if (preview.repos.isEmpty()) {
@@ -187,7 +191,8 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                                     }
                                 }
                             },
-                            Modifier.testTag("mihon-fetch"), enabled = enabled && !fetching,
+                            Modifier.testTag("mihon-fetch"),
+                            enabled = enabled && !fetching,
                         ) { Text(stringResource(Res.string.mihon_fetch)) }
                     }
                 }
@@ -206,9 +211,15 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                     val label = pick?.let { p -> draft.extensions.firstOrNull { it.id == p.extensionId }?.name ?: p.extensionId } ?: stringResource(Res.string.mihon_skip)
                     Menu("mihon-source-${s.id}-menu", label, enabled) { close ->
                         draft.extensions.forEach { e ->
-                            DropdownMenuItem({ Text(e.name) }, { close(); draft.pick(s.id, e.id) }, Modifier.testTag("mihon-source-${s.id}-ext-${e.id}"))
+                            DropdownMenuItem({ Text(e.name) }, {
+                                close()
+                                draft.pick(s.id, e.id)
+                            }, Modifier.testTag("mihon-source-${s.id}-ext-${e.id}"))
                         }
-                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_skip)) }, { close(); draft.pick(s.id, null) }, Modifier.testTag("mihon-source-${s.id}-skip"))
+                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_skip)) }, {
+                            close()
+                            draft.pick(s.id, null)
+                        }, Modifier.testTag("mihon-source-${s.id}-skip"))
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -224,14 +235,26 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                 supportingContent = { Text(pluralStringResource(Res.plurals.mihon_works, c.works, c.works)) },
                 trailingContent = {
                     Menu("mihon-category-${c.order}-menu", targetLabel(target), enabled) { close ->
-                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_new_tag)) }, { close(); newTagFor = c.order }, Modifier.testTag("mihon-category-${c.order}-new"))
+                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_new_tag)) }, {
+                            close()
+                            newTagFor = c.order
+                        }, Modifier.testTag("mihon-category-${c.order}-new"))
                         draft.tags.forEach { t ->
-                            DropdownMenuItem({ Text(stringResource(Res.string.mihon_target_tag, t)) }, { close(); draft.categories[c.order] = CategoryTarget.Tag(t) })
+                            DropdownMenuItem({ Text(stringResource(Res.string.mihon_target_tag, t)) }, {
+                                close()
+                                draft.categories[c.order] = CategoryTarget.Tag(t)
+                            })
                         }
                         TrackStatus.entries.forEach { st ->
-                            DropdownMenuItem({ Text(trackStatusLabel(st, ContentType.COMIC)) }, { close(); draft.categories[c.order] = CategoryTarget.Status(st) }, Modifier.testTag("mihon-category-${c.order}-status-${st.name}"))
+                            DropdownMenuItem({ Text(trackStatusLabel(st, ContentType.COMIC)) }, {
+                                close()
+                                draft.categories[c.order] = CategoryTarget.Status(st)
+                            }, Modifier.testTag("mihon-category-${c.order}-status-${st.name}"))
                         }
-                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_skip)) }, { close(); draft.categories[c.order] = CategoryTarget.Skip }, Modifier.testTag("mihon-category-${c.order}-skip"))
+                        DropdownMenuItem({ Text(stringResource(Res.string.mihon_skip)) }, {
+                            close()
+                            draft.categories[c.order] = CategoryTarget.Skip
+                        }, Modifier.testTag("mihon-category-${c.order}-skip"))
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -250,11 +273,14 @@ private fun MihonBody(library: Library, draft: MihonImportDraft, enabled: Boolea
                 val (source, title) = notImported[i]
                 Text("$title · ${source.name}", Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs).testTag("mihon-not-imported"), style = MaterialTheme.typography.bodyMedium)
             }
-            if (notImported.size > NOT_IMPORTED_SHOWN) item("not-imported-more") {
-                Text(
-                    stringResource(Res.string.mihon_and_more, notImported.size - NOT_IMPORTED_SHOWN),
-                    Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (notImported.size > NOT_IMPORTED_SHOWN) {
+                item("not-imported-more") {
+                    Text(
+                        stringResource(Res.string.mihon_and_more, notImported.size - NOT_IMPORTED_SHOWN),
+                        Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         item("end") { Spacer(Modifier.padding(bottom = Spacing.xl)) }
@@ -279,31 +305,35 @@ private fun LazyListScope.reposSection(library: Library, draft: MihonImportDraft
         ListItem(
             { Text(repo.name.ifBlank { repo.url }) },
             Modifier.testTag("mihon-repo-$i").toggleable(ticked, enabled, Role.Checkbox) { on ->
-                if (!on) draft.repos.remove(repo.url)
-                else {
+                if (!on) {
+                    draft.repos.remove(repo.url)
+                } else {
                     draft.repos[repo.url] = RepoCheck.Checking
                     scope.launch {
-                    val next = try {
-                        val p = library.previewRepo(repo.url)
-                        if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
-                        RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
-                    }
-                    if (draft.repos[repo.url] == RepoCheck.Checking) draft.repos[repo.url] = next
+                        val next = try {
+                            val p = library.previewRepo(repo.url)
+                            if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
+                            RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
+                        }
+                        if (draft.repos[repo.url] == RepoCheck.Checking) draft.repos[repo.url] = next
                     }
                 }
             },
             supportingContent = {
                 val text = when (check) {
                     null -> repo.url
+
                     RepoCheck.Checking -> stringResource(Res.string.mihon_repo_checking)
+
                     is RepoCheck.Ready -> when (val k = check.preview.key) {
                         is KeyCheck.FirstUse -> stringResource(Res.string.mihon_repo_fingerprint, k.fingerprint)
                         else -> stringResource(Res.string.mihon_repo_added_already)
                     }
+
                     is RepoCheck.Refused -> check.reason
                 }
                 Text(text, color = if (check is RepoCheck.Refused) MaterialTheme.colorScheme.error else Color.Unspecified)
@@ -349,7 +379,12 @@ private fun NewTagDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Str
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.mihon_new_tag_title)) },
         text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("mihon-new-tag"), singleLine = true) },
-        confirmButton = { TextButton({ onDismiss(); onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) } },
+        confirmButton = {
+            TextButton({
+                onDismiss()
+                onConfirm(name.trim())
+            }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.common_save)) }
+        },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
 }

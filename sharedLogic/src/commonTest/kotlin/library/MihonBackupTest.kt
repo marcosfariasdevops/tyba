@@ -58,7 +58,13 @@ class MihonBackupTest {
     }
 
     @Test fun packedCategoriesReadToo() {
-        val bytes = tachibk { message(1) { varint(1, 1); string(2, "/x"); packedVarints(17, listOf(1, 2)) } }
+        val bytes = tachibk {
+            message(1) {
+                varint(1, 1)
+                string(2, "/x")
+                packedVarints(17, listOf(1, 2))
+            }
+        }
         assertEquals(listOf(1L, 2L), decodeMihonBackup(bytes).manga.single().categories)
     }
 

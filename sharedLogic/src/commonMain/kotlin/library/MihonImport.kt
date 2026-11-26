@@ -2,11 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -97,8 +97,11 @@ public suspend fun Library.matchMihonSources(preview: MihonPreview, hosts: Sourc
     }
     return preview.sources.associate { s ->
         val byHost = hosts?.baseUrls?.get(s.id)?.let { matchByHost(it, exts) }
-        val pick = if (byHost != null) SourcePick(byHost, SourceMatch.DOMAIN)
-        else matchByName(s.name, exts)?.let { SourcePick(it, SourceMatch.NAME) }
+        val pick = if (byHost != null) {
+            SourcePick(byHost, SourceMatch.DOMAIN)
+        } else {
+            matchByName(s.name, exts)?.let { SourcePick(it, SourceMatch.NAME) }
+        }
         s.id to pick
     }
 }
@@ -157,12 +160,16 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
         val domain = runCatching { ext.parsedManifest().domains.firstOrNull() }.getOrNull()
         val base = mapping.baseUrls[m.source] ?: domain?.let { "https://$it" }
         val link = if (base == null && !(m.url.startsWith("http://") || m.url.startsWith("https://"))) null else absoluteLink(base.orEmpty(), m.url)
-        val id = if (link == null || "resolveUrl" !in ext.code) null else try {
-            callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        val id = if (link == null || "resolveUrl" !in ext.code) {
             null
+        } else {
+            try {
+                callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
         }
         if (id == null || link == null) {
             notImported += NotImported(m.displayTitle(), name, NotImportedReason.NOT_RECOGNISED)
@@ -206,8 +213,14 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
 
                 val pending = m.chapters.filter { (it.read || it.lastPageRead > 0) && it.url.isNotBlank() }.map { c ->
                     PendingProgress(
-                        w.source, w.seriesId, chapterPath(c.url), c.chapterNumber.takeIf { it >= 0 }?.toDouble(), c.name,
-                        finished = c.read, page = if (c.read) 0 else c.lastPageRead.toInt(), addedAtMillis = now,
+                        w.source,
+                        w.seriesId,
+                        chapterPath(c.url),
+                        c.chapterNumber.takeIf { it >= 0 }?.toDouble(),
+                        c.name,
+                        finished = c.read,
+                        page = if (c.read) 0 else c.lastPageRead.toInt(),
+                        addedAtMillis = now,
                     )
                 }
                 pendingChapters += db.pendingProgress().insertIgnore(pending).count { it != -1L }
@@ -220,13 +233,15 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                         db.externalIds().put(ExternalId(key, scheme, remote, ExternalIdOrigin.USER, confirmed = true, updatedAtMillis = now))
                     }
                 }
-                db.trackerRecords().upsertAll(m.tracking.map { t ->
-                    TrackerRecord(
-                        w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
-                        t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
-                        trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
-                    )
-                })
+                db.trackerRecords().upsertAll(
+                    m.tracking.map { t ->
+                        TrackerRecord(
+                            w.source, w.seriesId, trackerService(t.syncId), t.remoteId.orEmpty(), t.libraryId.takeIf { it > 0 }, t.title, t.trackingUrl,
+                            t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
+                            trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
+                        )
+                    }
+                )
             }
             // why: one grouped count per source instead of a history scan per work
             for (source in written.map { it.source }.distinct()) {
@@ -241,9 +256,13 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
 
     // why: only the rows are written; the next refresh round loads each followed series, so the import never waits on a source
     val followed = if (mapping.follow && resolved.isNotEmpty()) {
-        subscriptions.importAll(resolved.map { w ->
-            Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
-        }).added
-    } else 0
+        subscriptions.importAll(
+            resolved.map { w ->
+                Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
+            }
+        ).added
+    } else {
+        0
+    }
     return MihonImportResult(added, merged, followed, pendingChapters, notImported)
 }

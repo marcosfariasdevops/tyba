@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -43,7 +43,10 @@ internal fun rememberSettingTexts(): List<SettingText> {
     return produceState(emptyList(), language, desktop) {
         value = Setting.all.filter { if (desktop) !it.androidOnly else !it.section.category.desktopOnly }.map { e ->
             SettingText(
-                e, getString(e.title), e.searchHint?.let { getString(it) }, getString(e.section.category.title),
+                e,
+                getString(e.title),
+                e.searchHint?.let { getString(it) },
+                getString(e.section.category.title),
                 if (e.section.category.sections.size > 1) getString(e.section.title) else null,
                 e.help?.let { getString(it) },
             )
@@ -63,6 +66,9 @@ internal val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }
 @Composable
 internal fun SettingsSearchResults(query: String, onPick: (SettingText) -> Unit) {
     val hits = searchSettings(query, rememberSettingTexts())
-    if (hits.isEmpty()) SettingNote(stringResource(Res.string.settings_search_none, query.trim()))
-    else SettingsGroup { hits.forEach { SettingRow(it.label, onClick = { onPick(it) }) } }
+    if (hits.isEmpty()) {
+        SettingNote(stringResource(Res.string.settings_search_none, query.trim()))
+    } else {
+        SettingsGroup { hits.forEach { SettingRow(it.label, onClick = { onPick(it) }) } }
+    }
 }

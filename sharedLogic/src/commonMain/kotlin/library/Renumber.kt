@@ -26,9 +26,17 @@ internal fun renumberIds(c: SQLiteConnection, only: Set<String>) {
 }
 
 private fun move(c: SQLiteConnection, r: Renumbered, from: Long, to: Long) {
-    c.prepare("UPDATE ${r.table} SET id = ?1 WHERE id = ?2").use { it.bindLong(1, to); it.bindLong(2, from); it.step() }
+    c.prepare("UPDATE ${r.table} SET id = ?1 WHERE id = ?2").use {
+        it.bindLong(1, to)
+        it.bindLong(2, from)
+        it.step()
+    }
     for (child in r.children) {
-        c.prepare("UPDATE ${child.table} SET ${child.column} = ?1 WHERE ${child.column} = ?2").use { it.bindLong(1, to); it.bindLong(2, from); it.step() }
+        c.prepare("UPDATE ${child.table} SET ${child.column} = ?1 WHERE ${child.column} = ?2").use {
+            it.bindLong(1, to)
+            it.bindLong(2, from)
+            it.step()
+        }
     }
 }
 

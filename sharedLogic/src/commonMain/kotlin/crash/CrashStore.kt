@@ -59,7 +59,9 @@ public class CrashStore(private val dir: File, private val environment: () -> Cr
     /** True from a crash until [acknowledge]: the next start tells the user. */
     public fun hasUnseen(): Boolean = File(dir, PENDING).exists()
 
-    public fun acknowledge() { File(dir, PENDING).delete() }
+    public fun acknowledge() {
+        File(dir, PENDING).delete()
+    }
 
     public fun deleteAll() {
         files().forEach { it.delete() }

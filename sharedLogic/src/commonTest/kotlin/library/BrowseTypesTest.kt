@@ -51,13 +51,16 @@ class BrowseTypesTest {
     }
 
     @Test fun toggleAppendsOrRemoves() {
-        val a = ShelfPin("a", "1"); val b = ShelfPin("b", "2")
+        val a = ShelfPin("a", "1")
+        val b = ShelfPin("b", "2")
         assertEquals(listOf(a, b), listOf(a).togglePin(b))
         assertEquals(listOf(b), listOf(a, b).togglePin(a))
     }
 
     @Test fun moveIsClamped() {
-        val a = ShelfPin("a", "1"); val b = ShelfPin("b", "2"); val d = ShelfPin("d", "3")
+        val a = ShelfPin("a", "1")
+        val b = ShelfPin("b", "2")
+        val d = ShelfPin("d", "3")
         assertEquals(listOf(b, a, d), listOf(a, b, d).movePin(a, 1))
         assertEquals(listOf(b, d, a), listOf(a, b, d).movePin(a, 9))
         assertEquals(listOf(d, a, b), listOf(a, b, d).movePin(d, -9))

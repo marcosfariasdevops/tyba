@@ -14,6 +14,7 @@ import javax.jmdns.ServiceListener
 /** A tyba device announced on the local network; [hosts] are best first and never empty. */
 public data class Found(val deviceId: String, val name: String, val hosts: List<String>, val port: Int) {
     val host: String get() = hosts.first()
+
     /** [hosts] as addresses to dial. */
     val addresses: List<String> get() = hosts.map { "${if (':' in it) "[$it]" else it}:$port" }
 }
@@ -40,12 +41,18 @@ public const val SYNC_SERVICE_TYPE: String = "_tyba._tcp.local."
 public class MdnsDiscovery(private val beforeStart: () -> Unit = {}, private val afterStop: () -> Unit = {}) : Discovery {
     private val _found = MutableStateFlow<List<Found>>(emptyList())
     override val found: StateFlow<List<Found>> = _found.asStateFlow()
+
     @Volatile private var dns: JmmDNS? = null
+
     @Volatile private var self: String? = null
 
     private val listener = object : ServiceListener {
-        override fun serviceAdded(event: ServiceEvent) { dns?.requestServiceInfo(event.type, event.name, 3_000) }
-        override fun serviceRemoved(event: ServiceEvent) { _found.update { l -> l.filterNot { it.deviceId == event.info.getPropertyString("id") } } }
+        override fun serviceAdded(event: ServiceEvent) {
+            dns?.requestServiceInfo(event.type, event.name, 3_000)
+        }
+        override fun serviceRemoved(event: ServiceEvent) {
+            _found.update { l -> l.filterNot { it.deviceId == event.info.getPropertyString("id") } }
+        }
         override fun serviceResolved(event: ServiceEvent) {
             val info = event.info
             val id = info.getPropertyString("id")?.takeIf { it != self } ?: return
@@ -72,7 +79,11 @@ public class MdnsDiscovery(private val beforeStart: () -> Unit = {}, private val
     override fun stop() {
         val d = dns ?: return
         dns = null
-        runCatching { d.removeServiceListener(SYNC_SERVICE_TYPE, listener); d.unregisterAllServices(); d.close() }
+        runCatching {
+            d.removeServiceListener(SYNC_SERVICE_TYPE, listener)
+            d.unregisterAllServices()
+            d.close()
+        }
         // why: JmmDNS keeps one process-wide instance; closing it without this makes the next getInstance return the closed one
         runCatching { JmmDNS.Factory.close() }
         _found.value = emptyList()

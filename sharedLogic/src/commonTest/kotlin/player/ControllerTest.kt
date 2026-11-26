@@ -1,21 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -23,33 +29,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.partProgress
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -204,9 +204,14 @@ class ControllerTest {
         val c = PlayerController(l, e, backgroundScope)
         c.play(rss("a"))
         fun state(playing: Boolean, buffering: Boolean = false) = EngineState(loaded = true, started = true, playing = playing, buffering = buffering, positionMillis = 1_000, durationMillis = 600_000)
-        for (i in 0..12) { c.onState(state(true)); now += 1_000 }
-        c.onState(state(true, buffering = true)); now += 30_000
-        c.onState(state(false)); now += 60_000
+        for (i in 0..12) {
+            c.onState(state(true))
+            now += 1_000
+        }
+        c.onState(state(true, buffering = true))
+        now += 30_000
+        c.onState(state(false))
+        now += 60_000
         c.play(rss("b"))
         val rows = l.db.watchSessions().list()
         assertEquals(listOf("a"), rows.map { it.itemId })
@@ -287,16 +292,25 @@ class ControllerTest {
         l.enqueue(rss("b"))
         c.play(rss("a"))
         e.state.update { it.copy(durationMillis = 100_000, positionMillis = 10_000, subtitleTracks = listOf(Track("s1", null, "en"))) }
-        assertTrue(c.perform(PlayerAction.TogglePlay)); assertFalse(e.state.value.playing)
-        assertTrue(c.perform(PlayerAction.TogglePlay)); assertTrue(e.state.value.playing)
-        assertTrue(c.perform(PlayerAction.SeekBy(5_000))); assertEquals(15_000L, e.seeks.last())
-        assertTrue(c.perform(PlayerAction.SeekToFraction(0.5f))); assertEquals(50_000L, e.seeks.last())
-        assertTrue(c.perform(PlayerAction.Volume(-0.5f))); assertEquals(0.5f, e.state.value.volume)
-        assertTrue(c.perform(PlayerAction.ToggleMute)); assertTrue(e.state.value.muted)
+        assertTrue(c.perform(PlayerAction.TogglePlay))
+        assertFalse(e.state.value.playing)
+        assertTrue(c.perform(PlayerAction.TogglePlay))
+        assertTrue(e.state.value.playing)
+        assertTrue(c.perform(PlayerAction.SeekBy(5_000)))
+        assertEquals(15_000L, e.seeks.last())
+        assertTrue(c.perform(PlayerAction.SeekToFraction(0.5f)))
+        assertEquals(50_000L, e.seeks.last())
+        assertTrue(c.perform(PlayerAction.Volume(-0.5f)))
+        assertEquals(0.5f, e.state.value.volume)
+        assertTrue(c.perform(PlayerAction.ToggleMute))
+        assertTrue(e.state.value.muted)
         e.pause()
-        assertTrue(c.perform(PlayerAction.FrameStep(false))); assertEquals(listOf(false), e.frameSteps)
-        assertTrue(c.perform(PlayerAction.Speed(true))); assertEquals(1.25f, e.state.value.speed)
-        assertTrue(c.perform(PlayerAction.ToggleSubtitles)); assertEquals("s1", e.state.value.selectedSubtitle)
+        assertTrue(c.perform(PlayerAction.FrameStep(false)))
+        assertEquals(listOf(false), e.frameSteps)
+        assertTrue(c.perform(PlayerAction.Speed(true)))
+        assertEquals(1.25f, e.state.value.speed)
+        assertTrue(c.perform(PlayerAction.ToggleSubtitles))
+        assertEquals("s1", e.state.value.selectedSubtitle)
         assertTrue(c.perform(PlayerAction.Next))
         until { c.nowPlaying.value?.item?.itemId == "b" }
         e.state.update { it.copy(positionMillis = 0) }
@@ -305,22 +319,31 @@ class ControllerTest {
         val before = e.state.value
         val seeks = e.seeks.size
         for (a in listOf(PlayerAction.ToggleFullscreen, PlayerAction.ToggleTheater, PlayerAction.ToggleStats, PlayerAction.Screenshot)) assertFalse(c.perform(a))
-        assertEquals(before, e.state.value); assertEquals(seeks, e.seeks.size)
+        assertEquals(before, e.state.value)
+        assertEquals(seeks, e.seeks.size)
     }
 
     @Test fun volumeRule() = runTest {
         val (_, e, c) = setup()
         e.state.update { it.copy(volume = 0.8f, muted = true) }
         c.perform(PlayerAction.Volume(0.05f))
-        assertEquals(0.05f, e.state.value.volume, 1e-6f); assertFalse(e.state.value.muted)
+        assertEquals(0.05f, e.state.value.volume, 1e-6f)
+        assertFalse(e.state.value.muted)
         e.state.update { it.copy(volume = 0.5f, muted = false) }
-        c.stepVolume(0.05f); assertEquals(0.55f, e.state.value.volume, 1e-6f)
-        c.stepVolume(1f); assertEquals(1f, e.state.value.volume)
-        c.stepVolume(-2f); assertEquals(0f, e.state.value.volume)
-        c.toggleMute(); assertTrue(e.state.value.muted)
-        c.toggleMute(); assertFalse(e.state.value.muted)
-        c.toggleMute(); c.setVolume(0.3f)
-        assertEquals(0.3f, e.state.value.volume); assertFalse(e.state.value.muted)
+        c.stepVolume(0.05f)
+        assertEquals(0.55f, e.state.value.volume, 1e-6f)
+        c.stepVolume(1f)
+        assertEquals(1f, e.state.value.volume)
+        c.stepVolume(-2f)
+        assertEquals(0f, e.state.value.volume)
+        c.toggleMute()
+        assertTrue(e.state.value.muted)
+        c.toggleMute()
+        assertFalse(e.state.value.muted)
+        c.toggleMute()
+        c.setVolume(0.3f)
+        assertEquals(0.3f, e.state.value.volume)
+        assertFalse(e.state.value.muted)
     }
 
     @Test fun frameStepOnlyWhilePaused() = runTest {
@@ -392,19 +415,28 @@ class ControllerTest {
             c.onState(playing)
             assertEquals(20_000, e.seeks.last())
             assertEquals(3, e.seeks.size)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun captionsTranslatedForAnItemTheUserLeftAreDropped() = runTest {
         val gate = CompletableDeferred<Unit>()
         val served = CompletableDeferred<Unit>()
-        val http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { req ->
-            if (req.url.toString().contains("tlang")) { gate.await(); served.complete(Unit) }
-            respond("")
-        })
+        val http = io.ktor.client.HttpClient(
+            io.ktor.client.engine.mock.MockEngine { req ->
+                if (req.url.toString().contains("tlang")) {
+                    gate.await()
+                    served.complete(Unit)
+                }
+                respond("")
+            }
+        )
         val l = testLibrary(http = http)
         val fake = FakeEngine()
-        val e = object : PlayerEngine by fake { override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>() }
+        val e = object : PlayerEngine by fake {
+            override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>()
+        }
         val realScope = CoroutineScope(Dispatchers.Default + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
         try {
@@ -414,11 +446,16 @@ class ControllerTest {
             withContext(Dispatchers.Default) { c.play(rss("b")) }
             val loads = fake.loaded.size
             gate.complete(Unit)
-            withContext(Dispatchers.Default) { withTimeout(5_000) { served.await() }; delay(200) }
+            withContext(Dispatchers.Default) {
+                withTimeout(5_000) { served.await() }
+                delay(200)
+            }
             assertEquals("b", c.nowPlaying.value!!.item.itemId)
             assertNull(c.nowPlaying.value!!.subtitleTranslation)
             assertEquals(loads, fake.loaded.size)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun reloadKeepsTheSessionSpeed() = runTest {
@@ -473,15 +510,23 @@ class ControllerTest {
             l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
             val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
             withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
-            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            for (i in 0..12) {
+                c.onState(playing)
+                now += 1_000
+            }
             assertEquals(1, e.seeks.size)
             withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
             assertEquals(listOf("v1"), l.db.watchSessions().list().map { it.itemId })
-            for (i in 0..12) { c.onState(playing); now += 1_000 }
+            for (i in 0..12) {
+                c.onState(playing)
+                now += 1_000
+            }
             assertEquals(2, e.seeks.size)
             withContext(Dispatchers.Default) { c.close() }
             assertEquals(listOf("v1", "v2"), l.db.watchSessions().list().map { it.itemId }.sorted())
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun commentChaptersReplaceTheItemsOwnUntilTheItemChanges() = runTest {
@@ -566,7 +611,11 @@ class ControllerTest {
         val e = FakeEngine()
         val realScope = CoroutineScope(Dispatchers.Default + Job())
         val c = PlayerController(l, e, realScope)
-        try { extensionItemSegmentsBody(l, e, c) } finally { realScope.cancel() }
+        try {
+            extensionItemSegmentsBody(l, e, c)
+        } finally {
+            realScope.cancel()
+        }
     }
 
     private suspend fun TestScope.extensionItemSegmentsBody(l: Library, e: FakeEngine, c: PlayerController) {
@@ -633,7 +682,10 @@ class ControllerTest {
             assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
             assertEquals(1, e.loaded.last().subtitles.size)
 
-            withContext(Dispatchers.Default) { c.setAudioLanguage("en"); c.translateSubtitles("ja") }
+            withContext(Dispatchers.Default) {
+                c.setAudioLanguage("en")
+                c.translateSubtitles("ja")
+            }
             until { e.loaded.size == 3 }
             assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
             assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true, format = "vtt"), e.loaded.last().subtitles.last())
@@ -646,7 +698,9 @@ class ControllerTest {
             val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
             c.onState(EngineState(loaded = true, subtitleTracks = tracks))
             assertEquals("2", e.state.value.selectedSubtitle)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun subtitlesAreMadeReadable() = runTest {
@@ -668,7 +722,9 @@ class ControllerTest {
             assertTrue(subs[0].url.startsWith(dir.path) && subs[0].url.endsWith(".vtt"))
             assertEquals("vtt", subs[0].format)
             assertEquals("https://e/en.vtt", subs[1].url)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun preferredCaptionsOnlyForOtherLanguages() = runTest {
@@ -699,7 +755,9 @@ class ControllerTest {
             assertEquals("https://e/en.vtt?tlang=pt", e.loaded.last().subtitles.last().url)
             c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"), Track("2", "pt", "pt"))))
             assertEquals("2", e.state.value.selectedSubtitle)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     @Test fun liveAndSpeed() = runTest {
@@ -724,10 +782,15 @@ class ControllerTest {
     @Test fun laterOpenWinsOverSlowNext() = runTest {
         val gate = CompletableDeferred<Unit>()
         var fetched = false
-        val l = testLibrary(extensionHttp = HttpFetcher { req ->
-            if (req.url.endsWith("/b")) { fetched = true; gate.await() }
-            HttpResponse(req.url, 200, emptyMap(), "")
-        })
+        val l = testLibrary(
+            extensionHttp = HttpFetcher { req ->
+                if (req.url.endsWith("/b")) {
+                    fetched = true
+                    gate.await()
+                }
+                HttpResponse(req.url, 200, emptyMap(), "")
+            }
+        )
         val e = FakeEngine()
         val c = PlayerController(l, e, backgroundScope)
         val keys = Keys()
@@ -771,7 +834,10 @@ class ControllerTest {
             assertEquals(0, c.nowPlaying.value!!.partIndex)
 
             end()
-            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended); until { e.loaded.size == 2 } }
+            withContext(Dispatchers.Default) {
+                c.onEvent(EngineEvent.Ended)
+                until { e.loaded.size == 2 }
+            }
             assertEquals("https://e/p2@vid", e.loaded.last().url)
             assertEquals(true, l.partProgress("pt.ext", "v1")["p1"]?.finished)
             assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
@@ -779,12 +845,18 @@ class ControllerTest {
             e.state.update { it.copy(positionMillis = 1_000) }
             withContext(Dispatchers.Default) { c.previous() }
             assertEquals("https://e/p1@vid", e.loaded.last().url)
-            withContext(Dispatchers.Default) { c.next(); c.next() }
+            withContext(Dispatchers.Default) {
+                c.next()
+                c.next()
+            }
             assertEquals("https://e/p3@vid", e.loaded.last().url)
 
             // reopening resumes the last part at its position
             e.state.update { it.copy(positionMillis = 40_000, durationMillis = 100_000) }
-            withContext(Dispatchers.Default) { c.close(); c.play(item) }
+            withContext(Dispatchers.Default) {
+                c.close()
+                c.play(item)
+            }
             assertEquals("https://e/p3@vid", e.loaded.last().url)
             assertEquals(40_000, e.loaded.last().startMillis)
 
@@ -799,7 +871,9 @@ class ControllerTest {
             withContext(Dispatchers.Default) { c.play(PlayItem("pt.ext", "plain", ContentType.VIDEO, "t", "u", sourceId = "vid")) }
             assertEquals("https://e/plain@vid", e.loaded.last().url)
             assertNull(c.nowPlaying.value!!.partIndex)
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     private fun entry(id: String, section: Int) =
@@ -820,7 +894,9 @@ class ControllerTest {
                 InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
             withContext(Dispatchers.Default) { block(l, e, c) }
-        } finally { realScope.cancel() }
+        } finally {
+            realScope.cancel()
+        }
     }
 
     private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
@@ -986,7 +1062,8 @@ class ControllerTest {
         c.play(rss("live", ContentType.LIVE))
         runCurrent()
         val ids = c.options.value!!.map { it.id }
-        assertEquals(false, OptionId.LOOP in ids); assertEquals(false, OptionId.SPEED in ids)
+        assertEquals(false, OptionId.LOOP in ids)
+        assertEquals(false, OptionId.SPEED in ids)
     }
 
     @Test fun nextIsNonSuspendingAtTheSeam() = runTest {

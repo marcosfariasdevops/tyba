@@ -18,10 +18,13 @@ public class SyncHost(
 ) {
     // why: the platform sets it (Android: only on an unmetered network, ADR 0037); while false the device offers no relay and refuses tunnels
     public val relayAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
+
     // why: Android turns this off a while after the app leaves the screen, since Doze would cut the connections anyway
     public val deviceSyncAllowed: MutableStateFlow<Boolean> = MutableStateFlow(true)
+
     // why: Android's monitor sets it from the system's network and battery saver state; the desktop keeps the default, which allows everything (ADR 0092)
     public val network: MutableStateFlow<SyncNetwork> = MutableStateFlow(SyncNetwork())
+
     // why: Android sets it from the activity's start and stop; the desktop leaves it on, so it never idles (ADR 0092)
     public val onScreen: MutableStateFlow<Boolean> = MutableStateFlow(true)
 }

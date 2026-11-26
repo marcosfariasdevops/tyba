@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 
 /** Which device's history and stats to show (ADR 0039). */
 public sealed interface DeviceFilter {

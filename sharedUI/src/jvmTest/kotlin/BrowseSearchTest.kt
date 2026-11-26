@@ -19,9 +19,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordSearch
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -44,9 +44,15 @@ class BrowseSearchTest {
                 val keys = listOf("a", "b")
                 Column {
                     BrowseSearchBar(
-                        session, rememberSearchBarState(), "Search all sources", keys,
+                        session,
+                        rememberSearchBarState(),
+                        "Search all sources",
+                        keys,
                         onQuery = { session.onType(it, "!", mapOf("a" to "al", "b" to "be"), keys, keys) },
-                        onSubmit = { submitted += it; session.submit(it) },
+                        onSubmit = {
+                            submitted += it
+                            session.submit(it)
+                        },
                     )
                 }
             }
@@ -55,7 +61,10 @@ class BrowseSearchTest {
         return session
     }
 
-    private fun ComposeUiTest.openSearch() { onNodeWithContentDescription("Search").performClick(); waitForIdle() }
+    private fun ComposeUiTest.openSearch() {
+        onNodeWithContentDescription("Search").performClick()
+        waitForIdle()
+    }
 
     @Test fun onACompactWindowSearchOpensFullScreenAndBackClosesIt() = runDesktopComposeUiTest(400, 800) {
         browse(testShell())
@@ -111,4 +120,3 @@ class BrowseSearchTest {
 
     private fun ComposeUiTest.onAllSetText() = onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
 }
-

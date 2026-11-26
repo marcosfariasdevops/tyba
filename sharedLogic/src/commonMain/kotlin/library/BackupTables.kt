@@ -1,13 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
@@ -16,10 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRetryAtPref
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -56,12 +56,16 @@ public fun backupSectionOf(key: String): BackupSection? = when {
 internal enum class MergeRule {
     /** The row with the newer update time wins, by key. */
     NEWER,
+
     /** The union, by key; a key on both keeps the local row. */
     UNION,
+
     /** Rows are matched (by name, category, built-in...) and a match gets the union of its children; the local fields stay. */
     MATCH,
+
     /** The backup's rows are added after the local ones. */
     APPEND,
+
     /** The backup's values win for the keys it holds; other keys stay. */
     BACKUP_WINS,
 }
@@ -70,6 +74,7 @@ internal enum class MergeRule {
 internal class ExportRun {
     /** media_links id -> index in the mediaLinks table, set by that table. */
     var mediaLinkIndex: Map<Long, Int> = emptyMap()
+
     /** playlist_folders id -> index in the folders table. */
     var folderIndex: Map<Long, Int> = emptyMap()
 }
@@ -78,8 +83,10 @@ internal class ExportRun {
 internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
     /** Subscriptions present after the subscriptions table; null when the file has none, then groups use the local ones. */
     var present: Set<SubKey>? = null
+
     /** This device's id of each backup media link, by index; null for one not restored. */
     var mediaLinkIds: List<Long?> = emptyList()
+
     /** This device's id of each backup folder, by index. */
     var folderIds: List<Long> = emptyList()
     var droppedGrants: Int = 0
@@ -91,26 +98,39 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
  * holds ([roomTables]), its export and its restore. [replaceKeepsLocal]: a replace still keeps the local rows (downloads, repos, extensions).
  */
 internal abstract class BackupTable<W>(
-    val name: String, val section: BackupSection, val serializer: KSerializer<W>, val roomTables: Set<String>, val rule: MergeRule,
+    val name: String,
+    val section: BackupSection,
+    val serializer: KSerializer<W>,
+    val roomTables: Set<String>,
+    val rule: MergeRule,
     val replaceKeepsLocal: Boolean = false,
 ) {
     abstract suspend fun export(lib: Library, run: ExportRun): W
+
     /** Runs inside the restore's one write transaction. */
     abstract suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun)
+
     /** Runs after that transaction commits (reinstalls, the extension store). */
     open suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {}
 }
 
 /** A [BackupTable] made of three functions, so a module is one call. */
 internal fun <W> backupTable(
-    name: String, section: BackupSection, serializer: KSerializer<W>, roomTables: Set<String>, rule: MergeRule, replaceKeepsLocal: Boolean = false,
+    name: String,
+    section: BackupSection,
+    serializer: KSerializer<W>,
+    roomTables: Set<String>,
+    rule: MergeRule,
+    replaceKeepsLocal: Boolean = false,
     afterCommit: (suspend Library.(W, Boolean, RestoreRun) -> Unit)? = null,
     export: suspend Library.(ExportRun) -> W,
     restore: suspend Library.(W, Boolean, RestoreRun) -> Unit,
 ): BackupTable<W> = object : BackupTable<W>(name, section, serializer, roomTables, rule, replaceKeepsLocal) {
     override suspend fun export(lib: Library, run: ExportRun): W = lib.export(run)
     override suspend fun restore(lib: Library, value: W, replace: Boolean, run: RestoreRun) = lib.restore(value, replace, run)
-    override suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) { afterCommit?.invoke(lib, value, replace, run) }
+    override suspend fun afterCommit(lib: Library, value: W, replace: Boolean, run: RestoreRun) {
+        afterCommit?.invoke(lib, value, replace, run)
+    }
 }
 
 /**
@@ -118,9 +138,19 @@ internal fun <W> backupTable(
  * [replaceKeepsLocal], when a replace merges.
  */
 internal fun <E, W, K> rowTable(
-    name: String, section: BackupSection, room: String, wire: KSerializer<W>, rule: MergeRule,
-    list: suspend Library.() -> List<E>, toWire: (E) -> W, toEntity: (W, RestoreRun) -> E, key: (E) -> K, time: ((E) -> Long)?,
-    deleteAll: suspend Library.() -> Unit, write: suspend Library.(List<E>) -> Unit, replaceKeepsLocal: Boolean = false,
+    name: String,
+    section: BackupSection,
+    room: String,
+    wire: KSerializer<W>,
+    rule: MergeRule,
+    list: suspend Library.() -> List<E>,
+    toWire: (E) -> W,
+    toEntity: (W, RestoreRun) -> E,
+    key: (E) -> K,
+    time: ((E) -> Long)?,
+    deleteAll: suspend Library.() -> Unit,
+    write: suspend Library.(List<E>) -> Unit,
+    replaceKeepsLocal: Boolean = false,
 ): BackupTable<List<W>> = backupTable(name, section, ListSerializer(wire), setOf(room), rule, replaceKeepsLocal, export = { list().map(toWire) }) { value, replace, run ->
     val entities = value.map { toEntity(it, run) }.distinctBy(key)
     if (replace && !replaceKeepsLocal) {
@@ -204,13 +234,21 @@ internal object BackupTables {
 
 /** This subscription with the fields it lacks taken from [other] (the same channel in a backup). */
 private fun Subscription.filledFrom(other: Subscription) = copy(
-    url = url ?: other.url, avatar = avatar ?: other.avatar, category = category ?: other.category,
-    alwaysArchiveSinceMillis = alwaysArchiveSinceMillis ?: other.alwaysArchiveSinceMillis, uploadGapMillis = uploadGapMillis ?: other.uploadGapMillis,
-    description = description ?: other.description, tags = tags.ifEmpty { other.tags },
+    url = url ?: other.url,
+    avatar = avatar ?: other.avatar,
+    category = category ?: other.category,
+    alwaysArchiveSinceMillis = alwaysArchiveSinceMillis ?: other.alwaysArchiveSinceMillis,
+    uploadGapMillis = uploadGapMillis ?: other.uploadGapMillis,
+    description = description ?: other.description,
+    tags = tags.ifEmpty { other.tags },
 )
 
 private fun subscriptions() = backupTable(
-    "subscriptions", BackupSection.TITLES, ListSerializer(BSub.serializer()), setOf("subscriptions"), MergeRule.MATCH,
+    "subscriptions",
+    BackupSection.TITLES,
+    ListSerializer(BSub.serializer()),
+    setOf("subscriptions"),
+    MergeRule.MATCH,
     export = { db.subscriptions().list().map { it.toWire() } },
 ) { value, replace, run ->
     val localSubs = db.subscriptions().list().associateBy { it.key }
@@ -227,7 +265,11 @@ private fun subscriptions() = backupTable(
 
 /** A merge matches a media link to a local one by name, ignoring case, and a shared member; a replace never matches. */
 private fun mediaLinks() = backupTable(
-    "mediaLinks", BackupSection.TITLES, ListSerializer(BMediaLink.serializer()), setOf("media_links", "media_link_members"), MergeRule.MATCH,
+    "mediaLinks",
+    BackupSection.TITLES,
+    ListSerializer(BMediaLink.serializer()),
+    setOf("media_links", "media_link_members"),
+    MergeRule.MATCH,
     export = { run ->
         val links = db.mediaLinks().list()
         run.mediaLinkIndex = links.withIndex().associate { (i, l) -> l.id to i }
@@ -262,8 +304,11 @@ private fun groupMatchKey(autoCategory: String?, name: String) = autoCategory?.l
 
 /** Groups, their members and bans (only for subscriptions the restore has), left-out groups and media links. A merge matches by auto category, else name. */
 private fun groups() = backupTable(
-    "groups", BackupSection.TITLES, ListSerializer(BGroup.serializer()),
-    setOf("user_groups", "group_members", "group_bans", "group_exclusions", "group_media_links"), MergeRule.MATCH,
+    "groups",
+    BackupSection.TITLES,
+    ListSerializer(BGroup.serializer()),
+    setOf("user_groups", "group_members", "group_bans", "group_exclusions", "group_media_links"),
+    MergeRule.MATCH,
     export = { run ->
         val members = db.groups().listMembers().groupBy { it.groupId }
         val bans = db.groups().listBans().groupBy { it.groupId }
@@ -298,7 +343,11 @@ private fun groups() = backupTable(
 }
 
 private fun updates() = backupTable(
-    "updates", BackupSection.HISTORY, ListSerializer(BUpdate.serializer()), setOf("updates"), MergeRule.UNION,
+    "updates",
+    BackupSection.HISTORY,
+    ListSerializer(BUpdate.serializer()),
+    setOf("updates"),
+    MergeRule.UNION,
     export = { db.updates().list().map { it.toWire() } },
 ) { value, replace, _ ->
     if (replace) db.updates().deleteAll()
@@ -308,7 +357,11 @@ private fun updates() = backupTable(
 }
 
 private fun folders() = backupTable(
-    "folders", BackupSection.PLAYLISTS, ListSerializer(BFolder.serializer()), setOf("playlist_folders"), MergeRule.MATCH,
+    "folders",
+    BackupSection.PLAYLISTS,
+    ListSerializer(BFolder.serializer()),
+    setOf("playlist_folders"),
+    MergeRule.MATCH,
     export = { run ->
         val folders = db.playlists().listFolders()
         run.folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
@@ -328,8 +381,11 @@ private fun playlistMatchKey(builtin: String?, remoteSource: String?, remoteId: 
 }
 
 private fun playlists() = backupTable(
-    "playlists", BackupSection.PLAYLISTS, ListSerializer(BPlaylist.serializer()),
-    setOf("playlists", "playlist_items", "playlist_folder_members", "smart_exclusions"), MergeRule.MATCH,
+    "playlists",
+    BackupSection.PLAYLISTS,
+    ListSerializer(BPlaylist.serializer()),
+    setOf("playlists", "playlist_items", "playlist_folder_members", "smart_exclusions"),
+    MergeRule.MATCH,
     export = { run ->
         val entries = db.playlists().listEntries().groupBy { it.playlistId }
         val playlistFolders = db.playlists().listFolderMembers().groupBy({ it.playlistId }, { run.folderIndex.getValue(it.folderId) })
@@ -354,7 +410,11 @@ private fun playlists() = backupTable(
 }
 
 private fun queue() = backupTable(
-    "queue", BackupSection.PLAYLISTS, ListSerializer(BQueueItem.serializer()), setOf("queue"), MergeRule.APPEND,
+    "queue",
+    BackupSection.PLAYLISTS,
+    ListSerializer(BQueueItem.serializer()),
+    setOf("queue"),
+    MergeRule.APPEND,
     export = { db.queue().list().map { it.toWire() } },
 ) { value, replace, _ ->
     if (replace) db.queue().deleteAll()
@@ -369,14 +429,24 @@ private fun queue() = backupTable(
 
 /** Repos are only added; [restoreTrust] replaces the grants itself on a replace. */
 private fun trust() = backupTable(
-    "trust", BackupSection.EXTENSIONS, BTrust.serializer(), setOf("repos", "grants"), MergeRule.MATCH, replaceKeepsLocal = true,
+    "trust",
+    BackupSection.EXTENSIONS,
+    BTrust.serializer(),
+    setOf("repos", "grants"),
+    MergeRule.MATCH,
+    replaceKeepsLocal = true,
     export = { BTrust(db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() }, db.extensions().listGrants().map { it.toWire() }) },
 ) { value, replace, run ->
     run.droppedGrants += restoreTrust(db.extensions(), value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
 }
 
 private fun extensions() = backupTable(
-    "extensions", BackupSection.EXTENSIONS, ListSerializer(BExtension.serializer()), setOf("extensions"), MergeRule.UNION, replaceKeepsLocal = true,
+    "extensions",
+    BackupSection.EXTENSIONS,
+    ListSerializer(BExtension.serializer()),
+    setOf("extensions"),
+    MergeRule.UNION,
+    replaceKeepsLocal = true,
     afterCommit = { value, _, run -> run.extensions += reinstallExtensions(value) },
     export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
 ) { _, _, _ -> }
@@ -406,7 +476,11 @@ private suspend fun Library.reinstallExtensions(backed: List<BExtension>): List<
 
 /** The settings of one [section] by key: the backup's values win for the keys it holds, other keys stay. */
 private fun settingsTable(name: String, section: BackupSection) = backupTable(
-    name, section, MapSerializer(String.serializer(), String.serializer()), setOf("settings"), MergeRule.BACKUP_WINS,
+    name,
+    section,
+    MapSerializer(String.serializer(), String.serializer()),
+    setOf("settings"),
+    MergeRule.BACKUP_WINS,
     export = { db.settings().list().filter { backupSectionOf(it.key) == section }.associate { it.key to it.value } },
 ) { value, replace, _ ->
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
@@ -431,7 +505,11 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
  * once the extensions are installed again (ADR 0086): on a merge only the keys this device lacks.
  */
 private fun secrets() = backupTable(
-    "secrets", BackupSection.SECRETS, BSecrets.serializer(), setOf("settings", "extension_store"), MergeRule.BACKUP_WINS,
+    "secrets",
+    BackupSection.SECRETS,
+    BSecrets.serializer(),
+    setOf("settings", "extension_store"),
+    MergeRule.BACKUP_WINS,
     afterCommit = { value, replace, _ -> restoreStore(value.extensionStore, replace) },
     export = {
         val settings = db.settings().list()

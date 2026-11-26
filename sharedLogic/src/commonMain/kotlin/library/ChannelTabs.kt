@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -164,10 +164,16 @@ public class ChannelTabs(
             try {
                 val next = fetch(tab, if (more) st.value.cursor else null)
                 val old = st.value.page
-                val page = if (more && old != null) TabPage(
-                    (old.items + next.items).distinctBy { it.id }, (old.playlists + next.playlists).distinctBy { it.id },
-                    (old.posts + next.posts).distinctBy { it.id }, next.nextCursor,
-                ) else next
+                val page = if (more && old != null) {
+                    TabPage(
+                        (old.items + next.items).distinctBy { it.id },
+                        (old.playlists + next.playlists).distinctBy { it.id },
+                        (old.posts + next.posts).distinctBy { it.id },
+                        next.nextCursor,
+                    )
+                } else {
+                    next
+                }
                 change(tab) { it.copy(page = page, cursor = next.nextCursor) }
             } catch (e: CancellationException) {
                 throw e
@@ -182,5 +188,10 @@ public class ChannelTabs(
 
 public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
     ChannelTabs(
-        scope, { read(CacheEntry.channelTab(source, creatorId, it)) }, { t, c -> channelTab(source, creatorId, t, c) }, distractions(), autoload(AutoloadList.CHANNEL), { sourceBusy(source) },
+        scope,
+        { read(CacheEntry.channelTab(source, creatorId, it)) },
+        { t, c -> channelTab(source, creatorId, t, c) },
+        distractions(),
+        autoload(AutoloadList.CHANNEL),
+        { sourceBusy(source) },
     )

@@ -42,12 +42,16 @@ public class ErrorLog(
 
     public fun files(): List<File> = listOf(current, previous).filter { it.isFile }
 
-    public fun deleteAll() { current.delete(); previous.delete() }
+    public fun deleteAll() {
+        current.delete()
+        previous.delete()
+    }
 }
 
 /** The one place the app and its error log are found from code that has no platform: set at startup by Android and the desktop. */
 public object CrashReports {
     @Volatile public var store: CrashStore? = null
+
     @Volatile public var errors: ErrorLog? = null
 
     /** Opens both in [dir], the app's data directory. */
@@ -57,10 +61,15 @@ public object CrashReports {
     }
 
     /** Records an error that was caught and handled, for the user to export if it keeps happening. */
-    public fun error(tag: String, e: Throwable) { errors?.log(tag, e.message ?: e.javaClass.simpleName, e) }
+    public fun error(tag: String, e: Throwable) {
+        errors?.log(tag, e.message ?: e.javaClass.simpleName, e)
+    }
 
     /** Everything to export: reports and error log files as one zip. */
     public fun exportAll(): ByteArray? = store?.zip(null, errors?.files().orEmpty())
 
-    public fun deleteAll() { store?.deleteAll(); errors?.deleteAll() }
+    public fun deleteAll() {
+        store?.deleteAll()
+        errors?.deleteAll()
+    }
 }

@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ImportsTest {
-    private val takeout = "﻿Channel Id,Channel Url,Canal\r\n" +
+    private val takeout = "Channel Id,Channel Url,Canal\r\n" +
         "UC1,http://www.youtube.com/channel/UC1,One\r\n" +
         "UC2,http://www.youtube.com/channel/UC2,\"Two, \"\"the\"\" best\"\r\n" +
         "UC3,http://www.youtube.com/channel/UC3,Three\r\n\r\n"
@@ -70,16 +70,31 @@ class ImportsTest {
             c.execSQL("INSERT INTO feed_group_subscription_join VALUES (10,1),(10,2),(11,2),(11,3)")
             c.close()
             ByteArrayOutputStream().also { o ->
-                ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("newpipe.db")); z.write(db.readBytes()); z.closeEntry() }
+                ZipOutputStream(o).use { z ->
+                    z.putNextEntry(ZipEntry("newpipe.db"))
+                    z.write(db.readBytes())
+                    z.closeEntry()
+                }
             }.toByteArray()
-        } finally { db.delete() }
+        } finally {
+            db.delete()
+        }
         val p = parseNewPipeZip(bytes)
         assertEquals(listOf("A", "B"), p.groups.map { it.first })
         assertEquals(1, p.skipped)
         val lib = testLibrary()
         assertEquals(ImportResult(2, 0, 2, 1), lib.importNewPipe(bytes))
         assertEquals(ImportResult(0, 2, 2, 1), lib.importNewPipe(bytes))
-        assertFailsWith<IllegalArgumentException> { parseNewPipeZip(ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()) }
+        assertFailsWith<IllegalArgumentException> {
+            parseNewPipeZip(
+                ByteArrayOutputStream().also {
+                    ZipOutputStream(it).use { z ->
+                        z.putNextEntry(ZipEntry("x"))
+                        z.closeEntry()
+                    }
+                }.toByteArray()
+            )
+        }
     }
 
     @Test
@@ -102,7 +117,12 @@ class ImportsTest {
         val opml = """<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.com/rss"/></body></opml>"""
         assertEquals(1, imported(testLibrary().importFile("a.opml", opml.encodeToByteArray())).added)
         assertEquals(1, imported(testLibrary().importFile("a.xml", opml.encodeToByteArray())).added)
-        val emptyZip = ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()
+        val emptyZip = ByteArrayOutputStream().also {
+            ZipOutputStream(it).use { z ->
+                z.putNextEntry(ZipEntry("x"))
+                z.closeEntry()
+            }
+        }.toByteArray()
         assertFailsWith<IllegalArgumentException> { lib.importFile("np.zip", emptyZip) }
         assertEquals(ImportOutcome.Unknown, lib.importFile("notes.txt", "garbage".encodeToByteArray()))
         assertEquals(ImportOutcome.Unknown, lib.importFile("noext", ByteArray(0)))
@@ -119,7 +139,11 @@ class ImportsTest {
     @Test
     fun newPipeZipRefusesAnOversizedDatabase() {
         val bytes = ByteArrayOutputStream().also { o ->
-            ZipOutputStream(o).use { z -> z.putNextEntry(ZipEntry("newpipe.db")); z.write(ByteArray(2048)); z.closeEntry() }
+            ZipOutputStream(o).use { z ->
+                z.putNextEntry(ZipEntry("newpipe.db"))
+                z.write(ByteArray(2048))
+                z.closeEntry()
+            }
         }.toByteArray()
         assertFailsWith<BackupRejected> { parseNewPipeZip(bytes, 1024) }
     }

@@ -45,12 +45,14 @@ class PrefRoutingTest {
 
     @Test fun restoreRefusesKeysOutsideTheirSection() = runTest {
         val lib = testLibrary()
-        lib.restoreBackup(gzip(
-            """{"version":5,"createdAtMillis":1,"sections":["SETTINGS","PERSONALIZATION","NETWORK"],"tables":{
+        lib.restoreBackup(
+            gzip(
+                """{"version":5,"createdAtMillis":1,"sections":["SETTINGS","PERSONALIZATION","NETWORK"],"tables":{
                 "settings":{"device.theme.mode":"\"DARK\"","a.synced":"1"},
                 "personalization":{"device.lock.secret":"x","${IdentityPref.key}":"y","theme":"z","device.theme.mode":"\"DARK\""},
                 "network":{"device.net.proxy.user":"u"}}}""",
-        ))
+            )
+        )
         assertEquals("1", lib.db.settings().get("a.synced"))
         assertEquals("\"DARK\"", lib.db.settings().get(ThemeModePref.key))
         assertNull(lib.db.settings().get(LockSecretPref.key))

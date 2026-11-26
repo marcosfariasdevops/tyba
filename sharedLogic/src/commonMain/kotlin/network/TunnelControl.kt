@@ -31,7 +31,10 @@ public data class TunnelServer(val name: String, val config: String)
 // why: the tunnel's configs hold private keys and belong to this device's network, so they are device-only and no backup or sync carries them (ADR 0092)
 public val TunnelOnPref: Pref<Boolean> = boolPref("device.net.tunnel", PrefScope.DEVICE, false)
 public val TunnelServersPref: Pref<List<TunnelServer>> = Pref(
-    "device.net.tunnel.servers", PrefScope.DEVICE, emptyList(), { lenientJson.encodeToString(it) },
+    "device.net.tunnel.servers",
+    PrefScope.DEVICE,
+    emptyList(),
+    { lenientJson.encodeToString(it) },
 ) { runCatching { lenientJson.decodeFromString<List<TunnelServer>>(it) }.getOrNull() }
 public val TunnelCurrentPref: Pref<Int> = Pref("device.net.tunnel.current", PrefScope.DEVICE, 0, Int::toString) { it.toIntOrNull() }
 

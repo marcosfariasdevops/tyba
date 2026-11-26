@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,11 +20,13 @@ class SourcesTest {
     }
 
     @Test fun oneEntryPerSourceInheritingCapabilitiesAndIcon() {
-        val m = base.copy(sources = listOf(
-            SourceSpec("videos", "Videos"),
-            SourceSpec("live", "Live", icon = PNG_A, capabilities = setOf(Capability.SEARCH)),
-            SourceSpec("bad", "Bad", icon = "data:image/png;base64,AAAA"),
-        ))
+        val m = base.copy(
+            sources = listOf(
+                SourceSpec("videos", "Videos"),
+                SourceSpec("live", "Live", icon = PNG_A, capabilities = setOf(Capability.SEARCH)),
+                SourceSpec("bad", "Bad", icon = "data:image/png;base64,AAAA"),
+            )
+        )
         val s = ext(m).browseSources()
         assertEquals(listOf("a.b-c#videos", "a.b-c#live", "a.b-c#bad"), s.map { it.key })
         assertEquals(listOf(base.capabilities, setOf(Capability.SEARCH), base.capabilities), s.map { it.capabilities })

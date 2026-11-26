@@ -32,7 +32,10 @@ class AppLockScreenTest {
     private class DeviceAuth(var secure: Boolean, var answer: Boolean = true) : OsAuth {
         var asked = 0
         override fun available() = secure
-        override suspend fun verify(reason: String): Boolean { asked++; return answer }
+        override suspend fun verify(reason: String): Boolean {
+            asked++
+            return answer
+        }
     }
 
     private fun locked(library: Library) = AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }

@@ -78,12 +78,16 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
         SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })
     }
     if (picking) {
-        CorrectionDialog(type.value, intensity.value, { picking = false }) { picking = false; type.set(it) }
+        CorrectionDialog(type.value, intensity.value, { picking = false }) {
+            picking = false
+            type.set(it)
+        }
     }
     if (type.value != CorrectionType.OFF) {
         Box(Modifier.testTag("cc-intensity")) {
             ChoiceRow(
-                Setting.a11yCcIntensity, library,
+                Setting.a11yCcIntensity,
+                library,
                 listOf(
                     CorrectionIntensity.LIGHT to stringResource(Res.string.a11y_cc_intensity_light),
                     CorrectionIntensity.MEDIUM to stringResource(Res.string.a11y_cc_intensity_medium),
@@ -95,7 +99,8 @@ internal fun ColorCorrectionRows(library: Library, os: OsCorrection, mac: Boolea
     if (os.wholeAppOffered()) {
         Box(Modifier.testTag("cc-scope")) {
             ChoiceRow(
-                Setting.a11yCcScope, library,
+                Setting.a11yCcScope,
+                library,
                 listOf(
                     CorrectionScope.APP_COLORS to stringResource(Res.string.a11y_cc_scope_app),
                     CorrectionScope.WHOLE_APP to stringResource(Res.string.a11y_cc_scope_whole),

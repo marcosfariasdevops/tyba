@@ -4,15 +4,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.doubleClick
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import kotlin.test.Test
@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class PlayerClickTest {
     private lateinit var ui: PlayerUi
+
     // why: on the video (616 x 347 here, beside the side panel) and clear of the Retry button; a bare `center` inside performMouseInput is the root's, below the video
     private val onVideo = Offset(100f, 300f)
 

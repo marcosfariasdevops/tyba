@@ -31,7 +31,9 @@ internal actual fun systemColorCorrection(): OsCorrection {
     var state by remember { mutableStateOf(read()) }
     DisposableEffect(resolver) {
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) { state = read() }
+            override fun onChange(selfChange: Boolean) {
+                state = read()
+            }
         }
         resolver.registerContentObserver(Settings.Secure.getUriFor(ENABLED), false, observer)
         resolver.registerContentObserver(Settings.Secure.getUriFor(TYPE), false, observer)
@@ -47,7 +49,9 @@ internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean {
         try {
             context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
-        } catch (_: Exception) { false }
+        } catch (_: Exception) {
+            false
+        }
     }
 }
 

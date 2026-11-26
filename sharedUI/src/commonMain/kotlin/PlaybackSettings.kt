@@ -1,38 +1,38 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -106,8 +106,9 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     }
     Section(SettingsSection.LINKS, shown) {
         val trusted = rememberPref(library, TrustedLinkDomains).value
-        if (trusted.isEmpty()) SettingNote(stringResource(Res.string.links_trusted_empty))
-        else {
+        if (trusted.isEmpty()) {
+            SettingNote(stringResource(Res.string.links_trusted_empty))
+        } else {
             SettingNote(stringResource(Res.string.links_trusted))
             trusted.sorted().forEach { domain ->
                 SettingRow(domain) {

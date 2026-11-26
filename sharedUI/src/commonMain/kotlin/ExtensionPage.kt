@@ -1,62 +1,61 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.ui.text.style.TextAlign
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addGrant
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
-import kotlinx.coroutines.launch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
@@ -78,7 +77,9 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                 val texts = LocalExtensionTexts.current
                 Text(
                     stringResource(Res.string.extension_sources, m.sources.joinToString { texts.of(ext.id, it.name) }),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -100,7 +101,10 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                     }
                 }
                 InputRow(host, { host = it }, stringResource(Res.string.ext_instance_label), stringResource(Res.string.ext_add_instance), enabled = !r.busy) {
-                    r.run { library.addGrant(ext.id, host); host = "" }
+                    r.run {
+                        library.addGrant(ext.id, host)
+                        host = ""
+                    }
                 }
                 r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
             }
@@ -121,13 +125,15 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             }
         }
     }
-    if (confirmUninstall) ConfirmDialog(
-        title = stringResource(Res.string.ext_uninstall_title),
-        confirmLabel = stringResource(Res.string.ext_uninstall),
-        destructive = true,
-        onConfirm = { r.run { library.uninstall(ext.id) } },
-        onDismiss = { confirmUninstall = false },
-    )
+    if (confirmUninstall) {
+        ConfirmDialog(
+            title = stringResource(Res.string.ext_uninstall_title),
+            confirmLabel = stringResource(Res.string.ext_uninstall),
+            destructive = true,
+            onConfirm = { r.run { library.uninstall(ext.id) } },
+            onDismiss = { confirmUninstall = false },
+        )
+    }
 }
 
 /**
@@ -139,11 +145,15 @@ internal fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: Strin
     DisposableEffect(inner, barTitle) {
         inner?.title = barTitle
         inner?.back = onBack
-        onDispose { inner?.title = null; inner?.back = null }
+        onDispose {
+            inner?.title = null
+            inner?.back = null
+        }
     }
     if (inner?.inAppBar == true) return
     Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
@@ -200,10 +210,12 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
             val options = listOf<Pair<String?, String>>(null to stringResource(Res.string.ext_region_auto)) + remember { regionNames() }
             ChoiceRow(title ?: stringResource(Res.string.ext_region), hint ?: stringResource(Res.string.ext_region_hint), options, stored, onPick = ::save)
         }
+
         SETTING_CHOICE -> {
             val options = spec.options.map { it.value to texts.of(extensionId, it.title) }
             ChoiceRow(title.orEmpty(), hint, options, stored ?: spec.default ?: spec.options.first().value) { save(it.takeUnless { v -> v == spec.default }) }
         }
+
         SETTING_TOGGLE -> SwitchRow(title.orEmpty(), hint, (stored ?: spec.default) == "true") { save(if (it) "true" else "false") }
     }
 }

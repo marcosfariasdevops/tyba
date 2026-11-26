@@ -23,7 +23,8 @@ class CategorySplitTest {
 
     @Test fun untouchedCategoryStaysAndNoNotice() = runBlocking<Unit> {
         val l = testLibrary()
-        l.sub("a", "Gaming"); l.sub("b", "Gaming")
+        l.sub("a", "Gaming")
+        l.sub("b", "Gaming")
         val id = l.oldCategory("Gaming", "Gaming", "a", "b")
         assertFalse(l.splitCategoriesOnce())
         assertEquals(listOf(id), l.db.groups().list().map { it.id })
@@ -32,7 +33,11 @@ class CategorySplitTest {
 
     @Test fun editedGroupsBecomeTheUsersAndTheCategoryIsRebuiltBeside() = runBlocking<Unit> {
         val l = testLibrary()
-        l.sub("a", "Gaming"); l.sub("b", "Gaming"); l.sub("c", "Music"); l.sub("d", "News"); l.sub("e", "Film")
+        l.sub("a", "Gaming")
+        l.sub("b", "Gaming")
+        l.sub("c", "Music")
+        l.sub("d", "News")
+        l.sub("e", "Film")
         val pickedMore = l.oldCategory("Gaming", "Gaming", "a", "b", "c")
         val renamed = l.oldCategory("Tunes", "Music", "c")
         val narrowed = l.oldCategory("News", "News", "d", types = setOf(ContentType.VIDEO))

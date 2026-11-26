@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fetchSegments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fetchSegments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -57,11 +57,15 @@ class IntegrationsTest {
 
     @Test fun sponsorBlockOnlyWhenOn() = runBlocking {
         var calls = 0
-        val lib = testLibrary(HttpClient(MockEngine { req ->
-            calls++
-            assertEquals("/api/skipSegments/${hashPrefix(id)}", req.url.encodedPath)
-            respond("""[{"videoID":"$id","segments":[{"category":"filler","segment":[5,9]}]}]""")
-        }))
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    calls++
+                    assertEquals("/api/skipSegments/${hashPrefix(id)}", req.url.encodedPath)
+                    respond("""[{"videoID":"$id","segments":[{"category":"filler","segment":[5,9]}]}]""")
+                }
+            )
+        )
         assertEquals(emptyList(), lib.fetchSegments(item))
         assertEquals(0, calls)
         lib.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
@@ -125,10 +129,14 @@ class IntegrationsTest {
 
     @Test fun brandingCachedPerVideo() = runBlocking {
         var calls = 0
-        val lib = testLibrary(HttpClient(MockEngine {
-            calls++
-            respond("""{"$id":{"titles":[{"title":"Better","votes":1}],"thumbnails":[]}}""")
-        }))
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine {
+                    calls++
+                    respond("""{"$id":{"titles":[{"title":"Better","votes":1}],"thumbnails":[]}}""")
+                }
+            )
+        )
         assertEquals(Branding("Better", null), lib.branding.get(config, item))
         assertEquals(Branding("Better", null), lib.branding.get(config, item))
         assertNull(lib.branding.get(config, item.copy(url = "https://peertube.test/w/abc")))
@@ -159,12 +167,16 @@ class IntegrationsTest {
 
     @Test fun votesOnlyWhenOnAndYouTube() = runBlocking {
         var calls = 0
-        val lib = testLibrary(HttpClient(MockEngine { req ->
-            calls++
-            assertEquals("/votes", req.url.encodedPath)
-            assertEquals(id, req.url.parameters["videoId"])
-            respond(rydBody)
-        }))
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    calls++
+                    assertEquals("/votes", req.url.encodedPath)
+                    assertEquals(id, req.url.parameters["videoId"])
+                    respond(rydBody)
+                }
+            )
+        )
         assertNull(lib.dislikeVotes(item))
         assertEquals(0, calls)
         lib.set(IntegrationSwitch.RYD.pref, true)
@@ -175,7 +187,14 @@ class IntegrationsTest {
 
     @Test fun votesServerSetting() = runBlocking {
         var host = ""
-        val lib = testLibrary(HttpClient(MockEngine { req -> host = req.url.host; respond(rydBody) }))
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    host = req.url.host
+                    respond(rydBody)
+                }
+            )
+        )
         assertEquals("https://returnyoutubedislikeapi.com", lib.integrationServer(IntegrationServer.RYD).first())
         lib.set(IntegrationSwitch.RYD.pref, true)
         assertTrue(lib.setIntegrationServer(IntegrationServer.RYD, "https://ryd.test/"))

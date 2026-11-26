@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.ktor.http.Url
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 
 public sealed interface RateLimit {
     public data object Auto : RateLimit
@@ -35,7 +35,9 @@ private const val RETRIES = 2
 // why: in Auto the server sets the pace: a refusal doubles the gap between call starts, ten successes in a row shrink it by a quarter
 public class Pacer(private val now: () -> Long) {
     private val lock = Mutex()
+
     @Volatile private var nextAt = 0L
+
     @Volatile internal var autoGap = 0L
         private set
     private var streak = 0

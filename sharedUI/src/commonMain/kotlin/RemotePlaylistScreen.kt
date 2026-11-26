@@ -1,31 +1,26 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,31 +33,44 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.Shuffle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
 @Serializable
-internal data class RemotePlaylistRoute(val source: String, val playlistId: String, val title: String, val thumbnail: String? = null, val itemCount: Long = -1L,
-    val creatorId: String? = null, val creatorName: String? = null, val creatorAvatar: String? = null) : PushedRoute
+internal data class RemotePlaylistRoute(
+    val source: String,
+    val playlistId: String,
+    val title: String,
+    val thumbnail: String? = null,
+    val itemCount: Long = -1L,
+    val creatorId: String? = null,
+    val creatorName: String? = null,
+    val creatorAvatar: String? = null
+) : PushedRoute
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
@@ -97,52 +105,65 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             if (loader.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             val d = density ?: return@Column
             val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
-                        val loaded = items.orEmpty()
-                        val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
-                        val count = if (route.itemCount >= 0) route.itemCount.toInt() else if (cursor == null && loaded.isNotEmpty()) loaded.size else null
-                        val play: (Boolean) -> Unit = { shuffle ->
-                            val all = loaded.map { it.toPlayItem(route.source) }
-                            scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
-                        }
-                        PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
-                            OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
-                        }) {
-                            HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
-                            HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
-                            if (saved) HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
-                            else HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
-                                saver.runIfIdle {
-                                    library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
-                                }
-                            }, enabled = !saver.busy)
-                        }
-            }
-            HeaderBeside(width, "playlist", header) { mainWidth, beside ->
-            val layout = gridLayout(d, mainWidth)
-            RefreshBox(loader.busy, { load(more = false) }) {
-                MediaGrid(layout) {
-                    if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
-                    (loader.error ?: saver.error)?.let { msg ->
-                        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
-                        }
-                    }
-                    val list = items
-                    when {
-                        list == null -> loadingSkeletons(layout)
-                        list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
-                        }
-                        else -> items(list, key = { it.id }, contentType = { "item" }) {
-                            val play = it.toPlayItem(route.source)
-                            MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
-                        }
-                    }
-                    if (cursor != null && !loader.busy) item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
-                        TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                val loaded = items.orEmpty()
+                val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }
+                val count = if (route.itemCount >= 0) {
+                    route.itemCount.toInt()
+                } else if (cursor == null && loaded.isNotEmpty()) {
+                    loaded.size
+                } else {
+                    null
+                }
+                val play: (Boolean) -> Unit = { shuffle ->
+                    val all = loaded.map { it.toPlayItem(route.source) }
+                    scope.launch { playAll(player, if (shuffle) all.shuffled() else all) }
+                }
+                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(Res.string.channel_playlist_count, it) }), inset, headerWidth, chips = {
+                    OriginChips(library, PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }))
+                }) {
+                    HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
+                    HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
+                    if (saved) {
+                        HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
+                    } else {
+                        HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), {
+                            saver.runIfIdle {
+                                library.addSyncedPlaylist(route.source, PlaylistRef(route.playlistId, route.title, "", creator = route.creatorId?.let { CreatorRef(it, route.creatorName ?: it, route.creatorAvatar) }))
+                            }
+                        }, enabled = !saver.busy)
                     }
                 }
             }
+            HeaderBeside(width, "playlist", header) { mainWidth, beside ->
+                val layout = gridLayout(d, mainWidth)
+                RefreshBox(loader.busy, { load(more = false) }) {
+                    MediaGrid(layout) {
+                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
+                        (loader.error ?: saver.error)?.let { msg ->
+                            item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                                Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                        val list = items
+                        when {
+                            list == null -> loadingSkeletons(layout)
+
+                            list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                            }
+
+                            else -> items(list, key = { it.id }, contentType = { "item" }) {
+                                val play = it.toPlayItem(route.source)
+                                MediaEntry(play, { player.open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
+                            }
+                        }
+                        if (cursor != null && !loader.busy) {
+                            item(key = "more", span = { GridItemSpan(maxLineSpan) }) {
+                                TextButton({ load(more = true) }, Modifier.fillMaxWidth().padding(Spacing.sm)) { Text(stringResource(Res.string.channel_load_more)) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

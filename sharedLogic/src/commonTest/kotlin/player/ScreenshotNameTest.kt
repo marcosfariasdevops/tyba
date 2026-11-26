@@ -21,6 +21,8 @@ class ScreenshotNameTest {
         try {
             Locale.setDefault(Locale("ar"))
             assertEquals("tyba-20261118-142233.png", screenshotName(at, ZoneOffset.UTC))
-        } finally { Locale.setDefault(old) }
+        } finally {
+            Locale.setDefault(old)
+        }
     }
 }

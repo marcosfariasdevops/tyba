@@ -52,15 +52,24 @@ internal fun plateDots(type: CorrectionType): List<PlateDot> {
     val digit = plateDigit(type)
     val random = Random(1000 + digit)
     val dots = ArrayList<PlateDot>()
-    for (r in RADII) repeat(ATTEMPTS) {
-        val x = random.nextFloat()
-        val y = random.nextFloat()
-        val dx = x - 0.5f
-        val dy = y - 0.5f
-        val shade = random.nextInt(SHADES)
-        if (sqrt(dx * dx + dy * dy) + r > 0.5f) return@repeat
-        if (dots.any { val ex = it.x - x; val ey = it.y - y; sqrt(ex * ex + ey * ey) < it.r + r + GAP }) return@repeat
-        dots += PlateDot(x, y, r, glyphHit(digit, x, y), shade)
+    for (r in RADII) {
+        repeat(ATTEMPTS) {
+            val x = random.nextFloat()
+            val y = random.nextFloat()
+            val dx = x - 0.5f
+            val dy = y - 0.5f
+            val shade = random.nextInt(SHADES)
+            if (sqrt(dx * dx + dy * dy) + r > 0.5f) return@repeat
+            if (dots.any {
+                    val ex = it.x - x
+                    val ey = it.y - y
+                    sqrt(ex * ex + ey * ey) < it.r + r + GAP
+                }
+            ) {
+                return@repeat
+            }
+            dots += PlateDot(x, y, r, glyphHit(digit, x, y), shade)
+        }
     }
     return dots
 }

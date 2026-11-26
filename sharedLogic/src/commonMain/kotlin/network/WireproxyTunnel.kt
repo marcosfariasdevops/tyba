@@ -31,7 +31,9 @@ public class WireproxyTunnel(
     private val resolve: (String) -> List<InetAddress> = AppNetwork::lookup,
 ) : Tunnel {
     private val lock = Mutex()
+
     @Volatile private var process: Process? = null
+
     @Volatile private var port: Int? = null
 
     override val available: Boolean get() = binary()?.canExecute() == true
@@ -64,8 +66,10 @@ public class WireproxyTunnel(
         try {
             // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0092)
             conf.createNewFile()
-            conf.setReadable(false, false); conf.setReadable(true, true)
-            conf.setWritable(false, false); conf.setWritable(true, true)
+            conf.setReadable(false, false)
+            conf.setReadable(true, true)
+            conf.setWritable(false, false)
+            conf.setWritable(true, true)
             conf.writeText(server.wireproxyConfig(endpoint, socksPort, user, password))
             val proc = ProcessBuilder(command(bin, conf, "127.0.0.1:$infoPort")).redirectErrorStream(true).start()
             started = proc
@@ -73,7 +77,12 @@ public class WireproxyTunnel(
             hook
             val tail = ArrayDeque<String>()
             thread(isDaemon = true, name = "wireproxy-output") {
-                proc.inputStream.bufferedReader().forEachLine { line -> synchronized(tail) { if (tail.size == OUTPUT_LINES) tail.removeFirst(); tail.addLast(line) } }
+                proc.inputStream.bufferedReader().forEachLine { line ->
+                    synchronized(tail) {
+                        if (tail.size == OUTPUT_LINES) tail.removeFirst()
+                        tail.addLast(line)
+                    }
+                }
             }
             val deadline = System.nanoTime() + READY_TIMEOUT_NANOS
             while (!ready(infoPort)) {
@@ -87,7 +96,13 @@ public class WireproxyTunnel(
         } finally {
             conf.delete()
             // why: a start that failed or was cancelled must not leave a process behind
-            started?.let { it.destroyForcibly(); if (process === it) { process = null; port = null } }
+            started?.let {
+                it.destroyForcibly()
+                if (process === it) {
+                    process = null
+                    port = null
+                }
+            }
         }
     }
 

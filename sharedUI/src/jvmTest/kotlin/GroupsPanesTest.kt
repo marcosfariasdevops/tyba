@@ -3,25 +3,25 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onLast
-import androidx.navigationevent.DirectNavigationEventInput
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
@@ -40,7 +40,10 @@ class GroupsPanesTest {
     private fun SystemBack(content: @Composable () -> Unit) {
         val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
         val input = remember { DirectNavigationEventInput() }
-        DisposableEffect(dispatcher) { dispatcher?.addInput(input); onDispose { dispatcher?.removeInput(input) } }
+        DisposableEffect(dispatcher) {
+            dispatcher?.addInput(input)
+            onDispose { dispatcher?.removeInput(input) }
+        }
         systemBack = { input.backCompleted() }
         content()
     }
@@ -49,7 +52,10 @@ class GroupsPanesTest {
 
     @Test fun onACompactWindowTheListGivesWayToTheEditorAndBackComesBack() = runDesktopComposeUiTest(400, 800) {
         val library = testLibrary()
-        runBlocking { library.createGroup("Retro"); library.createGroup("Chill") }
+        runBlocking {
+            library.createGroup("Retro")
+            library.createGroup("Chill")
+        }
         setContent { TestHost(library, shell = testShell()) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()
@@ -80,7 +86,10 @@ class GroupsPanesTest {
 
     @Test fun onAWideWindowTooTheEditorReplacesTheList() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
-        runBlocking { library.createGroup("Retro"); library.createGroup("Chill") }
+        runBlocking {
+            library.createGroup("Retro")
+            library.createGroup("Chill")
+        }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { SystemBack { GroupsScreen(library, onBack = {}) } } }
         waitUntilAtLeastOneExists(rows)
         onAllNodes(rows).onFirst().performClick()

@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
@@ -65,7 +65,10 @@ class ApiV28Test {
 
     @Test fun itemsAboveTheAgeRatingAreDropped() = runTest {
         val items = listOf(
-            item("safe", ", contentRating: \"safe\""), item("unrated"), item("ero", ", contentRating: \"erotica\""), item("unknown", ", contentRating: \"gore\""),
+            item("safe", ", contentRating: \"safe\""),
+            item("unrated"),
+            item("ero", ", contentRating: \"erotica\""),
+            item("unknown", ", contentRating: \"gore\""),
         ).joinToString()
         val code = "globalThis.extension = { search: () => ({ items: [$items] }) };"
         rt(code, ContentFilter(maxRating = ContentRating.SUGGESTIVE)).use { r -> assertEquals(listOf("safe", "unrated"), r.search("q").items.map { it.id }) }
@@ -91,8 +94,11 @@ class ApiV28Test {
 
     @Test fun entriesInOtherLanguagesAreDropped() = runTest {
         val items = listOf(
-            item("en", "$entry, language: \"en\""), item("ptbr", "$entry, language: \"pt-br\""), item("es", "$entry, language: \"es-la\""),
-            item("none", entry), item("work", ", language: \"es\""),
+            item("en", "$entry, language: \"en\""),
+            item("ptbr", "$entry, language: \"pt-br\""),
+            item("es", "$entry, language: \"es-la\""),
+            item("none", entry),
+            item("work", ", language: \"es\""),
         ).joinToString()
         val code = "globalThis.extension = { section: () => ({ items: [$items] }) };"
         rt(code, ContentFilter(readingLanguages = listOf("pt", "en"))).use { r ->
@@ -124,7 +130,8 @@ class ApiV28Test {
 
     @Test fun aSourceFlagOverridesTheManifest() {
         val m = manifest(minApi = "1.28.0").copy(
-            nsfw = true, languages = listOf("en"),
+            nsfw = true,
+            languages = listOf("en"),
             sources = listOf(SourceSpec("sfw", "Safe", nsfw = false, languages = listOf("ja")), SourceSpec("rest", "Rest")),
         )
         assertFalse(m.isAdult("sfw"))

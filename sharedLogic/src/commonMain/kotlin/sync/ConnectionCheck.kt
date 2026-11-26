@@ -46,6 +46,7 @@ public class ConnectionCheck internal constructor(
         round?.cancel()
         flow.update { it.copy(started = true, devices = deviceIds.associateWith { DeviceCheck() }) }
         lateinit var job: Job
+
         // why: a late answer of a cancelled round must not show in the new one
         fun current() = round === job
         fun write(id: String, change: (DeviceCheck) -> DeviceCheck) {
@@ -55,11 +56,23 @@ public class ConnectionCheck internal constructor(
         job = scope.launch(start = CoroutineStart.LAZY) {
             deviceIds.forEach { id ->
                 launch {
-                    val list = try { known(id) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
+                    val list = try {
+                        known(id)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
                     write(id) { DeviceCheck(list, list.associate { it.address to null }) }
                     list.forEach { a ->
                         launch {
-                            val p = try { dial(a.address) } catch (e: CancellationException) { throw e } catch (_: Exception) { Probe(a.address, Reach.NO_ROUTE) }
+                            val p = try {
+                                dial(a.address)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                Probe(a.address, Reach.NO_ROUTE)
+                            }
                             write(id) { it.copy(probes = it.probes + (a.address to p)) }
                         }
                     }
@@ -76,7 +89,13 @@ public class ConnectionCheck internal constructor(
         val a = address.trim()
         flow.update { it.copy(typed = TypedProbe(a)) }
         typedJob = scope.launch {
-            val p = try { dial(a) } catch (e: CancellationException) { throw e } catch (_: Exception) { Probe(a, Reach.NO_ROUTE) }
+            val p = try {
+                dial(a)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Probe(a, Reach.NO_ROUTE)
+            }
             flow.update { s -> if (s.typed?.address == a) s.copy(typed = TypedProbe(a, p)) else s }
         }
     }

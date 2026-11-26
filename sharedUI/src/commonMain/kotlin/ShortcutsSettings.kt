@@ -47,9 +47,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -95,8 +95,15 @@ internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
     SettingNote(stringResource(Res.string.shortcuts_edit_help))
     SettingsGroup {
         SettingRow(
-            Setting.shortcutsResetAll, modifier = Modifier.testTag("shortcuts-reset-all"), onClick = { editor.recording = null; editor.refusal = null; save(Keymap.Default) },
-            enabled = !keymap.isUnchanged, leading = { Icon(Icons.Default.RestartAlt, null) },
+            Setting.shortcutsResetAll,
+            modifier = Modifier.testTag("shortcuts-reset-all"),
+            onClick = {
+                editor.recording = null
+                editor.refusal = null
+                save(Keymap.Default)
+            },
+            enabled = !keymap.isUnchanged,
+            leading = { Icon(Icons.Default.RestartAlt, null) },
         )
     }
     ShortcutGroup.entries.forEach { group ->
@@ -105,11 +112,18 @@ internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
             Shortcut.entries.filter { it.group == group }.forEach { s ->
                 val defaults = s.defaults.joinToString(", ") { it.text() }
                 SettingRow(
-                    Setting.shortcuts.getValue(s), hint = if (keymap.isDefault(s)) null else stringResource(Res.string.shortcuts_default, defaults.ifEmpty { stringResource(Res.string.shortcuts_none) }),
+                    Setting.shortcuts.getValue(s),
+                    hint = if (keymap.isDefault(s)) null else stringResource(Res.string.shortcuts_default, defaults.ifEmpty { stringResource(Res.string.shortcuts_none) }),
                 ) {
                     KeyChips(keymap, s, editor, save)
-                    if (keymap.isDefault(s)) Spacer(Modifier.size(48.dp))
-                    else IconAction(Icons.Default.RestartAlt, stringResource(Res.string.shortcuts_reset, defaults), { editor.refusal = null; save(keymap.reset(s)) }, tint = MaterialTheme.colorScheme.primary)
+                    if (keymap.isDefault(s)) {
+                        Spacer(Modifier.size(48.dp))
+                    } else {
+                        IconAction(Icons.Default.RestartAlt, stringResource(Res.string.shortcuts_reset, defaults), {
+                            editor.refusal = null
+                            save(keymap.reset(s))
+                        }, tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
                 editor.refusal?.takeIf { it.recording.shortcut == s }?.let { RefusalBar(it, keymap, editor, save) }
             }
@@ -122,8 +136,11 @@ internal fun ShortcutsSettings(library: Library, shown: SettingsSection?) {
 private fun FixedShortcutRows(group: ShortcutGroup) {
     FixedShortcut.entries.filter { it.group == group }.forEach { f ->
         SettingRow(stringResource(f.label), stringResource(Res.string.shortcuts_fixed)) {
-            if (f == FixedShortcut.JumpTo) Text("0-9", style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
-            else f.keys.forEach { KeyCap(it, null) }
+            if (f == FixedShortcut.JumpTo) {
+                Text("0-9", style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace)
+            } else {
+                f.keys.forEach { KeyCap(it, null) }
+            }
         }
     }
 }
@@ -133,19 +150,33 @@ private fun FixedShortcutRows(group: ShortcutGroup) {
 @Composable
 private fun KeyChips(keymap: Keymap, shortcut: Shortcut, editor: Editor, save: (Keymap) -> Unit) {
     FlowRow(
-        Modifier.widthIn(max = 300.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.End),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically,
+        Modifier.widthIn(max = 300.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         keymap.keys(shortcut).forEachIndexed { i, key ->
-            if (editor.recording == Recording(shortcut, i)) Recorder(keymap, editor, save)
-            else KeyCap(key, { editor.refusal = null; editor.recording = Recording(shortcut, i) }, Modifier.testTag("key-${shortcut.name}-$i"))
+            if (editor.recording == Recording(shortcut, i)) {
+                Recorder(keymap, editor, save)
+            } else {
+                KeyCap(key, {
+                    editor.refusal = null
+                    editor.recording = Recording(shortcut, i)
+                }, Modifier.testTag("key-${shortcut.name}-$i"))
+            }
         }
-        if (editor.recording == Recording(shortcut, null)) Recorder(keymap, editor, save)
-        else Box(
-            Modifier.testTag("key-add-${shortcut.name}").size(28.dp).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                .clickable { editor.refusal = null; editor.recording = Recording(shortcut, null) },
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Default.Add, stringResource(Res.string.shortcuts_add), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (editor.recording == Recording(shortcut, null)) {
+            Recorder(keymap, editor, save)
+        } else {
+            Box(
+                Modifier.testTag("key-add-${shortcut.name}").size(28.dp).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
+                    .clickable {
+                        editor.refusal = null
+                        editor.recording = Recording(shortcut, null)
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.Add, stringResource(Res.string.shortcuts_add), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 
@@ -153,7 +184,8 @@ private fun KeyChips(keymap: Keymap, shortcut: Shortcut, editor: Editor, save: (
 @Composable
 private fun KeyCap(combo: KeyCombo, onClick: (() -> Unit)?, modifier: Modifier = Modifier) = Row(
     modifier.clip(MaterialTheme.shapes.small).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(2.dp),
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(2.dp),
 ) {
     combo.caps().forEachIndexed { i, cap ->
         if (i > 0) Text("+", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -161,7 +193,9 @@ private fun KeyCap(combo: KeyCombo, onClick: (() -> Unit)?, modifier: Modifier =
             cap,
             Modifier.heightIn(min = 24.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall).padding(horizontal = 7.dp, vertical = 3.dp),
-            style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium,
+            style = MaterialTheme.typography.labelLarge,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium,
         )
     }
 }
@@ -174,17 +208,25 @@ private fun Recorder(keymap: Keymap, editor: Editor, save: (Keymap) -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Text(
         stringResource(Res.string.shortcuts_press),
-        Modifier.testTag("key-recorder").semantics(mergeDescendants = true) {}.focusRequester(focus).onFocusChanged { if (it.isFocused) focused = true else if (focused) editor.recording = null }.focusable()
+        Modifier.testTag("key-recorder").semantics(mergeDescendants = true) {}.focusRequester(focus).onFocusChanged {
+            if (it.isFocused) {
+                focused = true
+            } else if (focused) {
+                editor.recording = null
+            }
+        }.focusable()
             .onPreviewKeyEvent { e ->
                 // why: every key press is the recorder's while it waits, so none reaches a shortcut or the focused row
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
                 val target = editor.recording ?: return@onPreviewKeyEvent true
                 when (e.key) {
                     Key.Escape -> editor.recording = null
+
                     Key.Backspace -> {
                         editor.recording = null
                         if (target.index != null) save(keymap.remove(target.shortcut, target.index))
                     }
+
                     else -> {
                         val name = keyName(e) ?: return@onPreviewKeyEvent true
                         val combo = KeyCombo.of(name, e.isShiftPressed, e.isCtrlPressed, e.isAltPressed)
@@ -198,7 +240,8 @@ private fun Recorder(keymap: Keymap, editor: Editor, save: (Keymap) -> Unit) {
                 true
             }
             .clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.primary).padding(horizontal = Spacing.sm, vertical = 4.dp),
-        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onPrimary,
     )
 }
 
@@ -217,9 +260,11 @@ private fun RefusalBar(refusal: Refusal, keymap: Keymap, editor: Editor, save: (
         Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         Text(text, Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         TextButton({ editor.refusal = null }) { Text(stringResource(Res.string.common_cancel)) }
-        if (owner is KeyOwner.Action) FilledTonalButton({
-            editor.refusal = null
-            save(keymap.replace(refusal.recording.shortcut, refusal.recording.index, refusal.combo))
-        }) { Text(stringResource(Res.string.shortcuts_replace)) }
+        if (owner is KeyOwner.Action) {
+            FilledTonalButton({
+                editor.refusal = null
+                save(keymap.replace(refusal.recording.shortcut, refusal.recording.index, refusal.combo))
+            }) { Text(stringResource(Res.string.shortcuts_replace)) }
+        }
     }
 }

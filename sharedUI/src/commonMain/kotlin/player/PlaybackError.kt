@@ -15,11 +15,11 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VideocamOff
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -103,33 +103,49 @@ internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onR
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = Color.White)
-            if (roomy || !details) Text(
-                stringResource(text.title), Modifier.semantics { heading() },
-                style = if (roomy) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            val body = if (details || text.hint == null) errorDetails(error) else stringResource(text.hint)
-            if (roomy || details) SelectionContainer {
+            if (roomy || !details) {
                 Text(
-                    body, style = if (details) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
-                    maxLines = if (roomy) 6 else 2, overflow = TextOverflow.Ellipsis,
+                    stringResource(text.title),
+                    Modifier.semantics { heading() },
+                    style = if (roomy) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+            }
+            val body = if (details || text.hint == null) errorDetails(error) else stringResource(text.hint)
+            if (roomy || details) {
+                SelectionContainer {
+                    Text(
+                        body,
+                        style = if (details) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                        maxLines = if (roomy) 6 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Button(onRetry) {
                     Icon(Icons.Default.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(Res.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
-                if (url.isNotBlank()) OutlinedButton({ runCatching { uri.openUri(url) } }) {
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
-                    Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                if (url.isNotBlank()) {
+                    OutlinedButton({ runCatching { uri.openUri(url) } }) {
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
+                        Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                    }
                 }
                 if (text.hint != null) {
                     val label = stringResource(if (details) Res.string.player_error_hide_details else Res.string.player_error_details)
                     // why: a phone's inline player has no width for a third labelled button
-                    if (roomy) TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
-                    else IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) }
+                    if (roomy) {
+                        TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
+                    } else {
+                        IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) }
+                    }
                 }
             }
         }

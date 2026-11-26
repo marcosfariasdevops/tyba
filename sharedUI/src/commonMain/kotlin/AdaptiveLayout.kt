@@ -9,34 +9,34 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.VerticalDragHandle
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.Posture
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.DragToResizeState
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
-import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.DragToResizeState
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.material3.adaptive.layout.PaneExpansionState
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.PaneScaffoldScope
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
+import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.material3.adaptive.Posture
-import androidx.compose.material3.adaptive.WindowAdaptiveInfo
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -78,7 +78,6 @@ internal fun paneAdaptiveInfo(width: Dp): WindowAdaptiveInfo = WindowAdaptiveInf
 
 /** Material's window margin for the width class: 16dp on compact windows, 24dp from medium up. */
 internal val WindowAdaptiveInfo.windowMargin: Dp get() = if (atLeastMedium) 24.dp else 16.dp
-
 
 // why: a supporting pane's width snaps to the same widths as the player's panel
 internal val SidePaneAnchors = listOf(
@@ -151,7 +150,10 @@ internal fun SidePane(
     if (!paneSizeClass(width).atLeastExpanded) return fallback()
     val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
     SidePaneScaffold(
-        directive, SidePaneBeside, tag, sideTag,
+        directive,
+        SidePaneBeside,
+        tag,
+        sideTag,
         main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
         side = { BoxWithConstraints(Modifier.fillMaxSize()) { side(maxWidth) } },
     )
@@ -165,7 +167,9 @@ internal fun SidePane(
 @Composable
 internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) =
     SidePane(
-        width, tag, "$tag-header-pane",
+        width,
+        tag,
+        "$tag-header-pane",
         fallback = { content(width, false) },
         main = { content(it, true) },
         side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) } },
@@ -178,7 +182,9 @@ internal class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (()
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 internal fun listDetailTwoPane(info: WindowAdaptiveInfo): Boolean = calculatePaneScaffoldDirective(info).maxHorizontalPartitions > 1
 
-private class LastKey<K : Any> { var value: K? = null }
+private class LastKey<K : Any> {
+    var value: K? = null
+}
 
 /**
  * Material's list-detail layout (ADR 0046, 0047) driven by one [selected] key that the caller owns (saveable, deep links): on one pane the
@@ -213,8 +219,11 @@ internal fun <K : Any> ListDetail(
     // why: the caller owns the selection (deep links, restore), so the navigator follows it
     LaunchedEffect(selected != null) {
         val onDetail = navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail
-        if (selected != null && !onDetail) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
-        else if (selected == null && onDetail) navigator.navigateBack()
+        if (selected != null && !onDetail) {
+            navigator.navigateTo(ListDetailPaneScaffoldRole.Detail)
+        } else if (selected == null && onDetail) {
+            navigator.navigateBack()
+        }
     }
     BackHandler(enabled = selected != null && (!twoPane || backOnTwoPanes)) { onSelect(null) }
     // why: a plain holder, not state, so composition does not write state; the page being left stays drawn while its pane animates out

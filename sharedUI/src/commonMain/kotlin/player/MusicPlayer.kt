@@ -1,12 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -51,13 +44,13 @@ import androidx.compose.material.icons.filled.RepeatOn
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
@@ -91,22 +84,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
+import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastLarge
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -115,6 +115,7 @@ private val OnArt = Color.White
 private val ArtPlaceholder = Color(0xFF222428)
 private val SheetPeek = 76.dp
 private const val SheetFullFraction = 0.9f
+
 // why: below this drag (px) a release snaps the sheet back, so a tap or jitter never toggles it
 private const val SheetDragThreshold = 40f
 
@@ -126,8 +127,11 @@ internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCol
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
-            if (!window.atLeastExpanded) PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
-            else WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
+            if (!window.atLeastExpanded) {
+                PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
+            } else {
+                WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
+            }
         }
     }
 }
@@ -163,13 +167,19 @@ private fun TrackTitle(n: NowPlaying, large: Boolean) {
     val item = rememberBranded(n.item)
     Column {
         Text(
-            item.title, Modifier.semantics { heading() },
+            item.title,
+            Modifier.semantics { heading() },
             style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
-            item.creatorName.orEmpty(), style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-            color = LocalContentColor.current.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            item.creatorName.orEmpty(),
+            style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            color = LocalContentColor.current.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -179,16 +189,20 @@ private fun Progress(es: EngineState, n: NowPlaying, timesBeside: Boolean) {
     val controller = LocalPlayerUi.current.controller
     val dim = LocalContentColor.current.copy(alpha = 0.7f)
     val bar: @Composable (Modifier) -> Unit = { m -> SeekBar(es.positionMillis, es.durationMillis, es.bufferedMillis, emptyList(), n.segments, controller::seekTo, m, compact = true) }
-    if (timesBeside) Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
-        bar(Modifier.weight(1f).padding(horizontal = Spacing.sm))
-        Text(formatTime(es.durationMillis ?: 0), style = MaterialTheme.typography.labelMedium, color = dim)
-    } else Column(Modifier.fillMaxWidth()) {
-        bar(Modifier.fillMaxWidth())
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs)) {
+    if (timesBeside) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
-            Spacer(Modifier.weight(1f))
+            bar(Modifier.weight(1f).padding(horizontal = Spacing.sm))
             Text(formatTime(es.durationMillis ?: 0), style = MaterialTheme.typography.labelMedium, color = dim)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            bar(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs)) {
+                Text(formatTime(es.positionMillis), style = MaterialTheme.typography.labelMedium, color = dim)
+                Spacer(Modifier.weight(1f))
+                Text(formatTime(es.durationMillis ?: 0), style = MaterialTheme.typography.labelMedium, color = dim)
+            }
         }
     }
 }
@@ -203,8 +217,10 @@ private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
     val skip = if (large) 56.dp else 48.dp
     val skipIcon = if (large) 36.dp else 28.dp
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
-        if (loopRow != null) IconButton({ controller.perform(loopRow.command) }) {
-            Icon(if (loopRow.on) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loopRow.on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+        if (loopRow != null) {
+            IconButton({ controller.perform(loopRow.command) }) {
+                Icon(if (loopRow.on) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loopRow.on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            }
         }
         IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) }
         FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
@@ -215,12 +231,17 @@ private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
             )
         }
         IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) }
-        if (speedRow != null) Box {
-            val label = stringResource(Res.string.player_speed)
-            TextButton({ speedMenu = true }, Modifier.semantics { contentDescription = label }) {
-                Text(c.speedLabel, color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+        if (speedRow != null) {
+            Box {
+                val label = stringResource(Res.string.player_speed)
+                TextButton({ speedMenu = true }, Modifier.semantics { contentDescription = label }) {
+                    Text(c.speedLabel, color = LocalContentColor.current, style = MaterialTheme.typography.labelLarge)
+                }
+                SpeedMenu(speedMenu, { speedMenu = false }, speedRow) {
+                    controller.perform(it)
+                    speedMenu = false
+                }
             }
-            SpeedMenu(speedMenu, { speedMenu = false }, speedRow) { controller.perform(it); speedMenu = false }
         }
     }
 }
@@ -231,8 +252,11 @@ private fun Volume(c: ControlState, modifier: Modifier) {
     val label = stringResource(Res.string.player_volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(controller::toggleMute) {
-            if (c.muted) Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
-            else Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+            if (c.muted) {
+                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+            } else {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+            }
         }
         Slider(c.volume, controller::setVolume, Modifier.weight(1f).semantics { contentDescription = label })
     }
@@ -272,8 +296,11 @@ private fun TrackRow(item: PlayItem, number: Int?, onClick: () -> Unit) {
 private fun QueueList(modifier: Modifier) {
     val queue = rememberQueue()
     val play = rememberPlayQueued()
-    if (queue.isEmpty()) Text(stringResource(Res.string.queue_empty), modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium)
-    else LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
+    if (queue.isEmpty()) {
+        Text(stringResource(Res.string.queue_empty), modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium)
+    } else {
+        LazyColumn(modifier) { itemsIndexed(queue, key = { _, q -> q.id }) { i, q -> TrackRow(q.item, i + 1) { play(q) } } }
+    }
 }
 
 @Composable
@@ -337,10 +364,20 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
     if (open) Box(Modifier.matchParentSize().background(Color(0x66000000)).clickable(onClickLabel = stringResource(Res.string.music_close_queue)) { setOpen(false) })
     Surface(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height).draggable(
-            rememberDraggableState { drag += it }, Orientation.Vertical,
-            onDragStopped = { if (drag < -SheetDragThreshold) setOpen(true) else if (drag > SheetDragThreshold) setOpen(false); drag = 0f },
+            rememberDraggableState { drag += it },
+            Orientation.Vertical,
+            onDragStopped = {
+                if (drag < -SheetDragThreshold) {
+                    setOpen(true)
+                } else if (drag > SheetDragThreshold) {
+                    setOpen(false)
+                }
+                drag = 0f
+            },
         ),
-        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = BottomSheetDefaults.Elevation,
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = BottomSheetDefaults.Elevation,
     ) {
         Column {
             Box(
@@ -364,8 +401,9 @@ private fun NextUpBar(onOpen: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val next = queue.firstOrNull()?.item
-        if (next == null) Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        else {
+        if (next == null) {
+            Text(stringResource(Res.string.queue_empty), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
             AsyncImage(next.thumbnail, null, Modifier.size(40.dp).clip(MaterialTheme.shapes.extraSmall).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
             Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                 Text(stringResource(Res.string.music_next).uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -391,17 +429,24 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
                     Cover(n, Modifier.weight(1f, fill = false))
-                    if (roomy) Card(Modifier.weight(0.8f).fillMaxHeight(0.9f)) {
-                        Column(Modifier.padding(Spacing.md).verticalScroll(rememberScrollState())) {
-                            TrackTitle(n, large = true)
-                            PlayerActions(n, compact = true)
-                            HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
-                            Text(stringResource(Res.string.music_about), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            About(n)
+                    if (roomy) {
+                        Card(Modifier.weight(0.8f).fillMaxHeight(0.9f)) {
+                            Column(Modifier.padding(Spacing.md).verticalScroll(rememberScrollState())) {
+                                TrackTitle(n, large = true)
+                                PlayerActions(n, compact = true)
+                                HorizontalDivider(Modifier.padding(vertical = Spacing.sm))
+                                Text(stringResource(Res.string.music_about), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                About(n)
+                            }
                         }
                     }
                 }
-                if (!roomy) Column { TrackTitle(n, large = true); PlayerActions(n, compact = true) }
+                if (!roomy) {
+                    Column {
+                        TrackTitle(n, large = true)
+                        PlayerActions(n, compact = true)
+                    }
+                }
                 if (related.isNotEmpty()) {
                     Text(stringResource(Res.string.music_more_like_this), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {

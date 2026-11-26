@@ -3,13 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Branding
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageLadder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Branding
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQuality

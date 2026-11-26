@@ -58,7 +58,12 @@ class MediaSemanticsTest {
 
     @Test
     fun headings() = runComposeUiTest {
-        setContent { TestHost(testLibrary()) { SectionHeader("Section"); AppBar("Screen", onBack = {}) } }
+        setContent {
+            TestHost(testLibrary()) {
+                SectionHeader("Section")
+                AppBar("Screen", onBack = {})
+            }
+        }
         for (t in listOf("Section", "Screen")) assertTrue(onNodeWithText(t).fetchSemanticsNode().config.contains(SemanticsProperties.Heading), t)
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
@@ -57,7 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createSmartPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSmartRules
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -111,7 +111,9 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
             TextButton({
                 scope.launch {
                     try {
-                        val id = if (playlist == null) library.createSmartPlaylist(name, rules()) else {
+                        val id = if (playlist == null) {
+                            library.createSmartPlaylist(name, rules())
+                        } else {
                             if (name.trim() != playlist.name) library.renamePlaylist(playlist.id, name)
                             library.setSmartRules(playlist.id, rules())
                             playlist.id
@@ -126,7 +128,12 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
         LazyColumn(Modifier.align(Alignment.CenterHorizontally).widthIn(max = Sizes.formMax).fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
             item {
                 OutlinedTextField(
-                    name, { name = it; error = null }, Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
+                    name,
+                    {
+                        name = it
+                        error = null
+                    },
+                    Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.lg),
                     label = { Text(stringResource(Res.string.playlists_name)) },
                     isError = error != null,
                     supportingText = { Text(error ?: stringResource(Res.string.smart_hint)) },
@@ -137,7 +144,12 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
                 SectionHeader(stringResource(Res.string.smart_title))
                 Hint(stringResource(Res.string.smart_title_hint))
             }
-            itemsIndexed(title) { i, row -> TitleConditionRow(row, onRemove = { title.removeAt(i); error = null }) }
+            itemsIndexed(title) { i, row ->
+                TitleConditionRow(row, onRemove = {
+                    title.removeAt(i)
+                    error = null
+                })
+            }
             item {
                 OutlinedButton({ title += TitleRow(TitleOp.CONTAINS, "", false) }, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs)) {
                     Icon(Icons.Default.Add, null)
@@ -148,8 +160,14 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
                 SectionHeader(stringResource(Res.string.smart_duration))
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     val digits = KeyboardOptions(keyboardType = KeyboardType.Number)
-                    OutlinedTextField(minMinutes, { v -> minMinutes = v.filter(Char::isDigit); error = null }, Modifier.weight(1f), label = { Text(stringResource(Res.string.smart_duration_min)) }, singleLine = true, keyboardOptions = digits)
-                    OutlinedTextField(maxMinutes, { v -> maxMinutes = v.filter(Char::isDigit); error = null }, Modifier.weight(1f), label = { Text(stringResource(Res.string.smart_duration_max)) }, singleLine = true, keyboardOptions = digits)
+                    OutlinedTextField(minMinutes, { v ->
+                        minMinutes = v.filter(Char::isDigit)
+                        error = null
+                    }, Modifier.weight(1f), label = { Text(stringResource(Res.string.smart_duration_min)) }, singleLine = true, keyboardOptions = digits)
+                    OutlinedTextField(maxMinutes, { v ->
+                        maxMinutes = v.filter(Char::isDigit)
+                        error = null
+                    }, Modifier.weight(1f), label = { Text(stringResource(Res.string.smart_duration_max)) }, singleLine = true, keyboardOptions = digits)
                 }
             }
             item {
@@ -165,28 +183,32 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
                 SectionHeader(stringResource(Res.string.smart_channels))
                 SwitchRow(stringResource(Res.string.smart_all_channels), stringResource(Res.string.smart_all_channels_hint), allChannels) { allChannels = it }
             }
-            if (!allChannels) items(grouped?.subscriptions.orEmpty(), key = { "${it.source}/${it.creatorId}" }) { sub ->
-                val key = SmartChannel(sub.source, sub.creatorId)
-                Row(
-                    Modifier.fillMaxWidth().toggleable(key in channels, role = Role.Checkbox) { channels = if (key in channels) channels - key else channels + key }
-                        .padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(key in channels, null)
-                    Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
-                    Text(sub.name, Modifier.padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!allChannels) {
+                items(grouped?.subscriptions.orEmpty(), key = { "${it.source}/${it.creatorId}" }) { sub ->
+                    val key = SmartChannel(sub.source, sub.creatorId)
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(key in channels, role = Role.Checkbox) { channels = if (key in channels) channels - key else channels + key }
+                            .padding(start = Spacing.xs, end = Spacing.gutter, top = Spacing.xs, bottom = Spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(key in channels, null)
+                        Box(Modifier.clearAndSetSemantics {}) { Avatar(sub.name, sub.avatar) }
+                        Text(sub.name, Modifier.padding(start = Spacing.md), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
     }
 
-    if (confirmDiscard) ConfirmDialog(
-        title = stringResource(Res.string.smart_discard_title),
-        confirmLabel = stringResource(Res.string.smart_discard_confirm),
-        destructive = true,
-        onConfirm = onBack,
-        onDismiss = { confirmDiscard = false },
-    )
+    if (confirmDiscard) {
+        ConfirmDialog(
+            title = stringResource(Res.string.smart_discard_title),
+            confirmLabel = stringResource(Res.string.smart_discard_confirm),
+            destructive = true,
+            onConfirm = onBack,
+            onDismiss = { confirmDiscard = false },
+        )
+    }
 }
 
 @Composable
@@ -201,7 +223,12 @@ private fun TitleConditionRow(row: TitleRow, onRemove: () -> Unit) {
                     Icon(Icons.Default.ArrowDropDown, null)
                 }
                 DropdownMenu(menu, { menu = false }) {
-                    TitleOp.entries.forEach { op -> DropdownMenuItem({ Text(stringResource(opLabel(op))) }, { row.op = op; menu = false }) }
+                    TitleOp.entries.forEach { op ->
+                        DropdownMenuItem({ Text(stringResource(opLabel(op))) }, {
+                            row.op = op
+                            menu = false
+                        })
+                    }
                 }
             }
             IconAction(Icons.Default.Close, stringResource(Res.string.smart_title_remove), onRemove)
@@ -212,12 +239,15 @@ private fun TitleConditionRow(row: TitleRow, onRemove: () -> Unit) {
 
 @Composable
 private fun Hint(text: String) = Text(
-    text, Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
-    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    text,
+    Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(content: @Composable () -> Unit) = FlowRow(
-    Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter),
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) { content() }

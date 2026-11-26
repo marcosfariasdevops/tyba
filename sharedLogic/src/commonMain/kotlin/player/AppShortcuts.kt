@@ -2,7 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 /** What an app-wide desktop shortcut asks for; the player's own keys are [PlayerAction]. */
 public enum class AppShortcut {
-    Quit, CloseWindow, OpenSettings, GoFeed, GoLibrary, GoBrowse, RefreshFeed, TogglePictureInPicture, ToggleMiniPlayer, ShowShortcuts,
+    Quit,
+    CloseWindow,
+    OpenSettings,
+    GoFeed,
+    GoLibrary,
+    GoBrowse,
+    RefreshFeed,
+    TogglePictureInPicture,
+    ToggleMiniPlayer,
+    ShowShortcuts,
 }
 
 /**

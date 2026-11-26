@@ -21,7 +21,11 @@ internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>):
     compareValuesBy(this, o, { it.first }, { it.second }, { it.third })
 
 public fun isNewerVersion(candidate: String, installed: String): Boolean =
-    try { semver(candidate) > semver(installed) } catch (_: ExtensionRejected) { false }
+    try {
+        semver(candidate) > semver(installed)
+    } catch (_: ExtensionRejected) {
+        false
+    }
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (!ID.matches(m.id)) throw ExtensionRejected("bad id: ${m.id}")
@@ -66,4 +70,3 @@ public fun Manifest.defaultSource(): String? = sources.firstOrNull()?.id
 
 private val SETTING_KEY = Regex("[a-z][a-zA-Z0-9]{0,31}")
 private val LANGUAGE_TAG = Regex("[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
-

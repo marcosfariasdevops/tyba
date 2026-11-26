@@ -36,9 +36,15 @@ private val PORTAL = arrayOf("--session", "--dest", "org.freedesktop.portal.Desk
 
 private fun gdbus(vararg args: String): String? = try {
     val p = ProcessBuilder("gdbus", *args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) p.inputStream.bufferedReader().readText()
-    else { p.destroy(); null }
-} catch (_: Exception) { null }
+    if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) {
+        p.inputStream.bufferedReader().readText()
+    } else {
+        p.destroy()
+        null
+    }
+} catch (_: Exception) {
+    null
+}
 
 private fun readOne(key: String): String? {
     fun call(method: String) = gdbus("call", *PORTAL, "--method", "org.freedesktop.portal.Settings.$method", NAMESPACE, key)
@@ -56,22 +62,26 @@ internal fun portalAppearance(): Flow<PortalAppearance> = callbackFlow {
     send(current)
     val process = try {
         ProcessBuilder("gdbus", "monitor", *PORTAL).redirectError(ProcessBuilder.Redirect.DISCARD).start()
-    } catch (_: Exception) { null }
-    if (process != null) launch(Dispatchers.IO) {
-        try {
-            process.inputStream.bufferedReader().useLines { lines ->
-                for (line in lines) {
-                    if (!isActive) break
-                    val (key, value) = parseSettingChanged(line) ?: continue
-                    current = when (key) {
-                        "color-scheme" -> current.copy(colorScheme = parseColorScheme(value) ?: 0)
-                        "accent-color" -> current.copy(accent = parseAccent(value))
-                        else -> continue
+    } catch (_: Exception) {
+        null
+    }
+    if (process != null) {
+        launch(Dispatchers.IO) {
+            try {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    for (line in lines) {
+                        if (!isActive) break
+                        val (key, value) = parseSettingChanged(line) ?: continue
+                        current = when (key) {
+                            "color-scheme" -> current.copy(colorScheme = parseColorScheme(value) ?: 0)
+                            "accent-color" -> current.copy(accent = parseAccent(value))
+                            else -> continue
+                        }
+                        send(current)
                     }
-                    send(current)
                 }
-            }
-        } catch (_: Exception) { }
+            } catch (_: Exception) { }
+        }
     }
     awaitClose { process?.destroy() }
 }.distinctUntilChanged().flowOn(Dispatchers.IO)

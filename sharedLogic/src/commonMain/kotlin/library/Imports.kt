@@ -1,7 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.driver.bundled.SQLITE_OPEN_READONLY
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -9,10 +10,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import java.io.File
-import kotlin.coroutines.cancellation.CancellationException
 import java.util.zip.ZipInputStream
+import kotlin.coroutines.cancellation.CancellationException
 
 public data class ParsedImport(
     val subs: List<Subscription>,
@@ -34,15 +34,31 @@ private fun csvRows(text: String): List<List<String>> {
     val cell = StringBuilder()
     var quoted = false
     var i = 0
-    fun endRow() { row.add(cell.toString()); cell.clear(); rows.add(row); row = mutableListOf() }
+    fun endRow() {
+        row.add(cell.toString())
+        cell.clear()
+        rows.add(row)
+        row = mutableListOf()
+    }
     while (i < text.length) {
         val c = text[i]
         when {
-            quoted && c == '"' && text.getOrNull(i + 1) == '"' -> { cell.append('"'); i++ }
+            quoted && c == '"' && text.getOrNull(i + 1) == '"' -> {
+                cell.append('"')
+                i++
+            }
+
             c == '"' -> quoted = !quoted
+
             quoted -> cell.append(c)
-            c == ',' -> { row.add(cell.toString()); cell.clear() }
+
+            c == ',' -> {
+                row.add(cell.toString())
+                cell.clear()
+            }
+
             c == '\n' -> endRow()
+
             c != '\r' -> cell.append(c)
         }
         i++
@@ -52,7 +68,7 @@ private fun csvRows(text: String): List<List<String>> {
 }
 
 public fun parseTakeout(csv: String): ParsedImport {
-    val rows = csvRows(csv.removePrefix("﻿")).filter { r -> r.any { it.isNotBlank() } }.drop(1)
+    val rows = csvRows(csv.removePrefix("")).filter { r -> r.any { it.isNotBlank() } }.drop(1)
     val subs = rows.mapNotNull { r -> r.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { yt(it, r.getOrNull(2)?.trim()) } }
     return ParsedImport(subs, skipped = rows.size - subs.size)
 }
@@ -75,7 +91,10 @@ public fun parseFreeTube(text: String): ParsedImport {
         for (s in (p["subscriptions"] as? JsonArray).orEmpty()) {
             val o = s as? JsonObject
             val id = o?.str("id")
-            if (id == null) { skipped++; continue }
+            if (id == null) {
+                skipped++
+                continue
+            }
             subs.putIfAbsent(id, yt(id, o.str("name"), o.str("thumbnail")))
             keys.add(SubKey(YOUTUBE_SOURCE, id))
         }
@@ -130,7 +149,10 @@ internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
             c.prepare("SELECT uid, service_id, url, name, avatar_url FROM subscriptions").use { st ->
                 while (st.step()) {
                     val id = if (st.getLong(1) == 0L && !st.isNull(2)) channelUrl.find(st.getText(2))?.groupValues?.get(1) else null
-                    if (id == null) { skipped++; continue }
+                    if (id == null) {
+                        skipped++
+                        continue
+                    }
                     uidToKey[st.getLong(0)] = SubKey(YOUTUBE_SOURCE, id)
                     subs.add(yt(id, if (st.isNull(3)) null else st.getText(3), if (st.isNull(4)) null else st.getText(4)))
                 }
@@ -167,10 +189,13 @@ public fun isMihonBackup(name: String): Boolean = name.lowercase().let { it.ends
 public sealed interface ImportOutcome {
     /** Subscriptions were imported (OPML, Takeout, NewPipe, FreeTube). */
     public data class Imported(val result: ImportResult) : ImportOutcome
+
     /** A Mihon backup, read and waiting for its mapping step (ADR 0087). */
     public data class Mihon(val preview: MihonPreview) : ImportOutcome
+
     /** A Tyba backup, read and checked, waiting for the user's picks. */
     public data class Restore(val preview: RestorePreview) : ImportOutcome
+
     /** An encrypted Tyba backup (ADR 0086): [unlock] it with its password. */
     public class Locked internal constructor(private val library: Library, private val bytes: ByteArray) : ImportOutcome {
         /** Reads the backup with [password]; a wrong password is [UnlockOutcome.WrongPassword], never an exception. */
@@ -184,8 +209,10 @@ public sealed interface ImportOutcome {
             UnlockOutcome.Rejected(e.errorText())
         }
     }
+
     /** A file of a known kind that could not be read; [reason] is shown to the user. */
     public data class Rejected(val reason: String) : ImportOutcome
+
     /** Not a kind of file Tyba reads. */
     public data object Unknown : ImportOutcome
 }
@@ -205,9 +232,12 @@ public sealed interface UnlockOutcome {
 public suspend fun Library.openFile(name: String, bytes: ByteArray): ImportOutcome = try {
     when {
         isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
+
         isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
+
         // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
         bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
+
         else -> importFile(name, bytes)
     }
 } catch (e: CancellationException) {

@@ -7,7 +7,6 @@ import java.io.InputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipInputStream
 
-
 internal const val MAX_BYTES = 16 * 1024 * 1024
 
 public class UnsignedExtension(public val manifest: Manifest, public val manifestBytes: ByteArray, public val bundleBytes: ByteArray)
@@ -83,4 +82,3 @@ private fun untar(bytes: ByteArray): Map<String, ByteArray> = buildMap {
         at += ((size + 511) / 512 * 512).toInt()
     }
 }
-

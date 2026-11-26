@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import androidx.room.immediateTransaction
-import androidx.room.useWriterConnection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -29,7 +29,13 @@ class ManualTest {
     private val manifestBytes = lenientJson.encodeToString(manifest()).encodeToByteArray()
 
     private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
-        ZipOutputStream(out).use { z -> files.forEach { (n, c) -> z.putNextEntry(ZipEntry(n)); z.write(c.encodeToByteArray()); z.closeEntry() } }
+        ZipOutputStream(out).use { z ->
+            files.forEach { (n, c) ->
+                z.putNextEntry(ZipEntry(n))
+                z.write(c.encodeToByteArray())
+                z.closeEntry()
+            }
+        }
     }.toByteArray()
 
     private fun tar(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
@@ -81,7 +87,14 @@ class ManualTest {
         l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        launch(Dispatchers.IO) { l.db.useWriterConnection { tx -> tx.immediateTransaction { held.complete(Unit); release.await() } } }
+        launch(Dispatchers.IO) {
+            l.db.useWriterConnection { tx ->
+                tx.immediateTransaction {
+                    held.complete(Unit)
+                    release.await()
+                }
+            }
+        }
         held.await()
         DbExtensionStore("test.ext", emptyList(), l).set("seen", "1")
         val flushed = async { l.awaitStoreWrites() }

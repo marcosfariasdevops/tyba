@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -9,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -18,8 +18,13 @@ class PlanTest {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "T", "https://e/v")
     private val music = item.copy(type = ContentType.MUSIC)
     private fun prefs(
-        audioOnly: Boolean = false, musicAudioOnly: Boolean = false, saved: String? = null, captions: String? = null,
-        last: String = "", speed: Float = 2f, quality: Quality = DEFAULT_QUALITY,
+        audioOnly: Boolean = false,
+        musicAudioOnly: Boolean = false,
+        saved: String? = null,
+        captions: String? = null,
+        last: String = "",
+        speed: Float = 2f,
+        quality: Quality = DEFAULT_QUALITY,
     ) = PlaybackPrefs(quality, AudioQuality.HIGH, saved, audioOnly, musicAudioOnly, captions, last, speed)
 
     private val audio = listOf(

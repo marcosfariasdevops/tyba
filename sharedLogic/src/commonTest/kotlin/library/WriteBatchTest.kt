@@ -22,7 +22,10 @@ class WriteBatchTest {
         val written = ArrayList<List<Row>>()
         var failNext = false
         val batch = WriteBatch<Row>(lib, FlushRule(size = size, every = 1.seconds, time = time), subscriptionOf = { it.sub }) { rows ->
-            if (failNext) { failNext = false; throw IllegalStateException("down") }
+            if (failNext) {
+                failNext = false
+                throw IllegalStateException("down")
+            }
             written += rows
         }
     }
@@ -37,7 +40,8 @@ class WriteBatchTest {
 
     @Test fun dueAtTheSize() = runBlocking<Unit> {
         val r = rig()
-        r.batch.add(row(1)); r.batch.add(row(2))
+        r.batch.add(row(1))
+        r.batch.add(row(2))
         assertEquals(0, r.written.size)
         r.batch.add(row(3))
         assertEquals(listOf(listOf(row(1), row(2), row(3))), r.written)
@@ -62,7 +66,8 @@ class WriteBatchTest {
 
     @Test fun flushWritesWhatIsBuffered() = runBlocking<Unit> {
         val r = rig()
-        r.batch.add(row(1)); r.batch.add(row(2))
+        r.batch.add(row(1))
+        r.batch.add(row(2))
         r.batch.flush()
         assertEquals(listOf(listOf(row(1), row(2))), r.written)
         r.batch.flush()
@@ -72,7 +77,8 @@ class WriteBatchTest {
     @Test fun aFailedBatchIsDroppedNotRetried() = runBlocking<Unit> {
         val r = rig()
         r.failNext = true
-        r.batch.add(row(1)); r.batch.add(row(2))
+        r.batch.add(row(1))
+        r.batch.add(row(2))
         assertFailsWith<IllegalStateException> { r.batch.flush() }
         r.batch.add(row(3))
         r.batch.flush()
@@ -94,7 +100,9 @@ class WriteBatchTest {
         lib.db.subscriptions().upsert(Subscription(SRC, "a", "A"))
         lib.db.subscriptions().upsert(Subscription(SRC, "b", "B"))
         val r = Rig(lib, size = 10)
-        r.batch.add(row(1, "a")); r.batch.add(row(2, "b")); r.batch.add(row(3))
+        r.batch.add(row(1, "a"))
+        r.batch.add(row(2, "b"))
+        r.batch.add(row(3))
         lib.db.subscriptions().delete(SRC, "b")
         r.batch.flush()
         assertEquals(listOf(listOf(row(1, "a"), row(3))), r.written)
@@ -102,7 +110,8 @@ class WriteBatchTest {
 
     @Test fun lastPendingReadsTheNewestBufferedRow() = runBlocking<Unit> {
         val r = rig("a")
-        r.batch.add(row(1, "a")); r.batch.add(row(2, "a"))
+        r.batch.add(row(1, "a"))
+        r.batch.add(row(2, "a"))
         assertEquals(2, r.batch.lastPending { it.sub?.creatorId == "a" }?.n)
         r.batch.flush()
         assertNull(r.batch.lastPending { it.sub?.creatorId == "a" })

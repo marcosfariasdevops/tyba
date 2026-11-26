@@ -2,6 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -20,10 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -81,8 +81,12 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     val sourceCalls = AtomicInteger()
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        extensionHttp = HttpFetcher { sourceCalls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
-        scope = CoroutineScope(Dispatchers.Unconfined), clock = { now },
+        extensionHttp = HttpFetcher {
+            sourceCalls.incrementAndGet()
+            HttpResponse(it.url, 200, emptyMap(), "{}")
+        },
+        scope = CoroutineScope(Dispatchers.Unconfined),
+        clock = { now },
     )
     val dir: File = Files.createTempDirectory("chapter").toFile().also { it.deleteOnExit() }
     val host = FakeHost(dir)
@@ -90,12 +94,18 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
     val failing = mutableSetOf<String>()
     val bodies = mutableMapOf<String, ByteArray>()
     var pagesFn: ((PlayItem) -> Pages)? = null
-    val http = HttpClient(MockEngine { req ->
-        val u = req.url.toString()
-        requests += u to req.headers["Referer"]
-        if (u in failing) respond("", HttpStatusCode.InternalServerError)
-        else { val b = bodies[u] ?: u.encodeToByteArray(); respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString())) }
-    })
+    val http = HttpClient(
+        MockEngine { req ->
+            val u = req.url.toString()
+            requests += u to req.headers["Referer"]
+            if (u in failing) {
+                respond("", HttpStatusCode.InternalServerError)
+            } else {
+                val b = bodies[u] ?: u.encodeToByteArray()
+                respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
+            }
+        }
+    )
     val m: DownloadManager
 
     init {
@@ -156,8 +166,10 @@ class ChapterTest {
         t.pagesFn = { pagesOf("c1", 4) }
         val urls = t.pageUrls("c1", 4)
         t.failing += urls[2]
-        t.m.download(chapter("c1")); t.m.runNext()
-        t.failing.clear(); t.requests.clear()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
+        t.failing.clear()
+        t.requests.clear()
         t.now += 30_000
         assertTrue(t.m.runNext())
         assertEquals(urls.drop(2), t.requests.map { it.first })
@@ -171,9 +183,11 @@ class ChapterTest {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 3) }
         t.failing += t.pageUrls("c1", 3)[2]
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         assertEquals(2, t.row("c1").pagesDone)
-        t.failing.clear(); t.requests.clear()
+        t.failing.clear()
+        t.requests.clear()
         t.pagesFn = { pagesOf("c1", 4) }
         t.now += 30_000
         assertTrue(t.m.runNext())
@@ -187,7 +201,8 @@ class ChapterTest {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 3) }
         t.failing += t.pageUrls("c1", 3)[2]
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         val part = t.tmp(t.row("c1"))
         assertTrue(part.isDirectory)
         t.m.cancel(SOURCE, "c1")
@@ -200,11 +215,13 @@ class ChapterTest {
         t.pagesFn = { pagesOf("c1", 4) }
         val urls = t.pageUrls("c1", 4)
         t.failing += urls[2]
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         t.m.pause(SOURCE, "c1")
         assertEquals(DownloadStatus.PAUSED, t.row("c1").status)
         assertFalse(t.m.runNext())
-        t.failing.clear(); t.requests.clear()
+        t.failing.clear()
+        t.requests.clear()
         t.m.resume(SOURCE, "c1")
         assertTrue(t.m.runNext())
         assertEquals(urls.drop(2), t.requests.map { it.first })
@@ -234,7 +251,8 @@ class ChapterTest {
     @Test fun deleteRemovesTheFolderAndRemembersTheChapter() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 2) }
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         val folder = File(t.row("c1").path!!)
         assertTrue(folder.isDirectory)
         t.m.delete(SOURCE, "c1")
@@ -246,7 +264,8 @@ class ChapterTest {
     @Test fun moveCopiesTheFolderAndRemovesTheOldOne() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 2) }
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         val old = File(t.row("c1").path!!)
         t.m.moveTo(t.m.locations()[1])
         val moved = File(t.row("c1").path!!)
@@ -283,7 +302,8 @@ class ChapterTest {
 
     @Test fun aDownloadedChapterReadsOfflineAndTheDownloadStillAsksTheSource() = runBlocking<Unit> {
         val t = ChapterEnv()
-        t.m.download(chapter("c1")); t.m.runNext()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(1, t.sourceCalls.get())
         val local = t.lib.localPages(SOURCE, "c1")!!
@@ -306,7 +326,8 @@ class ChapterTest {
 
     @Test fun localPagesAreNullUnlessDoneWithEveryFilePresent() = runBlocking<Unit> {
         val t = ChapterEnv()
-        t.m.download(chapter("c1")); t.m.download(chapter("c2"))
+        t.m.download(chapter("c1"))
+        t.m.download(chapter("c2"))
         t.m.runNext()
         assertEquals(DownloadStatus.DONE, t.row("c1").status)
         assertEquals(DownloadStatus.QUEUED, t.row("c2").status)

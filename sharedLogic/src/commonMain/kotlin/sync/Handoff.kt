@@ -3,12 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
@@ -23,7 +23,9 @@ import kotlin.math.abs
  * even when that one is closed by then. Written only while sync is on.
  */
 public val HandoffPref: Pref<RemotePlayback?> = Pref(
-    "handoff.last", PrefScope.SYNCED, null,
+    "handoff.last",
+    PrefScope.SYNCED,
+    null,
     { it?.let { p -> wireJson.encodeToString(RemotePlayback.serializer(), p) }.orEmpty() },
     { runCatching { wireJson.decodeFromString(RemotePlayback.serializer(), it) }.getOrNull() },
 )
@@ -31,11 +33,13 @@ public val HandoffPref: Pref<RemotePlayback?> = Pref(
 public sealed interface HandoffEvent {
     /** This device took up what [deviceName] played, paused. */
     public data class Prepared(val deviceName: String) : HandoffEvent
+
     /** Another device started playing, so this one paused. */
     public data class PlayingElsewhere(val deviceName: String) : HandoffEvent
 }
 
 public const val HANDOFF_WINDOW_MILLIS: Long = 6 * 60 * 60 * 1000L
+
 // why: atMillis is the sender's clock, so a peer slightly ahead of this device must not look like it played in the future
 private const val CLOCK_SKEW_MILLIS = 5 * 60 * 1000L
 private const val PUBLISH_STEP_MILLIS = 5_000L
@@ -49,6 +53,7 @@ private const val CATCH_UP_MILLIS = 3_000L
  */
 public class Handoff(private val library: Library, private val controller: PlayerController) {
     private val sync get() = library.deviceSync
+
     /** The item taken up from a peer and not played here yet. */
     private var prepared: Prepared? = null
     private var published: RemotePlayback? = null

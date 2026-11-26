@@ -38,7 +38,10 @@ dependencies {
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (scripts/shots.sh)
-tasks.test { filter.excludeTestsMatching("*.shots.*"); filter.excludeTestsMatching("*.verify.*") }
+tasks.test {
+    filter.excludeTestsMatching("*.shots.*")
+    filter.excludeTestsMatching("*.verify.*")
+}
 tasks.register<Test>("shots") {
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
@@ -79,8 +82,11 @@ val jdkBuild = "25.0.5.1+2"
 
 abstract class Jmods : DefaultTask() {
     @get:Input abstract val url: Property<String>
+
     @get:OutputDirectory abstract val into: DirectoryProperty
+
     @get:Inject abstract val fs: FileSystemOperations
+
     @get:Inject abstract val archives: ArchiveOperations
 
     @TaskAction
@@ -118,8 +124,10 @@ val proguardJdk = tasks.register("proguardJdk") {
     inputs.dir(dir)
     outputs.file(out)
     doLast {
-        out.get().asFile.writeText(dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-            .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n")
+        out.get().asFile.writeText(
+            dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
+                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n"
+        )
     }
 }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
@@ -195,7 +203,10 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
     }
     tasks.register<Sync>("portableJars-$target") {
         // why: mpv-kmp brings JOGL's natives for every OS; only this target's are kept
-        from(tasks.named("proguardReleaseJars")) { exclude("*linux-x64*"); exclude { "-natives-" in it.name && jogl !in it.name } }
+        from(tasks.named("proguardReleaseJars")) {
+            exclude("*linux-x64*")
+            exclude { "-natives-" in it.name && jogl !in it.name }
+        }
         from(skia)
         into(layout.buildDirectory.dir("portable/$target/app"))
     }
@@ -208,10 +219,14 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
         outputs.dir(out)
         doFirst { delete(out) }
         executable(jlink.get().asFile)
-        argumentProviders.add(CommandLineArgumentProvider {
-            listOf("--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
-                // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
-                "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path)
-        })
+        argumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf(
+                    "--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
+                    // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
+                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path
+                )
+            }
+        )
     }
 }

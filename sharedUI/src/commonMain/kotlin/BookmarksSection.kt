@@ -35,8 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
@@ -69,20 +69,26 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     LaunchedEffect(channel, all) { if (all != null && channelKey != null && channel == null) channelKey = null }
     val scroll = rememberBarScroll()
     val edit = { b: Bookmark -> editing = b }
-    val delete = { b: Bookmark -> scope.launch { library.deleteBookmark(b.id) }; Unit }
+    val delete = { b: Bookmark ->
+        scope.launch { library.deleteBookmark(b.id) }
+        Unit
+    }
 
     when {
         channel != null -> {
             BackHandler { channelKey = null }
             BookmarkChannelPage(library, channel, { channelKey = null }, edit, delete)
         }
+
         else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(bar.title, bar.onBack, scroll = scroll)
             if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
             val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
+
                 groups.isEmpty() -> EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty))
+
                 byChannel -> {
                     val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
                     val d = density ?: LayoutScreen.PLAYLISTS.default
@@ -93,6 +99,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
                         items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { channelKey = c.key } }
                     }
                 }
+
                 else -> {
                     val gridState = rememberLazyGridState()
                     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -119,7 +126,8 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
 @Composable
 private fun ViewChips(byChannel: Boolean, onByChannel: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
     FilterChip(byChannel, { onByChannel(true) }, { Text(stringResource(Res.string.bookmarks_by_channel)) })
     FilterChip(!byChannel, { onByChannel(false) }, { Text(stringResource(Res.string.bookmarks_all)) })

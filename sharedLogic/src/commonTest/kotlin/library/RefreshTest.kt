@@ -2,19 +2,19 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
@@ -134,7 +134,10 @@ class RefreshTest {
         val clock = { START + scheduler.currentTime }
         val calls = AtomicInteger()
         var limited = true
-        val l = sourceLibrary(scope, clock, Pacers(clock)) { calls.incrementAndGet(); if (limited) 429 else 200 }
+        val l = sourceLibrary(scope, clock, Pacers(clock)) {
+            calls.incrementAndGet()
+            if (limited) 429 else 200
+        }
         runBlocking {
             l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One")))
             l.refresh()
@@ -174,7 +177,14 @@ class RefreshTest {
         val calls = AtomicInteger()
         val reached = CompletableDeferred<Unit>()
         var hang = true
-        val l = sourceLibrary { if (hang && calls.incrementAndGet() == 2) { reached.complete(Unit); awaitCancellation() } else 200 }
+        val l = sourceLibrary {
+            if (hang && calls.incrementAndGet() == 2) {
+                reached.complete(Unit)
+                awaitCancellation()
+            } else {
+                200
+            }
+        }
         l.db.subscriptions().insertIgnore(listOf(Subscription(SOURCE, "ch1", "One", addedAtMillis = 1), Subscription(SOURCE, "ch2", "Two", addedAtMillis = 2), Subscription(SOURCE, "ch3", "Three", addedAtMillis = 3)))
         val round = async { l.refresh(RefreshMode.ALL) }
         reached.await()

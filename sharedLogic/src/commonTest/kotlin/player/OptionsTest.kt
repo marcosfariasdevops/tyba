@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -15,8 +15,12 @@ class OptionsTest {
     private val es = EngineState()
 
     private fun rows(
-        np: NowPlaying = this.np, es: EngineState = this.es, loop: Boolean = false, sleep: SleepState = SleepState.Off,
-        skip: Boolean = false, norm: Boolean = false,
+        np: NowPlaying = this.np,
+        es: EngineState = this.es,
+        loop: Boolean = false,
+        sleep: SleepState = SleepState.Off,
+        skip: Boolean = false,
+        norm: Boolean = false,
     ) = playerOptions(np, controlState(np, es), loop, sleep, skip, norm)
 
     private fun List<OptionRow>.ids() = map { it.id }
@@ -32,7 +36,8 @@ class OptionsTest {
             rows().ids(),
         )
         for (r in listOf(rows(np.copy(live = true)), rows(es = es.copy(live = true)))) {
-            assertEquals(false, OptionId.SPEED in r.ids()); assertEquals(false, OptionId.LOOP in r.ids())
+            assertEquals(false, OptionId.SPEED in r.ids())
+            assertEquals(false, OptionId.LOOP in r.ids())
         }
         assertEquals(false, OptionId.QUALITY in rows(np.copy(audioOnly = true)).ids())
         assertEquals(

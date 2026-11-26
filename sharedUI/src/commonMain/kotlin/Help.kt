@@ -20,12 +20,11 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +35,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -53,28 +53,34 @@ internal fun HelpButton(title: String, text: String, modifier: Modifier = Modifi
     var sheet by remember { mutableStateOf(false) }
     val icon = Modifier.clip(CircleShape).semantics { contentDescription = label }.testTag("help").padding(2.dp).size(18.dp)
     Box(modifier) {
-        if (tooltip) TooltipBox(
-            TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-            tooltip = {
-                RichTooltip(Modifier.testTag("help-text"), title = { Text(title) }, caretShape = TooltipDefaults.caretShape()) { Text(text) }
-            },
-            state = tip,
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.HelpOutline, null,
-                Modifier.clip(CircleShape).clickable(role = Role.Button) { scope.launch { tip.show() } }.then(icon),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (tooltip) {
+            TooltipBox(
+                TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                tooltip = {
+                    RichTooltip(Modifier.testTag("help-text"), title = { Text(title) }, caretShape = TooltipDefaults.caretShape()) { Text(text) }
+                },
+                state = tip,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.HelpOutline,
+                    null,
+                    Modifier.clip(CircleShape).clickable(role = Role.Button) { scope.launch { tip.show() } }.then(icon),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
             Icon(
-                Icons.AutoMirrored.Outlined.HelpOutline, null,
+                Icons.AutoMirrored.Outlined.HelpOutline,
+                null,
                 Modifier.clip(CircleShape).clickable(role = Role.Button) { sheet = true }.then(icon),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (sheet) ModalBottomSheet({ sheet = false }) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl).testTag("help-text"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    Text(text, style = MaterialTheme.typography.bodyLarge)
+            if (sheet) {
+                ModalBottomSheet({ sheet = false }) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.xxl).testTag("help-text"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                        Text(text, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         }

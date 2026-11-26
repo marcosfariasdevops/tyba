@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.input.key.Key
@@ -10,6 +9,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedui.KeyRecording
 import java.awt.Window
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener

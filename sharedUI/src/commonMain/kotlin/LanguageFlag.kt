@@ -75,6 +75,9 @@ internal fun languageName(tag: String): String {
 internal fun LanguageFlag(tag: String?, modifier: Modifier = Modifier, height: Dp = 12.dp) {
     val country = tag?.let(::flagCountry)
     val flag = country?.let { FLAGS[it] }
-    if (country == null || flag == null) Icon(Icons.Default.Translate, null, modifier.testTag("language-flag-none").size(height))
-    else Image(painterResource(flag), null, modifier.testTag("language-flag-$country").height(height).aspectRatio(3f / 2f).clip(RoundedCornerShape(2.dp)))
+    if (country == null || flag == null) {
+        Icon(Icons.Default.Translate, null, modifier.testTag("language-flag-none").size(height))
+    } else {
+        Image(painterResource(flag), null, modifier.testTag("language-flag-$country").height(height).aspectRatio(3f / 2f).clip(RoundedCornerShape(2.dp)))
+    }
 }

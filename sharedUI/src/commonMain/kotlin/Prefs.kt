@@ -1,21 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UpNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.launch
 
 @Stable

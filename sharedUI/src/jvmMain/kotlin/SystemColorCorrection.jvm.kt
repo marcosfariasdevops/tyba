@@ -31,7 +31,10 @@ internal fun parseKwinrc(text: String): OsCorrection {
     var enabled = false
     var mode: String? = null
     for (line in lines) {
-        if (line.startsWith("[") && line.endsWith("]")) { section = line.substring(1, line.length - 1); continue }
+        if (line.startsWith("[") && line.endsWith("]")) {
+            section = line.substring(1, line.length - 1)
+            continue
+        }
         val key = line.substringBefore('=').trim()
         val value = line.substringAfter('=', "").trim()
         if (section == "Plugins" && key == "colorblindnesscorrectionEnabled") enabled = value.equals("true", ignoreCase = true)
@@ -65,18 +68,30 @@ internal fun parseRegQuery(output: String, exitCode: Int): OsCorrection {
 
 private fun runCapture(vararg command: String): Pair<Int, String>? = try {
     val p = ProcessBuilder(*command).redirectErrorStream(true).start()
-    if (p.waitFor(2, TimeUnit.SECONDS)) p.exitValue() to p.inputStream.bufferedReader().readText() else { p.destroyForcibly(); null }
-} catch (_: Exception) { null }
+    if (p.waitFor(2, TimeUnit.SECONDS)) {
+        p.exitValue() to p.inputStream.bufferedReader().readText()
+    } else {
+        p.destroyForcibly()
+        null
+    }
+} catch (_: Exception) {
+    null
+}
 
 private fun readSystemCorrection(): OsCorrection {
     val os = osName()
     return when {
         "win" in os -> runCapture("reg", "query", REG_KEY)?.let { (code, out) -> parseRegQuery(out, code) } ?: OsCorrection.Unknown
+
         "mac" in os -> OsCorrection.Unknown
+
         isKde() -> try {
             val file = kwinrcFile()
             parseKwinrc(if (file.exists()) file.readText() else "")
-        } catch (_: Exception) { OsCorrection.Unknown }
+        } catch (_: Exception) {
+            OsCorrection.Unknown
+        }
+
         else -> OsCorrection.None
     }
 }
@@ -95,7 +110,9 @@ internal actual fun systemColorCorrection(): OsCorrection {
 private fun start(vararg command: String): Boolean = try {
     ProcessBuilder(*command).redirectErrorStream(true).start()
     true
-} catch (_: Exception) { false }
+} catch (_: Exception) {
+    false
+}
 
 private fun openSettings(): Boolean {
     val os = osName()

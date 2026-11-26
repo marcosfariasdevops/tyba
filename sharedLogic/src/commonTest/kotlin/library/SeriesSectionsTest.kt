@@ -12,8 +12,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -51,21 +51,34 @@ private class Rig(
             SectionWalk(library, SECTIONS_SRC, w.ref, loader(id, loads.value.count { it == id }), cursor)
         },
         next = paging,
-        progressOf = { ids -> progressAsks += ids; flowOf(emptyMap()) },
-        shelfOf = { s, series, _ -> shelfScopes += s; library.comicShelf(s, SECTIONS_SRC, series) },
+        progressOf = { ids ->
+            progressAsks += ids
+            flowOf(emptyMap())
+        },
+        shelfOf = { s, series, _ ->
+            shelfScopes += s
+            library.comicShelf(s, SECTIONS_SRC, series)
+        },
     )
 
     fun loadsOf(id: String) = loads.value.count { it == id }
     fun page(id: String) = holder.state.value.pages[id]
     suspend fun until(check: (SeriesSectionsState) -> Boolean) = withTimeout(5_000) { holder.state.first(check) }
-    fun run(block: suspend Rig.() -> Unit) = try { runBlocking(dispatcher) { block() } } finally { scope.cancel() }
+    fun run(block: suspend Rig.() -> Unit) = try {
+        runBlocking(dispatcher) { block() }
+    } finally {
+        scope.cancel()
+    }
 }
 
 class SeriesSectionsTest {
     @Test
     fun theCachedPageShowsThenTheFetchReplacesIt() {
         val gate = CompletableDeferred<Unit>()
-        Rig(cached = { listOf(entry("c0")) }, loader = { _, _ -> gate.await(); listOf(entry("c1"), entry("c2")) }).run {
+        Rig(cached = { listOf(entry("c0")) }, loader = { _, _ ->
+            gate.await()
+            listOf(entry("c1"), entry("c2"))
+        }).run {
             holder.show(show)
             until { it.pages["s1"] != null }
             assertEquals(listOf("c0"), page("s1")!!.items.map { it.itemId })
@@ -111,7 +124,10 @@ class SeriesSectionsTest {
     @Test
     fun aReloadMidFlightDoesNotFetchTwice() {
         val gate = CompletableDeferred<Unit>()
-        Rig(loader = { _, n -> if (n == 1) gate.await(); listOf(entry("c1")) }).run {
+        Rig(loader = { _, n ->
+            if (n == 1) gate.await()
+            listOf(entry("c1"))
+        }).run {
             holder.show(show)
             while (loadsOf("s1") < 1) kotlinx.coroutines.yield()
             val reloading = scope.launch { holder.reload() }

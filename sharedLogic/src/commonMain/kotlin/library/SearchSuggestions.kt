@@ -32,7 +32,10 @@ private val listCodec = ListSerializer(String.serializer())
 
 // why: device-only, so a backup never carries what the user searched for
 internal val SearchHistoryListPref: Pref<List<String>> = Pref(
-    "${DEVICE_PREFIX}search.history", PrefScope.DEVICE, emptyList(), { Json.encodeToString(listCodec, it) },
+    "${DEVICE_PREFIX}search.history",
+    PrefScope.DEVICE,
+    emptyList(),
+    { Json.encodeToString(listCodec, it) },
 ) { runCatching { Json.decodeFromString(listCodec, it) }.getOrNull() }
 
 public const val SEARCH_HISTORY_MAX: Int = 50

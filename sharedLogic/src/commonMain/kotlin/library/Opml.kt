@@ -21,7 +21,9 @@ public fun parseOpml(xml: String): Opml {
             if (xmlUrl != null) {
                 feeds.getOrPut(xmlUrl) { OpmlFeed(xmlUrl, o.attrOf("title") ?: o.attrOf("text") ?: xmlUrl, o.attrOf("htmlUrl")) }
                 if (folder != null) folders.getOrPut(folder) { mutableListOf() }.let { if (xmlUrl !in it) it += xmlUrl }
-            } else walk(o, o.attrOf("text") ?: o.attrOf("title") ?: folder)
+            } else {
+                walk(o, o.attrOf("text") ?: o.attrOf("title") ?: folder)
+            }
         }
     }
     root.children().filter { it.tagName().equals("body", true) }.forEach { walk(it, null) }

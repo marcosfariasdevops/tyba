@@ -25,6 +25,7 @@ public class Upstream(public val socket: Socket, public val input: InputStream)
  */
 public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closeable {
     public val user: String = "tyba"
+
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
     public val password: String = ByteArray(18).also(SecureRandom()::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
     private val expected = "Basic " + Base64.getEncoder().encodeToString("$user:$password".toByteArray())
@@ -44,7 +45,9 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
     /** The Proxy-Authorization value this proxy takes. */
     public fun authorization(): String = expected
 
-    override fun close() { runCatching { server.close() } }
+    override fun close() {
+        runCatching { server.close() }
+    }
 
     private fun serve(client: Socket) = client.use {
         client.soTimeout = HEAD_TIMEOUT
@@ -59,9 +62,12 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
             return
         }
         val upstream = runCatching {
-            if (method == "CONNECT") hostPort(target, 443).let { (h, p) -> dial(h, p) }
-            else URI(target).takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }?.let { dial(it.host.removeSurrounding("[", "]"), if (it.port > 0) it.port else 80) }
-                ?: throw IOException("not a proxy request")
+            if (method == "CONNECT") {
+                hostPort(target, 443).let { (h, p) -> dial(h, p) }
+            } else {
+                URI(target).takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }?.let { dial(it.host.removeSurrounding("[", "]"), if (it.port > 0) it.port else 80) }
+                    ?: throw IOException("not a proxy request")
+            }
         }
         val failure = upstream.exceptionOrNull() as? IOException
         if (upstream.getOrNull() == null) {
@@ -72,8 +78,9 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
         }
         val opened = upstream.getOrThrow()
         opened.socket.use { up ->
-            if (method == "CONNECT") out.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
-            else {
+            if (method == "CONNECT") {
+                out.write("HTTP/1.1 200 Connection established\r\n\r\n".toByteArray())
+            } else {
                 val uri = URI(target)
                 // why: one request per connection, a kept-alive one could carry the next request to another host
                 val kept = headers.filter { it.name() !in setOf("proxy-authorization", "proxy-connection", "connection") }
@@ -92,15 +99,23 @@ private const val CONNECT_TIMEOUT = 10_000
 private fun String.name() = substringBefore(':').trim().lowercase()
 
 private fun pipe(from: InputStream, to: OutputStream) {
-    runCatching { from.copyTo(to); to.flush() }
+    runCatching {
+        from.copyTo(to)
+        to.flush()
+    }
 }
 
 // why: a TLS socket cannot always half-close (Android's provider refuses), so closing it is how the end reaches the other side
-private fun Socket.endOutput() { runCatching { shutdownOutput() }.onFailure { runCatching { close() } } }
+private fun Socket.endOutput() {
+    runCatching { shutdownOutput() }.onFailure { runCatching { close() } }
+}
 
 /** Copies bytes both ways between [a] and [b] until both directions end; returns when they have. */
 public fun splice(a: Socket, aInput: InputStream, b: Socket, bInput: InputStream) {
-    val down = thread(isDaemon = true) { pipe(bInput, a.getOutputStream()); a.endOutput() }
+    val down = thread(isDaemon = true) {
+        pipe(bInput, a.getOutputStream())
+        a.endOutput()
+    }
     pipe(aInput, b.getOutputStream())
     b.endOutput()
     down.join()
@@ -121,8 +136,11 @@ public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
 }
 
 public fun hostPort(target: String, default: Int): Pair<String, Int> =
-    if (target.startsWith("[")) target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
-    else target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
+    if (target.startsWith("[")) {
+        target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
+    } else {
+        target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
+    }
 
 /** Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver. */
 public fun dialLikeApp(host: String, port: Int): Upstream {
@@ -139,7 +157,9 @@ public fun dialLikeApp(host: String, port: Int): Upstream {
                 throw if (e.isProxyAuthFailure()) ProxyAuthException(AppNetwork.authMessage(), e) else e
             }
         }
+
         Proxy.Type.HTTP -> return tunnel(proxy, host, port)
+
         else -> AppNetwork.lookup(host).firstNotNullOfOrNull { addr ->
             runCatching { Socket().apply { connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT) } }.getOrNull()
         } ?: throw IOException("cannot reach $host")
@@ -155,7 +175,13 @@ private fun tunnel(proxy: Proxy, host: String, port: Int): Upstream {
     socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
     val input = BufferedInputStream(socket.getInputStream())
     val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
-    if (status == "407") { socket.close(); throw ProxyAuthException(AppNetwork.authMessage()) }
-    if (status != "200") { socket.close(); throw IOException("proxy refused $authority: $status") }
+    if (status == "407") {
+        socket.close()
+        throw ProxyAuthException(AppNetwork.authMessage())
+    }
+    if (status != "200") {
+        socket.close()
+        throw IOException("proxy refused $authority: $status")
+    }
     return Upstream(socket, input)
 }

@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
@@ -9,17 +12,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceBusy
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
 public suspend fun Library.hasComments(source: String, sourceId: String?): Boolean =
@@ -68,7 +68,9 @@ public class CommentThreads(
     public val state: StateFlow<CommentsState> = _state
     private val puller = PagePuller(scope, autoload, busy, firstPageFree = true) { scope.launch { more() } }
 
-    init { sync() }
+    init {
+        sync()
+    }
 
     override val end: StateFlow<ListEnd> get() = puller.end
     override val loaded: StateFlow<Int> get() = puller.loaded

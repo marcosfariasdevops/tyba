@@ -76,7 +76,14 @@ class BackupDialogsTest {
         var opened: String? = null
         setContent {
             TestHost(testLibrary()) {
-                BackupPasswordDialog({}) { p -> if (p == "right one") { opened = p; null } else "Wrong password, or the file is damaged" }
+                BackupPasswordDialog({}) { p ->
+                    if (p == "right one") {
+                        opened = p
+                        null
+                    } else {
+                        "Wrong password, or the file is damaged"
+                    }
+                }
             }
         }
         waitForIdle()

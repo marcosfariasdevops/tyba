@@ -55,28 +55,57 @@ public data class SyncPeer(
 
 @Dao
 public interface SyncDao {
-    @Query("SELECT * FROM sync_state WHERE id = 0") public suspend fun state(): SyncState?
+    @Query("SELECT * FROM sync_state WHERE id = 0")
+    public suspend fun state(): SyncState?
+
     @Upsert public suspend fun putState(s: SyncState)
-    @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log") public fun observeLastSeq(): Flow<Long>
-    @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log") public suspend fun lastSeq(): Long
+
+    @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log")
+    public fun observeLastSeq(): Flow<Long>
+
+    @Query("SELECT COALESCE(MAX(seq), 0) FROM sync_log")
+    public suspend fun lastSeq(): Long
+
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice ORDER BY seq LIMIT :limit")
     public suspend fun after(after: Long, skipDevice: String, limit: Int): List<SyncLogEntry>
+
     @Query("SELECT * FROM sync_log WHERE seq > :after AND device != :skipDevice AND tbl IN (:tables) ORDER BY seq LIMIT :limit")
     public suspend fun afterIn(after: Long, skipDevice: String, tables: List<String>, limit: Int): List<SyncLogEntry>
+
     @Query("SELECT COUNT(*) FROM sync_log WHERE seq > :after AND device != :skipDevice AND tbl IN (:tables)")
     public suspend fun countAfter(after: Long, skipDevice: String, tables: List<String>): Long
-    @Query("SELECT COUNT(*) FROM sync_log") public fun observeSize(): Flow<Long>
-    @Query("SELECT * FROM sync_log WHERE tbl = :tbl AND pk = :pk") public suspend fun entry(tbl: String, pk: String): SyncLogEntry?
-    @Query("DELETE FROM sync_log WHERE deleted = 1 AND ts < :before") public suspend fun dropTombstones(before: Long)
 
-    @Query("SELECT * FROM sync_devices ORDER BY addedAtMillis, id") public fun observeDevices(): Flow<List<SyncDevice>>
-    @Query("SELECT * FROM sync_devices ORDER BY addedAtMillis, id") public suspend fun devices(): List<SyncDevice>
-    @Query("SELECT * FROM sync_devices WHERE id = :id") public suspend fun device(id: String): SyncDevice?
+    @Query("SELECT COUNT(*) FROM sync_log")
+    public fun observeSize(): Flow<Long>
+
+    @Query("SELECT * FROM sync_log WHERE tbl = :tbl AND pk = :pk")
+    public suspend fun entry(tbl: String, pk: String): SyncLogEntry?
+
+    @Query("DELETE FROM sync_log WHERE deleted = 1 AND ts < :before")
+    public suspend fun dropTombstones(before: Long)
+
+    @Query("SELECT * FROM sync_devices ORDER BY addedAtMillis, id")
+    public fun observeDevices(): Flow<List<SyncDevice>>
+
+    @Query("SELECT * FROM sync_devices ORDER BY addedAtMillis, id")
+    public suspend fun devices(): List<SyncDevice>
+
+    @Query("SELECT * FROM sync_devices WHERE id = :id")
+    public suspend fun device(id: String): SyncDevice?
+
     @Upsert public suspend fun putDevice(d: SyncDevice)
-    @Query("DELETE FROM sync_devices WHERE id = :id") public suspend fun deleteDevice(id: String)
 
-    @Query("SELECT * FROM sync_peers") public fun observePeers(): Flow<List<SyncPeer>>
-    @Query("SELECT * FROM sync_peers WHERE deviceId = :id") public suspend fun peer(id: String): SyncPeer?
+    @Query("DELETE FROM sync_devices WHERE id = :id")
+    public suspend fun deleteDevice(id: String)
+
+    @Query("SELECT * FROM sync_peers")
+    public fun observePeers(): Flow<List<SyncPeer>>
+
+    @Query("SELECT * FROM sync_peers WHERE deviceId = :id")
+    public suspend fun peer(id: String): SyncPeer?
+
     @Upsert public suspend fun putPeer(p: SyncPeer)
-    @Query("DELETE FROM sync_peers WHERE deviceId = :id") public suspend fun deletePeer(id: String)
+
+    @Query("DELETE FROM sync_peers WHERE deviceId = :id")
+    public suspend fun deletePeer(id: String)
 }

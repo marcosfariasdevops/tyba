@@ -1,23 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,20 +12,27 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CollectionsBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,27 +42,34 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.ui.draw.alpha
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPlayed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveInQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import androidx.compose.material.icons.filled.Notifications
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -127,7 +127,11 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             list = {
                 Column(Modifier.fillMaxSize()) {
                     AppBar(stringResource(Res.string.nav_library))
-                    SectionList(library, section, trackStatus, trackTag, margin, select, { trackStatus = it; trackTag = null; select(LibrarySection.TRACKING) }) {
+                    SectionList(library, section, trackStatus, trackTag, margin, select, {
+                        trackStatus = it
+                        trackTag = null
+                        select(LibrarySection.TRACKING)
+                    }) {
                         trackTag = it
                         select(LibrarySection.TRACKING)
                     }
@@ -161,7 +165,14 @@ private val LibraryPaneAnchors = listOf(
 
 @Composable
 private fun SectionList(
-    library: Library, selected: LibrarySection, trackStatus: TrackStatus, trackTag: String?, margin: Dp, onSelect: (LibrarySection) -> Unit, onTrack: (TrackStatus) -> Unit, onTag: (String) -> Unit,
+    library: Library,
+    selected: LibrarySection,
+    trackStatus: TrackStatus,
+    trackTag: String?,
+    margin: Dp,
+    onSelect: (LibrarySection) -> Unit,
+    onTrack: (TrackStatus) -> Unit,
+    onTag: (String) -> Unit,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
@@ -170,13 +181,15 @@ private fun SectionList(
         TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
         LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
             NavigationDrawerItem(
-                label = { Text(stringResource(s.label)) }, selected = s == selected, onClick = { onSelect(s) },
-                icon = { Icon(s.icon, null) }, modifier = Modifier.semantics { role = Role.RadioButton },
+                label = { Text(stringResource(s.label)) },
+                selected = s == selected,
+                onClick = { onSelect(s) },
+                icon = { Icon(s.icon, null) },
+                modifier = Modifier.semantics { role = Role.RadioButton },
             )
         }
     }
 }
-
 
 @Composable
 private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
@@ -196,15 +209,23 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack) {
             OverflowAction { close ->
-                OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) { close(); scope.launch { library.clearPlayed() } }
-                OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) { close(); confirmClear = true }
+                OverflowItem(stringResource(Res.string.queue_clear_played), Icons.Default.DeleteSweep, enabled = (loaded?.pointerIndex() ?: -1) > 0) {
+                    close()
+                    scope.launch { library.clearPlayed() }
+                }
+                OverflowItem(stringResource(Res.string.queue_clear), Icons.Default.ClearAll, enabled = !loaded.isNullOrEmpty()) {
+                    close()
+                    confirmClear = true
+                }
             }
         }
         val entries = loaded
         val current = nowPlaying?.item
         when {
             entries == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+
             entries.isEmpty() && current == null -> EmptyState(Icons.AutoMirrored.Filled.QueueMusic, stringResource(Res.string.queue_empty))
+
             else -> {
                 val pointer = entries.pointerIndex()
                 val pointerIsCurrent = current != null && entries.getOrNull(pointer)?.let { it.source == current.source && it.itemId == current.itemId } == true
@@ -216,13 +237,22 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                         val item = remember(e) { e.toPlayItem() }
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
-                                item, { scope.launch { library.playFromQueue(e.id); player.open(item) } },
+                                item,
+                                {
+                                    scope.launch {
+                                        library.playFromQueue(e.id)
+                                        player.open(item)
+                                    }
+                                },
                                 itemMotion().then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                 actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                                queueActions = false, thumbnail = l.thumbnail, large = l.cardRows,
+                                queueActions = false,
+                                thumbnail = l.thumbnail,
+                                large = l.cardRows,
                                 trailing = {
                                     ReorderButtons(
-                                        canUp = i > 0, canDown = i < entries.lastIndex,
+                                        canUp = i > 0,
+                                        canDown = i < entries.lastIndex,
                                         onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
                                         onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
                                     )
@@ -238,42 +268,59 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                     queueRows(l, upNextRows, dim = false)
                 }
                 // why: the Queue sits inside Library's detail pane, and Material's directive reads the window, so the pane's own width decides whether now playing is a supporting pane beside the queue or a row in it
-                if (current != null) SidePane(
-                    width, "queue", "queue-now-playing-pane",
-                    fallback = { MediaGrid(layout, gridState) {
+                if (current != null) {
+                    SidePane(
+                        width,
+                        "queue",
+                        "queue-now-playing-pane",
+                        fallback = {
+                            MediaGrid(layout, gridState) {
+                                played(layout)
+                                item(key = "now") {
+                                    MediaRow(
+                                        current,
+                                        { player.expanded = true },
+                                        status = stringResource(Res.string.queue_now_playing),
+                                        statusColor = MaterialTheme.colorScheme.primary,
+                                        queueActions = false,
+                                        thumbnail = layout.thumbnail,
+                                        large = layout.cardRows,
+                                    )
+                                }
+                                upNext(layout)
+                            }
+                        },
+                        main = { mainWidth ->
+                            val l = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
+                            MediaGrid(l, gridState) {
+                                played(l)
+                                upNext(l)
+                            }
+                        },
+                        side = {
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
+                                SectionHeader(stringResource(Res.string.queue_now_playing))
+                                MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
+                            }
+                        },
+                    )
+                } else {
+                    MediaGrid(layout, gridState) {
                         played(layout)
-                        item(key = "now") {
-                            MediaRow(
-                                current, { player.expanded = true },
-                                status = stringResource(Res.string.queue_now_playing), statusColor = MaterialTheme.colorScheme.primary, queueActions = false,
-                                thumbnail = layout.thumbnail, large = layout.cardRows,
-                            )
-                        }
                         upNext(layout)
-                    } },
-                    main = { mainWidth ->
-                        val l = gridLayout(FeedDensity.LIST, mainWidth, multiColumnList = false)
-                        MediaGrid(l, gridState) { played(l); upNext(l) }
-                    },
-                    side = {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.sm)) {
-                            SectionHeader(stringResource(Res.string.queue_now_playing))
-                            MediaCard(current, { player.expanded = true }, large = true, queueActions = false)
-                        }
-                    },
-                ) else MediaGrid(layout, gridState) {
-                    played(layout)
-                    upNext(layout)
+                    }
                 }
             }
         }
     }
 
-    if (confirmClear) ConfirmDialog(
-        title = stringResource(Res.string.queue_clear_title),
-        confirmLabel = stringResource(Res.string.common_clear),
-        destructive = true,
-        onConfirm = { scope.launch { library.clearQueue() } },
-        onDismiss = { confirmClear = false },
-    )
+    if (confirmClear) {
+        ConfirmDialog(
+            title = stringResource(Res.string.queue_clear_title),
+            confirmLabel = stringResource(Res.string.common_clear),
+            destructive = true,
+            onConfirm = { scope.launch { library.clearQueue() } },
+            onDismiss = { confirmClear = false },
+        )
+    }
 }

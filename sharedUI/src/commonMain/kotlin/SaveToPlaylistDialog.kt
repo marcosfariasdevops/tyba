@@ -106,13 +106,18 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
         Text(stringResource(Res.string.playlists_save_to), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (mine != null && mine.size > PICKER_SEARCH_AFTER) {
             OutlinedTextField(
-                query, { query = it }, Modifier.fillMaxWidth().padding(top = Spacing.md),
-                label = { Text(stringResource(Res.string.playlists_pick_filter)) }, singleLine = true,
+                query,
+                { query = it },
+                Modifier.fillMaxWidth().padding(top = Spacing.md),
+                label = { Text(stringResource(Res.string.playlists_pick_filter)) },
+                singleLine = true,
             )
         }
         LazyVerticalGrid(
-            GridCells.Fixed(columns), Modifier.testTag("picker-grid").weight(1f, fill = false).heightIn(max = 480.dp).padding(top = Spacing.md),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            GridCells.Fixed(columns),
+            Modifier.testTag("picker-grid").weight(1f, fill = false).heightIn(max = 480.dp).padding(top = Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(key = "new") { NewPlaylistCard { naming = true } }
             if (shown == null) {
@@ -122,8 +127,11 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
                     val on = s.playlist.id in containing
                     PickerCard(s, on) { scope.launch { library.setInPlaylist(s.playlist.id, item, !on) } }
                 }
-                if (mine.isNullOrEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_first)) }
-                else if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_none, query.trim())) }
+                if (mine.isNullOrEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_first)) }
+                } else if (shown.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { PickerNote(stringResource(Res.string.playlists_pick_none, query.trim())) }
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) {
@@ -132,7 +140,10 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
     }
     if (naming) {
         PlaylistNameDialog(stringResource(Res.string.playlists_new), query.trim(), stringResource(Res.string.playlists_create), Icons.Default.Add, onConfirm = { name ->
-            scope.launch { val id = library.createPlaylist(name); library.addToPlaylist(id, item) }
+            scope.launch {
+                val id = library.createPlaylist(name)
+                library.addToPlaylist(id, item)
+            }
             query = ""
         }, onDismiss = { naming = false })
     }
@@ -175,10 +186,12 @@ private fun PickerCard(s: PlaylistSummary, on: Boolean, onToggle: () -> Unit) {
         Box(Modifier.fillMaxWidth().clearAndSetSemantics {}.aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)) {
             Mosaic(s.previews.map { it.thumbnail }, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize())
             val scale by animateFloatAsState(if (on) 1f else 0f, animationSpec = if (reduceMotion()) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring())
-            if (scale > 0f) Box(
-                Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(24.dp).scale(scale).background(primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+            if (scale > 0f) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(Spacing.xs).size(24.dp).scale(scale).background(primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary) }
+            }
         }
         Text(name, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(count, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

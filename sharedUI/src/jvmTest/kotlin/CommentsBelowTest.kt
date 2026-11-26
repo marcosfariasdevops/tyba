@@ -6,42 +6,42 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
-import androidx.compose.ui.test.ComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
-import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalTestApi::class)
 class CommentsBelowTest {
@@ -126,10 +126,14 @@ class CommentsBelowTest {
     }
 
     @Test fun heartedByCreatorShowsOnlyHeartedComments() = runComposeUiTest {
-        val hearted = mapOf<String?, Page<Comment>>(null to Page(listOf(
-            Comment("a", "plain one", CreatorRef("UC1", "@alice")),
-            Comment("b", "loved one", CreatorRef("UC2", "@bob"), hearted = true),
-        )))
+        val hearted = mapOf<String?, Page<Comment>>(
+            null to Page(
+                listOf(
+                    Comment("a", "plain one", CreatorRef("UC1", "@alice")),
+                    Comment("b", "loved one", CreatorRef("UC2", "@bob"), hearted = true),
+                )
+            )
+        )
         setContent {
             TestHost(testLibrary()) {
                 var order by remember { mutableStateOf(CommentOrder.LIKED) }
@@ -152,8 +156,13 @@ class CommentsBelowTest {
         val feed = mapOf<String?, Page<Comment>>(null to Page(comments))
         Page {
             CommentsBelow(
-                threads(testLibrary()) { feed.getValue(it) }, item, onSeek, it, chapters = using,
-                onUseChapters = { c, list -> using = CommentChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = { using = null },
+                threads(testLibrary()) { feed.getValue(it) },
+                item,
+                onSeek,
+                it,
+                chapters = using,
+                onUseChapters = { c, list -> using = CommentChapters(c.id, c.author?.name.orEmpty(), list) },
+                onStopChapters = { using = null },
             )
         }
     }

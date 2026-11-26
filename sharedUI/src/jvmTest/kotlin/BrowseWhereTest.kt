@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -58,7 +58,10 @@ class BrowseWhereTest {
     }
 
     @Test fun dragWithinATypeBecomesOneMoveOfTheGlobalOrder() {
-        val a = ShelfPin("s", "a"); val b = ShelfPin("s", "b"); val c = ShelfPin("s", "c"); val x = ShelfPin("o", "x")
+        val a = ShelfPin("s", "a")
+        val b = ShelfPin("s", "b")
+        val c = ShelfPin("s", "c")
+        val x = ShelfPin("o", "x")
         val global = listOf(a, x, b, c)
         // c up before b is b down past c: one place later in the global order
         assertEquals(b to 1, reorderBy(global, listOf(a, c, b)))

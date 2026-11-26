@@ -10,7 +10,11 @@ internal fun portalTheme(p: PortalAppearance): SystemTheme {
     val dark = p.accent?.let { seedScheme(it, true) }
     val light = p.accent?.let { seedScheme(it, false) }
     return SystemTheme(
-        dark = when (p.colorScheme) { 1 -> true; 2 -> false; else -> null },
+        dark = when (p.colorScheme) {
+            1 -> true
+            2 -> false
+            else -> null
+        },
         dynamic = if (dark != null && light != null) { d -> if (d) dark else light } else null,
     )
 }

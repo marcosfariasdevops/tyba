@@ -22,9 +22,13 @@ class PortalTest {
 
     @Test fun accent() {
         val c = assertNotNull(parseAccent("(<(0.2078, 0.5176, 0.8941)>,)"))
-        near(c.red, 0.2078); near(c.green, 0.5176); near(c.blue, 0.8941)
+        near(c.red, 0.2078)
+        near(c.green, 0.5176)
+        near(c.blue, 0.8941)
         val d = assertNotNull(parseAccent("(<<(1.0, 0.0, 0.5)>>,)"))
-        near(d.red, 1.0); near(d.green, 0.0); near(d.blue, 0.5)
+        near(d.red, 1.0)
+        near(d.green, 0.0)
+        near(d.blue, 0.5)
         assertNull(parseAccent("(<(-1.0, -1.0, -1.0)>,)"))
         assertNull(parseAccent("garbage"))
     }

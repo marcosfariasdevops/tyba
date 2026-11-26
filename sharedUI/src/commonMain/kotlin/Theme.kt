@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -224,12 +224,26 @@ private object NoMotion : MotionScheme {
 }
 
 /** What the OS offers: [dark] is its light/dark preference (null = none, which means dark), [dynamic] builds its colours for a given darkness (null = none). */
-internal class SystemTheme(val dark: Boolean? = null, val dynamic: ((dark: Boolean) -> ColorScheme)? = null) { companion object { val NONE = SystemTheme() } }
+internal class SystemTheme(val dark: Boolean? = null, val dynamic: ((dark: Boolean) -> ColorScheme)? = null) {
+    companion object {
+        val NONE = SystemTheme()
+    }
+}
 
 internal fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemTheme): ColorScheme {
-    val dark = when (mode) { ThemeMode.LIGHT -> false; ThemeMode.DARK -> true; ThemeMode.SYSTEM -> system.dark ?: true }
+    val dark = when (mode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> system.dark ?: true
+    }
     val dynamic = system.dynamic
-    return if (palette == ThemePalette.DYNAMIC && dynamic != null) dynamic(dark) else if (dark) TybaDark else TybaLight
+    return if (palette == ThemePalette.DYNAMIC && dynamic != null) {
+        dynamic(dark)
+    } else if (dark) {
+        TybaDark
+    } else {
+        TybaLight
+    }
 }
 
 // why: TonalSpot is what Android 12+ uses for wallpaper colours, so the two platforms look alike

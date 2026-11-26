@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -50,7 +50,10 @@ class ComicTest {
     private fun library(bundle: String = COMIC_BUNDLE): Library {
         val l = Library(
             testDatabase(),
-            extensionHttp = HttpFetcher { calls.incrementAndGet(); HttpResponse(it.url, 200, emptyMap(), "{}") },
+            extensionHttp = HttpFetcher {
+                calls.incrementAndGet()
+                HttpResponse(it.url, 200, emptyMap(), "{}")
+            },
             scope = CoroutineScope(Dispatchers.Unconfined),
             clock = { now.incrementAndGet() },
         )

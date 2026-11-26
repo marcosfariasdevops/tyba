@@ -1,43 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.Icons
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AUTO_BACKUP_KEEP_MAX
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import kotlin.math.roundToInt
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import io.github.vinceglb.filekit.delete
-import io.github.vinceglb.filekit.list
-import org.jetbrains.compose.resources.pluralStringResource
-import org.jetbrains.compose.resources.StringResource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addRssFeed
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,9 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import io.github.vinceglb.filekit.BookmarkData
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.bookmarkData
+import io.github.vinceglb.filekit.delete
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberDirectoryPickerLauncher
@@ -57,34 +41,50 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.fromBookmarkData
+import io.github.vinceglb.filekit.list
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.write
 import io.github.vinceglb.filekit.writeString
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AUTO_BACKUP_KEEP_MAX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupFolderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupInterval
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupLastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCategories
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UnlockOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addRssFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupFileName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.categoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCategories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.text.DateFormat
 import java.util.Date
 import kotlin.io.encoding.Base64
+import kotlin.math.roundToInt
 
 private suspend fun folder(library: Library): PlatformFile? =
     library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
@@ -118,28 +118,54 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
 
     suspend fun show(o: ImportOutcome): String? = when (o) {
         is ImportOutcome.Imported -> o.result.let { getString(Res.string.data_import_result, it.added, it.existing, it.groups, it.skipped) }
+
         ImportOutcome.Unknown -> getString(Res.string.data_unknown_type)
+
         is ImportOutcome.Rejected -> getString(Res.string.common_failed, o.reason)
-        is ImportOutcome.Mihon -> { mihon = o.preview; null }
-        is ImportOutcome.Restore -> { pendingRestore = o.preview; null }
-        is ImportOutcome.Locked -> { locked = o; null }
+
+        is ImportOutcome.Mihon -> {
+            mihon = o.preview
+            null
+        }
+
+        is ImportOutcome.Restore -> {
+            pendingRestore = o.preview
+            null
+        }
+
+        is ImportOutcome.Locked -> {
+            locked = o
+            null
+        }
     }
     val open: (PlatformFile?) -> Unit = { file ->
         if (file != null) ops.run { show(library.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
-        if (file != null) launchOp { file.writeString(library.exportOpml()); getString(Res.string.data_exported) }
+        if (file != null) {
+            launchOp {
+                file.writeString(library.exportOpml())
+                getString(Res.string.data_exported)
+            }
+        }
     }
     val backupSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         val password = backupPassword.also { backupPassword = null }
-        if (file != null) launchOp { file.write(library.exportBackup(backupSections, password)); getString(Res.string.data_backed_up) }
+        if (file != null) {
+            launchOp {
+                file.write(library.exportBackup(backupSections, password))
+                getString(Res.string.data_backed_up)
+            }
+        }
     }
     val restorePicker = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val folderPicker = rememberDirectoryPickerLauncher { dir ->
-        if (dir != null) launchOp {
-            library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
-            getString(Res.string.data_folder_set)
+        if (dir != null) {
+            launchOp {
+                library.set(AutoBackupFolderPref, Base64.encode(dir.bookmarkData().bytes))
+                getString(Res.string.data_folder_set)
+            }
         }
     }
 
@@ -161,8 +187,14 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     locked?.let { l ->
         BackupPasswordDialog({ locked = null }) { password ->
             when (val u = l.unlock(password)) {
-                is UnlockOutcome.Opened -> { pendingRestore = u.preview; locked = null; null }
+                is UnlockOutcome.Opened -> {
+                    pendingRestore = u.preview
+                    locked = null
+                    null
+                }
+
                 UnlockOutcome.WrongPassword -> getString(Res.string.data_restore_password_wrong)
+
                 is UnlockOutcome.Rejected -> u.reason
             }
         }
@@ -179,10 +211,12 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             }
         }
     }
-    if (pickingBackup) BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
-        backupSections = picked
-        backupPassword = password
-        backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
+    if (pickingBackup) {
+        BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
+            backupSections = picked
+            backupPassword = password
+            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
+        }
     }
 
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
@@ -212,24 +246,35 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
                 CategoryMode.CHANNEL to stringResource(Res.string.data_category_channel),
                 CategoryMode.VIDEO to stringResource(Res.string.data_category_video),
             ),
-            mode, hint = stringResource(modeHint),
+            mode,
+            hint = stringResource(modeHint),
         ) { scope.launch { library.setCategoryMode(it) } }
         var confirmClear by remember { mutableStateOf(false) }
         ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
-        if (confirmClear) ConfirmDialog(
-            title = stringResource(Res.string.data_clear_categories_title),
-            text = stringResource(Res.string.data_clear_categories_body),
-            confirmLabel = stringResource(Res.string.data_clear_categories_action),
-            destructive = true,
-            onConfirm = { launchOp { library.clearCategories(); getString(Res.string.data_categories_cleared) } },
-            onDismiss = { confirmClear = false },
-        )
+        if (confirmClear) {
+            ConfirmDialog(
+                title = stringResource(Res.string.data_clear_categories_title),
+                text = stringResource(Res.string.data_clear_categories_body),
+                confirmLabel = stringResource(Res.string.data_clear_categories_action),
+                destructive = true,
+                onConfirm = {
+                    launchOp {
+                        library.clearCategories()
+                        getString(Res.string.data_categories_cleared)
+                    }
+                },
+                onDismiss = { confirmClear = false },
+            )
+        }
     }
 
-    if (pickingAutoSections) AutoBackupSectionsDialog(
-        autoSections, { pickingAutoSections = false },
-        { picked -> scope.launch { library.set(AutoBackupSectionsPref, picked) } },
-    )
+    if (pickingAutoSections) {
+        AutoBackupSectionsDialog(
+            autoSections,
+            { pickingAutoSections = false },
+            { picked -> scope.launch { library.set(AutoBackupSectionsPref, picked) } },
+        )
+    }
 
     Section(SettingsSection.BACKUP, shown) {
         ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !ops.busy) { pickingBackup = true }
@@ -237,31 +282,50 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
         ActionRow(
             Setting.dataAuto,
-            stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder), !ops.busy,
+            stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder),
+            !ops.busy,
             hint = listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
             secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
-            onSecondary = { launchOp { library.set(AutoBackupFolderPref, null); getString(Res.string.data_auto_off) } },
+            onSecondary = {
+                launchOp {
+                    library.set(AutoBackupFolderPref, null)
+                    getString(Res.string.data_auto_off)
+                }
+            },
         ) { folderPicker.launch() }
         if (folderValue != null) {
             var intervalDrag by remember(interval) { mutableStateOf(interval.ordinal.toFloat()) }
             val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
             SliderSetting(
-                stringResource(Res.string.data_auto_interval), stringResource(shownInterval.label), intervalDrag,
-                0f..AutoBackupInterval.entries.lastIndex.toFloat(), AutoBackupInterval.entries.size - 2, "autobackup-interval",
-                { intervalDrag = it }, { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
+                stringResource(Res.string.data_auto_interval),
+                stringResource(shownInterval.label),
+                intervalDrag,
+                0f..AutoBackupInterval.entries.lastIndex.toFloat(),
+                AutoBackupInterval.entries.size - 2,
+                "autobackup-interval",
+                { intervalDrag = it },
+                { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
             )
             var keepDrag by remember(keep) { mutableStateOf(keep.toFloat()) }
             val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
             SliderSetting(
-                stringResource(Res.string.data_auto_keep), pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep), keepDrag,
-                1f..AUTO_BACKUP_KEEP_MAX.toFloat(), AUTO_BACKUP_KEEP_MAX - 2, "autobackup-keep",
-                { keepDrag = it }, { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
+                stringResource(Res.string.data_auto_keep),
+                pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep),
+                keepDrag,
+                1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
+                AUTO_BACKUP_KEEP_MAX - 2,
+                "autobackup-keep",
+                { keepDrag = it },
+                { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
             )
         }
         // why: shown before a folder is chosen, so what the automatic backups hold can be picked first
         SettingRow(
-            Setting.dataAutoSections, autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
-            Modifier.testTag("autobackup-sections"), { pickingAutoSections = true }, !ops.busy,
+            Setting.dataAutoSections,
+            autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
+            Modifier.testTag("autobackup-sections"),
+            { pickingAutoSections = true },
+            !ops.busy,
         ) { OutlinedButton({ pickingAutoSections = true }, enabled = !ops.busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
     }
 }
@@ -284,7 +348,9 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
         text = {
             Column {
                 OutlinedTextField(
-                    url, { url = it }, Modifier.fillMaxWidth(),
+                    url,
+                    { url = it },
+                    Modifier.fillMaxWidth(),
                     label = { Text(stringResource(Res.string.data_add_feed_url)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -297,8 +363,14 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
         },
         confirmButton = {
             ConfirmButton(
-                stringResource(Res.string.data_add_feed_action), Icons.Default.Add,
-                { add.run { library.addRssFeed(url.trim()); onDismiss() } },
+                stringResource(Res.string.data_add_feed_action),
+                Icons.Default.Add,
+                {
+                    add.run {
+                        library.addRssFeed(url.trim())
+                        onDismiss()
+                    }
+                },
                 enabled = url.isNotBlank() && !add.busy,
             )
         },
@@ -309,16 +381,26 @@ private fun AddFeedDialog(library: Library, onDismiss: () -> Unit) {
 /** The chosen auto-backup folder, reached through FileKit; every call fails when none is set. */
 internal fun autoBackupFolder(library: Library): AutoBackupFolder = object : AutoBackupFolder {
     private suspend fun dir(): PlatformFile = folder(library) ?: error("no folder")
-    override suspend fun write(name: String, bytes: ByteArray) { (dir() / name).write(bytes) }
+    override suspend fun write(name: String, bytes: ByteArray) {
+        (dir() / name).write(bytes)
+    }
     override suspend fun list(): List<String> = dir().list().map { it.name }
-    override suspend fun delete(name: String) { (dir() / name).delete() }
+    override suspend fun delete(name: String) {
+        (dir() / name).delete()
+    }
 }
 
 /** A slider row for a setting: [title] and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
 @Composable
 private fun SliderSetting(
-    title: String, valueLabel: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, tag: String,
-    onChange: (Float) -> Unit, onFinished: () -> Unit,
+    title: String,
+    valueLabel: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    tag: String,
+    onChange: (Float) -> Unit,
+    onFinished: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -326,8 +408,12 @@ private fun SliderSetting(
             Text(valueLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
-            value, onChange, Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = title },
-            valueRange = range, steps = steps, onValueChangeFinished = onFinished,
+            value,
+            onChange,
+            Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = title },
+            valueRange = range,
+            steps = steps,
+            onValueChangeFinished = onFinished,
         )
     }
 }

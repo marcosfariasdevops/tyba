@@ -14,7 +14,10 @@ class FeedPagerTest {
 
     @Test fun aFullPageGrowsTheLimitAndAFilterStartsOver() = runTest {
         val asked = mutableListOf<Int>()
-        val pager = FeedPager(backgroundScope, { _, _, limit -> asked += limit; flowOf(rows(limit)) })
+        val pager = FeedPager(backgroundScope, { _, _, limit ->
+            asked += limit
+            flowOf(rows(limit))
+        })
         pager.setFilter(FeedFilter())
         runCurrent()
         assertEquals(ListEnd.AUTO, pager.end.value)
@@ -49,7 +52,10 @@ class FeedPagerTest {
 
     @Test fun anotherTextStartsOverAtOnePage() = runTest {
         val asked = mutableListOf<String>()
-        val pager = FeedPager(backgroundScope, { _, text, limit -> asked += text; flowOf(rows(limit)) })
+        val pager = FeedPager(backgroundScope, { _, text, limit ->
+            asked += text
+            flowOf(rows(limit))
+        })
         pager.setFilter(FeedFilter())
         runCurrent()
         pager.nearEnd()

@@ -37,22 +37,78 @@ public interface FeedDao {
     /** The newest [limit] items that pass the group, the filter's types and sources, and [text] (a LIKE pattern on title or channel); see [Library.feed] for the arguments. */
     @Query(FEED_WHERE + NEWEST_FIRST)
     public fun observeFiltered(
-        noGroup: Boolean, allChannels: Boolean, members: List<String>, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
-        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, anyText: Boolean, text: String, limit: Int,
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping only items whose subscription's category is one of [categories]. */
     @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories))" + NEWEST_FIRST)
     public fun observeFilteredByChannelCategory(
-        noGroup: Boolean, allChannels: Boolean, members: List<String>, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
-        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, anyText: Boolean, text: String, categories: List<String>, limit: Int,
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        categories: List<String>,
+        limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping only items whose own category is one of [categories]. */
     @Query(FEED_WHERE + " AND EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories))" + NEWEST_FIRST)
     public fun observeFilteredByItemCategory(
-        noGroup: Boolean, allChannels: Boolean, members: List<String>, anyGroupSource: Boolean, groupSources: List<String>, anyGroupType: Boolean, groupTypes: List<String>,
-        anyType: Boolean, types: List<String>, anySource: Boolean, sources: List<String>, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, showWatched: Boolean, anyFrequency: Boolean, frequencies: List<String>, anyText: Boolean, text: String, categories: List<String>, limit: Int,
+        noGroup: Boolean,
+        allChannels: Boolean,
+        members: List<String>,
+        anyGroupSource: Boolean,
+        groupSources: List<String>,
+        anyGroupType: Boolean,
+        groupTypes: List<String>,
+        anyType: Boolean,
+        types: List<String>,
+        anySource: Boolean,
+        sources: List<String>,
+        showShorts: Boolean,
+        showLives: Boolean,
+        showMembersOnly: Boolean,
+        showWatched: Boolean,
+        anyFrequency: Boolean,
+        frequencies: List<String>,
+        anyText: Boolean,
+        text: String,
+        categories: List<String>,
+        limit: Int,
     ): Flow<List<FeedItem>>
 
     /** Items of subscriptions with always-archive on, published after it was turned on, lives left out. */
@@ -64,22 +120,38 @@ public interface FeedDao {
 
     @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observeByCreator(source: String, creatorId: String): Flow<List<FeedItem>>
+
     @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC LIMIT :limit")
     public suspend fun recent(source: String, creatorId: String, limit: Int): List<FeedItem>
+
     @Query(
         "SELECT f.* FROM feed_items f LEFT JOIN item_categories c ON c.source = f.source AND c.itemId = f.itemId " +
             "WHERE f.source = :source AND c.itemId IS NULL AND COALESCE(f.publishedAtMillis, f.fetchedAtMillis) >= :since " +
             "ORDER BY COALESCE(f.publishedAtMillis, f.fetchedAtMillis) DESC LIMIT :limit",
     )
     public suspend fun uncategorized(source: String, since: Long, limit: Int): List<FeedItem>
-    @Query("SELECT source, creatorId, publishedAtMillis FROM feed_items WHERE publishedAtMillis IS NOT NULL") public suspend fun publishedTimes(): List<PublishedAt>
+
+    @Query("SELECT source, creatorId, publishedAtMillis FROM feed_items WHERE publishedAtMillis IS NOT NULL")
+    public suspend fun publishedTimes(): List<PublishedAt>
+
     @Query("SELECT publishedAtMillis FROM feed_items WHERE source = :source AND creatorId = :creatorId AND publishedAtMillis IS NOT NULL")
     public suspend fun publishedTimesOf(source: String, creatorId: String): List<Long>
-    @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before") public suspend fun deleteFetchedBefore(before: Long)
-    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId") public suspend fun get(source: String, itemId: String): FeedItem?
-    @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)") public suspend fun known(source: String, ids: List<String>): List<String>
+
+    @Query("DELETE FROM feed_items WHERE fetchedAtMillis < :before")
+    public suspend fun deleteFetchedBefore(before: Long)
+
+    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
+    public suspend fun get(source: String, itemId: String): FeedItem?
+
+    @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun known(source: String, ids: List<String>): List<String>
+
     @Upsert public suspend fun upsertAll(items: List<FeedItem>)
+
     // why: a cheap query that emits on every feed write, for readers that recompute from the feed
-    @Query("SELECT COUNT(*) FROM feed_items") public fun observeCount(): Flow<Int>
-    @Query("SELECT * FROM feed_items") public suspend fun list(): List<FeedItem>
+    @Query("SELECT COUNT(*) FROM feed_items")
+    public fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM feed_items")
+    public suspend fun list(): List<FeedItem>
 }

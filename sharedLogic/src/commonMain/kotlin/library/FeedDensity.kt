@@ -35,7 +35,10 @@ public enum class LayoutScreen(
     SERIES("device.series.density", FeedDensity.AUTO);
 
     // why: grill 1: the existing Browse value is their default until they pick one
-    public val fallback: LayoutScreen? get() = when (this) { CHANNEL, REMOTE_PLAYLIST -> BROWSE; else -> null }
+    public val fallback: LayoutScreen? get() = when (this) {
+        CHANNEL, REMOTE_PLAYLIST -> BROWSE
+        else -> null
+    }
 }
 
 public const val PLAYLIST_AUTO_CARD_DP: Int = 300

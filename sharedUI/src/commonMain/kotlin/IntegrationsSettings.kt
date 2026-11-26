@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,9 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationServer
@@ -51,7 +52,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -61,7 +61,11 @@ import org.jetbrains.compose.resources.stringResource
 
 // SponsorBlock's own palette first, so every default is one tap away
 private val SWATCHES = SegmentCategory.entries.map { segmentColor(it) } + listOf(
-    Color(0xFFFF5252), Color(0xFFFF9800), Color(0xFFFFFFFF), Color(0xFF9E9E9E), Color(0xFFE91E63),
+    Color(0xFFFF5252),
+    Color(0xFFFF9800),
+    Color(0xFFFFFFFF),
+    Color(0xFF9E9E9E),
+    Color(0xFFE91E63),
 )
 
 private fun actionLabel(a: SegmentAction): StringResource = when (a) {
@@ -136,9 +140,25 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
         Swatch(color, Modifier.semantics { contentDescription = desc }) { open = true }
         DropdownMenu(open, { open = false }) {
             FlowRow(Modifier.width(200.dp).padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                SWATCHES.forEachIndexed { i, s -> val d = stringResource(Res.string.a11y_sr_color_option, i + 1); Swatch(s, Modifier.semantics { contentDescription = d; selected = s == color }, selected = s == color) { open = false; onPick(s) } }
+                SWATCHES.forEachIndexed { i, s ->
+                    val d = stringResource(Res.string.a11y_sr_color_option, i + 1)
+                    Swatch(
+                        s,
+                        Modifier.semantics {
+                            contentDescription = d
+                            selected = s == color
+                        },
+                        selected = s == color
+                    ) {
+                        open = false
+                        onPick(s)
+                    }
+                }
             }
-            DropdownMenuItem({ Text(stringResource(Res.string.segment_color_default)) }, { open = false; onPick(null) })
+            DropdownMenuItem({ Text(stringResource(Res.string.segment_color_default)) }, {
+                open = false
+                onPick(null)
+            })
         }
     }
 }
@@ -161,7 +181,11 @@ private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Uni
         DropdownMenu(open, { open = false }) {
             SegmentAction.entries.forEach { a ->
                 DropdownMenuItem(
-                    { Text(stringResource(actionLabel(a))) }, { open = false; onPick(a) },
+                    { Text(stringResource(actionLabel(a))) },
+                    {
+                        open = false
+                        onPick(a)
+                    },
                     leadingIcon = { if (a == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
                 )
             }
@@ -178,7 +202,16 @@ private fun ServerField(label: String, current: String, default: String, enabled
     Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
-                text, { text = it; bad = false }, Modifier.weight(1f), enabled, label = { Text(label) }, singleLine = true, isError = bad,
+                text,
+                {
+                    text = it
+                    bad = false
+                },
+                Modifier.weight(1f),
+                enabled,
+                label = { Text(label) },
+                singleLine = true,
+                isError = bad,
                 supportingText = if (bad) ({ Text(stringResource(Res.string.integrations_bad_url)) }) else null,
             )
             if (current != default) TextButton({ scope.launch { onSave("") } }, enabled = enabled) { Text(stringResource(Res.string.integrations_reset)) }

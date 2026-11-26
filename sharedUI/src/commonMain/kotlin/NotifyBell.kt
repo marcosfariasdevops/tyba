@@ -48,7 +48,10 @@ internal fun NotifyMenuItems(library: Library, sub: Subscription, dismiss: () ->
     listOf(NotifyMode.DEFAULT, NotifyMode.ALWAYS, NotifyMode.NEVER).forEach { mode ->
         DropdownMenuItem(
             { Text(stringResource(Res.string.notify_channel_mode, mode.label())) },
-            { dismiss(); scope.launch { library.setNotify(sub, mode) } },
+            {
+                dismiss()
+                scope.launch { library.setNotify(sub, mode) }
+            },
             leadingIcon = { Icon(mode.icon, null) },
             trailingIcon = { if (sub.notify == mode) Icon(Icons.Default.Check, null) },
         )

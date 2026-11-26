@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
-import kotlinx.coroutines.flow.flowOf
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
+import kotlinx.coroutines.flow.flowOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -31,7 +31,10 @@ class AutoloadTest {
                 button = runCatching { onNodeWithText("Load more").assertExists() }.isSuccess,
                 paused = runCatching { onNodeWithText("Paused while this source is busy. Load more").assertExists() }.isSuccess,
             )
-            if (check.paused) { onNodeWithText("Paused while this source is busy. Load more").performClick(); waitForIdle() }
+            if (check.paused) {
+                onNodeWithText("Paused while this source is busy. Load more").performClick()
+                waitForIdle()
+            }
         }
         return calls to check
     }
@@ -39,7 +42,8 @@ class AutoloadTest {
     data class ComposeCheck(val button: Boolean, val paused: Boolean)
 
     @Test fun onLoadsByItself() = assertEquals(1 to ComposeCheck(button = false, paused = false), run(auto = true, busy = false))
-    @Test fun offShowsTheButton() = assertEquals(0 to ComposeCheck(button = true, paused = false), run(auto = false, busy = false))
-    @Test fun aBusySourcePausesAtTheButton() = assertEquals(1 to ComposeCheck(button = false, paused = true), run(auto = true, busy = true))
 
+    @Test fun offShowsTheButton() = assertEquals(0 to ComposeCheck(button = true, paused = false), run(auto = false, busy = false))
+
+    @Test fun aBusySourcePausesAtTheButton() = assertEquals(1 to ComposeCheck(button = false, paused = true), run(auto = true, busy = true))
 }

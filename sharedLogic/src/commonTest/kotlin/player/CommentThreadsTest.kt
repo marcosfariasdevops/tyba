@@ -52,8 +52,13 @@ class CommentThreadsTest {
 
     @Test fun pagesUntilTheSourceHasNoCursorAndDropsRepeats() = runTest {
         val calls = mutableListOf<String?>()
-        val t = CommentThreads(backgroundScope) { calls += it; pages.getValue(it) }
-        t.more(); t.more(); t.more()
+        val t = CommentThreads(backgroundScope) {
+            calls += it
+            pages.getValue(it)
+        }
+        t.more()
+        t.more()
+        t.more()
         assertEquals(listOf("a", "b", "c"), t.state.value.threads.map { it.comment.id })
         assertTrue(t.state.value.end)
         assertEquals(listOf(null, "p2"), calls)
@@ -61,7 +66,10 @@ class CommentThreadsTest {
 
     @Test fun repliesLoadOnceOnExpandAndPageOn() = runTest {
         var calls = 0
-        val t = CommentThreads(backgroundScope) { calls++; pages.getValue(it) }
+        val t = CommentThreads(backgroundScope) {
+            calls++
+            pages.getValue(it)
+        }
         t.more()
         t.toggleReplies("a")
         assertEquals(listOf("a.1"), t.state.value.threads[0].replies.map { it.id })
@@ -88,7 +96,9 @@ class CommentThreadsTest {
 
     @Test fun aRepeatedCursorEndsTheList() = runTest {
         val t = CommentThreads(backgroundScope) { Page(listOf(c("x$it")), "same") }
-        t.more(); t.more(); t.more()
+        t.more()
+        t.more()
+        t.more()
         assertEquals(2, t.state.value.threads.size)
         assertTrue(t.state.value.end)
     }

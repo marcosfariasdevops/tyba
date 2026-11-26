@@ -37,8 +37,16 @@ class PairingTest {
     private fun exchange(dialerSays: Boolean?, listenerSays: Boolean?): Pair<PairingFailure?, PairingFailure?> = runBlocking {
         val pipe = Pipe()
         val codes = mutableListOf<String>()
-        val listener = async { exchangePairing(pipe.b, dialed = false, mine = b.certificate, theirs = a.certificate, ask = { codes += it; listenerSays }) }
-        val dialer = exchangePairing(pipe.a, dialed = true, mine = a.certificate, theirs = b.certificate, ask = { codes += it; dialerSays })
+        val listener = async {
+            exchangePairing(pipe.b, dialed = false, mine = b.certificate, theirs = a.certificate, ask = {
+                codes += it
+                listenerSays
+            })
+        }
+        val dialer = exchangePairing(pipe.a, dialed = true, mine = a.certificate, theirs = b.certificate, ask = {
+            codes += it
+            dialerSays
+        })
         val other = listener.await()
         assertEquals(2, codes.size)
         assertEquals(codes[0], codes[1])

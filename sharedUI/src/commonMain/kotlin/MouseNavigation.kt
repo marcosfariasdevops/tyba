@@ -30,8 +30,15 @@ internal fun Modifier.mouseNavigation(navigator: Navigator): Modifier {
                 val e = awaitPointerEvent(PointerEventPass.Initial)
                 if (e.type != PointerEventType.Press) continue
                 when {
-                    e.buttons.isBackPressed -> { navigator.mouseBack { input.backCompleted() }; e.changes.forEach { it.consume() } }
-                    e.buttons.isForwardPressed -> { navigator.mouseForward(); e.changes.forEach { it.consume() } }
+                    e.buttons.isBackPressed -> {
+                        navigator.mouseBack { input.backCompleted() }
+                        e.changes.forEach { it.consume() }
+                    }
+
+                    e.buttons.isForwardPressed -> {
+                        navigator.mouseForward()
+                        e.changes.forEach { it.consume() }
+                    }
                 }
             }
         }

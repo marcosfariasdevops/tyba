@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,9 +23,13 @@ class ControlsTest {
 
     @Test fun liveAndAudioOnlyGateMenus() {
         val vod = controlState(np, s)
-        assertTrue(vod.speedMenu); assertTrue(vod.loopMenu); assertTrue(vod.qualityMenu)
+        assertTrue(vod.speedMenu)
+        assertTrue(vod.loopMenu)
+        assertTrue(vod.qualityMenu)
         for (c in listOf(controlState(np.copy(live = true), s), controlState(np, s.copy(live = true)))) {
-            assertTrue(c.live); assertFalse(c.speedMenu); assertFalse(c.loopMenu)
+            assertTrue(c.live)
+            assertFalse(c.speedMenu)
+            assertFalse(c.loopMenu)
         }
         assertFalse(controlState(np.copy(audioOnly = true), s).qualityMenu)
     }
@@ -64,13 +68,24 @@ class ControlsTest {
     }
 
     @Test fun speedLabels() {
-        assertEquals("1×", speedLabel(1f)); assertEquals("1.25×", speedLabel(1.25f)); assertEquals("2×", speedLabel(2f))
+        assertEquals("1×", speedLabel(1f))
+        assertEquals("1.25×", speedLabel(1.25f))
+        assertEquals("2×", speedLabel(2f))
         assertEquals("1.25×", controlState(np, s.copy(speed = 1.25f)).speedLabel)
     }
 
     @Test fun volumeAndMuted() {
-        controlState(np, s.copy(volume = 0.8f, muted = true)).let { assertEquals(0f, it.volume); assertTrue(it.muted) }
-        controlState(np, s.copy(volume = 0.8f)).let { assertEquals(0.8f, it.volume); assertFalse(it.muted) }
-        controlState(np, s.copy(volume = 0f)).let { assertEquals(0f, it.volume); assertTrue(it.muted) }
+        controlState(np, s.copy(volume = 0.8f, muted = true)).let {
+            assertEquals(0f, it.volume)
+            assertTrue(it.muted)
+        }
+        controlState(np, s.copy(volume = 0.8f)).let {
+            assertEquals(0.8f, it.volume)
+            assertFalse(it.muted)
+        }
+        controlState(np, s.copy(volume = 0f)).let {
+            assertEquals(0f, it.volume)
+            assertTrue(it.muted)
+        }
     }
 }

@@ -13,10 +13,13 @@ public val SLEEP_MINUTES: List<Int> = listOf(5, 10, 15, 30, 45, 60)
 
 public sealed interface SleepState {
     public data object Off : SleepState
+
     /** Counting down; [remainingMillis] is rounded up to the second. */
     public data class Counting(val remainingMillis: Long) : SleepState
+
     /** Pauses when the current item ends instead of moving on. */
     public data object EndOfItem : SleepState
+
     /** Volume is going down; playback pauses when it reaches zero. */
     public data object Fading : SleepState
 }

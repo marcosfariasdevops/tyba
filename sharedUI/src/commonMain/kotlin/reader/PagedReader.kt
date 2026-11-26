@@ -3,9 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
@@ -17,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import coil3.ImageLoader
@@ -28,9 +28,9 @@ import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.compose.zoom.rememberZoomableState
 import com.github.panpf.zoomimage.compose.zoom.zoom
 import com.github.panpf.zoomimage.rememberCoilZoomState
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_pages_n
@@ -97,7 +97,10 @@ private fun SinglePage(pages: Pages, page: Int, fit: PageFit, alignment: Alignme
             contentDescription = stringResource(Res.string.reader_page_n, page + 1),
             imageLoader = loader,
             modifier = Modifier.fillMaxSize(),
-            onSuccess = { s -> error = null; s.result.image.let { onSize(page, PageSize(it.width, it.height)) } },
+            onSuccess = { s ->
+                error = null
+                s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
+            },
             onError = { e -> error = e.result.throwable },
             alignment = alignment,
             contentScale = fit.scale,
@@ -105,7 +108,12 @@ private fun SinglePage(pages: Pages, page: Int, fit: PageFit, alignment: Alignme
             scrollBar = null,
             onTap = { onTap(it.x) },
         )
-        error?.let { PageError(it, image.url) { error = null; attempt++ } }
+        error?.let {
+            PageError(it, image.url) {
+                error = null
+                attempt++
+            }
+        }
     }
 }
 
@@ -134,11 +142,19 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                             contentDescription = if (i == 0) description else null,
                             imageLoader = loader,
                             contentScale = ContentScale.Fit,
-                            onSuccess = { s -> error = null; s.result.image.let { onSize(page, PageSize(it.width, it.height)) } },
+                            onSuccess = { s ->
+                                error = null
+                                s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
+                            },
                             onError = { e -> error = e.result.throwable },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        error?.let { PageError(it, pages.images[page].url) { error = null; attempt++ } }
+                        error?.let {
+                            PageError(it, pages.images[page].url) {
+                                error = null
+                                attempt++
+                            }
+                        }
                     }
                 }
             }

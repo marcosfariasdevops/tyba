@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -52,6 +52,7 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
                 timer?.cancel()
                 _state.value = LockState.OPEN
             }
+
             _state.value == LockState.CHECKING -> _state.value = LockState.LOCKED
         }
     }
@@ -61,7 +62,14 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
         if (awaySince != null) return
         awaySince = now()
         if (!_enabled.value) return
-        if (timeout.millis == 0L) lockNow() else timer = scope.launch { delay(timeout.millis); lockNow() }
+        if (timeout.millis == 0L) {
+            lockNow()
+        } else {
+            timer = scope.launch {
+                delay(timeout.millis)
+                lockNow()
+            }
+        }
     }
 
     // why: a frozen process may fire the timer late, so coming back checks the elapsed time too; Immediately already locked

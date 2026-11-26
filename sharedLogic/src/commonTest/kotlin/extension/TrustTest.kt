@@ -78,16 +78,22 @@ class AllowlistTest {
 
     @Test fun refusesRedirectOffTheList() = runTest {
         val http = AllowlistedHttp(domains) { req ->
-            if (req.url.contains("example.org")) HttpResponse(req.url, 302, mapOf("location" to "https://evil.com/"), "")
-            else error("must not be fetched: ${req.url}")
+            if (req.url.contains("example.org")) {
+                HttpResponse(req.url, 302, mapOf("location" to "https://evil.com/"), "")
+            } else {
+                error("must not be fetched: ${req.url}")
+            }
         }
         assertFailsWith<ExtensionRejected> { http.fetch(HttpRequest("https://example.org/a")) }
     }
 
     @Test fun followsRedirectOnTheList() = runTest {
         val http = AllowlistedHttp(domains) { req ->
-            if (req.url.endsWith("/a")) HttpResponse(req.url, 301, mapOf("location" to "/b"), "")
-            else HttpResponse(req.url, 200, emptyMap(), "done")
+            if (req.url.endsWith("/a")) {
+                HttpResponse(req.url, 301, mapOf("location" to "/b"), "")
+            } else {
+                HttpResponse(req.url, 200, emptyMap(), "done")
+            }
         }
         val res = http.fetch(HttpRequest("https://example.org/a"))
         assertEquals("https://example.org/b", res.url)

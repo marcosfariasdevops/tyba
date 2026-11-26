@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 
 /** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
 public const val UNAVAILABLE_ERROR: String = "unavailable"
@@ -18,13 +18,28 @@ public enum class DownloadEvent { FAIL, PAUSE, RESUME, FILE_MISSING, RELAUNCH }
 /** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only); [error] = the row's error (RESUME refuses an unavailable FAILED row). */
 public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: Int = 0, error: String? = null): DownloadStatus? = when (event) {
     DownloadEvent.FAIL ->
-        if (status != DownloadStatus.RUNNING) null else if (attempts <= MAX_RETRIES) DownloadStatus.QUEUED else DownloadStatus.FAILED
+        if (status != DownloadStatus.RUNNING) {
+            null
+        } else if (attempts <= MAX_RETRIES) {
+            DownloadStatus.QUEUED
+        } else {
+            DownloadStatus.FAILED
+        }
+
     DownloadEvent.PAUSE ->
         if (status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING) DownloadStatus.PAUSED else null
+
     DownloadEvent.RESUME ->
-        if (status == DownloadStatus.FAILED && error == UNAVAILABLE_ERROR) null
-        else if (status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING) DownloadStatus.QUEUED else null
+        if (status == DownloadStatus.FAILED && error == UNAVAILABLE_ERROR) {
+            null
+        } else if (status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING) {
+            DownloadStatus.QUEUED
+        } else {
+            null
+        }
+
     DownloadEvent.FILE_MISSING -> if (status == DownloadStatus.DONE) DownloadStatus.MISSING else null
+
     DownloadEvent.RELAUNCH -> if (status == DownloadStatus.RUNNING) DownloadStatus.QUEUED else null
 }
 

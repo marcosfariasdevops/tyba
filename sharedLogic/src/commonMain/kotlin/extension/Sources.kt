@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 
 /**
  * One Browse entry: a whole extension (sourceId null) or one of its declared sources. [name] is English; the UI translates it with the extension's strings. [icon]: the source's data URI, else the manifest's.

@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.ui.BiasAlignment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import kotlin.math.ceil
 
 /** A page's pixel size; [wide] is a double-page scan, which stands alone in a spread. */

@@ -24,9 +24,13 @@ internal fun dragKind(g: GestureSettings, fullscreen: Boolean, startX: Float, wi
         dy > 0 && g.on(Gesture.SWIPE_DOWN_MINIMIZE) -> DragKind.MINIMIZE
         else -> null
     }
+
     startX < width / 3 -> if (g.on(Gesture.DRAG_BRIGHTNESS)) DragKind.BRIGHTNESS else null
+
     startX > width * 2 / 3 -> if (g.on(Gesture.DRAG_VOLUME)) DragKind.VOLUME else null
+
     dy > 0 && g.on(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN) -> DragKind.EXIT_FULLSCREEN
+
     else -> null
 }
 
@@ -61,7 +65,11 @@ internal fun Modifier.playerGestures(
                 kind = dragKind(s, full, down.position.x, size.width.toFloat(), over)
                 if (kind != null) change.consume()
             } ?: return@awaitEachGesture
-            val level = when (kind) { DragKind.VOLUME -> volume; DragKind.BRIGHTNESS -> brightness; else -> null }
+            val level = when (kind) {
+                DragKind.VOLUME -> volume
+                DragKind.BRIGHTNESS -> brightness
+                else -> null
+            }
             var total = start.position.y - down.position.y
             level?.invoke(-total / size.height)
             verticalDrag(start.id) { c ->

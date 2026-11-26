@@ -21,10 +21,16 @@ public class CustomCover(
 
 @Dao
 public interface CustomCoverDao {
-    @Query("SELECT * FROM custom_covers WHERE source = :source AND refId = :refId") public fun observe(source: String, refId: String): Flow<CustomCover?>
-    @Query("SELECT * FROM custom_covers") public fun observeAll(): Flow<List<CustomCover>>
+    @Query("SELECT * FROM custom_covers WHERE source = :source AND refId = :refId")
+    public fun observe(source: String, refId: String): Flow<CustomCover?>
+
+    @Query("SELECT * FROM custom_covers")
+    public fun observeAll(): Flow<List<CustomCover>>
+
     @Upsert public suspend fun upsert(cover: CustomCover)
-    @Query("DELETE FROM custom_covers WHERE source = :source AND refId = :refId") public suspend fun delete(source: String, refId: String)
+
+    @Query("DELETE FROM custom_covers WHERE source = :source AND refId = :refId")
+    public suspend fun delete(source: String, refId: String)
 }
 
 /** The largest image a cover may be; a phone photo fits, a raw scan does not. */

@@ -74,17 +74,21 @@ private fun srt(t: String): List<Cue> {
     val buf = ArrayList<String>()
     fun flush() {
         cur?.let { (s, e) -> out += Cue(s, e, srtText(buf.joinToString("\n"))) }
-        cur = null; buf.clear()
+        cur = null
+        buf.clear()
     }
     for (line in t.lines()) {
         val m = srtTime.find(line)
         when {
             m != null -> {
                 flush()
-                val s = clockMs(m.groupValues[1]); val e = clockMs(m.groupValues[2])
+                val s = clockMs(m.groupValues[1])
+                val e = clockMs(m.groupValues[2])
                 if (s != null && e != null) cur = s to e
             }
+
             line.isBlank() -> flush()
+
             cur != null -> buf += line.trim()
         }
     }
@@ -105,13 +109,19 @@ private fun ass(t: String): List<Cue> {
     val out = ArrayList<Cue>()
     for (raw in t.lines()) {
         val line = raw.trim()
-        if (line.startsWith("[")) { inEvents = line.equals("[Events]", true); continue }
+        if (line.startsWith("[")) {
+            inEvents = line.equals("[Events]", true)
+            continue
+        }
         if (!inEvents) continue
         when {
             line.startsWith("Format:", true) -> fields = line.substringAfter(':').split(',').map { it.trim().lowercase() }
+
             line.startsWith("Dialogue:", true) -> {
                 val p = line.substringAfter(':').trimStart().split(',', limit = fields.size)
-                val si = fields.indexOf("start"); val ei = fields.indexOf("end"); val ti = fields.indexOf("text")
+                val si = fields.indexOf("start")
+                val ei = fields.indexOf("end")
+                val ti = fields.indexOf("text")
                 if (p.size < fields.size || si < 0 || ei < 0 || ti < 0) continue
                 val s = clockMs(p[si]) ?: continue
                 val e = clockMs(p[ei]) ?: continue
@@ -138,8 +148,12 @@ private fun ttmlTime(s: String, frameRate: Double, tickRate: Double): Long? {
     val o = offset.find(v) ?: return null
     val n = o.groupValues[1].toDouble()
     val ms = when (o.groupValues[2]) {
-        "h" -> n * 3_600_000; "m" -> n * 60_000; "s" -> n * 1000; "ms" -> n
-        "f" -> n / frameRate * 1000; else -> n / tickRate * 1000
+        "h" -> n * 3_600_000
+        "m" -> n * 60_000
+        "s" -> n * 1000
+        "ms" -> n
+        "f" -> n / frameRate * 1000
+        else -> n / tickRate * 1000
     }
     return ms.roundToLong()
 }
@@ -185,7 +199,7 @@ private fun bcc(t: String): List<Cue> {
 
 /** WebVTT for a Podcasting 2.0 JSON transcript (`segments` of startTime, endTime, body, speaker); a missing endTime runs to the next start. Throws SubtitleConversionFailed when nothing parses. */
 public fun transcriptJsonToWebVtt(text: String): String {
-    val segments = ((runCatching { Json.parseToJsonElement(text.removePrefix("﻿")) }.getOrNull() as? JsonObject)?.get("segments") as? JsonArray).orEmpty()
+    val segments = ((runCatching { Json.parseToJsonElement(text.removePrefix("")) }.getOrNull() as? JsonObject)?.get("segments") as? JsonArray).orEmpty()
     val raw = segments.mapNotNull { c ->
         val o = c as? JsonObject ?: return@mapNotNull null
         val s = (o["startTime"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null

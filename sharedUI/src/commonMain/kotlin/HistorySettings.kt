@@ -4,17 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -26,7 +22,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -53,9 +53,13 @@ internal fun HistoryKeepRow(library: Library) = ChoiceRow(Setting.historyKeep, l
 internal fun HistorySourcesRow(library: Library, onOpen: () -> Unit) {
     val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
     val changed by remember(library, installed) { library.historySourcesChanged(installed.map { it.id }) }.collectAsState(0)
-    val hint = if (installed.isEmpty()) stringResource(Res.string.history_no_sources)
-        else if (changed == 0) stringResource(Res.string.history_sources_default)
-        else stringResource(Res.string.history_sources_changed, changed, installed.size)
+    val hint = if (installed.isEmpty()) {
+        stringResource(Res.string.history_no_sources)
+    } else if (changed == 0) {
+        stringResource(Res.string.history_sources_default)
+    } else {
+        stringResource(Res.string.history_sources_changed, changed, installed.size)
+    }
     NavRow(Setting.historyPerSource, hint, Icons.Default.Extension, onOpen)
 }
 
@@ -74,8 +78,11 @@ internal fun HistorySourcesPage(library: Library, openId: String?, onOpen: (Stri
             // why: a filter only earns its place once the list is longer than a screen
             if (installed.size > FILTER_FROM) ListFilterField(query, { query = it }, stringResource(Res.string.history_sources_search))
             val shown = installed.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
-            if (installed.isEmpty()) SettingNote(stringResource(Res.string.history_no_sources))
-            else if (shown.isEmpty()) SettingNote(stringResource(Res.string.history_sources_none))
+            if (installed.isEmpty()) {
+                SettingNote(stringResource(Res.string.history_no_sources))
+            } else if (shown.isEmpty()) {
+                SettingNote(stringResource(Res.string.history_sources_none))
+            }
             shown.forEach { ext ->
                 Box(Modifier.testTag("history-source-${ext.id}")) {
                     NavRow(ext.name, sourceSummary(library, ext.id), { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) }, { onOpen(ext.id) })
@@ -109,17 +116,22 @@ private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
         ChoiceRow(Setting.historySourceKeep, options, keep.value) { keep.set(it) }
     }
     Box(Modifier.testTag("history-clear-${ext.id}")) { ActionRow(Setting.historySourceClear, stringResource(Res.string.common_clear)) { confirm = true } }
-    if (confirm) ConfirmDialog(
-        title = stringResource(Res.string.history_source_clear_title, ext.name),
-        text = stringResource(Res.string.history_clear_body),
-        confirmLabel = stringResource(Res.string.common_clear),
-        destructive = true,
-        onConfirm = { scope.launch { library.clearHistory(ext.id) } },
-        onDismiss = { confirm = false },
-    )
+    if (confirm) {
+        ConfirmDialog(
+            title = stringResource(Res.string.history_source_clear_title, ext.name),
+            text = stringResource(Res.string.history_clear_body),
+            confirmLabel = stringResource(Res.string.common_clear),
+            destructive = true,
+            onConfirm = { scope.launch { library.clearHistory(ext.id) } },
+            onDismiss = { confirm = false },
+        )
+    }
 }
 
 // why: a source counts as changed once it stops recording or keeps its own retention
 private fun Library.historySourcesChanged(ids: List<String>): Flow<Int> =
-    if (ids.isEmpty()) flowOf(0)
-    else combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
+    if (ids.isEmpty()) {
+        flowOf(0)
+    } else {
+        combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
+    }

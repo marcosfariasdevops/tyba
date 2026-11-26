@@ -14,7 +14,8 @@ import kotlin.test.assertEquals
 class MihonImportDraftTest {
     private fun draft() = MihonImportDraft(
         runBlocking { testLibrary().previewMihon(sampleMihonBackup()) },
-        listOf(ImportExtension("x", "X"), ImportExtension("y", "Y")), listOf("Old"),
+        listOf(ImportExtension("x", "X"), ImportExtension("y", "Y")),
+        listOf("Old"),
     )
 
     @Test fun startsWithEveryCategoryAsATagAndFollowOn() {

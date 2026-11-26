@@ -25,9 +25,15 @@ internal actual fun systemReducedMotion(): Boolean {
         reduced = withContext(Dispatchers.IO) {
             try {
                 val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").redirectErrorStream(true).start()
-                if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) parseGnomeAnimations(p.inputStream.bufferedReader().readText()) ?: false
-                else { p.destroy(); false }
-            } catch (_: Exception) { false }
+                if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) {
+                    parseGnomeAnimations(p.inputStream.bufferedReader().readText()) ?: false
+                } else {
+                    p.destroy()
+                    false
+                }
+            } catch (_: Exception) {
+                false
+            }
         }
     }
     return reduced

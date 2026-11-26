@@ -1,125 +1,125 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.adaptive.WindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.union
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.ui.unit.min
-import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.layout
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.min
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StartupNotice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -185,7 +185,6 @@ internal class Shell(val nav: Navigator, val suite: NavigationSuiteType, val win
 
 internal val LocalShell = staticCompositionLocalOf<Shell> { error("Shell not provided") }
 
-
 @Composable
 internal fun ScrollToTopOnReselect(route: String, state: LazyGridState) {
     val reselected = LocalShell.current.nav.reselected
@@ -227,10 +226,13 @@ internal fun AppBar(
     val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
     val titleContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (subtitle == null) Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
-            else Column {
-                Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitle == null) {
+                Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Column {
+                    Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
         }
@@ -239,18 +241,27 @@ internal fun AppBar(
     // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
     val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
-    if (flexible) MediumFlexibleTopAppBar(
-        title = titleContent, modifier = Modifier.semantics { isTraversalGroup = true }, navigationIcon = navigationIcon, actions = actions,
-        windowInsets = insets, colors = colors, scrollBehavior = scroll?.top,
-    ) else TopAppBar(
-        modifier = Modifier.semantics { isTraversalGroup = true },
-        title = titleContent,
-        navigationIcon = navigationIcon,
-        actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
-        windowInsets = insets,
-        colors = colors,
-        scrollBehavior = scroll?.top,
-    )
+    if (flexible) {
+        MediumFlexibleTopAppBar(
+            title = titleContent,
+            modifier = Modifier.semantics { isTraversalGroup = true },
+            navigationIcon = navigationIcon,
+            actions = actions,
+            windowInsets = insets,
+            colors = colors,
+            scrollBehavior = scroll?.top,
+        )
+    } else {
+        TopAppBar(
+            modifier = Modifier.semantics { isTraversalGroup = true },
+            title = titleContent,
+            navigationIcon = navigationIcon,
+            actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
+            windowInsets = insets,
+            colors = colors,
+            scrollBehavior = scroll?.top,
+        )
+    }
     if (!filtersBesideTitle) filters?.invoke()
 }
 
@@ -404,7 +415,9 @@ internal fun SkeletonCard(large: Boolean = false, portrait: Boolean = false) {
 /** Measures like [FilterBar]'s [OverflowChipRow]; keep in step when it changes. */
 @Composable
 internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically,
+    modifier.fillMaxWidth().padding(horizontal = LocalGridMargin.current),
+    Arrangement.spacedBy(Spacing.sm),
+    Alignment.CenterVertically,
 ) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
     repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
@@ -453,7 +466,10 @@ internal fun ConfirmDialog(
         title = { Text(title) },
         text = text?.let { { Text(it) } },
         confirmButton = {
-            ConfirmButton(confirmLabel, icon, { onDismiss(); onConfirm() }, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
+            ConfirmButton(confirmLabel, icon, {
+                onDismiss()
+                onConfirm()
+            }, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
@@ -462,9 +478,11 @@ internal fun ConfirmDialog(
 @Composable
 internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null, trailing: (@Composable () -> Unit)? = null) {
     val padding = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
-    if (trailing != null) return Row(padding, verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        trailing()
+    if (trailing != null) {
+        return Row(padding, verticalAlignment = Alignment.CenterVertically) {
+            Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            trailing()
+        }
     }
     if (help == null) return Text(text, padding.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     Row(padding, verticalAlignment = Alignment.CenterVertically) {
@@ -510,12 +528,19 @@ internal fun groupSegment(groups: List<Group>, selected: Long?, title: String, o
             RowChip("group/${g.id}", selected == g.id) {
                 // why: a sparkle tells a group that follows a rule (ADR 0033) from one picked by hand
                 FilterChip(
-                    selected == g.id, { onSelect(g.id) }, { Text(g.name) },
-                    leadingIcon = if (g.rule != null) { { Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_has_rule), Modifier.size(16.dp)) } } else null,
+                    selected == g.id,
+                    { onSelect(g.id) },
+                    { Text(g.name) },
+                    leadingIcon = if (g.rule != null) {
+                        { Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_has_rule), Modifier.size(16.dp)) }
+                    } else {
+                        null
+                    },
                 )
             }
         },
-    collapseRank = 1, title = title,
+    collapseRank = 1,
+    title = title,
 )
 
 // why: stacked, so reordering costs a row one icon's width instead of two

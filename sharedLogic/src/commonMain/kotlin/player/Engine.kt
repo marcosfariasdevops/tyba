@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -84,6 +84,7 @@ public data class EngineState(
 public sealed interface EngineEvent {
     /** Playback reached the end of an on-demand source. */
     public data object Ended : EngineEvent
+
     /** Next/previous pressed outside the app (notification, lock screen, media keys). */
     public data object NextRequested : EngineEvent
     public data object PreviousRequested : EngineEvent
@@ -97,11 +98,13 @@ public sealed interface EngineEvent {
 public interface PlayerEngine {
     public val state: StateFlow<EngineState>
     public val events: Flow<EngineEvent>
+
     /** Subtitle formats this engine reads; the controller converts the rest to WebVTT before [load]. */
     public val subtitleFormats: Set<SubtitleFormat> get() = setOf(SubtitleFormat.VTT)
     public fun load(source: MediaSource)
     public fun play()
     public fun pause()
+
     /** Unloads the source; state goes back to `EngineState()`. */
     public fun stop()
     public fun seekTo(millis: Long)
@@ -109,17 +112,23 @@ public interface PlayerEngine {
     public fun setSpeed(speed: Float)
     public fun setVolume(volume: Float)
     public fun setMuted(muted: Boolean)
+
     /** Skips quiet stretches; stays set across [load]. */
     public fun setSkipSilence(enabled: Boolean)
+
     /** Evens out loudness; stays set across [load]. */
     public fun setNormalizeVolume(enabled: Boolean)
+
     /** Changes the adaptive cap without reloading; null = Auto. */
     public fun setMaxHeight(height: Int?)
     public fun selectAudio(trackId: String)
+
     /** null turns subtitles off. */
     public fun selectSubtitle(trackId: String?)
+
     /** One frame forward or back; only while paused. */
     public fun frameStep(forward: Boolean)
+
     /** Enables the notification's next/previous buttons. */
     public fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean)
     public fun release()

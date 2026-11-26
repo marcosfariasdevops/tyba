@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -37,13 +36,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.appendChat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.chat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -94,8 +94,10 @@ internal fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxSize()) {
             statusText?.let {
                 Text(
-                    it, Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    it,
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(Spacing.sm)) {
@@ -123,15 +125,22 @@ private fun ChatRow(m: ChatMessage) {
     }
     val text = buildAnnotatedString {
         m.badges.forEach { b ->
-            if (b.image != null) { image("b:${b.image}", b.image!!, b.name, 1.2f); appendInlineContent("b:${b.image}") }
-            else withStyle(SpanStyle(fontSize = 11.sp, background = label)) { append(b.name) }
+            if (b.image != null) {
+                image("b:${b.image}", b.image!!, b.name, 1.2f)
+                appendInlineContent("b:${b.image}")
+            } else {
+                withStyle(SpanStyle(fontSize = 11.sp, background = label)) { append(b.name) }
+            }
             append(" ")
         }
         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = parseChatColor(m.color) ?: fallback)) { append(m.author) }
         append(": ")
         m.parts.forEach { p ->
             p.text?.let { append(it) }
-            p.emote?.let { e -> image("e:${e.image}", e.image, e.name, 1.6f); appendInlineContent("e:${e.image}") }
+            p.emote?.let { e ->
+                image("e:${e.image}", e.image, e.name, 1.6f)
+                appendInlineContent("e:${e.image}")
+            }
         }
     }
     Text(text, Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium, inlineContent = inline)

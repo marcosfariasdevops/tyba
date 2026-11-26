@@ -9,7 +9,10 @@ internal class FakeHost(val dir: File, manifestsOn: Boolean = false) : DownloadH
 
     override fun locations() = listOf(DownloadLocation(File(dir, "a").path), DownloadLocation(File(dir, "b").path, "SD"))
     var onUnmetered: () -> Unit = {}
-    override fun unmetered(): Boolean { onUnmetered(); return !metered }
+    override fun unmetered(): Boolean {
+        onUnmetered()
+        return !metered
+    }
     override val muxExtension = "mkv"
 
     override suspend fun mux(video: File, audio: File, out: File) {
@@ -17,9 +20,13 @@ internal class FakeHost(val dir: File, manifestsOn: Boolean = false) : DownloadH
         out.writeBytes(video.readBytes() + audio.readBytes())
     }
 
-    override val manifests = if (!manifestsOn) null else ManifestFetcher { url, _, maxHeight, audioOnly, out, _ ->
-        val s = "manifest:$url:$maxHeight:$audioOnly"
-        fetched += s
-        out.writeText(s)
+    override val manifests = if (!manifestsOn) {
+        null
+    } else {
+        ManifestFetcher { url, _, maxHeight, audioOnly, out, _ ->
+            val s = "manifest:$url:$maxHeight:$audioOnly"
+            fetched += s
+            out.writeText(s)
+        }
     }
 }

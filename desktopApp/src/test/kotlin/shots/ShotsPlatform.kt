@@ -26,7 +26,10 @@ internal class ShotsPlatform : PlayerPlatform {
             selectedAudio = "a1", subtitleTracks = listOf(Track("s1", "English", "en")),
         )
     })
-    @Composable override fun VideoSurface(modifier: Modifier) { Box(modifier.background(Color(0xFF101014))) }
+
+    @Composable override fun VideoSurface(modifier: Modifier) {
+        Box(modifier.background(Color(0xFF101014)))
+    }
     override val windowMode = object : WindowMode {
         override val fullscreen: StateFlow<Boolean> = MutableStateFlow(false)
         override fun setFullscreen(on: Boolean) {}

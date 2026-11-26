@@ -33,12 +33,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.DanmakuItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.DanmakuLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.toDanmaku
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import kotlinx.coroutines.delay
@@ -59,12 +59,17 @@ private class DanmakuClock {
  */
 @Composable
 internal fun CommentsOverlay(track: TimedCommentsTrack?, chat: ChatState?, es: EngineState, modifier: Modifier = Modifier) {
-    if (reduceMotion()) { LatestComments(track, chat, es, modifier); return }
+    if (reduceMotion()) {
+        LatestComments(track, chat, es, modifier)
+        return
+    }
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
     val fontSp = max(14f, size.height / density.density / 20f)
     val style = MaterialTheme.typography.titleMedium.copy(
-        fontSize = fontSp.sp, color = Color.White, shadow = Shadow(Color.Black, Offset(1f, 1f), 3f),
+        fontSize = fontSp.sp,
+        color = Color.White,
+        shadow = Shadow(Color.Black, Offset(1f, 1f), 3f),
     )
     val measurer = rememberTextMeasurer(cacheSize = 128)
     val lineHeight = with(density) { (fontSp * 1.4f).sp.toPx() }
@@ -77,12 +82,21 @@ internal fun CommentsOverlay(track: TimedCommentsTrack?, chat: ChatState?, es: E
     val syncKey = if (es.playing) -1L else es.positionMillis
 
     fun width(text: String) = measurer.measure(text, style).size.width.toFloat()
-    fun resync(position: Long) { layout.reset(); clock.now = position; clock.fed = position; clock.started = true }
+    fun resync(position: Long) {
+        layout.reset()
+        clock.now = position
+        clock.fed = position
+        clock.started = true
+    }
 
     LaunchedEffect(layout, track, es.playing, syncKey) {
         if (track != null) {
             val pos = engine.positionMillis
-            if (!clock.started || abs(pos - clock.now) > 2_000) resync(pos) else if (!engine.playing) clock.now = pos
+            if (!clock.started || abs(pos - clock.now) > 2_000) {
+                resync(pos)
+            } else if (!engine.playing) {
+                clock.now = pos
+            }
         }
         if (!engine.playing || size.width == 0) return@LaunchedEffect
         var prev = withFrameMillis { it }
@@ -90,27 +104,34 @@ internal fun CommentsOverlay(track: TimedCommentsTrack?, chat: ChatState?, es: E
             val frame = withFrameMillis { it }
             val s = engine
             if (track != null) {
-                if (abs(s.positionMillis - clock.now) > 2_000) resync(s.positionMillis)
-                // shortcut: the clock free-runs between engine reports (no drift correction under 2 s), fine for comments
-                else if (!s.buffering) clock.now += ((frame - prev) * s.speed).toLong()
+                if (abs(s.positionMillis - clock.now) > 2_000) {
+                    resync(s.positionMillis)
+                } // shortcut: the clock free-runs between engine reports (no drift correction under 2 s), fine for comments
+                else if (!s.buffering) {
+                    clock.now += ((frame - prev) * s.speed).toLong()
+                }
                 track.between(clock.fed / 1000.0, clock.now / 1000.0).forEach {
                     val ms = (it.atSeconds * 1000).toLong()
                     layout.place(DanmakuItem(it.id, it.text, ms, it.color, it.position, width(it.text)))
                 }
                 clock.fed = clock.now
-            } else clock.now = frame
+            } else {
+                clock.now = frame
+            }
             prev = frame
         }
     }
-    if (chat != null) LaunchedEffect(layout, chat) {
-        var seen = chat.messages.lastOrNull()?.id
-        snapshotFlow { chat.messages }.collect { all ->
-            val i = all.indexOfLast { it.id == seen }
-            val fresh = if (seen == null || i < 0) all else all.drop(i + 1)
-            seen = all.lastOrNull()?.id
-            fresh.takeLast(20).forEach { m ->
-                val d = m.toDanmaku(clock.now, 0f)
-                layout.place(d.copy(widthPx = width(d.text)))
+    if (chat != null) {
+        LaunchedEffect(layout, chat) {
+            var seen = chat.messages.lastOrNull()?.id
+            snapshotFlow { chat.messages }.collect { all ->
+                val i = all.indexOfLast { it.id == seen }
+                val fresh = if (seen == null || i < 0) all else all.drop(i + 1)
+                seen = all.lastOrNull()?.id
+                fresh.takeLast(20).forEach { m ->
+                    val d = m.toDanmaku(clock.now, 0f)
+                    layout.place(d.copy(widthPx = width(d.text)))
+                }
             }
         }
     }
@@ -129,14 +150,18 @@ internal fun CommentsOverlay(track: TimedCommentsTrack?, chat: ChatState?, es: E
 @Composable
 private fun LatestComments(track: TimedCommentsTrack?, chat: ChatState?, es: EngineState, modifier: Modifier) {
     var lines by remember { mutableStateOf(emptyList<Pair<String, Color>>()) }
-    if (track != null) LaunchedEffect(track, es.positionMillis / 1000) {
-        val t = es.positionMillis / 1000.0
-        lines = track.upTo(t, 3).filter { t - it.atSeconds <= 4 }.map { it.text to (parseChatColor(it.color) ?: Color.White) }
+    if (track != null) {
+        LaunchedEffect(track, es.positionMillis / 1000) {
+            val t = es.positionMillis / 1000.0
+            lines = track.upTo(t, 3).filter { t - it.atSeconds <= 4 }.map { it.text to (parseChatColor(it.color) ?: Color.White) }
+        }
     }
-    if (chat != null) LaunchedEffect(chat.messages.lastOrNull()?.id) {
-        lines = chat.messages.takeLast(3).map { m -> m.toDanmaku(0, 0f).let { it.text to (parseChatColor(it.color) ?: Color.White) } }
-        delay(4_000)
-        lines = emptyList()
+    if (chat != null) {
+        LaunchedEffect(chat.messages.lastOrNull()?.id) {
+            lines = chat.messages.takeLast(3).map { m -> m.toDanmaku(0, 0f).let { it.text to (parseChatColor(it.color) ?: Color.White) } }
+            delay(4_000)
+            lines = emptyList()
+        }
     }
     Box(modifier.fillMaxSize().clearAndSetSemantics {}) {
         Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {

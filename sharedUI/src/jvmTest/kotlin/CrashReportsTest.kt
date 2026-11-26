@@ -25,7 +25,10 @@ class CrashReportsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
     private val store = CrashReports.open(createTempDirectory("reports").toFile()) { CrashEnvironment("1", "Linux", "pc") }
 
-    @AfterTest fun reset() { CrashReports.store = null; CrashReports.errors = null }
+    @AfterTest fun reset() {
+        CrashReports.store = null
+        CrashReports.errors = null
+    }
 
     @Test fun reportsListWithTheirFirstLineAndDeleteAllEmptiesThem() = runComposeUiTest {
         store.record("main", IllegalStateException("kaboom"))

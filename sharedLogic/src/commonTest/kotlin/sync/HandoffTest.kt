@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
@@ -7,7 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,7 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,15 +30,21 @@ private class Player(name: String, val scope: CoroutineScope) {
     val controller = PlayerController(library, engine, scope)
     val events = CopyOnWriteArrayList<HandoffEvent>()
     val handed = CopyOnWriteArrayList<String>()
-    init { controller.unplayable = UnplayableSink { handed += it.itemId } }
+    init {
+        controller.unplayable = UnplayableSink { handed += it.itemId }
+    }
     fun startHandoff() = scope.launch { Handoff(library, controller).run { events += it } }
     suspend fun address() = "127.0.0.1:${library.deviceSync.boundPort.first { it != null }}"
 }
 
 // why: pairing and the first connect run real TLS on loopback; a full parallel test run on a loaded machine took over 10 s
 private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(30_000) {
-    while (true) { block()?.let { return@withTimeout it }; delay(50) }
-    @Suppress("UNREACHABLE_CODE") error("unreachable")
+    while (true) {
+        block()?.let { return@withTimeout it }
+        delay(50)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
 }
 
 private fun episode(id: String) = PlayItem(RSS_SOURCE, id, ContentType.PODCAST, "Episode $id", "https://x/$id.mp3", durationSeconds = 3_600)

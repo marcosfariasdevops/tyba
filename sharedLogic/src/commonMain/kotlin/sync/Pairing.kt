@@ -10,6 +10,7 @@ public sealed interface PairingState {
     /** This device accepts a pairing request from another one. */
     public data object Open : PairingState
     public data class Connecting(val address: String) : PairingState
+
     /** Both devices show [code]; the user says whether they match. */
     public data class Compare(val code: String, val peerId: String, val peerName: String) : PairingState
     public data class Waiting(val peerName: String) : PairingState
@@ -21,7 +22,10 @@ public enum class PairingFailure { UNREACHABLE, CLOSED, MISMATCH, DECLINED, TIME
 
 internal fun newNonce(): ByteArray = ByteArray(16).also { SecureRandom().nextBytes(it) }
 
-internal fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run { parts.forEach { update(it) }; digest() }
+internal fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run {
+    parts.forEach { update(it) }
+    digest()
+}
 
 internal fun commitment(nonce: ByteArray): String = Base64.encode(sha256(nonce))
 

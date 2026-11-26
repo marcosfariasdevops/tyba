@@ -13,7 +13,10 @@ public fun DownloadManager.watchPlayback(controller: PlayerController, scope: Co
     var current: PlayItem? = null
     scope.launch {
         combine(controller.nowPlaying, controller.engine.state, ::Pair).collect { (np, s) ->
-            if (np?.item != current) { current = np?.item; trigger.reset() }
+            if (np?.item != current) {
+                current = np?.item
+                trigger.reset()
+            }
             if (np == null || np.loading || np.error != null || np.live || np.offline) return@collect
             // with "Auto", stats.height is the height being played; audio-only mode archives audio only
             if (trigger.onState(s.playing && !s.buffering, clock())) {

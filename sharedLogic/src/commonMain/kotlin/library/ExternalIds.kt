@@ -76,13 +76,24 @@ public fun hashPrefix(scheme: String, id: String): String =
 
 @Dao
 public interface ExternalIdDao {
-    @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme") public fun observe(localKey: String): Flow<List<ExternalId>>
-    @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme") public suspend fun get(localKey: String, scheme: String): ExternalId?
-    @Query("SELECT * FROM external_ids ORDER BY localKey, scheme") public suspend fun list(): List<ExternalId>
+    @Query("SELECT * FROM external_ids WHERE localKey = :localKey ORDER BY scheme")
+    public fun observe(localKey: String): Flow<List<ExternalId>>
+
+    @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
+    public suspend fun get(localKey: String, scheme: String): ExternalId?
+
+    @Query("SELECT * FROM external_ids ORDER BY localKey, scheme")
+    public suspend fun list(): List<ExternalId>
+
     @Upsert public suspend fun put(row: ExternalId)
+
     @Upsert public suspend fun putAll(rows: List<ExternalId>)
-    @Query("DELETE FROM external_ids WHERE localKey = :localKey AND scheme = :scheme") public suspend fun delete(localKey: String, scheme: String)
-    @Query("DELETE FROM external_ids") public suspend fun deleteAll()
+
+    @Query("DELETE FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
+    public suspend fun delete(localKey: String, scheme: String)
+
+    @Query("DELETE FROM external_ids")
+    public suspend fun deleteAll()
 }
 
 /** [localKey]'s external ids, by scheme. */

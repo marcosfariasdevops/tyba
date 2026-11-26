@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +27,10 @@ private class Fixture(scope: TestScope, val cache: Map<CreatorTab, TabPage> = em
     val distractions = MutableStateFlow(Distractions())
     var busy = false
     var fresh = false
-    val tabs = ChannelTabs(scope.backgroundScope, { cache[it]?.let { p -> Cached(p, fresh) } }, { t, c -> calls += t to c; fetcher(t, c) }, distractions, busy = { busy })
+    val tabs = ChannelTabs(scope.backgroundScope, { cache[it]?.let { p -> Cached(p, fresh) } }, { t, c ->
+        calls += t to c
+        fetcher(t, c)
+    }, distractions, busy = { busy })
 }
 
 class ChannelTabsTest {
@@ -102,8 +105,11 @@ class ChannelTabsTest {
     @Test fun loadMoreMergesDistinct() = runTest {
         val f = Fixture(this)
         f.fetcher = { _, c ->
-            if (c == null) list("1", "2", cursor = "p2")
-            else TabPage(listOf(item("2"), item("3")), listOf(PlaylistRef("p", "p", "u")), listOf(Post("q", "u")))
+            if (c == null) {
+                list("1", "2", cursor = "p2")
+            } else {
+                TabPage(listOf(item("2"), item("3")), listOf(PlaylistRef("p", "p", "u")), listOf(Post("q", "u")))
+            }
         }
         f.tabs.setTabs(listOf(VIDEOS))
         runCurrent()
@@ -151,8 +157,16 @@ class ChannelTabsTest {
         f.tabs.setTabs(listOf(VIDEOS, SHORTS))
         f.tabs.select(SHORTS)
         runCurrent()
-        f.tabs.state(VIDEOS).value.let { assertEquals("boom", it.error); assertEquals(list("a"), it.page); assertFalse(it.loading) }
-        f.tabs.state(SHORTS).value.let { assertEquals("boom", it.error); assertEquals(TabPage(), it.page); assertFalse(it.loading) }
+        f.tabs.state(VIDEOS).value.let {
+            assertEquals("boom", it.error)
+            assertEquals(list("a"), it.page)
+            assertFalse(it.loading)
+        }
+        f.tabs.state(SHORTS).value.let {
+            assertEquals("boom", it.error)
+            assertEquals(TabPage(), it.page)
+            assertFalse(it.loading)
+        }
     }
 
     @Test fun selectUnknownTabIgnored() = runTest {

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
@@ -17,7 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,8 +52,10 @@ class TrackingTagsTest {
         val start = work("a", "Alpha", TrackStatus.CURRENT, "Old")
         setContent {
             TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
-                LibraryDialog(start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
-                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {})
+                LibraryDialog(
+                    start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
+                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {}
+                )
             }
         }
         waitForIdle()

@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -27,9 +27,11 @@ class ArtifactTest {
     private val host = FakeHost(root)
     private val ttml = """<?xml version="1.0"?><tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1s" end="2s">One</p></div></body></tt>"""
     private val bodies = mapOf("http://m/v.mp4" to "VIDEO", "http://m/a.m4a" to "AUDIO", "http://m/s.ttml" to ttml, "http://m/s.xyz" to "garbage", "http://m/s" to "garbage")
-    private val http = HttpClient(MockEngine { req ->
-        bodies[req.url.toString()]?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
-    })
+    private val http = HttpClient(
+        MockEngine { req ->
+            bodies[req.url.toString()]?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
+        }
+    )
     private val fetcher = ArtifactFetcher(http, host)
     private fun v(u: String) = Stream(u, StreamKind.PROGRESSIVE, "video/mp4", 720)
     private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) =
@@ -66,13 +68,19 @@ class ArtifactTest {
     @Test fun discardDeletes() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")), listOf(Subtitle("http://m/s.ttml", "en", format = "ttml")))
         fetcher.discard(a)
-        assertFalse(a.file.exists()); assertFalse(File(a.subtitles.single().url).exists())
+        assertFalse(a.file.exists())
+        assertFalse(File(a.subtitles.single().url).exists())
     }
 
     @Test fun noTotalSidecarsRemain() = runTest {
-        val sized = ArtifactFetcher(HttpClient(MockEngine { req ->
-            bodies[req.url.toString()]?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, it.length.toString())) } ?: respond("", HttpStatusCode.NotFound)
-        }), host)
+        val sized = ArtifactFetcher(
+            HttpClient(
+                MockEngine { req ->
+                    bodies[req.url.toString()]?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, it.length.toString())) } ?: respond("", HttpStatusCode.NotFound)
+                }
+            ),
+            host
+        )
         suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir, "B", "en") { _, _ -> }
         go(DownloadChoice.Single(v("http://m/v.mp4")))
         go(DownloadChoice.Separate(Stream("http://m/v.mp4", StreamKind.VIDEO_ONLY), Stream("http://m/a.m4a", StreamKind.AUDIO_ONLY)))

@@ -1,36 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentHeat
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.smoothHeat
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
-import org.jetbrains.compose.resources.pluralStringResource
-import kotlin.math.abs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.style.TextOverflow
-import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,22 +29,38 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentHeat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.smoothHeat
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val HEAT_HEIGHT = 38.dp
 private val HEAT_REACH = 12.dp
@@ -90,12 +89,16 @@ private fun MomentCard(moment: CommentMoment, fraction: Float, widthPx: Int, mod
                 card.place(x, -card.height - lift)
             }
         },
-        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 6.dp,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 6.dp,
     ) {
         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 pluralStringResource(Res.plurals.seekbar_moment, moment.comments.size, formatTime(moment.ms), moment.comments.size),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
             )
             moment.comments.take(3).forEach { c ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -115,8 +118,11 @@ internal fun formatTime(ms: Long): String {
     val h = s / 3600
     val m = (s / 60) % 60
     val sec = s % 60
-    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}"
-    else "$m:${sec.toString().padStart(2, '0')}"
+    return if (h > 0) {
+        "$h:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}"
+    } else {
+        "$m:${sec.toString().padStart(2, '0')}"
+    }
 }
 
 /** [chapters] must be sorted by start. */
@@ -203,15 +209,21 @@ fun SeekBar(
             contentDescription = desc
             stateDescription = state
             progressBarRangeInfo = ProgressBarRangeInfo(
-                (positionMillis - seekableStartMillis).coerceIn(0, range).toFloat(), 0f..range.toFloat().coerceAtLeast(1f),
+                (positionMillis - seekableStartMillis).coerceIn(0, range).toFloat(),
+                0f..range.toFloat().coerceAtLeast(1f),
             )
-            setProgress { target -> if (enabled) onSeek(seekableStartMillis + target.toLong().coerceIn(0, range)); enabled }
+            setProgress { target ->
+                if (enabled) onSeek(seekableStartMillis + target.toLong().coerceIn(0, range))
+                enabled
+            }
         }
             .pointerInput(enabled, moments) {
                 // why: a mouse that sees the heat clicks near a peak to land on it; a touch tap has no heat shown, so it lands where it hit
-                if (enabled) detectTapGestures {
-                    val f = it.x / size.width
-                    onSeek((if (hoverFraction != null) near(f, size.width.toFloat())?.ms else null) ?: msAt(f))
+                if (enabled) {
+                    detectTapGestures {
+                        val f = it.x / size.width
+                        onSeek((if (hoverFraction != null) near(f, size.width.toFloat())?.ms else null) ?: msAt(f))
+                    }
                 }
             }
             // why: desktop has no drag to preview with, so hovering shows the same time and chapter label
@@ -221,21 +233,28 @@ fun SeekBar(
                         val e = awaitPointerEvent()
                         hoverFraction = when (e.type) {
                             PointerEventType.Exit -> null
+
                             PointerEventType.Enter, PointerEventType.Move ->
                                 if (enabled && e.changes.first().type == PointerType.Mouse) (e.changes.first().position.x / size.width).coerceIn(0f, 1f) else null
+
                             else -> hoverFraction
                         }
                     }
                 }
             }
             .pointerInput(enabled, moments) {
-                if (enabled) detectHorizontalDragGestures(
-                    onDragStart = { dragFraction = (it.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = { dragFraction?.let { f -> onSeek(near(f, size.width.toFloat())?.ms ?: msAt(f)) }; dragFraction = null },
-                    onDragCancel = { dragFraction = null },
-                ) { change, delta ->
-                    change.consume()
-                    dragFraction = ((dragFraction ?: 0f) + delta / size.width).coerceIn(0f, 1f)
+                if (enabled) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragFraction = (it.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = {
+                            dragFraction?.let { f -> onSeek(near(f, size.width.toFloat())?.ms ?: msAt(f)) }
+                            dragFraction = null
+                        },
+                        onDragCancel = { dragFraction = null },
+                    ) { change, delta ->
+                        change.consume()
+                        dragFraction = ((dragFraction ?: 0f) + delta / size.width).coerceIn(0f, 1f)
+                    }
                 }
             }
     }
@@ -264,7 +283,15 @@ fun SeekBar(
             }
             spans.forEachIndexed { i, (a, b) ->
                 // why: the hovered chapter grows, so the span a click lands in is plain before it is clicked
-                val h = (if (compact) 2.dp else if (hover != null && hover >= a && hover <= b) 8.dp else 4.dp).toPx()
+                val h = (
+                    if (compact) {
+                        2.dp
+                    } else if (hover != null && hover >= a && hover <= b) {
+                        8.dp
+                    } else {
+                        4.dp
+                    }
+                    ).toPx()
                 val y = (size.height - h) / 2
                 val x0 = a * w + if (i > 0) gapPx / 2 else 0f
                 val x1 = b * w - if (i < spans.lastIndex) gapPx / 2 else 0f
@@ -272,7 +299,8 @@ fun SeekBar(
                 val track = Path().apply { addRoundRect(RoundRect(x0, y, x1, y + h, CornerRadius(h / 2))) }
                 clipPath(track) {
                     fun bar(from: Float, to: Float, c: Color) {
-                        val l = maxOf(from * w, x0); val r = minOf(to * w, x1)
+                        val l = maxOf(from * w, x0)
+                        val r = minOf(to * w, x1)
                         if (r > l) drawRect(c, Offset(l, y), Size(r - l, h))
                     }
                     bar(0f, 1f, inactive)
@@ -280,16 +308,20 @@ fun SeekBar(
                         bar(0f, frac(bufferedMillis), buffered)
                         bar(0f, shown, played)
                         // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
-                        if (durationMillis != null) segments.forEach {
-                            bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
+                        if (durationMillis != null) {
+                            segments.forEach {
+                                bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
+                            }
                         }
                     }
                 }
             }
             // why: a bookmark is a thin tick taller than the track, so it reads on any chapter span and under the played colour
-            if (enabled && !compact) marks.forEach {
-                val x = frac(it) * w
-                drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
+            if (enabled && !compact) {
+                marks.forEach {
+                    val x = frac(it) * w
+                    drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
+                }
             }
             if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }

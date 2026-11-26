@@ -1,12 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -33,13 +29,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -47,8 +47,12 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 /** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0066); it gets the ticked group ids and the new group names. */
 internal fun SubscribeDialog(
-    library: Library, source: String, creator: CreatorRef, onDismiss: () -> Unit,
-    follow: (suspend (Set<Long>, List<String>) -> Unit)? = null, onSubscribed: () -> Unit = {},
+    library: Library,
+    source: String,
+    creator: CreatorRef,
+    onDismiss: () -> Unit,
+    follow: (suspend (Set<Long>, List<String>) -> Unit)? = null,
+    onSubscribed: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val model by remember(library) { library.groupedSubscriptions() }.collectAsState(null)
@@ -63,7 +67,12 @@ internal fun SubscribeDialog(
     val trimmed = name.trim()
     val taken = trimmed.isNotEmpty() && (groups.map { it.name } + pending).any { it.equals(trimmed, ignoreCase = true) }
     val canAdd = trimmed.isNotEmpty() && !taken
-    fun add() { if (canAdd) { pending += trimmed; name = "" } }
+    fun add() {
+        if (canAdd) {
+            pending += trimmed
+            name = ""
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (follow != null) Res.string.series_follow_title else Res.string.subscribe_title, creator.name), Modifier.semantics { heading() }) },
@@ -71,10 +80,14 @@ internal fun SubscribeDialog(
             Column {
                 Text(stringResource(Res.string.subscribe_groups), style = MaterialTheme.typography.labelLarge)
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    if (groups.isEmpty() && pending.isEmpty()) Text(
-                        stringResource(Res.string.subscribe_no_groups), Modifier.padding(vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (groups.isEmpty() && pending.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.subscribe_no_groups),
+                            Modifier.padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     groups.forEach { g ->
                         GroupTickRow(g, g.allChannels || g.id in ticked, matches(g)) { picked = if (it) ticked + g.id else ticked - g.id }
                     }
@@ -102,7 +115,8 @@ internal fun SubscribeDialog(
             ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
                 scope.launch {
                     if (follow != null) follow(ticked, pending.toList()) else library.subscriptions.subscribe(source, creator, ticked, pending.toList())
-                    onSubscribed(); onDismiss()
+                    onSubscribed()
+                    onDismiss()
                 }
             })
         },

@@ -24,7 +24,12 @@ internal fun GridListItem(
     trailing: (@Composable () -> Unit)? = null,
 ) = Box(Modifier.fillMaxWidth().padding(horizontal = (LocalGridMargin.current - 16.dp).coerceAtLeast(0.dp))) {
     ListItem(
-        headline, modifier.fillMaxWidth(), overline, supporting, leading, trailing,
+        headline,
+        modifier.fillMaxWidth(),
+        overline,
+        supporting,
+        leading,
+        trailing,
         ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

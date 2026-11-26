@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -17,10 +17,10 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readRemaining
-import kotlinx.io.readByteArray
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.io.readByteArray
 import okhttp3.Credentials
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -28,9 +28,9 @@ import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.io.IOException
 import java.net.Authenticator
-import java.net.PasswordAuthentication
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
@@ -58,8 +58,14 @@ public fun parseProxy(text: String): ProxySetting? {
 
 /** Who runs a resolver; most run several, which differ in what they block. */
 public enum class DohService(public val brand: String?) {
-    OFF(null), CLOUDFLARE("Cloudflare"), GOOGLE("Google"), QUAD9("Quad9"), ADGUARD("AdGuard"),
-    CLEANBROWSING("CleanBrowsing"), OPENDNS("OpenDNS"), CUSTOM(null);
+    OFF(null),
+    CLOUDFLARE("Cloudflare"),
+    GOOGLE("Google"),
+    QUAD9("Quad9"),
+    ADGUARD("AdGuard"),
+    CLEANBROWSING("CleanBrowsing"),
+    OPENDNS("OpenDNS"),
+    CUSTOM(null);
 
     /** The presets of this service, its default first; one entry for services with no variants. */
     public val variants: List<DohProvider> get() = DohProvider.entries.filter { it.service == this }
@@ -87,6 +93,7 @@ public enum class DohProvider(public val service: DohService, public val variant
     ADGUARD(DohService.ADGUARD, DohVariant.ADS, "https://dns.adguard-dns.com/dns-query", listOf("94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff")),
     ADGUARD_FAMILY(DohService.ADGUARD, DohVariant.ADS_ADULT, "https://family.adguard-dns.com/dns-query", listOf("94.140.14.15", "94.140.15.16", "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff")),
     ADGUARD_UNFILTERED(DohService.ADGUARD, DohVariant.UNFILTERED, "https://unfiltered.adguard-dns.com/dns-query", listOf("94.140.14.140", "94.140.14.141", "2a10:50c0::1:ff", "2a10:50c0::2:ff")),
+
     // why: all three filters share one host, chosen by the path; only these addresses answer DoH on every path (checked 2026-11-20)
     CLEANBROWSING_SECURITY(DohService.CLEANBROWSING, DohVariant.MALWARE, "https://doh.cleanbrowsing.org/doh/security-filter/", listOf("185.228.168.168", "185.228.169.168")),
     CLEANBROWSING_ADULT(DohService.CLEANBROWSING, DohVariant.FAMILY, "https://doh.cleanbrowsing.org/doh/adult-filter/", listOf("185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::")),
@@ -98,6 +105,7 @@ public enum class DohProvider(public val service: DohService, public val variant
 
 // why: a proxy address belongs to this device's network (often 127.0.0.1), so backups skip it; the resolver choice travels
 public val ProxyPref: Pref<ProxySetting?> = Pref("device.net.proxy", PrefScope.DEVICE, null, { it?.encode().orEmpty() }, ::parseProxy)
+
 // why: credentials stay out of backups with the address; they sit in plain text in the device-only table, as there is no keystore shared by Android and the desktop
 public val ProxyUserPref: Pref<String> = stringPref("device.net.proxy.user", PrefScope.DEVICE)
 public val ProxyPasswordPref: Pref<String> = stringPref("device.net.proxy.password", PrefScope.DEVICE)
@@ -136,6 +144,7 @@ public data class NetworkSettings(
 public object AppNetwork {
     @Volatile public var settings: NetworkSettings = NetworkSettings()
         private set
+
     @Volatile private var resolver: Dns = Dns.SYSTEM
     private val plain = OkHttpClient()
 
@@ -144,6 +153,7 @@ public object AppNetwork {
 
     private val selector = object : ProxySelector() {
         override fun select(uri: URI?): List<Proxy> = listOf(proxy() ?: Proxy.NO_PROXY)
+
         // why: no fallback to a direct connection, a proxy that fails must not leak the request around it
         override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
     }
@@ -170,17 +180,25 @@ public object AppNetwork {
         .proxyAuthenticator { _, response ->
             val p = settings.proxy
             // why: a second 407 means the credentials were wrong, so stop instead of looping
-            if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) null
-            else response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
+            if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) {
+                null
+            } else {
+                response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
+            }
         }
         .addInterceptor { chain ->
             ensureTunnel()
             chain.proceed(chain.request())
         }
-        .addInterceptor(BlockSwitch(
-            canSwitch = { settings.tunnel?.port != null && tunnelHooks?.canSwitch == true },
-            switch = { tunnelHooks?.switchAfterBlock(); ensureTunnel() },
-        ))
+        .addInterceptor(
+            BlockSwitch(
+                canSwitch = { settings.tunnel?.port != null && tunnelHooks?.canSwitch == true },
+                switch = {
+                    tunnelHooks?.switchAfterBlock()
+                    ensureTunnel()
+                },
+            )
+        )
         .addInterceptor { chain ->
             // why: fail closed with a clear error, not a 407 page or a bare socket message
             val response = try {
@@ -252,7 +270,7 @@ public object AppNetwork {
     private fun resolverFor(s: NetworkSettings): Dns {
         if (s.doh == DohProvider.OFF) return Dns.SYSTEM
         val url = (if (s.doh == DohProvider.CUSTOM) parseDohUrl(s.dohUrl) else s.doh.url)?.toHttpUrlOrNull()
-        // why: a resolver that cannot be built fails every lookup instead of quietly asking the system
+            // why: a resolver that cannot be built fails every lookup instead of quietly asking the system
             ?: return Dns { throw UnknownHostException("no DNS-over-HTTPS URL") }
         return DnsOverHttps.Builder().client(plain).url(url)
             .apply { if (s.doh.bootstrap.isNotEmpty()) bootstrapDnsHosts(s.doh.bootstrap.map(InetAddress::getByName)) }
@@ -315,7 +333,10 @@ public fun Library.watchNetwork(): Job = scope.launch {
     val tunnel = combine(pref(TunnelOnPref), pref(TunnelServersPref), tunnelControl.route) { on, servers, route ->
         if (on && servers.isNotEmpty()) route ?: TunnelRoute(null) else null
     }
-    combine(combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
-        NetworkSettings(proxy?.withLogin(user, password), doh, url)
-    }, tunnel) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
+    combine(
+        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
+            NetworkSettings(proxy?.withLogin(user, password), doh, url)
+        },
+        tunnel
+    ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }

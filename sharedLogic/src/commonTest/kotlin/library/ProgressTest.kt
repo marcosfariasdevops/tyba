@@ -10,8 +10,16 @@ import kotlin.test.assertTrue
 
 class ProgressTest {
     private class Case(
-        val name: String, val type: ContentType, val pos: Long, val dur: Long?, val flag: Boolean = false,
-        val finished: Boolean, val fraction: Float?, val resumeMillis: Long = 0, val resumePage: Int = 0, val label: PageLabel? = null,
+        val name: String,
+        val type: ContentType,
+        val pos: Long,
+        val dur: Long?,
+        val flag: Boolean = false,
+        val finished: Boolean,
+        val fraction: Float?,
+        val resumeMillis: Long = 0,
+        val resumePage: Int = 0,
+        val label: PageLabel? = null,
     )
 
     private val cases = listOf(

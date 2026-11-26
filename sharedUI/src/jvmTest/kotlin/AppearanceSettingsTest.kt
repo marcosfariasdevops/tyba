@@ -1,24 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -64,11 +64,14 @@ class AppearanceSettingsTest {
         val library = testLibrary()
         show(library)
         fun stored(s: LayoutScreen) = runBlocking { library.density(s).first() }
-        click("layout-mode-PLAYLISTS"); click("layout-mode-PLAYLISTS-list")
+        click("layout-mode-PLAYLISTS")
+        click("layout-mode-PLAYLISTS-list")
         waitUntil { stored(LayoutScreen.PLAYLISTS) == FeedDensity.LIST }
-        click("layout-columns-FEED"); click("layout-columns-FEED-3")
+        click("layout-columns-FEED")
+        click("layout-columns-FEED-3")
         waitUntil { stored(LayoutScreen.FEED) == FeedDensity(list = false, columns = 3) }
-        click("layout-columns-FEED"); click("layout-columns-FEED-auto")
+        click("layout-columns-FEED")
+        click("layout-columns-FEED-auto")
         waitUntil { stored(LayoutScreen.FEED) == FeedDensity.AUTO }
     }
 

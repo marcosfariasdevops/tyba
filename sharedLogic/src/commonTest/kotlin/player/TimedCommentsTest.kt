@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -87,7 +87,7 @@ class TimedCommentsTest {
 
     @Test fun overCapDropsFarthestWindow() = runTest {
         val t = track(maxComments = 8)
-        t.ensure(0.0)   // 6 comments
+        t.ensure(0.0) // 6 comments
         t.ensure(300.0) // 6 more: over the cap, the window at 0 is farthest
         assertTrue(t.between(0.0, 60.0).isEmpty())
         assertEquals(6, t.between(300.0, 360.0).size)

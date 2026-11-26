@@ -22,8 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -46,7 +46,9 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
         val list = failed
         when {
             list == null -> {}
+
             list.isEmpty() -> EmptyState(Icons.Default.CheckCircle, stringResource(Res.string.failed_empty))
+
             else -> SettingsPage {
                 SettingsGroup {
                     for (sub in list) {
@@ -67,14 +69,22 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
                                     try {
                                         val err = library.refreshSubscription(sub.source, sub.creatorId)
                                         notices.show(if (err == null) getString(Res.string.failed_retry_ok) else getString(Res.string.failed_retry_failed, err))
-                                    } finally { retrying -= id }
+                                    } finally {
+                                        retrying -= id
+                                    }
                                 }
                             }) { Text(stringResource(Res.string.failed_retry)) }
                             Box {
                                 IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, { menu = false; shell.nav.openSubscription(sub) })
-                                    DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, { menu = false; unsubFor = sub })
+                                    DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, {
+                                        menu = false
+                                        shell.nav.openSubscription(sub)
+                                    })
+                                    DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, {
+                                        menu = false
+                                        unsubFor = sub
+                                    })
                                 }
                             }
                         }

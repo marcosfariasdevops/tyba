@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGERS
@@ -25,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -68,7 +68,10 @@ internal fun SearchKeyRows(library: Library, extensionId: String, sources: List<
         var draft by remember(s.key) { mutableStateOf(overrides[s.key].orEmpty()) }
         // why: the first source in order keeps a shared key, so the one being typed is flagged when another source already has it
         val clash = searchKeys(sourceNames, if (draft.isEmpty()) overrides - s.key else overrides + (s.key to draft)).let { now -> now.entries.firstOrNull { it.key != s.key && it.value == now.getValue(s.key) }?.key }
-        val save = { scope.launch { library.set(searchKeyPref(s.key), draft) }; editing = null }
+        val save = {
+            scope.launch { library.set(searchKeyPref(s.key), draft) }
+            editing = null
+        }
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(title) },

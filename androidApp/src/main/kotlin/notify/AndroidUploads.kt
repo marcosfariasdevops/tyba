@@ -1,10 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.notify
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -25,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -33,8 +29,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -71,8 +71,10 @@ object AndroidUploads {
     private fun post(context: Context, items: List<FeedItem>) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = NotificationManagerCompat.from(context)
-        if (Build.VERSION.SDK_INT >= 26) context.getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        if (Build.VERSION.SDK_INT >= 26) {
+            context.getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        }
         for (item in items.take(NEW_UPLOADS_SHOWN)) {
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_more)

@@ -22,7 +22,10 @@ class CrashLogTest {
         Thread.setDefaultUncaughtExceptionHandler { _, e -> seen += e }
         installCrashLog(store, MainScope()) { "notice" }
         val boom = IllegalStateException("boom")
-        Thread({ throw boom }, "worker-1").apply { start(); join() }
+        Thread({ throw boom }, "worker-1").apply {
+            start()
+            join()
+        }
         assertEquals(listOf<Throwable>(boom), seen)
         val report = checkNotNull(store.read(store.reports().single().name))
         assertTrue("thread: worker-1" in report, report)

@@ -13,8 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -26,8 +26,10 @@ import kotlin.coroutines.CoroutineContext
 public sealed interface RelayRoute {
     /** Always direct. */
     public data object Off : RelayRoute
+
     /** Direct, until a request looks blocked; then through a peer that relays, for the rest of the run. */
     public data object Auto : RelayRoute
+
     /** Always through [deviceId]; fails while it is not connected, never direct. */
     public data class Through(val deviceId: String) : RelayRoute
 
@@ -69,10 +71,12 @@ public fun looksBlocked(e: Throwable): Boolean = e.errorText().lowercase().let {
 public interface RelayPeers {
     /** Connected peers that relay now and have [source] installed. */
     public fun relaying(source: String): List<String>
+
     /** Whether [deviceId] is connected and relays now. */
     public fun relays(deviceId: String): Boolean
     public suspend fun name(deviceId: String): String
     public suspend fun proxy(deviceId: String): RelayProxy
+
     /** What an extension's requests go through when routed through [deviceId]. */
     public suspend fun fetcher(deviceId: String): HttpFetcher
 }
@@ -88,7 +92,14 @@ public class SyncRelayPeers(private val sync: () -> SyncService) : RelayPeers {
     override suspend fun fetcher(deviceId: String): HttpFetcher {
         fetchers[deviceId]?.let { return it }
         val p = proxy(deviceId)
-        return fetchers.getOrPut(deviceId) { KtorFetcher(p.httpClient { followRedirects = false; expectSuccess = false }) }
+        return fetchers.getOrPut(deviceId) {
+            KtorFetcher(
+                p.httpClient {
+                    followRedirects = false
+                    expectSuccess = false
+                }
+            )
+        }
     }
 }
 
@@ -111,13 +122,16 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
     private val lastWorked = ConcurrentHashMap<String, String>()
     private val blocks = ConcurrentHashMap<String, AtomicLong>()
     private val _moved = MutableStateFlow<Map<String, String>>(emptyMap())
+
     /** The sources the automatic route sent through a peer this run, with that peer's id. */
     public val moved: StateFlow<Map<String, String>> = _moved.asStateFlow()
 
     /** The peer [source] goes through now; null for direct. Throws [RelayUnavailable] for a route through a device that does not relay now. */
     public suspend fun peerFor(source: String): String? = when (val r = library.prefValue(relayRoutePref(source))) {
         RelayRoute.Off -> null
+
         is RelayRoute.Through -> r.deviceId.takeIf(peers::relays) ?: throw RelayUnavailable(peers.name(r.deviceId))
+
         RelayRoute.Auto -> active[source]?.let { d ->
             if (peers.relays(d) && !proxySet()) d else null.also { forget(source, d) }
         }
@@ -143,11 +157,14 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
     /**
      * After [w]'s operation failed with [e]: true when it should run again, now through a peer. Only on the automatic route, only
      * when it looked blocked (a 403 or 429, or a block message), only once, only with no proxy set on this device, and only with a connected peer
- * that relays and has the source.
+     * that relays and has the source.
      * A second failure puts the source back on direct.
      */
     public suspend fun reroute(w: RelayWatch, e: Throwable): Boolean {
-        w.peer?.let { forget(w.source, it); return false }
+        w.peer?.let {
+            forget(w.source, it)
+            return false
+        }
         if (library.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
         if ((blocks[w.source]?.get() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
         if (proxySet()) return false

@@ -15,7 +15,7 @@ class OpenFileTest {
     private val fast = KdfParams(iterations = 1, memoryKiB = 8, parallelism = 1)
     private val sub = Subscription(RSS_SOURCE, "http://a", "A", url = "http://a")
 
-    private val takeout = "﻿Channel Id,Channel Url,Canal\r\n" +
+    private val takeout = "Channel Id,Channel Url,Canal\r\n" +
         "UC1,http://www.youtube.com/channel/UC1,One\r\n" +
         "UC2,http://www.youtube.com/channel/UC2,\"Two, \"\"the\"\" best\"\r\n" +
         "UC3,http://www.youtube.com/channel/UC3,Three\r\n\r\n"
@@ -74,7 +74,12 @@ class OpenFileTest {
 
     @Test
     fun aBrokenSubscriptionFileIsRejected() = runTest {
-        val emptyZip = ByteArrayOutputStream().also { ZipOutputStream(it).use { z -> z.putNextEntry(ZipEntry("x")); z.closeEntry() } }.toByteArray()
+        val emptyZip = ByteArrayOutputStream().also {
+            ZipOutputStream(it).use { z ->
+                z.putNextEntry(ZipEntry("x"))
+                z.closeEntry()
+            }
+        }.toByteArray()
         assertIs<ImportOutcome.Rejected>(testLibrary().openFile("np.zip", emptyZip))
     }
 

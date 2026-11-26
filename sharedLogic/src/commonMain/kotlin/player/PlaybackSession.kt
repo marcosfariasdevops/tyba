@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchMeter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchMeter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 
 // why: progress is saved while playing without a database write on every engine tick
 internal const val RECORD_EVERY_MILLIS: Long = 5_000L
@@ -33,14 +33,19 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     private val meter: WatchMeter = WatchMeter()
     private var wasPlaying: Boolean = false
     private var lastRecordMillis: Long = startedAtMillis
+
     /** The captions pick was applied to the current load's tracks; each load clears it. */
     private var subtitleApplied: Boolean = false
+
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
+
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null
+
     /** The speed every load of this session plays at: the plan's (1 for live), then the user's [PlayerController.setSpeed]. */
     var speed: Float = 1f
+
     /** The paired device this item loads through (ADR 0037); null when direct. */
     var relay: RelayProxy? = null
 

@@ -20,10 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 
@@ -46,12 +46,16 @@ internal fun ConnectedTabs(tabs: List<ConnectedTab>, selected: Int, onSelect: (I
             val on = i == selected
             // why: a toggle reads as on/off; clearAndSetSemantics makes each button one tab of the group, selected or not
             ToggleButton(
-                on, { onSelect(i) },
+                on,
+                { onSelect(i) },
                 (if (fill) Modifier.weight(1f) else Modifier).clearAndSetSemantics {
                     role = Role.Tab
                     this.selected = on
                     contentDescription = tab.label
-                    onClick { onSelect(i); true }
+                    onClick {
+                        onSelect(i)
+                        true
+                    }
                 },
                 shapes = when {
                     tabs.size == 1 -> ToggleButtonDefaults.shapes()

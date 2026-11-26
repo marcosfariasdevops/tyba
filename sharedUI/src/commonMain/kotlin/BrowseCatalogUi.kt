@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -52,13 +52,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
@@ -69,9 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -93,7 +93,8 @@ internal fun rememberCatalogView(session: BrowseSession, feedable: List<BrowseSo
     val state = session.catalog.state.collectAsState().value ?: return null
     return remember(state) {
         CatalogView(
-            state, session.catalog::shelf,
+            state,
+            session.catalog::shelf,
             { p -> session.scope.launch { session.catalog.togglePin(p) } },
             { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
         )
@@ -105,7 +106,11 @@ internal fun List<BrowseSource>.feedable(): List<BrowseSource> = filter { Capabi
 
 /** What the shelf cards need to be drawn and acted on, the same as a search result's card. */
 internal class ShelfEnv(
-    val width: Dp, val subs: List<Subscription>, val names: Map<String, String>, val icons: Map<String, ByteArray>, val density: FeedDensity?,
+    val width: Dp,
+    val subs: List<Subscription>,
+    val names: Map<String, String>,
+    val icons: Map<String, ByteArray>,
+    val density: FeedDensity?,
     val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
 )
 
@@ -134,14 +139,20 @@ internal fun browseTypeName(t: ContentType): String = stringResource(
 internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPick: (ContentType) -> Unit, modifier: Modifier = Modifier) {
     if (types.isEmpty()) return
     OverflowChipRow(
-        listOf(ChipSegment(types.map { t ->
-            RowChip(t, picked == t, pinned = true) {
-                FilterChip(
-                    picked == t, { onPick(t) }, { Text(browseTypeName(t)) },
-                    leadingIcon = { Icon(typeIcon(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
-                )
-            }
-        })),
+        listOf(
+            ChipSegment(
+                types.map { t ->
+                    RowChip(t, picked == t, pinned = true) {
+                        FilterChip(
+                            picked == t,
+                            { onPick(t) },
+                            { Text(browseTypeName(t)) },
+                            leadingIcon = { Icon(typeIcon(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
+                        )
+                    }
+                }
+            )
+        ),
         modifier.padding(vertical = Spacing.xs),
     )
 }
@@ -204,7 +215,8 @@ private fun ShelfHeader(title: String, source: Pair<String, ByteArray?>?, onSour
 @Composable
 internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
     if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-    stringResource(if (pinned) Res.string.browse_unpin else Res.string.browse_pin), onToggle,
+    stringResource(if (pinned) Res.string.browse_unpin else Res.string.browse_pin),
+    onToggle,
     tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
@@ -219,9 +231,12 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
     }
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     LazyRow(contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
-        else items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
-            Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+        if (feed.items.isEmpty() && feed.loading) {
+            items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
+        } else {
+            items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
+                Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+            }
         }
     }
 }
@@ -232,8 +247,13 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
  */
 @Composable
 internal fun Shelf(
-    view: CatalogView, pin: ShelfPin, env: ShelfEnv, onOpenSection: () -> Unit,
-    onOpenSource: (() -> Unit)? = null, showSource: Boolean = true, pinToggle: Boolean = false,
+    view: CatalogView,
+    pin: ShelfPin,
+    env: ShelfEnv,
+    onOpenSection: () -> Unit,
+    onOpenSource: (() -> Unit)? = null,
+    showSource: Boolean = true,
+    pinToggle: Boolean = false,
 ) {
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin)
@@ -241,7 +261,9 @@ internal fun Shelf(
     val title = section?.title?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }.orEmpty()
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(
-            title, if (showSource) (env.names[pin.sourceKey] ?: pin.sourceKey) to env.icons[pin.sourceKey] else null, onOpenSource,
+            title,
+            if (showSource) (env.names[pin.sourceKey] ?: pin.sourceKey) to env.icons[pin.sourceKey] else null,
+            onOpenSource,
         ) {
             if (pinToggle) PinButton(pin in view.state.pins) { view.toggle(pin) }
             TextButton(onOpenSection) { Text(stringResource(Res.string.browse_see_all)) }
@@ -251,7 +273,9 @@ internal fun Shelf(
         }
         if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else ShelfRow(feed, section?.type, env)
+        } else {
+            ShelfRow(feed, section?.type, env)
+        }
     }
 }
 
@@ -271,7 +295,9 @@ internal fun SourceErrors(sources: List<CatalogSource>, env: ShelfEnv) = Column(
         val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
         Text(
             stringResource(Res.string.explore_failed, stringResource(Res.string.browse_source_failed, name, msg)),
-            Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+            Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -286,8 +312,12 @@ internal fun HomeLoading(state: CatalogState, env: ShelfEnv, onNone: @Composable
 /** A type's home: its sources as tiles, then a shelf for each pinned section of the type. With Explore feeds hidden only the tiles show. */
 @Composable
 internal fun TypeHome(
-    view: CatalogView, type: ContentType, grid: LazyGridState, env: ShelfEnv,
-    onOpenSource: (String) -> Unit, onOpenSection: (ShelfPin) -> Unit,
+    view: CatalogView,
+    type: ContentType,
+    grid: LazyGridState,
+    env: ShelfEnv,
+    onOpenSource: (String) -> Unit,
+    onOpenSection: (ShelfPin) -> Unit,
 ) {
     val tiles = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type)
@@ -311,7 +341,11 @@ internal fun TypeHome(
 /** The page of one source: header, its unpinned sections as chips that open the section, and its pinned ones as shelves with a pin toggle. */
 @Composable
 internal fun SourcePageBody(
-    view: CatalogView, source: CatalogSource, grid: LazyGridState, env: ShelfEnv, onOpenSection: (String) -> Unit,
+    view: CatalogView,
+    source: CatalogSource,
+    grid: LazyGridState,
+    env: ShelfEnv,
+    onOpenSection: (String) -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
     val texts = LocalExtensionTexts.current
     val ext = parseSourceKey(source.key).first
@@ -324,24 +358,38 @@ internal fun SourcePageBody(
     source.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
     }
-    if (rest.isNotEmpty()) OverflowChipRow(
-        listOf(ChipSegment(rest.map { s ->
-            RowChip(s.id, false) {
-                FilterChip(
-                    false, { onOpenSection(s.id) }, { Text(texts.of(ext, s.title)) },
-                    trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) },
+    if (rest.isNotEmpty()) {
+        OverflowChipRow(
+            listOf(
+                ChipSegment(
+                    rest.map { s ->
+                        RowChip(s.id, false) {
+                            FilterChip(
+                                false,
+                                { onOpenSection(s.id) },
+                                { Text(texts.of(ext, s.title)) },
+                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                            )
+                        }
+                    },
+                    collapseRank = 0,
+                    title = stringResource(Res.string.browse_more_sections_title)
+                )
+            ),
+            Modifier.padding(bottom = Spacing.xs),
+        )
+    }
+    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+        if (pins.isEmpty() && source.sections != null) {
+            item(key = "hint", contentType = "note") {
+                val type = source.types.firstOrNull()
+                Text(
+                    stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
+                    Modifier.padding(LocalGridMargin.current),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }, collapseRank = 0, title = stringResource(Res.string.browse_more_sections_title))),
-        Modifier.padding(bottom = Spacing.xs),
-    )
-    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-        if (pins.isEmpty() && source.sections != null) item(key = "hint", contentType = "note") {
-            val type = source.types.firstOrNull()
-            Text(
-                stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
-                Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
             Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true)
@@ -365,8 +413,11 @@ internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons:
             // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
             if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
-                if (type == null) Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                else ManageType(view, type, names, icons)
+                if (type == null) {
+                    Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    ManageType(view, type, names, icons)
+                }
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
@@ -416,7 +467,13 @@ private fun SourceGroupHeader(name: String, icon: ByteArray?, count: Int, expand
 /** One section in Manage shelves; [grouped] rows sit under their source's header, so they drop the icon and source name and line up with the header's text. */
 @Composable
 private fun ShelfRowItem(
-    view: CatalogView, pin: ShelfPin, pinned: Boolean, names: Map<String, String>, icons: Map<String, ByteArray>, reorder: RowReorder?, grouped: Boolean = false,
+    view: CatalogView,
+    pin: ShelfPin,
+    pinned: Boolean,
+    names: Map<String, String>,
+    icons: Map<String, ByteArray>,
+    reorder: RowReorder?,
+    grouped: Boolean = false,
 ) {
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin) ?: return
@@ -428,22 +485,43 @@ private fun ShelfRowItem(
             .toggleable(pinned, role = Role.Switch, onValueChange = { view.toggle(pin) })
             .semantics {
                 // why: dragging is not possible with a screen reader or a keyboard, so the same move is an action of the row
-                if (reorder != null) customActions = listOfNotNull(
-                    if (reorder.index > 0) CustomAccessibilityAction(up) { reorder.move(-1); true } else null,
-                    if (reorder.index < reorder.last) CustomAccessibilityAction(down) { reorder.move(1); true } else null,
-                )
+                if (reorder != null) {
+                    customActions = listOfNotNull(
+                        if (reorder.index > 0) {
+                            CustomAccessibilityAction(up) {
+                                reorder.move(-1)
+                                true
+                            }
+                        } else {
+                            null
+                        },
+                        if (reorder.index < reorder.last) {
+                            CustomAccessibilityAction(down) {
+                                reorder.move(1)
+                                true
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
             .padding(vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (grouped) Spacer(Modifier.width(32.dp + Spacing.md))
-        else { ExtensionIcon(source, icons[pin.sourceKey], 32.dp); Spacer(Modifier.width(Spacing.md)) }
+        if (grouped) {
+            Spacer(Modifier.width(32.dp + Spacing.md))
+        } else {
+            ExtensionIcon(source, icons[pin.sourceKey], 32.dp)
+            Spacer(Modifier.width(Spacing.md))
+        }
         Column(Modifier.weight(1f)) {
             Text(texts.of(parseSourceKey(pin.sourceKey).first, section.title), style = MaterialTheme.typography.bodyLarge)
             if (!grouped) Text(source, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(
-            if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin, null,
+            if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+            null,
             tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (reorder != null) DragGrip(reorder)

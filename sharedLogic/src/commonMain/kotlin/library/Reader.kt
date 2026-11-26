@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlin.math.ceil
 import kotlin.math.floor
 

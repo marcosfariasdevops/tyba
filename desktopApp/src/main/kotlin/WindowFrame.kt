@@ -37,7 +37,9 @@ class DesktopWindowControls(
     private val windowMode: WindowMode,
 ) : WindowControls {
     override val maximized: Boolean get() = state.placement == WindowPlacement.Maximized
-    override fun minimize() { state.isMinimized = true }
+    override fun minimize() {
+        state.isMinimized = true
+    }
     override fun toggleMaximize() {
         if (windowMode.inPictureInPicture.value) return windowMode.exitPictureInPicture()
         state.placement = if (maximized) WindowPlacement.Floating else WindowPlacement.Maximized

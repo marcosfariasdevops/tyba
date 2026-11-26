@@ -1,12 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -39,17 +34,22 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -90,8 +90,11 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
             }
         }
     }
-    if (list) CollectionRow(name, line, "$name, $line", onClick, art = art)
-    else CollectionCard(name, line, "$name, $line", onClick, art = art)
+    if (list) {
+        CollectionRow(name, line, "$name, $line", onClick, art = art)
+    } else {
+        CollectionCard(name, line, "$name, $line", onClick, art = art)
+    }
 }
 
 /**
@@ -100,7 +103,11 @@ internal fun BookmarkChannelCard(c: BookmarkChannel, list: Boolean, onClick: () 
  */
 @Composable
 internal fun BookmarkChannelPage(
-    library: Library, c: BookmarkChannel, onBack: () -> Unit, onEdit: (Bookmark) -> Unit, onDelete: (Bookmark) -> Unit,
+    library: Library,
+    c: BookmarkChannel,
+    onBack: () -> Unit,
+    onEdit: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit,
 ) {
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val item = c.items.firstOrNull { it.key == selected }
@@ -117,8 +124,11 @@ internal fun BookmarkChannelPage(
         list = { pane -> BookmarkItemsList(library, c, pane.width, selected, onBack) { g -> selected = g.key } },
         detail = { key, pane ->
             val shown = c.items.firstOrNull { it.key == key }
-            if (shown == null) EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_pick), Modifier.testTag("bookmark-item-empty"))
-            else BookmarkItemPage(shown, pane.back, onEdit, onDelete)
+            if (shown == null) {
+                EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_pick), Modifier.testTag("bookmark-item-empty"))
+            } else {
+                BookmarkItemPage(shown, pane.back, onEdit, onDelete)
+            }
         },
     )
 }
@@ -150,7 +160,9 @@ private fun BookmarkItemsList(library: Library, c: BookmarkChannel, width: Dp, s
         AppBar(name, onBack = onBack, scroll = scroll, flexible = true)
         // why: the items take as many columns as the pane has room for, so the page stays short instead of one narrow column
         LazyVerticalGrid(
-            GridCells.Adaptive(Sizes.bookmarkItemCard), Modifier.fillMaxSize(), gridState,
+            GridCells.Adaptive(Sizes.bookmarkItemCard),
+            Modifier.fillMaxSize(),
+            gridState,
             contentPadding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.lg),
         ) {
             item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") {
@@ -179,8 +191,12 @@ private fun BookmarkItemCard(g: BookmarkGroup, selected: Boolean, onOpen: () -> 
     ) {
         Row {
             Thumbnail(
-                rememberThumbnailCandidates(g.item), g.item.type, Modifier.width(Sizes.rowThumbnail), g.item.durationSeconds,
-                shape = MaterialTheme.shapes.medium, itemSource = g.item.source,
+                rememberThumbnailCandidates(g.item),
+                g.item.type,
+                Modifier.width(Sizes.rowThumbnail),
+                g.item.durationSeconds,
+                shape = MaterialTheme.shapes.medium,
+                itemSource = g.item.source,
             )
             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                 Text(g.item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -232,14 +248,18 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
             item(key = "header") {
                 Column(Modifier.widthIn(max = 560.dp).padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
                     Thumbnail(
-                        rememberThumbnailCandidates(g.item), g.item.type, Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                        rememberThumbnailCandidates(g.item),
+                        g.item.type,
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                             .clickable(onClickLabel = stringResource(Res.string.player_play), role = Role.Button) { player.open(g.item) },
-                        g.item.durationSeconds, itemSource = g.item.source,
+                        g.item.durationSeconds,
+                        itemSource = g.item.source,
                     )
                     Text(g.item.title, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOfNotNull(g.item.creatorName, pluralStringResource(Res.plurals.bookmarks_count, g.bookmarks.size, g.bookmarks.size)).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.player_play), { player.open(g.item) }, HeaderButtonStyle.PRIMARY)

@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.ui.BiasAlignment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,6 +13,7 @@ import kotlin.test.assertTrue
 class ReaderLayoutTest {
     private val portrait = PageSize(1000, 1500)
     private val wide = PageSize(2000, 1500)
+
     // why: the fake-channel's first chapter: four portrait pages, the double-page scan, one more portrait page
     private val chapter = listOf(portrait, portrait, portrait, portrait, wide, portrait)
 
@@ -126,5 +127,4 @@ class ColumnLayoutTest {
         assertEquals(2, c.pageAt(99), "the footer past the last item reads as the last page")
         assertEquals(4, c.itemOf(7))
     }
-
 }

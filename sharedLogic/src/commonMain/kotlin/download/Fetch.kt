@@ -34,25 +34,33 @@ public suspend fun fetchTo(
     onProgress: (done: Long, total: Long?) -> Unit = { _, _ -> },
 ): Long {
     val sidecar = totalFile(part)
-    fun reset() { part.delete(); sidecar.delete() }
+    fun reset() {
+        part.delete()
+        sidecar.delete()
+    }
     repeat(2) {
         var have = if (part.exists()) part.length() else 0L
         val known = sidecar.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
-        if (have > 0 && known == null) { reset(); have = 0 }
+        if (have > 0 && known == null) {
+            reset()
+            have = 0
+        }
         val r = http.prepareGet(url) {
             headers.forEach { (k, v) -> header(k, v) }
             if (have > 0) header(HttpHeaders.Range, "bytes=$have-")
         }.execute { resp ->
             if (resp.status == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) {
                 if (have == known) return@execute have
-                reset(); return@execute RESTART
+                reset()
+                return@execute RESTART
             }
             if (!resp.status.isSuccess()) throw java.io.IOException("HTTP ${resp.status.value} for $url")
             val append = resp.status == HttpStatusCode.PartialContent
             if (append) {
                 val m = Regex("""bytes (\d+)-\d+/(\d+)""").matchEntire(resp.headers[HttpHeaders.ContentRange]?.trim() ?: "")
                 if (m == null || m.groupValues[1].toLong() != have || m.groupValues[2].toLong() != known) {
-                    reset(); return@execute RESTART
+                    reset()
+                    return@execute RESTART
                 }
             } else {
                 val len = resp.contentLength()

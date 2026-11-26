@@ -34,7 +34,10 @@ fun FrameWindowScope.PipGeometry(pip: Boolean, state: WindowState, platform: Pla
             var w = (screen.width * PIP_SCREEN_WIDTH_SHARE).coerceAtLeast(240f)
             var h = w / ratio
             val maxH = (screen.height * PIP_SCREEN_HEIGHT_SHARE).coerceAtLeast(135f)
-            if (h > maxH) { h = maxH; w = h * ratio }
+            if (h > maxH) {
+                h = maxH
+                w = h * ratio
+            }
             state.placement = WindowPlacement.Floating
             state.size = DpSize(w.dp, h.dp)
             state.position = WindowPosition((screen.x + screen.width - w - 24).dp, (screen.y + screen.height - h - 24).dp)

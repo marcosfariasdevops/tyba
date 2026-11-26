@@ -57,8 +57,12 @@ class ChatTest {
         ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), grants)
 
     private fun msg(id: String) = ChatMessage(
-        id, "a", "#112233", listOf(ChatBadge("moderator")),
-        listOf(ChatPart(text = "hi "), ChatPart(emote = ChatEmote("wave", "https://example.org/wave.png"))), 5,
+        id,
+        "a",
+        "#112233",
+        listOf(ChatBadge("moderator")),
+        listOf(ChatPart(text = "hi "), ChatPart(emote = ChatEmote("wave", "https://example.org/wave.png"))),
+        5,
     )
 
     @Test fun apiGate() {
@@ -141,8 +145,12 @@ class ChatTest {
             val inbox = Channel<String>(100).also { inboxes += it }
             return object : ChatConnection {
                 override val frames: ReceiveChannel<String> = inbox
-                override suspend fun send(frame: String) { sent += frame }
-                override suspend fun close() { closed++ }
+                override suspend fun send(frame: String) {
+                    sent += frame
+                }
+                override suspend fun close() {
+                    closed++
+                }
             }
         }
     }
@@ -173,7 +181,10 @@ class ChatTest {
         runtime().use { rt ->
             val sent = mutableListOf<ByteArray>()
             val binaryFlags = mutableListOf<Boolean>()
-            val inbox = Channel<String>(10).also { it.trySend("AAE="); it.close() }
+            val inbox = Channel<String>(10).also {
+                it.trySend("AAE=")
+                it.close()
+            }
             val c = object : ChatConnector {
                 override suspend fun connect(url: String): ChatConnection = error("text connect used")
                 override suspend fun connect(url: String, binary: Boolean): ChatConnection {
@@ -181,7 +192,9 @@ class ChatTest {
                     return object : ChatConnection {
                         override val frames: ReceiveChannel<String> = inbox
                         override suspend fun send(frame: String) = error("text send used")
-                        override suspend fun sendBinary(frame: ByteArray) { sent += frame }
+                        override suspend fun sendBinary(frame: ByteArray) {
+                            sent += frame
+                        }
                         override suspend fun close() {}
                     }
                 }

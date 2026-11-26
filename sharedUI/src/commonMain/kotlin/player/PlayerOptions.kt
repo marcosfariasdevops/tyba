@@ -13,6 +13,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
@@ -21,12 +23,6 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Speed
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -50,6 +46,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -71,42 +71,70 @@ internal fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean,
     var sub by remember { mutableStateOf<OptRow.Sub?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
         val s = sub
-        if (s == null) rows.forEach { r ->
-            when (r) {
-                is OptRow.Sub -> ListItem(
-                    headlineContent = { Text(r.label) }, leadingContent = { Icon(r.icon, null) },
-                    trailingContent = { Row(verticalAlignment = Alignment.CenterVertically) { Text(r.value, style = MaterialTheme.typography.labelLarge); Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) } },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable { sub = r },
-                )
-                is OptRow.Toggle -> ListItem(
-                    headlineContent = { Text(r.label) }, leadingContent = { Icon(r.icon, null) },
-                    trailingContent = { Switch(r.on, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.toggleable(r.on, role = Role.Switch) { r.flip() },
-                )
-                is OptRow.Act -> ListItem(
-                    headlineContent = { Text(r.label) }, leadingContent = { Icon(r.icon, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.clickable { onDismiss(); r.run() },
-                )
-                OptRow.Divider -> HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        if (s == null) {
+            rows.forEach { r ->
+                when (r) {
+                    is OptRow.Sub -> ListItem(
+                        headlineContent = { Text(r.label) },
+                        leadingContent = { Icon(r.icon, null) },
+                        trailingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(r.value, style = MaterialTheme.typography.labelLarge)
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { sub = r },
+                    )
+
+                    is OptRow.Toggle -> ListItem(
+                        headlineContent = { Text(r.label) },
+                        leadingContent = { Icon(r.icon, null) },
+                        trailingContent = { Switch(r.on, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.toggleable(r.on, role = Role.Switch) { r.flip() },
+                    )
+
+                    is OptRow.Act -> ListItem(
+                        headlineContent = { Text(r.label) },
+                        leadingContent = { Icon(r.icon, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable {
+                            onDismiss()
+                            r.run()
+                        },
+                    )
+
+                    OptRow.Divider -> HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+                }
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
                 Text(s.label, style = MaterialTheme.typography.titleMedium)
             }
-            Column(Modifier.selectableGroup()) { s.choices.forEach { c ->
-                ListItem(
-                    headlineContent = { Text(c.label) }, leadingContent = { RadioButton(c.selected, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent), modifier = Modifier.selectable(c.selected, role = Role.RadioButton) { c.pick(); onDismiss() },
-                )
-            } }
+            Column(Modifier.selectableGroup()) {
+                s.choices.forEach { c ->
+                    ListItem(
+                        headlineContent = { Text(c.label) },
+                        leadingContent = { RadioButton(c.selected, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
+                            c.pick()
+                            onDismiss()
+                        },
+                    )
+                }
+            }
         }
     }
-    if (sheet) ModalBottomSheet(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl), content = body) }
-    // why: Material's menu is at most 280dp wide and keeps its own shape
-    else DropdownMenu(true, onDismiss) { Column(Modifier.width(280.dp), content = body) }
+    if (sheet) {
+        ModalBottomSheet(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl), content = body) }
+    } // why: Material's menu is at most 280dp wide and keeps its own shape
+    else {
+        DropdownMenu(true, onDismiss) { Column(Modifier.width(280.dp), content = body) }
+    }
 }
-
 
 /** What a menu row shows for [command]: "Auto", "720p", "Normal", "1.25×", the audio name, "Off", "10 minutes", "End of item", "+5 minutes". */
 @Composable
@@ -115,14 +143,21 @@ internal fun choiceLabel(command: PlayerCommand): String = when (command) {
         Quality.Auto -> stringResource(Res.string.pickers_auto)
         is Quality.Max -> "${q.height}p"
     }
+
     is PlayerCommand.SetSpeed -> if (command.speed == 1f) stringResource(Res.string.pickers_normal) else speedLabel(command.speed)
+
     is PlayerCommand.SetAudio -> command.choice.let { ch ->
         ch.label ?: if (ch.original) stringResource(Res.string.player_audio_original, languageLabel(ch.language)) else languageLabel(ch.language)
     }
+
     PlayerCommand.SleepOff -> stringResource(Res.string.player_sleep_off)
+
     is PlayerCommand.SleepIn -> stringResource(Res.string.player_sleep_minutes, command.minutes)
+
     PlayerCommand.SleepAtEnd -> stringResource(Res.string.player_sleep_end_of_item)
+
     is PlayerCommand.SleepExtend -> stringResource(Res.string.player_sleep_extend, command.minutes)
+
     is PlayerCommand.SetAudioOnly, is PlayerCommand.SetSkipSilence, is PlayerCommand.SetNormalizeVolume, is PlayerCommand.SetLoop -> ""
 }
 
@@ -138,13 +173,15 @@ internal fun optionIcon(id: OptionId): ImageVector = when (id) {
 }
 
 @Composable
-internal fun optionTitle(id: OptionId): String = stringResource(when (id) {
-    OptionId.QUALITY -> Res.string.player_quality
-    OptionId.SPEED -> Res.string.player_speed
-    OptionId.AUDIO_LANGUAGE -> Res.string.player_audio_language
-    OptionId.SLEEP_TIMER -> Res.string.player_sleep_timer
-    OptionId.AUDIO_ONLY -> Res.string.player_audio_only
-    OptionId.SKIP_SILENCE -> Res.string.player_skip_silence
-    OptionId.NORMALIZE_VOLUME -> Res.string.player_normalize_volume
-    OptionId.LOOP -> Res.string.player_loop
-})
+internal fun optionTitle(id: OptionId): String = stringResource(
+    when (id) {
+        OptionId.QUALITY -> Res.string.player_quality
+        OptionId.SPEED -> Res.string.player_speed
+        OptionId.AUDIO_LANGUAGE -> Res.string.player_audio_language
+        OptionId.SLEEP_TIMER -> Res.string.player_sleep_timer
+        OptionId.AUDIO_ONLY -> Res.string.player_audio_only
+        OptionId.SKIP_SILENCE -> Res.string.player_skip_silence
+        OptionId.NORMALIZE_VOLUME -> Res.string.player_normalize_volume
+        OptionId.LOOP -> Res.string.player_loop
+    }
+)

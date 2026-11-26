@@ -1,51 +1,51 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -54,10 +54,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
@@ -73,21 +76,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PORT
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOverview
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.runtime.saveable.rememberSaveable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -98,14 +98,22 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     val sync = library.deviceSync
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(requestedDevicePage.value) { requestedDevicePage.value?.let { openId = it; requestedDevicePage.value = null } }
+    LaunchedEffect(requestedDevicePage.value) {
+        requestedDevicePage.value?.let {
+            openId = it
+            requestedDevicePage.value = null
+        }
+    }
     val open = overview?.peers?.firstOrNull { it.device.id == openId }
     if (open != null) return DevicePage(library, open) { openId = null }
     // why: the device was removed while its page was open
     LaunchedEffect(overview, openId) { if (overview != null && openId != null && open == null) openId = null }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
-        LocalBackgroundReach.current?.let { ReachableRows(library, it); NetworkPolicyRows(library, it) }
+        LocalBackgroundReach.current?.let {
+            ReachableRows(library, it)
+            NetworkPolicyRows(library, it)
+        }
         RelaySwitch(library)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
@@ -137,7 +145,7 @@ private fun ThisDeviceCard(library: Library) {
     var renaming by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
-    val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address } .map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
+    val addresses = remember(port) { port?.let { p -> localNetwork().filter { ':' !in it.address }.map { it to if (p == SYNC_PORT) it.address else "${it.address}:$p" } }.orEmpty() }
     val scope = rememberCoroutineScope()
     val shownName = name.value ?: library.syncHost.deviceName
     val syncLabel = stringResource(Setting.devicesSync.title)
@@ -157,21 +165,23 @@ private fun ThisDeviceCard(library: Library) {
                 }
                 Switch(on.value, { on.set(it) }, Modifier.testTag("sync-on").semantics { contentDescription = syncLabel })
             }
-            if (on.value) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
-                    Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(Setting.devicesPair.title))
-                }
-                OutlinedButton({ sync.syncNow() }, Modifier.testTag("sync-now"), enabled = !paused.value) {
-                    Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(Setting.syncNow.title))
-                }
-                TextButton({ paused.set(!paused.value) }, Modifier.testTag("sync-pause")) {
-                    Icon(if (paused.value) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(if (paused.value) Res.string.sync_resume else Res.string.sync_pause_short))
+            if (on.value) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    FilledTonalButton({ pairing = true }, Modifier.testTag("pair-device")) {
+                        Icon(Icons.Default.Add, null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(Setting.devicesPair.title))
+                    }
+                    OutlinedButton({ sync.syncNow() }, Modifier.testTag("sync-now"), enabled = !paused.value) {
+                        Icon(Icons.Default.Sync, null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(Setting.syncNow.title))
+                    }
+                    TextButton({ paused.set(!paused.value) }, Modifier.testTag("sync-pause")) {
+                        Icon(if (paused.value) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(if (paused.value) Res.string.sync_resume else Res.string.sync_pause_short))
+                    }
                 }
             }
             if (on.value && addresses.isNotEmpty()) {
@@ -184,10 +194,19 @@ private fun ThisDeviceCard(library: Library) {
         }
     }
     if (checking) NetworkCheckDialog(library) { checking = false }
-    if (renaming) PlaylistNameDialog(
-        stringResource(Setting.devicesName.title), shownName, stringResource(Res.string.devices_save), Icons.Default.Check,
-        onConfirm = { n -> scope.launch { sync.rename(n) }; renaming = false }, onDismiss = { renaming = false },
-    )
+    if (renaming) {
+        PlaylistNameDialog(
+            stringResource(Setting.devicesName.title),
+            shownName,
+            stringResource(Res.string.devices_save),
+            Icons.Default.Check,
+            onConfirm = { n ->
+                scope.launch { sync.rename(n) }
+                renaming = false
+            },
+            onDismiss = { renaming = false },
+        )
+    }
     if (pairing) PairDialog(library) { pairing = false }
 }
 
@@ -205,7 +224,9 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
     }
     if (on.value) {
         SettingRow(
-            Setting.devicesBattery, stringResource(if (exempt) Res.string.devices_battery_ok else Res.string.devices_battery_off), Modifier.testTag("battery"),
+            Setting.devicesBattery,
+            stringResource(if (exempt) Res.string.devices_battery_ok else Res.string.devices_battery_off),
+            Modifier.testTag("battery"),
         ) {
             if (!exempt) TextButton({ reach.requestBatteryExemption() }, Modifier.testTag("battery-ask")) { Text(stringResource(Res.string.devices_battery_ask)) }
         }
@@ -243,7 +264,8 @@ private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
         val ssid = current.wifi
         Box(Modifier.testTag("wifi-add")) {
             SettingRow(
-                Setting.devicesNetworkAdd, stringResource(Res.string.devices_network_no_wifi).takeIf { ssid == null && allowed },
+                Setting.devicesNetworkAdd,
+                stringResource(Res.string.devices_network_no_wifi).takeIf { ssid == null && allowed },
                 onClick = {
                     when {
                         ssid != null -> if (ssid !in networks.value) networks.set(networks.value + ssid)
@@ -299,7 +321,9 @@ private fun PairedDeviceRows(overview: SyncOverview?, onOpen: (String) -> Unit) 
     list.forEach { p ->
         Column(Modifier.testTag("device-${p.device.id}")) {
             SettingRow(
-                p.device.name, peerLine(p), onClick = { onOpen(p.device.id) },
+                p.device.name,
+                peerLine(p),
+                onClick = { onOpen(p.device.id) },
                 leading = { Icon(deviceIcon(p), null) },
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
@@ -335,14 +359,12 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
 
 /** Whether a peer is there, or when it was last seen; null when it has a problem, which [peerProblem] says instead. Shared by the Devices list and the tray. */
 @Composable
-internal fun peerPresence(p: PeerOverview): String? {
-    return when (p.state) {
-        PeerState.PROBLEM, PeerState.PAUSED -> null
-        PeerState.SYNCING, PeerState.CONNECTED -> p.status.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
-        PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
-        PeerState.UNREACHABLE -> stringResource(Res.string.devices_unreachable)
-        PeerState.NEVER_SEEN -> stringResource(Res.string.sync_never_seen)
-    }
+internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
+    PeerState.PROBLEM, PeerState.PAUSED -> null
+    PeerState.SYNCING, PeerState.CONNECTED -> p.status.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
+    PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+    PeerState.UNREACHABLE -> stringResource(Res.string.devices_unreachable)
+    PeerState.NEVER_SEEN -> stringResource(Res.string.sync_never_seen)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -354,7 +376,8 @@ private fun SyncDataChips(library: Library) {
     val scope = rememberCoroutineScope()
     FlowRow(
         Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         SyncType.entries.forEach { type ->
             val on = rememberPref(library, type.onPref)
@@ -362,8 +385,11 @@ private fun SyncDataChips(library: Library) {
             val title = stringResource(type.setting.title)
             val label = rows?.let { "$title · " + pluralStringResource(Res.plurals.sync_rows, it.toQuantity(), it) } ?: title
             FilterChip(
-                on.value, { scope.launch { sync.selection.setSyncs(type, !on.value) } }, { Text(label) },
-                Modifier.testTag("sync-type-${type.name.lowercase()}"), enabled = !paused.value,
+                on.value,
+                { scope.launch { sync.selection.setSyncs(type, !on.value) } },
+                { Text(label) },
+                Modifier.testTag("sync-type-${type.name.lowercase()}"),
+                enabled = !paused.value,
                 leadingIcon = if (on.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
             )
         }
@@ -378,8 +404,11 @@ private fun ConnectionRows(library: Library) {
     val port by library.deviceSync.boundPort.collectAsState()
     var guide by remember { mutableStateOf(false) }
     SettingRow(
-        Setting.firewallTitle, stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
-        Modifier.testTag("firewall"), onClick = { guide = !guide }, leading = { Icon(Icons.Default.Security, null) },
+        Setting.firewallTitle,
+        stringResource(Res.string.firewall_hint, (port ?: SYNC_PORT).toString(), MDNS_PORT.toString()),
+        Modifier.testTag("firewall"),
+        onClick = { guide = !guide },
+        leading = { Icon(Icons.Default.Security, null) },
     ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
 }
@@ -431,30 +460,41 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
                         }
                         // why: ADR 0034, the scan result reopens this dialog through App's pairLink flow, so this one closes first
                         scanner?.let { s ->
-                            TextButton({ s.scan(); onDismiss() }, Modifier.testTag("pair-scan")) {
+                            TextButton({
+                                s.scan()
+                                onDismiss()
+                            }, Modifier.testTag("pair-scan")) {
                                 Icon(Icons.Default.QrCodeScanner, null)
                                 Spacer(Modifier.width(Spacing.sm))
                                 Text(stringResource(Res.string.pair_scan))
                             }
                         }
                     }
+
                     is PairingState.Connecting -> {
                         Text(stringResource(Res.string.pair_connecting, s.address))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
+
                     is PairingState.Compare -> {
                         Text(stringResource(Res.string.pair_compare, s.peerName))
                         Text(
-                            s.code.chunked(3).joinToString(" "), Modifier.fillMaxWidth().testTag("pair-code"),
-                            style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            s.code.chunked(3).joinToString(" "),
+                            Modifier.fillMaxWidth().testTag("pair-code"),
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
                         Text(stringResource(Res.string.pair_compare_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+
                     is PairingState.Waiting -> {
                         Text(stringResource(Res.string.pair_waiting, s.peerName))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
+
                     is PairingState.Paired -> Text(stringResource(Res.string.pair_done, s.peerName))
+
                     is PairingState.Failed -> Text(stringResource(s.reason.text), color = MaterialTheme.colorScheme.error)
                 }
             }

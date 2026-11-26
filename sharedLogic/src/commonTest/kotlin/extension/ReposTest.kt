@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.KdfParams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
@@ -41,15 +41,17 @@ class ReposTest {
     }
 
     private fun lib(key: ByteArray = keys.public): Library = testLibrary(
-        HttpClient(MockEngine { req ->
-            val body = when (req.url.encodedPath) {
-                "/index.json" -> lenientJson.encodeToString(RepoIndex(Base64.encode(key), listOf(entry())))
-                "/m.json" -> lenientJson.encodeToString(man)
-                "/b.js" -> if (tampered) "$bundle//x" else bundle
-                else -> return@MockEngine respond("", HttpStatusCode.NotFound)
+        HttpClient(
+            MockEngine { req ->
+                val body = when (req.url.encodedPath) {
+                    "/index.json" -> lenientJson.encodeToString(RepoIndex(Base64.encode(key), listOf(entry())))
+                    "/m.json" -> lenientJson.encodeToString(man)
+                    "/b.js" -> if (tampered) "$bundle//x" else bundle
+                    else -> return@MockEngine respond("", HttpStatusCode.NotFound)
+                }
+                respond(body)
             }
-            respond(body)
-        }) { expectSuccess = true },
+        ) { expectSuccess = true },
     )
 
     private val url = "https://repo.test/index.json"
@@ -188,10 +190,19 @@ class ReposTest {
             it.addGrant("test.ext", "video.example.org")
         }
         fun backup(key: ByteArray) = testLibrary().let { s ->
-            runBlocking { s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo(url, Base64.encode(key)))); s.exportBackup() }
+            runBlocking {
+                s.db.extensions().insertRepos(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo(url, Base64.encode(key))))
+                s.exportBackup()
+            }
         }
-        installed().let { it.uninstall("test.ext"); assertTrue(it.db.extensions().listGrants().isEmpty()) }
-        installed().let { it.removeRepo(url); assertTrue(it.db.extensions().listGrants().isEmpty()) }
+        installed().let {
+            it.uninstall("test.ext")
+            assertTrue(it.db.extensions().listGrants().isEmpty())
+        }
+        installed().let {
+            it.removeRepo(url)
+            assertTrue(it.db.extensions().listGrants().isEmpty())
+        }
         installed().let {
             it.restoreBackup(it.previewRestore(backup(keys.public)), trusted = emptySet(), mode = RestoreMode.REPLACE)
             assertTrue(it.db.extensions().grantsOf("test.ext").isEmpty())

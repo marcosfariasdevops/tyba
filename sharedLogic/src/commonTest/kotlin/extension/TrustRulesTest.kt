@@ -37,7 +37,11 @@ class TrustRulesTest {
         )
         rows.forEachIndexed { i, r ->
             val incoming = manifest(r.domains).copy(version = r.version)
-            val got: Out = try { checkInstall(r.existing, incoming, r.repo, if (r.approved) r.domains.toSet() else emptySet())?.let { Approval(it.domains) } ?: Ok } catch (_: ExtensionRejected) { Rejected }
+            val got: Out = try {
+                checkInstall(r.existing, incoming, r.repo, if (r.approved) r.domains.toSet() else emptySet())?.let { Approval(it.domains) } ?: Ok
+            } catch (_: ExtensionRejected) {
+                Rejected
+            }
             assertEquals(r.expected, got, "row $i")
         }
     }

@@ -23,8 +23,13 @@ import java.security.MessageDigest
  * `<sha1(url)>.<ext>` (reused when it exists); on any failure the original track passes through. At most [parallelism] at a time, [timeoutMillis] each.
  */
 public suspend fun prepareSubtitles(
-    subs: List<Subtitle>, headers: Map<String, String>, readable: Set<SubtitleFormat>,
-    http: HttpClient, dir: File, parallelism: Int = 4, timeoutMillis: Long = 10_000,
+    subs: List<Subtitle>,
+    headers: Map<String, String>,
+    readable: Set<SubtitleFormat>,
+    http: HttpClient,
+    dir: File,
+    parallelism: Int = 4,
+    timeoutMillis: Long = 10_000,
 ): List<Subtitle> {
     val gate = Semaphore(parallelism)
     return coroutineScope {
@@ -35,7 +40,12 @@ public suspend fun prepareSubtitles(
 private fun Subtitle.withFormat(f: SubtitleFormat) = copy(format = f.name.lowercase())
 
 private suspend fun prepareOne(
-    s: Subtitle, headers: Map<String, String>, readable: Set<SubtitleFormat>, http: HttpClient, dir: File, timeoutMillis: Long,
+    s: Subtitle,
+    headers: Map<String, String>,
+    readable: Set<SubtitleFormat>,
+    http: HttpClient,
+    dir: File,
+    timeoutMillis: Long,
 ): Subtitle {
     resolveSubtitleFormat(s.format, s.url, null)?.takeIf { it in readable }?.let { return s.withFormat(it) }
     val cached = File(dir, sha1(s.url) + ".vtt")
@@ -44,8 +54,9 @@ private suspend fun prepareOne(
         withTimeoutOrNull(timeoutMillis) {
             val text = read(s.url, headers, http)
             val sniffed = resolveSubtitleFormat(s.format, s.url, text)
-            if (sniffed != null && sniffed in readable) s.withFormat(sniffed)
-            else {
+            if (sniffed != null && sniffed in readable) {
+                s.withFormat(sniffed)
+            } else {
                 dir.mkdirs()
                 cached.writeText(forEngine(text, s.format, s.url, readable).text)
                 s.copy(url = cached.path, format = "vtt")

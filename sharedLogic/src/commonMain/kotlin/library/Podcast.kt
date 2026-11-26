@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.sniffSubtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -40,7 +40,7 @@ public fun rankTranscripts(refs: List<TranscriptRef>): List<TranscriptRef> = ref
 
 /** Chapters from a Podcasting 2.0 chapters file, sorted by start; `toc: false` entries are left out. Empty when the text is not one. */
 public fun parseChaptersJson(text: String): List<Chapter> {
-    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix("﻿")) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
+    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix("")) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
     return list.mapNotNull { c ->
         val o = c as? JsonObject ?: return@mapNotNull null
         if ((o["toc"] as? JsonPrimitive)?.booleanOrNull == false) return@mapNotNull null
@@ -66,13 +66,20 @@ public fun parseVttCues(vtt: String): List<TranscriptCue> {
             val t = buf.joinToString(" ").replace(vttTag, "").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").trim()
             if (t.isNotEmpty()) out += TranscriptCue(s, e, t)
         }
-        cur = null; buf.clear()
+        cur = null
+        buf.clear()
     }
     for (line in vtt.removePrefix("﻿").lines()) {
         val m = vttTime.find(line)
         when {
-            m != null -> { flush(); val g = m.groupValues; cur = ms(g[1], g[2], g[3], g[4]) to ms(g[5], g[6], g[7], g[8]) }
+            m != null -> {
+                flush()
+                val g = m.groupValues
+                cur = ms(g[1], g[2], g[3], g[4]) to ms(g[5], g[6], g[7], g[8])
+            }
+
             line.isBlank() -> flush()
+
             cur != null -> buf += line.trim()
         }
     }
@@ -84,8 +91,11 @@ public fun parseVttCues(vtt: String): List<TranscriptCue> {
 public fun transcriptToVtt(text: String, type: String?): String? = runCatching {
     when (type?.substringBefore(';')?.trim()?.lowercase()) {
         "text/vtt" -> text
+
         "application/x-subrip", "application/srt" -> toWebVtt(text, SubtitleFormat.SRT)
+
         "application/json" -> transcriptJsonToWebVtt(text)
+
         else -> when (sniffSubtitle(text)) {
             SubtitleFormat.VTT -> text
             SubtitleFormat.SRT -> toWebVtt(text, SubtitleFormat.SRT)

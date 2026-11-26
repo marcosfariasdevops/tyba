@@ -177,7 +177,12 @@ public fun firstCopies(fresh: List<FeedItem>, known: List<FeedItem>, creatorOf: 
         val link = creatorOf(SubKey(f.source, f.creatorId)) ?: return@filter true
         val c = Norm(f)
         val list = seen.getOrPut(link) { ArrayList() }
-        if (list.any { it.item.source != f.source && it.matches(c) }) false else { list += c; true }
+        if (list.any { it.item.source != f.source && it.matches(c) }) {
+            false
+        } else {
+            list += c
+            true
+        }
     }
 }
 
@@ -230,12 +235,14 @@ public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, 
     val names = channels.map { normalizeText(it.name) }
     val compact = names.map { it.replace(" ", "") }
     val out = ArrayList<Pair<Subscription, Subscription>>()
-    for (i in channels.indices) for (j in i + 1 until channels.size) {
-        val a = channels[i]
-        val b = channels[j]
-        if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
-        if (settled(a, b, links, dismissed)) continue
-        out += a to b
+    for (i in channels.indices) {
+        for (j in i + 1 until channels.size) {
+            val a = channels[i]
+            val b = channels[j]
+            if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
+            if (settled(a, b, links, dismissed)) continue
+            out += a to b
+        }
     }
     return out
 }
@@ -259,11 +266,13 @@ public fun seriesCandidates(subscriptions: List<Subscription>, links: MediaLinks
     val series = subscriptions.filter { it.kind == SubscriptionKind.SERIES }
     val titles = series.map { normalizeText(it.name) }
     val out = ArrayList<Pair<Subscription, Subscription>>()
-    for (i in series.indices) for (j in i + 1 until series.size) {
-        val a = series[i]
-        val b = series[j]
-        if (!similarNormalizedTitles(titles[i], titles[j]) || settled(a, b, links, dismissed)) continue
-        out += a to b
+    for (i in series.indices) {
+        for (j in i + 1 until series.size) {
+            val a = series[i]
+            val b = series[j]
+            if (!similarNormalizedTitles(titles[i], titles[j]) || settled(a, b, links, dismissed)) continue
+            out += a to b
+        }
     }
     return out
 }

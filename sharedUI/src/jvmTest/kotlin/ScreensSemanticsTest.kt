@@ -7,11 +7,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
@@ -36,18 +36,20 @@ class ScreensSemanticsTest {
 
     @Test
     fun channelIsOneNodeWithOpenLabel() {
-        for (density in listOf(FeedDensity.LIST, FeedDensity.AUTO)) runComposeUiTest {
-            val db = testDatabase()
-            val library = testLibrary(db)
-            runBlocking {
-                db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
-                library.setDensity(LayoutScreen.SUBSCRIPTIONS, density)
+        for (density in listOf(FeedDensity.LIST, FeedDensity.AUTO)) {
+            runComposeUiTest {
+                val db = testDatabase()
+                val library = testLibrary(db)
+                runBlocking {
+                    db.subscriptions().upsert(Subscription("rss", "c1", "Alpha"))
+                    library.setDensity(LayoutScreen.SUBSCRIPTIONS, density)
+                }
+                setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+                waitForIdle()
+                val alpha = onAllNodes(hasText("Alpha"))
+                alpha.assertCountEquals(1)
+                assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
             }
-            setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
-            waitForIdle()
-            val alpha = onAllNodes(hasText("Alpha"))
-            alpha.assertCountEquals(1)
-            assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         }
     }
 

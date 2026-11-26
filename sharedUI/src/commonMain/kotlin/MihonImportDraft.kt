@@ -62,7 +62,10 @@ internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<
 
     /** The mapping [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon] takes. */
     fun mapping(): MihonMapping = MihonMapping(
-        categories.toMap(), preview.sources.associate { it.id to picks[it.id]?.extensionId }, hosts?.baseUrls.orEmpty(), follow,
+        categories.toMap(),
+        preview.sources.associate { it.id to picks[it.id]?.extensionId },
+        hosts?.baseUrls.orEmpty(),
+        follow,
     )
 }
 

@@ -52,8 +52,12 @@ internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
             return
         }
         val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { result.complete(true) }
-            override fun onAuthenticationError(code: Int, message: CharSequence) { result.complete(false) }
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                result.complete(true)
+            }
+            override fun onAuthenticationError(code: Int, message: CharSequence) {
+                result.complete(false)
+            }
         }
         val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(reason)
             .setAllowedAuthenticators(authenticators(Build.VERSION.SDK_INT)).build()

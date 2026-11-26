@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PanelTab
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.ownOrItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.panelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.partPosition
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.ownOrItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.shownTab
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.showsEntries
 import kotlin.test.Test

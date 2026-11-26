@@ -10,7 +10,9 @@ import kotlin.time.TimeSource
 internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds, private val time: TimeSource = TimeSource.Monotonic) {
     private var last = time.markNow()
     fun due(pending: Int): Boolean = pending >= size || (pending > 0 && last.elapsedNow() >= every)
-    fun flushed() { last = time.markNow() }
+    fun flushed() {
+        last = time.markNow()
+    }
 }
 
 /**

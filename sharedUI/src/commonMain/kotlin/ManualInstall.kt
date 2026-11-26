@@ -1,15 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FileDownload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.vinceglb.filekit.dialogs.FileKitMode
@@ -29,6 +28,7 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
@@ -44,32 +44,45 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
     var pasting by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<List<String>>(emptyList()) }
     var rejected by remember { mutableStateOf<List<String>>(emptyList()) }
-    fun reset() { done = emptyList(); rejected = emptyList() }
+    fun reset() {
+        done = emptyList()
+        rejected = emptyList()
+    }
     // why: Android reports .tar.gz and .jar under assorted MIME types, so the picker takes any file and the archive is sniffed by its bytes
     val picker = rememberFilePickerLauncher(type = FileKitType.File(), mode = FileKitMode.Multiple()) { files ->
-        if (!files.isNullOrEmpty()) r.run {
-            reset()
-            val read = files.map { f -> f.name to runCatching { readExtensionArchive(f.readBytes()) } }
-            rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.errorText()}" } }
-            pending = read.mapNotNull { it.second.getOrNull() }
+        if (!files.isNullOrEmpty()) {
+            r.run {
+                reset()
+                val read = files.map { f -> f.name to runCatching { readExtensionArchive(f.readBytes()) } }
+                rejected = read.mapNotNull { (name, res) -> res.exceptionOrNull()?.let { "$name: ${it.errorText()}" } }
+                pending = read.mapNotNull { it.second.getOrNull() }
+            }
         }
     }
 
     Section(SettingsSection.MANUAL_INSTALL, shown) {
         SettingNote(stringResource(Res.string.ext_manual_hint))
         ActionRow(
-            stringResource(Res.string.ext_manual_title), stringResource(Res.string.ext_manual_formats),
-            action = stringResource(Res.string.ext_manual_file), enabled = !r.busy,
-            secondary = stringResource(Res.string.ext_manual_paste), onSecondary = { reset(); pasting = true },
+            stringResource(Res.string.ext_manual_title),
+            stringResource(Res.string.ext_manual_formats),
+            action = stringResource(Res.string.ext_manual_file),
+            enabled = !r.busy,
+            secondary = stringResource(Res.string.ext_manual_paste),
+            onSecondary = {
+                reset()
+                pasting = true
+            },
         ) { picker.launch() }
         r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
         rejected.forEach { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
         if (done.isNotEmpty()) SettingNote(stringResource(Res.string.ext_manual_done, done.joinToString(", ")))
     }
 
-    if (pasting) PasteDialog(onDismiss = { pasting = false }) { manifest, code ->
-        pasting = false
-        r.run { pending = listOf(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray())) }
+    if (pasting) {
+        PasteDialog(onDismiss = { pasting = false }) { manifest, code ->
+            pasting = false
+            r.run { pending = listOf(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray())) }
+        }
     }
     pending.firstOrNull()?.let { ext ->
         val m = ext.manifest
@@ -85,7 +98,13 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 }
             },
             confirmButton = {
-                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, { pending = pending.drop(1); r.run { library.installUnsigned(ext, approved = m.domains.toSet()); done = done + m.name } })
+                ConfirmButton(stringResource(Res.string.ext_install), Icons.Default.FileDownload, {
+                    pending = pending.drop(1)
+                    r.run {
+                        library.installUnsigned(ext, approved = m.domains.toSet())
+                        done = done + m.name
+                    }
+                })
             },
             dismissButton = { TextButton({ pending = pending.drop(1) }) { Text(stringResource(Res.string.common_cancel)) } },
         )

@@ -46,23 +46,46 @@ public data class TrackerRecord(
 
 @Dao
 public interface PendingProgressDao {
-    @Query("SELECT * FROM pending_progress") public suspend fun list(): List<PendingProgress>
-    @Query("SELECT * FROM pending_progress WHERE source = :source AND seriesId = :seriesId") public suspend fun forWork(source: String, seriesId: String): List<PendingProgress>
-    @Query("SELECT EXISTS(SELECT 1 FROM pending_progress WHERE source = :source AND seriesId = :seriesId)") public suspend fun hasAny(source: String, seriesId: String): Boolean
-    @Insert(onConflict = OnConflictStrategy.IGNORE) public suspend fun insertIgnore(rows: List<PendingProgress>): List<Long>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<PendingProgress>)
+    @Query("SELECT * FROM pending_progress")
+    public suspend fun list(): List<PendingProgress>
+
+    @Query("SELECT * FROM pending_progress WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun forWork(source: String, seriesId: String): List<PendingProgress>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM pending_progress WHERE source = :source AND seriesId = :seriesId)")
+    public suspend fun hasAny(source: String, seriesId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public suspend fun insertIgnore(rows: List<PendingProgress>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun insertAll(rows: List<PendingProgress>)
+
     @Delete public suspend fun delete(rows: List<PendingProgress>)
-    @Query("DELETE FROM pending_progress WHERE source = :source AND seriesId = :seriesId") public suspend fun deleteForWork(source: String, seriesId: String)
-    @Query("DELETE FROM pending_progress") public suspend fun deleteAll()
+
+    @Query("DELETE FROM pending_progress WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun deleteForWork(source: String, seriesId: String)
+
+    @Query("DELETE FROM pending_progress")
+    public suspend fun deleteAll()
 }
 
 @Dao
 public interface TrackerRecordDao {
-    @Query("SELECT * FROM tracker_records") public suspend fun list(): List<TrackerRecord>
-    @Query("SELECT * FROM tracker_records WHERE source = :source AND seriesId = :seriesId") public suspend fun forWork(source: String, seriesId: String): List<TrackerRecord>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun upsertAll(rows: List<TrackerRecord>)
-    @Query("DELETE FROM tracker_records WHERE source = :source AND seriesId = :seriesId") public suspend fun deleteForWork(source: String, seriesId: String)
-    @Query("DELETE FROM tracker_records") public suspend fun deleteAll()
+    @Query("SELECT * FROM tracker_records")
+    public suspend fun list(): List<TrackerRecord>
+
+    @Query("SELECT * FROM tracker_records WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun forWork(source: String, seriesId: String): List<TrackerRecord>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun upsertAll(rows: List<TrackerRecord>)
+
+    @Query("DELETE FROM tracker_records WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun deleteForWork(source: String, seriesId: String)
+
+    @Query("DELETE FROM tracker_records")
+    public suspend fun deleteAll()
 }
 
 /** Each of [pending] with the item of [items] it names: by chapter link first, then by number when exactly one item not yet matched has it. */
@@ -72,7 +95,12 @@ internal fun matchPending(pending: List<PendingProgress>, items: List<Item>): Li
     val rest = mutableListOf<PendingProgress>()
     for (p in pending) {
         val hit = items.firstOrNull { it !in taken && chapterPath(it.url) == p.chapterUrl }
-        if (hit == null) rest += p else { taken += hit; out += p to hit }
+        if (hit == null) {
+            rest += p
+        } else {
+            taken += hit
+            out += p to hit
+        }
     }
     for (p in rest) {
         val n = p.number ?: continue
@@ -111,8 +139,10 @@ internal suspend fun Library.applyPendingProgress(source: String, seriesId: Stri
                         val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
                         base.copy(positionMillis = position, durationMillis = duration, finished = true, lastWatchedAtMillis = p.addedAtMillis, deviceId = deviceId, deviceName = deviceName)
                     }
+
                     !p.finished && p.page > 0 && row == null ->
                         base.copy(positionMillis = p.page.toLong(), durationMillis = null, finished = false, deviceId = deviceId, deviceName = deviceName)
+
                     else -> null
                 }
                 if (next != null) {

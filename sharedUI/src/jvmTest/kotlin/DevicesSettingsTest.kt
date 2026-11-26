@@ -8,11 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -87,7 +87,11 @@ class DevicesSettingsTest {
         setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
-        scanner = object : QrScanner { override fun scan() { scans++ } }
+        scanner = object : QrScanner {
+            override fun scan() {
+                scans++
+            }
+        }
         setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
@@ -96,10 +100,14 @@ class DevicesSettingsTest {
     private class FakeReach(exempt: Boolean) : BackgroundReach {
         override val batteryExempt = kotlinx.coroutines.flow.MutableStateFlow(exempt)
         var asked = 0
-        override fun requestBatteryExemption() { asked++ }
+        override fun requestBatteryExemption() {
+            asked++
+        }
         override val wifiNameAllowed = kotlinx.coroutines.flow.MutableStateFlow(true)
         var wifiAsked = 0
-        override fun requestWifiName() { wifiAsked++ }
+        override fun requestWifiName() {
+            wifiAsked++
+        }
     }
 
     private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) =

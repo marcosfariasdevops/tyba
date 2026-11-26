@@ -1,16 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
@@ -63,7 +63,10 @@ public fun normalizeServer(raw: String): String? {
 
 /** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
 public suspend fun Library.setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
-    if (raw.isBlank()) { set(s.pref, s.default); return true }
+    if (raw.isBlank()) {
+        set(s.pref, s.default)
+        return true
+    }
     val url = normalizeServer(raw) ?: return false
     set(s.pref, url)
     return true
@@ -92,6 +95,7 @@ internal fun hashPrefix(videoId: String): String =
 private val json = Json { ignoreUnknownKeys = true }
 
 @Serializable private class SbVideo(val videoID: String, val segments: List<SbSegment> = emptyList())
+
 @Serializable private class SbSegment(val category: String, val segment: List<Double>, val actionType: String = "skip")
 
 /** Skip segments for [videoId] out of a hash-prefix response, which also holds other videos. */
@@ -142,7 +146,9 @@ public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
 }.combine(pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
 @Serializable private class DaTitle(val title: String, val original: Boolean = false, val votes: Int = 0, val locked: Boolean = false)
+
 @Serializable private class DaThumb(val timestamp: Double? = null, val original: Boolean = false, val votes: Int = 0, val locked: Boolean = false)
+
 @Serializable private class DaVideo(
     val titles: List<DaTitle> = emptyList(),
     val thumbnails: List<DaThumb> = emptyList(),
@@ -154,6 +160,7 @@ public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
 private val KEEP_CASE = Regex("(^|\\s)>(\\S)")
 
 /** The branding for [videoId] out of a hash-prefix response. Only the top submission counts, and only when locked or not voted down. */
+
 /** [t] seconds with a decimal point and at most 3 decimals, as the thumbnail server needs ("10.0", "12.5"; "10" answers 400). */
 internal fun deArrowTime(t: Double): String {
     val ms = (t * 1000).roundToLong()
@@ -175,7 +182,9 @@ internal fun parseBranding(body: String, videoId: String, config: DeArrowConfig,
         val duration = v.videoDuration?.takeIf { it > 0 } ?: durationSeconds?.takeIf { it > 0 }?.toDouble()
         val random = v.randomTime
         if (duration != null && random != null) deArrowThumbnailUrl(config.thumbnailServer, videoId, random * duration) else null
-    } else null
+    } else {
+        null
+    }
     return Branding(title, thumb)
 }
 

@@ -14,8 +14,10 @@ internal const val HOUR_MILLIS: Long = 60L * 60 * 1000
 internal const val DAY_MILLIS: Long = 24 * HOUR_MILLIS
 internal const val FREQUENT_WINDOW_MILLIS: Long = 30 * DAY_MILLIS
 internal const val OCCASIONAL_WINDOW_MILLIS: Long = 182 * DAY_MILLIS
+
 // why: a view loses half its weight every two weeks, so a channel watched daily last month ranks below one watched today
 private const val SCORE_HALF_LIFE_MILLIS: Double = 14.0 * DAY_MILLIS
+
 /** A channel is never left unchecked longer than this, whatever its upload cadence says. */
 public const val MAX_UNCHECKED_MILLIS: Long = 30 * DAY_MILLIS
 private const val MIN_UPLOADS_FOR_CADENCE = 3

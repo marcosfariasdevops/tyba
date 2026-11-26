@@ -2,46 +2,34 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.IntOffset
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.chaptersInComment
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentTimes
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,21 +45,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.widthIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.orderThreads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThread
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
-import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThread
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.chaptersInComment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentTimes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.orderThreads
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
@@ -87,7 +87,11 @@ private val PREFETCH_DISTANCE = 600.dp
 
 /** The comments under the video's description, in the page's own scroll ([page]): pages load as the page nears its end, replies when a thread is expanded. */
 @Composable
-internal fun CommentsBelow(threads: CommentThreads, item: PlayItem, onSeek: (Long) -> Unit, page: ScrollState,
+internal fun CommentsBelow(
+    threads: CommentThreads,
+    item: PlayItem,
+    onSeek: (Long) -> Unit,
+    page: ScrollState,
     modifier: Modifier = Modifier,
     order: CommentOrder = CommentOrder.LIKED,
     onOrder: (CommentOrder) -> Unit = {},
@@ -144,12 +148,16 @@ private fun Footer(loading: Boolean, failed: Boolean, empty: Boolean, noneHearte
     Box(Modifier.fillMaxWidth().padding(Spacing.sm), contentAlignment = Alignment.Center) {
         when {
             loading -> LoadingIndicator()
+
             failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(Res.string.comments_below_failed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onRetry) { Text(stringResource(Res.string.player_retry)) }
             }
+
             empty -> Text(stringResource(Res.string.comments_below_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             noneHearted && !more -> Text(stringResource(Res.string.comments_order_hearted_none), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             more -> TextButton(onRetry) { Text(stringResource(if (paused) Res.string.autoload_busy else Res.string.comments_load_more)) }
         }
     }
@@ -163,9 +171,13 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
         if (t.comment.repliesCursor != null) {
             TextButton(onToggle, Modifier.padding(start = 44.dp)) {
                 Text(
-                    if (t.expanded) stringResource(Res.string.comments_hide_replies)
-                    else if (count == null) stringResource(Res.string.comments_more_replies)
-                    else pluralStringResource(Res.plurals.comments_replies, count.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), compactCount(count)),
+                    if (t.expanded) {
+                        stringResource(Res.string.comments_hide_replies)
+                    } else if (count == null) {
+                        stringResource(Res.string.comments_more_replies)
+                    } else {
+                        pluralStringResource(Res.plurals.comments_replies, count.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), compactCount(count))
+                    },
                 )
             }
         }
@@ -189,41 +201,50 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
     val listed = remember(c.text) { chaptersInComment(c.text) }
     val chapters = listed?.mapIndexed { i, ch -> if (ch.title.isBlank()) ch.copy(title = stringResource(Res.string.comments_chapter_numbered, i + 1)) else ch }
     val using = use.current?.commentId == c.id
-    CommentMenuArea(c, chapters, using, use, onSeek) { Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Surface(
-                shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
-                color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            ) {
-                Column(Modifier.widthIn(min = 120.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(Res.string.comments_pinned), Modifier.size(14.dp))
+    CommentMenuArea(c, chapters, using, use, onSeek) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Surface(
+                    shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
+                    color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Column(Modifier.widthIn(min = 120.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(Res.string.comments_pinned), Modifier.size(14.dp))
+                        }
+                        var expanded by remember(c.id) { mutableStateOf(false) }
+                        var overflow by remember(c.id) { mutableStateOf(false) }
+                        LinkedText(
+                            c.text,
+                            context,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+                            overflow = TextOverflow.Ellipsis,
+                            current = item,
+                            onSeek = onSeek,
+                            onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+                        )
+                        if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
                     }
-                    var expanded by remember(c.id) { mutableStateOf(false) }
-                    var overflow by remember(c.id) { mutableStateOf(false) }
-                    LinkedText(
-                        c.text, context, style = MaterialTheme.typography.bodyMedium,
-                        maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES, overflow = TextOverflow.Ellipsis,
-                        current = item, onSeek = onSeek,
-                        onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
-                    )
-                    if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(Res.string.comments_read_more)) }
+                }
+                Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted) }
+                    c.likes?.let { Text(stringResource(Res.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = muted) }
+                    if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
+                }
+                if (chapters != null) {
+                    if (using) {
+                        FilledTonalButton(use.onStop) { Text(stringResource(Res.string.comments_stop_chapters)) }
+                    } else {
+                        OutlinedButton({ use.onUse(c, chapters) }) { Text(pluralStringResource(Res.plurals.comments_use_n_chapters, chapters.size, chapters.size)) }
+                    }
                 }
             }
-            Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted) }
-                c.likes?.let { Text(stringResource(Res.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = muted) }
-                if (c.hearted) Icon(Icons.Default.Favorite, stringResource(Res.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
-            }
-            if (chapters != null) {
-                if (using) FilledTonalButton(use.onStop) { Text(stringResource(Res.string.comments_stop_chapters)) }
-                else OutlinedButton({ use.onUse(c, chapters) }) { Text(pluralStringResource(Res.plurals.comments_use_n_chapters, chapters.size, chapters.size)) }
-            }
         }
-    } }
+    }
 }
 
 /** What the comments below do with chapters: which comment's are in use, and how to put a comment's in or take them out. */
@@ -236,7 +257,8 @@ private fun ChaptersBanner(using: CommentChapters, onStop: () -> Unit) {
             Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(18.dp))
             Text(
                 pluralStringResource(Res.plurals.comments_chapters_from, using.chapters.size, using.chapters.size, using.author),
-                Modifier.weight(1f).padding(start = Spacing.sm), style = MaterialTheme.typography.labelLarge,
+                Modifier.weight(1f).padding(start = Spacing.sm),
+                style = MaterialTheme.typography.labelLarge,
             )
             TextButton(onStop) { Text(stringResource(Res.string.player_undo)) }
         }
@@ -262,23 +284,43 @@ private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean
                     }
                 }
             }
-            .pointerInput(c.id) { detectTapGestures(onLongPress = { at = it; open = true }) },
+            .pointerInput(c.id) {
+                detectTapGestures(onLongPress = {
+                    at = it
+                    open = true
+                })
+            },
     ) {
         content()
         // why: a 1 px anchor at the pointer, so the menu opens where the click was and flips around that point, not around the whole comment
         Box(Modifier.offset { IntOffset(at.x.toInt(), at.y.toInt()) }.size(1.dp)) {
             DropdownMenu(open, { open = false }) {
-                if (using) DropdownMenuItem({ Text(stringResource(Res.string.comments_stop_chapters)) }, { open = false; use.onStop() }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) })
-                else DropdownMenuItem(
-                    { Text(if (chapters == null) stringResource(Res.string.comments_use_chapters_none) else stringResource(Res.string.comments_use_chapters, chapters.size)) },
-                    { open = false; chapters?.let { use.onUse(c, it) } },
-                    enabled = chapters != null,
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) },
-                )
-                times.forEach { s ->
-                    DropdownMenuItem({ Text(stringResource(Res.string.comments_jump_to, formatTime(s * 1000))) }, { open = false; onSeek(s * 1000) }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+                if (using) {
+                    DropdownMenuItem({ Text(stringResource(Res.string.comments_stop_chapters)) }, {
+                        open = false
+                        use.onStop()
+                    }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) })
+                } else {
+                    DropdownMenuItem(
+                        { Text(if (chapters == null) stringResource(Res.string.comments_use_chapters_none) else stringResource(Res.string.comments_use_chapters, chapters.size)) },
+                        {
+                            open = false
+                            chapters?.let { use.onUse(c, it) }
+                        },
+                        enabled = chapters != null,
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) },
+                    )
                 }
-                DropdownMenuItem({ Text(stringResource(Res.string.comments_copy_text)) }, { open = false; clipboard.setText(AnnotatedString(c.text)) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
+                times.forEach { s ->
+                    DropdownMenuItem({ Text(stringResource(Res.string.comments_jump_to, formatTime(s * 1000))) }, {
+                        open = false
+                        onSeek(s * 1000)
+                    }, leadingIcon = { Icon(Icons.Default.PlayArrow, null) })
+                }
+                DropdownMenuItem({ Text(stringResource(Res.string.comments_copy_text)) }, {
+                    open = false
+                    clipboard.setText(AnnotatedString(c.text))
+                }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
             }
         }
     }

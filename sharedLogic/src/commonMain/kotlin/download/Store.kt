@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import java.io.File
 
 /** Where downloads live. Never deletes or moves a file outside every download location (a restored backup can carry any path). */
@@ -45,7 +45,10 @@ internal class DownloadStore(private val library: Library, private val host: Dow
         if (e.path?.let(::File)?.isDirectory == true) return moveChapter(e, target, save)
         val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: return false
         val copied = mutableListOf<File>()
-        fun copy(f: File) = File(target, f.name).also { copied += it; f.copyTo(it, overwrite = true) }
+        fun copy(f: File) = File(target, f.name).also {
+            copied += it
+            f.copyTo(it, overwrite = true)
+        }
         val subs = decodeSubtitles(e.subtitlesJson)
         val moved: File
         val newSubs: List<Subtitle>

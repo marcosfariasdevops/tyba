@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
@@ -20,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 
 /** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */
 internal enum class ChannelFilter { MATCHED, ADDED, BANNED }
@@ -56,28 +56,36 @@ internal class GroupDraft(val groupId: Long?) {
     val ready: Boolean get() = opened != null && model != null
 
     private var nameState by mutableStateOf("")
+
     /** The group's name; setting it clears [error]. */
     var name: String
         get() = nameState
-        set(value) { nameState = value; error = null }
+        set(value) {
+            nameState = value
+            error = null
+        }
     var types by mutableStateOf<Set<ContentType>>(emptySet())
     var sources by mutableStateOf<Set<String>>(emptySet())
     var allChannels by mutableStateOf(false)
     var fields by mutableStateOf(setOf(RuleField.NAME))
     var ruleText by mutableStateOf("")
     var regex by mutableStateOf(false)
+
     /** The channels added by hand; changed only by [toggle]. */
     var added by mutableStateOf<Set<SubKey>>(emptySet())
         private set
+
     /** The channels banned; changed only by [toggle] and [unban]. */
     var banned by mutableStateOf<Set<SubKey>>(emptySet())
         private set
     var excluded by mutableStateOf<Set<Long>>(emptySet())
+
     /** The ids of the ticked media links; changed only by [toggleMediaLink]. */
     var mediaLinks by mutableStateOf<Set<Long>>(emptySet())
         private set
     var filters by mutableStateOf(setOf(ChannelFilter.MATCHED, ChannelFilter.ADDED))
     var query by mutableStateOf("")
+
     /** The last save's refusal, shown under the name; null when none. */
     var error by mutableStateOf<String?>(null)
         private set
@@ -137,8 +145,11 @@ internal class GroupDraft(val groupId: Long?) {
 
     private val leftOutInState by derivedStateOf {
         val m = model
-        if (m == null || !hasRule) emptyMap()
-        else others.filter { it.id in excluded }.flatMap { g -> m.baseOf(g.id).map { it to g.name } }.groupBy({ it.first }, { it.second })
+        if (m == null || !hasRule) {
+            emptyMap()
+        } else {
+            others.filter { it.id in excluded }.flatMap { g -> m.baseOf(g.id).map { it to g.name } }.groupBy({ it.first }, { it.second })
+        }
     }
 
     /** Left-out match to the names of the excluded groups holding it; empty without a rule. */
@@ -173,10 +184,14 @@ internal class GroupDraft(val groupId: Long?) {
     }
 
     /** Ticks or unticks media link [id]: its followed members join or leave with it (ADR 0071). */
-    fun toggleMediaLink(id: Long) { mediaLinks = if (id in mediaLinks) mediaLinks - id else mediaLinks + id }
+    fun toggleMediaLink(id: Long) {
+        mediaLinks = if (id in mediaLinks) mediaLinks - id else mediaLinks + id
+    }
 
     /** Takes [key] off the ban list. */
-    fun unban(key: SubKey) { banned = banned - key }
+    fun unban(key: SubKey) {
+        banned = banned - key
+    }
 
     fun leftOut(key: SubKey): Boolean = key in ruleMatched && key in leftOutIn && inSources(key)
 
@@ -220,8 +235,9 @@ internal class GroupDraft(val groupId: Long?) {
         val o = checkNotNull(opened) { "save before load" }
         val saved = if (allChannels) null else rule
         try {
-            if (groupId == null) library.createGroup(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
-            else {
+            if (groupId == null) {
+                library.createGroup(name, types, sources, allChannels, added, saved, banned, excluded, mediaLinks)
+            } else {
                 val base = model?.groups?.firstOrNull { it.id == groupId } ?: o.group
                 library.updateGroup(base.copy(name = name, types = types, sources = sources, allChannels = allChannels).withRule(saved), added, banned, excluded, mediaLinks)
             }
@@ -249,10 +265,14 @@ internal class GroupDraft(val groupId: Long?) {
                 listOf(
                     listOfNotNull(d.groupId),
                     // why: the opened group's row is rebuilt from its saved parts, which are all a save and the dirty check read
-                    if (o == null) emptyList<Any>() else listOf(
-                        o.name, o.types.map { it.name }, o.sources.toList(), o.allChannels, ruleList(o.rule), keys(o.added), keys(o.banned), o.excluded.toList(),
-                        o.group.id, o.group.position, o.group.autoCategory.orEmpty(), o.group.autoCategory != null, o.mediaLinks.toList(),
-                    ),
+                    if (o == null) {
+                        emptyList<Any>()
+                    } else {
+                        listOf(
+                            o.name, o.types.map { it.name }, o.sources.toList(), o.allChannels, ruleList(o.rule), keys(o.added), keys(o.banned), o.excluded.toList(),
+                            o.group.id, o.group.position, o.group.autoCategory.orEmpty(), o.group.autoCategory != null, o.mediaLinks.toList(),
+                        )
+                    },
                     d.name, d.types.map { it.name }, d.sources.toList(), d.allChannels, d.fields.map { it.name }, d.ruleText, d.regex,
                     keys(d.added), keys(d.banned), d.excluded.toList(), d.filters.map { it.name }, d.query, d.mediaLinks.toList(),
                 )
@@ -267,7 +287,12 @@ internal class GroupDraft(val groupId: Long?) {
                         val sources = (o[2] as List<String>).toSet()
                         val rule = ruleOf(o[4] as List<Any>)
                         val group = Group(
-                            id = o[8] as Long, name = o[0] as String, position = o[9] as Int, types = types, sources = sources, allChannels = o[3] as Boolean,
+                            id = o[8] as Long,
+                            name = o[0] as String,
+                            position = o[9] as Int,
+                            types = types,
+                            sources = sources,
+                            allChannels = o[3] as Boolean,
                             autoCategory = (o[10] as String).takeIf { o[11] as Boolean },
                         ).let { if (rule == null) it else it.withRule(rule) }
                         d.opened = Opened(

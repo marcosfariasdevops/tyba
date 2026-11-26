@@ -39,5 +39,8 @@ internal fun Modifier.queueBounce(pulse: Int): Modifier {
             scale.animateTo(1f, tween(125))
         }
     }
-    return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+    return graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
 }

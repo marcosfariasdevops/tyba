@@ -201,12 +201,14 @@ class MediaLinksTest {
         lib.addToMediaLink(id, pt.asMember())
         lib.addToMediaLink(id, rss.asMember())
         lib.subscriptions.remove(rss.source, rss.creatorId)
-        lib.db.feed().upsertAll(listOf(
-            FeedItem(yt.source, "old", yt.creatorId, "Alice", ContentType.VIDEO, "old", "u", publishedAtMillis = 1),
-            FeedItem(anime.source, "ep", anime.creatorId, "Alice: the anime", ContentType.VIDEO, "ep", "u", publishedAtMillis = 5),
-            FeedItem(yt.source, "mid", yt.creatorId, "Alice", ContentType.VIDEO, "mid", "u", publishedAtMillis = 3),
-            FeedItem(yt2.source, "bob", yt2.creatorId, "Bob", ContentType.VIDEO, "bob", "u", publishedAtMillis = 9),
-        ))
+        lib.db.feed().upsertAll(
+            listOf(
+                FeedItem(yt.source, "old", yt.creatorId, "Alice", ContentType.VIDEO, "old", "u", publishedAtMillis = 1),
+                FeedItem(anime.source, "ep", anime.creatorId, "Alice: the anime", ContentType.VIDEO, "ep", "u", publishedAtMillis = 5),
+                FeedItem(yt.source, "mid", yt.creatorId, "Alice", ContentType.VIDEO, "mid", "u", publishedAtMillis = 3),
+                FeedItem(yt2.source, "bob", yt2.creatorId, "Bob", ContentType.VIDEO, "bob", "u", publishedAtMillis = 9),
+            )
+        )
         assertEquals(listOf("ep", "mid", "old"), lib.mediaLinkUploads(id).first().map { it.itemId })
     }
 
@@ -221,11 +223,13 @@ class MediaLinksTest {
     @Test fun groupHoldsOnlyTheMemberAddedUntilItsLinkIsTicked() = runTest {
         val lib = seeded()
         val g = lib.createGroup("G", members = listOf(yt.key))
-        lib.db.feed().upsertAll(listOf(
-            FeedItem(yt.source, "v1", yt.creatorId, "Alice", ContentType.VIDEO, "v1", "u", publishedAtMillis = 3),
-            FeedItem(pt.source, "v2", pt.creatorId, "alice", ContentType.VIDEO, "v2", "u", publishedAtMillis = 2),
-            FeedItem(yt2.source, "v3", yt2.creatorId, "Bob", ContentType.VIDEO, "v3", "u", publishedAtMillis = 1),
-        ))
+        lib.db.feed().upsertAll(
+            listOf(
+                FeedItem(yt.source, "v1", yt.creatorId, "Alice", ContentType.VIDEO, "v1", "u", publishedAtMillis = 3),
+                FeedItem(pt.source, "v2", pt.creatorId, "alice", ContentType.VIDEO, "v2", "u", publishedAtMillis = 2),
+                FeedItem(yt2.source, "v3", yt2.creatorId, "Bob", ContentType.VIDEO, "v3", "u", publishedAtMillis = 1),
+            )
+        )
         suspend fun ids() = lib.feed(FeedFilter(groupId = g)).first().map { it.itemId }
         assertEquals(listOf("v1"), ids())
         val link = lib.newMediaLink(yt.asMember(), pt.asMember())
@@ -247,8 +251,13 @@ class MediaLinksTest {
         val thin = MediaLink(id = 4, name = "Thin", createdAtMillis = 0)
         fun member(link: MediaLink, s: Subscription, pos: Int) = MediaLinkMember(link.id, s.source, SubscriptionKind.CHANNEL, s.creatorId, s.name, position = pos)
         val members = listOf(
-            member(tieB, yt, 1), member(tieB, pt, 0), member(tieA, yt, 0), member(tieA, rss, 1),
-            member(old, yt, 0), member(old, pt, 1), member(thin, yt, 0),
+            member(tieB, yt, 1),
+            member(tieB, pt, 0),
+            member(tieA, yt, 0),
+            member(tieA, rss, 1),
+            member(old, yt, 0),
+            member(old, pt, 1),
+            member(thin, yt, 0),
         )
         val links = mediaLinks(listOf(tieB, thin, tieA, old), members, listOf(yt, rss))
         assertEquals(listOf(9L, 2L, 3L), links.links.map { it.id })
@@ -285,7 +294,8 @@ class MediaLinksTest {
                 s(yt2.source, "b", yt2.creatorId, 20, 100_000),
                 s(RSS_SOURCE, "c", null, 30, 10_000),
             ),
-            ZoneOffset.UTC, lib.links(),
+            ZoneOffset.UTC,
+            lib.links(),
         )
         assertEquals(listOf("Alice", yt2.creatorId, null), stats.channels.map { it.name })
         val alice = stats.channels[0]
@@ -305,7 +315,8 @@ class MediaLinksTest {
         val links = mediaLinks(listOf(newer, older), listOf(m(newer, yt, 0), m(newer, rss, 1), m(older, yt, 0), m(older, pt, 1)), listOf(yt, pt, rss))
         val stats = watchStats(
             listOf(WatchSession(yt.source, "a", ContentType.VIDEO, "a", yt.creatorId, "Alice", 0, 60_000, 60_000)),
-            ZoneOffset.UTC, links,
+            ZoneOffset.UTC,
+            links,
         )
         assertEquals(1, stats.channels.size)
         assertEquals(2L, stats.channels.single().mediaLinkId)

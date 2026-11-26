@@ -18,12 +18,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
-import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
@@ -59,8 +59,11 @@ class SyncKeepAliveService : Service() {
             return START_NOT_STICKY
         }
         val notification = notification(paused = false)
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        else startForeground(ID, notification)
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(ID, notification)
+        }
         verdictJob?.cancel()
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = MainScope().launch {
@@ -104,6 +107,7 @@ class SyncKeepAliveService : Service() {
     private fun acquireWifiLock() {
         if (Build.VERSION.SDK_INT >= 29) return
         val manager = applicationContext.getSystemService(WifiManager::class.java) ?: return
+
         @Suppress("DEPRECATION")
         val mode = WifiManager.WIFI_MODE_FULL
         if (wifi == null) wifi = manager.createWifiLock(mode, "tyba-reachable").apply { setReferenceCounted(false) }
@@ -116,12 +120,17 @@ class SyncKeepAliveService : Service() {
         multicast?.acquire()
         multicastRelease?.cancel()
         // why: mDNS finds and announces in the first seconds; afterwards the last and manual addresses keep dialing working
-        multicastRelease = MainScope().launch { delay(MULTICAST_WINDOW_MILLIS); multicast?.takeIf { it.isHeld }?.release() }
+        multicastRelease = MainScope().launch {
+            delay(MULTICAST_WINDOW_MILLIS)
+            multicast?.takeIf { it.isHeld }?.release()
+        }
     }
 
     private fun notification(paused: Boolean): Notification {
-        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java)
-            .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.reachable_channel), NotificationManager.IMPORTANCE_LOW))
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java)
+                .createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.reachable_channel), NotificationManager.IMPORTANCE_LOW))
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 0, Intent(this, SyncKeepAliveService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)

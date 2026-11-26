@@ -1,9 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
@@ -11,6 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
@@ -45,7 +45,11 @@ public data class Cached<T>(val value: T, val fresh: Boolean)
  * reuse window applies, and how its JSON reads. Made only by the factories below.
  */
 internal class CacheEntry<T> private constructor(
-    val source: String, val owner: String, val key: String, val window: CacheWindow, val serializer: KSerializer<T>,
+    val source: String,
+    val owner: String,
+    val key: String,
+    val window: CacheWindow,
+    val serializer: KSerializer<T>,
 ) {
     companion object {
         /** A channel page's header (the source's Creator), reused for [ReuseHeadersPref]. */
@@ -57,6 +61,7 @@ internal class CacheEntry<T> private constructor(
             CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
 
         // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too
+
         /** A series' header with its sections, reused for [ReuseHeadersPref]. */
         fun series(source: String, seriesId: String): CacheEntry<Series> =
             CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())
@@ -66,11 +71,13 @@ internal class CacheEntry<T> private constructor(
             CacheEntry(source, seriesId, "season:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
 
         // why: the item id is the owner like a series' rows are; page URLs of some sources expire, so the short [ReusePagesPref] window governs them
+
         /** A comic chapter's page images (API 1.26.0), reused for [ReusePagesPref]. */
         fun pages(source: String, itemId: String): CacheEntry<Pages> =
             CacheEntry(source, itemId, "pages", CacheWindow.PAGES, Pages.serializer())
 
         // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
+
         /** A source's Explore sections, reused for [ReuseHeadersPref]. */
         fun exploreSections(sourceKey: String): CacheEntry<List<FeedSection>> =
             CacheEntry(sourceKey, "", "explore:sections", CacheWindow.HEADERS, ListSerializer(FeedSection.serializer()))

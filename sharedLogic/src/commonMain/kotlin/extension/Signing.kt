@@ -39,7 +39,11 @@ public fun fingerprint(key: ByteArray): String =
 
 // why: the signature covers raw bytes but the database keeps text; lossy decoding would store text that never verifies again
 internal fun strictUtf8(bytes: ByteArray): String =
-    try { bytes.decodeToString(throwOnInvalidSequence = true) } catch (_: CharacterCodingException) { throw ExtensionRejected("not valid UTF-8") }
+    try {
+        bytes.decodeToString(throwOnInvalidSequence = true)
+    } catch (_: CharacterCodingException) {
+        throw ExtensionRejected("not valid UTF-8")
+    }
 
 public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: ByteArray, signatureBase64: String): VerifiedExtension {
     val sig = runCatching { Base64.decode(signatureBase64) }.getOrNull()
@@ -52,4 +56,3 @@ public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: Byte
     requireLoadable(m)
     return VerifiedExtension(m, strictUtf8(bundle))
 }
-

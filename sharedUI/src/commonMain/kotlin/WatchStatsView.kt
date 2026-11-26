@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,12 +33,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,8 +55,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -80,8 +80,11 @@ internal val StatsPeriod.label: StringResource
 @Composable
 internal fun watchTime(millis: Long): String {
     val minutes = millis / 60_000
-    return if (minutes < 60) stringResource(Res.string.stats_min, minutes.toInt())
-    else stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
+    return if (minutes < 60) {
+        stringResource(Res.string.stats_min, minutes.toInt())
+    } else {
+        stringResource(Res.string.stats_hm, (minutes / 60).toInt(), (minutes % 60).toInt())
+    }
 }
 
 // why: fixed hues, not theme roles, so five channels stay apart; the light set is darker to keep contrast on a light surface
@@ -111,13 +114,20 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
     }
     val report = remember(current) { statsReport(current, period, LocalDate.now(zone)) }
     val shell = LocalShell.current
+
     // why: a media link's row opens the media link's page, any other the channel's; items without a channel have nowhere to go
     fun open(c: ChannelStats): (() -> Unit)? {
         val linked = c.mediaLinkId
         val channel = c.creatorId
         return when {
-            linked != null -> { { shell.nav.openMediaLink(MediaLinkRoute(linked, c.name)) } }
-            channel != null -> { { shell.nav.openChannel(ChannelRoute(c.source, channel, c.name)) } }
+            linked != null -> {
+                { shell.nav.openMediaLink(MediaLinkRoute(linked, c.name)) }
+            }
+
+            channel != null -> {
+                { shell.nav.openChannel(ChannelRoute(c.source, channel, c.name)) }
+            }
+
             else -> null
         }
     }
@@ -126,10 +136,12 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
         val top = current.channels.first().watchedMillis
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = if (wide) Spacing.xl else Spacing.gutter, vertical = Spacing.sm)) {
             item("tiles") { Tiles(current, period, report, wide) }
-            if (wide) item("overview") {
-                Row(Modifier.padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
-                    Box(Modifier.weight(1f)) { Breakdown(current, period, report, wide = true) }
-                    Column(Modifier.weight(1.5f)) { Timeline(report, wide = true) }
+            if (wide) {
+                item("overview") {
+                    Row(Modifier.padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.xxl)) {
+                        Box(Modifier.weight(1f)) { Breakdown(current, period, report, wide = true) }
+                        Column(Modifier.weight(1.5f)) { Timeline(report, wide = true) }
+                    }
                 }
             } else {
                 item("breakdown") { Box(Modifier.padding(top = Spacing.lg)) { Breakdown(current, period, report, wide = false) } }
@@ -145,13 +157,17 @@ internal fun WatchStatsView(library: Library, period: StatsPeriod, device: Devic
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-            } else items(current.channels.withIndex().toList(), key = { (_, c) -> c.key }) { (i, c) ->
-                ChannelRow(c, channelColor(i), report.channelPercents[i], top, open(c))
+            } else {
+                items(current.channels.withIndex().toList(), key = { (_, c) -> c.key }) { (i, c) ->
+                    ChannelRow(c, channelColor(i), report.channelPercents[i], top, open(c))
+                }
             }
             item("note") {
                 Text(
-                    stringResource(Res.string.stats_note), Modifier.padding(vertical = Spacing.lg).widthIn(max = Sizes.textMax),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(Res.string.stats_note),
+                    Modifier.padding(vertical = Spacing.lg).widthIn(max = Sizes.textMax),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -181,9 +197,12 @@ private fun Tiles(s: WatchStats, period: StatsPeriod, report: StatsReport, wide:
         { m -> Tile(stringResource(Res.string.stats_items_channels), "${s.items} · ${s.channels.size}", "", m) },
     )
     val gap = Arrangement.spacedBy(Spacing.md)
-    if (wide) Row(horizontalArrangement = gap) { tiles.forEach { it(Modifier.weight(1f)) } }
-    else Column(verticalArrangement = gap) {
-        tiles.chunked(2).forEach { pair -> Row(horizontalArrangement = gap) { pair.forEach { it(Modifier.weight(1f)) } } }
+    if (wide) {
+        Row(horizontalArrangement = gap) { tiles.forEach { it(Modifier.weight(1f)) } }
+    } else {
+        Column(verticalArrangement = gap) {
+            tiles.chunked(2).forEach { pair -> Row(horizontalArrangement = gap) { pair.forEach { it(Modifier.weight(1f)) } } }
+        }
     }
 }
 
@@ -291,18 +310,24 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
                 }
             }
         }
-        if (daily && average > 0) Canvas(Modifier.fillMaxSize()) {
-            val y = size.height * (1 - average.toFloat() / max)
-            drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+        if (daily && average > 0) {
+            Canvas(Modifier.fillMaxSize()) {
+                val y = size.height * (1 - average.toFloat() / max)
+                drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
+            }
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = spacing) {
         bars.forEachIndexed { i, b ->
             val last = i == bars.lastIndex
             Text(
-                b.label, Modifier.weight(if (report.buckets[i].label == BucketLabel.TODAY) 3f else 1f),
-                textAlign = if (report.buckets[i].label == BucketLabel.TODAY) TextAlign.End else TextAlign.Center, maxLines = 1, softWrap = false,
-                style = MaterialTheme.typography.labelSmall, fontWeight = if (last) FontWeight.Bold else null,
+                b.label,
+                Modifier.weight(if (report.buckets[i].label == BucketLabel.TODAY) 3f else 1f),
+                textAlign = if (report.buckets[i].label == BucketLabel.TODAY) TextAlign.End else TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (last) FontWeight.Bold else null,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -312,9 +337,15 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
 
 @Composable
 private fun ChannelRow(c: ChannelStats, color: Color, percent: Int, top: Long, onClick: (() -> Unit)?) {
-    val click = if (onClick == null) Modifier else Modifier.clip(MaterialTheme.shapes.small).clickable(
-        onClickLabel = stringResource(if (c.mediaLinkId != null) Res.string.media_link_open else Res.string.channel_open), role = Role.Button, onClick = onClick,
-    )
+    val click = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.clip(MaterialTheme.shapes.small).clickable(
+            onClickLabel = stringResource(if (c.mediaLinkId != null) Res.string.media_link_open else Res.string.channel_open),
+            role = Role.Button,
+            onClick = onClick,
+        )
+    }
     Row(Modifier.fillMaxWidth().then(click).padding(vertical = Spacing.sm).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).background(color, CircleShape))
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {

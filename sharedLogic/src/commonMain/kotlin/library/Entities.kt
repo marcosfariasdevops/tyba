@@ -6,11 +6,11 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 
 public const val RSS_SOURCE: String = "rss"
 public const val YOUTUBE_SOURCE: String = "youtube"
@@ -239,8 +239,13 @@ public data class HistoryEntry(
 
 @Entity(tableName = "part_progress", primaryKeys = ["source", "itemId", "partId"])
 public data class PartProgress(
-    val source: String, val itemId: String, val partId: String,
-    val positionMillis: Long = 0, val durationMillis: Long? = null, val finished: Boolean = false, val updatedAtMillis: Long,
+    val source: String,
+    val itemId: String,
+    val partId: String,
+    val positionMillis: Long = 0,
+    val durationMillis: Long? = null,
+    val finished: Boolean = false,
+    val updatedAtMillis: Long,
 )
 
 @Entity(tableName = "queue", indices = [Index("position")])
@@ -386,31 +391,50 @@ public data class DownloadEntry(
 
 public class Converters {
     @TypeConverter public fun fromNotify(v: NotifyMode): Int = v.code
+
     // why: a code from a newer version reads as the default, not a crash
     @TypeConverter public fun toNotify(v: Int): NotifyMode = NotifyMode.entries.firstOrNull { it.code == v } ?: NotifyMode.DEFAULT
+
     @TypeConverter public fun fromTypes(v: Set<ContentType>): String = v.joinToString(",") { it.name }
+
     @TypeConverter public fun toTypes(v: String): Set<ContentType> = v.split(',').filter { it.isNotEmpty() }.map { ContentType.valueOf(it) }.toSet()
+
     @TypeConverter public fun fromStrings(v: Set<String>): String = v.joinToString(",")
+
     @TypeConverter public fun toStrings(v: String): Set<String> = v.split(',').filter { it.isNotEmpty() }.toSet()
+
     @TypeConverter public fun fromFields(v: Set<RuleField>): String = v.joinToString(",") { it.name }
+
     // why: a field this version does not know (written by a newer one) is dropped, not a crash
     @TypeConverter public fun toFields(v: String): Set<RuleField> = v.split(',').mapNotNull { n -> RuleField.entries.firstOrNull { it.name == n } }.toSet()
+
     @TypeConverter public fun fromKind(v: SubscriptionKind): String = v.name
+
     // why: a kind from a newer version reads as a channel, not a crash
     @TypeConverter public fun toKind(v: String): SubscriptionKind = SubscriptionKind.entries.firstOrNull { it.name == v } ?: SubscriptionKind.CHANNEL
+
     @TypeConverter public fun fromTrackStatus(v: TrackStatus): String = v.name
+
     // why: a status from a newer version reads as In progress, not a crash
     @TypeConverter public fun toTrackStatus(v: String): TrackStatus = TrackStatus.entries.firstOrNull { it.name == v } ?: TrackStatus.CURRENT
+
     @TypeConverter public fun fromEntry(v: EntryRef?): String? = v?.let { rulesJson.encodeToString(EntryRef.serializer(), it) }
+
     // why: a row whose JSON no longer reads is just not an entry
     @TypeConverter public fun toEntry(v: String?): EntryRef? = v?.let { runCatching { rulesJson.decodeFromString(EntryRef.serializer(), it) }.getOrNull() }
+
     @TypeConverter public fun fromIds(v: List<String>): String = rulesJson.encodeToString(ListSerializer(String.serializer()), v)
+
     // why: a row whose JSON no longer reads has no moved chapters
     @TypeConverter public fun toIds(v: String): List<String> = runCatching { rulesJson.decodeFromString(ListSerializer(String.serializer()), v) }.getOrDefault(emptyList())
+
     @TypeConverter public fun fromSizes(v: List<SizedImage>): String = rulesJson.encodeToString(ListSerializer(SizedImage.serializer()), v)
+
     // why: a row whose JSON no longer reads keeps its single thumbnail
     @TypeConverter public fun toSizes(v: String): List<SizedImage> = runCatching { rulesJson.decodeFromString(ListSerializer(SizedImage.serializer()), v) }.getOrDefault(emptyList())
+
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
+
     @TypeConverter public fun toRules(v: String?): SmartRules? = v?.let { rulesJson.decodeFromString(SmartRules.serializer(), it) }
 }
 

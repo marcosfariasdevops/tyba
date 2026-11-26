@@ -1,26 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.IconButton
-import androidx.compose.runtime.collectAsState
-import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitType
-import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.name
-import io.github.vinceglb.filekit.readBytes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelCurrentPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,14 +12,19 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,24 +40,40 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.vinceglb.filekit.dialogs.FileKitMode
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setCustomDohUrl
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setProxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -91,13 +91,18 @@ internal fun NetworkRows(library: Library) {
     var editUrl by remember { mutableStateOf(false) }
     SettingNote(stringResource(Res.string.net_hint))
     SettingRow(
-        Setting.netProxy, proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
-        Modifier.testTag("proxy-row"), onClick = { editProxy = true },
+        Setting.netProxy,
+        proxy?.let(::proxyLabel) ?: stringResource(Res.string.net_off),
+        Modifier.testTag("proxy-row"),
+        onClick = { editProxy = true },
     )
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) Res.string.net_doh_off else Res.string.net_doh_custom)) }
     ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
-        if (pick == DohService.CUSTOM) editUrl = true
-        else scope.launch { library.pickDohService(pick) }
+        if (pick == DohService.CUSTOM) {
+            editUrl = true
+        } else {
+            scope.launch { library.pickDohService(pick) }
+        }
     }
     val variants = doh.service.variants
     if (variants.size > 1) {
@@ -107,13 +112,17 @@ internal fun NetworkRows(library: Library) {
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     TunnelRows(library, proxy != null)
-    if (editProxy) ProxyDialog(proxy, { editProxy = false }) { next ->
-        editProxy = false
-        scope.launch { library.setProxy(next) }
+    if (editProxy) {
+        ProxyDialog(proxy, { editProxy = false }) { next ->
+            editProxy = false
+            scope.launch { library.setProxy(next) }
+        }
     }
-    if (editUrl) UrlDialog(dohUrl, { editUrl = false }) { url ->
-        editUrl = false
-        scope.launch { library.setCustomDohUrl(url) }
+    if (editUrl) {
+        UrlDialog(dohUrl, { editUrl = false }) { url ->
+            editUrl = false
+            scope.launch { library.setCustomDohUrl(url) }
+        }
     }
 }
 
@@ -128,9 +137,11 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
     // why: Android reports .conf files under assorted MIME types, so the extension filter may hide them there; the parser is the real check
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("conf")), mode = FileKitMode.Multiple()) { files ->
-        if (!files.isNullOrEmpty()) scope.launch {
-            invalid = files.mapNotNull { f ->
-                (library.importTunnelServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
+        if (!files.isNullOrEmpty()) {
+            scope.launch {
+                invalid = files.mapNotNull { f ->
+                    (library.importTunnelServer(f.name, f.readBytes().decodeToString()) as? TunnelImport.Invalid)?.let { f.name to it.problem }
+                }
             }
         }
     }
@@ -144,8 +155,10 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
         is TunnelState.Failed -> stringResource(Res.string.net_tunnel_failed, state.server.orEmpty(), state.message) to true
         else -> null
     }
-    if (status != null) Box(Modifier.testTag("tunnel-status")) {
-        SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+    if (status != null) {
+        Box(Modifier.testTag("tunnel-status")) {
+            SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     if (on && proxySet) SettingNote(stringResource(Res.string.net_tunnel_over_proxy))
     if (servers.isNotEmpty()) {
@@ -183,16 +196,18 @@ private fun TunnelServerRow(server: TunnelServer, selected: Boolean, index: Int,
 }
 
 @Composable
-private fun problemText(p: ConfigProblem) = stringResource(when (p) {
-    ConfigProblem.TOO_LARGE -> Res.string.net_tunnel_problem_too_large
-    ConfigProblem.NO_INTERFACE -> Res.string.net_tunnel_problem_no_interface
-    ConfigProblem.NO_PRIVATE_KEY -> Res.string.net_tunnel_problem_no_private_key
-    ConfigProblem.BAD_KEY -> Res.string.net_tunnel_problem_bad_key
-    ConfigProblem.NO_ADDRESS -> Res.string.net_tunnel_problem_no_address
-    ConfigProblem.NO_PEER -> Res.string.net_tunnel_problem_no_peer
-    ConfigProblem.MORE_THAN_ONE_PEER -> Res.string.net_tunnel_problem_more_than_one_peer
-    ConfigProblem.NO_ENDPOINT -> Res.string.net_tunnel_problem_no_endpoint
-})
+private fun problemText(p: ConfigProblem) = stringResource(
+    when (p) {
+        ConfigProblem.TOO_LARGE -> Res.string.net_tunnel_problem_too_large
+        ConfigProblem.NO_INTERFACE -> Res.string.net_tunnel_problem_no_interface
+        ConfigProblem.NO_PRIVATE_KEY -> Res.string.net_tunnel_problem_no_private_key
+        ConfigProblem.BAD_KEY -> Res.string.net_tunnel_problem_bad_key
+        ConfigProblem.NO_ADDRESS -> Res.string.net_tunnel_problem_no_address
+        ConfigProblem.NO_PEER -> Res.string.net_tunnel_problem_no_peer
+        ConfigProblem.MORE_THAN_ONE_PEER -> Res.string.net_tunnel_problem_more_than_one_peer
+        ConfigProblem.NO_ENDPOINT -> Res.string.net_tunnel_problem_no_endpoint
+    }
+)
 
 private fun variantName(v: DohVariant) = when (v) {
     DohVariant.UNFILTERED -> Res.string.net_doh_unfiltered
@@ -240,23 +255,34 @@ private fun ProxyDialog(current: ProxySetting?, onDismiss: () -> Unit, onSave: (
                         }
                     }
                 }
-                if (type != null) Row(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    OutlinedTextField(host, { host = it }, Modifier.weight(2f).testTag("proxy-host"), label = { Text(stringResource(Res.string.net_proxy_host)) }, singleLine = true)
-                    OutlinedTextField(
-                        port, { v -> port = v.filter(Char::isDigit).take(5) }, Modifier.weight(1f).testTag("proxy-port"),
-                        label = { Text(stringResource(Res.string.net_proxy_port)) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    )
+                if (type != null) {
+                    Row(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        OutlinedTextField(host, { host = it }, Modifier.weight(2f).testTag("proxy-host"), label = { Text(stringResource(Res.string.net_proxy_host)) }, singleLine = true)
+                        OutlinedTextField(
+                            port,
+                            { v -> port = v.filter(Char::isDigit).take(5) },
+                            Modifier.weight(1f).testTag("proxy-port"),
+                            label = { Text(stringResource(Res.string.net_proxy_port)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        )
+                    }
                 }
                 if (type != null) {
                     Text(stringResource(Res.string.net_proxy_login_hint), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(
-                        user, { user = it }, Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-user"),
-                        label = { Text(stringResource(Res.string.net_proxy_user)) }, singleLine = true,
+                        user,
+                        { user = it },
+                        Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-user"),
+                        label = { Text(stringResource(Res.string.net_proxy_user)) },
+                        singleLine = true,
                     )
                     OutlinedTextField(
-                        password, { password = it }, Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-password"),
-                        label = { Text(stringResource(Res.string.net_proxy_password)) }, singleLine = true,
+                        password,
+                        { password = it },
+                        Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("proxy-password"),
+                        label = { Text(stringResource(Res.string.net_proxy_password)) },
+                        singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
@@ -277,7 +303,10 @@ private fun UrlDialog(current: String, onDismiss: () -> Unit, onSave: (String) -
         title = { Text(stringResource(Res.string.net_doh_url), Modifier.semantics { heading() }) },
         text = {
             OutlinedTextField(
-                text, { text = it }, Modifier.fillMaxWidth().testTag("doh-url"), singleLine = true,
+                text,
+                { text = it },
+                Modifier.fillMaxWidth().testTag("doh-url"),
+                singleLine = true,
                 placeholder = { Text("https://dns.example/dns-query") },
                 isError = text.isNotBlank() && url == null,
                 supportingText = { Text(stringResource(Res.string.net_doh_url_hint)) },

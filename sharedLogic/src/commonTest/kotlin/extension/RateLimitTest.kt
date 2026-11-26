@@ -12,8 +12,13 @@ import kotlin.test.assertTrue
 class RateLimitTest {
     private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) =
         RateLimitedHttp(
-            { req -> starts += currentTime; HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "") },
-            "ext", limit, Pacers { currentTime },
+            { req ->
+                starts += currentTime
+                HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "")
+            },
+            "ext",
+            limit,
+            Pacers { currentTime },
         )
 
     @Test fun parsesStoredText() {
@@ -102,7 +107,10 @@ class RateLimitTest {
         val pacers = Pacers { currentTime }
         var peer: String? = null
         val starts = mutableListOf<Long>()
-        val h = RateLimitedHttp({ req -> starts += currentTime; HttpResponse(req.url, if (peer == null) 429 else 200, mapOf("retry-after" to "120"), "") }, "ext", RateLimit.Auto, pacers) { peer }
+        val h = RateLimitedHttp({ req ->
+            starts += currentTime
+            HttpResponse(req.url, if (peer == null) 429 else 200, mapOf("retry-after" to "120"), "")
+        }, "ext", RateLimit.Auto, pacers) { peer }
         h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
         peer = "desktop"
         assertEquals(200, h.fetchWithoutRedirects(HttpRequest("https://a.example/")).status)

@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -84,7 +84,12 @@ class MediaLinkPageTest {
 
     private suspend fun library(vararg data: String): Library {
         val keys = Keys()
-        val l = testLibrary(extensionHttp = HttpFetcher { calls.add(it.url); HttpResponse(it.url, 200, emptyMap(), "{}") })
+        val l = testLibrary(
+            extensionHttp = HttpFetcher {
+                calls.add(it.url)
+                HttpResponse(it.url, 200, emptyMap(), "{}")
+            }
+        )
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
         val code = bundle(data.joinToString(prefix = "{", postfix = "}"))
         for (id in listOf("ch.yt", "ch.pt", "se.a", "se.b", "se.c")) {
@@ -109,7 +114,12 @@ class MediaLinkPageTest {
     private fun MediaLinkPage.ids() = recent.map { it.item.itemId }
 
     private fun watch(sub: Subscription, id: String, n: Double) = PlayItem(
-        sub.source, id, ContentType.VIDEO, "Ep $n", "https://example.org/$id", entry = EntryRef(sub.creatorId, sub.name, "s1", 1, n),
+        sub.source,
+        id,
+        ContentType.VIDEO,
+        "Ep $n",
+        "https://example.org/$id",
+        entry = EntryRef(sub.creatorId, sub.name, "s1", 1, n),
     )
 
     @Test fun aMissingLinkIsNull() = runBlocking<Unit> {

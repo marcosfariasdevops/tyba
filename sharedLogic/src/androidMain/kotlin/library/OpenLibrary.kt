@@ -36,6 +36,8 @@ private fun trackMetered(app: Context, library: Library) {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             library.metered.value = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         }
-        override fun onLost(network: Network) { library.metered.value = false }
+        override fun onLost(network: Network) {
+            library.metered.value = false
+        }
     })
 }

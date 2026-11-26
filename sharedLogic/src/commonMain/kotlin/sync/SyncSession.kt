@@ -4,7 +4,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
-import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,13 +25,16 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import javax.net.ssl.SSLSocket
+import kotlin.coroutines.coroutineContext
 
 /** Both directions of one connection to a peer, one [Message] at a time. */
 internal interface MessageChannel {
     suspend fun send(m: Message)
+
     /** Null once the peer has closed its side. */
     suspend fun receive(): Message?
     fun close()
+
     /** How long [receive] waits for a frame before the connection counts as gone. */
     fun readTimeout(millis: Int) {}
 }
@@ -43,13 +45,18 @@ internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
     val input = DataInputStream(BufferedInputStream(socket.inputStream))
     private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
     private val writeLock = Mutex()
+
     /** The largest frame [receive] takes; small until the peer is admitted. */
     @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
     override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
     override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
-    override fun close() { runCatching { socket.close() } }
-    override fun readTimeout(millis: Int) { runCatching { socket.soTimeout = millis } }
+    override fun close() {
+        runCatching { socket.close() }
+    }
+    override fun readTimeout(millis: Int) {
+        runCatching { socket.soTimeout = millis }
+    }
 }
 
 /**
@@ -139,7 +146,10 @@ internal class SyncSession(
                 idleNow.collectLatest { i ->
                     val every = if (i) idlePingEveryMillis else pingEveryMillis
                     channel.send(Message.Pace(every))
-                    while (true) { delay(every); channel.send(Message.Ping) }
+                    while (true) {
+                        delay(every)
+                        channel.send(Message.Ping)
+                    }
                 }
             }
             // why: a peer may still hold what this device played before handoff was turned off here
@@ -158,14 +168,25 @@ internal class SyncSession(
     }
 
     private suspend fun pull(
-        channel: MessageChannel, peerId: String, asked: CompletableDeferred<Message.Pull>, selection: Selection,
-        onCaughtUp: suspend () -> Unit, onRemote: (RemotePlayback?) -> Unit, onIncoming: (Long, Long) -> Unit, onOffer: (Message.Offer) -> Unit,
-        onPull: (Message.Pull) -> Unit, onCount: (Int, Int) -> Unit,
+        channel: MessageChannel,
+        peerId: String,
+        asked: CompletableDeferred<Message.Pull>,
+        selection: Selection,
+        onCaughtUp: suspend () -> Unit,
+        onRemote: (RemotePlayback?) -> Unit,
+        onIncoming: (Long, Long) -> Unit,
+        onOffer: (Message.Offer) -> Unit,
+        onPull: (Message.Pull) -> Unit,
+        onCount: (Int, Int) -> Unit,
     ): String? {
         val pending = mutableListOf<Change>()
         while (true) {
             when (val m = channel.receive() ?: return null) {
-                is Message.Pull -> { asked.complete(m); onPull(m) }
+                is Message.Pull -> {
+                    asked.complete(m)
+                    onPull(m)
+                }
+
                 is Message.Changes -> {
                     pending += m.changes
                     onIncoming(pending.size.toLong(), m.remaining)
@@ -181,10 +202,15 @@ internal class SyncSession(
                     peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
                     onCaughtUp()
                 }
+
                 is Message.Pace -> channel.readTimeout(readTimeoutFor(m.pingEveryMillis))
+
                 is Message.Now -> if (selection.handoff) onRemote(m.state)
+
                 is Message.Offer -> onOffer(m)
+
                 is Message.Bye -> return m.reason
+
                 else -> {}
             }
         }

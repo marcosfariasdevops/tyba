@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
@@ -10,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupIntervalPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoBackupKeepPref
@@ -21,8 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
@@ -31,37 +28,40 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
@@ -191,6 +191,7 @@ internal class Setting private constructor(
         val searchKeysTitle = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_title, Res.string.search_keys_summary)
         val searchKeysTrigger = add(SettingsSection.SEARCH_KEYS, Res.string.search_keys_trigger, pref = SearchTriggerPref)
         val extInstalledTitle = add(SettingsSection.INSTALLED, Res.string.ext_installed_title)
+
         // why: a search key is edited on its extension's page, so a search for it opens the Installed list
         val extSearchKey = add(SettingsSection.INSTALLED, Res.string.ext_search_key, searchOnly = Res.string.search_keys_summary)
         val sourceOrderTitle = add(SettingsSection.SOURCE_ORDER, Res.string.source_order_title, searchOnly = Res.string.source_order_hint)

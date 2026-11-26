@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -191,7 +191,10 @@ public class SeriesSections internal constructor(
     public suspend fun reload() {
         generation++
         val s = mutable.value
-        if (s.comic) { s.shelf?.reload(); return }
+        if (s.comic) {
+            s.shelf?.reload()
+            return
+        }
         val series = s.series ?: return
         s.section?.let { begin(series, it)?.await() }
     }
@@ -204,10 +207,18 @@ public class SeriesSections internal constructor(
 
 /** The sections holder of series [seriesId] on [source]; it does nothing until [SeriesSections.show] gives it the series. */
 public fun Library.seriesSections(
-    scope: CoroutineScope, source: String, seriesId: String,
-    chosenSection: String? = null, chosenVolume: String? = null, selectable: Boolean = false,
+    scope: CoroutineScope,
+    source: String,
+    seriesId: String,
+    chosenSection: String? = null,
+    chosenVolume: String? = null,
+    selectable: Boolean = false,
 ): SeriesSections = SeriesSections(
-    scope, this, source, chosenSection, chosenVolume,
+    scope,
+    this,
+    source,
+    chosenSection,
+    chosenVolume,
     cached = { ref -> cachedSectionEntries(source, ref.seriesId, ref.sectionId!!)?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
     progressOf = { seriesProgress(source, it) },
     shelfOf = { s, series, volume -> comicShelf(s, source, series, volume, selectable) },

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -9,13 +8,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,9 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,14 +45,19 @@ import org.jetbrains.compose.resources.stringResource
 internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var note by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    val save = { onDismiss(); onSave(note) }
+    val save = {
+        onDismiss()
+        onSave(note)
+    }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
             OutlinedTextField(
-                note, { note = it.take(BOOKMARK_NOTE_MAX) }, Modifier.fillMaxWidth().focusRequester(focus),
+                note,
+                { note = it.take(BOOKMARK_NOTE_MAX) },
+                Modifier.fillMaxWidth().focusRequester(focus),
                 label = { Text(stringResource(Res.string.bookmarks_note)) },
                 maxLines = 3,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -73,7 +78,8 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
             Text(
                 b.note ?: stringResource(Res.string.bookmarks_no_note),
                 color = if (b.note == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         modifier = modifier.fillMaxWidth().clickable(onClickLabel = go, role = Role.Button, onClick = onGo),
@@ -81,7 +87,8 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
             Text(
                 formatTime(b.positionMillis),
                 Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 2.dp),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
         trailingContent = {

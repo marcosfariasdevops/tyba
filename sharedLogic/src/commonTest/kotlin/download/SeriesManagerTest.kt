@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
@@ -17,8 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -68,7 +68,8 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-        scope = CoroutineScope(Dispatchers.Unconfined), clock = { 1_000_000L },
+        scope = CoroutineScope(Dispatchers.Unconfined),
+        clock = { 1_000_000L },
     )
     val dir: File = Files.createTempDirectory("series").toFile().also { it.deleteOnExit() }
     val http = HttpClient(MockEngine { respond("", HttpStatusCode.OK) })
@@ -123,14 +124,17 @@ class SeriesManagerTest {
 
     @Test fun cancelAllRemovesQueuedRowsAndKeepsDoneOnes() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.put("c1", DownloadStatus.DONE); t.put("c2", DownloadStatus.QUEUED); t.put("c3", DownloadStatus.PAUSED)
+        t.put("c1", DownloadStatus.DONE)
+        t.put("c2", DownloadStatus.QUEUED)
+        t.put("c3", DownloadStatus.PAUSED)
         t.m.cancelAll(t.dao.list())
         assertEquals(listOf("c1"), t.dao.list().map { it.itemId })
     }
 
     @Test fun deleteAllRemovesEveryRow() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.put("c1", DownloadStatus.DONE); t.put("c2", DownloadStatus.FAILED)
+        t.put("c1", DownloadStatus.DONE)
+        t.put("c2", DownloadStatus.FAILED)
         t.m.deleteAll(t.dao.list())
         assertTrue(t.dao.list().isEmpty())
         assertNull(t.dao.get(SRC, "c1"))
@@ -138,7 +142,8 @@ class SeriesManagerTest {
 
     @Test fun pauseAllThenResumeAllRoundTripsQueuedRows() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.put("c1", DownloadStatus.QUEUED); t.put("c2", DownloadStatus.QUEUED)
+        t.put("c1", DownloadStatus.QUEUED)
+        t.put("c2", DownloadStatus.QUEUED)
         t.m.pauseAll(t.dao.list())
         assertEquals(setOf(DownloadStatus.PAUSED), t.dao.list().map { it.status }.toSet())
         t.m.resumeAll(t.dao.list())
@@ -147,8 +152,13 @@ class SeriesManagerTest {
 
     @Test fun readRowsAreTheDoneRowsWhoseChapterIsFinished() = runBlocking<Unit> {
         val t = SeriesEnv()
-        t.put("c1", DownloadStatus.DONE); t.put("c2", DownloadStatus.DONE); t.put("c3", DownloadStatus.QUEUED); t.put("c4", DownloadStatus.DONE)
-        t.finish("c1"); t.finish("c3"); t.finish("c4", finished = false)
+        t.put("c1", DownloadStatus.DONE)
+        t.put("c2", DownloadStatus.DONE)
+        t.put("c3", DownloadStatus.QUEUED)
+        t.put("c4", DownloadStatus.DONE)
+        t.finish("c1")
+        t.finish("c3")
+        t.finish("c4", finished = false)
         assertEquals(listOf("c1"), t.m.readRows(t.dao.list()).map { it.itemId })
     }
 }

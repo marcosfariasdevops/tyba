@@ -133,6 +133,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
             )
             TextButton({ step = UnlockStep.RECOVERY }) { Text(stringResource(Res.string.lock_forgot)) }
         }
+
         UnlockStep.RECOVERY -> {
             Text(stringResource(Res.string.lock_recovery_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
             AttemptField(
@@ -147,6 +148,7 @@ private fun ColumnScope.SecretUnlock(library: Library, lock: AppLock) {
             )
             TextButton({ step = UnlockStep.SECRET }) { Text(stringResource(Res.string.lock_back)) }
         }
+
         UnlockStep.NEW_SECRET -> SecretSetup(library, stringResource(Res.string.lock_new_title), onCancel = null, onDone = lock::unlock)
     }
 }
@@ -183,7 +185,13 @@ private fun AttemptField(
             scope.launch {
                 when (val a = check(text)) {
                     Attempt.Ok -> onOk()
-                    is Attempt.Wrong -> { wrongShown = true; retryAt = a.retryAtMillis; text = "" }
+
+                    is Attempt.Wrong -> {
+                        wrongShown = true
+                        retryAt = a.retryAtMillis
+                        text = ""
+                    }
+
                     is Attempt.Wait -> retryAt = a.retryAtMillis
                 }
                 busy = false
@@ -192,7 +200,10 @@ private fun AttemptField(
     }
     val waitText = if (waiting) stringResource(Res.string.lock_wait, duration((retryAt - now + 999) / 1_000)) else null
     OutlinedTextField(
-        text, { text = it; wrongShown = false },
+        text, {
+            text = it
+            wrongShown = false
+        },
         Modifier.fillMaxWidth().focusRequester(focus).testTag("lock-field"),
         label = { Text(label) },
         singleLine = true,
@@ -221,16 +232,24 @@ internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: 
         Text(title, Modifier.semantics { heading() }.padding(bottom = Spacing.md), style = MaterialTheme.typography.titleLarge)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf(SecretKind.PIN to Res.string.lock_pin, SecretKind.PASSWORD to Res.string.lock_password).forEachIndexed { i, (k, name) ->
-                SegmentedButton(kind == k, { kind = k; first = ""; second = "" }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(name)) }
+                SegmentedButton(kind == k, {
+                    kind = k
+                    first = ""
+                    second = ""
+                }, SegmentedButtonDefaults.itemShape(i, 2)) { Text(stringResource(name)) }
             }
         }
         val keyboard = KeyboardOptions(keyboardType = if (kind == SecretKind.PIN) KeyboardType.NumberPassword else KeyboardType.Password)
         val typed = { v: String -> if (kind == SecretKind.PIN) v.filter { it in '0'..'9' }.take(PIN_LENGTH.last) else v }
         OutlinedTextField(
-            first, { first = typed(it) }, Modifier.fillMaxWidth().padding(top = Spacing.md).testTag("lock-new"),
+            first,
+            { first = typed(it) },
+            Modifier.fillMaxWidth().padding(top = Spacing.md).testTag("lock-new"),
             label = { Text(stringResource(if (kind == SecretKind.PIN) Res.string.lock_pin else Res.string.lock_password)) },
             supportingText = { Text(stringResource(if (kind == SecretKind.PIN) Res.string.lock_pin_rule else Res.string.lock_password_rule)) },
-            singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = keyboard,
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = keyboard,
         )
         val mismatch = second.isNotEmpty() && second != first
         OutlinedTextField(
@@ -242,7 +261,13 @@ internal fun ColumnScope.SecretSetup(library: Library, title: String, onCancel: 
         Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.End) {
             if (onCancel != null) TextButton(onCancel) { Text(stringResource(Res.string.common_cancel)) }
             Button(
-                { busy = true; scope.launch { code = library.setLockSecret(kind, first); busy = false } },
+                {
+                    busy = true
+                    scope.launch {
+                        code = library.setLockSecret(kind, first)
+                        busy = false
+                    }
+                },
                 enabled = !busy && kind.accepts(first) && first == second,
             ) { Text(stringResource(Res.string.lock_next)) }
         }

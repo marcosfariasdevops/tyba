@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -9,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
@@ -16,11 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
@@ -49,7 +49,10 @@ private suspend fun pull(to: Device, from: Device): Applied {
     return to.store.apply(all)
 }
 
-private suspend fun both(a: Device, b: Device) { pull(b, a); pull(a, b) }
+private suspend fun both(a: Device, b: Device) {
+    pull(b, a)
+    pull(a, b)
+}
 
 private fun sub(id: String, name: String = id) = Subscription("yt", id, name)
 
@@ -204,10 +207,12 @@ class SyncStoreTest {
         val b = device("b")
         val local = boolPref("device.sync.relay", PrefScope.DEVICE, false)
         b.library.db.extensions().insertRepos(listOf(Repo("https://repo", "pinned")))
-        val r = b.store.apply(listOf(
-            Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
-            Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
-        ))
+        val r = b.store.apply(
+            listOf(
+                Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
+                Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
+            )
+        )
         assertEquals(2, r.rejected)
         assertEquals(false, b.library.prefValue(local))
         assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)

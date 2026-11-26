@@ -28,11 +28,17 @@ internal class DialBackoff(
         }
     }
 
-    fun succeeded(id: String) { entries.remove(id) }
+    fun succeeded(id: String) {
+        entries.remove(id)
+    }
 
-    fun reset(id: String) { entries.remove(id) }
+    fun reset(id: String) {
+        entries.remove(id)
+    }
 
-    fun resetAll() { entries.clear() }
+    fun resetAll() {
+        entries.clear()
+    }
 
     /** Millis until the soonest of [ids] is due; 0 if one is due now; null when none has a wait. */
     fun nextDueIn(ids: Collection<String>): Long? {

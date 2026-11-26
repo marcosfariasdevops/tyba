@@ -1,25 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.getValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.AnimatedVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioOnlyBadge
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,64 +42,37 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.round
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.nearest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.snackbarLift
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.spot
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_left
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_right
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_left
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_right
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_left
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_right
-import org.jetbrains.compose.resources.StringResource
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.unit.IntRect
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -112,9 +80,18 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -122,12 +99,34 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerArea
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerSpot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.nearest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.snackbarLift
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.spot
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_right
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_right
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_right
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -139,6 +138,7 @@ interface WindowControls {
     fun minimize()
     fun toggleMaximize()
     fun close()
+
     /** Drag moves the window, double-click toggles maximize; children that consume the press (buttons, fields) keep working. */
     @Composable fun DragArea(modifier: Modifier, content: @Composable () -> Unit)
 }
@@ -157,8 +157,11 @@ internal val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { n
 private fun WindowButtons(controls: WindowControls) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     IconAction(Icons.Default.Remove, stringResource(Res.string.shell_minimize), controls::minimize, tint = tint)
-    if (controls.maximized) IconAction(Icons.Default.FilterNone, stringResource(Res.string.shell_restore), controls::toggleMaximize, tint = tint)
-    else IconAction(Icons.Default.CropSquare, stringResource(Res.string.shell_maximize), controls::toggleMaximize, tint = tint)
+    if (controls.maximized) {
+        IconAction(Icons.Default.FilterNone, stringResource(Res.string.shell_restore), controls::toggleMaximize, tint = tint)
+    } else {
+        IconAction(Icons.Default.CropSquare, stringResource(Res.string.shell_maximize), controls::toggleMaximize, tint = tint)
+    }
     IconAction(Icons.Default.Close, stringResource(Res.string.shell_close), controls::close, tint = tint)
 }
 
@@ -202,18 +205,25 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     var taps by remember { mutableStateOf(0) }
     var last by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
     var meaning by remember { mutableStateOf(false) }
-    text(Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed)) {
-        taps = if (last.elapsedNow() <= NAME_TAP_GAP) taps + 1 else 1
-        last = TimeSource.Monotonic.markNow()
-        if (taps == 1) onHome()
-        if (taps >= NAME_TAPS) { taps = 0; meaning = true }
-    })
-    if (meaning) AlertDialog(
-        onDismissRequest = { meaning = false },
-        confirmButton = { ConfirmButton(stringResource(Res.string.shell_name_close), Icons.Default.Close, { meaning = false }) },
-        title = { Text(stringResource(Res.string.shell_name_title)) },
-        text = { Text(stringResource(Res.string.shell_name_meaning)) },
+    text(
+        Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed)) {
+            taps = if (last.elapsedNow() <= NAME_TAP_GAP) taps + 1 else 1
+            last = TimeSource.Monotonic.markNow()
+            if (taps == 1) onHome()
+            if (taps >= NAME_TAPS) {
+                taps = 0
+                meaning = true
+            }
+        }
     )
+    if (meaning) {
+        AlertDialog(
+            onDismissRequest = { meaning = false },
+            confirmButton = { ConfirmButton(stringResource(Res.string.shell_name_close), Icons.Default.Close, { meaning = false }) },
+            title = { Text(stringResource(Res.string.shell_name_title)) },
+            text = { Text(stringResource(Res.string.shell_name_meaning)) },
+        )
+    }
 }
 
 /** The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
@@ -232,8 +242,12 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         var card by remember { mutableStateOf(IntSize.Zero) }
         val area = MiniPlayerArea(
-            constraints.maxWidth, constraints.maxHeight, card.width, card.height,
-            with(density) { Spacing.xl.roundToPx() }, with(density) { TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx() },
+            constraints.maxWidth,
+            constraints.maxHeight,
+            card.width,
+            card.height,
+            with(density) { Spacing.xl.roundToPx() },
+            with(density) { TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx() },
         )
         val target = area.spot(anchor)
         val position = remember { Animatable(Offset(target.x.toFloat(), target.y.toFloat()), Offset.VectorConverter) }
@@ -256,10 +270,17 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                 .onSizeChanged { card = it }
                 .semantics {
                     isTraversalGroup = true
-                    customActions = labels.map { (a, label) -> CustomAccessibilityAction(label) { anchorPref.set(a); true } }
+                    customActions = labels.map { (a, label) ->
+                        CustomAccessibilityAction(label) {
+                            anchorPref.set(a)
+                            true
+                        }
+                    }
                 }
                 .width(Sizes.floatingPlayer),
-            shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = if (dragging) 24.dp else 12.dp,
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = if (dragging) 24.dp else 12.dp,
         ) {
             // why: mpv's video is a heavyweight GL canvas that takes every pointer event over it, so on desktop only the title row and the rest of the card start a drag, and a tap there opens the player
             Column(
@@ -267,21 +288,35 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                     .pointerInput(area, reduce) {
                         detectDragGestures(
                             onDragStart = { dragging = true },
-                            onDrag = { change, delta -> change.consume(); scope.launch { position.snapTo(position.value + Offset(delta.x, delta.y)) } },
+                            onDrag = { change, delta ->
+                                change.consume()
+                                scope.launch { position.snapTo(position.value + Offset(delta.x, delta.y)) }
+                            },
                             onDragEnd = {
                                 val to = area.nearest(position.value.x, position.value.y)
                                 anchorPref.set(to)
-                                scope.launch { settle(area.spot(to)); dragging = false }
+                                scope.launch {
+                                    settle(area.spot(to))
+                                    dragging = false
+                                }
                             },
-                            onDragCancel = { scope.launch { settle(area.spot(anchor)); dragging = false } },
+                            onDragCancel = {
+                                scope.launch {
+                                    settle(area.spot(anchor))
+                                    dragging = false
+                                }
+                            },
                         )
                     }
                     .clickable(onClickLabel = open) { player.expanded = true },
             ) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                     // why: the desktop renderer needs a composed surface to keep drawing video
-                    if (!np.audioOnly) player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
-                    else AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                    if (!np.audioOnly) {
+                        player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                    } else {
+                        AsyncImage(rememberBranded(np.item).thumbnail, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                    }
                     // fixed scrim so the white controls read on bright frames; the audio badge has its own Scrim background
                     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(56.dp).testTag("floating-player-scrim").background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent))))
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
@@ -294,9 +329,13 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                         creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
-                        if (st.buffering) LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
-                        else if (st.playing) Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
-                        else Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                        if (st.buffering) {
+                            LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
+                        } else if (st.playing) {
+                            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                        } else {
+                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                        }
                     }
                     IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
                     IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })

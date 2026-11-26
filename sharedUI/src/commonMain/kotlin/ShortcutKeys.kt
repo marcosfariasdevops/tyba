@@ -82,16 +82,21 @@ internal val ShortcutGroup.title: StringResource get() = when (this) {
 
 /** The caps of [this] as they read on a keyboard: "Ctrl", "Shift", "P". */
 internal fun KeyCombo.caps(): List<String> =
-    listOfNotNull("Ctrl".takeIf { ctrl }, "Alt".takeIf { alt }, "Shift".takeIf { shift }, when (key) {
-        "left" -> "←"
-        "right" -> "→"
-        "up" -> "↑"
-        "down" -> "↓"
-        "pageup" -> "PgUp"
-        "pagedown" -> "PgDn"
-        "delete" -> "Del"
-        else -> key.replaceFirstChar { it.uppercase() }.let { if (isFunctionKey) it.uppercase() else it }
-    })
+    listOfNotNull(
+        "Ctrl".takeIf { ctrl },
+        "Alt".takeIf { alt },
+        "Shift".takeIf { shift },
+        when (key) {
+            "left" -> "←"
+            "right" -> "→"
+            "up" -> "↑"
+            "down" -> "↓"
+            "pageup" -> "PgUp"
+            "pagedown" -> "PgDn"
+            "delete" -> "Del"
+            else -> key.replaceFirstChar { it.uppercase() }.let { if (isFunctionKey) it.uppercase() else it }
+        }
+    )
 
 /** "Ctrl+Shift+P". */
 internal fun KeyCombo.text(): String = caps().joinToString("+")

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -9,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
@@ -27,6 +27,7 @@ private fun Double.fixed(digits: Int): String {
 fun StatsOverlay(stats: PlaybackStats, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}.background(Color(0xB3000000), MaterialTheme.shapes.small).padding(8.dp)) {
         val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, color = Color.White)
+
         @Composable fun line(text: String) = Text(text, style = style)
         if (stats.width != null && stats.height != null) line(stringResource(Res.string.stats_resolution, "${stats.width}×${stats.height}"))
         stats.videoCodec?.let { line(stringResource(Res.string.stats_video_codec, it)) }

@@ -42,7 +42,9 @@ class ReadModelsTest {
         val n = Subscription(YOUTUBE_SOURCE, "n", "News")
         val model = GroupedSubscriptions(
             listOf(Group(1, "M", 0, ruleFields = setOf(RuleField.NAME), ruleText = "música"), Group(2, "Y", 1, sources = setOf(YOUTUBE_SOURCE), ruleFields = setOf(RuleField.NAME), ruleText = "música, zzz")),
-            emptyList(), listOf(m1, m2, n), emptyList(),
+            emptyList(),
+            listOf(m1, m2, n),
+            emptyList(),
         )
         assertEquals(listOf(m1, m2), model.membersOf(1))
         assertEquals(listOf(m1), model.membersOf(2))
@@ -76,7 +78,9 @@ class ReadModelsTest {
         lib.db.subscriptions().insertIgnore(subs)
         lib.db.feed().upsertAll(subs.map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u") })
         val groups = listOf(
-            Group(1, "X", 0) to listOf(a, r), Group(2, "Y", 1, allChannels = true) to emptyList(), Group(3, "Z", 2, sources = setOf(RSS_SOURCE)) to listOf(a, r2),
+            Group(1, "X", 0) to listOf(a, r),
+            Group(2, "Y", 1, allChannels = true) to emptyList(),
+            Group(3, "Z", 2, sources = setOf(RSS_SOURCE)) to listOf(a, r2),
             Group(4, "W", 3, sources = setOf(RSS_SOURCE), allChannels = true) to emptyList(),
         ).map { (g, ms) -> g.copy(id = lib.createGroup(g.name, g.types, g.sources, g.allChannels, ms.map { it.key })) }
         val m = lib.groupedSubscriptions().first()

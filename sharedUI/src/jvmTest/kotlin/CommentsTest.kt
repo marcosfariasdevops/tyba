@@ -30,7 +30,6 @@ class CommentsTest {
         assertTrue(ui(false, true, CommentsMode.OFF).available)
     }
 
-
     @Test fun colourMustReadOnSurface() {
         assertNull(readableColor("#FFFFFF", Color.White))
         assertEquals(Color(0xFFFF0000), readableColor("#FF0000", Color.White))

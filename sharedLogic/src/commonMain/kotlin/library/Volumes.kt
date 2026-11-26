@@ -3,9 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Query
+import androidx.room.Upsert
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
@@ -36,14 +36,27 @@ public data class CustomVolume(
 
 @Dao
 public interface CustomVolumeDao {
-    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position") public fun observe(source: String, seriesId: String): Flow<List<CustomVolume>>
-    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position") public suspend fun list(source: String, seriesId: String): List<CustomVolume>
-    @Query("SELECT * FROM custom_volumes") public suspend fun listAll(): List<CustomVolume>
+    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
+    public fun observe(source: String, seriesId: String): Flow<List<CustomVolume>>
+
+    @Query("SELECT * FROM custom_volumes WHERE source = :source AND seriesId = :seriesId ORDER BY position")
+    public suspend fun list(source: String, seriesId: String): List<CustomVolume>
+
+    @Query("SELECT * FROM custom_volumes")
+    public suspend fun listAll(): List<CustomVolume>
+
     @Upsert public suspend fun upsert(volume: CustomVolume)
+
     @Upsert public suspend fun upsertAll(volumes: List<CustomVolume>)
-    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId AND id = :id") public suspend fun delete(source: String, seriesId: String, id: String)
-    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId") public suspend fun deleteSeries(source: String, seriesId: String)
-    @Query("DELETE FROM custom_volumes") public suspend fun deleteAll()
+
+    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId AND id = :id")
+    public suspend fun delete(source: String, seriesId: String, id: String)
+
+    @Query("DELETE FROM custom_volumes WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun deleteSeries(source: String, seriesId: String)
+
+    @Query("DELETE FROM custom_volumes")
+    public suspend fun deleteAll()
 }
 
 /** The block size pref: chapters per volume when the source has no volumes. */
@@ -62,9 +75,13 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         val loose = mutableListOf<String>()
         for (c in chapters) {
             val byId = owned.indexOfFirst { c.id in it }
-            val at = if (byId >= 0) byId else c.entry?.number?.let { n ->
-                ordered.indexOfFirst { v -> (v.fromNumber != null || v.toNumber != null) && (v.fromNumber == null || n >= v.fromNumber) && (v.toNumber == null || n <= v.toNumber) }
-            } ?: -1
+            val at = if (byId >= 0) {
+                byId
+            } else {
+                c.entry?.number?.let { n ->
+                    ordered.indexOfFirst { v -> (v.fromNumber != null || v.toNumber != null) && (v.fromNumber == null || n >= v.fromNumber) && (v.toNumber == null || n <= v.toNumber) }
+                } ?: -1
+            }
             if (at >= 0) buckets[at] += c.id else loose += c.id
         }
         val out = ordered.mapIndexed { i, v -> Volume("custom:" + v.id, VolumeKind.CUSTOM, v.title, i + 1, buckets[i]) }

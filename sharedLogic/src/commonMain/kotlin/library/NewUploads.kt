@@ -20,7 +20,9 @@ public enum class NotifyMode(public val code: Int) { NEVER(0), DEFAULT(1), ALWAY
 /** Whether a new upload from a channel in [tier] (null: not watched in the last 6 months) is news under [global] and the channel's own [mode]. */
 public fun notifies(global: NotifyFor, mode: NotifyMode, tier: WatchTier?): Boolean = when (mode) {
     NotifyMode.NEVER -> false
+
     NotifyMode.ALWAYS -> true
+
     NotifyMode.DEFAULT -> when (global) {
         NotifyFor.ALL -> true
         NotifyFor.OFTEN -> tier == WatchTier.FREQUENT

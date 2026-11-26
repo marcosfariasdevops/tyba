@@ -1,21 +1,21 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -43,8 +43,12 @@ private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: Sync
 }
 
 private suspend fun <T> eventually(block: suspend () -> T?): T = withTimeout(10_000) {
-    while (true) { block()?.let { return@withTimeout it }; kotlinx.coroutines.delay(50) }
-    @Suppress("UNREACHABLE_CODE") error("unreachable")
+    while (true) {
+        block()?.let { return@withTimeout it }
+        kotlinx.coroutines.delay(50)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
 }
 
 private suspend fun pair(a: Node, b: Node) {
@@ -62,7 +66,10 @@ private suspend fun pair(a: Node, b: Node) {
 /** A TLS connection to [to] from a device it has never seen. */
 private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = withContext(Dispatchers.IO) {
     val port = to.sync.boundPort.first { it != null }!!
-    (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply { soTimeout = 5_000; startHandshake() }
+    (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
+        soTimeout = 5_000
+        startHandshake()
+    }
 }
 
 class SyncServiceTest {
@@ -243,7 +250,10 @@ class SyncServiceTest {
         val socket = stranger(b)
         withContext(Dispatchers.IO) {
             assertIs<Message.Hello>(SocketChannel(socket).receive())
-            DataOutputStream(socket.outputStream).apply { writeInt(MAX_FRAME_BYTES); flush() }
+            DataOutputStream(socket.outputStream).apply {
+                writeInt(MAX_FRAME_BYTES)
+                flush()
+            }
             val read = runCatching { socket.inputStream.read() }
             assertTrue(read.getOrNull() == -1 || read.exceptionOrNull().let { it is IOException && it !is SocketTimeoutException }, "still reading: $read")
         }

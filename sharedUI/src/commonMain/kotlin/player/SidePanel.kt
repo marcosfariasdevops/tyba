@@ -1,10 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -21,11 +16,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.Flag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,32 +35,38 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.observePartProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQueueFeedback
-import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
-import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.titleRes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.observePartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.titleRes
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -132,7 +132,12 @@ internal fun SidePanel(
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
-    LaunchedEffect(requestedTab) { requestedTab?.let { picked = it; onTabShown() } }
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            picked = it
+            onTabShown()
+        }
+    }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
         // why: ADR 0058, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
@@ -152,12 +157,14 @@ internal fun SidePanel(
                     labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier,
                 )
             },
-            row.indexOf(shown), { picked = row[it] },
+            row.indexOf(shown),
+            { picked = row[it] },
             Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md),
         )
         val content = Modifier.weight(1f, fill = false)
         when (shown) {
             PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content) else CommentsList(comments.track, positionMillis, onSeek, content)
+
             PanelTab.PARTS -> if (showsEntries(n)) {
                 val ids = remember(n.entries) { n.entries.map { it.id } }
                 val progress by remember(n.item.source, ids) { player.library.seriesProgress(n.item.source, ids) }.collectAsState(emptyMap())
@@ -166,15 +173,20 @@ internal fun SidePanel(
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
                 PartsList(n, progress, player.controller::playPart, content)
             }
+
             PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
+
             PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
+
             PanelTab.BOOKMARKS -> BookmarksPanel(player.library, bookmarks, positionMillis, !isLive(n), onAddBookmark, onSeek, content)
+
             PanelTab.UP_NEXT -> LazyColumn(content) {
                 items(related, key = { it.id }) {
                     val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
                     MediaRow(play, { player.open(play) }, thumbnail = thumbnail)
                 }
             }
+
             PanelTab.QUEUE -> QueuePanel(
                 player.library,
                 playing = n.item,
@@ -189,12 +201,24 @@ internal fun SidePanel(
 private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEntries(n)
 
 private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
-    PanelTab.PARTS -> if (showsEntries(n)) Terms.of(n.item.type).entry.titleRes() else if (isEpisodesTab(n)) Res.string.player_episodes else Res.string.player_parts
+    PanelTab.PARTS -> if (showsEntries(n)) {
+        Terms.of(n.item.type).entry.titleRes()
+    } else if (isEpisodesTab(n)) {
+        Res.string.player_episodes
+    } else {
+        Res.string.player_parts
+    }
+
     PanelTab.CHAT -> if (isLive(n)) Res.string.player_chat else Res.string.player_comments
+
     PanelTab.CHAPTERS -> Res.string.player_chapters
+
     PanelTab.TRANSCRIPT -> Res.string.player_transcript
+
     PanelTab.BOOKMARKS -> Res.string.bookmarks_title
+
     PanelTab.UP_NEXT -> Res.string.queue_up_next
+
     PanelTab.QUEUE -> Res.string.queue_title
 }
 
@@ -236,16 +260,25 @@ private fun ChapterList(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Thumbnail(
-                    ownOrItem(c.thumbnail, fallbackThumbnails), type, Modifier.width(Sizes.chapterThumbnail),
-                    durationSeconds = end?.let { (it - start) / 1000 }, progress = progress, shape = MaterialTheme.shapes.small, itemSource = itemSource,
+                    ownOrItem(c.thumbnail, fallbackThumbnails),
+                    type,
+                    Modifier.width(Sizes.chapterThumbnail),
+                    durationSeconds = end?.let { (it - start) / 1000 },
+                    progress = progress,
+                    shape = MaterialTheme.shapes.small,
+                    itemSource = itemSource,
                 )
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Text(
-                        c.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        c.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         color = if (playing) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        formatTime(start), Modifier.padding(top = Spacing.xs).clip(MaterialTheme.shapes.extraSmall)
+                        formatTime(start),
+                        Modifier.padding(top = Spacing.xs).clip(MaterialTheme.shapes.extraSmall)
                             .background(if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         style = MaterialTheme.typography.labelMedium,
@@ -275,8 +308,11 @@ private fun TranscriptList(cues: List<TranscriptCue>, positionMillis: Long, onSe
     LaunchedEffect(playingIndex, query.isEmpty()) { if (query.isEmpty() && playingIndex >= 0) list.animateScrollToItem(playingIndex) }
     Column(modifier) {
         OutlinedTextField(
-            query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
-            placeholder = { Text(stringResource(Res.string.player_transcript_search)) }, singleLine = true,
+            query,
+            { query = it },
+            Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+            placeholder = { Text(stringResource(Res.string.player_transcript_search)) },
+            singleLine = true,
         )
         if (shown.isEmpty()) Text(stringResource(Res.string.player_transcript_empty), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.weight(1f), list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
@@ -291,7 +327,8 @@ private fun TranscriptList(cues: List<TranscriptCue>, positionMillis: Long, onSe
                 ) {
                     Text(formatTime(c.startMillis), Modifier.width(56.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        c.text, style = MaterialTheme.typography.bodyMedium,
+                        c.text,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (now) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }

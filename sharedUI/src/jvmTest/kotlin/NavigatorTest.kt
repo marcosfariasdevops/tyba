@@ -14,15 +14,21 @@ import kotlin.test.assertTrue
 /** The expanded flag of a player, for a [Navigator] under test. */
 internal class PlayerSheet(var expanded: Boolean = false) : Overlay {
     override val isOpen get() = expanded
-    override fun close() { expanded = false }
+    override fun close() {
+        expanded = false
+    }
     override val reopenable get() = true
-    override fun reopen() { expanded = true }
+    override fun reopen() {
+        expanded = true
+    }
 }
 
 /** A full-screen overlay that cannot be brought back, like the comic reader. */
 internal class FakeReader(var open: Boolean = false) : Overlay {
     override val isOpen get() = open
-    override fun close() { open = false }
+    override fun close() {
+        open = false
+    }
 }
 
 /** [NavStack] over a list, with `NavController`'s save and restore of top-level destinations. */
@@ -42,9 +48,13 @@ internal class ListStack(start: String = Routes.FEED) : NavStack {
         if (!(singleTop && top == route)) entries += Entry(route, ids++)
     }
 
-    override fun pop() { if (entries.size > 1) entries.removeAt(entries.lastIndex) }
+    override fun pop() {
+        if (entries.size > 1) entries.removeAt(entries.lastIndex)
+    }
 
-    override fun popTo(route: String) { while (top != route) pop() }
+    override fun popTo(route: String) {
+        while (top != route) pop()
+    }
 
     override fun switchTo(route: String) {
         val above = entries.drop(1)

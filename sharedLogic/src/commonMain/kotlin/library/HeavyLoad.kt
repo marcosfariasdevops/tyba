@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 
 /** A source with more subscriptions than this is under heavy load from the start of every round. */
 public const val HEAVY_SUBSCRIPTIONS: Int = 300
+
 /** Refusals (429/503) in one round from which the Pacer counts as having backed off repeatedly. */
 public const val HEAVY_REFUSALS: Int = 3
 
@@ -61,7 +62,9 @@ public fun SourceStats.last24h(now: Long): CallCount =
 
 // why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
 public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
-    "${DEVICE_PREFIX}updates.stats.$source", PrefScope.DEVICE, SourceStats(),
+    "${DEVICE_PREFIX}updates.stats.$source",
+    PrefScope.DEVICE,
+    SourceStats(),
     { lenientJson.encodeToString(SourceStats.serializer(), it) },
 ) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
 

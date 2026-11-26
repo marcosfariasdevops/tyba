@@ -18,7 +18,9 @@ public data class RefreshLease(
 
 @Dao
 public interface RefreshLeaseDao {
-    @Query("SELECT * FROM refresh_lease WHERE id = 0") public suspend fun get(): RefreshLease?
+    @Query("SELECT * FROM refresh_lease WHERE id = 0")
+    public suspend fun get(): RefreshLease?
+
     @Upsert public suspend fun put(l: RefreshLease)
 }
 

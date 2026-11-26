@@ -157,9 +157,11 @@ class PeerRecordsTest {
 
     @Test fun tunnelsAndPlaybackFollowTheirConnection() = runBlocking<Unit> {
         member()
-        records.tunnelOpened("p"); records.tunnelOpened("p")
+        records.tunnelOpened("p")
+        records.tunnelOpened("p")
         assertEquals(2, peer().tunnels)
-        records.tunnelClosed("p"); records.tunnelClosed("p")
+        records.tunnelClosed("p")
+        records.tunnelClosed("p")
         assertTrue(records.tunnels.value.isEmpty())
     }
 

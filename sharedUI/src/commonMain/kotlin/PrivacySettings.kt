@@ -48,11 +48,20 @@ private fun SearchPrivacyRows(library: Library) {
     SwitchRow(Setting.privacySearchHistory, library)
     SwitchRow(Setting.privacySearchSuggestions, library)
     SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
-    if (confirm) ConfirmDialog(
-        stringResource(Res.string.privacy_search_clear_confirm), stringResource(Res.string.privacy_search_clear_action),
-        onConfirm = { scope.launch { library.clearSearchHistory(); notices.show(getString(Res.string.privacy_search_cleared)) } },
-        onDismiss = { confirm = false }, destructive = true,
-    )
+    if (confirm) {
+        ConfirmDialog(
+            stringResource(Res.string.privacy_search_clear_confirm),
+            stringResource(Res.string.privacy_search_clear_action),
+            onConfirm = {
+                scope.launch {
+                    library.clearSearchHistory()
+                    notices.show(getString(Res.string.privacy_search_cleared))
+                }
+            },
+            onDismiss = { confirm = false },
+            destructive = true,
+        )
+    }
 }
 
 @Composable
@@ -107,7 +116,8 @@ private fun LockRows(library: Library) {
 // why: once the code shows, the secret is already replaced, so only Done may close the dialog
 @Composable
 private fun SetupDialog(library: Library, onCancel: () -> Unit, onDone: () -> Unit) = Dialog(
-    onCancel, DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    onCancel,
+    DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
 ) {
     Surface(Modifier.widthIn(max = 420.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.xl)) {

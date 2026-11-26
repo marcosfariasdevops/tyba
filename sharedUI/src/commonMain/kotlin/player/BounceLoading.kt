@@ -42,8 +42,24 @@ internal fun stepBounce(s: Bounce, dt: Float, w: Float, h: Float, bw: Float, bh:
     var vx = s.vx
     var vy = s.vy
     var hit = false
-    if (x < 0f) { x = 0f; vx = -vx; hit = true } else if (x > maxX) { x = maxX; vx = -vx; hit = true }
-    if (y < 0f) { y = 0f; vy = -vy; hit = true } else if (y > maxY) { y = maxY; vy = -vy; hit = true }
+    if (x < 0f) {
+        x = 0f
+        vx = -vx
+        hit = true
+    } else if (x > maxX) {
+        x = maxX
+        vx = -vx
+        hit = true
+    }
+    if (y < 0f) {
+        y = 0f
+        vy = -vy
+        hit = true
+    } else if (y > maxY) {
+        y = maxY
+        vy = -vy
+        hit = true
+    }
     return Bounce(x, y, vx, vy, if (hit) (s.color + 1) % colors else s.color)
 }
 
@@ -56,7 +72,12 @@ internal fun stepBounce(s: Bounce, dt: Float, w: Float, h: Float, bw: Float, bh:
 internal fun PlayerLoading(modifier: Modifier = Modifier.fillMaxSize()) {
     val reduce = reduceMotion()
     var bouncing by remember { mutableStateOf(false) }
-    LaunchedEffect(reduce) { if (!reduce) { delay(BounceAfterMillis); bouncing = true } }
+    LaunchedEffect(reduce) {
+        if (!reduce) {
+            delay(BounceAfterMillis)
+            bouncing = true
+        }
+    }
     BoxWithConstraints(modifier) {
         if (!bouncing || reduce) {
             LoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))

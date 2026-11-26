@@ -40,7 +40,12 @@ public class DeviceIdentity(public val key: PrivateKey, public val certificate: 
             val name = X500Name("CN=tyba")
             val now = System.currentTimeMillis()
             val builder = JcaX509v3CertificateBuilder(
-                name, BigInteger(64, SecureRandom()), Date(now - 24 * 3600_000L), Date(now + 100L * 365 * 24 * 3600_000L), name, pair.public,
+                name,
+                BigInteger(64, SecureRandom()),
+                Date(now - 24 * 3600_000L),
+                Date(now + 100L * 365 * 24 * 3600_000L),
+                name,
+                pair.public,
             )
             val cert = JcaX509CertificateConverter().getCertificate(builder.build(JcaContentSignerBuilder("SHA256withECDSA").build(pair.private)))
             return DeviceIdentity(pair.private, cert)

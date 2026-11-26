@@ -47,7 +47,10 @@ internal fun HiddenWordsSettings(library: Library) {
     Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedTextField(
             value = text,
-            onValueChange = { text = it; invalid = false },
+            onValueChange = {
+                text = it
+                invalid = false
+            },
             modifier = Modifier.fillMaxWidth().testTag("hidden-word-field"),
             singleLine = true,
             label = { Text(stringResource(Res.string.hidden_words_field)) },
@@ -55,7 +58,10 @@ internal fun HiddenWordsSettings(library: Library) {
             supportingText = if (invalid) ({ Text(stringResource(Res.string.hidden_words_invalid)) }) else null,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(regex, { regex = it; invalid = false })
+            Checkbox(regex, {
+                regex = it
+                invalid = false
+            })
             Text(stringResource(Res.string.hidden_words_regex))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

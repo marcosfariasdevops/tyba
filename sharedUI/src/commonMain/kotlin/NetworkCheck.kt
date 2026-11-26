@@ -89,8 +89,11 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("network-check"), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 CheckHeading(stringResource(Res.string.devices_section_this))
                 val p = port
-                if (p != null) CheckLine(Mark.OK, stringResource(Res.string.check_listening, p.toString()))
-                else CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
+                if (p != null) {
+                    CheckLine(Mark.OK, stringResource(Res.string.check_listening, p.toString()))
+                } else {
+                    CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
+                }
                 NetworkLines(network)
                 when {
                     p == null -> {}
@@ -101,17 +104,26 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                 devices.forEach { d -> DeviceLines(d, st.devices[d.id]) }
                 CheckHeading(stringResource(Res.string.check_test_title))
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(typed, { typed = it; check.clearTyped() }, Modifier.weight(1f).testTag("check-address"), label = { Text(stringResource(Res.string.check_test_address)) }, singleLine = true)
+                    OutlinedTextField(typed, {
+                        typed = it
+                        check.clearTyped()
+                    }, Modifier.weight(1f).testTag("check-address"), label = { Text(stringResource(Res.string.check_test_address)) }, singleLine = true)
                     FilledTonalButton(
                         { check.probe(typed) },
-                        Modifier.testTag("check-test"), enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
+                        Modifier.testTag("check-test"),
+                        enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
                 st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },
-        dismissButton = { TextButton({ round++; check.clearTyped() }, Modifier.testTag("check-again")) { Text(stringResource(Res.string.check_again)) } },
+        dismissButton = {
+            TextButton({
+                round++
+                check.clearTyped()
+            }, Modifier.testTag("check-again")) { Text(stringResource(Res.string.check_again)) }
+        },
     )
 }
 
@@ -129,10 +141,14 @@ private fun NetworkLines(network: List<LocalAddress>) {
     network.filter { it.qemuNat }.forEach {
         CheckLine(Mark.WARN, stringResource(Res.string.check_qemu_nat, it.address), stringResource(Res.string.check_qemu_nat_hint), Modifier.testTag("check-qemu-nat"))
     }
-    if (vpn.isNotEmpty()) CheckLine(
-        Mark.WARN, stringResource(Res.string.check_vpn, vpn.joinToString { "${it.address} (${it.interfaceName})" }), stringResource(Res.string.check_vpn_hint),
-        Modifier.testTag("check-vpn"),
-    )
+    if (vpn.isNotEmpty()) {
+        CheckLine(
+            Mark.WARN,
+            stringResource(Res.string.check_vpn, vpn.joinToString { "${it.address} (${it.interfaceName})" }),
+            stringResource(Res.string.check_vpn_hint),
+            Modifier.testTag("check-vpn"),
+        )
+    }
 }
 
 /** What the check found for [device]: each address of [check] with its probe, under its name when [heading]. */
@@ -142,12 +158,17 @@ internal fun DeviceLines(device: SyncDevice, check: DeviceCheck?, heading: Boole
     val known = check?.addresses
     when {
         known == null -> CheckLine(Mark.PENDING, stringResource(Res.string.check_looking))
+
         known.isEmpty() -> CheckLine(Mark.FAIL, stringResource(Res.string.check_no_address), stringResource(Res.string.check_no_address_hint))
+
         else -> known.forEach { a ->
             val p = check.probes[a.address]
             val source = stringResource(a.source.label)
-            if (p == null) CheckLine(Mark.PENDING, a.address, source)
-            else ProbeLine(p, expected = device.id, source = source)
+            if (p == null) {
+                CheckLine(Mark.PENDING, a.address, source)
+            } else {
+                ProbeLine(p, expected = device.id, source = source)
+            }
         }
     }
 }
@@ -161,15 +182,19 @@ private fun ProbeLine(p: Probe, expected: String?, source: String? = null) {
         p.reach == Reach.THIS_DEVICE -> Mark.WARN
         else -> Mark.FAIL
     }
-    val result = if (other) stringResource(Res.string.check_other_device) else when (p.reach) {
-        Reach.REACHABLE -> stringResource(Res.string.check_reachable, (p.millis ?: 0).toString())
-        Reach.THIS_DEVICE -> stringResource(Res.string.check_this_device)
-        Reach.REFUSED -> stringResource(Res.string.check_refused)
-        Reach.TIMED_OUT -> stringResource(Res.string.check_timed_out)
-        Reach.NO_ROUTE -> stringResource(Res.string.check_no_route)
-        Reach.UNKNOWN_HOST -> stringResource(Res.string.check_unknown_host)
-        Reach.NOT_TYBA -> stringResource(Res.string.check_not_tyba)
-        Reach.INVALID -> stringResource(Res.string.check_invalid)
+    val result = if (other) {
+        stringResource(Res.string.check_other_device)
+    } else {
+        when (p.reach) {
+            Reach.REACHABLE -> stringResource(Res.string.check_reachable, (p.millis ?: 0).toString())
+            Reach.THIS_DEVICE -> stringResource(Res.string.check_this_device)
+            Reach.REFUSED -> stringResource(Res.string.check_refused)
+            Reach.TIMED_OUT -> stringResource(Res.string.check_timed_out)
+            Reach.NO_ROUTE -> stringResource(Res.string.check_no_route)
+            Reach.UNKNOWN_HOST -> stringResource(Res.string.check_unknown_host)
+            Reach.NOT_TYBA -> stringResource(Res.string.check_not_tyba)
+            Reach.INVALID -> stringResource(Res.string.check_invalid)
+        }
     }
     CheckLine(mark, p.address, listOfNotNull(source, result).joinToString(" · "), Modifier.testTag("probe-${p.address}"))
 }

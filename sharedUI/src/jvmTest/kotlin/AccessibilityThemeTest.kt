@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.core.SnapSpec
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,6 +47,7 @@ class AccessibilityThemeTest {
     }
 
     @Test fun contrastOutlineRenders() = outlineRenders(Accessibility())
+
     @Test fun contrastOutlineRendersInHighContrast() = outlineRenders(Accessibility(highContrast = true))
 
     @Test fun parsesGnome() {

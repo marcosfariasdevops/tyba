@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
@@ -44,13 +44,16 @@ class HistoryDevicesTest {
         assertEquals(emptyList(), deviceChoices("me", emptyList(), listOf(SeenDevice("me", "Me", 1), SeenDevice(null, null, 1))))
         assertEquals(emptyList(), deviceChoices("me", listOf("me" to "Me"), emptyList()))
         val chips = deviceChoices(
-            "me", listOf("me" to "Me", "p" to "Phone"),
+            "me",
+            listOf("me" to "Me", "p" to "Phone"),
             listOf(SeenDevice("gone", "Old tablet", 5), SeenDevice("me", "Me", 9), SeenDevice(null, null, 1), SeenDevice("p", "Phone before rename", 3)),
         )
         assertEquals(
             listOf(
-                DeviceChoice(DeviceFilter.On("me"), null, thisDevice = true), DeviceChoice(DeviceFilter.On("p"), "Phone"),
-                DeviceChoice(DeviceFilter.On("gone"), "Old tablet"), DeviceChoice(DeviceFilter.Unknown, null),
+                DeviceChoice(DeviceFilter.On("me"), null, thisDevice = true),
+                DeviceChoice(DeviceFilter.On("p"), "Phone"),
+                DeviceChoice(DeviceFilter.On("gone"), "Old tablet"),
+                DeviceChoice(DeviceFilter.Unknown, null),
             ),
             chips,
         )
@@ -79,9 +82,11 @@ class HistoryDevicesTest {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use {
             it.write(
-                ("""{"version":5,"createdAtMillis":0,"sections":["HISTORY"],"tables":{""" +
-                    """"history":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","url":"u","lastWatchedAtMillis":5}],""" +
-                    """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}}""").encodeToByteArray(),
+                (
+                    """{"version":5,"createdAtMillis":0,"sections":["HISTORY"],"tables":{""" +
+                        """"history":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","url":"u","lastWatchedAtMillis":5}],""" +
+                        """"watchSessions":[{"source":"rss","itemId":"i","type":"VIDEO","title":"t","startedAtMillis":1,"endedAtMillis":2,"watchedMillis":20000}]}}"""
+                    ).encodeToByteArray(),
             )
         }
         val lib = testLibrary()

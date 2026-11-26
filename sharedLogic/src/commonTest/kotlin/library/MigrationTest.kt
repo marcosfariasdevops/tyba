@@ -17,7 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
     val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/$version.json").readText())
         .jsonObject.getValue("database").jsonObject
@@ -268,8 +267,12 @@ class MigrationTest {
                     val rows = mutableListOf<List<String?>>()
                     while (st.step()) rows += (0 until st.getColumnCount()).map { if (st.isNull(it)) null else st.getText(it) }
                     return rows
-                } finally { st.close() }
-            } finally { c.close() }
+                } finally {
+                    st.close()
+                }
+            } finally {
+                c.close()
+            }
         }
         assertEquals(
             listOf(listOf("7", "Alice", "peertube", "CHANNEL", "alice@pt", "11", "peertube"), listOf("8", "Blogger", null, null, null, "12", null)),

@@ -9,25 +9,25 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonImportResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SAMPLE_MIHON_INDEX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previewMihon
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sampleMihonBackup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -57,12 +57,17 @@ class MihonImportScreenTest {
     private lateinit var db: TybaDatabase
 
     private fun library(): Library {
-        val http = HttpClient(MockEngine { req ->
-            if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
-        }) { expectSuccess = true }
+        val http = HttpClient(
+            MockEngine { req ->
+                if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
+            }
+        ) { expectSuccess = true }
         db = testDatabase()
         val l = testFixture(db) { d, clock -> coreTestLibrary(http = http, db = d, clock = clock) }.library
-        runBlocking { db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, ""))); db.extensions().upsertInstalled(InstalledExtension("ms.ext", LOCAL_REPO, "Manga Site", "1.0.0", manifest, MS_BUNDLE, "", 10L)) }
+        runBlocking {
+            db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
+            db.extensions().upsertInstalled(InstalledExtension("ms.ext", LOCAL_REPO, "Manga Site", "1.0.0", manifest, MS_BUNDLE, "", 10L))
+        }
         return l
     }
 

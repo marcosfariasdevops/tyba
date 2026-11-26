@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -68,19 +68,26 @@ public fun Library.mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
     val continues = link.map { v -> v?.members.orEmpty().filter { it.key.kind == SubscriptionKind.SERIES && !it.key.isReference }.map { it.key to it.member.type } }
         .distinctUntilChanged()
         .flatMapLatest { series ->
-            if (series.isEmpty()) flowOf(emptyList())
-            else combine(series.map { (key, type) -> seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+            if (series.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(series.map { (key, type) -> seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+            }
         }
     combine(link, mediaLinkUploads(id), fetched, distractions(), sourceOrder(), continues) { args ->
         @Suppress("UNCHECKED_CAST")
         val view = args[0] as MediaLinkView?
+
         @Suppress("UNCHECKED_CAST")
         val uploads = args[1] as List<FeedItem>
+
         @Suppress("UNCHECKED_CAST")
         val got = args[2] as Map<MemberKey, Fetched>
         val d = args[3] as Distractions
+
         @Suppress("UNCHECKED_CAST")
         val order = args[4] as List<String>
+
         @Suppress("UNCHECKED_CAST")
         val next = args[5] as List<MemberContinue>
         view?.let { page(it, uploads, got, d, order, next) }
@@ -88,7 +95,12 @@ public fun Library.mediaLinkPage(id: Long): Flow<MediaLinkPage?> = channelFlow {
 }
 
 private fun page(
-    view: MediaLinkView, uploads: List<FeedItem>, fetched: Map<MemberKey, Fetched>, d: Distractions, order: List<String>, continues: List<MemberContinue>,
+    view: MediaLinkView,
+    uploads: List<FeedItem>,
+    fetched: Map<MemberKey, Fetched>,
+    d: Distractions,
+    order: List<String>,
+    continues: List<MemberContinue>,
 ): MediaLinkPage {
     val bySub = uploads.groupBy { SubKey(it.source, it.creatorId) }
     val members = view.members.map { m ->
@@ -183,12 +195,15 @@ public suspend fun Library.followMember(id: Long, key: MemberKey) {
             val name = member.name.ifBlank { channelInfo(key.source, key.refId).name }
             subscriptions.subscribe(key.source, CreatorRef(key.refId, name, member.avatar), emptySet())
         }
+
         SubscriptionKind.SERIES -> {
             val info = seriesInfo(key.source, key.refId)
             // why: a failed call with nothing cached hands back a placeholder named after the id; the member row knows better
             val series = if (info.error != null && info.series.url.isEmpty() && info.series.title == key.refId) {
                 Series(key.refId, member.name, member.url.orEmpty(), poster = member.avatar, type = member.type ?: ContentType.VIDEO)
-            } else info.series
+            } else {
+                info.series
+            }
             followSeries(key.source, series, emptySet())
         }
     }

@@ -17,8 +17,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -26,11 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,9 +48,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTION
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -110,7 +110,10 @@ internal fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: ()
             }
         },
         confirmButton = {
-            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Save, { onDismiss(); onConfirm(picked.toSet()) }, enabled = picked.isNotEmpty())
+            ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Save, {
+                onDismiss()
+                onConfirm(picked.toSet())
+            }, enabled = picked.isNotEmpty())
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
     )
@@ -143,19 +146,26 @@ internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupS
                     isError = short, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
-                if (password.isNotEmpty()) OutlinedTextField(
-                    repeat, { repeat = it }, Modifier.fillMaxWidth().testTag("backup-password-repeat"),
-                    label = { Text(stringResource(Res.string.data_backup_password_repeat)) },
-                    supportingText = if (mismatch) ({ Text(stringResource(Res.string.data_backup_password_mismatch)) }) else null,
-                    isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                )
+                if (password.isNotEmpty()) {
+                    OutlinedTextField(
+                        repeat, { repeat = it }, Modifier.fillMaxWidth().testTag("backup-password-repeat"),
+                        label = { Text(stringResource(Res.string.data_backup_password_repeat)) },
+                        supportingText = if (mismatch) ({ Text(stringResource(Res.string.data_backup_password_mismatch)) }) else null,
+                        isError = mismatch, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
             }
         },
         confirmButton = {
             ConfirmButton(
-                stringResource(Res.string.data_backup_action), Icons.Default.Save,
-                { onDismiss(); onConfirm(if (encrypted) picked.toSet() else picked.toSet() - BackupSection.SECRETS, password.takeIf { encrypted }) }, enabled = picked.isNotEmpty() && (password.isEmpty() || encrypted),
+                stringResource(Res.string.data_backup_action),
+                Icons.Default.Save,
+                {
+                    onDismiss()
+                    onConfirm(if (encrypted) picked.toSet() else picked.toSet() - BackupSection.SECRETS, password.takeIf { encrypted })
+                },
+                enabled = picked.isNotEmpty() && (password.isEmpty() || encrypted),
             )
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
@@ -201,11 +211,13 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
                                 Text(r.url)
                                 Text(r.fingerprint, fontFamily = FontFamily.Monospace)
                                 Text(
-                                    stringResource(when (r.status) {
-                                        RepoRestore.NEW -> Res.string.data_restore_repo_new
-                                        RepoRestore.SAME_KEY -> Res.string.data_restore_repo_same
-                                        RepoRestore.OTHER_KEY -> Res.string.data_restore_repo_changed
-                                    }),
+                                    stringResource(
+                                        when (r.status) {
+                                            RepoRestore.NEW -> Res.string.data_restore_repo_new
+                                            RepoRestore.SAME_KEY -> Res.string.data_restore_repo_same
+                                            RepoRestore.OTHER_KEY -> Res.string.data_restore_repo_changed
+                                        }
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (r.status == RepoRestore.OTHER_KEY) MaterialTheme.colorScheme.error else Color.Unspecified,
                                 )
@@ -218,8 +230,13 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
         },
         confirmButton = {
             ConfirmButton(
-                stringResource(Res.string.data_restore_confirm), Icons.Default.Restore,
-                { onDismiss(); onConfirm(if (BackupSection.EXTENSIONS in picked) checked.toSet() else emptySet(), picked.toSet(), mode) }, enabled = picked.isNotEmpty(),
+                stringResource(Res.string.data_restore_confirm),
+                Icons.Default.Restore,
+                {
+                    onDismiss()
+                    onConfirm(if (BackupSection.EXTENSIONS in picked) checked.toSet() else emptySet(), picked.toSet(), mode)
+                },
+                enabled = picked.isNotEmpty(),
             )
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
@@ -248,7 +265,10 @@ internal fun BackupPasswordDialog(onDismiss: () -> Unit, onSubmit: suspend (Stri
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.data_restore_password_body))
                 OutlinedTextField(
-                    password, { password = it; error = null }, Modifier.fillMaxWidth().testTag("restore-password"),
+                    password, {
+                        password = it
+                        error = null
+                    }, Modifier.fillMaxWidth().testTag("restore-password"),
                     label = { Text(stringResource(Res.string.data_backup_password)) },
                     supportingText = error?.let { { Text(it) } },
                     isError = error != null, singleLine = true, enabled = !busy, visualTransformation = PasswordVisualTransformation(),

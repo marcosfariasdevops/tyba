@@ -86,14 +86,13 @@ public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): St
 }
 
 /** Like resumePositionOf, for one part (0 when finished or under RESUME_MIN_MILLIS). */
-public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long {
-    return db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
-}
+public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long = db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
 
 public suspend fun Library.resumePosition(item: PlayItem): Long =
     (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
+
 /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (ADR 0039). */
 public fun Library.history(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>> {
     val rows = db.history().observe().map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }

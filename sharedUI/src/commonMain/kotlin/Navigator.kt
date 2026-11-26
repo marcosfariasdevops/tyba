@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharedFlow
 
 internal object Routes {
     const val FEED = "feed"
+
     // why: under the feed's route, so the nav keeps Feed selected and reselecting Feed returns to its root (#9)
     const val SUBSCRIPTIONS = "feed/subscriptions"
     const val GROUPS = "feed/subscriptions/groups"
@@ -26,12 +27,15 @@ internal enum class Destination(val route: String) { Feed(Routes.FEED), Library(
 internal interface NavStack {
     /** The top entry's route, or null while the stack is empty. */
     val top: Any?
+
     /** Tells two entries with the same route apart, so a page reopened under it counts as a new one. */
     val topId: Any?
     fun navigate(route: Any, singleTop: Boolean = false)
     fun pop()
+
     /** Pops down to [route], keeping it. */
     fun popTo(route: String)
+
     /** Goes to the top-level [route]: saves what is above the start destination and brings back what [route] held when it was left. */
     fun switchTo(route: String)
 }
@@ -54,6 +58,7 @@ internal class Navigator(
     private var here by mutableStateOf(stack.top)
 
     private val reselectedRoutes = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
     /** The route of a destination selected again while at its root, for its screen to scroll to the top. */
     val reselected: SharedFlow<String> = reselectedRoutes
 
@@ -86,7 +91,9 @@ internal class Navigator(
     fun showFeed() = collapsing { select(Destination.Feed) }
 
     /** Shows search results in Browse, unless they are already on screen. */
-    fun showSearch() { if (!atBrowse) select(Destination.Browse) }
+    fun showSearch() {
+        if (!atBrowse) select(Destination.Browse)
+    }
 
     fun openSettings(category: SettingsCategory? = null) {
         if (category != settingsSection?.category) settingsSection = category?.sections?.first()
@@ -95,41 +102,59 @@ internal class Navigator(
     }
 
     /** The Settings entry of the bar or rail: opens Settings where it was left. */
-    fun selectSettings() { if (!inSettings) openSettings(settingsSection?.category) }
+    fun selectSettings() {
+        if (!inSettings) openSettings(settingsSection?.category)
+    }
 
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
     fun openGroups() = open(Routes.GROUPS)
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
+
     /** A followed channel's page, or a followed series' (ADR 0066). */
     fun openSubscription(sub: Subscription) =
         if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
     fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
     fun openTag(r: TagRoute) = open(r)
+
     // why: pushed over Browse, whose destination stays selected, so Back returns to it with its scroll
     fun openBrowseSource(r: BrowseSourceRoute) = open(r)
     fun openBrowseSection(r: BrowseSectionRoute) = open(r)
     fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
-    fun back() { stack.pop(); onStackChanged() }
+    fun back() {
+        stack.pop()
+        onStackChanged()
+    }
 
-    private fun open(route: Any, singleTop: Boolean = false) = collapsing { stack.navigate(route, singleTop); onStackChanged() }
+    private fun open(route: Any, singleTop: Boolean = false) = collapsing {
+        stack.navigate(route, singleTop)
+        onStackChanged()
+    }
 
-    private inline fun collapsing(go: () -> Unit) { overlays.closeAll(); go() }
+    private inline fun collapsing(go: () -> Unit) {
+        overlays.closeAll()
+        go()
+    }
 
     private sealed interface Forward {
         data class Page(val route: Any) : Forward
         data class Reopen(val overlay: Overlay) : Forward
     }
     private val forward = ArrayDeque<Forward>()
+
     // why: forward is only meaningful while the user is still where mouse-back left them
     private var landedOn: Any? = null
     private var landedOverlay: Overlay? = null
 
     private fun stillLanded() = stack.topId == landedOn && overlays.open === landedOverlay
-    private fun land() { landedOn = stack.topId; landedOverlay = overlays.open; onStackChanged() }
+    private fun land() {
+        landedOn = stack.topId
+        landedOverlay = overlays.open
+        onStackChanged()
+    }
 
     /** The mouse's back button: [systemBack] runs the same back handlers as Esc and the ← buttons, and [mouseForward] can undo it. */
     fun mouseBack(systemBack: () -> Unit) {
@@ -147,7 +172,10 @@ internal class Navigator(
 
     /** The mouse's forward button: reopens what [mouseBack] closed, as long as nothing else was opened since. */
     fun mouseForward() {
-        if (!stillLanded()) { forward.clear(); return }
+        if (!stillLanded()) {
+            forward.clear()
+            return
+        }
         when (val f = forward.removeLastOrNull() ?: return) {
             is Forward.Reopen -> f.overlay.reopen()
             is Forward.Page -> stack.navigate(f.route, singleTop = f.route is String)

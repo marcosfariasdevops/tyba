@@ -4,9 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
 import kotlin.math.abs
 import kotlin.math.pow
@@ -40,20 +40,24 @@ class ColorCorrectionTest {
     }
 
     @Test fun whiteAndBlackSurvive() {
-        for (t in types) for (i in CorrectionIntensity.entries) {
-            val m = correctionMatrix(t, i)
-            for (c in listOf(Color.White, Color.Black)) {
-                val out = c.corrected(m)
-                assertTrue(abs(out.red - c.red) < 0.02f && abs(out.green - c.green) < 0.02f && abs(out.blue - c.blue) < 0.02f, "$t $i $c -> $out")
+        for (t in types) {
+            for (i in CorrectionIntensity.entries) {
+                val m = correctionMatrix(t, i)
+                for (c in listOf(Color.White, Color.Black)) {
+                    val out = c.corrected(m)
+                    assertTrue(abs(out.red - c.red) < 0.02f && abs(out.green - c.green) < 0.02f && abs(out.blue - c.blue) < 0.02f, "$t $i $c -> $out")
+                }
             }
         }
     }
 
     @Test fun matricesAreFinite() {
-        for (t in CorrectionType.entries) for (i in CorrectionIntensity.entries) {
-            val m = correctionMatrix(t, i)
-            assertEquals(9, m.size)
-            assertTrue(m.all { it.isFinite() }, "$t $i")
+        for (t in CorrectionType.entries) {
+            for (i in CorrectionIntensity.entries) {
+                val m = correctionMatrix(t, i)
+                assertEquals(9, m.size)
+                assertTrue(m.all { it.isFinite() }, "$t $i")
+            }
         }
     }
 

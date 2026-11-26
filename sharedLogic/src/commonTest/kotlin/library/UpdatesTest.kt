@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import kotlinx.coroutines.flow.first
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.time.Instant
 import java.time.ZoneOffset
@@ -33,7 +33,9 @@ private class UpdatesFx {
         lib.onNewUploads = { items -> posted += items.map { it.itemId } }
     }
 
-    suspend fun round() { lib.refresh(RefreshMode.ALL) }
+    suspend fun round() {
+        lib.refresh(RefreshMode.ALL)
+    }
     suspend fun titles() = lib.db.updates().list().map { it.title }
 }
 

@@ -64,14 +64,18 @@ class PodcastTest {
     @Test fun extrasOverTheCapCountAsNotFetched() = runBlocking<Unit> {
         val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
         val big = "x".repeat(2 * 1024 * 1024 + 1)
-        val lib = testLibrary(HttpClient(MockEngine { req ->
-            when (req.url.encodedPath) {
-                "/big.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro","note":"$big"}]}""")
-                "/big.vtt" -> respond(vtt + "\n00:00:03.000 --> 00:00:04.000\n$big\n")
-                "/small.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro"}]}""")
-                else -> respond(vtt)
-            }
-        }) { expectSuccess = true })
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine { req ->
+                    when (req.url.encodedPath) {
+                        "/big.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro","note":"$big"}]}""")
+                        "/big.vtt" -> respond(vtt + "\n00:00:03.000 --> 00:00:04.000\n$big\n")
+                        "/small.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro"}]}""")
+                        else -> respond(vtt)
+                    }
+                }
+            ) { expectSuccess = true }
+        )
         lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         fun row(id: String, chapters: String, transcript: String) = FeedItem(
             RSS_SOURCE, id, "https://p/feed", "Pod", ContentType.PODCAST, id, "https://p/$id",

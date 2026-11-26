@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
@@ -28,7 +28,6 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 
 public class ChatUrlRejected(message: String) : ExtensionRejected(message)
 
-
 /**
  * An open chat socket: [frames] are the frames received (closed when the socket drops). Text sockets deliver text frames and ignore binary ones;
  * a binary socket (API 1.14.0, [ChatEndpoint.binary]) delivers every frame base64-encoded and sends with [sendBinary].
@@ -47,11 +46,15 @@ public fun interface ChatConnector {
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
-public class KtorChatConnector(client: () -> HttpClient = { appHttpClient {
-    // why: a redirect could carry the socket off the manifest domains the URL was checked against
-    followRedirects = false
-    install(WebSockets)
-} }) : ChatConnector {
+public class KtorChatConnector(
+    client: () -> HttpClient = {
+        appHttpClient {
+            // why: a redirect could carry the socket off the manifest domains the URL was checked against
+            followRedirects = false
+            install(WebSockets)
+        }
+    }
+) : ChatConnector {
     private val client by lazy(client)
 
     override suspend fun connect(url: String): ChatConnection = connect(url, false)
@@ -61,9 +64,11 @@ public class KtorChatConnector(client: () -> HttpClient = { appHttpClient {
         val s = client.webSocketSession(url)
         return object : ChatConnection {
             override val frames: ReceiveChannel<String> = s.produce {
-                for (f in s.incoming) when {
-                    binary && (f is Frame.Binary || f is Frame.Text) -> send(Base64.encode(f.data))
-                    f is Frame.Text -> send(f.readText())
+                for (f in s.incoming) {
+                    when {
+                        binary && (f is Frame.Binary || f is Frame.Text) -> send(Base64.encode(f.data))
+                        f is Frame.Text -> send(f.readText())
+                    }
                 }
             }
             override suspend fun send(frame: String) = s.send(Frame.Text(frame))
@@ -100,14 +105,18 @@ public sealed interface ChatEvent {
     public data class Messages(val messages: List<ChatMessage>) : ChatEvent
     public data class Reconnecting(val inMillis: Long, val reason: String) : ChatEvent
     public data class Failed(val reason: String) : ChatEvent
+
     /** The extension declares chat but has it switched off: no socket, no retry. */
     public data class Unavailable(val reason: String) : ChatEvent
 }
 
 /** Runs chat for [itemId] on [rt] until cancelled or [ChatEvent.Failed]. Does not close [rt]. */
 public fun chatSession(
-    rt: ExtensionRuntime, itemId: String, connector: ChatConnector,
-    backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS, maxFailures: Int = CHAT_MAX_FAILURES,
+    rt: ExtensionRuntime,
+    itemId: String,
+    connector: ChatConnector,
+    backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS,
+    maxFailures: Int = CHAT_MAX_FAILURES,
 ): Flow<ChatEvent> = channelFlow {
     var failures = 0
     while (true) {
@@ -116,7 +125,10 @@ public fun chatSession(
         var reason = "connection closed"
         try {
             val ep = rt.chat(itemId)
-            ep.unavailable?.let { send(ChatEvent.Unavailable(it)); return@channelFlow }
+            ep.unavailable?.let {
+                send(ChatEvent.Unavailable(it))
+                return@channelFlow
+            }
             val conn = connector.connect(ep.url!!, ep.binary)
             try {
                 ep.send.forEach { conn.sendFrame(it, ep.binary) }

@@ -2,14 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGrant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
@@ -212,11 +212,17 @@ internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>,
     var dropped = 0
     for (g in grants) {
         val domain = normalizeDomain(g.domain)
-        if (runCatching { requireDomain(domain) }.isFailure) { dropped++; continue }
+        if (runCatching { requireDomain(domain) }.isFailure) {
+            dropped++
+            continue
+        }
         val ext = dao.installed(g.extensionId)
         if (ext != null) {
             val untrusted = ext.repoUrl in offered && ext.repoUrl !in trusted
-            if (untrusted || runCatching { acceptGrant(ext.parsedManifest(), domain) }.isFailure) { dropped++; continue }
+            if (untrusted || runCatching { acceptGrant(ext.parsedManifest(), domain) }.isFailure) {
+                dropped++
+                continue
+            }
         }
         dao.addGrants(listOf(Grant(g.extensionId, domain)))
     }

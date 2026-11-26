@@ -3,8 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RestoreRepo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.test.runTest
@@ -28,11 +28,17 @@ class RestoreTrustTest {
 
     /** A backup whose repos are [fresh] (new key), [same] (pinned key), [other] (pinned under another key), a bad key and local:. */
     private suspend fun source(grants: List<Grant> = emptyList()): ByteArray = testLibrary().run {
-        db.extensions().insertRepos(listOf(
-            Repo(fresh, key(1)), Repo(same, key(2)), Repo(other, key(3)), Repo("https://bad.test/index.json", "bad"), Repo(LOCAL_REPO, ""),
-            // why: restore must not pin a repo the add-repo flow would refuse
-            Repo("http://plain.test/index.json", key(4)),
-        ))
+        db.extensions().insertRepos(
+            listOf(
+                Repo(fresh, key(1)),
+                Repo(same, key(2)),
+                Repo(other, key(3)),
+                Repo("https://bad.test/index.json", "bad"),
+                Repo(LOCAL_REPO, ""),
+                // why: restore must not pin a repo the add-repo flow would refuse
+                Repo("http://plain.test/index.json", key(4)),
+            )
+        )
         db.extensions().addGrants(grants)
         exportBackup()
     }
@@ -92,10 +98,14 @@ class RestoreTrustTest {
         l.install("plain.ext", same, userDomains = false)
         l.install("open.ext", same, userDomains = true)
         l.install("untrusted.ext", other, userDomains = true)
-        val bytes = source(listOf(
-            Grant("open.ext", "bad host"), Grant("plain.ext", "a.org"), Grant("untrusted.ext", "a.org"),
-            Grant("open.ext", "https://Good.Example.org:1/x"),
-        ))
+        val bytes = source(
+            listOf(
+                Grant("open.ext", "bad host"),
+                Grant("plain.ext", "a.org"),
+                Grant("untrusted.ext", "a.org"),
+                Grant("open.ext", "https://Good.Example.org:1/x"),
+            )
+        )
         val r = l.restoreBackup(l.previewRestore(bytes))
         assertEquals(3, r.droppedGrants)
         assertEquals(listOf(Grant("open.ext", "good.example.org")), l.db.extensions().listGrants())

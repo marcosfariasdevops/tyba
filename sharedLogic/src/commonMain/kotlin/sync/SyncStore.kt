@@ -56,8 +56,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val s = dao.state()
-                if (s == null) dao.putState(SyncState(device = deviceId, clock = clock()))
-                else check(s.device == deviceId) { "This database already syncs as ${s.device}" }
+                if (s == null) {
+                    dao.putState(SyncState(device = deviceId, clock = clock()))
+                } else {
+                    check(s.device == deviceId) { "This database already syncs as ${s.device}" }
+                }
                 for (t in Tables.synced) install(this, t)
             }
         }
@@ -72,8 +75,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }.filter { !it.startsWith(tag + "_") || it.removePrefix(tag + "_").length != 1 }
         stale.forEach { c.execSQL("DROP TRIGGER IF EXISTS ${quoted(it)}") }
         triggerSql(t, cols).forEach { c.execSQL(it) }
-        val base = c.usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st -> st.step(); st.getLong(0) }
-        c.usePrepared(seedSql(t, cols)) { st -> st.bindLong(1, base); st.step() }
+        val base = c.usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
+            st.step()
+            st.getLong(0)
+        }
+        c.usePrepared(seedSql(t, cols)) { st ->
+            st.bindLong(1, base)
+            st.step()
+        }
     }
 
     private val columnCache = java.util.concurrent.ConcurrentHashMap<String, Columns>()
@@ -109,7 +118,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     /** The rows this device holds of [table] that sync, without the ones its keep rule leaves on the device. */
     public suspend fun rows(table: String): Long {
         val t = Tables.synced.firstOrNull { it.name == table } ?: return 0
-        return db.useReaderConnection { c -> c.usePrepared("SELECT COUNT(*) FROM ${quoted(t.name)} R WHERE 1${t.keepFor("R")}") { st -> st.step(); st.getLong(0) } }
+        return db.useReaderConnection { c ->
+            c.usePrepared("SELECT COUNT(*) FROM ${quoted(t.name)} R WHERE 1${t.keepFor("R")}") { st ->
+                st.step()
+                st.getLong(0)
+            }
+        }
     }
 
     /**
@@ -120,7 +134,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         if (tables.isEmpty()) return
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val base = usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st -> st.step(); st.getLong(0) }
+                val base = usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
+                    st.step()
+                    st.getLong(0)
+                }
                 usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
                     st.bindLong(1, base)
                     st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
@@ -149,33 +166,59 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 .sortedWith(compareBy<Change>({ Tables.applyRank(it.table) }, { it.seq }))
             rejected += changes.size - known.size
             for (ch in ordered) {
-                if (ch.ts > clock() + MAX_FUTURE_MILLIS) { rejected++; continue }
+                if (ch.ts > clock() + MAX_FUTURE_MILLIS) {
+                    rejected++
+                    continue
+                }
                 val cols = columns(this, ch.table)
                 val pk = runCatching { normalizedPk(this, cols, ch.pk) }.getOrNull()
-                if (pk == null) { rejected++; continue }
+                if (pk == null) {
+                    rejected++
+                    continue
+                }
                 val local = dao.entry(ch.table, pk)
                 if (local != null && !newer(ch, local)) {
                     skipped++
                     continue
                 }
-                if (!accepts(this, ch, pk)) { rejected++; continue }
+                if (!accepts(this, ch, pk)) {
+                    rejected++
+                    continue
+                }
                 // why: accepts() vets the claimed key, but the upsert writes the key columns from the row, so the two must agree
-                if (!ch.deleted && rowKey(this, cols, ch.row ?: "{}") != pk) { rejected++; continue }
+                if (!ch.deleted && rowKey(this, cols, ch.row ?: "{}") != pk) {
+                    rejected++
+                    continue
+                }
                 val row = if (ch.deleted) {
-                    usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st -> st.bindText(1, pk); st.step() }
+                    usePrepared("DELETE FROM ${quoted(ch.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
+                        st.bindText(1, pk)
+                        st.step()
+                    }
                     null
                 } else {
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
-                    val wrote = runCatching { usePrepared(upsertSql(ch.table, cols)) { st -> st.bindText(1, ch.row ?: "{}"); st.step() } }.isSuccess
+                    val wrote = runCatching {
+                        usePrepared(upsertSql(ch.table, cols)) { st ->
+                            st.bindText(1, ch.row ?: "{}")
+                            st.step()
+                        }
+                    }.isSuccess
                     val stored = if (wrote) currentRow(this, ch.table, cols, pk) else null
-                    if (stored == null) { rejected++; continue }
+                    if (stored == null) {
+                        rejected++
+                        continue
+                    }
                     stored
                 }
                 usePrepared(
                     "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ?6) " +
                         "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row",
                 ) { st ->
-                    st.bindText(1, ch.table); st.bindText(2, pk); st.bindLong(3, ch.ts); st.bindText(4, ch.device)
+                    st.bindText(1, ch.table)
+                    st.bindText(2, pk)
+                    st.bindLong(3, ch.ts)
+                    st.bindText(4, ch.device)
                     st.bindLong(5, if (ch.deleted) 1 else 0)
                     if (row == null) st.bindNull(6) else st.bindText(6, row)
                     st.step()
@@ -183,26 +226,45 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 newest = maxOf(newest, ch.ts)
                 applied++
             }
-            usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st -> st.bindLong(1, newest); st.step() }
+            usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
+                st.bindLong(1, newest)
+                st.step()
+            }
             Applied(applied, skipped, rejected, removeOrphans(this))
         }
     }
 
     private suspend fun currentRow(c: PooledConnection, table: String, cols: Columns, pk: String): String? =
-        c.usePrepared("SELECT ${rowJson("R", cols)} FROM ${quoted(table)} R WHERE ${pkMatch(cols)}") { st -> st.bindText(1, pk); if (st.step()) st.getText(0) else null }
+        c.usePrepared("SELECT ${rowJson("R", cols)} FROM ${quoted(table)} R WHERE ${pkMatch(cols)}") { st ->
+            st.bindText(1, pk)
+            if (st.step()) st.getText(0) else null
+        }
 
     private suspend fun normalizedPk(c: PooledConnection, cols: Columns, pk: String): String {
         val parts = Json.parseToJsonElement(pk).jsonArray
         require(parts.size == cols.pk.size) { "Key $pk does not fit ${cols.pk}" }
-        return c.usePrepared("SELECT json_array(" + cols.pk.indices.joinToString { "json_extract(?1, '$[$it]')" } + ")") { st -> st.bindText(1, pk); st.step(); st.getText(0) }
+        return c.usePrepared("SELECT json_array(" + cols.pk.indices.joinToString { "json_extract(?1, '$[$it]')" } + ")") { st ->
+            st.bindText(1, pk)
+            st.step()
+            st.getText(0)
+        }
     }
 
     private suspend fun rowKey(c: PooledConnection, cols: Columns, row: String): String? =
-        c.usePrepared("SELECT json_array(" + cols.pk.joinToString { "json_extract(?1, '$.${quoted(it)}')" } + ")") { st -> st.bindText(1, row); st.step(); st.getText(0) }
+        c.usePrepared("SELECT json_array(" + cols.pk.joinToString { "json_extract(?1, '$.${quoted(it)}')" } + ")") { st ->
+            st.bindText(1, row)
+            st.step()
+            st.getText(0)
+        }
 
     private suspend fun removeOrphans(c: PooledConnection): Int {
         val orphans = c.usePrepared("PRAGMA foreign_key_check") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
-        orphans.distinct().forEach { (table, rowid) -> c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st -> st.bindLong(1, rowid); st.step() } }
+        orphans.distinct().forEach { (table, rowid) ->
+            c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st ->
+                st.bindLong(1, rowid)
+                st.step()
+            }
+        }
         return orphans.distinct().size
     }
 
@@ -211,6 +273,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         val key = Json.parseToJsonElement(pk).jsonArray
         return when (ch.table) {
             "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX)
+
             "repos" -> {
                 val url = key[0].jsonPrimitive.content
                 if (url == io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO) return false
@@ -218,17 +281,26 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val pinned = repoKey(c, url) ?: return true
                 pinned == ch.row?.let { rowParser.parseToJsonElement(it).jsonObject["publicKey"]?.jsonPrimitive?.contentOrNull }
             }
+
             "extensions" -> {
                 // why: a manual install stays on its device (ADR 0028), so a peer's row or deletion for its id is ignored
-                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st -> st.bindText(1, key[0].jsonPrimitive.content); st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO); st.step() }
+                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st ->
+                    st.bindText(1, key[0].jsonPrimitive.content)
+                    st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO)
+                    st.step()
+                }
                 !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
             }
+
             else -> true
         }
     }
 
     private suspend fun repoKey(c: PooledConnection, url: String): String? =
-        c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st -> st.bindText(1, url); if (st.step()) st.getText(0) else null }
+        c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st ->
+            st.bindText(1, url)
+            if (st.step()) st.getText(0) else null
+        }
 
     private suspend fun signed(c: PooledConnection, row: JsonObject): Boolean {
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull

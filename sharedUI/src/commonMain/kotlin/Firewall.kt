@@ -83,14 +83,17 @@ internal fun firewallCommands(fw: HostFirewall, port: Int): String = when (fw) {
         "sudo firewall-cmd --permanent --add-service=tyba",
         "sudo firewall-cmd --reload",
     )
+
     HostFirewall.UFW -> listOf(
         "printf '[tyba]\\ntitle=tyba\\ndescription=tyba device sync\\nports=$port/tcp|$MDNS_PORT/udp\\n' | sudo tee /etc/ufw/applications.d/tyba",
         "sudo ufw allow tyba",
     )
+
     HostFirewall.WINDOWS -> listOf(
         "New-NetFirewallRule -DisplayName 'tyba' -Direction Inbound -Protocol TCP -LocalPort $port -Action Allow -Profile Private",
         "New-NetFirewallRule -DisplayName 'tyba (discovery)' -Direction Inbound -Protocol UDP -LocalPort $MDNS_PORT -Action Allow -Profile Private",
     )
+
     HostFirewall.MACOS, HostFirewall.ANDROID, HostFirewall.OTHER -> emptyList()
 }.joinToString("\n")
 
@@ -117,9 +120,13 @@ internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
         Text(stringResource(Res.string.firewall_intro), style = MaterialTheme.typography.bodyMedium)
         PortLine("TCP $port", stringResource(Res.string.firewall_port_tcp))
         PortLine("UDP $MDNS_PORT", stringResource(Res.string.firewall_port_udp))
-        if (boundPort != null && boundPort != SYNC_PORT) Text(
-            stringResource(Res.string.firewall_port_moved, SYNC_PORT.toString(), boundPort.toString()), style = small, color = MaterialTheme.colorScheme.error,
-        )
+        if (boundPort != null && boundPort != SYNC_PORT) {
+            Text(
+                stringResource(Res.string.firewall_port_moved, SYNC_PORT.toString(), boundPort.toString()),
+                style = small,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             HostFirewall.entries.forEach { f ->
                 val label = stringResource(f.label)
@@ -127,12 +134,14 @@ internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
             }
         }
         val commands = firewallCommands(fw, port)
-        if (commands.isNotEmpty()) Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-            Row(Modifier.padding(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs), verticalAlignment = Alignment.Top) {
-                SelectionContainer(Modifier.weight(1f).padding(vertical = Spacing.sm).horizontalScroll(rememberScrollState())) {
-                    Text(commands, Modifier.testTag("firewall-commands"), fontFamily = FontFamily.Monospace, style = small)
+        if (commands.isNotEmpty()) {
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Row(Modifier.padding(start = Spacing.md, top = Spacing.xs, bottom = Spacing.xs), verticalAlignment = Alignment.Top) {
+                    SelectionContainer(Modifier.weight(1f).padding(vertical = Spacing.sm).horizontalScroll(rememberScrollState())) {
+                        Text(commands, Modifier.testTag("firewall-commands"), fontFamily = FontFamily.Monospace, style = small)
+                    }
+                    IconButton({ clipboard.setText(AnnotatedString(commands)) }) { Icon(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy)) }
                 }
-                IconButton({ clipboard.setText(AnnotatedString(commands)) }) { Icon(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy)) }
             }
         }
         Text(stringResource(fw.after, port.toString()), style = small, color = muted)

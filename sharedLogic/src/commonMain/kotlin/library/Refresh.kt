@@ -4,22 +4,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -90,6 +90,7 @@ internal class Refresh(private val lib: Library) {
 
     // why: the round runs under its own job so a stop cancels the round and not the caller (a screen's scope, a retry job)
     @Volatile private var running: Job? = null
+
     @Volatile private var stopRequested = false
 
     fun stop() {
@@ -174,7 +175,10 @@ internal class Refresh(private val lib: Library) {
         } catch (e: Exception) {
             e.errorText()
         }
-        RefreshWrites(lib).run { add(sub, items, error); flush() }
+        RefreshWrites(lib).run {
+            add(sub, items, error)
+            flush()
+        }
         if (error == null) lib.categorizeLater()
         return error
     }
@@ -183,16 +187,19 @@ internal class Refresh(private val lib: Library) {
     // why: a retry round runs inside the stored job, and cancelling it would skip the rest of that round's finish()
     private suspend fun retryAt(source: String, at: Long) {
         val self = currentCoroutineContext()[Job]
-        retries.put(source, lib.scope.launch {
-            delay((at - lib.clock()).coerceAtLeast(0))
-            try {
-                round(RefreshMode.SMART, RefreshTrigger.USER) {}
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // why: a failed retry waits for the next round
+        retries.put(
+            source,
+            lib.scope.launch {
+                delay((at - lib.clock()).coerceAtLeast(0))
+                try {
+                    round(RefreshMode.SMART, RefreshTrigger.USER) {}
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // why: a failed retry waits for the next round
+                }
             }
-        })?.takeIf { it !== self }?.cancel()
+        )?.takeIf { it !== self }?.cancel()
     }
 }
 
@@ -278,7 +285,11 @@ private class Round(
                     }
                 }
             } + ext.groupBy { it.source }.map { (source, group) -> async { refreshSource(source, group) } }
-            try { jobs.awaitAll() } finally { withContext(NonCancellable) { writes.flush() } }
+            try {
+                jobs.awaitAll()
+            } finally {
+                withContext(NonCancellable) { writes.flush() }
+            }
         }
         return result()
     }
@@ -293,6 +304,7 @@ private class Round(
                 left--
                 when (outcome) {
                     CallOutcome.Ok -> ok(sub, fetched)
+
                     is CallOutcome.Failed -> {
                         val wait = lib.pacers.blockedFor(source)
                         if (wait > CALL_TIMEOUT_MILLIS) {
@@ -304,6 +316,7 @@ private class Round(
                         }
                         fail(sub, outcome.error)
                     }
+
                     CallOutcome.NotInstalled -> {
                         synchronized(lock) { noExtension++ }
                         advance(sub, 1, null)
@@ -330,8 +343,11 @@ private class Round(
             lib.set(
                 sourceStatsPref(source),
                 before.withCalls(count, now).copy(
-                    heavy = if (t == null) heavyNow(source, { before }, { subsOf.getValue(source) })
-                        else source != RSS_SOURCE && heavyLoad(subsOf.getValue(source), count.refusals, t.attempted, t.failed),
+                    heavy = if (t == null) {
+                        heavyNow(source, { before }, { subsOf.getValue(source) })
+                    } else {
+                        source != RSS_SOURCE && heavyLoad(subsOf.getValue(source), count.refusals, t.attempted, t.failed)
+                    },
                     lastRoundMillis = if (t != null) now else before.lastRoundMillis,
                     lastFullRefreshMillis = if (checkedAll) now else before.lastFullRefreshMillis,
                     failures = t?.failed ?: before.failures,

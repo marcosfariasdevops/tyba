@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -7,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,12 +42,19 @@ private class Peers(val id: String) {
     })
 
     suspend fun member(peer: String) = library.db.sync().putDevice(SyncDevice(peer, peer, "cert", 0))
-    fun close() { server.close(); opened.forEach { runCatching { it.close() } } }
+    fun close() {
+        server.close()
+        opened.forEach { runCatching { it.close() } }
+    }
 }
 
 private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
-    while (true) { block()?.let { return@withTimeout it }; delay(20) }
-    @Suppress("UNREACHABLE_CODE") error("unreachable")
+    while (true) {
+        block()?.let { return@withTimeout it }
+        delay(20)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
 }
 
 class AdmittedPeersTest {
@@ -108,8 +115,20 @@ class AdmittedPeersTest {
         }
         assertEquals(Message.Bye(BYE_NOT_PAIRED) to 0, reply({ it.library.set(RelayOnPref, true) }, member = false))
         assertEquals(Message.Bye(BYE_RELAY_OFF) to 1, reply({}))
-        assertEquals(Message.Bye(BYE_RELAY_OFF) to 1, reply({ it.library.set(RelayOnPref, true); it.library.syncHost.relayAllowed.value = false }))
-        assertEquals(Message.Bye(BYE_PROXY_SET) to 1, reply({ it.library.set(RelayOnPref, true); it.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050)) }))
+        assertEquals(
+            Message.Bye(BYE_RELAY_OFF) to 1,
+            reply({
+                it.library.set(RelayOnPref, true)
+                it.library.syncHost.relayAllowed.value = false
+            })
+        )
+        assertEquals(
+            Message.Bye(BYE_PROXY_SET) to 1,
+            reply({
+                it.library.set(RelayOnPref, true)
+                it.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+            })
+        )
     }
 
     @Test fun noMoreThanTheMostTunnelsAtOnce() = runBlocking<Unit> {

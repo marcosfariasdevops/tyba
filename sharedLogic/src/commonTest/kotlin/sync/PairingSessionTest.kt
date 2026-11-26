@@ -29,9 +29,19 @@ class PairingSessionTest {
     private fun sessionB(answerTimeoutMillis: Long = 120_000L) = PairingSession(lb, { "B" }, answerTimeoutMillis)
     private val sa = PairingSession(la, { "A" })
 
-    private fun CoroutineScope.dial(): Job = async { check(sa.claim()); try { sa.exchange(pipe.a, a, peerB, dialed = true, address = "10.0.0.2:4100") } finally { sa.release() } }
+    private fun CoroutineScope.dial(): Job = async {
+        check(sa.claim())
+        try {
+            sa.exchange(pipe.a, a, peerB, dialed = true, address = "10.0.0.2:4100")
+        } finally {
+            sa.release()
+        }
+    }
 
-    private fun CoroutineScope.listen(sb: PairingSession): Job = async { sb.open(); sb.answerRequest(pipe.b, b, peerA) }
+    private fun CoroutineScope.listen(sb: PairingSession): Job = async {
+        sb.open()
+        sb.answerRequest(pipe.b, b, peerA)
+    }
 
     private suspend fun PairingSession.await(match: (PairingState?) -> Boolean): PairingState? = withTimeout(5_000) { state.first(match) }
 

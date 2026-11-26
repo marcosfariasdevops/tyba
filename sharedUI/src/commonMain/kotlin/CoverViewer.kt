@@ -21,9 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
@@ -65,11 +65,13 @@ internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, on
 @Composable
 internal fun rememberCoverPicker(library: Library, source: String, refId: String, scope: CoroutineScope, notices: Notices): () -> Unit {
     val launcher = rememberFilePickerLauncher(type = FileKitType.Image) { file ->
-        if (file != null) scope.launch {
-            try {
-                library.setCustomCover(source, refId, file.readBytes())
-            } catch (e: CoverRejected) {
-                notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) Res.string.series_cover_too_large else Res.string.series_cover_not_image))
+        if (file != null) {
+            scope.launch {
+                try {
+                    library.setCustomCover(source, refId, file.readBytes())
+                } catch (e: CoverRejected) {
+                    notices.show(getString(if (e.reason == CoverRejected.Reason.TOO_LARGE) Res.string.series_cover_too_large else Res.string.series_cover_not_image))
+                }
             }
         }
     }

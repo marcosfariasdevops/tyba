@@ -18,7 +18,10 @@ class SleepTimerTest {
         return e to SleepTimer(e, backgroundScope, { currentTime })
     }
 
-    private suspend fun TestScope.advance(ms: Long) { advanceTimeBy(ms); runCurrent() }
+    private suspend fun TestScope.advance(ms: Long) {
+        advanceTimeBy(ms)
+        runCurrent()
+    }
 
     @Test fun countsDownAndShowsRemaining() = runTest {
         val (_, t) = setup()

@@ -1,18 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.transform
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-
+import kotlinx.coroutines.flow.transform
 
 public data class FeedFilter(
     val groupId: Long? = null,
@@ -39,8 +38,11 @@ public const val FEED_PAGE: Int = 200
 public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String = ""): Flow<List<FeedItem>> {
     val group = filter.groupId?.let { id -> db.groups().observe().map { gs -> gs.firstOrNull { it.id == id } } } ?: flowOf(null)
     val scope = group.distinctUntilChanged().flatMapLatest { g ->
-        if (g != null && !g.allChannels) groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
-        else flowOf(GroupScope(g, emptyList()))
+        if (g != null && !g.allChannels) {
+            groupedSubscriptions().map { s -> GroupScope(g, s.membersOf(g.id).map { it.key.feedKey() }) }
+        } else {
+            flowOf(GroupScope(g, emptyList()))
+        }
     }
     val mode = if (filter.categories.isEmpty()) flowOf(CategoryMode.OFF) else categoryMode()
     return combine(scope, mode, distractions(), pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
@@ -60,17 +62,18 @@ private const val OVERFETCH_MAX: Int = 32
 @OptIn(ExperimentalCoroutinesApi::class)
 private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
     val fetch = MutableStateFlow(limit)
-    emitAll(fetch.flatMapLatest { n ->
-        query(n).transform { rows ->
-            val kept = rows.filterNot { d.hides(Surface.FEED, it.candidate()) }
-            if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
+    emitAll(
+        fetch.flatMapLatest { n ->
+            query(n).transform { rows ->
+                val kept = rows.filterNot { d.hides(Surface.FEED, it.candidate()) }
+                if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
+            }
         }
-    })
+    )
 }
 
 /** Feed › Hide watched: leaves out items whose history says finished. */
 public val HideWatchedPref: Pref<Boolean> = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
-
 
 private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
 
@@ -102,10 +105,12 @@ private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScop
             noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
         )
+
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
             noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
+
         else -> dao.observeFilteredByItemCategory(
             noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,

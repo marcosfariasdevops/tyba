@@ -76,14 +76,29 @@ private suspend fun Library.retagTracked(tag: String, change: (List<String>) -> 
 
 @Dao
 public interface TrackedDao {
-    @Query("SELECT * FROM tracked ORDER BY updatedAtMillis DESC") public fun observe(): Flow<List<TrackedWork>>
-    @Query("SELECT * FROM tracked") public suspend fun list(): List<TrackedWork>
-    @Query("SELECT * FROM tracked WHERE source = :source AND seriesId = :seriesId") public fun observeOne(source: String, seriesId: String): Flow<TrackedWork?>
-    @Query("SELECT * FROM tracked WHERE source = :source AND seriesId = :seriesId") public suspend fun get(source: String, seriesId: String): TrackedWork?
+    @Query("SELECT * FROM tracked ORDER BY updatedAtMillis DESC")
+    public fun observe(): Flow<List<TrackedWork>>
+
+    @Query("SELECT * FROM tracked")
+    public suspend fun list(): List<TrackedWork>
+
+    @Query("SELECT * FROM tracked WHERE source = :source AND seriesId = :seriesId")
+    public fun observeOne(source: String, seriesId: String): Flow<TrackedWork?>
+
+    @Query("SELECT * FROM tracked WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun get(source: String, seriesId: String): TrackedWork?
+
     @Upsert public suspend fun upsert(row: TrackedWork)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<TrackedWork>)
-    @Query("DELETE FROM tracked WHERE source = :source AND seriesId = :seriesId") public suspend fun delete(source: String, seriesId: String)
-    @Query("DELETE FROM tracked") public suspend fun deleteAll()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun insertAll(rows: List<TrackedWork>)
+
+    @Query("DELETE FROM tracked WHERE source = :source AND seriesId = :seriesId")
+    public suspend fun delete(source: String, seriesId: String)
+
+    @Query("DELETE FROM tracked")
+    public suspend fun deleteAll()
+
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name. Imported reads count before they are applied (ADR 0087)
     @Query("SELECT (SELECT COUNT(*) FROM history WHERE source = :source AND finished = 1 AND json_extract(episode, '$.seriesId') = :seriesId) + (SELECT COUNT(*) FROM pending_progress WHERE source = :source AND seriesId = :seriesId AND finished = 1)")
     public suspend fun finishedEntries(source: String, seriesId: String): Int
@@ -105,16 +120,27 @@ public enum class ScoreScale(public val steps: List<Int>) {
     POINT_10_DECIMAL((1..100).toList()),
     POINT_100((1..100).toList()),
     STARS_5((1..5).map { it * 20 }),
+
     // why: the scores AniList stores for its three faces
     FACES_3(listOf(35, 60, 85));
 
     /** The stored score as this scale writes it: "7", "7.5", "75", "4", or 1-3 for the faces. */
     public fun format(score: Int): String = when (this) {
         POINT_10 -> (score / 10.0).roundToInt().coerceIn(1, 10).toString()
+
         POINT_10_DECIMAL -> (score / 10.0).let { if (score % 10 == 0) it.toInt().toString() else it.toString() }
+
         POINT_100 -> score.toString()
+
         STARS_5 -> (score / 20.0).roundToInt().coerceIn(1, 5).toString()
-        FACES_3 -> (when { score < 48 -> 1; score < 73 -> 2; else -> 3 }).toString()
+
+        FACES_3 -> (
+            when {
+                score < 48 -> 1
+                score < 73 -> 2
+                else -> 3
+            }
+            ).toString()
     }
 
     /** The nearest step of this scale to a stored score, so an edit starts from what is shown. */
@@ -159,10 +185,14 @@ public suspend fun Library.untrack(source: String, seriesId: String) {
 /** A status picked by hand: In progress sets the start date and Completed the finish date when they are empty; finishing again (from Again) counts a rewatch. */
 public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWork = when (status) {
     TrackStatus.CURRENT, TrackStatus.REPEATING -> copy(status = status, startedOn = startedOn ?: today)
+
     TrackStatus.COMPLETED -> copy(
-        status = status, startedOn = startedOn ?: today, finishedOn = if (this.status == TrackStatus.COMPLETED) finishedOn else today,
+        status = status,
+        startedOn = startedOn ?: today,
+        finishedOn = if (this.status == TrackStatus.COMPLETED) finishedOn else today,
         repeats = if (this.status == TrackStatus.REPEATING) repeats + 1 else repeats,
     )
+
     else -> copy(status = status)
 }
 
@@ -237,17 +267,27 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
         val progress = rows.count { it.finished }
         val total = fresh.total
         val done = fresh.ongoing == false && total != null && progress >= total
-        db.tracked().upsert(fresh.copy(
-            status = if (done) TrackStatus.COMPLETED else TrackStatus.CURRENT, progress = progress, startedOn = date(first),
-            finishedOn = if (done) date(last) else null, addedAtMillis = now, updatedAtMillis = now,
-        ))
+        db.tracked().upsert(
+            fresh.copy(
+                status = if (done) TrackStatus.COMPLETED else TrackStatus.CURRENT,
+                progress = progress,
+                startedOn = date(first),
+                finishedOn = if (done) date(last) else null,
+                addedAtMillis = now,
+                updatedAtMillis = now,
+            )
+        )
     }
     for (s in db.subscriptions().list()) {
         val key = SubKey(s.source, s.creatorId)
         if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
         val series = read(CacheEntry.series(s.source, s.creatorId))?.value
-        db.tracked().upsert(TrackedWork(s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-            total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now))
+        db.tracked().upsert(
+            TrackedWork(
+                s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
+                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now
+            )
+        )
     }
     set(TrackingSeededPref, true)
 }

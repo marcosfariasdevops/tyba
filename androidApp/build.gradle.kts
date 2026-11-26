@@ -17,11 +17,17 @@ val wireproxyAbis = mapOf(
 
 abstract class FetchWireproxy : DefaultTask() {
     @get:Input abstract val version: Property<String>
+
     @get:Input abstract val abis: MapProperty<String, String>
+
     @get:Input abstract val shas: MapProperty<String, String>
+
     @get:OutputDirectory abstract val cache: DirectoryProperty
+
     @get:OutputDirectory abstract val jniLibs: DirectoryProperty
+
     @get:Inject abstract val fs: FileSystemOperations
+
     @get:Inject abstract val archives: ArchiveOperations
 
     @TaskAction

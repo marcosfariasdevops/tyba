@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -9,27 +12,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreenState
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerSnack
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +55,9 @@ import kotlin.test.assertTrue
 class PlayerScreenStateTest {
     private class Window : WindowMode {
         override val fullscreen = MutableStateFlow(false)
-        override fun setFullscreen(on: Boolean) { fullscreen.value = on }
+        override fun setFullscreen(on: Boolean) {
+            fullscreen.value = on
+        }
         override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false)
         override fun enterPictureInPicture() {}
     }
@@ -66,13 +68,19 @@ class PlayerScreenStateTest {
         var wroteSystem: Boolean? = null
         override val offersSystem = true
         override fun brightness(system: Boolean) = screen
-        override fun setBrightness(level: Float, system: Boolean) { screen = level; wroteSystem = system }
+        override fun setBrightness(level: Float, system: Boolean) {
+            screen = level
+            wroteSystem = system
+        }
         override fun systemVolume() = volume
-        override fun setSystemVolume(level: Float) { volume = level }
+        override fun setSystemVolume(level: Float) {
+            volume = level
+        }
     }
 
     private class Platform(shot: String?, override val levels: Levels = VideoDim()) : PlayerPlatform {
         override val engine = FakeEngine()
+
         @Composable override fun VideoSurface(modifier: Modifier) {}
         override val windowMode = Window()
         override val screenshots = Screenshots { shot }
@@ -177,7 +185,12 @@ class PlayerScreenStateTest {
     @Test fun noBookmarkWhileLoading() = runTest {
         val gate = CompletableDeferred<Unit>()
         // why: the chapters fetch holds the load open until the gate opens, and then fails without touching the network
-        val http = HttpClient().apply { plugin(HttpSend).intercept { gate.await(); throw java.io.IOException("offline") } }
+        val http = HttpClient().apply {
+            plugin(HttpSend).intercept {
+                gate.await()
+                throw java.io.IOException("offline")
+            }
+        }
         val db = testDatabase()
         val library = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary(http = http, db = db)
         db.subscriptions().upsert(Subscription(RSS_SOURCE, "c", "C"))

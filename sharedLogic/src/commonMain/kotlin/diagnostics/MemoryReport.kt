@@ -44,7 +44,10 @@ public fun memoryReport(
     val session = currentSession(entries)
     val samples = session.filterIsInstance<HistoryEntry.Sample>()
     appendLine()
-    if (samples.isEmpty()) { appendLine("no samples yet"); return@buildString }
+    if (samples.isEmpty()) {
+        appendLine("no samples yet")
+        return@buildString
+    }
     val first = samples.first().time
     val minutes = Duration.between(first, samples.last().time).toMinutes()
     appendLine("session: since ${t(first, clockTime)} ($minutes min, ${samples.size} samples); values in MB, threads as a count")

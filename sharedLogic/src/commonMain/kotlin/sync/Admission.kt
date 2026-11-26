@@ -7,16 +7,22 @@ internal fun greets(peerId: String, selfId: String, expect: String?): Boolean = 
 internal sealed interface Admission {
     /** Close without a word (a tunnel greeting on a connection this device dialed). */
     data object Drop : Admission
+
     /** Serve the peer's tunnel request ([Greeting.Tunnel]) under the relay rules. */
     data object Tunnel : Admission
+
     /** The versions differ: record [problem]; [pairingFailed]: this connection was for pairing, which fails with VERSION. */
     data class Mismatch(val problem: PeerProblem, val pairingFailed: Boolean) : Admission
+
     /** This device dialed to pair, but the peer is not open for pairing: pairing fails with CLOSED. */
     data object PairingClosedThere : Admission
+
     /** Run the pairing exchange; [claim]: this device answers and must take the one pairing slot first, else it replies Bye(BYE_PAIRING_CLOSED). */
     data class Pair(val claim: Boolean) : Admission
+
     /** Reply Bye([reason]) and close. */
     data class Reject(val reason: String) : Admission
+
     /** A group member: admit, register, run the session. */
     data object Admit : Admission
 }

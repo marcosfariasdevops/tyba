@@ -17,7 +17,11 @@ public data class HiddenWord(val text: String, val regex: Boolean = false, val i
     public fun validate() {
         require(text.isNotBlank()) { "The hidden word is empty" }
         if (regex) {
-            try { Regex(text) } catch (e: IllegalArgumentException) { throw IllegalArgumentException("Invalid regex: $text") }
+            try {
+                Regex(text)
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("Invalid regex: $text")
+            }
         }
     }
 }
@@ -32,11 +36,17 @@ private val wordsCodec = ListSerializer(HiddenWord.serializer())
 private val channelsCodec = ListSerializer(HiddenChannel.serializer())
 
 public val HiddenWordsPref: Pref<List<HiddenWord>> = Pref(
-    "distractions.hiddenWords", PrefScope.SYNCED, emptyList(), { Json.encodeToString(wordsCodec, it) },
+    "distractions.hiddenWords",
+    PrefScope.SYNCED,
+    emptyList(),
+    { Json.encodeToString(wordsCodec, it) },
 ) { runCatching { Json.decodeFromString(wordsCodec, it) }.getOrNull() }
 
 public val HiddenChannelsPref: Pref<List<HiddenChannel>> = Pref(
-    "distractions.hiddenChannels", PrefScope.SYNCED, emptyList(), { Json.encodeToString(channelsCodec, it) },
+    "distractions.hiddenChannels",
+    PrefScope.SYNCED,
+    emptyList(),
+    { Json.encodeToString(channelsCodec, it) },
 ) { runCatching { Json.decodeFromString(channelsCodec, it) }.getOrNull() }
 
 /** The [HiddenWord] list with its regexes compiled once. An entry that does not compile (a hand-edited backup) matches nothing. */
@@ -71,7 +81,9 @@ private fun containsWord(haystack: String, needle: String): Boolean {
         // why: whole word means no letter or digit touches the match; a phrase ending in a symbol is bounded by what follows it all the same
         if ((before == null || !before.isLetterOrDigit() || !needle.first().isLetterOrDigit()) &&
             (after == null || !after.isLetterOrDigit() || !needle.last().isLetterOrDigit())
-        ) return true
+        ) {
+            return true
+        }
         from = at + 1
     }
 }

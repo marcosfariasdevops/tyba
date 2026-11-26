@@ -1,61 +1,54 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
-import org.jetbrains.compose.resources.pluralStringResource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.runtime.rememberUpdatedState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,69 +57,76 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ComicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import androidx.compose.material.icons.filled.Link
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.untrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material.icons.filled.Image
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ComicShelf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
-import androidx.compose.runtime.DisposableEffect
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
+import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
-import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** A series page (ADR 0066); [title] and [poster] fill the header while the series loads. */
@@ -197,16 +197,46 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
-            if (shelfState != null && shelfState.selected.isNotEmpty()) ChapterSelectionBar(shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move } else AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
-                series?.takeIf { it.languages.size >= 2 }?.let { s -> WorkLanguagesAction(library, route.source, s) { refreshing = true; reload++ } }
-                if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
-                sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
-                OverflowAction { close ->
-                    if (body.comic) OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { close(); picking = true }
-                    if (body.comic) OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add, enabled = series != null) { close(); volumeDialog = VolumeDialog.Create() }
-                    if (body.comic && shelfState?.custom?.isNotEmpty() == true) OverflowItem(stringResource(Res.string.series_volume_restore), Icons.Default.Restore) { close(); volumeDialog = VolumeDialog.Restore }
-                    OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) { close(); pickCover() }
-                    OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) { close(); linking = true }
+            if (shelfState != null && shelfState.selected.isNotEmpty()) {
+                ChapterSelectionBar(shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
+            } else {
+                AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
+                    series?.takeIf { it.languages.size >= 2 }?.let { s ->
+                        WorkLanguagesAction(library, route.source, s) {
+                            refreshing = true
+                            reload++
+                        }
+                    }
+                    if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
+                    sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
+                    OverflowAction { close ->
+                        if (body.comic) {
+                            OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) {
+                                close()
+                                picking = true
+                            }
+                        }
+                        if (body.comic) {
+                            OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add, enabled = series != null) {
+                                close()
+                                volumeDialog = VolumeDialog.Create()
+                            }
+                        }
+                        if (body.comic && shelfState?.custom?.isNotEmpty() == true) {
+                            OverflowItem(stringResource(Res.string.series_volume_restore), Icons.Default.Restore) {
+                                close()
+                                volumeDialog = VolumeDialog.Restore
+                            }
+                        }
+                        OverflowItem(stringResource(Res.string.series_cover_change), Icons.Default.Image) {
+                            close()
+                            pickCover()
+                        }
+                        OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
+                            close()
+                            linking = true
+                        }
+                    }
                 }
             }
             LoadingBar(refreshing)
@@ -244,7 +274,8 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                     resume -> stringResource(Res.string.series_continue, label)
                                     else -> stringResource(if (comic) Res.string.series_read_first else Res.string.series_play_first, label)
                                 },
-                                { player.open(t) }, HeaderButtonStyle.PRIMARY,
+                                { player.open(t) },
+                                HeaderButtonStyle.PRIMARY,
                             )
                         }
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
@@ -259,11 +290,17 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
                 // why: ADR 0080, from a medium pane a comic's volumes and the chosen volume's chapters sit side by side
                 val volumePanes = body.comic && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
-                RefreshBox(refreshing, { refreshing = true; reload++ }) {
-                    if (volumePanes && shelfState != null) ComicVolumePanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
-                    else MediaGrid(layout) {
-                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                        seriesBody(body, layout, volumeActions) { player.open(it) }
+                RefreshBox(refreshing, {
+                    refreshing = true
+                    reload++
+                }) {
+                    if (volumePanes && shelfState != null) {
+                        ComicVolumePanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
+                    } else {
+                        MediaGrid(layout) {
+                            if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
+                            seriesBody(body, layout, volumeActions) { player.open(it) }
+                        }
                     }
                 }
             }
@@ -271,59 +308,78 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     }
 
     VolumeDialogs(library, route.source, route.seriesId, body, volumeDialog) { volumeDialog = it }
-    if (viewingCover) CoverViewer(
-        cover, series?.title ?: route.title.orEmpty(), pickCover,
-        onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
-    ) { viewingCover = false }
+    if (viewingCover) {
+        CoverViewer(
+            cover,
+            series?.title ?: route.title.orEmpty(),
+            pickCover,
+            onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
+        ) { viewingCover = false }
+    }
     if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
     if (linking) {
         val s = series
         val member = NewMember(
-            MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId), s?.title ?: route.title ?: route.seriesId, s?.poster ?: route.poster, s?.url, s?.type ?: tracked?.type,
+            MemberKey(route.source, SubscriptionKind.SERIES, route.seriesId),
+            s?.title ?: route.title ?: route.seriesId,
+            s?.poster ?: route.poster,
+            s?.url,
+            s?.type ?: tracked?.type,
         )
         AddToMediaLinkPicker(library, member) { linking = false }
     }
-    if (following) series?.let { s ->
-        SubscribeDialog(
-            library, route.source, CreatorRef(s.id, s.title, s.poster), { following = false },
-            follow = { ids, names -> library.followSeries(route.source, s, ids, names) },
-        )
+    if (following) {
+        series?.let { s ->
+            SubscribeDialog(
+                library,
+                route.source,
+                CreatorRef(s.id, s.title, s.poster),
+                { following = false },
+                follow = { ids, names -> library.followSeries(route.source, s, ids, names) },
+            )
+        }
     }
-    if (editing) series?.let { s ->
-        val today = remember { java.time.LocalDate.now().toString() }
-        LibraryDialog(
-            tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today, tags = trackTags(allTracked),
-            onSave = { row, follow ->
-                scope.launch { library.saveTracked(row) }
-                if (follow && !followed) following = true
-                if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
+    if (editing) {
+        series?.let { s ->
+            val today = remember { java.time.LocalDate.now().toString() }
+            LibraryDialog(
+                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today, tags = trackTags(allTracked),
+                onSave = { row, follow ->
+                    scope.launch { library.saveTracked(row) }
+                    if (follow && !followed) following = true
+                    if (!follow && followed) scope.launch { library.subscriptions.remove(route.source, route.seriesId) }
+                },
+                onRemove = if (tracked != null || followed) ({ confirmRemove = true }) else null,
+                onDismiss = { editing = false },
+            )
+        }
+    }
+    if (confirmRemove) {
+        ConfirmDialog(
+            title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
+            text = stringResource(Res.string.tracking_remove_body),
+            confirmLabel = stringResource(Res.string.tracking_remove),
+            destructive = true,
+            onConfirm = {
+                editing = false
+                scope.launch {
+                    library.untrack(route.source, route.seriesId)
+                    if (followed) library.subscriptions.remove(route.source, route.seriesId)
+                }
             },
-            onRemove = if (tracked != null || followed) ({ confirmRemove = true }) else null,
-            onDismiss = { editing = false },
+            onDismiss = { confirmRemove = false },
         )
     }
-    if (confirmRemove) ConfirmDialog(
-        title = stringResource(Res.string.tracking_remove_title, series?.title ?: route.title.orEmpty()),
-        text = stringResource(Res.string.tracking_remove_body),
-        confirmLabel = stringResource(Res.string.tracking_remove),
-        destructive = true,
-        onConfirm = {
-            editing = false
-            scope.launch {
-                library.untrack(route.source, route.seriesId)
-                if (followed) library.subscriptions.remove(route.source, route.seriesId)
-            }
-        },
-        onDismiss = { confirmRemove = false },
-    )
-    if (confirmUnfollow) ConfirmDialog(
-        title = stringResource(Res.string.subs_unsub_title),
-        text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
-        confirmLabel = stringResource(Res.string.subs_unsubscribe),
-        destructive = true,
-        onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.seriesId) } },
-        onDismiss = { confirmUnfollow = false },
-    )
+    if (confirmUnfollow) {
+        ConfirmDialog(
+            title = stringResource(Res.string.subs_unsub_title),
+            text = stringResource(Res.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
+            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            destructive = true,
+            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.seriesId) } },
+            onDismiss = { confirmUnfollow = false },
+        )
+    }
 }
 
 /** A series' sections and entries as the series page lists them; the series page and a media link's series tab both use it. */
@@ -360,8 +416,14 @@ internal class SeriesBody(
  */
 @Composable
 internal fun rememberSeriesBody(
-    library: Library, source: String, seriesId: String, info: SeriesInfo?, reload: Int, fallbackType: ContentType?,
-    selectable: Boolean = false, onSettled: () -> Unit = {},
+    library: Library,
+    source: String,
+    seriesId: String,
+    info: SeriesInfo?,
+    reload: Int,
+    fallbackType: ContentType?,
+    selectable: Boolean = false,
+    onSettled: () -> Unit = {},
 ): SeriesBody {
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
     var savedVolume by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
@@ -375,7 +437,13 @@ internal fun rememberSeriesBody(
     LaunchedEffect(st.chosenVolume) { st.chosenVolume?.let { savedVolume = it } }
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
-    LaunchedEffect(reload) { try { if (reload != firstReload) holder.reload() } finally { settled() } }
+    LaunchedEffect(reload) {
+        try {
+            if (reload != firstReload) holder.reload()
+        } finally {
+            settled()
+        }
+    }
     val shelfState = st.shelf?.state?.collectAsState()?.value
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val comic = (series?.type ?: fallbackType)?.opensIn == OpensIn.READER
@@ -389,18 +457,23 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
     val section = b.section
     val page = b.page
     val terms = b.terms
-    if (sections.size > 1) item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
-        PrimaryScrollableTabRow(
-            sections.indexOf(section).coerceAtLeast(0), minTabWidth = 0.dp,
-            edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
-        ) {
-            sections.forEach { s ->
-                Tab(s == section, { b.select(s.id) }, Modifier.height(48.dp)) {
-                    Text(
-                        s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) }, Modifier.padding(horizontal = Spacing.md),
-                        maxLines = 1, style = MaterialTheme.typography.titleSmall,
-                        color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+    if (sections.size > 1) {
+        item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
+            PrimaryScrollableTabRow(
+                sections.indexOf(section).coerceAtLeast(0),
+                minTabWidth = 0.dp,
+                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+            ) {
+                sections.forEach { s ->
+                    Tab(s == section, { b.select(s.id) }, Modifier.height(48.dp)) {
+                        Text(
+                            s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) },
+                            Modifier.padding(horizontal = Spacing.md),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -412,9 +485,13 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
     }
     when {
         b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6)
-        section == null || page?.items?.isEmpty() == true -> if (page?.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-            EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+
+        section == null || page?.items?.isEmpty() == true -> if (page?.error == null) {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(Icons.Outlined.VideoLibrary, stringResource(terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+            }
         }
+
         else -> {
             items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
@@ -429,10 +506,12 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
                 )
             }
             val more = page.next
-            if (more != null && section != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                LaunchedEffect(more) { b.more(section.id) }
-                Box(Modifier.fillMaxWidth().height(48.dp))
+            if (more != null && section != null) {
+                item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                    // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                    LaunchedEffect(more) { b.more(section.id) }
+                    Box(Modifier.fillMaxWidth().height(48.dp))
+                }
             }
         }
     }
@@ -485,11 +564,16 @@ private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle:
                     val failure = loaded?.exceptionOrNull()
                     when {
                         loaded == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+
                         failure != null -> Text(stringResource(Res.string.series_download_load_failed, failure.errorText()), color = MaterialTheme.colorScheme.error)
+
                         else -> {
                             Text(
-                                if (picked.isEmpty()) stringResource(Res.string.series_download_none)
-                                else pluralStringResource(Res.plurals.series_download_summary, picked.size, picked.size, chapterRanges(picked.mapNotNull { it.item.entry?.number })),
+                                if (picked.isEmpty()) {
+                                    stringResource(Res.string.series_download_none)
+                                } else {
+                                    pluralStringResource(Res.plurals.series_download_summary, picked.size, picked.size, chapterRanges(picked.mapNotNull { it.item.entry?.number }))
+                                },
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                             Text(stringResource(Res.string.series_download_skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -499,7 +583,10 @@ private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle:
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
                 TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
-                Button({ onDownload(picked); onDismiss() }, enabled = picked.isNotEmpty(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                Button({
+                    onDownload(picked)
+                    onDismiss()
+                }, enabled = picked.isNotEmpty(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                     Icon(Icons.Default.Download, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(pluralStringResource(Res.plurals.series_download_confirm, picked.size, picked.size))

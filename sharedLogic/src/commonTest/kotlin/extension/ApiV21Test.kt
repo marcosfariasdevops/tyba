@@ -33,7 +33,10 @@ class ApiV21Test {
 
     private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) =
         ExtensionRuntime.load(
-            VerifiedExtension(manifest(minApi = "1.21.0").copy(commentSorts = sorts, sources = sources), c), { error("no http") }, MemoryStore(), sourceId = sourceId,
+            VerifiedExtension(manifest(minApi = "1.21.0").copy(commentSorts = sorts, sources = sources), c),
+            { error("no http") },
+            MemoryStore(),
+            sourceId = sourceId,
         )
 
     @Test fun theChosenOrderIsPassedBeforeTheSource() = runTest {

@@ -38,4 +38,6 @@ class PrefsTest {
 }
 
 @Composable
-private fun Recorder(seen: MutableList<Boolean>, read: @Composable () -> Boolean) { seen += read() }
+private fun Recorder(seen: MutableList<Boolean>, read: @Composable () -> Boolean) {
+    seen += read()
+}

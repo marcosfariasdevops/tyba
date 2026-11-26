@@ -12,7 +12,10 @@ internal actual fun rememberFileSharer(): FileSharer? {
     val context = LocalContext.current
     return remember(context) {
         FileSharer { name, mime, bytes ->
-            val dir = File(context.cacheDir, "reports").apply { deleteRecursively(); mkdirs() }
+            val dir = File(context.cacheDir, "reports").apply {
+                deleteRecursively()
+                mkdirs()
+            }
             val file = File(dir, name).apply { writeBytes(bytes) }
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.reports", file)
             val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

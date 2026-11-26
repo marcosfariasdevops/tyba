@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.testing
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.*
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -89,6 +89,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         RSS_SOURCE to listOf("Slow Software Podcast", "Deep Dive Audio", "Weekly Changelog"),
     )
     public val subs: List<Subscription> = names.flatMap { (src, ns) -> ns.mapIndexed { i, n -> Subscription(src, "$src-$i", n, "https://example.com/$src/$i", null, now - 30 * 24 * HOUR, now - HOUR) } }
+
     /** Served by the signed fake-channel extension that [fixtureExtensions] installs. */
     public val channel: Subscription = Subscription("fake-channel", "fc-full", "Fake Channel", "https://fake-channel.example.com/c/fc-full", null, now - 5 * 24 * HOUR, now - HOUR)
     private val groups = listOf("Retro" to setOf("fake-tube-1", "fake-tube-2", "fake-live-1", "fc-full"), "Podcasts" to setOf("rss-0", "rss-1", "rss-2"), "Night shift" to setOf("fake-live-0", "fake-live-2"))
@@ -96,17 +97,37 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
 
     public val items: List<FeedItem> = run {
         val titles = listOf(
-            "Why our build takes 40 minutes and what we did about it", "Short", "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
-            "Rebuilding a 1987 home computer from scratch", "Live: late night coding session", "Episode 112: the cost of abstractions", "Kotlin 2.4 in five minutes", "Trail report: Alps in November",
+            "Why our build takes 40 minutes and what we did about it",
+            "Short",
+            "A genuinely very long title that keeps going to see how two lines wrap and truncate in the list row: part 2 of 14",
+            "Rebuilding a 1987 home computer from scratch",
+            "Live: late night coding session",
+            "Episode 112: the cost of abstractions",
+            "Kotlin 2.4 in five minutes",
+            "Trail report: Alps in November",
         )
         val musicTitles = listOf("Neon Harbor - Slow Tide (Official Audio)", "Paper Lanterns - Northbound", "Velvet Static - 3AM Drive")
         val types = listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.VIDEO, ContentType.VIDEO, ContentType.LIVE, ContentType.PODCAST, ContentType.VIDEO, ContentType.VIDEO)
         (0 until 40).map { i ->
             val s = subs[(i * 5) % subs.size]
-            val t = if (s.source == RSS_SOURCE) ContentType.PODCAST else if (s.source == "fake-live" && i % 3 == 0) ContentType.LIVE else types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
+            val t = if (s.source == RSS_SOURCE) {
+                ContentType.PODCAST
+            } else if (s.source == "fake-live" && i % 3 == 0) {
+                ContentType.LIVE
+            } else {
+                types[i % types.size].let { if (it == ContentType.PODCAST) ContentType.VIDEO else it }
+            }
             FeedItem(
                 s.source, "i$i", s.creatorId, s.name, t, if (t == ContentType.MUSIC) musicTitles[(i / 8) % musicTitles.size] else titles[i % titles.size] + if (i >= 8) " #${i / 8 + 1}" else "", "https://example.com/v/$i",
-                if (t == ContentType.PODCAST || t == ContentType.MUSIC) thumbs.square(i) else thumbs.thumb(i), if (t == ContentType.LIVE) null else if (t == ContentType.MUSIC) 214L else listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6], now - (i * 3L + 1) * HOUR, now,
+                if (t == ContentType.PODCAST || t == ContentType.MUSIC) thumbs.square(i) else thumbs.thumb(i),
+                if (t == ContentType.LIVE) {
+                    null
+                } else if (t == ContentType.MUSIC) {
+                    214L
+                } else {
+                    listOf(95L, 612L, 1822L, 3725L, 7260L, 45L)[i % 6]
+                },
+                now - (i * 3L + 1) * HOUR, now,
                 membersOnly = i % 7 == 3 && t != ContentType.PODCAST,
             )
         }
@@ -194,32 +215,47 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         // why: DownloadManager starts a download as it adds it; these rows hold a state mid-way
         states.forEachIndexed { i, st ->
             val it = items[14 + i]
-            f.db.downloads().upsert(DownloadEntry(it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds,
-                if (i % 2 == 0) DownloadKind.MANUAL else DownloadKind.ARCHIVE, st, audioOnly = i == 6, pinned = i == 0,
-                path = if (st == DownloadStatus.DONE) "/home/user/.local/share/tyba/downloads/${it.itemId}.mkv" else null,
-                sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
-                totalBytes = if (i == 7) null else 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * HOUR,
-                completedAtMillis = if (st == DownloadStatus.DONE) now - i * HOUR else null))
+            f.db.downloads().upsert(
+                DownloadEntry(
+                    it.source, it.itemId, it.type, it.title, it.url, it.creatorId, it.creatorName, it.thumbnail, it.durationSeconds,
+                    if (i % 2 == 0) DownloadKind.MANUAL else DownloadKind.ARCHIVE, st, audioOnly = i == 6, pinned = i == 0,
+                    path = if (st == DownloadStatus.DONE) "/home/user/.local/share/tyba/downloads/${it.itemId}.mkv" else null,
+                    sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
+                    totalBytes = if (i == 7) null else 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * HOUR,
+                    completedAtMillis = if (st == DownloadStatus.DONE) now - i * HOUR else null
+                )
+            )
         }
         // why: chapters of the two fake-channel comics in mixed states, so Downloads shows its comics shelf and a series' detail
         listOf(
-            Triple("cm1", "v1", 2.0) to DownloadStatus.DONE, Triple("cm1", "v1", 3.0) to DownloadStatus.DONE, Triple("cm1", "v2", 10.0) to DownloadStatus.RUNNING,
-            Triple("cm1", "v2", 10.5) to DownloadStatus.QUEUED, Triple("cm1", "v2", 11.0) to DownloadStatus.FAILED,
-            Triple("cm2", "w1", 1.0) to DownloadStatus.DONE, Triple("cm2", "w1", 2.0) to DownloadStatus.PAUSED,
+            Triple("cm1", "v1", 2.0) to DownloadStatus.DONE,
+            Triple("cm1", "v1", 3.0) to DownloadStatus.DONE,
+            Triple("cm1", "v2", 10.0) to DownloadStatus.RUNNING,
+            Triple("cm1", "v2", 10.5) to DownloadStatus.QUEUED,
+            Triple("cm1", "v2", 11.0) to DownloadStatus.FAILED,
+            Triple("cm2", "w1", 1.0) to DownloadStatus.DONE,
+            Triple("cm2", "w1", 2.0) to DownloadStatus.PAUSED,
         ).forEachIndexed { i, (ref, st) ->
             val (series, section, n) = ref
             val number = if (n % 1.0 == 0.0) n.toLong().toString() else n.toString()
             val id = "$series-c$number"
             val done = st == DownloadStatus.DONE
-            f.db.downloads().upsert(DownloadEntry(
-                "fake-channel", id, ContentType.COMIC, "Chapter $number", "https://fake-channel.example.com/comic/$series/$number", "fc-full", "Fake Channel",
-                thumbs.thumb(if (series == "cm1") 5 else 3), kind = DownloadKind.MANUAL, status = st,
-                path = if (done) "/home/user/.local/share/tyba/downloads/$id" else null, sizeBytes = if (done) 42_000_000L else 0,
-                pagesDone = when (st) { DownloadStatus.DONE -> 24; DownloadStatus.RUNNING -> 9; DownloadStatus.PAUSED -> 5; else -> 0 },
-                pageCount = if (st == DownloadStatus.QUEUED || st == DownloadStatus.FAILED) null else 24,
-                error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - (10 + i) * HOUR, completedAtMillis = if (done) now - (10 + i) * HOUR else null,
-                entry = EntryRef(series, if (series == "cm1") "Fixture Comic" else "Fixture Webtoon", section, if (section == "v2") 2 else 1, n),
-            ))
+            f.db.downloads().upsert(
+                DownloadEntry(
+                    "fake-channel", id, ContentType.COMIC, "Chapter $number", "https://fake-channel.example.com/comic/$series/$number", "fc-full", "Fake Channel",
+                    thumbs.thumb(if (series == "cm1") 5 else 3), kind = DownloadKind.MANUAL, status = st,
+                    path = if (done) "/home/user/.local/share/tyba/downloads/$id" else null, sizeBytes = if (done) 42_000_000L else 0,
+                    pagesDone = when (st) {
+                        DownloadStatus.DONE -> 24
+                        DownloadStatus.RUNNING -> 9
+                        DownloadStatus.PAUSED -> 5
+                        else -> 0
+                    },
+                    pageCount = if (st == DownloadStatus.QUEUED || st == DownloadStatus.FAILED) null else 24,
+                    error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - (10 + i) * HOUR, completedAtMillis = if (done) now - (10 + i) * HOUR else null,
+                    entry = EntryRef(series, if (series == "cm1") "Fixture Comic" else "Fixture Webtoon", section, if (section == "v2") 2 else 1, n),
+                )
+            )
         }
     }
 

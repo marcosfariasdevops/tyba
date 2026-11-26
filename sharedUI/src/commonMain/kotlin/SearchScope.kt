@@ -28,20 +28,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /** What the search fields need about the searchable sources; [keys] maps source key -> search key. */
 internal class SearchSources(
-    val sources: List<BrowseSource>, val icons: Map<String, ByteArray>, val names: Map<String, String>,
-    val trigger: String, val keys: Map<String, String>,
+    val sources: List<BrowseSource>,
+    val icons: Map<String, ByteArray>,
+    val names: Map<String, String>,
+    val trigger: String,
+    val keys: Map<String, String>,
 )
 
 @Composable

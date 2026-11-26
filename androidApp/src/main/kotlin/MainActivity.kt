@@ -1,39 +1,39 @@
 package io.gitlab.marcosfariasdev.tyba
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Job
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
+import io.gitlab.marcosfariasdev.tyba.lock.AndroidOsAuth
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
+import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
+import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
-import android.os.Build
-import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.lifecycleScope
-import android.view.WindowManager
-import androidx.fragment.app.FragmentActivity
-import androidx.activity.compose.setContent
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
-import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
-import io.gitlab.marcosfariasdev.tyba.lock.AndroidOsAuth
-import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -91,9 +91,13 @@ class MainActivity : FragmentActivity() {
         }
         // why: after process death a relaunch from Recents redelivers the original intent, which would replay a notification's item or a pairing link
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
-        val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) object : QrScanner {
-            override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
-        } else null
+        val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            object : QrScanner {
+                override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
+            }
+        } else {
+            null
+        }
         setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach) }
     }
 
@@ -122,7 +126,10 @@ class MainActivity : FragmentActivity() {
         lock?.back()
         backgroundReach?.refresh()
         syncOff?.cancel()
-        AndroidDownloads.library(applicationContext).syncHost.run { deviceSyncAllowed.value = true; onScreen.value = true }
+        AndroidDownloads.library(applicationContext).syncHost.run {
+            deviceSyncAllowed.value = true
+            onScreen.value = true
+        }
     }
 
     override fun onStop() {
@@ -132,7 +139,10 @@ class MainActivity : FragmentActivity() {
         val lib = AndroidDownloads.library(applicationContext)
         lib.syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
-        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.syncHost.deviceSyncAllowed.value = false }
+        syncOff = MainScope().launch {
+            delay(SYNC_GRACE_MILLIS)
+            lib.syncHost.deviceSyncAllowed.value = false
+        }
     }
 
     private var syncOff: Job? = null
@@ -140,14 +150,21 @@ class MainActivity : FragmentActivity() {
 
     // why: Media3's network wake mode already keeps the CPU up for audio; only video needs the screen
     private fun keepScreenOn(on: Boolean) {
-        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
-        else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 }

@@ -1,5 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeHost
@@ -7,11 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Builtin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
-import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -62,8 +62,13 @@ class ItemActionsTest {
     @Test fun menuOffersEverythingInOrder() {
         assertEquals(
             listOf(ItemAction.HideChannel) + off() + listOf(
-                ItemAction.SaveToPlaylist, ItemAction.Watched(false), ItemAction.PlayNext, ItemAction.Queue(false),
-                Download(DownloadOffer.AVAILABLE), Download(DownloadOffer.AVAILABLE, audioOnly = true), ItemAction.OpenInBrowser,
+                ItemAction.SaveToPlaylist,
+                ItemAction.Watched(false),
+                ItemAction.PlayNext,
+                ItemAction.Queue(false),
+                Download(DownloadOffer.AVAILABLE),
+                Download(DownloadOffer.AVAILABLE, audioOnly = true),
+                ItemAction.OpenInBrowser,
             ),
             itemActions(item(), menu, ItemState(canHide = true)),
         )
@@ -198,7 +203,9 @@ class ItemActionsTest {
         val lib = testLibrary()
         val seen = mutableListOf<ItemState>()
         backgroundScope.launch { lib.itemState(item(), ItemContext.Menu(channel = false)).toList(seen) }
-        suspend fun await(n: Int) { while (seen.size < n) yield() }
+        suspend fun await(n: Int) {
+            while (seen.size < n) yield()
+        }
         await(1)
         lib.toggleBuiltin(BuiltinPlaylist.LIKED, item())
         await(2)

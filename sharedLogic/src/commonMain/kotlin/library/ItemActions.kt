@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,12 +17,16 @@ import kotlinx.coroutines.flow.map
 public enum class DownloadOffer {
     /** No download row: Download starts one. */
     AVAILABLE,
+
     /** Failed or its file is missing: Download retries it ([DownloadManager.download] resumes). */
     RETRY,
+
     /** Queued, running or paused. */
     QUEUED,
+
     /** Downloaded, or playing from a local file. */
     DONE,
+
     /** The source gives nothing downloadable (`chooseDownload` says Unavailable, or the manager marked it so). */
     UNAVAILABLE,
 }
@@ -113,7 +117,9 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
     val builtins = BuiltinPlaylist.entries.map { ItemAction.Builtin(it, it in state.builtins) }
     when (context) {
         // why: a series card is not playable, so only what applies to a page is offered (ADR 0066)
-        is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) add(ItemAction.OpenInBrowser) else {
+        is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) {
+            add(ItemAction.OpenInBrowser)
+        } else {
             val live = item.type == ContentType.LIVE
             // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
             val unavailable = item.unavailable != null
@@ -135,6 +141,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             }
             add(ItemAction.OpenInBrowser)
         }
+
         is ItemContext.Player -> {
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
@@ -151,7 +158,9 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
 public class ItemActions(private val library: Library, private val downloads: DownloadManager) {
     /** The player context of [n]: its resolved streams decide whether it can be downloaded. */
     public fun player(n: NowPlaying): ItemContext.Player = ItemContext.Player(
-        n.live, n.offline, n.audioOnly,
+        n.live,
+        n.offline,
+        n.audioOnly,
         n.streams?.let { chooseDownload(it, n.item.type, null, n.audioOnly, null, downloads.supportsManifests) },
     )
 
@@ -170,21 +179,32 @@ public class ItemActions(private val library: Library, private val downloads: Do
             library.hideChannel(HiddenChannel(item.source, id, name))
             ItemFeedback.ChannelHidden(name)
         }
+
         is ItemAction.Builtin -> if (library.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
+
         ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
+
         is ItemAction.Watched -> {
             if (action.on) library.markUnwatched(item.source, item.itemId) else library.markWatched(item)
             null
         }
+
         ItemAction.PlayNext -> queued(item, library.playNext(item), playNext = true)
+
         is ItemAction.Queue -> if (action.on) {
             library.removeFromQueue(item)
             null
-        } else queued(item, library.enqueue(item), playNext = false)
+        } else {
+            queued(item, library.enqueue(item), playNext = false)
+        }
+
         is ItemAction.Download -> if (action.enabled) {
             downloads.download(item, action.audioOnly)
             ItemFeedback.DownloadAdded
-        } else null
+        } else {
+            null
+        }
+
         ItemAction.OpenInBrowser -> ItemFeedback.Open(item.url)
     }
 

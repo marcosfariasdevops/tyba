@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -103,8 +103,12 @@ class PlaybackSessionTest {
     @Test fun watchTimeCountsPlayingOnly() {
         val s = session()
         var now = 1_000_000L
-        for (i in 0..12) { s.at(st(true), now); now += 1_000 }
-        s.at(st(true, buffering = true), now); now += 30_000
+        for (i in 0..12) {
+            s.at(st(true), now)
+            now += 1_000
+        }
+        s.at(st(true, buffering = true), now)
+        now += 30_000
         s.at(st(false), now)
         assertEquals(13_000, s.watchedMillis)
     }

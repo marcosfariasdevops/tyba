@@ -26,6 +26,7 @@ public const val APP_START: String = "app start"
 public class MemoryHistory(private val file: File, private val keep: Int = 2500, private val clock: () -> Instant = Instant::now) {
     private val entries = ArrayDeque<HistoryEntry>()
     private val _changes = MutableStateFlow(0L)
+
     /** Bumps on every change, for a screen that follows the history live. */
     public val changes: StateFlow<Long> = _changes.asStateFlow()
 
@@ -58,7 +59,9 @@ public class MemoryHistory(private val file: File, private val keep: Int = 2500,
                 if (lineCount++ > keep + keep / 4) {
                     file.writeText(entries.joinToString("") { lineOf(it) + "\n" })
                     lineCount = entries.size
-                } else file.appendText(lineOf(entry) + "\n")
+                } else {
+                    file.appendText(lineOf(entry) + "\n")
+                }
             }
         }
         _changes.value++
@@ -78,12 +81,17 @@ internal fun parseLine(line: String): HistoryEntry? {
     val time = parts[1].toLongOrNull()?.let(Instant::ofEpochMilli) ?: return null
     val rest = parts.getOrElse(2) { "" }
     return when (parts[0]) {
-        "s" -> HistoryEntry.Sample(time, rest.split(' ').mapNotNull { kv ->
-            val k = kv.substringBefore('=', "")
-            val v = kv.substringAfter('=', "").toLongOrNull()
-            if (k.isEmpty() || v == null) null else k to v
-        }.toMap())
+        "s" -> HistoryEntry.Sample(
+            time,
+            rest.split(' ').mapNotNull { kv ->
+                val k = kv.substringBefore('=', "")
+                val v = kv.substringAfter('=', "").toLongOrNull()
+                if (k.isEmpty() || v == null) null else k to v
+            }.toMap()
+        )
+
         "e" -> HistoryEntry.Event(time, rest)
+
         else -> null
     }
 }

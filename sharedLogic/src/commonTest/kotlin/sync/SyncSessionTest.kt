@@ -1,32 +1,32 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -45,7 +45,8 @@ import kotlin.test.assertTrue
 private const val SMALL_PAGE = 3
 
 private class Side(
-    val id: String, val peer: String,
+    val id: String,
+    val peer: String,
     val idle: MutableStateFlow<Boolean> = MutableStateFlow(false),
     val pingEveryMillis: Long = PING_EVERY_MILLIS,
     val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
@@ -152,7 +153,9 @@ class SyncSessionTest {
             override suspend fun send(m: Message) = inner.send(m)
             override suspend fun receive() = inner.receive()
             override fun close() = inner.close()
-            override fun readTimeout(millis: Int) { timeouts += millis }
+            override fun readTimeout(millis: Int) {
+                timeouts += millis
+            }
         }
         with(a) { run(pipe.a) }
         with(b) { run(recording) }
@@ -309,7 +312,14 @@ class SyncSessionTest {
         a.add(*ids(8))
         val cutting = Pipe()
         var pages = 0
-        cutting.relayFromA = { m -> if (m is Message.Changes && ++pages == 2) { cutting.cut(); emptyList() } else listOf(m) }
+        cutting.relayFromA = { m ->
+            if (m is Message.Changes && ++pages == 2) {
+                cutting.cut()
+                emptyList()
+            } else {
+                listOf(m)
+            }
+        }
         val (endA, endB) = connect(a, b, cutting)
         assertNull(withTimeout(5_000) { endA.await() })
         assertNull(withTimeout(5_000) { endB.await() })
@@ -349,7 +359,14 @@ class SyncSessionTest {
         withTimeout(5_000) { while ("live" !in b.subscriptions()) b.caughtUp.receive() }
         val playing = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = true, atMillis = 1)
         a.playback.value = playing
-        assertEquals(playing, withTimeout(5_000) { var r = b.remote.receive(); while (r == null) r = b.remote.receive(); r })
+        assertEquals(
+            playing,
+            withTimeout(5_000) {
+                var r = b.remote.receive()
+                while (r == null) r = b.remote.receive()
+                r
+            }
+        )
         pipe.cut()
     }
 
@@ -367,8 +384,10 @@ class SyncSessionTest {
         val (a, b) = pair()
         a.selection = without(SyncType.HISTORY)
         b.selection = without(SyncType.SUBSCRIPTIONS)
-        a.add("sa"); a.watch("ha")
-        b.add("sb"); b.watch("hb")
+        a.add("sa")
+        a.watch("ha")
+        b.add("sb")
+        b.watch("hb")
         val pipe = Pipe()
         connect(a, b, pipe)
         a.awaitCaughtUp()

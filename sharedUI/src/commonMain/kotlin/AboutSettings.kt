@@ -1,11 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -84,9 +84,11 @@ internal fun AboutSettings(shown: SettingsSection?) {
         AboutPage.CHANGELOG -> FullWindowPage(stringResource(Res.string.about_changelog), { page = null }) {
             ScrollingText { ChangelogEntries(aboutFile("CHANGELOG.md").orEmpty()) }
         }
+
         AboutPage.LICENSE -> FullWindowPage(stringResource(Res.string.about_license), { page = null }) {
             ScrollingText { Text(aboutFile("LICENSE").orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         }
+
         AboutPage.LIBRARIES -> FullWindowPage(stringResource(Res.string.about_libraries), { page = null }) {
             val libraries by produceLibraries { Res.readBytes("files/about/libraries.json").decodeToString() }
             LibrariesContainer(libraries, Modifier.fillMaxSize(), header = {
@@ -99,7 +101,9 @@ internal fun AboutSettings(shown: SettingsSection?) {
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
+
         AboutPage.DIAGNOSTICS -> DiagnosticsPage { page = null }
+
         null -> {}
     }
 }
@@ -134,7 +138,9 @@ internal fun parseChangelog(text: String): List<ChangelogRelease> {
             title?.let { releases += ChangelogRelease(it, lines) }
             title = line.removePrefix("## ").trim()
             lines = mutableListOf()
-        } else if (title != null) lines += line
+        } else if (title != null) {
+            lines += line
+        }
     }
     title?.let { releases += ChangelogRelease(it, lines) }
     return releases
@@ -153,13 +159,18 @@ private fun ColumnScope.ChangelogEntries(text: String) {
             Text(release.title, Modifier.weight(1f).padding(vertical = Spacing.sm), style = MaterialTheme.typography.titleLarge)
             Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) release.lines.forEach { line ->
-            when {
-                line.startsWith("### ") -> Text(
-                    line.removePrefix("### "), Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-                )
-                line.startsWith("- ") -> Text("•  " + line.removePrefix("- "), Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+        if (open) {
+            release.lines.forEach { line ->
+                when {
+                    line.startsWith("### ") -> Text(
+                        line.removePrefix("### "),
+                        Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+
+                    line.startsWith("- ") -> Text("•  " + line.removePrefix("- "), Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }

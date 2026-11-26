@@ -2,11 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,14 +32,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.serialization.Serializable
@@ -62,12 +62,16 @@ internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = 
             if (browsable && t.id.isNotEmpty()) {
                 val label = stringResource(Res.string.series_tag_open, t.name)
                 AssistChip({ open(t) }, { Text(t.name) }, Modifier.semantics { contentDescription = label })
-            } else Surface(
-                Modifier.padding(vertical = Spacing.sm).height(32.dp), shape = MaterialTheme.shapes.small,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), color = MaterialTheme.colorScheme.surface,
-            ) {
-                Box(Modifier.padding(horizontal = Spacing.lg), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(t.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Surface(
+                    Modifier.padding(vertical = Spacing.sm).height(32.dp),
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(Modifier.padding(horizontal = Spacing.lg), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Text(t.name, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -113,19 +117,25 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                     val list = items
                     when {
                         list == null -> loadingSkeletons(layout)
-                        list.isEmpty() -> if (loader.error == null) item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+
+                        list.isEmpty() -> if (loader.error == null) {
+                            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
+                            }
                         }
+
                         else -> items(list, key = { it.id }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
                             MediaEntry(play, { player.open(play) }, layout, portrait = it.type == ContentType.COMIC)
                         }
                     }
                     cursor?.let { more ->
-                        if (items != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                            // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                            LaunchedEffect(more) { load(more = true) }
-                            Box(Modifier.fillMaxWidth().height(48.dp))
+                        if (items != null) {
+                            item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                                LaunchedEffect(more) { load(more = true) }
+                                Box(Modifier.fillMaxWidth().height(48.dp))
+                            }
                         }
                     }
                 }

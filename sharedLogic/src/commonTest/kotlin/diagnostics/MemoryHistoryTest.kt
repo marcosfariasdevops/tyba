@@ -11,13 +11,17 @@ import kotlin.test.assertTrue
 class MemoryHistoryTest {
     private val file = File(createTempDirectory("memory").toFile(), "diagnostics/memory.log")
     private var now = Instant.parse("2026-11-23T10:00:00Z")
-    private fun tick(seconds: Long = 10) { now = now.plusSeconds(seconds) }
+    private fun tick(seconds: Long = 10) {
+        now = now.plusSeconds(seconds)
+    }
 
     @Test fun samplesAndMarkersOutliveAReopenInOrder() {
         val h = MemoryHistory(file, clock = { now })
         h.mark(APP_START)
-        tick(); h.add(mapOf("rss" to 500_000L, THREADS to 90L))
-        tick(); h.mark("playback   opened\nnow")
+        tick()
+        h.add(mapOf("rss" to 500_000L, THREADS to 90L))
+        tick()
+        h.mark("playback   opened\nnow")
         val again = MemoryHistory(file, clock = { now }).entries()
         assertEquals(3, again.size)
         assertEquals(HistoryEntry.Sample(Instant.parse("2026-11-23T10:00:10Z"), mapOf("rss" to 500_000L, THREADS to 90L)), again[1])
@@ -26,7 +30,10 @@ class MemoryHistoryTest {
 
     @Test fun keepsOnlyTheNewestEntriesAndTheFileFollows() {
         val h = MemoryHistory(file, keep = 8, clock = { now })
-        repeat(30) { tick(); h.add(mapOf("rss" to it.toLong())) }
+        repeat(30) {
+            tick()
+            h.add(mapOf("rss" to it.toLong()))
+        }
         assertEquals((22..29).map { it.toLong() }, h.entries().map { (it as HistoryEntry.Sample).values.getValue("rss") })
         assertTrue(file.readLines().size <= 10, "${file.readLines().size} lines on disk")
         assertEquals(h.entries(), MemoryHistory(file, keep = 8).entries())
@@ -72,11 +79,18 @@ class MemoryHistoryTest {
 
     @Test fun theReportCoversThisRunWithEachMarkersJumpAndAMinuteTimeline() {
         val h = MemoryHistory(file, clock = { now })
-        h.mark(APP_START); tick(); h.add(mapOf("rss" to 2_000_000L))
-        h.mark(APP_START); tick(); h.add(mapOf("rss" to 500 * 1024L, "heap" to 60 * 1024L))
-        tick(); h.mark("playback opened")
-        tick(); h.add(mapOf("rss" to 700 * 1024L, "heap" to 64 * 1024L))
-        tick(); h.add(mapOf("rss" to 850 * 1024L, "heap" to 62 * 1024L))
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 2_000_000L))
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 500 * 1024L, "heap" to 60 * 1024L))
+        tick()
+        h.mark("playback opened")
+        tick()
+        h.add(mapOf("rss" to 700 * 1024L, "heap" to 64 * 1024L))
+        tick()
+        h.add(mapOf("rss" to 850 * 1024L, "heap" to 62 * 1024L))
         val report = memoryReport(h.entries(), mapOf("render" to "SOFTWARE_FAST"), now, ZoneOffset.UTC)
         assertTrue("render: SOFTWARE_FAST" in report, report)
         assertTrue("3 samples" in report, report)
@@ -88,11 +102,17 @@ class MemoryHistoryTest {
 
     @Test fun aMarkersJumpEndsAtTheNextMarker() {
         val h = MemoryHistory(file, clock = { now })
-        h.mark(APP_START); tick(); h.add(mapOf("rss" to 100 * 1024L))
-        tick(); h.mark("screen feed")
-        tick(); h.add(mapOf("rss" to 300 * 1024L))
-        tick(); h.mark("playback opened")
-        tick(); h.add(mapOf("rss" to 900 * 1024L))
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 100 * 1024L))
+        tick()
+        h.mark("screen feed")
+        tick()
+        h.add(mapOf("rss" to 300 * 1024L))
+        tick()
+        h.mark("playback opened")
+        tick()
+        h.add(mapOf("rss" to 900 * 1024L))
         val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
         assertTrue(Regex("""screen feed\s+100 -> 300 \(\+200\)""").containsMatchIn(report), report)
         assertTrue(Regex("""playback opened\s+300 -> 900 \(\+600\)""").containsMatchIn(report), report)
@@ -100,7 +120,9 @@ class MemoryHistoryTest {
 
     @Test fun theTimelineShowsSwapAndTheResidentPlusSwapped() {
         val h = MemoryHistory(file, clock = { now })
-        h.mark(APP_START); tick(); h.add(mapOf("rss" to 600 * 1024L, "swap" to 300 * 1024L))
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 600 * 1024L, "swap" to 300 * 1024L))
         val report = memoryReport(h.entries(), emptyMap(), now, ZoneOffset.UTC)
         assertTrue(Regex("""time\s+rss\s+swap\s+rss\+swap""").containsMatchIn(report), report)
         assertTrue(Regex("""10:00\s+600\s+300\s+900""").containsMatchIn(report), report)
@@ -108,7 +130,9 @@ class MemoryHistoryTest {
 
     @Test fun theExportAddsEveryLineOfTheHistory() {
         val h = MemoryHistory(file, clock = { now })
-        h.mark(APP_START); tick(); h.add(mapOf("rss" to 1024L))
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 1024L))
         val out = memoryExport(h.entries(), emptyMap(), now)
         assertTrue(out.endsWith("e ${Instant.parse("2026-11-23T10:00:00Z").toEpochMilli()} app start\ns ${now.toEpochMilli()} rss=1024\n"), out)
     }

@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
@@ -18,9 +21,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +54,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -67,7 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
-import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -164,17 +164,27 @@ internal fun LinkedText(
                 menuAt = tap
                 menuOpen = true
             }
+
             UrlKind.CREATOR -> shell.nav.openChannel(ChannelRoute(claim.source, t.id))
+
             UrlKind.PLAYLIST -> {
                 val ref = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == t.id }
                 shell.nav.openPlaylist(
                     RemotePlaylistRoute(
-                        claim.source, t.id, ref?.title?.ifBlank { null } ?: playlistFallback, ref?.thumbnail, ref?.itemCount ?: -1L,
-                        ref?.creator?.id, ref?.creator?.name, ref?.creator?.avatar,
+                        claim.source,
+                        t.id,
+                        ref?.title?.ifBlank { null } ?: playlistFallback,
+                        ref?.thumbnail,
+                        ref?.itemCount ?: -1L,
+                        ref?.creator?.id,
+                        ref?.creator?.name,
+                        ref?.creator?.avatar,
                     ),
                 )
             }
+
             UrlKind.SERIES -> shell.nav.openSeries(SeriesRoute(claim.source, t.id))
+
             UrlKind.OTHER -> openOutside(url)
         }
     }
@@ -211,6 +221,7 @@ internal fun LinkedText(
                         withLink(LinkAnnotation.Clickable(link.url, linkStyle) { open(link.url) }) { append(shown) }
                         if (resolving == link.url) appendInlineContent(SPINNER, "…")
                     }
+
                     is TimeLink -> withLink(LinkAnnotation.Clickable("t${link.seconds}", linkStyle) { onSeek?.invoke(link.seconds * 1000) }) { append(shown) }
                 }
                 at = link.end
@@ -219,35 +230,48 @@ internal fun LinkedText(
         }
     }
     val spinner = remember {
-        mapOf(SPINNER to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
-            CircularProgressIndicator(Modifier.fillMaxSize().padding(start = 4.dp), strokeWidth = 2.dp)
-        })
+        mapOf(
+            SPINNER to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                CircularProgressIndicator(Modifier.fillMaxSize().padding(start = 4.dp), strokeWidth = 2.dp)
+            }
+        )
     }
     Box {
-        SelectionContainer { Text(
-            annotated,
-            modifier.pointerInput(Unit) {
-                awaitPointerEventScope {
-                    // why: a link reports no position, and the chooser opens where the user tapped
-                    while (true) awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.pressed }?.let { tap = it.position }
-                }
-            },
-            color = color, style = style, maxLines = maxLines, overflow = overflow, inlineContent = spinner, onTextLayout = onTextLayout,
-        ) }
+        SelectionContainer {
+            Text(
+                annotated,
+                modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        // why: a link reports no position, and the chooser opens where the user tapped
+                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.pressed }?.let { tap = it.position }
+                    }
+                },
+                color = color,
+                style = style,
+                maxLines = maxLines,
+                overflow = overflow,
+                inlineContent = spinner,
+                onTextLayout = onTextLayout,
+            )
+        }
         menuItem?.let { item ->
             Box(Modifier.offset { IntOffset(menuAt.x.toInt(), menuAt.y.toInt()) }) {
                 ItemMenu(
-                    menuOpen, { menuOpen = false }, item,
+                    menuOpen,
+                    { menuOpen = false },
+                    item,
                     extra = listOf(ItemAction(stringResource(Res.string.link_play, item.title.take(60)), Icons.Default.PlayArrow) { player.open(item) }),
                 )
             }
         }
     }
-    confirming?.let { url -> ExternalLinkDialog(url, onDismiss = { confirming = null }, onOpen = { trust ->
-        confirming = null
-        linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.setLinkDomainTrusted(d, true) } }
-        openOutside(url)
-    }) }
+    confirming?.let { url ->
+        ExternalLinkDialog(url, onDismiss = { confirming = null }, onOpen = { trust ->
+            confirming = null
+            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.setLinkDomainTrusted(d, true) } }
+            openOutside(url)
+        })
+    }
 }
 
 /** Asks before leaving the app: the full link with its domain in bold, Open, Copy, Cancel, and "Don't ask again for <domain>". */
@@ -265,12 +289,14 @@ private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trus
             Column {
                 Text(stringResource(Res.string.link_open_hint), Modifier.padding(bottom = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
                 Text(boldDomain(url, domain), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (domain != null) Row(
-                    Modifier.fillMaxWidth().padding(top = Spacing.md).toggleable(trust, role = Role.Checkbox) { trust = it },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(trust, null)
-                    Text(stringResource(Res.string.link_dont_ask, domain), Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
+                if (domain != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = Spacing.md).toggleable(trust, role = Role.Checkbox) { trust = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(trust, null)
+                        Text(stringResource(Res.string.link_dont_ask, domain), Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         },
@@ -308,8 +334,12 @@ internal fun HeaderDescription(text: String, context: LinkContext, startExpanded
     var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }
     var long by remember(text) { mutableStateOf(false) }
     LinkedText(
-        text, context, Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.bodyMedium,
-        maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+        text,
+        context,
+        Modifier.padding(top = Spacing.md),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 3,
+        overflow = TextOverflow.Ellipsis,
         onTextLayout = { long = if (expanded) it.lineCount > 3 else it.hasVisualOverflow },
     )
     if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }

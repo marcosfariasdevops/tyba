@@ -11,8 +11,12 @@ class TrayTexts(val open: String, val refresh: String, val quit: String, val dev
 
 @Composable
 fun trayTexts(): TrayTexts = TrayTexts(
-    stringResource(Res.string.tray_open), stringResource(Res.string.tray_refresh), stringResource(Res.string.tray_quit),
-    stringResource(Res.string.tray_devices), stringResource(Res.string.tray_connect_device), stringResource(Res.string.tray_sync_now),
+    stringResource(Res.string.tray_open),
+    stringResource(Res.string.tray_refresh),
+    stringResource(Res.string.tray_quit),
+    stringResource(Res.string.tray_devices),
+    stringResource(Res.string.tray_connect_device),
+    stringResource(Res.string.tray_sync_now),
 )
 
 /** The summary line of a desktop notification about [count] new uploads. */

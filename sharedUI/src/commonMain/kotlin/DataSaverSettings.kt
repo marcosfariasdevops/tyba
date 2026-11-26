@@ -10,9 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
@@ -49,7 +49,6 @@ internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
     Section(SettingsSection.METERED, shown) { MeteredRows(library) }
 }
-
 
 @Composable
 private fun ImageRows(library: Library) {

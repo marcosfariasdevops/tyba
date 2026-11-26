@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 
 public data class PlaybackPlan(
     /** When [translation] is set it is the last entry of source.subtitles, not yet prepared. */
@@ -45,6 +45,7 @@ public fun plan(
     val audioOnly = local?.audioOnly == true || prefs.audioOnly || (isMusic(item, detail) && prefs.musicAudioOnly)
     val subtitleLanguage = when (val want = prefs.captions) {
         null -> prefs.lastSubtitles
+
         else -> {
             val target = if (want == APP_LANGUAGE) sysLang else want
             val spoken = spokenLanguage(streams, language)

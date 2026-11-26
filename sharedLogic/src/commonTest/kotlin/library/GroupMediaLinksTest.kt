@@ -157,7 +157,8 @@ class GroupMediaLinksTest {
             WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         val stats = watchStats(
             listOf(s(yt.source, "a", yt.creatorId, 0, 60_000), s(pt.source, "b", pt.creatorId, 10, 30_000), s(rss.source, "c", rss.creatorId, 20, 10_000), s(bob.source, "d", bob.creatorId, 30, 100_000)),
-            ZoneOffset.UTC, lib.mediaLinks().first(),
+            ZoneOffset.UTC,
+            lib.mediaLinks().first(),
         )
         assertEquals(stats.watchedMillis, stats.channels.sumOf { it.watchedMillis })
         assertEquals(stats.items, stats.channels.sumOf { it.items })

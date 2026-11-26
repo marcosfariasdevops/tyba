@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 
@@ -17,7 +17,9 @@ class SidePaneTest {
     private fun androidx.compose.ui.test.ComposeUiTest.host(width: Int) = setContent {
         Box(Modifier.fillMaxSize()) {
             SidePane(
-                width.dp, "t", "t-side-pane",
+                width.dp,
+                "t",
+                "t-side-pane",
                 fallback = { Text("one", Modifier.testTag("t-fallback")) },
                 main = { Text("main") },
                 side = { Text("side") },

@@ -3,30 +3,30 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Newspaper
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.SentimentVerySatisfied
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.SportsSoccer
 import androidx.compose.material.icons.outlined.TheaterComedy
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VolunteerActivism
+import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -91,12 +91,16 @@ internal fun categoryLabelOrSourceName(category: String): String =
 
 @Composable
 internal fun CategoryChip(category: String, selected: Boolean, onClick: () -> Unit) = FilterChip(
-    selected, onClick, { Text(categoryLabelOrSourceName(category)) },
+    selected,
+    onClick,
+    { Text(categoryLabelOrSourceName(category)) },
     leadingIcon = { Icon(categoryIcon(category), null, Modifier.size(18.dp)) },
 )
 
 /** Category chips (callers pass them most used first) as the row segment that collapses first. */
 internal fun categorySegment(categories: List<String>, picked: Set<String>, title: String, onToggle: (String) -> Unit) = ChipSegment(
     categories.map { c -> RowChip("cat/$c", c in picked) { CategoryChip(c, c in picked) { onToggle(c) } } },
-    collapseRank = 0, title = title, divider = true,
+    collapseRank = 0,
+    title = title,
+    divider = true,
 )

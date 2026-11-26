@@ -1,41 +1,41 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -48,13 +48,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val PROGRESS_EVERY_MILLIS = 500L
 private const val WAKE_EVERY_MILLIS = 30_000L
+
 // why: evictions append to the list on every delete, so without a cap it grows for the life of the install
 private const val REMOVED_KEPT = 500
 
@@ -74,10 +75,12 @@ public class DownloadManager(
     private val store = DownloadStore(library, host)
     private val fetcher = ArtifactFetcher(http, host)
     private val lock = Mutex()
+
     /** Keys being processed; the job is null for runNext() (inline). Guarded by [lock]. */
     private val running = HashMap<String, Job?>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private val started = AtomicBoolean(false)
+
     /** True while [moveTo] runs; nothing is claimed meanwhile. Guarded by [lock]. */
     private var moving = false
     private val _busy = MutableStateFlow(false)
@@ -108,10 +111,14 @@ public class DownloadManager(
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.paged, defaultHeight(), library.clock()))
+
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
-                if (e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING || e.status == DownloadStatus.PAUSED) resume(item.source, item.itemId)
-                else if (e.kind != DownloadKind.ARCHIVE) return
+                if (e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING || e.status == DownloadStatus.PAUSED) {
+                    resume(item.source, item.itemId)
+                } else if (e.kind != DownloadKind.ARCHIVE) {
+                    return
+                }
             }
         }
         kick()
@@ -151,7 +158,9 @@ public class DownloadManager(
         return queued
     }
 
-    public suspend fun pauseAll(rows: List<DownloadEntry>) { rows.forEach { pause(it.source, it.itemId) } }
+    public suspend fun pauseAll(rows: List<DownloadEntry>) {
+        rows.forEach { pause(it.source, it.itemId) }
+    }
 
     /** Resumes the PAUSED, FAILED and MISSING rows among [rows]. */
     public suspend fun resumeAll(rows: List<DownloadEntry>) {
@@ -160,9 +169,13 @@ public class DownloadManager(
     }
 
     /** Cancels the unfinished rows among [rows]; DONE rows stay. */
-    public suspend fun cancelAll(rows: List<DownloadEntry>) { rows.forEach { cancel(it.source, it.itemId) } }
+    public suspend fun cancelAll(rows: List<DownloadEntry>) {
+        rows.forEach { cancel(it.source, it.itemId) }
+    }
 
-    public suspend fun deleteAll(rows: List<DownloadEntry>) { rows.forEach { delete(it.source, it.itemId) } }
+    public suspend fun deleteAll(rows: List<DownloadEntry>) {
+        rows.forEach { delete(it.source, it.itemId) }
+    }
 
     /** The DONE rows among [rows] whose item's history row is finished. */
     public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> =
@@ -220,7 +233,10 @@ public class DownloadManager(
     public suspend fun moveTo(to: DownloadLocation) {
         val from = currentLocation()
         if (from.path == to.path) return
-        lock.withLock { moving = true; running.values.filterNotNull() }.forEach { it.cancelAndJoin() }
+        lock.withLock {
+            moving = true
+            running.values.filterNotNull()
+        }.forEach { it.cancelAndJoin() }
         try {
             val target = File(to.path).apply { mkdirs() }
             val rows = dao.list()
@@ -251,7 +267,11 @@ public class DownloadManager(
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
                     val job = scope.launch(start = CoroutineStart.LAZY) {
-                        try { process(e) } finally { finished(e.key) }
+                        try {
+                            process(e)
+                        } finally {
+                            finished(e.key)
+                        }
                     }
                     lock.withLock { running[e.key] = job }
                     job.start()
@@ -263,10 +283,17 @@ public class DownloadManager(
     }
 
     /** Re-check the queue now (new row, network change). */
-    public fun kick() { kicks.trySend(Unit) }
+    public fun kick() {
+        kicks.trySend(Unit)
+    }
 
     private suspend fun finished(key: String) {
-        withContext(NonCancellable) { lock.withLock { running.remove(key); _busy.value = running.isNotEmpty() } }
+        withContext(NonCancellable) {
+            lock.withLock {
+                running.remove(key)
+                _busy.value = running.isNotEmpty()
+            }
+        }
         kick()
     }
 
@@ -287,7 +314,11 @@ public class DownloadManager(
     internal suspend fun runNext(): Boolean {
         val e = claim(null) ?: return false
         _busy.value = true
-        try { process(e) } finally { finished(e.key) }
+        try {
+            process(e)
+        } finally {
+            finished(e.key)
+        }
         return true
     }
 
@@ -307,7 +338,12 @@ public class DownloadManager(
             if (e.type.paged) return processChapter(e, dir, base)
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
-                streams, e.type, e.height, e.audioOnly, pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()), host.manifests != null,
+                streams,
+                e.type,
+                e.height,
+                e.audioOnly,
+                pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()),
+                host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
                 dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
@@ -329,10 +365,18 @@ public class DownloadManager(
                 fetcher.discard(art)
                 return
             }
-            dao.upsert(row.copy(
-                status = DownloadStatus.DONE, path = file.path, sizeBytes = file.length(), downloadedBytes = file.length(),
-                completedAtMillis = library.clock(), detailJson = encodeDetail(detail), subtitlesJson = encodeSubtitles(art.subtitles), error = null,
-            ))
+            dao.upsert(
+                row.copy(
+                    status = DownloadStatus.DONE,
+                    path = file.path,
+                    sizeBytes = file.length(),
+                    downloadedBytes = file.length(),
+                    completedAtMillis = library.clock(),
+                    detailJson = encodeDetail(detail),
+                    subtitlesJson = encodeSubtitles(art.subtitles),
+                    error = null,
+                )
+            )
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
             throw c
@@ -341,8 +385,11 @@ public class DownloadManager(
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
             dao.upsert(
-                if (next == DownloadStatus.QUEUED) row.copy(status = next, attempts = attempts, retryAtMillis = library.clock() + retryDelayMillis(attempts))
-                else row.copy(status = DownloadStatus.FAILED, attempts = attempts, error = t.message ?: t::class.simpleName),
+                if (next == DownloadStatus.QUEUED) {
+                    row.copy(status = next, attempts = attempts, retryAtMillis = library.clock() + retryDelayMillis(attempts))
+                } else {
+                    row.copy(status = DownloadStatus.FAILED, attempts = attempts, error = t.message ?: t::class.simpleName)
+                },
             )
         }
     }
@@ -377,10 +424,12 @@ public class DownloadManager(
         folder.deleteRecursively()
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { File(folder, it).length() }
-        dao.upsert(row.copy(
-            status = DownloadStatus.DONE, path = folder.path, sizeBytes = size, downloadedBytes = size, totalBytes = size,
-            pagesDone = count, pageCount = count, completedAtMillis = library.clock(), error = null,
-        ))
+        dao.upsert(
+            row.copy(
+                status = DownloadStatus.DONE, path = folder.path, sizeBytes = size, downloadedBytes = size, totalBytes = size,
+                pagesDone = count, pageCount = count, completedAtMillis = library.clock(), error = null,
+            )
+        )
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {

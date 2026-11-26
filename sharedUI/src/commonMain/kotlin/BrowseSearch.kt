@@ -48,12 +48,16 @@ internal fun BrowseSearchBar(
     val fullScreen = !LocalShell.current.window.atLeastMedium
     val expanded = state.targetValue == SearchBarValue.Expanded
     val collapse: () -> Unit = { coroutines.launch { state.animateToCollapsed() } }
-    val submit: (String) -> Unit = { onSubmit(it); collapse() }
+    val submit: (String) -> Unit = {
+        onSubmit(it)
+        collapse()
+    }
     val expand: () -> Unit = { coroutines.launch { state.animateToExpanded() } }
     // why: opening offers past searches and suggestions for the text; closing without a search puts the field back to the results on screen
     LaunchedEffect(expanded) {
-        if (expanded) session.offer(scope)
-        else {
+        if (expanded) {
+            session.offer(scope)
+        } else {
             session.closeSuggestions()
             if (session.query != session.submitted) session.query = session.submitted
         }
@@ -73,17 +77,29 @@ internal fun BrowseSearchBar(
             placeholder = { SearchHint(hint) },
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
-                if (fullScreen && expanded) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), collapse)
-                else Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (fullScreen && expanded) {
+                    IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), collapse)
+                } else {
+                    Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             },
-            trailingIcon = if (session.query.isEmpty()) null else ({
-                IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }),
+            trailingIcon = if (session.query.isEmpty()) {
+                null
+            } else {
+                (
+                    {
+                        IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { session.clear(keepOffers = expanded) }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    )
+            },
         )
     }
     val panel: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = { SearchOffers(session, submit) }
     val chrome = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     SearchTopBar(state, inputField, chrome, onBack = null, scroll = null, actions = actions, modifier = modifier)
-    if (fullScreen) ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
-    else ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
+    if (fullScreen) {
+        ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
+    } else {
+        ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
+    }
 }

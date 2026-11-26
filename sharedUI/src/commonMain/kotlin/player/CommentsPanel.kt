@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.runtime.collectAsState
-import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +18,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -35,29 +34,30 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentThreads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timedComments
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComment
-import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.sourceSortFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSorts
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.sourceSortFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timedComments
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -80,6 +80,7 @@ internal class CommentsUi(
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
+
     /** The side panel's comments tab. */
     val tab get() = available && mode == CommentsMode.PANEL
 }
@@ -164,7 +165,8 @@ internal fun CommentsList(track: TimedCommentsTrack?, positionMillis: Long, onSe
             Text(
                 stringResource(if (track?.failed == true) Res.string.comments_failed else Res.string.comments_none),
                 Modifier.fillMaxWidth().padding(Spacing.sm),
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Column(Modifier.fillMaxSize()) {
@@ -186,7 +188,8 @@ private fun CommentRow(c: TimedComment, surface: Color, seekLabel: String, onSee
     Text(
         formatTime((c.atSeconds * 1000).toLong()) + "  " + c.text,
         Modifier.fillMaxWidth().clickable(onClickLabel = seekLabel, role = Role.Button) { onSeek((c.atSeconds * 1000).toLong()) }.padding(vertical = 2.dp),
-        style = MaterialTheme.typography.bodyMedium, color = readableColor(c.color, surface) ?: MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.bodyMedium,
+        color = readableColor(c.color, surface) ?: MaterialTheme.colorScheme.onSurface,
         overflow = TextOverflow.Ellipsis,
     )
 }

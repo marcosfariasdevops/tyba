@@ -49,12 +49,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,8 +82,11 @@ internal fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scal
                 val years = years(s)
                 val scores: @Composable (Modifier) -> Unit = { m ->
                     StatCard(stringResource(Res.string.tracking_stats_scores), scoredLine(s, scale), m) {
-                        if (s.scores.isEmpty()) Text(stringResource(Res.string.tracking_stats_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else Columns((10..100 step 10).map { b -> scale.format(b) to (s.scores[b] ?: 0) })
+                        if (s.scores.isEmpty()) {
+                            Text(stringResource(Res.string.tracking_stats_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Columns((10..100 step 10).map { b -> scale.format(b) to (s.scores[b] ?: 0) })
+                        }
                     }
                 }
                 val completed: @Composable (Modifier) -> Unit = { m ->
@@ -91,12 +94,17 @@ internal fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scal
                 }
                 when {
                     years.isEmpty() -> scores(Modifier)
+
                     // why: Intrinsic height makes the row as tall as the taller card, and both cards fill it, so they end level
                     wide -> Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         scores(Modifier.weight(1f).fillMaxHeight())
                         completed(Modifier.weight(1f).fillMaxHeight())
                     }
-                    else -> { scores(Modifier); completed(Modifier) }
+
+                    else -> {
+                        scores(Modifier)
+                        completed(Modifier)
+                    }
                 }
             }
         }
@@ -117,7 +125,9 @@ private val darkStatusColors = longArrayOf(0xFF3987E5, 0xFFD95926, 0xFF199E70, 0
 @Composable
 private fun Tiles(s: TrackingStats, total: Int, scale: ScoreScale, perRow: Int) {
     FlowRow(
-        Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
         maxItemsInEachRow = perRow,
     ) {
         Tile(Icons.Outlined.CollectionsBookmark, total.toString(), stringResource(Res.string.tracking_stats_works), Modifier.weight(1f))
@@ -155,13 +165,17 @@ private fun ListsCard(s: TrackingStats, total: Int, type: ContentType?, wide: Bo
         }
     }
     val worksLabel = stringResource(Res.string.tracking_stats_works)
-    if (wide) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxl), verticalAlignment = Alignment.CenterVertically) {
-        Donut(s.byStatus, total, worksLabel, 200.dp)
-        Column(Modifier.weight(1f), content = legend)
-    } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Donut(s.byStatus, total, worksLabel, 180.dp)
-        Spacer(Modifier.height(Spacing.lg))
-        legend()
+    if (wide) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxl), verticalAlignment = Alignment.CenterVertically) {
+            Donut(s.byStatus, total, worksLabel, 200.dp)
+            Column(Modifier.weight(1f), content = legend)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Donut(s.byStatus, total, worksLabel, 180.dp)
+            Spacer(Modifier.height(Spacing.lg))
+            legend()
+        }
     }
 }
 
@@ -216,7 +230,8 @@ private fun Columns(values: List<Pair<String, Int>>, height: Dp = 160.dp) {
             values.forEach { (label, n) ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = "$label: $n" },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom,
                 ) {
                     if (n > 0) Text(n.toString(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Box(

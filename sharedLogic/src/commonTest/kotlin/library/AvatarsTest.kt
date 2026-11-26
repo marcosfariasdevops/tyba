@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -27,11 +27,15 @@ class AvatarsTest {
         l.db.extensions().upsertInstalled(
             InstalledExtension("test.ext", "https://repo.test/index.json", "Test", "1.0.0", mb, BUNDLE, keys.sign(mb.encodeToByteArray(), BUNDLE.encodeToByteArray())),
         )
-        l.db.subscriptions().insertIgnore(listOf(
-            Subscription("test.ext", "a", "A"), Subscription("test.ext", "b", "B"),
-            Subscription("test.ext", "c", "C", avatar = "keep"), Subscription("test.ext", "bad", "Bad"),
-            Subscription(RSS_SOURCE, "https://h/x", "Rss"),
-        ))
+        l.db.subscriptions().insertIgnore(
+            listOf(
+                Subscription("test.ext", "a", "A"),
+                Subscription("test.ext", "b", "B"),
+                Subscription("test.ext", "c", "C", avatar = "keep"),
+                Subscription("test.ext", "bad", "Bad"),
+                Subscription(RSS_SOURCE, "https://h/x", "Rss"),
+            )
+        )
         val dao = l.db.subscriptions()
         assertEquals(2, l.fetchMissingAvatars())
         assertEquals("https://img/a", dao.get("test.ext", "a")?.avatar)

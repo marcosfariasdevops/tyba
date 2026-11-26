@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.resolveSubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
@@ -42,6 +42,7 @@ private suspend fun run(args: List<String>): Int {
     val rest = args.drop(1)
     when (args.firstOrNull()) {
         "replay" -> if (rest.isNotEmpty()) return replayAll(rest.map { ExtensionDir(File(it)) })
+
         "record" -> {
             val opts = rest.takeWhile { it.startsWith("--grant=") || it.startsWith("--setting=") || it.startsWith("--source=") }
             val grants = opts.filter { it.startsWith("--grant=") }.map { it.removePrefix("--grant=") }
@@ -56,6 +57,7 @@ private suspend fun run(args: List<String>): Int {
             println("wrote $file (${rec.exchanges.size} requests)")
             return 0
         }
+
         "record-chat" -> {
             val opts = rest.takeWhile { it.startsWith("--") }
             val pos = rest.drop(opts.size)
@@ -79,10 +81,12 @@ private suspend fun run(args: List<String>): Int {
             println("wrote $file (${rec.chatBatches.size} batches, ${rec.chatOutputs.sumOf { it.jsonObject["messages"]?.jsonArray?.size ?: 0 }} messages)")
             return 0
         }
+
         "subtitle" -> if (rest.size in 1..2) {
             print(subtitleCommand(rest[0], rest.getOrNull(1)) { System.err.println(it) })
             return 0
         }
+
         "keygen" -> if (rest.size == 1) {
             val file = File(rest[0])
             if (file.exists()) throw IllegalStateException("$file exists; refusing to overwrite a key")
@@ -92,6 +96,7 @@ private suspend fun run(args: List<String>): Int {
             println("public key  ${Base64.encode(public)}\nfingerprint ${fingerprint(public)}")
             return 0
         }
+
         "index" -> if (rest.size >= 3) {
             val secret = Base64.decode(File(rest[1]).readText().trim())
             val index = buildIndex(File(rest[0]).also { it.mkdirs() }, secret, rest.drop(2).map { ExtensionDir(File(it)) })
@@ -136,7 +141,9 @@ private suspend fun replayAll(dirs: List<ExtensionDir>): Int {
 internal suspend fun subtitleCommand(input: String, format: String? = null, log: (String) -> Unit): String {
     val text = if (input.startsWith("http://") || input.startsWith("https://")) {
         KtorFetcher().fetchWithoutRedirects(HttpRequest(input)).body
-    } else File(input).readText()
+    } else {
+        File(input).readText()
+    }
     val f = resolveSubtitleFormat(format, input, text) ?: error("unknown subtitle format")
     log("format: ${f.name.lowercase()}")
     return if (f == SubtitleFormat.VTT) text else toWebVtt(text, f)

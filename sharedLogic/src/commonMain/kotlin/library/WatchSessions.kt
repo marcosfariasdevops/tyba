@@ -34,13 +34,27 @@ public data class WatchSession(
 @Dao
 public interface WatchSessionDao {
     @Upsert public suspend fun upsert(row: WatchSession)
-    @Insert(onConflict = OnConflictStrategy.REPLACE) public suspend fun insertAll(rows: List<WatchSession>)
-    @Query("SELECT * FROM watch_sessions WHERE startedAtMillis >= :since ORDER BY startedAtMillis") public fun observeSince(since: Long): Flow<List<WatchSession>>
-    @Query("SELECT * FROM watch_sessions") public suspend fun list(): List<WatchSession>
-    @Query("SELECT DISTINCT source, itemId, deviceId FROM watch_sessions WHERE deviceId IS NOT NULL") public fun observeItemDevices(): Flow<List<ItemDevice>>
-    @Query("DELETE FROM watch_sessions WHERE source = :source AND itemId = :itemId") public suspend fun deleteForItem(source: String, itemId: String)
-    @Query("DELETE FROM watch_sessions") public suspend fun deleteAll()
-    @Query("DELETE FROM watch_sessions WHERE source = :source") public suspend fun deleteForSource(source: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    public suspend fun insertAll(rows: List<WatchSession>)
+
+    @Query("SELECT * FROM watch_sessions WHERE startedAtMillis >= :since ORDER BY startedAtMillis")
+    public fun observeSince(since: Long): Flow<List<WatchSession>>
+
+    @Query("SELECT * FROM watch_sessions")
+    public suspend fun list(): List<WatchSession>
+
+    @Query("SELECT DISTINCT source, itemId, deviceId FROM watch_sessions WHERE deviceId IS NOT NULL")
+    public fun observeItemDevices(): Flow<List<ItemDevice>>
+
+    @Query("DELETE FROM watch_sessions WHERE source = :source AND itemId = :itemId")
+    public suspend fun deleteForItem(source: String, itemId: String)
+
+    @Query("DELETE FROM watch_sessions")
+    public suspend fun deleteAll()
+
+    @Query("DELETE FROM watch_sessions WHERE source = :source")
+    public suspend fun deleteForSource(source: String)
 }
 
 /** Sessions shorter than this are not stored: opening an item and leaving it is not watching it. */
@@ -112,8 +126,13 @@ public fun watchStats(sessions: List<WatchSession>, zone: ZoneId, links: MediaLi
         val latest = rows.maxBy { it.startedAtMillis }
         val creator = creatorOf(latest)
         ChannelStats(
-            latest.source, latest.creatorId, creator?.name ?: latest.creatorName,
-            rows.sumOf { it.watchedMillis }, rows.distinctBy { it.source to it.itemId }.size, rows.maxOf { it.endedAtMillis }, creator?.id,
+            latest.source,
+            latest.creatorId,
+            creator?.name ?: latest.creatorName,
+            rows.sumOf { it.watchedMillis },
+            rows.distinctBy { it.source to it.itemId }.size,
+            rows.maxOf { it.endedAtMillis },
+            creator?.id,
         )
     }.sortedWith(compareByDescending<ChannelStats> { it.watchedMillis }.thenByDescending { it.lastWatchedAtMillis })
     val days = sessions.groupBy { Instant.ofEpochMilli(it.startedAtMillis).atZone(zone).toLocalDate() }

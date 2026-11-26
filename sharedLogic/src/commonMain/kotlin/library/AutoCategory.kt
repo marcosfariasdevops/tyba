@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -23,6 +23,7 @@ public const val VIDEO_CATEGORY_SETTING: String = "feed.videoCategories"
 internal const val CHANNEL_SAMPLE: Int = 5
 internal const val VIDEO_WINDOW_MILLIS: Long = 30L * 24 * 60 * 60 * 1000
 internal const val VIDEO_BATCH: Int = 200
+
 // why: a source that is down would otherwise take a failed detail call for every pending video
 private const val MAX_FAILURES_IN_A_ROW = 3
 
@@ -41,7 +42,11 @@ public enum class CategoryMode { OFF, CHANNEL, VIDEO }
 
 // why: kept as the two switches, so settings and backups from before the choice keep working; per video wins when both are on
 public fun Library.categoryMode(): Flow<CategoryMode> = combine(pref(AutoCategoryPref), pref(VideoCategoriesPref)) { channel, video ->
-    when { video -> CategoryMode.VIDEO; channel -> CategoryMode.CHANNEL; else -> CategoryMode.OFF }
+    when {
+        video -> CategoryMode.VIDEO
+        channel -> CategoryMode.CHANNEL
+        else -> CategoryMode.OFF
+    }
 }
 
 public suspend fun Library.setCategoryMode(mode: CategoryMode) {
@@ -51,9 +56,11 @@ public suspend fun Library.setCategoryMode(mode: CategoryMode) {
 
 public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, Set<String>>> = when (mode) {
     CategoryMode.OFF -> flowOf(emptyMap())
+
     CategoryMode.CHANNEL -> db.subscriptions().observe().map { subs ->
         subs.filter { !it.category.isNullOrEmpty() }.associate { it.key to setOf(it.category!!) }
     }
+
     CategoryMode.VIDEO -> db.itemCategories().observeByCreator().map { rows ->
         rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { it.value.toSet() }
     }
@@ -63,9 +70,11 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
 public fun Library.filterCategoriesMostUsedFirst(): Flow<Pair<CategoryMode, List<String>>> = categoryMode().flatMapLatest { mode ->
     when (mode) {
         CategoryMode.VIDEO -> feedCategories()
+
         CategoryMode.CHANNEL -> combine(subscriptionCategories(mode), pref(HiddenCategoriesPref)) { byKey, hidden ->
             byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         }
+
         CategoryMode.OFF -> flowOf(emptyList())
     }.map { mode to it }
 }
@@ -157,21 +166,31 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
             val pending = if (channels) ofSource.filter { it.category == null && (!heavy || (it.lastRefreshMillis != null && !it.failed)) } else emptyList()
             val items = if (videos) db.feed().uncategorized(source, clock() - VIDEO_WINDOW_MILLIS, VIDEO_BATCH) else emptyList()
             if (pending.isEmpty() && items.isEmpty()) continue
-            try { callSourceOrNull(source) { rt ->
-                var failures = 0
-                for (sub in pending) {
-                    val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
-                    if (recent.isEmpty()) continue
-                    val categories = recent.map { categoryOf(rt, it, writes, pause) }
-                    if (null in categories) { if (++failures >= MAX_FAILURES_IN_A_ROW) break else continue }
+            try {
+                callSourceOrNull(source) { rt ->
+                    var failures = 0
+                    for (sub in pending) {
+                        val recent = db.feed().recent(sub.source, sub.creatorId, CHANNEL_SAMPLE)
+                        if (recent.isEmpty()) continue
+                        val categories = recent.map { categoryOf(rt, it, writes, pause) }
+                        if (null in categories) {
+                            if (++failures >= MAX_FAILURES_IN_A_ROW) break else continue
+                        }
+                        failures = 0
+                        writes.file(sub, channelCategory(categories.filterNotNull()))
+                    }
                     failures = 0
-                    writes.file(sub, channelCategory(categories.filterNotNull()))
+                    for (item in items) {
+                        if (categoryOf(rt, item, writes, pause) == null) {
+                            if (++failures >= MAX_FAILURES_IN_A_ROW) break
+                        } else {
+                            failures = 0
+                        }
+                    }
                 }
-                failures = 0
-                for (item in items) {
-                    if (categoryOf(rt, item, writes, pause) == null) { if (++failures >= MAX_FAILURES_IN_A_ROW) break } else failures = 0
-                }
-            } } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { }
         }
     } finally {
         withContext(NonCancellable) { writes.flush() }

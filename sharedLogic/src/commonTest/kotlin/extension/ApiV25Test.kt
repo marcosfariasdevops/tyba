@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
@@ -10,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Converters
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,7 +55,8 @@ class ApiV25Test {
         val json = """{"id":"i","type":"video","title":"t","url":"u","episode":{"seriesId":"sr","seriesTitle":"Show","seasonId":"s2","season":2,"number":5.0}}"""
         assertEquals(EntryRef("sr", "Show", "s2", 2, 5.0), lenientJson.decodeFromString(Item.serializer(), json).entry)
         val series = lenientJson.decodeFromString(
-            Series.serializer(), """{"id":"sr","title":"Show","url":"u","seasons":[{"id":"s2","title":"Season 2","number":2,"episodeCount":3}]}""",
+            Series.serializer(),
+            """{"id":"sr","title":"Show","url":"u","seasons":[{"id":"s2","title":"Season 2","number":2,"episodeCount":3}]}""",
         )
         assertEquals(listOf(Section("s2", "Season 2", 2, 3)), series.sections)
     }

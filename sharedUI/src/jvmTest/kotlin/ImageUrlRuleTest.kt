@@ -56,5 +56,7 @@ class ImageUrlRuleTest {
         assertIs<BlockedImageUrl>(blocked.throwable)
     }
 
-    @Test fun aBlockedUrlIsPermanent() { assertEquals(LoadFailure.PERMANENT, classify(BlockedImageUrl("x"))) }
+    @Test fun aBlockedUrlIsPermanent() {
+        assertEquals(LoadFailure.PERMANENT, classify(BlockedImageUrl("x")))
+    }
 }

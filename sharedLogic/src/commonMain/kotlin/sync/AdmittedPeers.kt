@@ -29,10 +29,14 @@ internal sealed interface RelayDecision {
  */
 internal fun relayDecision(member: Boolean, relayOn: Boolean, relayAllowed: Boolean, proxySet: Boolean, open: Int): RelayDecision = when {
     !member -> RelayDecision.Deny(BYE_NOT_PAIRED)
+
     !relayOn || !relayAllowed -> RelayDecision.Deny(BYE_RELAY_OFF)
+
     // why: the relay resolves the target itself to check it is public, and that lookup would go around the proxy or tunnel (ADR 0024, 0092)
     proxySet -> RelayDecision.Deny(BYE_PROXY_SET)
+
     open >= MAX_TUNNELS -> RelayDecision.Deny(BYE_BUSY)
+
     else -> RelayDecision.Allow
 }
 
@@ -54,6 +58,7 @@ internal class AdmittedPeers(
     private val dao get() = library.db.sync()
     private val local = MutableStateFlow<RemotePlayback?>(null)
     private val paused = MutableStateFlow(0L)
+
     /** Bumped when a peer starts playing while this device does, so this device pauses (handoff). */
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
     private val open = AtomicInteger()
@@ -61,12 +66,15 @@ internal class AdmittedPeers(
         combine(library.pref(RelayOnPref), library.syncHost.relayAllowed, combine(library.pref(ProxyPref), library.pref(TunnelOnPref)) { proxy, tunnel -> proxy != null || tunnel }, library.db.extensions().observeInstalled(), port) { on, allowed, routed, exts, p ->
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
+
     // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0092)
     private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
     private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
 
     /** What this device plays now; null when nothing does. Sent to every admitted peer. */
-    fun publish(p: RemotePlayback?) { local.value = p }
+    fun publish(p: RemotePlayback?) {
+        local.value = p
+    }
 
     /** Runs the sync session with [peerId] over [channel] until it ends; [current]: this is still the connection registered for the peer. */
     suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean) {

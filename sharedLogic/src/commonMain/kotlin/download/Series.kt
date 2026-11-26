@@ -36,7 +36,10 @@ public fun chapterRanges(numbers: List<Double>): String {
         val start = sorted[i]
         var end = start
         if (start.isWhole()) {
-            while (i + 1 < sorted.size && sorted[i + 1].isWhole() && sorted[i + 1] == end + 1) { end = sorted[i + 1]; i++ }
+            while (i + 1 < sorted.size && sorted[i + 1].isWhole() && sorted[i + 1] == end + 1) {
+                end = sorted[i + 1]
+                i++
+            }
         }
         parts += if (end == start) formatNumber(start) else "${formatNumber(start)}–${formatNumber(end)}"
         i++

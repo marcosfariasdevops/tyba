@@ -23,24 +23,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -81,13 +81,15 @@ private fun ThemeRows(library: Library) {
     if (highContrast) SettingNote(stringResource(Res.string.appearance_high_contrast_on))
     Box(Modifier.testTag("theme-palette")) {
         ChoiceRow(
-            Setting.appearancePalette, library,
+            Setting.appearancePalette,
+            library,
             listOf(ThemePalette.DYNAMIC to stringResource(Res.string.appearance_palette_dynamic), ThemePalette.TYBA to stringResource(Res.string.appearance_palette_tyba)),
         )
     }
     Box(Modifier.testTag("theme-mode")) {
         ChoiceRow(
-            Setting.appearanceMode, library,
+            Setting.appearanceMode,
+            library,
             listOf(
                 ThemeMode.SYSTEM to stringResource(Res.string.appearance_mode_system),
                 ThemeMode.LIGHT to stringResource(Res.string.appearance_mode_light),
@@ -107,7 +109,8 @@ private fun CloseRow(library: Library) {
 private fun LibraryStartRow(library: Library) {
     Box(Modifier.testTag("library-start")) {
         ChoiceRow(
-            Setting.libraryStart, library,
+            Setting.libraryStart,
+            library,
             LibrarySection.entries.map { it to stringResource(it.label) },
         )
     }
@@ -117,7 +120,8 @@ private fun LibraryStartRow(library: Library) {
 private fun InterfaceRow(library: Library) {
     Box(Modifier.testTag("ui-layout")) {
         ChoiceRow(
-            Setting.appearanceInterface, library,
+            Setting.appearanceInterface,
+            library,
             listOf(
                 UiLayout.AUTO to stringResource(Res.string.appearance_interface_auto),
                 UiLayout.DESKTOP to stringResource(Res.string.appearance_interface_desktop),
@@ -140,12 +144,14 @@ private fun LayoutRow(library: Library, screen: LayoutScreen) {
             InlinePicker(
                 "layout-mode-${screen.name}",
                 listOf(false to stringResource(Res.string.layout_grid), true to stringResource(Res.string.layout_list)),
-                d.list, { if (it) "list" else "grid" },
+                d.list,
+                { if (it) "list" else "grid" },
             ) { if (it != d.list) set(FeedDensity(list = it, columns = null)) }
             InlinePicker(
                 "layout-columns-${screen.name}",
                 counts.map { it to (if (it == null) stringResource(Res.string.layout_auto) else columnCount(it)) },
-                d.columns, { it?.toString() ?: "auto" },
+                d.columns,
+                { it?.toString() ?: "auto" },
             ) { set(d.copy(columns = it)) }
         }
     }
@@ -165,7 +171,11 @@ private fun <T> InlinePicker(tag: String, options: List<Pair<T, String>>, select
         DropdownMenu(open, { open = false }) {
             options.forEach { (value, label) ->
                 DropdownMenuItem(
-                    { Text(label) }, { open = false; onPick(value) },
+                    { Text(label) },
+                    {
+                        open = false
+                        onPick(value)
+                    },
                     Modifier.testTag("$tag-${key(value)}").semantics { this.selected = value == selected },
                     leadingIcon = { if (value == selected) Icon(Icons.Default.Check, null) else Box(Modifier.size(24.dp)) },
                 )

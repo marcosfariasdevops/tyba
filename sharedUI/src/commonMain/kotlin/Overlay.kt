@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 internal interface Overlay {
     val isOpen: Boolean
     fun close()
+
     /** Whether [reopen] can bring back what [close] hid, which the mouse's forward button uses. */
     val reopenable: Boolean get() = false
     fun reopen() {}
@@ -17,18 +18,25 @@ internal class Overlays(private vararg val all: Overlay) {
     val open: Overlay? get() = all.firstOrNull { it.isOpen }
     val anyOpen: Boolean get() = open != null
     fun closeAll() = all.forEach { if (it.isOpen) it.close() }
+
     /** The player and the reader of [player], as the app wires them. */
     constructor(player: PlayerUi) : this(PlayerOverlay(player), ReaderOverlay(player))
 }
 
 internal class PlayerOverlay(private val player: PlayerUi) : Overlay {
     override val isOpen get() = player.expanded
-    override fun close() { player.expanded = false }
+    override fun close() {
+        player.expanded = false
+    }
     override val reopenable get() = true
-    override fun reopen() { player.expanded = true }
+    override fun reopen() {
+        player.expanded = true
+    }
 }
 
 internal class ReaderOverlay(private val player: PlayerUi) : Overlay {
     override val isOpen get() = player.reading != null
-    override fun close() { player.reading = null }
+    override fun close() {
+        player.reading = null
+    }
 }

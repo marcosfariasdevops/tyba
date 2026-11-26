@@ -57,11 +57,11 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.KnownAddress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,7 +96,8 @@ internal fun DevicePage(library: Library, peer: PeerOverview, onBack: () -> Unit
             Text(
                 stringResource(Res.string.devices_section_paired),
                 Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onBack).padding(Spacing.xs).testTag("device-trail"),
-                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
             )
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(peer.device.name, Modifier.padding(start = Spacing.xs), style = MaterialTheme.typography.titleSmall)
@@ -119,7 +120,8 @@ private fun DeviceTitle(p: PeerOverview) = Row(verticalAlignment = Alignment.Cen
         Text(p.device.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         p.details.platform?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(
-            peerPresence(p) ?: peerProblem(p), style = MaterialTheme.typography.bodyMedium,
+            peerPresence(p) ?: peerProblem(p),
+            style = MaterialTheme.typography.bodyMedium,
             color = when (p.state) {
                 PeerState.PROBLEM -> MaterialTheme.colorScheme.error
                 PeerState.SYNCING, PeerState.CONNECTED -> MaterialTheme.colorScheme.primary
@@ -167,13 +169,16 @@ private fun DeviceFacts(library: Library, p: PeerOverview) {
         val syncs = d.syncs
         when {
             syncs == null -> Text(unknown, style = MaterialTheme.typography.bodyMedium)
+
             syncs.isEmpty() -> Text(stringResource(Res.string.devices_syncs_nothing), style = MaterialTheme.typography.bodyMedium)
+
             else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 SyncType.entries.filter { it in syncs }.forEach { t ->
                     Text(
                         stringResource(t.setting.title),
                         Modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = Spacing.sm, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
                 }
             }
@@ -213,10 +218,18 @@ private fun Fact(title: String, value: String) = Column(Modifier.padding(top = S
 internal fun CopyChip(kind: String, address: String, onContainer: Boolean = false) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500)
+            copied = false
+        }
+    }
     val tint = LocalContentColor.current
     AssistChip(
-        { clipboard.setText(AnnotatedString(address)); copied = true },
+        {
+            clipboard.setText(AnnotatedString(address))
+            copied = true
+        },
         { Text(if (copied) stringResource(Res.string.devices_copied) else "$kind  $address", fontFamily = if (copied) null else FontFamily.Monospace) },
         Modifier.testTag("copy-$address"),
         leadingIcon = { Icon(if (copied) Icons.Default.Check else Icons.Default.ContentCopy, null, Modifier.size(AssistChipDefaults.IconSize)) },
@@ -229,11 +242,16 @@ internal fun CopyChip(kind: String, address: String, onContainer: Boolean = fals
 @Composable
 internal fun CheckButton(running: Boolean, onContainer: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) =
     OutlinedButton(
-        onClick, modifier, enabled = !running,
+        onClick,
+        modifier,
+        enabled = !running,
         colors = if (onContainer) ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current) else ButtonDefaults.outlinedButtonColors(),
     ) {
-        if (running) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-        else Icon(Icons.Default.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
+        if (running) {
+            CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+        } else {
+            Icon(Icons.Default.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
+        }
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(stringResource(if (running) Res.string.devices_checking else Res.string.devices_check))
     }
@@ -252,14 +270,23 @@ private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Un
     val dc = st.devices[p.device.id]
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         CheckButton(st.running, modifier = Modifier.testTag("device-check")) { check.start(listOf(p.device.id)) }
-        if (st.started) Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (port == null) CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
-            else if (dc?.addresses?.isEmpty() == true) CheckLine(Mark.FAIL, stringResource(Res.string.devices_check_none))
-            else DeviceLines(p.device, dc, heading = false)
+        if (st.started) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (port == null) {
+                    CheckLine(Mark.FAIL, stringResource(Res.string.check_not_listening), stringResource(Res.string.check_not_listening_hint))
+                } else if (dc?.addresses?.isEmpty() == true) {
+                    CheckLine(Mark.FAIL, stringResource(Res.string.devices_check_none))
+                } else {
+                    DeviceLines(p.device, dc, heading = false)
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             OutlinedTextField(
-                address, { address = it }, Modifier.weight(1f).testTag("device-address"), singleLine = true,
+                address,
+                { address = it },
+                Modifier.weight(1f).testTag("device-address"),
+                singleLine = true,
                 label = { Text(stringResource(Res.string.devices_vpn_address)) },
                 supportingText = { Text(stringResource(Res.string.devices_vpn_address_hint)) },
             )
@@ -269,9 +296,19 @@ private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Un
         }
         TextButton({ removing = true }, Modifier.testTag("device-remove")) { Text(stringResource(Res.string.devices_remove_this), color = MaterialTheme.colorScheme.error) }
     }
-    if (removing) ConfirmDialog(
-        stringResource(Res.string.devices_remove_title, p.device.name), stringResource(Res.string.devices_remove),
-        onConfirm = { scope.launch { sync.remove(p.device.id); onRemoved() } },
-        onDismiss = { removing = false }, text = stringResource(Res.string.devices_remove_body), destructive = true,
-    )
+    if (removing) {
+        ConfirmDialog(
+            stringResource(Res.string.devices_remove_title, p.device.name),
+            stringResource(Res.string.devices_remove),
+            onConfirm = {
+                scope.launch {
+                    sync.remove(p.device.id)
+                    onRemoved()
+                }
+            },
+            onDismiss = { removing = false },
+            text = stringResource(Res.string.devices_remove_body),
+            destructive = true,
+        )
+    }
 }

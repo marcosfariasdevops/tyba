@@ -1,16 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import kotlin.test.assertTrue
 
 class GroupsTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A")
@@ -32,7 +32,9 @@ class GroupsTest {
 
     @Test fun moveRenumbers() = runTest {
         val lib = testLibrary()
-        val x = lib.createGroup("X"); val y = lib.createGroup("Y"); val z = lib.createGroup("Z")
+        val x = lib.createGroup("X")
+        val y = lib.createGroup("Y")
+        val z = lib.createGroup("Z")
         lib.moveGroup(z, 0)
         assertEquals(listOf(z, x, y), lib.db.groups().list().map { it.id })
         lib.moveGroup(z, 99)
@@ -41,7 +43,8 @@ class GroupsTest {
     }
 
     @Test fun deleteCascadesMembers() = runTest {
-        val lib = testLibrary(); lib.seed()
+        val lib = testLibrary()
+        lib.seed()
         val id = lib.createGroup("X", members = listOf(a.key))
         assertEquals(1, lib.db.groups().membersOf(id).size)
         lib.deleteGroup(id)
@@ -49,8 +52,10 @@ class GroupsTest {
     }
 
     @Test fun channelInTwoGroupsAndAlsoIn() = runTest {
-        val lib = testLibrary(); lib.seed()
-        val x = lib.createGroup("X"); val y = lib.createGroup("Y")
+        val lib = testLibrary()
+        lib.seed()
+        val x = lib.createGroup("X")
+        val y = lib.createGroup("Y")
         lib.setGroupsOf(a.key, setOf(x, y))
         assertEquals(2, lib.db.groups().listMembers().size)
         val grouped = lib.groupedSubscriptions().first()
@@ -63,7 +68,8 @@ class GroupsTest {
     private val name = setOf(RuleField.NAME)
 
     @Test fun ruleIsStoredTidyAndAllChannelsTakesNone() = runTest {
-        val lib = testLibrary(); lib.seed()
+        val lib = testLibrary()
+        lib.seed()
         val id = lib.createGroup("Lo-fi", members = listOf(b.key), rule = GroupRule(name, " lofi , LOFI,, chill"))
         val g = lib.db.groups().get(id)!!
         assertEquals("lofi, chill", g.ruleText)
@@ -226,7 +232,8 @@ class GroupsTest {
     }
 
     @Test fun allChannelsStoresNoMembers() = runTest {
-        val lib = testLibrary(); lib.seed()
+        val lib = testLibrary()
+        lib.seed()
         val id = lib.createGroup("Pods", types = setOf(ContentType.PODCAST), allChannels = true, members = listOf(a.key))
         assertTrue(lib.db.groups().membersOf(id).isEmpty())
         val g = lib.db.groups().get(id)!!

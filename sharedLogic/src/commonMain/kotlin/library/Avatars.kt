@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
 public const val AVATAR_CONCURRENCY: Int = 2
+
 /** Pause between avatar calls to a source under heavy load. */
 public const val HEAVY_AVATAR_PAUSE_MILLIS: Long = 2_000
 
@@ -37,7 +38,10 @@ private suspend fun Library.avatarsOf(source: String, found: List<Subscription>,
     val heavy = isHeavyLoad(source)
     if (heavy) updates.first { !it.running }
     val subs = if (heavy) db.subscriptions().missingDetails().filter { it.source == source && it.lastRefreshMillis != null && !it.failed } else found
-    val queue = Channel<Subscription>(Channel.UNLIMITED).also { q -> subs.forEach { q.trySend(it) }; q.close() }
+    val queue = Channel<Subscription>(Channel.UNLIMITED).also { q ->
+        subs.forEach { q.trySend(it) }
+        q.close()
+    }
     val workers = if (heavy) 1 else minOf(AVATAR_CONCURRENCY, subs.size)
     List(workers) {
         async {
@@ -64,7 +68,12 @@ private suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription)
     val c = rt.creator(sub.creatorId)
     storeDetails(sub.source, sub.creatorId, c)
     val avatar = c.avatar
-    if (sub.avatar == null && !avatar.isNullOrBlank()) { db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar); true } else false
+    if (sub.avatar == null && !avatar.isNullOrBlank()) {
+        db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar)
+        true
+    } else {
+        false
+    }
 } catch (e: CancellationException) {
     throw e
 } catch (e: Exception) {

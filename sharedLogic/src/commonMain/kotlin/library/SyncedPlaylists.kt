@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -66,9 +66,11 @@ public suspend fun Library.syncPlaylist(id: Long) {
             // why: the sync rewrites every row, but "added" should stay when the user first saw the item
             val addedAt = db.playlists().entries(id).associate { (it.source to it.itemId) to it.addedAtMillis }
             db.playlists().deleteEntries(id)
-            db.playlists().insertEntries(items.distinctBy { it.id }.mapIndexed { i, item ->
-                item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now)
-            })
+            db.playlists().insertEntries(
+                items.distinctBy { it.id }.mapIndexed { i, item ->
+                    item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now)
+                }
+            )
             db.playlists().setSynced(id, now)
             // why: a playlist can mix channels; only guess the owner when the channel page did not say
             if (db.playlists().get(id)?.remoteCreatorId == null) {

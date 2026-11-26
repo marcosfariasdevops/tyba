@@ -51,7 +51,10 @@ class AppLockTest {
 
     @Test fun backAfterTheTimeoutLocksEvenIfTheTimerDidNotFire() = runTest {
         var now = 0L
-        val l = AppLock(backgroundScope) { now }.apply { configure(true, LockTimeout.FIVE_MINUTES); unlock() }
+        val l = AppLock(backgroundScope) { now }.apply {
+            configure(true, LockTimeout.FIVE_MINUTES)
+            unlock()
+        }
         l.away()
         now = 300_000
         l.back()

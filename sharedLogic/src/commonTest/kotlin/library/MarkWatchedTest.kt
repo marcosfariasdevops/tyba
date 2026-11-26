@@ -42,10 +42,12 @@ class MarkWatchedTest {
     @Test fun hideWatchedLeavesFinishedItemsOutOfTheFeed() = runBlocking {
         val l = testLibrary()
         l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c", "n")))
-        l.db.feed().upsertAll(listOf(
-            FeedItem("a", "v1", "c", "n", ContentType.VIDEO, "one", "u", publishedAtMillis = 2),
-            FeedItem("a", "v2", "c", "n", ContentType.VIDEO, "two", "u", publishedAtMillis = 1),
-        ))
+        l.db.feed().upsertAll(
+            listOf(
+                FeedItem("a", "v1", "c", "n", ContentType.VIDEO, "one", "u", publishedAtMillis = 2),
+                FeedItem("a", "v2", "c", "n", ContentType.VIDEO, "two", "u", publishedAtMillis = 1),
+            )
+        )
         l.markWatched(video)
         l.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)
         suspend fun ids() = l.feed(FeedFilter()).first().map { it.itemId }

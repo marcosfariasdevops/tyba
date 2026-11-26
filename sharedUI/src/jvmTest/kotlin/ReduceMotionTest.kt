@@ -49,8 +49,10 @@ class ReduceMotionTest {
     @Test fun reselectGlidesOtherwise() = assertTrue(firstIndexAfterReselect(false) > 0)
 
     @Test fun liveDotComposes() {
-        for (reduce in listOf(true, false)) runComposeUiTest {
-            setContent { TestHost(testLibrary(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
+        for (reduce in listOf(true, false)) {
+            runComposeUiTest {
+                setContent { TestHost(testLibrary(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
+            }
         }
     }
 }

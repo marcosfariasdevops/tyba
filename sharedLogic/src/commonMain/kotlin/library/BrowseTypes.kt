@@ -42,7 +42,10 @@ public fun List<ShelfPin>.movePin(pin: ShelfPin, by: Int): List<ShelfPin> {
     val from = indexOf(pin)
     if (from < 0) return this
     val to = (from + by).coerceIn(0, lastIndex)
-    return toMutableList().apply { removeAt(from); add(to, pin) }
+    return toMutableList().apply {
+        removeAt(from)
+        add(to, pin)
+    }
 }
 
 /**
@@ -63,14 +66,18 @@ private val pinList = ListSerializer(ShelfPin.serializer())
 
 /** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). */
 public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
-    "browse.shelves", PrefScope.SYNCED, null,
+    "browse.shelves",
+    PrefScope.SYNCED,
+    null,
     { pinJson.encodeToString(pinList, it.orEmpty()) },
     { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
 )
 
 /** The content type Browse was last on; null shows the first one there is. */
 public val BrowseTypePref: Pref<ContentType?> = Pref(
-    "device.browse.type", PrefScope.DEVICE, null,
+    "device.browse.type",
+    PrefScope.DEVICE,
+    null,
     { it?.name.orEmpty() },
     { s -> ContentType.entries.firstOrNull { it.name == s } },
 )

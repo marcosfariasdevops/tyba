@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -95,8 +95,12 @@ class ChapterAvailabilityTest {
 
     @Test fun itemToPlayItemCarriesStatsAndAvailability() {
         val item = io.gitlab.marcosfariasdev.tyba.extensionapi.Item(
-            id = "c2", type = ContentType.COMIC, title = "Chapter 2", url = "u",
-            stats = ItemStats(views = 7), unavailable = "Removed",
+            id = "c2",
+            type = ContentType.COMIC,
+            title = "Chapter 2",
+            url = "u",
+            stats = ItemStats(views = 7),
+            unavailable = "Removed",
         )
         val play = item.toPlayItem(SOURCE)
         assertEquals(ItemStats(views = 7), play.stats)

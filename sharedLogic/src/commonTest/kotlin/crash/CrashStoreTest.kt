@@ -85,7 +85,10 @@ class CrashStoreTest {
         now = now.plusSeconds(61)
         log.log("sync", "same")
         assertEquals(2, log.current.readText().lines().count { it.contains("[sync] same") })
-        repeat(20) { i -> now = now.plusSeconds(61); log.log("ext", "failure number $i " + "x".repeat(50)) }
+        repeat(20) { i ->
+            now = now.plusSeconds(61)
+            log.log("ext", "failure number $i " + "x".repeat(50))
+        }
         assertTrue(log.previous.isFile)
         assertTrue(log.current.length() < 400, "${log.current.length()}")
         assertEquals(2, log.files().size)

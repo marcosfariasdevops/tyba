@@ -1,17 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -41,7 +41,10 @@ private fun PickerMenu(
         entries.forEach { (label, current, pick) ->
             DropdownMenuItem(
                 text = { Text(label) },
-                onClick = { pick(); onDismiss() },
+                onClick = {
+                    pick()
+                    onDismiss()
+                },
                 modifier = Modifier.semantics { selected = current },
                 trailingIcon = if (current) ({ Icon(Icons.Default.Check, null) }) else null,
             )
@@ -59,16 +62,19 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
     val off = stringResource(Res.string.common_off)
     val labels = tracks.map { it.label ?: languageLabel(it.language) }
     PickerMenu(
-        expanded, onDismiss,
+        expanded,
+        onDismiss,
         listOf(Triple(off, selected == null) { onPick(null) }) +
             tracks.mapIndexed { i, t -> Triple(labels[i], t.id == selected) { onPick(t.id) } },
     ) {
-        if (onTranslate != null) DropdownMenuItem(
-            text = { Text(stringResource(Res.string.player_subtitles_translate)) },
-            onClick = onTranslate,
-            leadingIcon = { Icon(Icons.Default.Translate, null) },
-            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-        )
+        if (onTranslate != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.player_subtitles_translate)) },
+                onClick = onTranslate,
+                leadingIcon = { Icon(Icons.Default.Translate, null) },
+                trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+            )
+        }
     }
 }
 
@@ -85,5 +91,3 @@ fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<Stri
 fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, row: OptionRow.Menu, onPick: (PlayerCommand) -> Unit) {
     PickerMenu(expanded, onDismiss, row.choices.map { Triple(choiceLabel(it.command), it.checked) { onPick(it.command) } })
 }
-
-

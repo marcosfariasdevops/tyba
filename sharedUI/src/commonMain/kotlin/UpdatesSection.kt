@@ -53,15 +53,23 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
         RoundRefreshBox(library) {
             when {
                 layout == null -> {}
+
                 current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
+
                 current.isEmpty() -> EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty))
+
                 else -> MediaGrid(layout, gridState) {
                     current.forEach { round ->
                         sectionHeader("round/${round.atMillis}", layout) { roundFormat.format(Instant.ofEpochMilli(round.atMillis).atZone(ZoneId.systemDefault())) }
                         items(round.entries, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
                             val item = remember(e) { e.toPlayItem() }
                             MediaEntry(
-                                item, { scope.launch { library.markUpdateRead(e.source, e.itemId) }; onPlay(item) }, layout,
+                                item,
+                                {
+                                    scope.launch { library.markUpdateRead(e.source, e.itemId) }
+                                    onPlay(item)
+                                },
+                                layout,
                                 badge = if (e.readAtMillis == null) stringResource(Res.string.updates_new) else null,
                             )
                         }

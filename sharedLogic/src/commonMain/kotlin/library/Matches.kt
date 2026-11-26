@@ -59,20 +59,29 @@ public data class MatchedItem(@Embedded val item: FeedItem, val groupKey: String
 public interface MatchDao {
     @Query("SELECT f.*, m.groupKey, m.preferred, m.preferredSource FROM feed_matches m JOIN feed_items f ON f.source = m.source AND f.itemId = m.itemId")
     public fun observe(): Flow<List<MatchedItem>>
+
     @Query(
         "SELECT f.*, m.groupKey, m.preferred, m.preferredSource FROM feed_matches m JOIN feed_items f ON f.source = m.source AND f.itemId = m.itemId " +
             "WHERE m.linkId = :linkId",
     )
     public fun observeFor(linkId: Long): Flow<List<MatchedItem>>
-    @Query("SELECT * FROM feed_matches") public suspend fun list(): List<FeedMatch>
+
+    @Query("SELECT * FROM feed_matches")
+    public suspend fun list(): List<FeedMatch>
+
     @Query(
         "SELECT DISTINCT f.* FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey JOIN feed_items f ON f.source = o.source AND f.itemId = o.itemId " +
             "WHERE m.source = :source AND m.itemId = :itemId AND NOT (o.source = :source AND o.itemId = :itemId)",
     )
     public suspend fun copiesOf(source: String, itemId: String): List<FeedItem>
+
     @Insert public suspend fun insertAll(rows: List<FeedMatch>)
-    @Query("DELETE FROM feed_matches WHERE linkId = :linkId") public suspend fun deleteFor(linkId: Long)
-    @Query("DELETE FROM feed_matches") public suspend fun deleteAll()
+
+    @Query("DELETE FROM feed_matches WHERE linkId = :linkId")
+    public suspend fun deleteFor(linkId: Long)
+
+    @Query("DELETE FROM feed_matches")
+    public suspend fun deleteAll()
 }
 
 /**
@@ -118,14 +127,18 @@ private val stringSet = SetSerializer(String.serializer())
 
 /** The order copies of one video are picked in (Settings › Extensions › Source order); sources not in it follow ([sourceOrder]). */
 public val SourceOrderPref: Pref<List<String>> = Pref(
-    "sources.order", PrefScope.SYNCED, emptyList(),
+    "sources.order",
+    PrefScope.SYNCED,
+    emptyList(),
     { prefJson.encodeToString(stringList, it) },
     { s -> runCatching { prefJson.decodeFromString(stringList, s) }.getOrNull() },
 )
 
 /** Suggested links the user dismissed, as [linkPairKey]s; never suggested again. */
 public val DismissedLinksPref: Pref<Set<String>> = Pref(
-    "creators.dismissedLinks", PrefScope.SYNCED, emptySet(),
+    "creators.dismissedLinks",
+    PrefScope.SYNCED,
+    emptySet(),
     { prefJson.encodeToString(stringSet, it) },
     { s -> runCatching { prefJson.decodeFromString(stringSet, s) }.getOrNull() },
 )

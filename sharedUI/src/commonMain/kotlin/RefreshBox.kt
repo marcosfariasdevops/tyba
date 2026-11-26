@@ -34,7 +34,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 internal fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val state = rememberPullToRefreshState()
     PullToRefreshBox(
-        refreshing, onRefresh, modifier, state = state, enabled = enabled,
+        refreshing,
+        onRefresh,
+        modifier,
+        state = state,
+        enabled = enabled,
         indicator = { PullToRefreshDefaults.LoadingIndicator(state, refreshing, Modifier.align(Alignment.TopCenter)) },
     ) {
         // why: a mouse wheel at the top of a list is not a pull (grill Q4), but Material reads its leftover as a drag.

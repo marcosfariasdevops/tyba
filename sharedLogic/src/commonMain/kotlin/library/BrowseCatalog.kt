@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -132,9 +132,26 @@ public class BrowseCatalog internal constructor(
 
     init {
         // why: first, so the first loads already follow the user's source order
-        scope.launch { order.collect { rank = it; reorder() } }
-        scope.launch { distractions.collect { dist = it; publishAll(); update() } }
-        scope.launch { pins.collect { stored = it; pinsRead = true; update() } }
+        scope.launch {
+            order.collect {
+                rank = it
+                reorder()
+            }
+        }
+        scope.launch {
+            distractions.collect {
+                dist = it
+                publishAll()
+                update()
+            }
+        }
+        scope.launch {
+            pins.collect {
+                stored = it
+                pinsRead = true
+                update()
+            }
+        }
     }
 
     /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
@@ -188,7 +205,10 @@ public class BrowseCatalog internal constructor(
 
     private fun startSections(key: String) {
         val src = source(key)
-        if (!src.sectionsAsked) { src.sectionsAsked = true; src.sectionsQueued = true }
+        if (!src.sectionsAsked) {
+            src.sectionsAsked = true
+            src.sectionsQueued = true
+        }
     }
 
     // why: update() runs after every load ends; asking a failed page again from there retried it at once, forever, and kept every other load waiting
@@ -285,7 +305,10 @@ public class BrowseCatalog internal constructor(
 
     private fun update() {
         val d = dist
-        if (shown.isEmpty() || d == null || !pinsRead) { flow.value = null; return }
+        if (shown.isEmpty() || d == null || !pinsRead) {
+            flow.value = null
+            return
+        }
         if (d.hideExploreFeeds) {
             flow.value = CatalogState(shown.map { CatalogSource(it.key, it.types, null, null) }, typesOf(shown.map { it.types }), emptyList(), hidden = true)
             return
@@ -332,7 +355,9 @@ public class BrowseCatalog internal constructor(
         override fun nearEnd(): Unit = puller.nearEnd()
         override fun loadMore(): Unit = puller.loadMore()
 
-        init { sync() }
+        init {
+            sync()
+        }
 
         fun sync() {
             if (!paged) raw = loads(key).first
@@ -348,7 +373,11 @@ public class BrowseCatalog internal constructor(
 
         private fun more() {
             val r = raw
-            if (r == null || (!paged && r.error != null && r.items.isEmpty())) { loadFirst(key, retry = true); update(); return }
+            if (r == null || (!paged && r.error != null && r.items.isEmpty())) {
+                loadFirst(key, retry = true)
+                update()
+                return
+            }
             if (r.loading || r.cursor == null) return
             paged = true
             raw = r.copy(loading = true, error = null)

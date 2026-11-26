@@ -21,10 +21,13 @@ public fun List<QueueEntry>.upNext(): List<QueueEntry> = drop(pointerIndex() + 1
 public enum class QueueOutcome {
     /** A new row, or a played one moved back to up next. */
     Added,
+
     /** Already up next; nothing changed. */
     AlreadyQueued,
+
     /** An up-next row moved to right after the pointer. */
     MovedNext,
+
     /** Already right after the pointer; nothing changed. */
     AlreadyNext,
 }
@@ -58,7 +61,8 @@ public suspend fun Library.playNext(item: PlayItem): QueueResult {
                 at == target -> QueueOutcome.AlreadyNext
                 else -> QueueOutcome.MovedNext
             },
-            at.takeIf { it >= 0 }, q.upNext().isEmpty(),
+            at.takeIf { it >= 0 },
+            q.upNext().isEmpty(),
         )
         if (result.outcome == QueueOutcome.AlreadyNext) return@edit q
         val rest = detach(q, existing)

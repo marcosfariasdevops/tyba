@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ARCHIVE_HEIGHTS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ARCHIVE_LENGTH_STOPS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
@@ -38,10 +39,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -135,8 +135,10 @@ private fun RuleDialog(initial: ArchiveRule, extensions: List<InstalledExtension
                         Text(if (a == ArchiveAction.MAX_QUALITY) stringResource(Res.string.dlset_rules_action_max_pick) else actionLabel(shown), Modifier.padding(start = Spacing.sm))
                     }
                 }
-                if (r.action == ArchiveAction.MAX_QUALITY) FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    for (h in ARCHIVE_HEIGHTS) FilterChip(r.maxHeight == h, { r = r.copy(maxHeight = h) }, { Text("${h}p") })
+                if (r.action == ArchiveAction.MAX_QUALITY) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        for (h in ARCHIVE_HEIGHTS) FilterChip(r.maxHeight == h, { r = r.copy(maxHeight = h) }, { Text("${h}p") })
+                    }
                 }
             }
         },

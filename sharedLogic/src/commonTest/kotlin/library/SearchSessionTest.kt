@@ -29,10 +29,17 @@ private class SearchFx(val scope: TestScope) {
     val distractions = MutableStateFlow(Distractions())
     var busy: Set<String> = emptySet()
     val session = SearchSession(scope.backgroundScope, SearchCache({ t }), { c, q, s, m ->
-        lib.searchScopedWith({ qq, targets -> calls += qq to targets; answer(qq, targets) }, c, q, s, m)
+        lib.searchScopedWith({ qq, targets ->
+            calls += qq to targets
+            answer(qq, targets)
+        }, c, q, s, m)
     }, distractions, sourceBusy = { it in busy })
+
     /** The state once the running round is over (the fetch's cache work runs off the test dispatcher). */
-    suspend fun idle(): SearchState { scope.runCurrent(); return session.state.first { !it.loading } }
+    suspend fun idle(): SearchState {
+        scope.runCurrent()
+        return session.state.first { !it.loading }
+    }
     val state get() = session.state.value
 }
 
@@ -57,7 +64,10 @@ class SearchSessionTest {
     @Test fun staleGenerationDropped() = runTest {
         val f = SearchFx(this)
         val gate = CompletableDeferred<Unit>()
-        f.answer = { q, targets -> if (q == "a") gate.await(); targets.map { okResult(it.first, "$q-1") } }
+        f.answer = { q, targets ->
+            if (q == "a") gate.await()
+            targets.map { okResult(it.first, "$q-1") }
+        }
         f.session.setScope(listOf("x"))
         f.session.submit("a")
         runCurrent()
@@ -73,7 +83,10 @@ class SearchSessionTest {
     @Test fun clearDropsRunning() = runTest {
         val f = SearchFx(this)
         val gate = CompletableDeferred<Unit>()
-        f.answer = { _, targets -> gate.await(); targets.map { okResult(it.first, "1") } }
+        f.answer = { _, targets ->
+            gate.await()
+            targets.map { okResult(it.first, "1") }
+        }
         f.session.setScope(listOf("x"))
         f.session.submit("a")
         runCurrent()

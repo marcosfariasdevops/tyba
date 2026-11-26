@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
@@ -45,14 +45,20 @@ internal fun rememberExporter(): (Export) -> Unit {
     val saver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
         val export = pending
         pending = null
-        if (file != null && export != null) scope.launch {
-            val failed = runCatching { file.write(export.bytes) }.exceptionOrNull()
-            notices.show(if (failed == null) getString(Res.string.crash_saved) else getString(Res.string.common_failed, failed.message.orEmpty()))
+        if (file != null && export != null) {
+            scope.launch {
+                val failed = runCatching { file.write(export.bytes) }.exceptionOrNull()
+                notices.show(if (failed == null) getString(Res.string.crash_saved) else getString(Res.string.common_failed, failed.message.orEmpty()))
+            }
         }
     }
     return { export ->
-        if (sharer != null) sharer.share("${export.baseName}.${export.extension}", export.mime, export.bytes)
-        else { pending = export; saver.launch(export.baseName, export.extension) }
+        if (sharer != null) {
+            sharer.share("${export.baseName}.${export.extension}", export.mime, export.bytes)
+        } else {
+            pending = export
+            saver.launch(export.baseName, export.extension)
+        }
     }
 }
 
@@ -73,8 +79,9 @@ internal fun CrashReportsPage(onClose: () -> Unit) {
     val sharing = rememberFileSharer() != null
     FullWindowPage(stringResource(Res.string.crash_reports), onClose) {
         Column(Modifier.fillMaxWidth()) {
-            if (reports.isEmpty()) Text(stringResource(Res.string.crash_reports_empty), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else {
+            if (reports.isEmpty()) {
+                Text(stringResource(Res.string.crash_reports_empty), Modifier.padding(Spacing.gutter), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
                 Row(Modifier.padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     TextButton({ allReports()?.let(export) }) { Text(stringResource(if (sharing) Res.string.crash_share_all else Res.string.crash_save_all)) }
                     TextButton({ confirmDelete = true }) { Text(stringResource(Res.string.crash_delete_all)) }
@@ -96,14 +103,20 @@ internal fun CrashReportsPage(onClose: () -> Unit) {
             ScrollingText { Text(text, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         }
     }
-    if (confirmDelete) ConfirmDialog(
-        title = stringResource(Res.string.crash_delete_all),
-        text = stringResource(Res.string.crash_delete_body),
-        confirmLabel = stringResource(Res.string.crash_delete_all),
-        destructive = true,
-        onConfirm = { CrashReports.deleteAll(); reports = emptyList(); confirmDelete = false },
-        onDismiss = { confirmDelete = false },
-    )
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = stringResource(Res.string.crash_delete_all),
+            text = stringResource(Res.string.crash_delete_body),
+            confirmLabel = stringResource(Res.string.crash_delete_all),
+            destructive = true,
+            onConfirm = {
+                CrashReports.deleteAll()
+                reports = emptyList()
+                confirmDelete = false
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
 }
 
 /** Asked once at the start after a crash; the report leaves the device only if the user taps Share. */
@@ -116,15 +129,26 @@ internal fun CrashPrompt() {
     val sharing = rememberFileSharer() != null
     val latest = remember { store.reports().firstOrNull() }
     AlertDialog(
-        onDismissRequest = { store.acknowledge(); shown = false },
+        onDismissRequest = {
+            store.acknowledge()
+            shown = false
+        },
         title = { Text(stringResource(Res.string.crash_prompt_title)) },
         text = { Text(stringResource(Res.string.crash_prompt_body), maxLines = 6, overflow = TextOverflow.Ellipsis) },
         confirmButton = {
-            if (latest != null) TextButton({
-                export(oneReport(latest.name, store.read(latest.name).orEmpty()))
-                store.acknowledge(); shown = false
-            }) { Text(stringResource(if (sharing) Res.string.crash_prompt_share else Res.string.crash_prompt_save)) }
+            if (latest != null) {
+                TextButton({
+                    export(oneReport(latest.name, store.read(latest.name).orEmpty()))
+                    store.acknowledge()
+                    shown = false
+                }) { Text(stringResource(if (sharing) Res.string.crash_prompt_share else Res.string.crash_prompt_save)) }
+            }
         },
-        dismissButton = { TextButton({ store.acknowledge(); shown = false }) { Text(stringResource(Res.string.crash_prompt_dismiss)) } },
+        dismissButton = {
+            TextButton({
+                store.acknowledge()
+                shown = false
+            }) { Text(stringResource(Res.string.crash_prompt_dismiss)) }
+        },
     )
 }

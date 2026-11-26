@@ -47,7 +47,10 @@ class OpmlTest {
         val all = Group(3, "All", 2, allChannels = true)
         val subs = listOf(a, y, s, x)
         val model = GroupedSubscriptions(
-            listOf(g2, g1, all), listOf(GroupMember(1, a.source, a.creatorId), GroupMember(2, a.source, a.creatorId), GroupMember(2, y.source, y.creatorId)), subs, emptyList(),
+            listOf(g2, g1, all),
+            listOf(GroupMember(1, a.source, a.creatorId), GroupMember(2, a.source, a.creatorId), GroupMember(2, y.source, y.creatorId)),
+            subs,
+            emptyList(),
         )
         val out = writeOpml(subs, model.groups, model::membersOf)
         val o = parseOpml(out)

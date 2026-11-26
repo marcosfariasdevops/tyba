@@ -92,7 +92,9 @@ public fun Library.visibleLocalChannelItems(source: String, creatorId: String): 
 public fun Library.distractions(): Flow<Distractions> =
     combine(
         combine(pref(HideShortsPref), pref(HideLivesPref), pref(HideUpNextPref), pref(HideExploreFeedsPref), pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        pref(HiddenWordsPref), pref(HiddenChannelsPref), db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
+        pref(HiddenWordsPref),
+        pref(HiddenChannelsPref),
+        db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
     ) { b, words, hiddenChannels, subscribed ->
         Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
     }.distinctUntilChanged()

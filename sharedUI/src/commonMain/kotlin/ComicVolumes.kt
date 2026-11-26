@@ -1,66 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.contentDescription
-import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,39 +33,86 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -145,8 +145,10 @@ private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.
 internal fun LazyGridScope.comicVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) return loadingSkeletons(layout, 6)
-    if (st.volumes.isEmpty()) return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-        EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+    if (st.volumes.isEmpty()) {
+        return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+            EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+        }
     }
     if (st.volumes.size > 1) item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout.inset, actions) }
     volumeChapters(b, st, layout, open, actions)
@@ -162,7 +164,8 @@ internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: 
     val shelfWidth = width * 0.42f
     Row(Modifier.fillMaxSize().testTag("volume-panes")) {
         LazyVerticalGrid(
-            GridCells.Adaptive(PANE_COVER + Spacing.sm * 2), Modifier.width(shelfWidth).fillMaxHeight().selectableGroup().testTag("volume-shelf"),
+            GridCells.Adaptive(PANE_COVER + Spacing.sm * 2),
+            Modifier.width(shelfWidth).fillMaxHeight().selectableGroup().testTag("volume-shelf"),
             contentPadding = PaddingValues(start = (margin - Spacing.sm).coerceAtLeast(0.dp), end = Spacing.sm, bottom = Spacing.lg),
         ) {
             header?.let { h -> item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h(shelfWidth) } }
@@ -172,7 +175,8 @@ internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: 
         }
         Surface(
             Modifier.weight(1f).fillMaxHeight().padding(end = margin, bottom = Spacing.lg),
-            shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             val layout = GridLayout(FeedDensity.LIST, width - shelfWidth - margin, multiColumnList = false, margin = Spacing.lg, fixedColumns = 1)
             LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("volume-chapters")) { volumeChapters(b, st, layout, open, actions) }
@@ -185,7 +189,8 @@ internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: 
 private fun VolumeShelf(b: SeriesBody, st: ShelfState, inset: Dp, actions: VolumeActions?) {
     val state = rememberLazyListState(st.volumes.indexOfFirst { it.id == st.open?.id }.coerceAtLeast(0))
     LazyRow(
-        Modifier.fillMaxWidth().selectableGroup().testTag("volume-shelf"), state,
+        Modifier.fillMaxWidth().selectableGroup().testTag("volume-shelf"),
+        state,
         contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
     ) {
         items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER) }
@@ -258,29 +263,43 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp)
             .semantics { this.selected = selected }
             // why: a selection is of the chosen volume's chapters, so the shelf waits until it ends
             .then(
-                if (sel) Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
-                else Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) },
+                if (sel) {
+                    Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
+                } else {
+                    Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) }
+                },
             )
             .padding(Spacing.sm).testTag("volume-${v.id}"),
     ) {
         val bytes = own
         // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
         Box(Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).testTag("volume-cover-${v.id}")) {
-            if (bytes != null) Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-            } else Thumbnail(art, ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+            if (bytes != null) {
+                Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                }
+            } else {
+                Thumbnail(art, ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+            }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.series_cover_view)) },
                 leadingIcon = { Icon(Icons.Default.Image, null) },
-                onClick = { menu = false; viewing = true },
+                onClick = {
+                    menu = false
+                    viewing = true
+                },
                 modifier = Modifier.testTag("volume-view-cover"),
             )
         }
         Text(
-            volumeTitle(b, v), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            volumeTitle(b, v),
+            Modifier.padding(top = Spacing.xs),
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -300,18 +319,24 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
     }
     when {
         v.complete == null -> loadingSkeletons(layout, 6)
-        v.chapters.isEmpty() -> if (failure.isEmpty()) item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
-            EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+
+        v.chapters.isEmpty() -> if (failure.isEmpty()) {
+            item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
+            }
         }
+
         else -> {
             items(v.chapters, key = { "${v.id}/${it.id}" }, contentType = { "chapter" }) { chapter ->
                 val play = chapter.toPlayItem(b.source)
                 ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
             }
-            if (v.more) item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                LaunchedEffect(v.chapters.size) { b.shelf?.more(v.id) }
-                Box(Modifier.fillMaxWidth().height(48.dp))
+            if (v.more) {
+                item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                    // why: coming into view pulls the next page, and again when it lands while the footer is still in view
+                    LaunchedEffect(v.chapters.size) { b.shelf?.more(v.id) }
+                    Box(Modifier.fillMaxWidth().height(48.dp))
+                }
             }
         }
     }
@@ -340,13 +365,33 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.series_volume_options), { open = true })
                 DropdownMenu(open, { open = false }) {
                     if (custom != null) {
-                        OverflowItem(stringResource(Res.string.series_volume_rename), Icons.Default.Edit) { open = false; actions.show(VolumeDialog.Rename(custom)) }
-                        OverflowItem(stringResource(Res.string.series_volume_change_chapters), Icons.Default.Tune) { open = false; actions.show(VolumeDialog.Edit(custom)) }
-                        OverflowItem(stringResource(Res.string.series_volume_change_cover), Icons.Default.Image) { open = false; pickCover() }
-                        OverflowItem(stringResource(Res.string.series_volume_delete), Icons.Default.Delete) { open = false; actions.delete(custom) }
+                        OverflowItem(stringResource(Res.string.series_volume_rename), Icons.Default.Edit) {
+                            open = false
+                            actions.show(VolumeDialog.Rename(custom))
+                        }
+                        OverflowItem(stringResource(Res.string.series_volume_change_chapters), Icons.Default.Tune) {
+                            open = false
+                            actions.show(VolumeDialog.Edit(custom))
+                        }
+                        OverflowItem(stringResource(Res.string.series_volume_change_cover), Icons.Default.Image) {
+                            open = false
+                            pickCover()
+                        }
+                        OverflowItem(stringResource(Res.string.series_volume_delete), Icons.Default.Delete) {
+                            open = false
+                            actions.delete(custom)
+                        }
                     }
-                    if (v.volume.kind == VolumeKind.BLOCK) OverflowItem(stringResource(Res.string.series_volume_per_group), Icons.Default.Tune) { open = false; actions.show(VolumeDialog.BlockSize) }
-                    OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add) { open = false; actions.show(VolumeDialog.Create()) }
+                    if (v.volume.kind == VolumeKind.BLOCK) {
+                        OverflowItem(stringResource(Res.string.series_volume_per_group), Icons.Default.Tune) {
+                            open = false
+                            actions.show(VolumeDialog.BlockSize)
+                        }
+                    }
+                    OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add) {
+                        open = false
+                        actions.show(VolumeDialog.Create())
+                    }
                 }
             }
         }
@@ -432,6 +477,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
     val close = { change(null) }
     when (dialog) {
         null -> {}
+
         is VolumeDialog.Create -> VolumeForm(stringResource(Res.string.series_volume_new), null, true, { name, from, to ->
             scope.launch {
                 val made = library.addCustomVolume(source, seriesId, name, from, to, dialog.itemIds)
@@ -439,12 +485,15 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                 body.shelf?.open("custom:${made.id}")
             }
         }, close)
+
         is VolumeDialog.Edit -> VolumeForm(stringResource(Res.string.series_volume_edit), dialog.volume, true, { name, from, to ->
             scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to)) }
         }, close)
+
         is VolumeDialog.Rename -> VolumeForm(stringResource(Res.string.series_volume_rename_title), dialog.volume, false, { name, _, _ ->
             scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name)) }
         }, close)
+
         VolumeDialog.Move -> AlertDialog(
             onDismissRequest = close,
             title = { Text(stringResource(Res.string.series_volume_move)) },
@@ -471,6 +520,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             confirmButton = {},
             dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
         )
+
         VolumeDialog.BlockSize -> {
             val perGroup = rememberPref(library, VolumeBlockPref)
             AlertDialog(
@@ -480,6 +530,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                 confirmButton = { TextButton(close) { Text(stringResource(Res.string.common_done)) } },
             )
         }
+
         VolumeDialog.Restore -> ConfirmDialog(
             title = stringResource(Res.string.series_volume_restore),
             text = stringResource(Res.string.series_volume_restore_body),
@@ -513,7 +564,10 @@ private fun VolumeForm(title: String, initial: CustomVolume?, ranges: Boolean, o
             }
         },
         confirmButton = {
-            TextButton({ onDismiss(); onSave(name.trim(), if (ranges) number(from) else initial?.fromNumber, if (ranges) number(to) else initial?.toNumber) }, enabled = name.isNotBlank()) {
+            TextButton({
+                onDismiss()
+                onSave(name.trim(), if (ranges) number(from) else initial?.fromNumber, if (ranges) number(to) else initial?.toNumber)
+            }, enabled = name.isNotBlank()) {
                 Text(stringResource(Res.string.common_save))
             }
         },

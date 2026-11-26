@@ -1,18 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -53,7 +53,14 @@ class GroupDraftTest {
         val b = runBlocking { library.createGroup("B") }
         val id = runBlocking {
             library.createGroup(
-                "A", setOf(ContentType.VIDEO), setOf("rss"), false, listOf(alpha.key), GroupRule(name, "lofi"), listOf(lofi.key), listOf(b),
+                "A",
+                setOf(ContentType.VIDEO),
+                setOf("rss"),
+                false,
+                listOf(alpha.key),
+                GroupRule(name, "lofi"),
+                listOf(lofi.key),
+                listOf(b),
             )
         }
         val d = draft(id)

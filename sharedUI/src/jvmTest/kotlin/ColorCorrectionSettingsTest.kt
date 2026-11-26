@@ -51,10 +51,12 @@ class ColorCorrectionSettingsTest {
                 val dy = d.y - 0.5f
                 assertTrue(sqrt(dx * dx + dy * dy) + d.r <= 0.5f + 1e-4f)
             }
-            for (i in dots.indices) for (j in i + 1 until dots.size) {
-                val ex = dots[i].x - dots[j].x
-                val ey = dots[i].y - dots[j].y
-                assertTrue(sqrt(ex * ex + ey * ey) >= dots[i].r + dots[j].r, "$t dots $i and $j overlap")
+            for (i in dots.indices) {
+                for (j in i + 1 until dots.size) {
+                    val ex = dots[i].x - dots[j].x
+                    val ey = dots[i].y - dots[j].y
+                    assertTrue(sqrt(ex * ex + ey * ey) >= dots[i].r + dots[j].r, "$t dots $i and $j overlap")
+                }
             }
         }
     }
@@ -116,10 +118,12 @@ class ColorCorrectionSettingsTest {
             OsCorrection.Known(false, null) to false,
             OsCorrection.Known(true, OsCorrectionType.PROTANOPIA, kde = true) to false,
         )
-        for ((os, shown) in cases) runComposeUiTest {
-            show(testLibrary(), os = os)
-            assertShown("cc-scope", shown)
-            assertShown("cc-os", os is OsCorrection.Known)
+        for ((os, shown) in cases) {
+            runComposeUiTest {
+                show(testLibrary(), os = os)
+                assertShown("cc-scope", shown)
+                assertShown("cc-os", os is OsCorrection.Known)
+            }
         }
     }
 

@@ -12,17 +12,20 @@ import kotlin.test.assertNull
 
 class SystemThemeTest {
     private val blue = Color(0xFF3584E4)
+
     @Test fun colorSchemeMaps() {
         assertEquals(true, portalTheme(PortalAppearance(colorScheme = 1)).dark)
         assertEquals(false, portalTheme(PortalAppearance(colorScheme = 2)).dark)
         assertNull(portalTheme(PortalAppearance(colorScheme = 0)).dark)
     }
+
     @Test fun accentSeedsDynamic() {
         assertNull(portalTheme(PortalAppearance()).dynamic)
         val dynamic = assertNotNull(portalTheme(PortalAppearance(blue, 1)).dynamic)
         assertNotEquals(TybaDark.primary, dynamic(true).primary)
         assert(dynamic(false).background.luminance() > 0.8f)
     }
+
     @Test fun endToEnd() {
         assertEquals(TybaDark, themeColors(ThemePalette.DYNAMIC, ThemeMode.SYSTEM, portalTheme(PortalAppearance())))
         assertEquals(TybaLight, themeColors(ThemePalette.DYNAMIC, ThemeMode.SYSTEM, portalTheme(PortalAppearance(colorScheme = 2))))

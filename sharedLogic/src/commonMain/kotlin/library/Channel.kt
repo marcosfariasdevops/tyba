@@ -1,27 +1,33 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
-import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /** why: callers cannot tell from the fields alone. [hasUploads]: the source can page this channel's uploads ([channelUploads]); otherwise show [localChannelItems]. [error]: creator() failed and the rest is from the subscription. [tags]: the source's tags for the channel (API 1.22.0). */
 public data class ChannelInfo(
-    val source: String, val creatorId: String, val name: String,
-    val url: String? = null, val avatar: String? = null, val banner: String? = null,
-    val description: String? = null, val subscribers: Long? = null,
-    val hasUploads: Boolean = false, val error: String? = null,
+    val source: String,
+    val creatorId: String,
+    val name: String,
+    val url: String? = null,
+    val avatar: String? = null,
+    val banner: String? = null,
+    val description: String? = null,
+    val subscribers: Long? = null,
+    val hasUploads: Boolean = false,
+    val error: String? = null,
     /** Tabs the page shows, in order. A creator that reports none gets [CreatorTab.VIDEOS] when [hasUploads]; local-only channels get none. */
     val tabs: List<CreatorTab> = emptyList(),
     val tags: List<String> = emptyList(),
@@ -97,8 +103,11 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
     return try {
         val c = callSourceOrNull(source) { it.creator(creatorId) } ?: return local
         write(entry, c)
-        if (sub != null) storeDetails(source, creatorId, c)
-        else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) rememberCreatorIds(source, c, creatorId)
+        if (sub != null) {
+            storeDetails(source, creatorId, c)
+        } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
+            rememberCreatorIds(source, c, creatorId)
+        }
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e

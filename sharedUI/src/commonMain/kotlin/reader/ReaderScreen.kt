@@ -25,17 +25,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material3.Button
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -86,40 +86,40 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.resolvedReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previousEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.extensionapi.resolvedReadingMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
@@ -194,13 +194,17 @@ private fun ReaderChapter(library: Library, chapter: PlayItem, onOpen: (PlayItem
     }.collectAsState(null)
     val skipRead = rememberPref(library, SkipReadPref).value
     val around by produceState(Around(), ref, skipRead) {
-        value = if (ref == null) Around(known = true) else Around(
-            previous = neighbour { library.previousEntry(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-            next = neighbour {
-                if (skipRead) library.nextUnreadEntry(chapter.source, ref, chapter.itemId) else library.nextEntry(chapter.source, ref, chapter.itemId)
-            }?.toPlayItem(chapter.source),
-            known = true,
-        )
+        value = if (ref == null) {
+            Around(known = true)
+        } else {
+            Around(
+                previous = neighbour { library.previousEntry(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
+                next = neighbour {
+                    if (skipRead) library.nextUnreadEntry(chapter.source, ref, chapter.itemId) else library.nextEntry(chapter.source, ref, chapter.itemId)
+                }?.toPlayItem(chapter.source),
+                known = true,
+            )
+        }
     }
     val terms = series?.let { Terms.of(it) } ?: Terms.of(ContentType.COMIC)
     val workTitle = ref?.seriesTitle ?: series?.title ?: chapter.creatorName.orEmpty()
@@ -223,11 +227,14 @@ private fun ReaderChapter(library: Library, chapter: PlayItem, onOpen: (PlayItem
         when {
             ready != null && readMode != null && seriesKnown ->
                 Pages(library, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
+
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.reader_cannot_open)) }
+
             load is ChapterLoad.Failed -> Centered {
                 Text(stringResource(Res.string.reader_chapter_failed, (load as ChapterLoad.Failed).message), textAlign = TextAlign.Center)
                 Button({ attempt++ }, Modifier.padding(top = Spacing.md)) { Text(stringResource(Res.string.reader_retry)) }
             }
+
             else -> Centered { LoadingIndicator() }
         }
         if (ready == null) TopBar(workTitle, chapterLabel, onClose)
@@ -399,9 +406,22 @@ private fun Pages(
                 snapshotFlow { pager.settledPage - LEAD }.collect { s ->
                     val l = layoutNow
                     when {
-                        s >= l.screens.size -> { seen = count - 1; atEnd = true }
-                        s < 0 -> { atEnd = false; page = 0; seen = 0 }
-                        else -> { atEnd = false; page = l.pageOf(s); seen = l.lastPageOf(s) }
+                        s >= l.screens.size -> {
+                            seen = count - 1
+                            atEnd = true
+                        }
+
+                        s < 0 -> {
+                            atEnd = false
+                            page = 0
+                            seen = 0
+                        }
+
+                        else -> {
+                            atEnd = false
+                            page = l.pageOf(s)
+                            seen = l.lastPageOf(s)
+                        }
                     }
                 }
             }
@@ -420,9 +440,14 @@ private fun Pages(
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) { TopBar(workTitle, chapterLabel, onClose) }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             BottomBar(
-                slider, sliderMax, rtl, pageLabel = stringResource(Res.string.reader_page_progress, page + 1, count),
+                slider,
+                sliderMax,
+                rtl,
+                pageLabel = stringResource(Res.string.reader_page_progress, page + 1, count),
                 onSlide = { s -> moves.go(if (mode == ReadingMode.VERTICAL) s else layout.pageOf(s)) },
-                previous = around.previous?.let { p -> { onOpen(p) } }, next = around.next?.let { n -> { onOpen(n) } }, openSettings = openSettings,
+                previous = around.previous?.let { p -> { onOpen(p) } },
+                next = around.next?.let { n -> { onOpen(n) } },
+                openSettings = openSettings,
             )
         }
     }
@@ -447,7 +472,10 @@ private fun Modifier.wheelTurns(key: Any, turn: (Int) -> Unit): Modifier = point
             val dy = e.changes.firstOrNull()?.scrollDelta?.y ?: 0f
             e.changes.forEach { it.consume() }
             val now = e.changes.firstOrNull()?.uptimeMillis ?: 0L
-            if (dy != 0f && now - last > WHEEL_GAP_MS) { last = now; turn(if (dy > 0) 1 else -1) }
+            if (dy != 0f && now - last > WHEEL_GAP_MS) {
+                last = now
+                turn(if (dy > 0) 1 else -1)
+            }
         }
     }
 }
@@ -502,7 +530,10 @@ private fun BottomBar(
                 Slider(
                     value = dragging ?: slider.toFloat(),
                     onValueChange = { dragging = it },
-                    onValueChangeFinished = { dragging?.let { onSlide(it.toInt()) }; dragging = null },
+                    onValueChangeFinished = {
+                        dragging?.let { onSlide(it.toInt()) }
+                        dragging = null
+                    },
                     valueRange = 0f..sliderMax.coerceAtLeast(1).toFloat(),
                     steps = (sliderMax - 1).coerceIn(0, 200),
                     enabled = sliderMax > 0,

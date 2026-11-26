@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import kotlinx.coroutines.flow.map
 
 public sealed interface Quality {
@@ -135,8 +135,11 @@ public fun buildSource(
     val prefer = compareBy<Stream> { it.kind != StreamKind.PROGRESSIVE }
     val under = videos.filter { cap == null || (it.height ?: Int.MAX_VALUE) <= cap }
     // no height known ranks lowest; nothing under the cap -> the lowest height
-    val pick = if (under.isNotEmpty()) under.sortedWith(compareByDescending<Stream> { it.height ?: -1 }.then(prefer)).first()
-    else videos.sortedWith(compareBy<Stream> { it.height ?: Int.MAX_VALUE }.then(prefer)).first()
+    val pick = if (under.isNotEmpty()) {
+        under.sortedWith(compareByDescending<Stream> { it.height ?: -1 }.then(prefer)).first()
+    } else {
+        videos.sortedWith(compareBy<Stream> { it.height ?: Int.MAX_VALUE }.then(prefer)).first()
+    }
     return make(pick, audioUrl = if (pick.kind == StreamKind.VIDEO_ONLY) audio?.url else null, audioOnly = audioOnly)
 }
 

@@ -32,7 +32,10 @@ class ThumbnailLoadTest {
     @Test fun threeTransientsRetryThenStop() {
         var a = two
         val delays = mutableListOf<Long?>()
-        repeat(4) { a = a.failed(LoadFailure.TRANSIENT); delays += a.retryDelay() }
+        repeat(4) {
+            a = a.failed(LoadFailure.TRANSIENT)
+            delays += a.retryDelay()
+        }
         assertEquals(listOf(2000L, 8000L, 30000L, null), delays)
         assertTrue(a.autoStopped)
         assertEquals("a", a.url)

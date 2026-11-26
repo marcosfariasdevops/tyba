@@ -3,15 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
-import androidx.room.RoomDatabase
 import androidx.room.RenameColumn
+import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
+import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.execSQL
-import androidx.room.TypeConverters
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncLogEntry
@@ -76,11 +76,13 @@ internal class GroupRulesMigration : AutoMigrationSpec {
 /** Database 28 (ADR 0066): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
 internal class EpisodeColumnsMigration : AutoMigrationSpec {
     override fun onPostMigrate(connection: SQLiteConnection) {
-        for (table in listOf("queue", "updates", "playlist_items", "downloads")) connection.execSQL(
-            "UPDATE $table SET episode = COALESCE(" +
-                "(SELECT f.episode FROM feed_items f WHERE f.source = $table.source AND f.itemId = $table.itemId), " +
-                "(SELECT h.episode FROM history h WHERE h.source = $table.source AND h.itemId = $table.itemId)) WHERE episode IS NULL",
-        )
+        for (table in listOf("queue", "updates", "playlist_items", "downloads")) {
+            connection.execSQL(
+                "UPDATE $table SET episode = COALESCE(" +
+                    "(SELECT f.episode FROM feed_items f WHERE f.source = $table.source AND f.itemId = $table.itemId), " +
+                    "(SELECT h.episode FROM history h WHERE h.source = $table.source AND h.itemId = $table.itemId)) WHERE episode IS NULL",
+            )
+        }
     }
 }
 

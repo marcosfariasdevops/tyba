@@ -76,7 +76,10 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
                     if (need > buf.capacity()) buf = ByteBuffer.allocateDirect(need)
                 }
                 val size = e.readSampleData(buf, 0)
-                if (size < 0) { ended[i] = true; continue }
+                if (size < 0) {
+                    ended[i] = true
+                    continue
+                }
                 val key = if (e.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 info.set(0, size, e.sampleTime, key)
                 muxer.writeSampleData(tracks[i], buf, info)

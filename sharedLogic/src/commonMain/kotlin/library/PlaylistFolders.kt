@@ -26,8 +26,11 @@ public suspend fun Library.deleteFolder(id: Long) {
 }
 
 public suspend fun Library.setInFolder(folderId: Long, playlistId: Long, on: Boolean) {
-    if (on) db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folderId, playlistId)))
-    else db.playlists().deleteFolderMember(folderId, playlistId)
+    if (on) {
+        db.playlists().insertFolderMembers(listOf(PlaylistFolderMember(folderId, playlistId)))
+    } else {
+        db.playlists().deleteFolderMember(folderId, playlistId)
+    }
 }
 
 private fun folderName(name: String): String = name.trim().also { require(it.isNotEmpty()) { "Folder name is blank" } }

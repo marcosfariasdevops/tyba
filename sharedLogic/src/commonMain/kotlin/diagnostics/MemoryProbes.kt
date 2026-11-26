@@ -8,7 +8,13 @@ public fun interface MemoryProbe {
 }
 
 private val statusKeys = linkedMapOf(
-    "VmRSS" to "rss", "RssAnon" to "anon", "RssFile" to "file", "RssShmem" to "shmem", "VmHWM" to "peak", "VmSwap" to "swap", "Threads" to THREADS,
+    "VmRSS" to "rss",
+    "RssAnon" to "anon",
+    "RssFile" to "file",
+    "RssShmem" to "shmem",
+    "VmHWM" to "peak",
+    "VmSwap" to "swap",
+    "Threads" to THREADS,
 )
 
 /** The figures of a Linux `/proc/<pid>/status`: resident total and its anonymous, file and shared parts, the peak, swap and threads. */
@@ -42,7 +48,10 @@ private val nmtCategory = Regex("""^-\s+(.+?) \(reserved=(\d+)KB, committed=(\d+
 public fun parseNmtSummary(text: String, minKb: Long = 1024): Map<String, Long> {
     val out = LinkedHashMap<String, Long>()
     text.lineSequence().forEach { line ->
-        nmtTotal.find(line)?.let { out["nmt"] = it.groupValues[2].toLong(); return@forEach }
+        nmtTotal.find(line)?.let {
+            out["nmt"] = it.groupValues[2].toLong()
+            return@forEach
+        }
         nmtCategory.find(line)?.let { m ->
             val kb = m.groupValues[3].toLong()
             if (kb >= minKb) out["nmt." + m.groupValues[1].trim().lowercase().replace(' ', '-')] = kb

@@ -1,11 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -50,14 +50,18 @@ public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality):
 public fun imageLadder(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality): List<String> {
     val pick = pickImage(sizes, kind, q) ?: return emptyList()
     val pickWidth = sizes.first { it.url == pick }.width
-    val narrower = if (pickWidth == null) emptyList()
-    else sizes.filter { it.url != pick && it.width != null && it.width!! < pickWidth }.sortedByDescending { it.width }
+    val narrower = if (pickWidth == null) {
+        emptyList()
+    } else {
+        sizes.filter { it.url != pick && it.width != null && it.width!! < pickWidth }.sortedByDescending { it.width }
+    }
     val unsized = if (pickWidth == null) sizes.filter { it.url != pick } else sizes.filter { it.width == null }
     return (listOf(pick) + narrower.map { it.url } + unsized.map { it.url }).distinct()
 }
 
 internal fun JsonElement.withPickedImages(prefs: ImagePrefs): JsonElement = when (this) {
     is JsonArray -> JsonArray(map { it.withPickedImages(prefs) })
+
     is JsonObject -> {
         val out = LinkedHashMap<String, JsonElement>(mapValues { (_, v) -> v.withPickedImages(prefs) })
         for (kind in ImageKind.entries) {
@@ -67,5 +71,6 @@ internal fun JsonElement.withPickedImages(prefs: ImagePrefs): JsonElement = when
         }
         JsonObject(out)
     }
+
     else -> this
 }

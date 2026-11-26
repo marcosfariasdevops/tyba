@@ -78,7 +78,10 @@ class WeeklySlotTest {
     private fun plan(lastCheck: Long, lastUpload: Long, now: Long) = planRound(
         listOf(slotSub(lastCheck)),
         mapOf(SubKey("a", "c") to ChannelSignals(cadence = UploadCadence(7 * DAY_MILLIS, lastUpload), slot = SLOT)),
-        now, RefreshMode.SMART, smart = true, zone = UTC,
+        now,
+        RefreshMode.SMART,
+        smart = true,
+        zone = UTC,
     )
 
     @Test fun planRoundLeavesASlotChannelOutBetweenWindows() {

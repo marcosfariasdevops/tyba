@@ -11,9 +11,9 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import kotlinx.coroutines.CoroutineScope
@@ -67,5 +67,7 @@ private class DesktopWindowMode(private val window: () -> WindowState?) : Window
         if (_fullscreen.value) setFullscreen(false)
         _inPip.value = true
     }
-    override fun exitPictureInPicture() { _inPip.value = false }
+    override fun exitPictureInPicture() {
+        _inPip.value = false
+    }
 }
