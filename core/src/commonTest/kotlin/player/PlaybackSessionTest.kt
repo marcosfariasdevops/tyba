@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.core.player
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import kotlin.test.Test
 import kotlin.test.assertEquals

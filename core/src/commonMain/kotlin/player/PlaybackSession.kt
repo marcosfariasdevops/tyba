@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchMeter
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 
