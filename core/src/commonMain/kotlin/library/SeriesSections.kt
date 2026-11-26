@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -134,7 +135,7 @@ public class SeriesSections internal constructor(
     private fun fetchShown() {
         val s = mutable.value
         val series = s.series ?: return
-        listOfNotNull(s.section, s.sections.firstOrNull()).distinctBy { it.id }.forEach { sec -> own.launch { fetch(series, sec) } }
+        listOfNotNull(s.section, s.sections.firstOrNull()).distinctBy { it.id }.forEach { begin(series, it) }
     }
 
     /** Opens section [sectionId] and loads it. */
@@ -143,15 +144,15 @@ public class SeriesSections internal constructor(
         val s = mutable.value
         val series = s.series ?: return
         if (s.comic) return
-        s.section?.let { sec -> own.launch { fetch(series, sec) } }
+        s.section?.let { begin(series, it) }
     }
 
     // why: the cached first page shows at once and the fetch replaces it; one fetch per section and reload, however many ask
-    private suspend fun fetch(series: Series, section: Section) {
-        if (mutable.value.pages[section.id]?.generation == generation) return
-        inFlight[section.id]?.let { it.await(); return }
+    private fun begin(series: Series, section: Section): Deferred<Unit>? {
+        if (mutable.value.pages[section.id]?.generation == generation) return null
+        inFlight[section.id]?.let { return it }
         val generation = generation
-        val run = own.async {
+        val run = own.async(start = CoroutineStart.LAZY) {
             val empty = SectionWalk(library, source, EntryRef(series.id, series.title, section.id, section.number))
             if (mutable.value.pages[section.id] == null) cached(empty.ref)?.let { putPage(section.id, SectionPage(it)) }
             val page = try {
@@ -165,7 +166,8 @@ public class SeriesSections internal constructor(
         }
         inFlight[section.id] = run
         run.invokeOnCompletion { if (inFlight[section.id] === run) inFlight.remove(section.id) }
-        run.await()
+        run.start()
+        return run
     }
 
     /** Loads section [sectionId]'s next page; a failure keeps what was loaded, shows the error and stops paging. */
@@ -191,7 +193,7 @@ public class SeriesSections internal constructor(
         val s = mutable.value
         if (s.comic) { s.shelf?.reload(); return }
         val series = s.series ?: return
-        s.section?.let { fetch(series, it) }
+        s.section?.let { begin(series, it)?.await() }
     }
 
     /** Ends the shelf and every fetch. */

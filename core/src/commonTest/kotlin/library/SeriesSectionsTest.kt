@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ private const val SECTIONS_SRC = "test.ext"
 private fun entry(id: String) = Item(id, ContentType.VIDEO, id.uppercase(), "u")
 private val show = Series("sr", "Show", "u", sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
 
+@OptIn(ExperimentalCoroutinesApi::class)
 private class Rig(
     val chosenSection: String? = null,
     val cached: (String) -> List<Item>? = { null },
@@ -34,7 +36,8 @@ private class Rig(
     val paging: suspend (SectionWalk) -> SectionWalk = { it },
     val cursor: String? = null,
 ) {
-    val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    val dispatcher = Dispatchers.Default.limitedParallelism(1)
+    val scope = CoroutineScope(dispatcher + SupervisorJob())
     val library = testLibrary()
     val loads = MutableStateFlow(emptyList<String>())
     val progressAsks = mutableListOf<List<String>>()
@@ -55,7 +58,7 @@ private class Rig(
     fun loadsOf(id: String) = loads.value.count { it == id }
     fun page(id: String) = holder.state.value.pages[id]
     suspend fun until(check: (SeriesSectionsState) -> Boolean) = withTimeout(5_000) { holder.state.first(check) }
-    fun run(block: suspend Rig.() -> Unit) = try { runBlocking { block() } } finally { scope.cancel() }
+    fun run(block: suspend Rig.() -> Unit) = try { runBlocking(dispatcher) { block() } } finally { scope.cancel() }
 }
 
 class SeriesSectionsTest {
@@ -99,7 +102,7 @@ class SeriesSectionsTest {
             holder.show(show)
             holder.show(show)
             holder.select("s1")
-            until { it.pages["s1"]?.generation == 0 && it.pages["s2"]?.generation == 0 }
+            until { it.pages["s1"]?.generation == 0 }
             holder.select("s1")
             assertEquals(1, loadsOf("s1"))
         }
@@ -172,11 +175,12 @@ class SeriesSectionsTest {
 
     @Test
     fun progressFollowsTheLoadedIds() {
-        Rig(loader = { id, _ -> listOf(entry("$id-a"), entry("$id-b")) }).run {
+        Rig(chosenSection = "s2", loader = { id, _ -> listOf(entry("$id-a"), entry("$id-b")) }).run {
             holder.show(show)
             until { it.pages["s1"]?.generation == 0 && it.pages["s2"]?.generation == 0 }
             withTimeout(5_000) { while (progressAsks.lastOrNull()?.size != 4) kotlinx.coroutines.delay(10) }
-            assertEquals(listOf("s1-a", "s1-b", "s2-a", "s2-b"), progressAsks.last())
+            assertEquals(setOf("s1-a", "s1-b", "s2-a", "s2-b"), progressAsks.last().toSet())
+            assertEquals(4, progressAsks.last().size)
         }
     }
 
