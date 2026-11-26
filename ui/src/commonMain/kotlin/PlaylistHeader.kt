@@ -90,6 +90,3 @@ internal suspend fun playAll(player: PlayerUi, items: List<PlayItem>) {
     items.drop(1).asReversed().forEach { player.library.playNext(it) }
     player.open(items.first())
 }
-
-// why: an extension error carries the JS stack after its first line
-internal fun Throwable.shortMessage(): String = message?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: this::class.simpleName.orEmpty()
