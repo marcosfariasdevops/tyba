@@ -8,10 +8,10 @@
 |---|---|---|
 | `**` | alpha | - |
 | `extension-api` | beta | - |
-| `core` | alpha | `extension-api` (beta), `testing` (alpha) |
-| `testing` | alpha | `core` (alpha), `extension-api` (beta) |
-| `ui` | alpha | `core` (alpha), `extension-api` (beta), `testing` (alpha) |
-| `androidApp` | alpha | `core` (alpha), `extension-api` (beta), `ui` (alpha) |
-| `desktopApp` | alpha | `core` (alpha), `extension-api` (beta), `testing` (alpha), `ui` (alpha) |
-| `harness` | alpha | `core` (alpha), `extension-api` (beta) |
+| `core` | beta | `extension-api` (beta), `testing` (beta) |
+| `testing` | beta | `core` (beta), `extension-api` (beta) |
+| `ui` | alpha | `core` (beta), `extension-api` (beta), `testing` (beta) |
+| `androidApp` | alpha | `core` (beta), `extension-api` (beta), `ui` (alpha) |
+| `desktopApp` | alpha | `core` (beta), `extension-api` (beta), `testing` (beta), `ui` (alpha) |
+| `harness` | alpha | `core` (beta), `extension-api` (beta) |
 <!-- mstack:end dependencies -->

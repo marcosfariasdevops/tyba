@@ -23,6 +23,10 @@ coverage = 85.0
 demote_hint = 0.4
 process = { issue = "required", pr = true, review = true }
 
+[mocks]
+# why: Kotlin Multiplatform keeps tests and their helpers in src/<target>Test, and testing/ is the shared test-support library whose fakes every test module uses
+tests = ["**/tests/**", "**/test/**", "**/*Test.kt", "**/src/*Test/**", "testing/**"]
+
 [[coverage]]
 report = "build/reports/kover/report.xml"
 format = "jacoco"
@@ -45,13 +49,13 @@ since = "2026-11-19"
 [[module]]
 name = "core"
 path = "core/**"
-stage = "alpha"
+stage = "beta"
 since = "2026-11-26"
 
 [[module]]
 name = "testing"
 path = "testing/**"
-stage = "alpha"
+stage = "beta"
 since = "2026-11-26"
 
 [[module]]
