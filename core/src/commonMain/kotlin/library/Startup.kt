@@ -60,7 +60,7 @@ public fun Library.start(
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
-        attempt { refresh() }?.notices()?.forEach { startupChannel.send(it) }
+        attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
         launch {
