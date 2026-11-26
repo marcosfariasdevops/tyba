@@ -109,9 +109,9 @@ private typealias Steps = ComposeUiTest.(Env) -> Unit
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float) {
     private val out = File(System.getProperty("shots.dir") ?: "build/shots")
-    // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races)
-    private val thumbs = Thumbs(File(out, ".thumbs-$sizeName"))
+    // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races); thumbnails sit under the library cache folder, the only local place the image loader reads
     private val work = Files.createTempDirectory("shots-$sizeName").toFile()
+    private val thumbs = Thumbs(File(work, "thumbs"))
     private val only = System.getProperty("shots.only")?.let { g -> Regex(g.split('*').joinToString(".*") { Regex.escape(it) }) }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")) { "fixtures.dir is not set: run the shots through the :desktopApp:shots task" })
 
@@ -142,7 +142,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             db, platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat) },
+            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
