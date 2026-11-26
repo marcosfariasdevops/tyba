@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.DropdownMenu
@@ -65,8 +66,11 @@ internal fun ChannelStrip(channels: List<ChannelRoute>, onSeeAll: () -> Unit) = 
         Text(stringResource(Res.string.search_channels), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         TextButton(onSeeAll) { Text(stringResource(Res.string.search_channels_see_all, channels.size)) }
     }
-    LazyRow(contentPadding = PaddingValues(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        items(channels.take(CHANNEL_STRIP_MAX), key = { "${it.source}/${it.creatorId}" }) { ChannelBubble(it, 56.dp) }
+    val rowState = rememberLazyListState()
+    HorizontalScrollFrame(rowState) {
+        LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            items(channels.take(CHANNEL_STRIP_MAX), key = { "${it.source}/${it.creatorId}" }) { ChannelBubble(it, 56.dp) }
+        }
     }
     HorizontalDivider(Modifier.padding(top = Spacing.md, bottom = Spacing.sm))
 }

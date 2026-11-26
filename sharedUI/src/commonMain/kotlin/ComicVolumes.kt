@@ -188,13 +188,15 @@ internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: 
 @Composable
 private fun VolumeShelf(b: SeriesBody, st: ShelfState, inset: Dp, actions: VolumeActions?) {
     val state = rememberLazyListState(st.volumes.indexOfFirst { it.id == st.open?.id }.coerceAtLeast(0))
-    LazyRow(
-        Modifier.fillMaxWidth().selectableGroup().testTag("volume-shelf"),
-        state,
-        contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
-    ) {
-        items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER) }
-        if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(SHELF_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+    HorizontalScrollFrame(state) {
+        LazyRow(
+            Modifier.fillMaxWidth().selectableGroup().testTag("volume-shelf"),
+            state,
+            contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
+        ) {
+            items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER) }
+            if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(SHELF_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+        }
     }
 }
 
