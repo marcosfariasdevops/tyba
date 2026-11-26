@@ -3,9 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.core.library
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 
 internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
     sub.source, id, sub.creatorId, creator?.name ?: sub.name, type, title, url, thumbnail, durationSeconds, publishedAtMillis, now, membersOnly = membersOnly, short = short, entry = entry,
@@ -13,13 +10,6 @@ internal fun Item.toFeedItem(sub: Subscription, now: Long): FeedItem = FeedItem(
 
 // why: every write wakes every observer of the table, so refresh and categorize write in batches, not once per subscription or item
 internal const val WRITE_BATCH: Int = 50
-
-// why: a buffer of writes is due after [size] entries or [every] since the last flush, so a slow source still shows its results
-internal class FlushRule(private val size: Int = WRITE_BATCH, private val every: Duration = 1.seconds) {
-    private var last = TimeSource.Monotonic.markNow()
-    fun due(pending: Int): Boolean = pending >= size || (pending > 0 && last.elapsedNow() >= every)
-    fun flushed() { last = TimeSource.Monotonic.markNow() }
-}
 
 /**
  * The one write path for fetched feed items. In a single transaction it has three effects, in order:

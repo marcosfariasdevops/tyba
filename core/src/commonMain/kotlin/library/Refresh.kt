@@ -37,41 +37,27 @@ public data class RefreshProgress(val done: Int, val total: Int)
 public data class UpdatesState(val running: Boolean = false, val progress: RefreshProgress? = null, val heavy: Map<String, RefreshProgress> = emptyMap())
 
 internal class RefreshWrites(private val lib: Library, private val roundAt: Long = lib.clock()) {
-    private val lock = Mutex()
-    private val items = ArrayList<FeedItem>()
-    private val results = ArrayList<Triple<SubKey, Long, String?>>()
-    private val rule = FlushRule()
+    private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>)
+
+    private val batch = WriteBatch<RefreshRow>(lib, subscriptionOf = { it.sub }) { rows -> write(rows) }
     private var news: Set<SubKey>? = null
     private var posting: Set<SubKey>? = null
 
-    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = lock.withLock {
-        items += fetched
-        results += Triple(sub.key, lib.clock(), error)
-        if (rule.due(results.size)) write()
-    }
+    suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = batch.add(RefreshRow(sub.key, lib.clock(), error, fetched))
 
-    suspend fun flush() = lock.withLock { write() }
+    suspend fun flush() = batch.flush()
 
-    private suspend fun write() {
-        if (results.isEmpty()) return
+    private suspend fun write(rows: List<RefreshRow>) {
         val subs = if (news == null || posting == null) lib.db.subscriptions().list() else emptyList()
         val channels = news ?: lib.newsChannels(subs).also { news = it }
         val notifying = posting ?: lib.notifyingChannels(subs).also { posting = it }
-        // why: a failed batch must not be retried by every later write, and a removed subscription would fail the feed_items foreign key
-        try {
-            val existing = lib.db.subscriptions().list().mapTo(HashSet()) { SubKey(it.source, it.creatorId) }
-            val kept = items.filter { SubKey(it.source, it.creatorId) in existing }
-            val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(kept, channels))
-            lib.storeFeed(kept) {
-                for ((key, at, error) in results) lib.db.subscriptions().setRefreshed(key.source, key.creatorId, at, error)
-            }
-            lib.recordUpdates(fresh, roundAt)
-            lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
-        } finally {
-            items.clear()
-            results.clear()
-            rule.flushed()
+        val kept = rows.flatMap { it.items }
+        val fresh = if (channels.isEmpty()) emptyList() else lib.onlyFirstCopies(lib.newUploadsAmong(kept, channels))
+        lib.storeFeed(kept) {
+            for (r in rows) lib.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
         }
+        lib.recordUpdates(fresh, roundAt)
+        lib.announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
     }
 }
 
