@@ -740,7 +740,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
+            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -788,6 +788,8 @@ internal fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
+    /** The artwork is a 2:3 page rather than a 16:9 frame, as wide as keeps the row's height (a comic). */
+    portrait: Boolean = false,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -804,7 +806,7 @@ internal fun MediaRow(
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(thumbnail).clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES)
+            Thumbnail(shown.thumbnail, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -900,11 +902,11 @@ internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @C
         Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12) =
-    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows) else SkeletonCard(large = layout.large) }
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) =
+    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
 
 /** Two rows of skeletons under a page that is loading more. */
-internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
+internal fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
 
 /**
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
@@ -946,7 +948,7 @@ internal fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); rows keep their thumbnail. */
+    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
     portrait: Boolean = false,
 ) {
     val library = LocalPlayerUi.current.library
@@ -956,7 +958,7 @@ internal fun MediaEntry(
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar,
+        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
@@ -968,6 +970,9 @@ internal fun MediaEntry(
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */
 internal const val PORTRAIT_ASPECT = 2f / 3f
+
+/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait page the width that keeps the frame's height. */
+internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portrait) thumbnail * (9f / 16f * PORTRAIT_ASPECT) else thumbnail
 
 /**
  * A screen's View button (ADR 0052, 0060): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane

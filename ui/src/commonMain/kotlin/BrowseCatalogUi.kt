@@ -219,7 +219,7 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
     }
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     LazyRow(contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard() } }
+        if (feed.items.isEmpty() && feed.loading) items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
         else items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
             Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
         }

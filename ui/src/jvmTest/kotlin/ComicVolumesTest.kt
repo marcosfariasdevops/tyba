@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.longClick
@@ -98,6 +100,14 @@ globalThis.extension = {
         onNodeWithTag("volume-view-cover").assertExists().performClick()
         waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 5_000)
         onNodeWithTag("volume-v1").assertIsSelected()
+    }
+
+    @Test fun aVolumeCoverViewerHasNoChangeButton() = runDesktopComposeUiTest(420, 900) {
+        openShelf()
+        onNodeWithTag("volume-v2").performMouseInput { rightClick() }
+        onNodeWithTag("volume-view-cover").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 5_000)
+        onAllNodesWithText("Change cover", substring = true).assertCountEquals(0)
     }
 
     @Test fun longPressOnAVolumeOffersViewCover() = runDesktopComposeUiTest(420, 900) {
