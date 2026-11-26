@@ -10,6 +10,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
+import io.gitlab.marcosfariasdev.tyba.core.library.set
 import io.gitlab.marcosfariasdev.tyba.core.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.core.network.TunnelCurrentPref
 import io.gitlab.marcosfariasdev.tyba.core.network.TunnelImport
