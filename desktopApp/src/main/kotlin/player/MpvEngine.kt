@@ -51,6 +51,8 @@ class MpvEngine internal constructor(
     // why: mpv lists only the HLS variant it opened, so the sizes on offer come from the master playlist and a size change reopens the stream
     @Volatile private var variants: List<HlsVariant> = emptyList()
     @Volatile private var hlsRate = "max"
+    // why: the master of a video on demand, opened through its media playlists (hlsOpenPath); null for live, where the reopen-back logic needs the master
+    @Volatile private var vodMaster: String? = null
     @Volatile private var endedEmitted = false
     @Volatile private var capApplied = false
     @Volatile private var skipSilence = false
@@ -130,6 +132,7 @@ class MpvEngine internal constructor(
         staleEntry = prop("playlist/0/id")
         variants = emptyList()
         hlsRate = "max"
+        vodMaster = null
         if (source.kind != StreamKind.HLS || source.audioUrl != null) {
             set("hls-bitrate", hlsRate)
             port.load(path)
@@ -144,7 +147,11 @@ class MpvEngine internal constructor(
                 hlsRate = hlsRateOf(variants, maxHeight)
                 trace("hls variants ${variants.joinToString { "${it.height}p@${it.bandwidth}" }.ifEmpty { "none" }} open $hlsRate")
                 set("hls-bitrate", hlsRate)
-                port.load(path)
+                val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, source.url, hlsRate, source.audioLanguage, source.audioOnly) }
+                if (media != null) vodMaster = master
+                val open = media ?: path
+                loadedPath = open
+                port.load(open)
             }
             if (rewindable(source)) {
                 val w = runCatching { hlsWindowOf(source.url) { if (it == source.url) master else fetch(it, source.headers, source.relay?.okHttp) } }.getOrNull()
@@ -373,6 +380,8 @@ class MpvEngine internal constructor(
         hlsRate = rate
         trace("hls reopen at $rate for max ${height}p")
         set("hls-bitrate", rate)
+        val src = source
+        vodMaster?.let { m -> if (src != null) hlsOpenPath(m, src.url, rate, src.audioLanguage, src.audioOnly)?.let { loadedPath = it } }
         reopenAtSize()
     }
     override fun selectAudio(trackId: String) = set("aid", trackId)
