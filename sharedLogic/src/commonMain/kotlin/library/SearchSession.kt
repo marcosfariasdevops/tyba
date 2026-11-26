@@ -59,6 +59,7 @@ public class SearchSession internal constructor(
 
     override val end: StateFlow<ListEnd> get() = puller.end
     override val loaded: StateFlow<Int> get() = puller.loaded
+    override val more: StateFlow<Boolean> get() = puller.more
     override fun nearEnd(): Unit = puller.nearEnd()
 
     private fun publish() {
