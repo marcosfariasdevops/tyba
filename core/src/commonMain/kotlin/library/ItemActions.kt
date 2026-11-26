@@ -118,10 +118,12 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
             val unavailable = item.unavailable != null
             if (context.channel && item.creatorId != null && state.canHide) add(ItemAction.HideChannel)
-            addAll(builtins)
+            // why: a chapter is read, not played: no like, dislike or watch later (grill Q1)
+            if (!item.type.paged) addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             if (!live && !unavailable) add(ItemAction.Watched(state.watched))
-            if (context.queue && !unavailable) {
+            // why: a chapter is read, not played, so it never joins the queue (grill Q1)
+            if (context.queue && !unavailable && !item.type.paged) {
                 add(ItemAction.PlayNext)
                 add(ItemAction.Queue(state.queued))
             }
