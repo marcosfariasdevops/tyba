@@ -39,10 +39,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * A work's cover over the whole window (ADR 0081), fit to it under its bar; closed by Close, Back or Esc.
- * [onChange] picks an image of the user's own; [onReset] (only for such an image) goes back to the source's.
+ * [onChange] (null: no action) picks an image of the user's own; [onReset] (only for such an image) goes back to the source's.
  */
 @Composable
-internal fun CoverViewer(model: Any?, title: String, onChange: () -> Unit, onReset: (() -> Unit)?, onDismiss: () -> Unit) {
+internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, onReset: (() -> Unit)?, onDismiss: () -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("cover-viewer")) {
             AsyncImage(model, title, Modifier.fillMaxSize().padding(top = 56.dp), contentScale = ContentScale.Fit)
@@ -54,7 +54,7 @@ internal fun CoverViewer(model: Any?, title: String, onChange: () -> Unit, onRes
                 IconButton(onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.common_close), tint = Color.White) }
                 Text(title, Modifier.weight(1f).padding(horizontal = Spacing.sm), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (onReset != null) TextButton(onReset) { Text(stringResource(Res.string.series_cover_reset), color = Color.White) }
-                TextButton(onChange) { Text(stringResource(Res.string.series_cover_change), color = Color.White) }
+                if (onChange != null) TextButton(onChange) { Text(stringResource(Res.string.series_cover_change), color = Color.White) }
             }
         }
     }

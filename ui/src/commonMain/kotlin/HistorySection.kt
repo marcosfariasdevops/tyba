@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.horizontalScroll
@@ -120,7 +121,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                             val item = remember(e) { e.toPlayItem() }
                             MediaEntry(
                                 item, { onPlay(item) }, layout,
-                                meta = historyMeta(e),
+                                meta = historyMeta(e), portrait = e.type == ContentType.COMIC,
                                 actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }),
                             )
                         }

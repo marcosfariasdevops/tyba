@@ -285,7 +285,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp)
         )
         state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (viewing) CoverViewer(own ?: art, volumeTitle(b, v), {}, null) { viewing = false }
+    if (viewing) CoverViewer(own ?: art, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its chapters as rows; a source volume's pull the next page as the end comes into view. */
