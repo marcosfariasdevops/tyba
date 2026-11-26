@@ -19,7 +19,7 @@
       "status": "merged"
     },
     "003.2": {
-      "status": "planned"
+      "status": "in progress"
     }
   },
   "waves": {
@@ -28,10 +28,6 @@
     },
     "002": {
       "status": "merged"
-    },
-    "003": {
-      "note": "003.1: `sh scripts/check.sh` exited 1",
-      "status": "blocked"
     }
   }
 }
