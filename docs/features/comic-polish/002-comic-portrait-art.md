@@ -21,6 +21,7 @@ Not in: the item menu (001.1, merged), the volume shelf outline/menu (001.3, mer
 - `ui/src/commonMain/kotlin/ComicVolumes.kt` (only the `loadingSkeletons` calls)
 - `ui/src/commonMain/kotlin/HistorySection.kt`
 - `ui/src/jvmTest/kotlin/ComicPortraitTest.kt` (new)
+- `ui/src/commonMain/kotlin/CoverViewer.kt` (`onChange` nullable)
 
 ## Steps
 Context: read `AGENTS.md` and `docs/features/comic-polish/grill.md`. Package `io.gitlab.marcosfariasdev.tyba.ui` (ui) / `io.gitlab.marcosfariasdev.tyba.core.library` (core), Material 3, explicit API mode in core. Comments follow the repo style (`// why:` lines, KDoc on non-obvious internals). Run gradle as `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew ...`; after the last run `./gradlew --stop; pkill -f '[K]otlinCompileDaemon'`. Commit per step. Do not touch files owned by the other plans of this batch (listed under Risks).
@@ -41,6 +42,7 @@ Reading list: `Components.kt` ~lines 350-402 (`SkeletonBlock`, `ThumbnailSkeleto
    - `aPortraitSkeletonCardIsTwoByThree`: render `SkeletonCard(portrait = true)` in a 200dp wide box; `skeleton-thumb` bounds height / width == 1.5 (+-0.01); `SkeletonCard()` gives 9/16.
    - `aPortraitSkeletonRowMatchesAPortraitRow`: `SkeletonRow(portrait = true)` thumb size equals the thumbnail size of `MediaRow(comicItem, {}, portrait = true)` (tag the row thumbnail in `MediaRow` as `row-thumb` if it has no tag).
    - `historyShowsAComicAsAPortraitCard`: seed history (`db.history().upsert(HistoryEntry(..., ContentType.COMIC, ...))` like `ComicVolumesTest.read`) with one comic and one video, render `HistorySection` in grid density (see `HistorySettingsTest`/`LayoutSectionsTest` for how a section is rendered and density set); assert the comic card's artwork is taller than wide and the video's is 16:9 (tag or find the `Thumbnail` nodes; prefer adding `testTag("thumb")` inside `Thumbnail`'s Box if none exists).
+7. `CoverViewer.kt`: make `onChange: (() -> Unit)?`; when null the viewer shows no Change action. `ComicVolumes.kt`'s volume viewer (`CoverViewer(own ?: art, volumeTitle(b, v), {}, null)`) passes `null`, so the volume viewer has no dead button. Add `aVolumeCoverViewerHasNoChangeButton` to `ComicPortraitTest` or `ComicVolumesTest` (open the volume menu with a right click, View cover, assert no Change node).
 
 ## Acceptance
 ```sh
