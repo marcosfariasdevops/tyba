@@ -12,8 +12,8 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). */
-public const val SYNC_PROTOCOL: Int = 3
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0092). */
+public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
 /** The largest frame read before the peer is admitted (hellos, pairing): a stranger cannot make this device hold a big buffer. */
 internal const val MAX_GREETING_FRAME_BYTES: Int = 16 * 1024
@@ -61,6 +61,10 @@ public sealed interface Message {
     /** The user's answer to "do the codes match?". */
     @Serializable @SerialName("confirm")
     public data class Confirm(val accepted: Boolean) : Message
+
+    /** How often the sender pings from now on; the receiver waits [readTimeoutFor] that long before it gives the connection up. */
+    @Serializable @SerialName("pace")
+    public data class Pace(val pingEveryMillis: Long) : Message
 
     /** Keeps an idle connection's read timeout from firing; a peer silent for longer is gone. */
     @Serializable @SerialName("ping")
