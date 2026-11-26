@@ -2,30 +2,29 @@ package io.gitlab.marcosfariasdev.tyba.desktop.verify
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.performMouseInput
-import androidx.compose.ui.test.click as mouseClick
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -36,18 +35,6 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.core.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.core.library.start
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
@@ -62,20 +49,31 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.settings
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.settle
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.tap
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.type
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
-import io.gitlab.marcosfariasdev.tyba.ui.App
-import io.gitlab.marcosfariasdev.tyba.ui.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainCoroutineDispatcher
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
@@ -83,11 +81,13 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
-import java.io.File
 import java.awt.image.BufferedImage
+import java.io.File
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
+import androidx.compose.ui.test.click as mouseClick
 
 /**
  * Main for a journey whose steps run on the Swing event thread: work started there runs at once, as Unconfined did (lifecycle's
@@ -115,7 +115,10 @@ class Journey {
     private val transcript = File(out, "transcript.txt")
     private var shots = 0
 
-    private fun log(line: String) { println("journey: $line"); transcript.appendText(line + "\n") }
+    private fun log(line: String) {
+        println("journey: $line")
+        transcript.appendText(line + "\n")
+    }
 
     private class Size(val w: Int, val h: Int, val density: Float, val desktop: Boolean)
     private val sizes = mapOf("phone" to Size(411, 891, 2f, false), "tablet" to Size(840, 1100, 1f, false), "desktop" to Size(1440, 900, 1f, true))
@@ -136,7 +139,10 @@ class Journey {
      * it read the folder) and its pages.json, the layout the download manager leaves (ADR 0079).
      */
     private suspend fun seedChapterDownload(db: TybaDatabase, location: File) {
-        val dir = File(location, "Fixture Comic - Ch 1").apply { deleteRecursively(); mkdirs() }
+        val dir = File(location, "Fixture Comic - Ch 1").apply {
+            deleteRecursively()
+            mkdirs()
+        }
         val names = (1..3).map { "%03d.png".format(it) }
         names.forEachIndexed { i, name ->
             val img = BufferedImage(1000, 1500, BufferedImage.TYPE_INT_RGB)
@@ -153,11 +159,13 @@ class Journey {
         }
         File(dir, "pages.json").writeText("""{"pages":[${names.joinToString(",") { """{"file":"$it","width":1000,"height":1500}""" }}]}""")
         val size = dir.listFiles().sumOf { it.length() }
-        db.downloads().upsert(DownloadEntry(
-            "fake-channel", "cm1-c1", ContentType.COMIC, "Chapter 1", "https://fake-channel.example.com/comic/cm1-c1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE,
-            path = dir.path, sizeBytes = size, pagesDone = 3, pageCount = 3, createdAtMillis = System.currentTimeMillis(), completedAtMillis = System.currentTimeMillis(),
-            entry = EntryRef("cm1", "Fixture Comic", null, 1, 1.0),
-        ))
+        db.downloads().upsert(
+            DownloadEntry(
+                "fake-channel", "cm1-c1", ContentType.COMIC, "Chapter 1", "https://fake-channel.example.com/comic/cm1-c1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE,
+                path = dir.path, sizeBytes = size, pagesDone = 3, pageCount = 3, createdAtMillis = System.currentTimeMillis(), completedAtMillis = System.currentTimeMillis(),
+                entry = EntryRef("cm1", "Fixture Comic", null, 1, 1.0),
+            )
+        )
     }
 
     @Test
@@ -176,11 +184,17 @@ class Journey {
         val composition = StandardTestDispatcher(scheduler)
         Dispatchers.setMain(EventThreadMain(StandardTestDispatcher(scheduler)))
         val work = File(out, ".work").apply { mkdirs() }
-        val dbFile = File(out, "library.db").apply { delete(); File(path + "-wal").delete(); File(path + "-shm").delete() }
+        val dbFile = File(out, "library.db").apply {
+            delete()
+            File(path + "-wal").delete()
+            File(path + "-shm").delete()
+        }
         val db = Room.databaseBuilder<TybaDatabase>(dbFile.path).setDriver(BundledSQLiteDriver()).build()
         val platform = ShotsPlatform()
         val fixture = AppFixture(
-            db, platform.engine, FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
+            db,
+            platform.engine,
+            FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
@@ -191,26 +205,28 @@ class Journey {
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
         try {
-            onEventThread { runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
-                val owner = object : LifecycleOwner {
-                    val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-                    override val lifecycle: Lifecycle get() = reg
-                }
-                setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { App(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
-                settle()
-                for ((n, line) in steps.drop(header.size)) {
-                    val t0 = System.currentTimeMillis()
-                    try {
-                        step(line)
-                        log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
-                    } catch (t: Throwable) {
-                        log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
-                        runCatching { capture("FAILED-line-$n") }
-                        throw t
+            onEventThread {
+                runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
+                    val owner = object : LifecycleOwner {
+                        val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+                        override val lifecycle: Lifecycle get() = reg
                     }
+                    setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { App(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    settle()
+                    for ((n, line) in steps.drop(header.size)) {
+                        val t0 = System.currentTimeMillis()
+                        try {
+                            step(line)
+                            log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
+                        } catch (t: Throwable) {
+                            log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
+                            runCatching { capture("FAILED-line-$n") }
+                            throw t
+                        }
+                    }
+                    capture("final")
                 }
-                capture("final")
-            } }
+            }
         } catch (t: Throwable) {
             failure = t
         } finally {
@@ -227,7 +243,13 @@ class Journey {
      */
     private fun onEventThread(block: () -> Unit) {
         var failure: Throwable? = null
-        SwingUtilities.invokeAndWait { try { block() } catch (t: Throwable) { failure = t } }
+        SwingUtilities.invokeAndWait {
+            try {
+                block()
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }
         failure?.let { throw it }
     }
 
@@ -256,39 +278,62 @@ class Journey {
         fun need() = arg.ifEmpty { error("$cmd needs an argument") }
         when (cmd) {
             "click" -> click(need())
+
             "desc" -> clickDesc(need())
+
             "card" -> card(need())
+
             // why: tag <testTag> [n] picks the n-th of several same-tagged nodes in tree order (the media link page's member tabs)
             "tag" -> tap(hasTestTag(need().substringBefore(' ')) and hasClickAction(), true, need().substringAfter(' ', "1").toInt() - 1)
+
             // why: nth <n> <text> picks the n-th of several clickables with the same text (three suggestions' Link buttons)
             // why: more <title part> opens the More menu of that card, when other cards share the screen (desc More takes the first)
             "more" -> tap(hasContentDescription("More") and hasAnyAncestor(hasContentDescription(need(), substring = true) and hasClickAction()), true)
+
             "nth" -> tap(hasText(need().substringAfter(' ')) and hasClickAction(), false, need().substringBefore(' ').toInt() - 1)
+
             // why: fill <field label>|<text> types into the field with that label when the form has several (a group's Name above its channel search)
             "fill" -> {
                 val label = need().substringBefore('|').trim()
                 onAllNodes(hasSetTextAction() and hasText(label)).onFirst().performTextInput(need().substringAfter('|').trim())
                 settle()
             }
+
             // why: a prefilled field (the media link search) is emptied first, as a user selects and deletes its text
             "clear" -> {
                 onAllNodes(hasSetTextAction()).onLast().performTextClearance()
                 settle()
             }
+
             "type" -> type(need())
+
             "submit" -> type(need(), submit = true)
+
             "settings" -> settings(arg.ifEmpty { null })
+
             "library" -> library(need())
+
             "subscriptions" -> openSubscriptions()
+
             "chip" -> pickChip(need())
+
             "scroll" -> scrollToText(need())
+
             "expect" -> expectText(need())
+
             "expect-card", "expect-desc" -> expectCard(need())
+
             "absent" -> absent(need())
+
             "ctrl-k" -> {
-                onAllNodes(isRoot()).onFirst().performKeyInput { keyDown(Key.CtrlLeft); pressKey(Key.K); keyUp(Key.CtrlLeft) }
+                onAllNodes(isRoot()).onFirst().performKeyInput {
+                    keyDown(Key.CtrlLeft)
+                    pressKey(Key.K)
+                    keyUp(Key.CtrlLeft)
+                }
                 settle()
             }
+
             // why: dragging has no journey command, so a reorderable row's Move up and Move down actions stand in for it: custom <testTag> <label part>
             "custom" -> {
                 val tag = need().substringBefore(' ')
@@ -299,6 +344,7 @@ class Journey {
                 runOnUiThread { action.action() }
                 settle()
             }
+
             // why: a journey cannot drag; slide <testTag> <value> sets a slider through its accessibility action, as a screen reader or the arrow keys would
             "slide" -> {
                 val tag = need().substringBefore(' ')
@@ -307,24 +353,33 @@ class Journey {
                 onNode(hasTestTag(tag)).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
                 settle()
             }
+
             // why: the player hides its controls while playing; moving the mouse over the window brings them back, as it does for a user
             // why: the reader's bars toggle on a tap in the middle of the page, which has no click action to find by tag
             "middle" -> {
                 onAllNodes(isRoot()).onFirst().performMouseInput { mouseClick(center) }
                 settle()
             }
+
             "hover" -> {
-                onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); moveBy(Offset(5f, 5f)) }
+                onAllNodes(isRoot()).onFirst().performMouseInput {
+                    moveTo(center)
+                    moveBy(Offset(5f, 5f))
+                }
                 settle()
             }
+
             // why: the reader turns pages with the keyboard: key <name>, one of the names in [keys]
             "key" -> {
                 val k = keys[need()] ?: error("key must be one of ${keys.keys}")
                 onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(k) }
                 settle()
             }
+
             "wait" -> settle(need().toLong())
+
             "shot" -> capture(need())
+
             else -> error("unknown command \"$cmd\"")
         }
     }

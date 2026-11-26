@@ -1,0 +1,249 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import java.time.ZoneId
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val MS_BUNDLE = """globalThis.extension = { async resolveUrl(url) {
+  const m = /mangasite\.test\/manga\/(\w+)/.exec(url);
+  return m ? { kind: "series", id: m[1] } : null; } };"""
+
+private const val OS_BUNDLE = """globalThis.extension = { async resolveUrl(url) {
+  const m = /\/series\/(\w+)/.exec(url);
+  return m ? { kind: "series", id: m[1] } : null; } };"""
+
+private const val NR_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
+
+class MihonImportTest {
+    private val requests = mutableListOf<String>()
+
+    private suspend fun library(): Library {
+        val http = HttpClient(
+            MockEngine { req ->
+                if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
+            }
+        ) { expectSuccess = true }
+        val l = testLibrary(
+            http = http,
+            extensionHttp = HttpFetcher {
+                requests += it.url
+                HttpResponse(it.url, 404, emptyMap(), "")
+            }
+        )
+        val keys = Keys()
+        val repo = "https://repo.test/index.json"
+        l.db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(keys.public))))
+        listOf(
+            Triple("ms.ext", "Manga Site" to "mangasite.test", MS_BUNDLE),
+            Triple("os.ext", "Other Site" to "othersite.test", OS_BUNDLE),
+            Triple("nr.ext", "No Resolve" to "nr.test", NR_BUNDLE),
+        ).forEachIndexed { i, (id, nd, code) ->
+            val mb = lenientJson.encodeToString(Manifest(id, nd.first, "1.0.0", "1.0.0", listOf(nd.second), setOf(Capability.DETAIL)))
+            l.db.extensions().upsertInstalled(InstalledExtension(id, repo, nd.first, "1.0.0", mb, code, keys.sign(mb.encodeToByteArray(), code.encodeToByteArray()), installedAtMillis = 10L + i))
+        }
+        return l
+    }
+
+    private suspend fun Library.hosts() = fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
+
+    private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) =
+        MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
+
+    private suspend fun Library.preview() = previewMihon(sampleMihonBackup())
+
+    private val laterPaused = mapOf<Long, CategoryTarget>(1L to CategoryTarget.Tag("Reading"), 2L to CategoryTarget.Tag("Favourites"), 3L to CategoryTarget.Status(TrackStatus.PAUSED))
+
+    @Test fun previewCountsOnlyLibraryWorks() = runTest {
+        val p = library().preview()
+        assertEquals(3, p.works)
+        assertEquals(listOf(MihonCategory(1, "Reading", 1), MihonCategory(2, "Favourites", 1), MihonCategory(3, "Later", 1)), p.categories)
+        assertEquals(listOf(3003L to "Gone Site", 1001L to "Manga Site", 2002L to "Other Site"), p.sources.map { it.id to it.name })
+        assertEquals(listOf(MihonRepo("https://repo.example.test", "Example")), p.repos)
+    }
+
+    @Test fun previewWritesNothing() = runTest {
+        val l = library()
+        l.preview()
+        assertTrue(l.db.tracked().list().isEmpty())
+        assertTrue(l.db.pendingProgress().list().isEmpty())
+        assertTrue(l.db.subscriptions().list().isEmpty())
+    }
+
+    @Test fun fetchReadsTheIndexes() = runTest {
+        val l = library()
+        val h = l.hosts()
+        assertEquals("https://www.mangasite.test", h.baseUrls[1001L])
+        assertTrue(h.failed.isEmpty())
+        val two = l.fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "A"), MihonRepo("https://gone.example.test", "B")))
+        assertEquals(listOf("https://gone.example.test"), two.failed)
+        assertEquals("https://www.mangasite.test", two.baseUrls[1001L])
+    }
+
+    @Test fun matchingByHostThenName() = runTest {
+        val l = library()
+        val p = l.preview()
+        assertEquals(
+            mapOf(1001L to SourcePick("ms.ext", SourceMatch.DOMAIN), 2002L to SourcePick("os.ext", SourceMatch.NAME), 3003L to null),
+            l.matchMihonSources(p, l.hosts()),
+        )
+        assertEquals(SourcePick("ms.ext", SourceMatch.NAME), l.matchMihonSources(p, null)[1001L])
+        assertEquals(listOf("Manga Site", "No Resolve", "Other Site"), l.importExtensions().map { it.name })
+    }
+
+    @Test fun importMergesWorksAndWaitsForChapters() = runTest {
+        val l = library()
+        val p = l.preview()
+        val r = l.importMihon(p, l.mapping(p, categories = laterPaused))
+        assertEquals(2, r.added)
+        assertEquals(0, r.merged)
+        assertEquals(listOf(NotImported("Gamma", "Gone Site", NotImportedReason.NO_SOURCE)), r.notImported)
+        assertEquals(4, r.pendingChapters)
+
+        val alpha = assertNotNull(l.db.tracked().get("ms.ext", "alpha"))
+        assertEquals(ContentType.COMIC, alpha.type)
+        assertEquals("Alpha", alpha.title)
+        assertEquals("https://img.test/a.png", alpha.poster)
+        assertEquals(listOf("Favourites", "Reading"), alpha.tagList)
+        assertEquals(TrackStatus.CURRENT, alpha.status)
+        assertEquals(80, alpha.score)
+        assertEquals(trackerDate(1_700_000_000_000, ZoneId.systemDefault()), alpha.startedOn)
+        assertEquals(2, alpha.progress)
+        val pending = l.db.pendingProgress().forWork("ms.ext", "alpha").associateBy { it.chapterUrl }
+        assertEquals(setOf("/chapter/a1", "/chapter/a2", "/chapter/a3"), pending.keys)
+        assertTrue(pending.getValue("/chapter/a1").finished && pending.getValue("/chapter/a2").finished)
+        assertEquals(false, pending.getValue("/chapter/a3").finished)
+        assertEquals(4, pending.getValue("/chapter/a3").page)
+
+        val beta = assertNotNull(l.db.tracked().get("os.ext", "beta"))
+        assertEquals(TrackStatus.PAUSED, beta.status)
+        assertTrue(beta.tagList.isEmpty())
+        assertEquals(70, beta.score)
+        assertEquals(1, beta.progress)
+
+        val a = l.db.externalIds().get("tracked|ms.ext|alpha", "mal")!!
+        assertEquals("1234", a.id)
+        assertEquals(ExternalIdOrigin.USER, a.origin)
+        assertTrue(a.confirmed)
+        assertEquals("5678", l.db.externalIds().get("tracked|os.ext|beta", "anilist")!!.id)
+
+        val ra = l.db.trackerRecords().forWork("ms.ext", "alpha").single()
+        assertEquals("mal", ra.service)
+        assertEquals(1, ra.status)
+        assertEquals(8.0, ra.score)
+        assertEquals("anilist", l.db.trackerRecords().forWork("os.ext", "beta").single().service)
+
+        assertEquals(setOf("alpha", "beta"), l.db.subscriptions().list().filter { it.kind == SubscriptionKind.SERIES }.map { it.creatorId }.toSet())
+        assertEquals(2, r.followed)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun aNanScoreCountsAsNoScore() = runTest {
+        val l = library()
+        val p = l.previewMihon(
+            tachibk {
+                message(1) {
+                    varint(1, 1001)
+                    string(2, "/manga/nan")
+                    string(3, "Nan")
+                    message(18) {
+                        varint(1, 1)
+                        varint(2, 11)
+                        varint(9, 1)
+                        float(8, Float.NaN)
+                        string(5, "Nan")
+                        varint(100, 99)
+                    }
+                }
+                message(101) {
+                    string(1, "Manga Site")
+                    varint(2, 1001)
+                }
+            },
+        )
+        val r = l.importMihon(p, l.mapping(p))
+        assertEquals(1, r.added)
+        assertNull(l.db.tracked().get("ms.ext", "nan")!!.score)
+        assertEquals(0.0, l.db.trackerRecords().forWork("ms.ext", "nan").single().score)
+    }
+
+    @Test fun importIsAMerge() = runTest {
+        val l = library()
+        val p = l.preview()
+        l.db.tracked().upsert(TrackedWork("ms.ext", "alpha", ContentType.COMIC, "Alpha", status = TrackStatus.DROPPED, score = 50, addedAtMillis = 1, updatedAtMillis = 1).withTags(listOf("Mine")))
+        l.db.externalIds().put(ExternalId("tracked|ms.ext|alpha", "mal", "999", ExternalIdOrigin.USER, true, 1))
+        val old = PendingProgress("ms.ext", "alpha", "/chapter/a1", 1.0, "old", finished = false, page = 7, addedAtMillis = 5)
+        l.db.pendingProgress().insertIgnore(listOf(old))
+        val r = l.importMihon(p, l.mapping(p))
+        assertEquals(1, r.added)
+        assertEquals(1, r.merged)
+        val alpha = l.db.tracked().get("ms.ext", "alpha")!!
+        assertEquals(TrackStatus.DROPPED, alpha.status)
+        assertEquals(50, alpha.score)
+        assertEquals(listOf("Favourites", "Mine", "Reading"), alpha.tagList)
+        assertEquals("999", l.db.externalIds().get("tracked|ms.ext|alpha", "mal")!!.id)
+        assertEquals(old, l.db.pendingProgress().forWork("ms.ext", "alpha").first { it.chapterUrl == "/chapter/a1" })
+    }
+
+    @Test fun aSkippedCategoryAddsNothing() = runTest {
+        val l = library()
+        val p = l.preview()
+        l.importMihon(p, l.mapping(p, categories = p.categories.associate { it.order to CategoryTarget.Skip }))
+        assertEquals("", l.db.tracked().get("ms.ext", "alpha")!!.tags)
+    }
+
+    @Test fun followOffAddsNoSubscription() = runTest {
+        val l = library()
+        val p = l.preview()
+        val r = l.importMihon(p, l.mapping(p, follow = false))
+        assertEquals(0, r.followed)
+        assertTrue(l.db.subscriptions().list().isEmpty())
+    }
+
+    @Test fun anExtensionThatDoesNotClaimTheLinkIsNotImported() = runTest {
+        val l = library()
+        val p = l.preview()
+        val r = l.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "nr.ext")))
+        assertEquals(NotImported("Alpha", "Manga Site", NotImportedReason.NOT_RECOGNISED), r.notImported.first { it.title == "Alpha" })
+        assertNull(l.db.tracked().get("nr.ext", "alpha"))
+    }
+
+    @Test fun withoutAnIndexTheExtensionsFirstDomainIsTheBase() = runTest {
+        val l = library()
+        val p = l.preview()
+        val r = l.importMihon(p, MihonMapping(p.defaultCategoryTargets(), mapOf(1001L to "ms.ext")))
+        assertEquals(1, r.added)
+        assertEquals("https://mangasite.test/manga/alpha", l.db.tracked().get("ms.ext", "alpha")!!.url)
+    }
+
+    @Test fun importingTwiceChangesNothing() = runTest {
+        val l = library()
+        val p = l.preview()
+        val m = l.mapping(p, categories = laterPaused)
+        l.importMihon(p, m)
+        val tracked = l.db.tracked().list().sortedBy { it.seriesId }
+        val pending = l.db.pendingProgress().list().sortedBy { it.chapterUrl }
+        val r = l.importMihon(p, m)
+        assertEquals(0, r.added)
+        assertEquals(2, r.merged)
+        assertEquals(0, r.pendingChapters)
+        assertEquals(tracked, l.db.tracked().list().sortedBy { it.seriesId })
+        assertEquals(pending, l.db.pendingProgress().list().sortedBy { it.chapterUrl })
+    }
+}

@@ -7,5 +7,5 @@ local.properties
 .DS_Store
 *.keystore
 *.jks
-ui/src/commonMain/composeResources/files/about/
+sharedUI/src/commonMain/composeResources/files/about/
 .claude/worktrees/

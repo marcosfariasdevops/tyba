@@ -1,11 +1,9 @@
-plugins { alias(libs.plugins.kotlin.multiplatform) }
+plugins { id("tyba.kmp") }
 
 kotlin {
-    jvmToolchain(25)
-    jvm()
     sourceSets {
         commonMain.dependencies {
-            api(project(":core"))
+            api(projects.sharedLogic)
             api(libs.kotlin.test)
             api(libs.coroutines.test)
             implementation(libs.ktor.client.mock)

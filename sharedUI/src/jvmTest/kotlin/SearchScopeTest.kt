@@ -1,0 +1,24 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class SearchScopeTest {
+    @Test
+    fun offersPastSearchesAndSuggestions() = runComposeUiTest {
+        val picked = mutableListOf<String>()
+        val forgot = mutableListOf<String>()
+        setContent {
+            TestHost(testLibrary()) {
+                SearchOffers(SearchSuggestions(listOf("cats"), listOf("cat videos")), onPick = { picked += it }, onForget = { forgot += it })
+            }
+        }
+        onNodeWithText("cat videos").performClick()
+        onNodeWithContentDescription("Remove cats from search history").performClick()
+        assertEquals(listOf("cat videos"), picked)
+        assertEquals(listOf("cats"), forgot)
+    }
+}

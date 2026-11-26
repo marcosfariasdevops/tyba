@@ -2,17 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.TrayState
-import io.gitlab.marcosfariasdev.tyba.core.library.BackgroundCheckPref
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.NEW_UPLOADS_SHOWN
-import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.core.library.RefreshTrigger
-import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
-import io.gitlab.marcosfariasdev.tyba.ui.newUploadsSummary
-import io.gitlab.marcosfariasdev.tyba.ui.openActionLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NEW_UPLOADS_SHOWN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshTrigger
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.sharedui.newUploadsSummary
+import io.gitlab.marcosfariasdev.tyba.sharedui.openActionLabel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,16 +38,23 @@ fun watchUploads(library: Library, scope: CoroutineScope, tray: TrayState, quiet
 }
 
 private suspend fun notify(items: List<FeedItem>, tray: TrayState, targets: NotificationTargets) {
-    val (title, body) = if (items.size == 1) items[0].creatorName to items[0].title
-    else newUploadsSummary(items.size) to items.take(NEW_UPLOADS_SHOWN).joinToString("\n") { "${it.creatorName}: ${it.title}" }
+    val (title, body) = if (items.size == 1) {
+        items[0].creatorName to items[0].title
+    } else {
+        newUploadsSummary(items.size) to items.take(NEW_UPLOADS_SHOWN).joinToString("\n") { "${it.creatorName}: ${it.title}" }
+    }
     val label = openActionLabel()
-    val id = withContext(Dispatchers.IO) { targets.listen(); freedesktopNotify(title, body, label) }
+    val id = withContext(Dispatchers.IO) {
+        targets.listen()
+        freedesktopNotify(title, body, label)
+    }
     if (id == null) tray.sendNotification(Notification(title, body)) else targets.remember(id, items)
 }
 
 /** What each posted notification opens when its default or Open action is invoked; the listener is one `gdbus monitor` for the app's life. */
 internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
     private val posted = ConcurrentHashMap<Long, List<FeedItem>>()
+
     @Volatile private var monitor: Process? = null
 
     fun remember(id: Long, items: List<FeedItem>) {
@@ -68,8 +75,11 @@ internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
 
     internal fun onLine(line: String) {
         val (id, action) = parseNotificationSignal(line) ?: return
-        if (action == null) posted.remove(id)
-        else posted.remove(id)?.let(open)
+        if (action == null) {
+            posted.remove(id)
+        } else {
+            posted.remove(id)?.let(open)
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -13,7 +13,9 @@ private class OpensMpv : MpvPort {
     val loads = mutableListOf<Triple<String, String?, String?>>()
     private var entry = 0
     override fun get(name: String) = props[name]
-    override fun set(name: String, value: String) { props[name] = value }
+    override fun set(name: String, value: String) {
+        props[name] = value
+    }
     override fun command(c: String) {}
     override fun load(path: String) {
         loads += Triple(path, props["hls-bitrate"], props["start"])

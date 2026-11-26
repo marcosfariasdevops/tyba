@@ -1,0 +1,132 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.ServerSocket
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+private const val READY_TIMEOUT_NANOS = 15_000_000_000L
+private const val READY_POLL_MILLIS = 250L
+private const val OUTPUT_LINES = 40
+
+/**
+ * A [Tunnel] that runs the `wireproxy` binary (ADR 0092). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
+ * looks up the server's endpoint name, because the binary has no resolver configuration on Android.
+ */
+public class WireproxyTunnel(
+    private val binary: () -> File?,
+    private val workDir: File,
+    private val resolve: (String) -> List<InetAddress> = AppNetwork::lookup,
+) : Tunnel {
+    private val lock = Mutex()
+
+    @Volatile private var process: Process? = null
+
+    @Volatile private var port: Int? = null
+
+    override val available: Boolean get() = binary()?.canExecute() == true
+
+    override val localPort: Int? get() = port?.takeIf { process?.isAlive == true }
+
+    override suspend fun start(server: WireGuardConfig): TunnelRoute = withContext(Dispatchers.IO) {
+        lock.withLock {
+            destroy()
+            launch(server)
+        }
+    }
+
+    override suspend fun stop() {
+        withContext(Dispatchers.IO) { lock.withLock { destroy() } }
+    }
+
+    private suspend fun launch(server: WireGuardConfig): TunnelRoute {
+        val bin = binary()?.takeIf { it.canExecute() } ?: throw TunnelDownException("WireGuard is not available in this build")
+        val endpoint = runCatching { resolve(server.peer.endpointHost) }.getOrNull().orEmpty()
+            .let { all -> all.firstOrNull { it is Inet4Address } ?: all.firstOrNull() }
+            ?: throw TunnelDownException("Cannot find ${server.peer.endpointHost}")
+        val socksPort = freePort()
+        val infoPort = freePort()
+        val user = "tyba"
+        val password = ByteArray(18).also(SecureRandom()::nextBytes).let { Base64.getUrlEncoder().withoutPadding().encodeToString(it) }
+        workDir.mkdirs()
+        val conf = File(workDir, "wg-${Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(9).also(SecureRandom()::nextBytes))}.conf")
+        var started: Process? = null
+        try {
+            // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0092)
+            conf.createNewFile()
+            conf.setReadable(false, false)
+            conf.setReadable(true, true)
+            conf.setWritable(false, false)
+            conf.setWritable(true, true)
+            conf.writeText(server.wireproxyConfig(endpoint, socksPort, user, password))
+            val proc = ProcessBuilder(command(bin, conf, "127.0.0.1:$infoPort")).redirectErrorStream(true).start()
+            started = proc
+            process = proc
+            hook
+            val tail = ArrayDeque<String>()
+            thread(isDaemon = true, name = "wireproxy-output") {
+                proc.inputStream.bufferedReader().forEachLine { line ->
+                    synchronized(tail) {
+                        if (tail.size == OUTPUT_LINES) tail.removeFirst()
+                        tail.addLast(line)
+                    }
+                }
+            }
+            val deadline = System.nanoTime() + READY_TIMEOUT_NANOS
+            while (!ready(infoPort)) {
+                if (!proc.isAlive) throw TunnelDownException(synchronized(tail) { tail.lastOrNull() } ?: "wireproxy stopped")
+                if (System.nanoTime() > deadline) throw TunnelDownException("No answer from ${server.name}")
+                delay(READY_POLL_MILLIS)
+            }
+            port = socksPort
+            started = null
+            return TunnelRoute(socksPort, user, password)
+        } finally {
+            conf.delete()
+            // why: a start that failed or was cancelled must not leave a process behind
+            started?.let {
+                it.destroyForcibly()
+                if (process === it) {
+                    process = null
+                    port = null
+                }
+            }
+        }
+    }
+
+    private fun destroy() {
+        val p = process ?: return
+        process = null
+        port = null
+        p.destroy()
+        if (!p.waitFor(2, TimeUnit.SECONDS)) p.destroyForcibly()
+    }
+
+    private val hook: Unit by lazy { Runtime.getRuntime().addShutdownHook(Thread { process?.destroy() }) }
+
+    private fun ready(infoPort: Int): Boolean = runCatching {
+        probe.newCall(Request.Builder().url("http://127.0.0.1:$infoPort/readyz").build()).execute().use { it.code == 200 }
+    }.getOrDefault(false)
+
+    private companion object {
+        // why: never AppNetwork.client, the health check must not go through the tunnel it checks
+        val probe: OkHttpClient = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).callTimeout(1, TimeUnit.SECONDS).build()
+
+        fun freePort(): Int = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { it.localPort }
+    }
+}
+
+/** The wireproxy command line: the config file and the address of its health endpoint. */
+internal fun command(bin: File, conf: File, info: String): List<String> = listOf(bin.path, "-c", conf.path, "-i", info)

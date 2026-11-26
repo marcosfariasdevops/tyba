@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 /** An auto-backup folder in memory, for tests. */
 public class MemoryBackupFolder(

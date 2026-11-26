@@ -1,0 +1,346 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isTrustedLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkDomain
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+/** A tappable span of free text: a web link, or a timestamp in the current item. */
+internal sealed interface TextLink {
+    val start: Int
+    val end: Int
+}
+
+internal data class UrlLink(override val start: Int, override val end: Int, val url: String) : TextLink
+internal data class TimeLink(override val start: Int, override val end: Int, val seconds: Long) : TextLink
+
+private const val TRAILING = ".,;:!?'\"*"
+
+/** The `http(s)://` and bare `www.` links in [text], trailing punctuation left out, and with [timestamps] the `m:ss` / `h:mm:ss` outside them. */
+internal fun findLinks(text: String, timestamps: Boolean): List<TextLink> {
+    val urls = URL_PATTERN.findAll(text).mapNotNull { m ->
+        val raw = trimUrl(m.value)
+        if (raw.length <= "www.".length || raw.equals("http://", true) || raw.equals("https://", true)) return@mapNotNull null
+        val url = if (raw.startsWith("www.", ignoreCase = true)) "https://$raw" else raw
+        UrlLink(m.range.first, m.range.first + raw.length, url)
+    }.toList()
+    if (!timestamps) return urls
+    val times = timestampsIn(text).map { TimeLink(it.start, it.end, it.seconds) }
+    return (urls + times).sortedBy { it.start }
+}
+
+private fun trimUrl(s: String): String {
+    var u = s
+    while (u.isNotEmpty()) {
+        val last = u.last()
+        u = when {
+            last in TRAILING -> u.dropLast(1)
+            last == ')' && u.count { it == '(' } < u.count { it == ')' } -> u.dropLast(1)
+            last == ']' && u.count { it == '[' } < u.count { it == ']' } -> u.dropLast(1)
+            else -> return u
+        }
+    }
+    return u
+}
+
+private const val SPINNER = "link-spinner"
+
+/**
+ * [text] with its links tappable (ADR 0016): a link an extension claims opens in the app (a video: the item menu at the tap, with Play on top),
+ * others open in the browser after a confirmation, unless their domain is trusted. With [onSeek], timestamps seek [current],
+ * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim.
+ */
+@Composable
+internal fun LinkedText(
+    text: String,
+    context: LinkContext,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    current: PlayItem? = null,
+    onSeek: ((Long) -> Unit)? = null,
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+) {
+    val player = LocalPlayerUi.current
+    val library = player.library
+    val shell = LocalShell.current
+    val notices = LocalNotices.current
+    val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val links = remember(text, onSeek != null) { findLinks(text, timestamps = onSeek != null) }
+    var resolving by remember { mutableStateOf<String?>(null) }
+    var confirming by remember { mutableStateOf<String?>(null) }
+    var menuItem by remember { mutableStateOf<PlayItem?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var tap by remember { mutableStateOf(Offset.Zero) }
+    var menuAt by remember { mutableStateOf(Offset.Zero) }
+    val browser = stringResource(Res.string.feed_open_in_browser)
+    val playlistFallback = stringResource(Res.string.link_playlist)
+
+    fun openOutside(url: String) = runCatching { uri.openUri(url) }
+
+    suspend fun openClaim(claim: LinkClaim, url: String) {
+        val t = claim.target
+        when (t.kind) {
+            UrlKind.ITEM -> {
+                val time = t.timeSeconds
+                if (onSeek != null && current != null && time != null && claim.source == current.source && t.id == current.itemId) {
+                    onSeek((time * 1000).toLong())
+                    return
+                }
+                val item = library.callSource(claim.source, claim.sourceId) { it.detail(t.id) }.item.toPlayItem(claim.source, claim.sourceId)
+                menuItem = item
+                menuAt = tap
+                menuOpen = true
+            }
+
+            UrlKind.CREATOR -> shell.nav.openChannel(ChannelRoute(claim.source, t.id))
+
+            UrlKind.PLAYLIST -> {
+                val ref = runCatching { library.callSourceOrNull(claim.source, claim.sourceId) { it.resolvePlaylist(url) } }.getOrNull()?.takeIf { it.id == t.id }
+                shell.nav.openPlaylist(
+                    RemotePlaylistRoute(
+                        claim.source,
+                        t.id,
+                        ref?.title?.ifBlank { null } ?: playlistFallback,
+                        ref?.thumbnail,
+                        ref?.itemCount ?: -1L,
+                        ref?.creator?.id,
+                        ref?.creator?.name,
+                        ref?.creator?.avatar,
+                    ),
+                )
+            }
+
+            UrlKind.SERIES -> shell.nav.openSeries(SeriesRoute(claim.source, t.id))
+
+            UrlKind.OTHER -> openOutside(url)
+        }
+    }
+
+    fun open(url: String) {
+        if (resolving != null) return
+        resolving = url
+        scope.launch {
+            try {
+                when (val r = player.links.resolve(url, context)) {
+                    is LinkResolution.Claimed -> openClaim(r.claim, url)
+                    is LinkResolution.Failed -> notices.show(r.error, browser) { openOutside(url) }
+                    LinkResolution.Unclaimed -> if (library.isTrustedLink(url)) openOutside(url) else confirming = url
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                notices.show(e.errorText(), browser) { openOutside(url) }
+            } finally {
+                resolving = null
+            }
+        }
+    }
+
+    val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+    val annotated = remember(text, links, resolving, linkStyle) {
+        buildAnnotatedString {
+            var at = 0
+            for (link in links) {
+                append(text, at, link.start)
+                val shown = text.substring(link.start, link.end)
+                when (link) {
+                    is UrlLink -> {
+                        withLink(LinkAnnotation.Clickable(link.url, linkStyle) { open(link.url) }) { append(shown) }
+                        if (resolving == link.url) appendInlineContent(SPINNER, "…")
+                    }
+
+                    is TimeLink -> withLink(LinkAnnotation.Clickable("t${link.seconds}", linkStyle) { onSeek?.invoke(link.seconds * 1000) }) { append(shown) }
+                }
+                at = link.end
+            }
+            append(text, at, text.length)
+        }
+    }
+    val spinner = remember {
+        mapOf(
+            SPINNER to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                CircularProgressIndicator(Modifier.fillMaxSize().padding(start = 4.dp), strokeWidth = 2.dp)
+            }
+        )
+    }
+    Box {
+        SelectionContainer {
+            Text(
+                annotated,
+                modifier.pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        // why: a link reports no position, and the chooser opens where the user tapped
+                        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.pressed }?.let { tap = it.position }
+                    }
+                },
+                color = color,
+                style = style,
+                maxLines = maxLines,
+                overflow = overflow,
+                inlineContent = spinner,
+                onTextLayout = onTextLayout,
+            )
+        }
+        menuItem?.let { item ->
+            Box(Modifier.offset { IntOffset(menuAt.x.toInt(), menuAt.y.toInt()) }) {
+                ItemMenu(
+                    menuOpen,
+                    { menuOpen = false },
+                    item,
+                    extra = listOf(ItemAction(stringResource(Res.string.link_play, item.title.take(60)), Icons.Default.PlayArrow) { player.open(item) }),
+                )
+            }
+        }
+    }
+    confirming?.let { url ->
+        ExternalLinkDialog(url, onDismiss = { confirming = null }, onOpen = { trust ->
+            confirming = null
+            linkDomain(url)?.takeIf { trust }?.let { d -> scope.launch { library.setLinkDomainTrusted(d, true) } }
+            openOutside(url)
+        })
+    }
+}
+
+/** Asks before leaving the app: the full link with its domain in bold, Open, Copy, Cancel, and "Don't ask again for <domain>". */
+@Composable
+private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trust: Boolean) -> Unit) {
+    val domain = linkDomain(url)
+    var trust by remember(url) { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val notices = LocalNotices.current
+    val copied = stringResource(Res.string.link_copied)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.link_open_title)) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.link_open_hint), Modifier.padding(bottom = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
+                Text(boldDomain(url, domain), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (domain != null) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = Spacing.md).toggleable(trust, role = Role.Checkbox) { trust = it },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(trust, null)
+                        Text(stringResource(Res.string.link_dont_ask, domain), Modifier.padding(start = Spacing.sm), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { ConfirmButton(stringResource(Res.string.link_open), Icons.AutoMirrored.Filled.OpenInNew, { onOpen(trust) }) },
+        dismissButton = {
+            Row {
+                TextButton({
+                    clipboard.setText(AnnotatedString(url))
+                    onDismiss()
+                    notices.show(copied)
+                }) { Text(stringResource(Res.string.link_copy)) }
+                TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) }
+            }
+        },
+    )
+}
+
+private fun boldDomain(url: String, domain: String?): AnnotatedString = buildAnnotatedString {
+    val at = domain?.let { url.indexOf(it, ignoreCase = true) } ?: -1
+    if (domain == null || at < 0) {
+        append(url)
+        return@buildAnnotatedString
+    }
+    append(url, 0, at)
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(url, at, at + domain.length) }
+    append(url, at + domain.length, url.length)
+}
+
+/**
+ * A page header's description, clamped to three lines behind Show more. [startExpanded] opens it at first, for a header in the side pane
+ * where there is room (#159); Show less is offered only when the text runs past three lines.
+ */
+@Composable
+internal fun HeaderDescription(text: String, context: LinkContext, startExpanded: Boolean) {
+    var expanded by rememberSaveable(text, startExpanded) { mutableStateOf(startExpanded) }
+    var long by remember(text) { mutableStateOf(false) }
+    LinkedText(
+        text,
+        context,
+        Modifier.padding(top = Spacing.md),
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expanded) Int.MAX_VALUE else 3,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { long = if (expanded) it.lineCount > 3 else it.hasVisualOverflow },
+    )
+    if (long) TextButton({ expanded = !expanded }) { Text(stringResource(if (expanded) Res.string.channel_show_less else Res.string.channel_show_more)) }
+}

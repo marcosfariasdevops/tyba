@@ -1,0 +1,36 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class PlayerSnackbarTest {
+    @Test fun theAppsOneSnackbarShowsWhileThePlayerIsExpanded() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary()
+        val ui = testPlayerUi(library)
+        setContent { App(library, ui, desktop = DesktopUi()) }
+        ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+        ui.expanded = true
+        waitForIdle()
+        onRoot().performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.S)
+            keyUp(Key.CtrlLeft)
+        }
+        val saved = hasText(runBlocking { getString(Res.string.player_screenshot_failed) }, substring = true) or hasText("png", substring = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(saved).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(ui.expanded)
+    }
+}

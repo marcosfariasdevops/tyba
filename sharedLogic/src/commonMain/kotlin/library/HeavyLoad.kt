@@ -1,0 +1,92 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.Serializable
+
+/** A source with more subscriptions than this is under heavy load from the start of every round. */
+public const val HEAVY_SUBSCRIPTIONS: Int = 300
+
+/** Refusals (429/503) in one round from which the Pacer counts as having backed off repeatedly. */
+public const val HEAVY_REFUSALS: Int = 3
+
+/** Heavy load: more than [HEAVY_SUBSCRIPTIONS] subscriptions, [HEAVY_REFUSALS] or more refusals in the round, or more than 10% of its calls failed. */
+public fun heavyLoad(subscriptions: Int, refusals: Int, attempted: Int, failed: Int): Boolean =
+    subscriptions > HEAVY_SUBSCRIPTIONS || refusals >= HEAVY_REFUSALS || (attempted > 0 && failed * 10 > attempted)
+
+/** One quality lower, never below the lowest. */
+public fun ImageQuality.stepDown(): ImageQuality = ImageQuality.entries[(ordinal - 1).coerceAtLeast(0)]
+
+/** Thumbnails one quality step below what applies now (which already holds the Data saver choice, so Data saver stays the ceiling); avatars and banners unchanged. */
+public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (ImageKind.THUMBNAIL to this[ImageKind.THUMBNAIL].stepDown()))
+
+/** Calls and refusals counted in one hour, starting at [hour] (epoch millis). */
+@Serializable
+public data class HourCount(val hour: Long, val calls: Int, val refusals: Int)
+
+/**
+ * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
+ * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, and
+ * when a source limit lets it retry.
+ */
+@Serializable
+public data class SourceStats(
+    val hours: List<HourCount> = emptyList(),
+    val heavy: Boolean = false,
+    val lastRoundMillis: Long? = null,
+    val lastFullRefreshMillis: Long? = null,
+    val failures: Int = 0,
+    val skippedByCadence: Int = 0,
+    val retryAtMillis: Long? = null,
+)
+
+/** [count] added to the hour of [now]; hours older than 24 h dropped. */
+public fun SourceStats.withCalls(count: CallCount, now: Long): SourceStats {
+    val hour = now - now % HOUR_MILLIS
+    val kept = hours.filter { it.hour > now - DAY_MILLIS }
+    if (count == CallCount()) return copy(hours = kept)
+    val current = kept.firstOrNull { it.hour == hour } ?: HourCount(hour, 0, 0)
+    val merged = current.copy(calls = current.calls + count.calls, refusals = current.refusals + count.refusals)
+    return copy(hours = (kept.filter { it.hour != hour } + merged).sortedBy { it.hour })
+}
+
+/** Calls and refusals in the 24 h before [now]. */
+public fun SourceStats.last24h(now: Long): CallCount =
+    hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + CallCount(h.calls, h.refusals) }
+
+// why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
+public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
+    "${DEVICE_PREFIX}updates.stats.$source",
+    PrefScope.DEVICE,
+    SourceStats(),
+    { lenientJson.encodeToString(SourceStats.serializer(), it) },
+) { runCatching { lenientJson.decodeFromString(SourceStats.serializer(), it) }.getOrNull() }
+
+public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceStatsPref(source))
+
+/** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
+public suspend fun Library.isHeavyLoad(source: String): Boolean =
+    heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
+
+/** The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load (as the fetch does). */
+public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> =
+    combine(imagePrefs(), meteredImageQuality(), metered, sourceStats(source)) { base, saver, m, stats ->
+        val q = (if (m) saver[ImageKind.THUMBNAIL] else null) ?: base[ImageKind.THUMBNAIL]
+        if (heavyNow(source, { stats }, { 0 })) q.stepDown() else q
+    }
+
+/** Automatic image retries wait while [source] is under heavy load or a source limit has not lifted yet (grill #213 Q2); a tap always retries. */
+public suspend fun Library.sparesImages(source: String): Boolean =
+    isHeavyLoad(source) || db.subscriptions().sourceLimitErrors(source).any {
+        (it.removePrefix(SOURCE_LIMIT_PREFIX).toLongOrNull() ?: return@any false) > clock()
+    }
+
+// why: the one heavy-load rule between rounds; the lambdas keep RSS and a stored heavy flag from costing a read
+internal inline fun heavyNow(source: String, stats: () -> SourceStats, subscriptions: () -> Int): Boolean =
+    source != RSS_SOURCE && (stats().heavy || subscriptions() > HEAVY_SUBSCRIPTIONS)

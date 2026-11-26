@@ -3,10 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.core.library.chapterPages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs

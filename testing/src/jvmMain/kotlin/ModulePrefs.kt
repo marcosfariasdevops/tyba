@@ -1,38 +1,38 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveAction
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRule
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocationPref
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
-import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServer
-import io.gitlab.marcosfariasdev.tyba.core.network.TunnelServersPref
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
-import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
-import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
-import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
-import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceNamePref
-import io.gitlab.marcosfariasdev.tyba.core.sync.HandoffPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.PeerDetails
-import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
-import io.gitlab.marcosfariasdev.tyba.core.sync.RemotePlayback
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.core.sync.WireItem
-import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RemotePlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.reflect.Method
@@ -98,7 +98,9 @@ private fun declaredPrefs(anchor: Class<*>): Declared {
         val c = Class.forName(name, false, anchor.classLoader)
         if (c.isSynthetic || c.isAnonymousClass) continue
         val instance = if (c.declaredFields.any { it.name == "INSTANCE" && Modifier.isStatic(it.modifiers) }) c.getDeclaredField("INSTANCE").also { it.isAccessible = true }.get(null) else null
-        fun add(what: String, value: Any?) { if (value is Pref<*>) prefs["${c.simpleName}.$what"] = value }
+        fun add(what: String, value: Any?) {
+            if (value is Pref<*>) prefs["${c.simpleName}.$what"] = value
+        }
         for (f in c.declaredFields) {
             if (!Pref::class.java.isAssignableFrom(f.type) || f.isSynthetic) continue
             if (!Modifier.isStatic(f.modifiers)) continue
@@ -110,8 +112,12 @@ private fun declaredPrefs(anchor: Class<*>): Declared {
             val static = Modifier.isStatic(m.modifiers)
             val receiver = if (static) null else instance
             if (!static && receiver == null && !c.isEnum) continue
-            if (m.parameterCount == 0 && (static || receiver != null)) { m.isAccessible = true; add(m.cleanName(), m.invoke(receiver)) }
-            else if (static || c.isEnum) families += "${c.simpleName}.${m.cleanName()}"
+            if (m.parameterCount == 0 && (static || receiver != null)) {
+                m.isAccessible = true
+                add(m.cleanName(), m.invoke(receiver))
+            } else if (static || c.isEnum) {
+                families += "${c.simpleName}.${m.cleanName()}"
+            }
         }
     }
     return Declared(prefs, families)
@@ -122,8 +128,11 @@ private fun Method.cleanName(): String = name.substringBefore('$')
 /** Fully qualified names of the classes in the output root (a directory or a jar) that holds [anchor]. */
 private fun classNames(anchor: Class<*>): List<String> {
     val root = File(anchor.protectionDomain.codeSource.location.toURI())
-    val entries = if (root.isDirectory) root.walk().filter { it.isFile }.map { it.relativeTo(root).path }.toList()
-    else JarFile(root).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
+    val entries = if (root.isDirectory) {
+        root.walk().filter { it.isFile }.map { it.relativeTo(root).path }.toList()
+    } else {
+        JarFile(root).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
+    }
     return entries.filter { it.endsWith(".class") && !it.startsWith("META-INF") && !it.endsWith("module-info.class") }
         .map { it.removeSuffix(".class").replace(File.separatorChar, '.').replace('/', '.') }
 }
@@ -131,8 +140,11 @@ private fun classNames(anchor: Class<*>): List<String> {
 /** A value other than the default that [p] can store, one rule for every module. */
 public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
     p.key.startsWith("datasaver.images.") -> ImageQuality.LOW
+
     p.key.endsWith(".density") -> FeedDensity.LIST
+
     p.key.startsWith("segments.") && p.key.endsWith(".color") -> 0xFF112233L
+
     else -> when (val d = p.default) {
         null -> "x"
         is Boolean -> !d

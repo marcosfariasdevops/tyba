@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,27 +29,47 @@ public class FakeEngine(
         state.value = (loadedState?.invoke(source) ?: EngineState(loaded = true, positionMillis = source.startMillis, live = source.live))
             .copy(started = autoStart, rendered = autoStart, volume = old.volume, muted = old.muted)
     }
+
     /** Playback really begins: frames advance. */
     public fun begin() = state.update { it.copy(started = true, rendered = true, playing = true) }
+
     /** The source reaches its end; [EngineEvent.Ended] fires once per load. */
     public fun finish() {
         state.update { it.copy(ended = true, playing = false) }
-        if (!endedSent) { endedSent = true; events.tryEmit(EngineEvent.Ended) }
+        if (!endedSent) {
+            endedSent = true
+            events.tryEmit(EngineEvent.Ended)
+        }
     }
     override fun play() = state.update { it.copy(playing = true) }
     override fun pause() = state.update { it.copy(playing = false) }
-    override fun stop() { state.value = state.value.let { EngineState(volume = it.volume, muted = it.muted) } }
-    override fun seekTo(millis: Long) { seeks += millis; state.update { it.copy(positionMillis = millis) } }
+    override fun stop() {
+        state.value = state.value.let { EngineState(volume = it.volume, muted = it.muted) }
+    }
+    override fun seekTo(millis: Long) {
+        seeks += millis
+        state.update { it.copy(positionMillis = millis) }
+    }
     override fun seekToLiveEdge() = state.update { it.copy(atLiveEdge = true) }
     override fun setSpeed(speed: Float) = state.update { it.copy(speed = speed) }
     override fun setVolume(volume: Float) = state.update { it.copy(volume = volume, muted = false) }
     override fun setMuted(muted: Boolean) = state.update { it.copy(muted = muted) }
-    override fun setSkipSilence(enabled: Boolean) { silenceSkipped = enabled }
-    override fun setNormalizeVolume(enabled: Boolean) { volumeNormalized = enabled }
-    override fun setMaxHeight(height: Int?) { cap = height }
+    override fun setSkipSilence(enabled: Boolean) {
+        silenceSkipped = enabled
+    }
+    override fun setNormalizeVolume(enabled: Boolean) {
+        volumeNormalized = enabled
+    }
+    override fun setMaxHeight(height: Int?) {
+        cap = height
+    }
     override fun selectAudio(trackId: String) = state.update { it.copy(selectedAudio = trackId) }
     override fun selectSubtitle(trackId: String?) = state.update { it.copy(selectedSubtitle = trackId) }
-    override fun frameStep(forward: Boolean) { frameSteps += forward }
-    override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) { navigation = hasPrevious to hasNext }
+    override fun frameStep(forward: Boolean) {
+        frameSteps += forward
+    }
+    override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {
+        navigation = hasPrevious to hasNext
+    }
     override fun release() {}
 }

@@ -1,0 +1,133 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
+
+import java.net.InetAddress
+import java.util.Base64
+
+/** A WireGuard client config with one server, reduced to what a userspace tunnel needs. */
+public data class WireGuardConfig(
+    val name: String,
+    val privateKey: String,
+    val addresses: List<String>,
+    val dns: List<String>,
+    val mtu: Int?,
+    val peer: WireGuardPeer,
+)
+
+/** The server of a [WireGuardConfig]. */
+public data class WireGuardPeer(
+    val publicKey: String,
+    val presharedKey: String?,
+    val endpointHost: String,
+    val endpointPort: Int,
+    val allowedIps: List<String>,
+    val keepalive: Int?,
+)
+
+/** Why a config file was refused. */
+public enum class ConfigProblem { TOO_LARGE, NO_INTERFACE, NO_PRIVATE_KEY, BAD_KEY, NO_ADDRESS, NO_PEER, MORE_THAN_ONE_PEER, NO_ENDPOINT }
+
+/** A config file that [parseWireGuardConfig] refused. */
+public class WireGuardConfigException(public val problem: ConfigProblem) : IllegalArgumentException(problem.name)
+
+private const val MAX_CONFIG_BYTES = 16 * 1024
+private const val DEFAULT_KEEPALIVE = 25
+
+private fun validKey(text: String): Boolean = runCatching { Base64.getDecoder().decode(text).size == 32 }.getOrDefault(false)
+
+private fun Map<String, List<String>>.list(key: String): List<String> =
+    this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+
+/**
+ * Reads a wg-quick style file with one peer. Keys the tunnel does not use (PostUp, PreDown, Table, SaveConfig, ListenPort and the rest)
+ * are dropped, so a file can never run a command. Throws [WireGuardConfigException].
+ */
+public fun parseWireGuardConfig(name: String, text: String): WireGuardConfig {
+    if (text.toByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
+    var seenInterface = false
+    var current: MutableMap<String, MutableList<String>>? = null
+    val iface = mutableMapOf<String, MutableList<String>>()
+    val peers = mutableListOf<MutableMap<String, MutableList<String>>>()
+    for (raw in text.lineSequence()) {
+        val line = raw.substringBefore('#').substringBefore(';').trim()
+        if (line.isEmpty()) continue
+        if (line.startsWith("[") && line.endsWith("]")) {
+            current = when (line.substring(1, line.length - 1).trim().lowercase()) {
+                "interface" -> iface.also { seenInterface = true }
+                "peer" -> mutableMapOf<String, MutableList<String>>().also { peers += it }
+                else -> null
+            }
+            continue
+        }
+        val eq = line.indexOf('=')
+        if (eq < 0) continue
+        current?.getOrPut(line.substring(0, eq).trim().lowercase()) { mutableListOf() }?.add(line.substring(eq + 1).trim())
+    }
+    if (!seenInterface) throw WireGuardConfigException(ConfigProblem.NO_INTERFACE)
+    val privateKey = iface["privatekey"]?.firstOrNull()?.takeIf { it.isNotEmpty() } ?: throw WireGuardConfigException(ConfigProblem.NO_PRIVATE_KEY)
+    if (!validKey(privateKey)) throw WireGuardConfigException(ConfigProblem.BAD_KEY)
+    val addresses = iface.list("address").ifEmpty { throw WireGuardConfigException(ConfigProblem.NO_ADDRESS) }
+    if (peers.isEmpty()) throw WireGuardConfigException(ConfigProblem.NO_PEER)
+    if (peers.size > 1) throw WireGuardConfigException(ConfigProblem.MORE_THAN_ONE_PEER)
+    val peer = peers.single()
+    val publicKey = peer["publickey"]?.firstOrNull()?.takeIf(::validKey) ?: throw WireGuardConfigException(ConfigProblem.BAD_KEY)
+    val preshared = peer["presharedkey"]?.firstOrNull()?.takeIf { it.isNotEmpty() }?.also { if (!validKey(it)) throw WireGuardConfigException(ConfigProblem.BAD_KEY) }
+    val (host, port) = parseEndpoint(peer["endpoint"]?.firstOrNull()) ?: throw WireGuardConfigException(ConfigProblem.NO_ENDPOINT)
+    return WireGuardConfig(
+        name = name,
+        privateKey = privateKey,
+        addresses = addresses,
+        // why: wg-quick allows search domains in DNS, which the tunnel's resolver cannot take
+        dns = iface.list("dns").filter(::isIpLiteral),
+        mtu = iface["mtu"]?.firstOrNull()?.toIntOrNull(),
+        peer = WireGuardPeer(
+            publicKey = publicKey,
+            presharedKey = preshared,
+            endpointHost = host,
+            endpointPort = port,
+            allowedIps = peer.list("allowedips").ifEmpty { listOf("0.0.0.0/0", "::/0") },
+            keepalive = peer["persistentkeepalive"]?.firstOrNull()?.toIntOrNull() ?: DEFAULT_KEEPALIVE,
+        ),
+    )
+}
+
+private fun parseEndpoint(text: String?): Pair<String, Int>? {
+    if (text.isNullOrBlank()) return null
+    val (host, port) = hostPort(text.trim(), 0)
+    return if (host.isNotBlank() && port in 1..65535) host to port else null
+}
+
+/**
+ * The file wireproxy reads: the interface and peer of this config, the endpoint as the literal [endpoint] (resolved by the app),
+ * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
+ */
+internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: Int, user: String, password: String): String {
+    val host = endpoint.hostAddress.substringBefore('%')
+    val literal = if (':' in host) "[$host]" else host
+    return buildString {
+        appendLine("[Interface]")
+        appendLine("PrivateKey = $privateKey")
+        appendLine("Address = ${addresses.joinToString(", ")}")
+        // why: a config without DNS still has to resolve names inside the tunnel, so it asks a public resolver through it
+        appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
+        mtu?.let { appendLine("MTU = $it") }
+        appendLine()
+        appendLine("[Peer]")
+        appendLine("PublicKey = ${peer.publicKey}")
+        peer.presharedKey?.let { appendLine("PresharedKey = $it") }
+        appendLine("Endpoint = $literal:${peer.endpointPort}")
+        appendLine("AllowedIPs = ${peer.allowedIps.joinToString(", ")}")
+        peer.keepalive?.let { appendLine("PersistentKeepalive = $it") }
+        appendLine()
+        appendLine("[Socks5]")
+        appendLine("BindAddress = 127.0.0.1:$socksPort")
+        appendLine("Username = $user")
+        appendLine("Password = $password")
+    }
+}
+
+/** A name for a server imported from [fileName]: the file name without ".conf", at most 64 characters, unique among [taken]. */
+public fun serverName(fileName: String, taken: Collection<String>): String {
+    val base = fileName.substringAfterLast('/').substringAfterLast('\\').removeSuffix(".conf").trim().take(64).ifEmpty { "WireGuard" }
+    if (base !in taken) return base
+    return generateSequence(2) { it + 1 }.map { "$base ($it)" }.first { it !in taken }
+}

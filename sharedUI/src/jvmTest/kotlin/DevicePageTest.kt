@@ -1,0 +1,80 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalTestApi::class)
+class DevicePageTest {
+    private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
+
+    private val db = testDatabase()
+
+    private fun paired(): Library = testLibrary(db).also {
+        runBlocking {
+            db.sync().putDevice(SyncDevice("p", "Pixel 8", "cert", 1_700_000_000_000))
+            db.sync().putPeer(SyncPeer("p", lastAddress = "192.168.1.42:47110"))
+            db.settings().put(
+                Setting(
+                    "device.sync.details",
+                    """{"p":{"app":"0.14.2","platform":"Android 16 · Google Pixel 8","protocol":$SYNC_PROTOCOL,"connectedAtMillis":1000,""" +
+                        """"sent":14,"received":231,"takes":["SETTINGS","SUBSCRIPTIONS"],"handoff":true,"relays":true}}""",
+                ),
+            )
+        }
+    }
+
+    private fun ComposeUiTest.show(library: Library) =
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+
+    @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
+        val library = paired()
+        show(library)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("device-p").performScrollTo().performClick()
+        onNodeWithTag("device-page").assertExists()
+        onNodeWithText("Android 16 · Google Pixel 8").assertExists()
+        onNodeWithText(str(Res.string.devices_app, "0.14.2", SYNC_PROTOCOL.toString())).assertExists()
+        onNodeWithText(str(Res.string.devices_last_counts, "14", "231")).assertExists()
+        onNodeWithText(str(Res.string.devices_relays_yes)).assertExists()
+        onNodeWithText(str(Res.string.sync_type_subscriptions)).assertExists()
+        onNodeWithTag("copy-192.168.1.42:47110").assertExists()
+        onNodeWithTag("device-trail").performClick()
+        onNodeWithTag("device-page").assertDoesNotExist()
+        onNodeWithTag("device-p").assertExists()
+    }
+
+    @Test fun aRequestFromTheTrayOpensThatDevicesPage() = runComposeUiTest {
+        val library = paired()
+        requestedDevicePage.value = "p"
+        show(library)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isNotEmpty() }
+        assertNull(requestedDevicePage.value)
+    }
+
+    @Test fun thePageSavesTheVpnAddressAndRemovesTheDevice() = runComposeUiTest {
+        val library = paired()
+        show(library)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("device-p").performScrollTo().performClick()
+        onNodeWithTag("device-address").performScrollTo().performTextInput("100.64.0.2")
+        onNodeWithTag("device-address-save").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { db.sync().peer("p")?.address } == "100.64.0.2" }
+        onNodeWithTag("device-remove").performScrollTo().performClick()
+        onNodeWithText(str(Res.string.devices_remove)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { db.sync().device("p") } == null }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isEmpty() }
+        assertEquals(emptyList(), runBlocking { db.sync().devices() })
+    }
+}

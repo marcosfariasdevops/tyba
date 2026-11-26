@@ -1,0 +1,150 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private val ENTRY = CacheEntry.exploreSections("s")
+private val SECTIONS = listOf(FeedSection("a", "A"))
+
+class SourceCacheTest {
+    @Test fun aFreshRowStandsInForTheSourceAndAStaleOneIsFetchedAgain() = runBlocking<Unit> {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        l.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
+        var calls = 0
+        suspend fun get() = l.cachedOrFetch(ENTRY) {
+            calls++
+            listOf(FeedSection("v$calls", "V"))
+        }
+        assertEquals("v1", get().single().id)
+        now += 6 * 60 * 60_000L - 1
+        assertEquals("v1", get().single().id)
+        now += 1
+        assertEquals("v2", get().single().id)
+        assertEquals(2, calls)
+    }
+
+    @Test fun aRowFromAClockAheadOfOursIsNotFresh() = runBlocking<Unit> {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        l.write(ENTRY, SECTIONS)
+        now -= 10
+        assertFalse(l.read(ENTRY)!!.fresh)
+        assertEquals("ours", l.cachedOrFetch(ENTRY) { listOf(FeedSection("ours", "O")) }.single().id)
+    }
+
+    @Test fun aFailedFetchStoresNothing() = runBlocking<Unit> {
+        val l = testLibrary()
+        runCatching { l.cachedOrFetch(ENTRY) { error("down") } }
+        assertNull(l.db.channelCache().get("s", "", "explore:sections"))
+    }
+
+    @Test fun pruneDropsRowsAndFilesPastTheKeepTime() = runBlocking<Unit> {
+        val dir = Files.createTempDirectory("tyba-cache-test").toFile()
+        try {
+            var now = CACHE_KEEP_MILLIS * 2
+            val l = Library(testDatabase(), clock = { now }, cacheDir = dir)
+            l.write(CacheEntry.channelHeader("s", "old"), Creator("old", "O", "u"))
+            val subs = File(dir, SUBTITLES_DIR).apply { mkdirs() }
+            val oldFile = File(subs, "old.vtt").apply {
+                writeText("x")
+                setLastModified(1_000)
+            }
+            now += CACHE_KEEP_MILLIS + 1
+            val newFile = File(subs, "new.vtt").apply {
+                writeText("x")
+                setLastModified(now)
+            }
+            l.write(CacheEntry.channelHeader("s", "new"), Creator("new", "N", "u"))
+            l.pruneCaches()
+            assertNull(l.db.channelCache().get("s", "old", "creator"))
+            assertNotNull(l.db.channelCache().get("s", "new", "creator"))
+            assertFalse(oldFile.exists())
+            assertTrue(newFile.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun lruMapKeepsTheEntriesUsedLast() {
+        val m = lruMap<String, Int>(2)
+        m["a"] = 1
+        m["b"] = 2
+        m["a"]
+        m["c"] = 3
+        assertEquals(setOf("a", "c"), m.keys)
+    }
+
+    @Test fun reuseOffAlwaysAsksTheSource() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(ReuseHeadersPref, ReuseHeaders.OFF)
+        l.write(ENTRY, SECTIONS)
+        assertFalse(l.read(ENTRY)!!.fresh)
+        var calls = 0
+        l.cachedOrFetch(ENTRY) {
+            calls++
+            SECTIONS
+        }
+        assertEquals(1, calls)
+    }
+
+    @Test fun entriesKeepTheStoredKeys() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.write(CacheEntry.channelHeader("src", "c1"), Creator("c1", "C", "u"))
+        assertNotNull(l.db.channelCache().get("src", "c1", "creator"))
+        for (t in CreatorTab.entries) {
+            l.write(CacheEntry.channelTab("src", "c1", t), TabPage())
+            assertNotNull(l.db.channelCache().get("src", "c1", "tab:" + t.name.lowercase()), t.name)
+        }
+        l.write(CacheEntry.exploreSections("src"), SECTIONS)
+        assertNotNull(l.db.channelCache().get("src", "", "explore:sections"))
+        l.write(CacheEntry.explorePage("src", "trending"), Page<Item>(emptyList()))
+        assertNotNull(l.db.channelCache().get("src", "", "explore:feed:trending"))
+    }
+
+    @Test fun aRowStoredBeforeIsFound() = runBlocking<Unit> {
+        val l = testLibrary(clock = { 5_000 })
+        l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", lenientJson.encodeToString(Creator("c1", "C", "u")), 5_000))
+        val got = l.read(CacheEntry.channelHeader("src", "c1"))!!
+        assertEquals("C", got.value.name)
+        assertTrue(got.fresh)
+    }
+
+    @Test fun aRowThatNoLongerDecodesIsAbsent() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.channelCache().put(ChannelCacheEntry("src", "c1", "creator", "{not json", 0))
+        assertNull(l.read(CacheEntry.channelHeader("src", "c1")))
+    }
+
+    @Test fun headersAndPagesUseTheirOwnWindow() = runBlocking<Unit> {
+        var now = 1_000_000L
+        val l = testLibrary(clock = { now })
+        l.set(ReuseHeadersPref, ReuseHeaders.HOURS_6)
+        l.set(ReusePagesPref, ReusePages.MIN_15)
+        l.write(CacheEntry.channelHeader("src", "c1"), Creator("c1", "C", "u"))
+        l.write(CacheEntry.channelTab("src", "c1", CreatorTab.VIDEOS), TabPage())
+        now += 20 * 60_000L
+        assertTrue(l.read(CacheEntry.channelHeader("src", "c1"))!!.fresh)
+        assertFalse(l.read(CacheEntry.channelTab("src", "c1", CreatorTab.VIDEOS))!!.fresh)
+    }
+
+    @Test fun isFreshRule() {
+        assertTrue(isFresh(1000, 1000, 1))
+        assertFalse(isFresh(1000, 1001, 1))
+        assertFalse(isFresh(1000, 999, 10))
+    }
+}

@@ -1,22 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
-import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
-import kotlinx.coroutines.flow.StateFlow
-import java.io.File
-import java.io.IOException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 
 class DesktopDownloadHost(
     private val dataDir: File,
@@ -50,19 +50,30 @@ class DesktopDownloadHost(
         val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
         return withContext(Dispatchers.IO) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
-            try { coroutineScope {
-                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
-                // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
-                val killer = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { if (p.isAlive) p.destroyForcibly() } }
-                val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
-                val sb = StringBuilder()
-                p.inputStream.bufferedReader().forEachLine { sb.appendLine(it); onLine(it) }
-                val code = p.waitFor()
-                killer.cancel()
-                val tail = err.await()
-                if (code != 0) throw IOException("$cmd exited $code: $tail")
-                sb.toString()
-            } } catch (e: IOException) {
+            try {
+                coroutineScope {
+                    // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
+                    // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
+                    val killer = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            if (p.isAlive) p.destroyForcibly()
+                        }
+                    }
+                    val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
+                    val sb = StringBuilder()
+                    p.inputStream.bufferedReader().forEachLine {
+                        sb.appendLine(it)
+                        onLine(it)
+                    }
+                    val code = p.waitFor()
+                    killer.cancel()
+                    val tail = err.await()
+                    if (code != 0) throw IOException("$cmd exited $code: $tail")
+                    sb.toString()
+                }
+            } catch (e: IOException) {
                 // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
                 ensureActive()
                 throw e

@@ -18,7 +18,7 @@ val appVersion = providers.exec { commandLine("sh", file("scripts/version.sh").p
 allprojects { version = appVersion }
 
 // why: one root report (build/reports/kover/report.xml) is the [[coverage]] report mstack reads; androidApp has no JVM tests to measure
-val measured = listOf(":extension-api", ":core", ":testing", ":ui", ":desktopApp", ":harness")
+val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
 dependencies { measured.forEach { kover(project(it)) } }
 
 // why: the rules today's code breaks and spotlessApply cannot fix stay off, so touching a file never fails on code it did not change

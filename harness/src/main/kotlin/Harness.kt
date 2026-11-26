@@ -1,23 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpRequest
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.core.extension.IndexEntry
-import io.gitlab.marcosfariasdev.tyba.core.extension.MemoryStore
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoIndex
-import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
-import io.gitlab.marcosfariasdev.tyba.core.extension.nextBatch
-import io.gitlab.marcosfariasdev.tyba.core.extension.sendFrame
-import io.gitlab.marcosfariasdev.tyba.core.extension.requireLoadable
-import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
-import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -30,7 +30,10 @@ import java.io.File
 import java.security.SecureRandom
 import kotlin.io.encoding.Base64
 
-internal val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+internal val json = Json {
+    prettyPrint = true
+    ignoreUnknownKeys = true
+}
 
 @Serializable
 data class Exchange(val request: HttpRequest, val response: HttpResponse)
@@ -89,8 +92,13 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
 }
 
 suspend fun record(
-    ext: VerifiedExtension, call: String, args: List<String?>, live: HttpFetcher,
-    grants: List<String> = emptyList(), settings: Map<String, String> = emptyMap(), sourceId: String? = null,
+    ext: VerifiedExtension,
+    call: String,
+    args: List<String?>,
+    live: HttpFetcher,
+    grants: List<String> = emptyList(),
+    settings: Map<String, String> = emptyMap(),
+    sourceId: String? = null,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
@@ -99,7 +107,11 @@ suspend fun record(
 }
 
 private suspend fun recordChat(
-    ext: VerifiedExtension, itemId: String, live: HttpFetcher, grants: List<String>, sourceId: String?,
+    ext: VerifiedExtension,
+    itemId: String,
+    live: HttpFetcher,
+    grants: List<String>,
+    sourceId: String?,
     feed: suspend (ExtensionRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
@@ -109,9 +121,11 @@ private suspend fun recordChat(
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, sourceId = sourceId).use { rt ->
         val out = rt.invoke("chat", listOf(itemId))
         val ep = rt.chat(itemId)
-        if (ep.unavailable == null) feed(rt, ep) { frames ->
-            batches += frames
-            outputs += json.encodeToJsonElement(rt.chatParse(frames))
+        if (ep.unavailable == null) {
+            feed(rt, ep) { frames ->
+                batches += frames
+                outputs += json.encodeToJsonElement(rt.chatParse(frames))
+            }
         }
         out
     }
@@ -122,7 +136,13 @@ suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: Li
     recordChat(ext, itemId, live, grants, sourceId) { _, _, add -> batches.forEach { add(it) } }
 
 suspend fun recordChatLive(
-    ext: VerifiedExtension, itemId: String, seconds: Int, connector: ChatConnector, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null,
+    ext: VerifiedExtension,
+    itemId: String,
+    seconds: Int,
+    connector: ChatConnector,
+    live: HttpFetcher,
+    grants: List<String> = emptyList(),
+    sourceId: String? = null,
 ): Recording = recordChat(ext, itemId, live, grants, sourceId) { rt, ep, add ->
     val conn = connector.connect(ep.url!!, ep.binary)
     try {

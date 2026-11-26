@@ -1,0 +1,234 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** What a Download action may do for an item. */
+public enum class DownloadOffer {
+    /** No download row: Download starts one. */
+    AVAILABLE,
+
+    /** Failed or its file is missing: Download retries it ([DownloadManager.download] resumes). */
+    RETRY,
+
+    /** Queued, running or paused. */
+    QUEUED,
+
+    /** Downloaded, or playing from a local file. */
+    DONE,
+
+    /** The source gives nothing downloadable (`chooseDownload` says Unavailable, or the manager marked it so). */
+    UNAVAILABLE,
+}
+
+/** Where an item's actions are offered. */
+public sealed interface ItemContext {
+    /** A list's item menu. [queue]: offer play next and the queue toggle; [channel]: the item's channel is linked here, so hiding it may be offered. */
+    public data class Menu(val queue: Boolean = true, val channel: Boolean = true) : ItemContext
+
+    /** The player's action row for the playing item; [choice] is what its resolved streams allow to download, null until they are known. */
+    public data class Player(val live: Boolean, val offline: Boolean, val audioOnly: Boolean, val choice: DownloadChoice?) : ItemContext
+}
+
+/** One action offered on an item, with its state. */
+public sealed interface ItemAction {
+    /** Hide the item's channel: offered only for a channel that is not subscribed and not hidden yet. */
+    public data object HideChannel : ItemAction
+
+    /** Toggle membership of a built-in playlist (like, dislike, watch later); [on] is the item's current membership. */
+    public data class Builtin(val playlist: BuiltinPlaylist, val on: Boolean) : ItemAction
+
+    public data object SaveToPlaylist : ItemAction
+
+    /** Mark watched, or unwatched when [on]. Never offered on live items. */
+    public data class Watched(val on: Boolean) : ItemAction
+
+    public data object PlayNext : ItemAction
+
+    /** Add to the queue, or remove when [on] (already up next). */
+    public data class Queue(val on: Boolean) : ItemAction
+
+    /** Download the item (only its audio when [audioOnly]); does something only when [enabled]. */
+    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false) : ItemAction {
+        val enabled: Boolean get() = offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY
+    }
+
+    public data object OpenInBrowser : ItemAction
+}
+
+/** What an action did, for the surface to tell; the same event reads the same in a list and in the player. */
+public sealed interface ItemFeedback {
+    /** The item went into a built-in playlist (taking it out says nothing). */
+    public data class Saved(val playlist: BuiltinPlaylist) : ItemFeedback
+
+    public data object DownloadAdded : ItemFeedback
+
+    public data class ChannelHidden(val name: String) : ItemFeedback
+
+    /** A queue change. [undo] reverts it where it changed something; [QueueChange.ALREADY_QUEUED] offers [ItemAction.PlayNext] instead. */
+    public class Queued(public val change: QueueChange, public val undo: (suspend () -> Unit)?) : ItemFeedback
+
+    /** The surface picks the playlist (its dialog); nothing is changed yet. */
+    public data object ChoosePlaylist : ItemFeedback
+
+    /** The surface opens [url]. */
+    public data class Open(val url: String) : ItemFeedback
+}
+
+/** What an add-to-queue or play-next did, as told to the user. */
+public enum class QueueChange { ADDED, PLAYING_NEXT, MOVED_NEXT, ALREADY_QUEUED, ALREADY_NEXT }
+
+/** What the Library knows about an item that decides its actions. [downloadKnown] false: the download row is not read yet, so no download is offered. */
+internal data class ItemState(
+    val builtins: Set<BuiltinPlaylist> = emptySet(),
+    val download: DownloadEntry? = null,
+    val queued: Boolean = false,
+    val watched: Boolean = false,
+    val canHide: Boolean = false,
+    val downloadKnown: Boolean = true,
+)
+
+/** Null for live items: there is nothing to download. */
+internal fun downloadOffer(download: DownloadEntry?, live: Boolean, offline: Boolean, choice: DownloadChoice?): DownloadOffer? {
+    val status = download?.status
+    return when {
+        live -> null
+        offline || status == DownloadStatus.DONE -> DownloadOffer.DONE
+        status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING || status == DownloadStatus.PAUSED -> DownloadOffer.QUEUED
+        status == DownloadStatus.FAILED && download.error == UNAVAILABLE_ERROR -> DownloadOffer.UNAVAILABLE
+        choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
+        status == DownloadStatus.FAILED || status == DownloadStatus.MISSING -> DownloadOffer.RETRY
+        else -> DownloadOffer.AVAILABLE
+    }
+}
+
+/** The rule, pure: the actions offered on [item] in [context], in display order. */
+internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState): List<ItemAction> = buildList {
+    val builtins = BuiltinPlaylist.entries.map { ItemAction.Builtin(it, it in state.builtins) }
+    when (context) {
+        // why: a series card is not playable, so only what applies to a page is offered (ADR 0066)
+        is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) {
+            add(ItemAction.OpenInBrowser)
+        } else {
+            val live = item.type == ContentType.LIVE
+            // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
+            val unavailable = item.unavailable != null
+            if (context.channel && item.creatorId != null && state.canHide) add(ItemAction.HideChannel)
+            // why: a chapter is read, not played: no like, dislike or watch later (grill Q1)
+            if (!item.type.paged) addAll(builtins)
+            add(ItemAction.SaveToPlaylist)
+            if (!live && !unavailable) add(ItemAction.Watched(state.watched))
+            // why: a chapter is read, not played, so it never joins the queue (grill Q1)
+            if (context.queue && !unavailable && !item.type.paged) {
+                add(ItemAction.PlayNext)
+                add(ItemAction.Queue(state.queued))
+            }
+            // why: the menu has no retry or progress entry, so it offers only a fresh download
+            if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
+                add(ItemAction.Download(DownloadOffer.AVAILABLE))
+                // why: a chapter has no audio to keep (ADR 0079)
+                if (!item.type.paged) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
+            }
+            add(ItemAction.OpenInBrowser)
+        }
+
+        is ItemContext.Player -> {
+            addAll(builtins)
+            add(ItemAction.SaveToPlaylist)
+            val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
+            if (offer != null) add(ItemAction.Download(offer, context.audioOnly))
+        }
+    }
+}
+
+/**
+ * An item's offered actions and what performing one does, for the item menu and the player's action row alike.
+ * The surfaces only draw the actions and tell the [ItemFeedback].
+ */
+public class ItemActions(private val library: Library, private val downloads: DownloadManager) {
+    /** The player context of [n]: its resolved streams decide whether it can be downloaded. */
+    public fun player(n: NowPlaying): ItemContext.Player = ItemContext.Player(
+        n.live,
+        n.offline,
+        n.audioOnly,
+        n.streams?.let { chooseDownload(it, n.item.type, null, n.audioOnly, null, downloads.supportsManifests) },
+    )
+
+    /** The actions offered on [item] in [context], kept current from the Library. */
+    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> =
+        library.itemState(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
+
+    /** What [offered] shows before the Library answers: toggles off, no download. */
+    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> =
+        itemActions(item, context, ItemState(watched = library.itemStatusNow(item.source, item.itemId).watched, downloadKnown = false))
+
+    /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
+    public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {
+        ItemAction.HideChannel -> item.creatorId?.let { id ->
+            val name = item.creatorName.orEmpty()
+            library.hideChannel(HiddenChannel(item.source, id, name))
+            ItemFeedback.ChannelHidden(name)
+        }
+
+        is ItemAction.Builtin -> if (library.toggleBuiltin(action.playlist, item)) ItemFeedback.Saved(action.playlist) else null
+
+        ItemAction.SaveToPlaylist -> ItemFeedback.ChoosePlaylist
+
+        is ItemAction.Watched -> {
+            if (action.on) library.markUnwatched(item.source, item.itemId) else library.markWatched(item)
+            null
+        }
+
+        ItemAction.PlayNext -> queued(item, library.playNext(item), playNext = true)
+
+        is ItemAction.Queue -> if (action.on) {
+            library.removeFromQueue(item)
+            null
+        } else {
+            queued(item, library.enqueue(item), playNext = false)
+        }
+
+        is ItemAction.Download -> if (action.enabled) {
+            downloads.download(item, action.audioOnly)
+            ItemFeedback.DownloadAdded
+        } else {
+            null
+        }
+
+        ItemAction.OpenInBrowser -> ItemFeedback.Open(item.url)
+    }
+
+    private fun queued(item: PlayItem, r: QueueResult, playNext: Boolean): ItemFeedback.Queued {
+        val change = when (r.outcome) {
+            QueueOutcome.Added -> if (playNext && !r.upNextWasEmpty) QueueChange.PLAYING_NEXT else QueueChange.ADDED
+            QueueOutcome.MovedNext -> QueueChange.MOVED_NEXT
+            QueueOutcome.AlreadyQueued -> QueueChange.ALREADY_QUEUED
+            QueueOutcome.AlreadyNext -> QueueChange.ALREADY_NEXT
+        }
+        val changed = change != QueueChange.ALREADY_QUEUED && change != QueueChange.ALREADY_NEXT
+        return ItemFeedback.Queued(change, if (changed) ({ library.undoQueue(item, r) }) else null)
+    }
+}
+
+/** [ItemState] kept current: built-in playlists, the item's download row, up next, watched, and whether its channel can be hidden here. */
+internal fun Library.itemState(item: PlayItem, context: ItemContext = ItemContext.Menu()): Flow<ItemState> {
+    val creatorId = item.creatorId
+    val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) canHideChannel(item.source, creatorId) else flowOf(false)
+    return combine(
+        builtinsContaining(item),
+        db.downloads().observe().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+        queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+        itemStatus(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
+        canHide,
+    ) { b, d, q, w, h -> ItemState(b, d, q, w, h) }.distinctUntilChanged()
+}

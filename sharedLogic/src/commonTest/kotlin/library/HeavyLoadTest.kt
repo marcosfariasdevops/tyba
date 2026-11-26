@@ -1,0 +1,117 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class HeavyLoadTest {
+    @Test fun sizeTriggersHeavyLoad() {
+        assertFalse(heavyLoad(300, 0, 300, 0))
+        assertTrue(heavyLoad(301, 0, 0, 0))
+    }
+
+    @Test fun repeatedRefusalsTriggerHeavyLoad() {
+        assertFalse(heavyLoad(10, 2, 10, 0))
+        assertTrue(heavyLoad(10, 3, 10, 0))
+    }
+
+    @Test fun moreThanATenthFailingTriggersHeavyLoad() {
+        assertFalse(heavyLoad(100, 0, 100, 10))
+        assertTrue(heavyLoad(100, 0, 100, 11))
+        assertFalse(heavyLoad(100, 0, 0, 0))
+    }
+
+    @Test fun thumbnailsDropOneStepAndNeverBelowLow() {
+        assertEquals(ImageQuality.LOW, ImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.MEDIUM, ImagePrefs(mapOf(ImageKind.THUMBNAIL to ImageQuality.HIGH)).underHeavyLoad()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.LOW, ImagePrefs(mapOf(ImageKind.THUMBNAIL to ImageQuality.LOW)).underHeavyLoad()[ImageKind.THUMBNAIL])
+        assertEquals(ImageQuality.MEDIUM, ImagePrefs().underHeavyLoad()[ImageKind.AVATAR])
+    }
+
+    @Test fun dataSaverStaysTheCeiling() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.MEDIUM)
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        l.metered.value = true
+        assertEquals(ImageQuality.LOW, l.currentImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
+        l.metered.value = false
+        assertEquals(ImageQuality.MEDIUM, l.currentImagePrefs().underHeavyLoad()[ImageKind.THUMBNAIL])
+    }
+
+    @Test fun callsMergeIntoHoursAndAgeOut() {
+        val h = HOUR_MILLIS
+        val s = SourceStats().withCalls(CallCount(5, 1), 10 * h + 5).withCalls(CallCount(2, 0), 10 * h + 50).withCalls(CallCount(1, 1), 11 * h)
+        assertEquals(listOf(HourCount(10 * h, 7, 1), HourCount(11 * h, 1, 1)), s.hours)
+        assertEquals(CallCount(8, 2), s.last24h(11 * h))
+        assertEquals(CallCount(1, 1), s.last24h(10 * h + DAY_MILLIS + 1))
+        assertEquals(listOf(HourCount(11 * h, 1, 1)), s.withCalls(CallCount(), 10 * h + DAY_MILLIS).hours)
+    }
+
+    @Test fun sizeAloneMarksASourceHeavy() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore((0..HEAVY_SUBSCRIPTIONS).map { Subscription("big", "c$it", "c$it") })
+        l.db.subscriptions().insertIgnore(listOf(Subscription("small", "c", "c"), Subscription(RSS_SOURCE, "https://h/x", "x")))
+        assertTrue(l.isHeavyLoad("big"))
+        assertFalse(l.isHeavyLoad("small"))
+        assertFalse(l.isHeavyLoad(RSS_SOURCE))
+        l.set(sourceStatsPref("small"), SourceStats(heavy = true))
+        assertTrue(l.isHeavyLoad("small"))
+        assertTrue(sourceStatsPref("small").deviceOnly)
+    }
+
+    @Test fun roundStoresStatsAndClearsHeavyLoadBelowTriggers() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1")))
+        l.set(sourceStatsPref("a"), SourceStats(heavy = true))
+        l.refresh()
+        val stats = l.sourceStats("a").first()
+        assertFalse(stats.heavy)
+        assertEquals(1_000_000L, stats.lastRoundMillis)
+        assertEquals(1_000_000L, stats.lastFullRefreshMillis)
+    }
+
+    @Test fun sourceLimitedChannelsAreNotListedAsFailed() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(5)), Subscription("a", "c2", "c2", lastError = "boom")))
+        assertEquals(listOf("c2"), l.subscriptions.failed().first().map { it.creatorId })
+    }
+
+    @Test fun thumbnailQualityStepsDownUnderHeavyLoad() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
+        l.set(sourceStatsPref("ext"), SourceStats(heavy = true))
+        assertEquals(ImageQuality.MEDIUM, l.thumbnailQuality("ext").first())
+        l.set(sourceStatsPref(RSS_SOURCE), SourceStats(heavy = true))
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality(RSS_SOURCE).first())
+    }
+
+    @Test fun thumbnailQualityUsesSaverWhenMetered() = runBlocking<Unit> {
+        val l = testLibrary()
+        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
+        l.metered.value = true
+        assertEquals(ImageQuality.LOW, l.thumbnailQuality("ext").first())
+        l.metered.value = false
+        assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
+    }
+
+    @Test fun sparesImagesOnSourceLimit() = runBlocking<Unit> {
+        val l = testLibrary()
+        assertFalse(l.sparesImages("a"))
+        l.db.subscriptions().insertIgnore(listOf(Subscription("a", "c1", "c1", lastError = sourceLimitError(l.clock() + 60_000))))
+        assertTrue(l.sparesImages("a"))
+        l.db.subscriptions().setRefreshed("a", "c1", 0, sourceLimitError(l.clock() - 1))
+        assertFalse(l.sparesImages("a"))
+        l.set(sourceStatsPref("a"), SourceStats(heavy = true))
+        assertTrue(l.sparesImages("a"))
+    }
+}

@@ -1,0 +1,521 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TabView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.canHideChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hideChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistThumbnails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unhideChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.visibleLocalChannelItems
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
+
+@Serializable
+internal data class ChannelRoute(val source: String, val creatorId: String, val name: String? = null, val avatar: String? = null) : PushedRoute
+
+internal fun compactCount(n: Long): String {
+    val (div, unit) = when {
+        n >= 1_000_000_000 -> 1_000_000_000L to "B"
+        n >= 1_000_000 -> 1_000_000L to "M"
+        n >= 1_000 -> 1_000L to "K"
+        else -> return n.toString()
+    }
+    val tenths = n / (div / 10)
+    return if (tenths % 10 == 0L) "${tenths / 10}$unit" else "${tenths / 10}.${tenths % 10}$unit"
+}
+
+internal class ChannelItem(val play: PlayItem, val publishedAtMillis: Long?)
+
+@Composable
+private fun CreatorTab.label() = stringResource(
+    when (this) {
+        CreatorTab.VIDEOS -> Res.string.channel_tab_videos
+        CreatorTab.SHORTS -> Res.string.channel_tab_shorts
+        CreatorTab.LIVE -> Res.string.channel_tab_live
+        CreatorTab.PLAYLISTS -> Res.string.channel_tab_playlists
+        CreatorTab.COMMUNITY -> Res.string.channel_tab_community
+    },
+)
+
+@Composable
+private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
+
+@Composable
+private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
+
+/** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
+@Composable
+private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
+    val t = MaterialTheme.typography
+    Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SkeletonBox(Modifier.size(Sizes.avatarLarge).clip(CircleShape))
+            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                SkeletonBox(Modifier.fillMaxWidth(0.5f).height(lineDp(t.headlineSmall)))
+                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.3f).height(lineDp(t.bodyMedium)))
+                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.2f).height(lineDp(t.bodySmall)))
+            }
+            if (!compact) SkeletonBox(Modifier.size(width = 112.dp, height = 40.dp).clip(CircleShape))
+        }
+        if (compact) SkeletonBox(Modifier.padding(top = Spacing.sm).size(width = 112.dp, height = 40.dp).clip(CircleShape))
+    }
+}
+
+@Composable
+internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
+    val info by produceState<ChannelInfo?>(null, route) {
+        value = library.cachedChannelInfo(route.source, route.creatorId)
+        value = library.channelInfo(route.source, route.creatorId, route.name)
+    }
+    val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
+    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
+    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val player = LocalPlayerUi.current
+    val scope = rememberCoroutineScope()
+    var confirmUnsub by remember { mutableStateOf(false) }
+    var subscribing by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    val linkedIn by remember(route) { library.mediaLinks().map { it.of(SubKey(route.source, route.creatorId)).firstOrNull() } }.collectAsState(null)
+    val shell = LocalShell.current
+    val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
+    val remote = body.remote
+    val state = body.state
+
+    var refreshingLocal by remember(route) { mutableStateOf(false) }
+    val refreshing = if (remote) state?.loading == true && state.loadingMore.not() else refreshingLocal
+    // why: a channel with its own tabs refetches the open tab; one that shows the stored feed refreshes its subscription, which a channel not subscribed to has none of
+    val refresh: () -> Unit = {
+        if (remote) {
+            body.holder.refresh()
+        } else if (sub != null && !refreshingLocal) {
+            scope.launch {
+                refreshingLocal = true
+                try {
+                    library.refreshSubscription(route.source, route.creatorId)
+                } finally {
+                    refreshingLocal = false
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = maxWidth
+        // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
+        val compactPage = !paneSizeClass(width).atLeastMedium
+        val scroll = rememberBarScroll(BarKind.Medium)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
+                sub?.let { s -> NotifyBellAction(library, s) }
+                ViewAction(library, LayoutScreen.CHANNEL, density, width)
+                OverflowAction { close ->
+                    OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
+                        close()
+                        linking = true
+                    }
+                }
+            }
+            LoadingBar(state?.loading == true)
+            val d = density ?: return@Column
+            val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
+                val c = info
+                if (c == null) return@header ChannelHeaderSkeleton(inset, compact)
+                val name = c.name
+                val sourceName = sourceLabel(route.source, extensions)
+                val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
+                val subButton: @Composable () -> Unit = {
+                    if (sub == null) {
+                        FilledTonalButton({ subscribing = true }) {
+                            Text(stringResource(Res.string.channel_subscribe))
+                        }
+                    } else {
+                        OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                    }
+                }
+                val canHide by remember(route) { library.canHideChannel(route.source, route.creatorId) }.collectAsState(false)
+                val hiddenNow by remember(route) { library.pref(HiddenChannelsPref).map { l -> l.any { it.key == SubKey(route.source, route.creatorId) } } }.collectAsState(false)
+                val hideButton: @Composable () -> Unit = {
+                    if (canHide) {
+                        TextButton({ scope.launch { library.hideChannel(HiddenChannel(route.source, route.creatorId, c.name)) } }) { Text(stringResource(Res.string.hidden_channels_hide)) }
+                    } else if (hiddenNow) {
+                        TextButton({ scope.launch { library.unhideChannel(SubKey(route.source, route.creatorId)) } }) { Text(stringResource(Res.string.hidden_channels_unhide)) }
+                    }
+                }
+                Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
+                    c.banner?.let {
+                        Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                            AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge)
+                        Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
+                            Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            c.subscribers?.let {
+                                Text(stringResource(Res.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            linkedIn?.let { l ->
+                                Text(
+                                    stringResource(Res.string.media_link_part_of, l.name),
+                                    Modifier.clickable(onClickLabel = stringResource(Res.string.media_link_open), role = Role.Button) { shell.nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (!compact) {
+                            subButton()
+                            hideButton()
+                        }
+                    }
+                    if (compact) {
+                        Row(Modifier.padding(top = Spacing.sm)) {
+                            subButton()
+                            hideButton()
+                        }
+                    }
+                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
+                    c.error?.let { Text(stringResource(Res.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
+                    if (!c.hasUploads) {
+                        Text(
+                            stringResource(Res.string.channel_local_note),
+                            Modifier.padding(top = Spacing.sm),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            HeaderBeside(width, "channel", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
+                val layout = gridLayout(d, mainWidth)
+                RefreshBox(refreshing, refresh) {
+                    MediaGrid(layout) {
+                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
+                        channelBody(body, layout, mainWidth, library, { player.open(it) }, onOpenPlaylist)
+                    }
+                }
+            }
+        }
+    }
+
+    if (linking) AddToMediaLinkPicker(library, sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { linking = false }
+    if (subscribing) SubscribeDialog(library, route.source, CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar), { subscribing = false })
+    if (confirmUnsub) {
+        val name = info?.name ?: route.name.orEmpty()
+        ConfirmDialog(
+            title = stringResource(Res.string.subs_unsub_title),
+            text = stringResource(Res.string.subs_unsub_body, name),
+            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            destructive = true,
+            onConfirm = { scope.launch { library.subscriptions.remove(route.source, route.creatorId) } },
+            onDismiss = { confirmUnsub = false },
+        )
+    }
+}
+
+/** What a channel's uploads show: its own tabs from the source, or the stored feed for a channel whose source lists none. The channel page and a media link's channel tab both use it. */
+internal class ChannelBody(
+    val source: String,
+    val creatorId: String,
+    val name: String?,
+    val avatar: String?,
+    val info: ChannelInfo?,
+    val holder: ChannelTabs,
+    val tabs: List<CreatorTab>,
+    val tab: CreatorTab?,
+    val state: TabState?,
+    internal val local: List<ChannelItem>?,
+    val end: ListEnd,
+    val select: (CreatorTab) -> Unit,
+) {
+    val uploads: ChannelUploads get() = info.uploads
+    val remote: Boolean get() = uploads == ChannelUploads.REMOTE
+}
+
+/** The [ChannelBody] of channel [creatorId] on [source] once [info] is known; the picked tab survives recreation. */
+@Composable
+internal fun rememberChannelBody(library: Library, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?): ChannelBody {
+    val scope = rememberCoroutineScope()
+    var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
+    val holder = remember(source, creatorId) { library.channelTabs(scope, source, creatorId) }
+    val end by holder.end.collectAsState()
+    val tabs by holder.tabs.collectAsState()
+    val uploads = info.uploads
+    LaunchedEffect(holder, info) {
+        info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+    }
+    val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
+    val state = tab?.let { holder.state(it).collectAsState().value }
+    val local by remember(source, creatorId, info) {
+        if (uploads != ChannelUploads.LOCAL) {
+            flowOf(null)
+        } else {
+            library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
+        }
+    }.collectAsState(null)
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end) { t ->
+        savedTab = t.name
+        holder.select(t)
+    }
+}
+
+/** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide. */
+internal fun LazyGridScope.channelBody(
+    b: ChannelBody,
+    layout: GridLayout,
+    mainWidth: Dp,
+    library: Library,
+    open: (PlayItem) -> Unit,
+    onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
+) {
+    // why: a list is capped per column, a card grid only loses its edge padding
+    val gridWidth = if (layout.list) minOf(mainWidth, Sizes.listMax * layout.columns) else mainWidth - Spacing.sm * 2
+    val postColumns = ((gridWidth - layout.inset * 2) / Sizes.postColumn).toInt().coerceIn(1, 3)
+    when {
+        b.uploads == ChannelUploads.UNKNOWN -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+            Row(Modifier.height(48.dp).padding(horizontal = layout.inset), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp).clip(CircleShape)) }
+            }
+        }
+
+        b.uploads == ChannelUploads.LOCAL -> sectionHeader("uploads", layout) { stringResource(Res.string.channel_uploads) }
+
+        b.tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
+            PrimaryScrollableTabRow(
+                b.tabs.indexOf(b.tab).coerceAtLeast(0),
+                minTabWidth = 0.dp,
+                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+            ) {
+                b.tabs.forEach { t ->
+                    Tab(t == b.tab, { b.select(t) }, Modifier.height(48.dp)) {
+                        Text(
+                            t.label(),
+                            Modifier.padding(horizontal = Spacing.md),
+                            maxLines = 1,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (t == b.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        else -> b.tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
+    }
+    b.state?.error?.let { msg ->
+        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(Res.string.channel_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    val tab = b.tab
+    val state = b.state
+    if (tab == null) {
+        val list = b.local
+        when {
+            list == null -> if (b.info != null) loadingSkeletons(layout)
+
+            list.isEmpty() -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.channel_empty), Modifier.heightIn(max = 320.dp))
+            }
+
+            else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
+                MediaEntry(c.play, { open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
+            }
+        }
+    } else if (state != null) {
+        val page = state.page ?: TabPage()
+        when (state.view(tab)) {
+            TabView.LOADING -> if (tab == CreatorTab.COMMUNITY) {
+                items(3, key = { "skeleton$it" }, span = { GridItemSpan(maxLineSpan) }) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        repeat(postColumns) { SkeletonBox(Modifier.weight(1f).height(160.dp)) }
+                    }
+                }
+            } else {
+                loadingSkeletons(layout)
+            }
+
+            TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    Icons.Outlined.VideoLibrary,
+                    stringResource(if (tab == CreatorTab.VIDEOS) Res.string.channel_empty else Res.string.channel_tab_empty),
+                    Modifier.heightIn(max = 320.dp),
+                )
+            }
+
+            TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
+                RemotePlaylistCard(library, b.source, ref, layout) { onOpenPlaylist(RemotePlaylistRoute(b.source, ref.id, ref.title, ref.thumbnail, ref.itemCount ?: -1L, creatorId = ref.creator?.id ?: b.creatorId, creatorName = ref.creator?.name ?: b.info?.name ?: b.name, creatorAvatar = ref.creator?.avatar ?: b.info?.avatar ?: b.avatar)) }
+            }
+
+            TabView.POSTS -> if (postColumns > 1) {
+                items(page.posts.chunked(postColumns), key = { "$tab/${it.first().id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "posts" }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                        row.forEach { PostCard(it, b.source, Modifier.weight(1f)) }
+                        repeat(postColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            } else {
+                items(page.posts, key = { "$tab/${it.id}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "post" }) { post ->
+                    Box(Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.xs), contentAlignment = Alignment.TopCenter) {
+                        PostCard(post, b.source, Modifier.widthIn(max = Sizes.listMax))
+                    }
+                }
+            }
+
+            TabView.ITEMS -> items(page.items, key = { "$tab/${it.id}" }, contentType = { "item" }) {
+                val play = it.toPlayItem(b.source)
+                MediaEntry(play, { open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
+            }
+        }
+        if (state.loadingMore && tab != CreatorTab.COMMUNITY) {
+            moreSkeletons(layout)
+        } else if (b.end != ListEnd.NONE) {
+            pagedFooter(b.holder, Res.string.channel_load_more)
+        }
+    }
+}
+
+@Composable
+private fun RemotePlaylistCard(library: Library, source: String, ref: PlaylistRef, layout: GridLayout, onClick: () -> Unit) {
+    val thumbs by produceState(library.playlistThumbs.peek(source, ref.id) ?: ref.thumbnails.ifEmpty { listOf(ref.thumbnail) }, source, ref.id) {
+        value = library.playlistThumbnails(source, ref).ifEmpty { listOf(ref.thumbnail) }
+    }
+    val count = ref.itemCount?.let { stringResource(Res.string.channel_playlist_count, it.toInt()) }
+    val open = stringResource(Res.string.a11y_sr_playlist_open)
+    val description = listOfNotNull(ref.title, count).joinToString(", ")
+    val interaction = remember { MutableInteractionSource() }
+    val art = @Composable { modifier: Modifier ->
+        Box(modifier.clearAndSetSemantics {}) {
+            Mosaic(if (thumbs.size >= PREVIEW_COUNT) thumbs else thumbs.take(1), Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.fillMaxSize())
+            if (ref.itemCount != null) {
+                Badge(Alignment.BottomEnd) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                        BadgeIcon(Icons.AutoMirrored.Filled.PlaylistPlay, null)
+                        Text("${ref.itemCount}", style = MaterialTheme.typography.labelSmall, color = OnScrim)
+                    }
+                }
+            }
+        }
+    }
+    val semantics = Modifier.semantics(mergeDescendants = true) {
+        contentDescription = description
+        role = Role.Button
+    }
+    if (layout.list) {
+        Row(
+            Modifier.fillMaxWidth().background(hoverTone(interaction)).clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics)
+                .padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            art(Modifier.width(Sizes.rowThumbnail).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+            Column(Modifier.weight(1f).padding(start = Spacing.md).clearAndSetSemantics {}) {
+                Text(ref.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (count != null) Text(count, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else {
+        Column(
+            Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction))
+                .clickable(interaction, LocalIndication.current, onClickLabel = open, role = Role.Button, onClick = onClick).then(semantics).padding(Spacing.sm),
+        ) {
+            art(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large))
+            Text(ref.title, Modifier.padding(top = Spacing.sm).clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}

@@ -1,0 +1,53 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class SearchChannelsTest {
+    private fun video(creator: String) = SourcedItem("s", Item("v$creator", ContentType.VIDEO, "t", "u", CreatorRef(creator, "Name $creator")))
+    private fun sub(id: String, name: String) = Subscription("s", id, name)
+    private fun ids(l: List<ChannelRoute>) = l.map { it.creatorId }
+
+    @Test
+    fun matchingSubsFirstThenResultCreatorsDeduplicated() {
+        val subs = listOf(sub("x", "Cat Videos"), sub("y", "Dogs"), sub("b", "cat b"))
+        val items = listOf(video("a"), video("b"), video("a"))
+        assertEquals(listOf("x", "b", "a"), ids(searchChannels(items, subs, "cat", listOf("s"))))
+    }
+
+    @Test
+    fun emptyQueryMatchesNoSubscription() {
+        assertEquals(listOf("a"), ids(searchChannels(listOf(video("a")), listOf(sub("x", "Cat")), "", listOf("s"))))
+    }
+
+    @Test
+    fun onlyChannelsOfTheScopedSourcesAreListed() {
+        val subs = listOf(Subscription("tw", "t1", "Cat Twitch"), Subscription("yt", "y1", "Cat YouTube"))
+        val items = listOf(SourcedItem("yt", video("a").item), video("b"))
+        assertEquals(listOf("t1", "b"), ids(searchChannels(items, subs, "cat", listOf("tw", "s"))))
+        assertEquals(listOf("y1", "a"), ids(searchChannels(items, subs, "cat", listOf("yt"))))
+    }
+
+    @Test
+    fun stripShowsCountAndOpens() = runComposeUiTest {
+        var all = 0
+        var opened: ChannelRoute? = null
+        val channels = (1..25).map { ChannelRoute("s", "c$it", "Chan $it") }
+        setContent { TestHost(testLibrary(), shell = testShell(openChannel = { opened = it })) { ChannelStrip(channels) { all++ } } }
+        val label = runBlocking { getString(Res.string.search_channels_see_all, 25) }
+        onNodeWithText(label).performClick()
+        assertEquals(1, all)
+        onNodeWithText("Chan 1").performClick()
+        assertEquals(channels[0], opened)
+    }
+}

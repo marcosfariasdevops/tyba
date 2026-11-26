@@ -1,0 +1,229 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SECTIONS_SRC = "test.ext"
+private fun entry(id: String) = Item(id, ContentType.VIDEO, id.uppercase(), "u")
+private val show = Series("sr", "Show", "u", sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private class Rig(
+    val chosenSection: String? = null,
+    val cached: (String) -> List<Item>? = { null },
+    val loader: suspend (String, Int) -> List<Item> = { _, _ -> listOf(entry("c1")) },
+    val paging: suspend (SectionWalk) -> SectionWalk = { it },
+    val cursor: String? = null,
+) {
+    val dispatcher = Dispatchers.Default.limitedParallelism(1)
+    val scope = CoroutineScope(dispatcher + SupervisorJob())
+    val library = testLibrary()
+    val loads = MutableStateFlow(emptyList<String>())
+    val progressAsks = mutableListOf<List<String>>()
+    val shelfScopes = mutableListOf<CoroutineScope>()
+    val holder = SeriesSections(
+        scope, library, SECTIONS_SRC, chosenSection, null,
+        cached = { ref -> cached(ref.sectionId!!)?.let { SectionWalk(library, SECTIONS_SRC, ref, it, null) } },
+        load = { w ->
+            val id = w.ref.sectionId!!
+            loads.update { it + id }
+            SectionWalk(library, SECTIONS_SRC, w.ref, loader(id, loads.value.count { it == id }), cursor)
+        },
+        next = paging,
+        progressOf = { ids ->
+            progressAsks += ids
+            flowOf(emptyMap())
+        },
+        shelfOf = { s, series, _ ->
+            shelfScopes += s
+            library.comicShelf(s, SECTIONS_SRC, series)
+        },
+    )
+
+    fun loadsOf(id: String) = loads.value.count { it == id }
+    fun page(id: String) = holder.state.value.pages[id]
+    suspend fun until(check: (SeriesSectionsState) -> Boolean) = withTimeout(5_000) { holder.state.first(check) }
+    fun run(block: suspend Rig.() -> Unit) = try {
+        runBlocking(dispatcher) { block() }
+    } finally {
+        scope.cancel()
+    }
+}
+
+class SeriesSectionsTest {
+    @Test
+    fun theCachedPageShowsThenTheFetchReplacesIt() {
+        val gate = CompletableDeferred<Unit>()
+        Rig(cached = { listOf(entry("c0")) }, loader = { _, _ ->
+            gate.await()
+            listOf(entry("c1"), entry("c2"))
+        }).run {
+            holder.show(show)
+            until { it.pages["s1"] != null }
+            assertEquals(listOf("c0"), page("s1")!!.items.map { it.itemId })
+            assertEquals(-1, page("s1")!!.generation)
+            gate.complete(Unit)
+            until { it.pages["s1"]?.generation == 0 }
+            assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
+        }
+    }
+
+    @Test
+    fun theOpenAndTheFirstSectionLoad() {
+        Rig(chosenSection = "s2").run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 && it.pages["s2"]?.generation == 0 }
+            assertEquals(1, loadsOf("s2"))
+            assertEquals(1, loadsOf("s1"))
+            assertEquals("s2", holder.state.value.section?.id)
+        }
+    }
+
+    @Test
+    fun aPickedSectionTheSeriesLacksFallsBackToTheFirst() {
+        Rig(chosenSection = "gone").run {
+            holder.show(show)
+            until { it.pages["s1"] != null }
+            assertEquals("s1", holder.state.value.section?.id)
+        }
+    }
+
+    @Test
+    fun showingTheSameSeriesAgainFetchesNothing() {
+        Rig().run {
+            holder.show(show)
+            holder.show(show)
+            holder.select("s1")
+            until { it.pages["s1"]?.generation == 0 }
+            holder.select("s1")
+            assertEquals(1, loadsOf("s1"))
+        }
+    }
+
+    @Test
+    fun aReloadMidFlightDoesNotFetchTwice() {
+        val gate = CompletableDeferred<Unit>()
+        Rig(loader = { _, n ->
+            if (n == 1) gate.await()
+            listOf(entry("c1"))
+        }).run {
+            holder.show(show)
+            while (loadsOf("s1") < 1) kotlinx.coroutines.yield()
+            val reloading = scope.launch { holder.reload() }
+            kotlinx.coroutines.delay(100)
+            assertEquals(1, loadsOf("s1"))
+            assertTrue(reloading.isActive)
+            gate.complete(Unit)
+            withTimeout(5_000) { reloading.join() }
+            assertEquals(1, loadsOf("s1"))
+            holder.reload()
+            assertEquals(2, loadsOf("s1"))
+            assertEquals(2, page("s1")!!.generation)
+        }
+    }
+
+    @Test
+    fun anErrorKeepsThePreviousItems() {
+        Rig(loader = { _, n -> if (n == 1) listOf(entry("c1"), entry("c2")) else throw IllegalStateException("boom") }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.reload()
+            assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
+            assertEquals("boom", page("s1")!!.error)
+            assertEquals(1, page("s1")!!.generation)
+        }
+    }
+
+    @Test
+    fun anErrorWithNothingLoadedKeepsTheCachedCopy() {
+        Rig(cached = { listOf(entry("c0")) }, loader = { _, _ -> throw IllegalStateException("boom") }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.error != null }
+            assertEquals(listOf("c0"), page("s1")!!.items.map { it.itemId })
+        }
+    }
+
+    @Test
+    fun moreAppendsAndAFailureStopsPaging() {
+        var fail = false
+        lateinit var rig: Rig
+        rig = Rig(
+            cursor = "p2",
+            paging = { w ->
+                if (fail) throw IllegalStateException("down")
+                SectionWalk(rig.library, SECTIONS_SRC, w.ref, w.items + entry("c3"), "p3")
+            },
+        )
+        rig.run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.more("s1")
+            until { it.pages["s1"]?.items?.lastOrNull()?.itemId == "c3" }
+            fail = true
+            holder.more("s1")
+            until { it.pages["s1"]?.error != null }
+            assertEquals(listOf("c1", "c3"), page("s1")!!.items.map { it.itemId })
+            assertEquals("down", page("s1")!!.error)
+            assertNull(page("s1")!!.next)
+        }
+    }
+
+    @Test
+    fun progressFollowsTheLoadedIds() {
+        Rig(chosenSection = "s2", loader = { id, _ -> listOf(entry("$id-a"), entry("$id-b")) }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 && it.pages["s2"]?.generation == 0 }
+            withTimeout(5_000) { while (progressAsks.lastOrNull()?.size != 4) kotlinx.coroutines.delay(10) }
+            assertEquals(setOf("s1-a", "s1-b", "s2-a", "s2-b"), progressAsks.last().toSet())
+            assertEquals(4, progressAsks.last().size)
+        }
+    }
+
+    @Test
+    fun aComicHandsOverToItsShelfAndClosingCancelsIt() {
+        Rig().run {
+            holder.show(show.copy(type = ContentType.COMIC))
+            until { it.shelf != null }
+            assertEquals(0, loadsOf("s1"))
+            assertEquals(1, shelfScopes.size)
+            assertTrue(shelfScopes[0].isActive)
+            holder.close()
+            assertFalse(shelfScopes[0].isActive)
+        }
+    }
+
+    @Test
+    fun aChangedSeriesMakesANewShelf() {
+        Rig().run {
+            val comic = show.copy(type = ContentType.COMIC)
+            holder.show(comic)
+            holder.show(comic)
+            assertEquals(1, shelfScopes.size)
+            holder.show(comic.copy(title = "Other"))
+            assertEquals(2, shelfScopes.size)
+            assertFalse(shelfScopes[0].isActive)
+            assertTrue(shelfScopes[1].isActive)
+        }
+    }
+}

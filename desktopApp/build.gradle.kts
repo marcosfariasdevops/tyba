@@ -1,5 +1,3 @@
-@file:OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
-
 import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -7,15 +5,13 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    id("tyba.jvm")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
 }
 
-kotlin { jvmToolchain(25) }
-
 dependencies {
-    implementation(project(":ui"))
+    implementation(projects.sharedUI)
     implementation(compose.desktop.currentOs)
     // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
     implementation(libs.coroutines.swing)
@@ -28,10 +24,10 @@ dependencies {
     implementation(libs.dbus.java.unixsocket)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
-    testImplementation(project(":testing"))
+    testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
-    testImplementation(compose.uiTest)
+    testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
@@ -42,7 +38,10 @@ dependencies {
 }
 
 // why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (scripts/shots.sh)
-tasks.test { filter.excludeTestsMatching("*.shots.*"); filter.excludeTestsMatching("*.verify.*") }
+tasks.test {
+    filter.excludeTestsMatching("*.shots.*")
+    filter.excludeTestsMatching("*.verify.*")
+}
 tasks.register<Test>("shots") {
     group = "verification"
     classpath = sourceSets.test.get().runtimeClasspath
@@ -83,8 +82,11 @@ val jdkBuild = "25.0.5.1+2"
 
 abstract class Jmods : DefaultTask() {
     @get:Input abstract val url: Property<String>
+
     @get:OutputDirectory abstract val into: DirectoryProperty
+
     @get:Inject abstract val fs: FileSystemOperations
+
     @get:Inject abstract val archives: ArchiveOperations
 
     @TaskAction
@@ -122,8 +124,10 @@ val proguardJdk = tasks.register("proguardJdk") {
     inputs.dir(dir)
     outputs.file(out)
     doLast {
-        out.get().asFile.writeText(dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-            .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n")
+        out.get().asFile.writeText(
+            dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
+                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n"
+        )
     }
 }
 tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
@@ -185,7 +189,7 @@ compose.desktop {
 
 // scripts/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
 // OS's jmods (jpackage builds only for its own OS)
-val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }.map { it.metadata.installationPath.file("bin/jlink") }
+val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.get().toInt()) }.map { it.metadata.installationPath.file("bin/jlink") }
 mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
     val jogl = if (jdk.first == "windows") "windows-amd64" else "macosx-universal"
     val runtime = configurations.named("runtimeClasspath")
@@ -199,7 +203,10 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
     }
     tasks.register<Sync>("portableJars-$target") {
         // why: mpv-kmp brings JOGL's natives for every OS; only this target's are kept
-        from(tasks.named("proguardReleaseJars")) { exclude("*linux-x64*"); exclude { "-natives-" in it.name && jogl !in it.name } }
+        from(tasks.named("proguardReleaseJars")) {
+            exclude("*linux-x64*")
+            exclude { "-natives-" in it.name && jogl !in it.name }
+        }
         from(skia)
         into(layout.buildDirectory.dir("portable/$target/app"))
     }
@@ -212,10 +219,14 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
         outputs.dir(out)
         doFirst { delete(out) }
         executable(jlink.get().asFile)
-        argumentProviders.add(CommandLineArgumentProvider {
-            listOf("--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
-                // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
-                "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path)
-        })
+        argumentProviders.add(
+            CommandLineArgumentProvider {
+                listOf(
+                    "--module-path", modulePath.get().asFile.path, "--add-modules", runtimeModules.joinToString(","),
+                    // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
+                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path
+                )
+            }
+        )
     }
 }

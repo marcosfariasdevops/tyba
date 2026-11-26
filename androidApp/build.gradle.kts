@@ -2,11 +2,9 @@ import java.net.URI
 import java.security.MessageDigest
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("tyba.android.application")
     alias(libs.plugins.kotlin.compose)
 }
-
-kotlin { jvmToolchain(25) }
 
 // why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
 val wireproxyVersion = "v1.1.3"
@@ -19,11 +17,17 @@ val wireproxyAbis = mapOf(
 
 abstract class FetchWireproxy : DefaultTask() {
     @get:Input abstract val version: Property<String>
+
     @get:Input abstract val abis: MapProperty<String, String>
+
     @get:Input abstract val shas: MapProperty<String, String>
+
     @get:OutputDirectory abstract val cache: DirectoryProperty
+
     @get:OutputDirectory abstract val jniLibs: DirectoryProperty
+
     @get:Inject abstract val fs: FileSystemOperations
+
     @get:Inject abstract val archives: ArchiveOperations
 
     @TaskAction
@@ -60,11 +64,8 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    compileSdk = 37
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 1
         versionName = project.version.toString()
     }
@@ -102,7 +103,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation(project(":ui"))
+    implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)

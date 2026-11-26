@@ -1,0 +1,24 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PrefStateTest {
+    @Test fun theStoredValueIsTheFirstOneOnceTheRowsAreLoaded() = runBlocking {
+        val l = testLibrary()
+        l.set(CommentsBelowPref, !CommentsBelowPref.default)
+        withTimeout(5_000) { while (!l.prefsLoaded) kotlinx.coroutines.delay(10) }
+        assertEquals(!CommentsBelowPref.default, l.prefState(CommentsBelowPref).value)
+    }
+
+    @Test fun aLaterWriteIsObserved() = runBlocking {
+        val l = testLibrary()
+        val state = l.prefState(CommentsBelowPref)
+        assertEquals(CommentsBelowPref.default, state.value)
+        l.set(CommentsBelowPref, !CommentsBelowPref.default)
+        assertEquals(!CommentsBelowPref.default, withTimeout(5_000) { state.first { it != CommentsBelowPref.default } })
+    }
+}

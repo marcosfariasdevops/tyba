@@ -1,0 +1,116 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRetryAtPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MiniPlayerAnchorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NormalizeVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SpeedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceNamePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.LastSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerDetailsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RefetchPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+
+/**
+ * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
+ * an extension or source id appear once, with [SAMPLE_ID]. checkModulePrefs checks this list against the compiled classes.
+ */
+/** The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs]. */
+internal val CoreFamilies: Set<String> = setOf(
+    "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
+    "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref",
+)
+
+internal val AllPrefs: List<Pref<*>> by lazy {
+    listOf(
+        ThemePalettePref, ThemeModePref,
+        HighContrastPref, AnimationsPref, ColorCorrectionPref, ColorCorrectionIntensityPref, ColorCorrectionScopePref,
+        UiLayoutPref, GesturesPref, SystemVolumePref, SystemBrightnessPref,
+        MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
+        SearchTriggerPref, searchKeyPref(SAMPLE_ID),
+        AutoBackupFolderPref, AutoBackupLastPref, AutoBackupTriedPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
+        TrackSeriesPref, ScoreScalePref, TrackingSeededPref,
+        HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
+        TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
+        HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, PageChipPref, SkipReadPref, FirstPageAlonePref, VolumeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
+        NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseTypePref,
+        CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
+        DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
+        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
+        AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
+        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
+        QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ShortcutsPref,
+        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+    ) +
+        SyncType.entries.map { it.onPref } +
+        Gesture.entries.map(::gesturePref) +
+        ImageKind.entries.flatMap { listOf(imageQualityPref(it), meteredImagePref(it)) } +
+        LayoutScreen.entries.map { it.pref } +
+        AutoloadList.entries.map(::autoloadPref) +
+        IntegrationSwitch.entries.map { it.pref } +
+        IntegrationServer.entries.map { it.pref } +
+        SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }
+}

@@ -1,0 +1,137 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import androidx.room.AutoMigration
+import androidx.room.ConstructedBy
+import androidx.room.Database
+import androidx.room.RenameColumn
+import androidx.room.RoomDatabase
+import androidx.room.RoomDatabaseConstructor
+import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncState
+import kotlinx.coroutines.Dispatchers
+
+/** Peers sync only at the same version (ADR 0028). */
+public const val DB_VERSION: Int = 38
+
+@Database(
+    entities = [
+        Subscription::class, Group::class, GroupMember::class, GroupBan::class, GroupExclusion::class, FeedItem::class,
+        Repo::class, InstalledExtension::class, Grant::class, StoredValue::class, Setting::class,
+        HistoryEntry::class, QueueEntry::class, DownloadEntry::class, Playlist::class, PlaylistEntry::class,
+        ChannelCacheEntry::class, RefreshLease::class, ItemCategory::class, PartProgress::class,
+        PlaylistFolder::class, PlaylistFolderMember::class, SmartExclusion::class, WatchSession::class, Bookmark::class,
+        MediaLink::class, MediaLinkMember::class, GroupMediaLink::class, ExternalId::class, UpdateEntry::class, FeedMatch::class, TrackedWork::class, CustomCover::class, CustomVolume::class, PendingProgress::class, TrackerRecord::class,
+        SyncLogEntry::class, SyncState::class, SyncDevice::class, SyncPeer::class,
+    ],
+    version = DB_VERSION,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = RenumberForSync::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22, spec = GroupRulesMigration::class), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28, spec = EpisodeColumnsMigration::class), AutoMigration(from = 28, to = 29), AutoMigration(from = 30, to = 31), AutoMigration(from = 31, to = 32), AutoMigration(from = 32, to = 33), AutoMigration(from = 33, to = 34), AutoMigration(from = 34, to = 35), AutoMigration(from = 35, to = 36), AutoMigration(from = 36, to = 37), AutoMigration(from = 37, to = 38)],
+)
+@TypeConverters(Converters::class)
+@ConstructedBy(TybaDatabaseConstructor::class)
+public abstract class TybaDatabase : RoomDatabase() {
+    public abstract fun subscriptions(): SubscriptionDao
+    public abstract fun groups(): GroupDao
+    public abstract fun feed(): FeedDao
+    public abstract fun extensions(): ExtensionDao
+    public abstract fun settings(): SettingsDao
+    public abstract fun history(): HistoryDao
+    public abstract fun queue(): QueueDao
+    public abstract fun downloads(): DownloadDao
+    public abstract fun playlists(): PlaylistDao
+    public abstract fun channelCache(): ChannelCacheDao
+    public abstract fun refreshLease(): RefreshLeaseDao
+    public abstract fun itemCategories(): ItemCategoryDao
+    public abstract fun partProgress(): PartProgressDao
+    public abstract fun watchSessions(): WatchSessionDao
+    public abstract fun mediaLinks(): MediaLinkDao
+    public abstract fun externalIds(): ExternalIdDao
+    public abstract fun bookmarks(): BookmarkDao
+    public abstract fun updates(): UpdatesDao
+    public abstract fun matches(): MatchDao
+    public abstract fun tracked(): TrackedDao
+    public abstract fun customCovers(): CustomCoverDao
+    public abstract fun customVolumes(): CustomVolumeDao
+    public abstract fun pendingProgress(): PendingProgressDao
+    public abstract fun trackerRecords(): TrackerRecordDao
+    public abstract fun sync(): SyncDao
+}
+
+/** Database 22 (ADR 0033): a name-match group's terms become a rule on Name, the same comma-separated text. */
+@RenameColumn(tableName = "user_groups", fromColumnName = "nameTerms", toColumnName = "ruleText")
+internal class GroupRulesMigration : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL("UPDATE user_groups SET ruleFields = 'NAME' WHERE ruleText != ''")
+    }
+}
+
+/** Database 28 (ADR 0066): queue, updates, playlist and download rows of an episode take its EpisodeRef from the item's feed or history row. */
+internal class EpisodeColumnsMigration : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        for (table in listOf("queue", "updates", "playlist_items", "downloads")) {
+            connection.execSQL(
+                "UPDATE $table SET episode = COALESCE(" +
+                    "(SELECT f.episode FROM feed_items f WHERE f.source = $table.source AND f.itemId = $table.itemId), " +
+                    "(SELECT h.episode FROM history h WHERE h.source = $table.source AND h.itemId = $table.itemId)) WHERE episode IS NULL",
+            )
+        }
+    }
+}
+
+/**
+ * Database 30 (ADR 0071): linked creators become media links with the same ids, their members channel members that cache the
+ * subscription's name, avatar and url. Manual, since an auto migration drops the old tables before its spec could copy them.
+ */
+internal val MediaLinksMigration: Migration = object : Migration(29, 30) {
+    override fun migrate(connection: SQLiteConnection) {
+        listOf(
+            "CREATE TABLE IF NOT EXISTS `media_links` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `avatarSource` TEXT, " +
+                "`avatarKind` TEXT, `avatarRefId` TEXT, `createdAtMillis` INTEGER NOT NULL, `preferredSource` TEXT)",
+            "INSERT INTO media_links (id, name, avatarSource, avatarKind, avatarRefId, createdAtMillis, preferredSource) " +
+                "SELECT id, name, avatarSource, CASE WHEN avatarSource IS NOT NULL AND avatarCreatorId IS NOT NULL THEN 'CHANNEL' END, avatarCreatorId, createdAtMillis, preferredSource FROM linked_creators",
+            "CREATE TABLE IF NOT EXISTS `media_link_members` (`linkId` INTEGER NOT NULL, `source` TEXT NOT NULL, `kind` TEXT NOT NULL, `refId` TEXT NOT NULL, " +
+                "`name` TEXT NOT NULL, `avatar` TEXT, `url` TEXT, `type` TEXT, `position` INTEGER NOT NULL, PRIMARY KEY(`linkId`, `source`, `kind`, `refId`), " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_media_link_members_source_refId` ON `media_link_members` (`source`, `refId`)",
+            "INSERT INTO media_link_members (linkId, source, kind, refId, name, avatar, url, type, position) " +
+                "SELECT m.linkId, m.source, 'CHANNEL', m.creatorId, COALESCE(s.name, m.creatorId), s.avatar, s.url, NULL, m.position " +
+                "FROM linked_members m LEFT JOIN subscriptions s ON s.source = m.source AND s.creatorId = m.creatorId",
+            "CREATE TABLE IF NOT EXISTS `feed_matches_new` (`source` TEXT NOT NULL, `itemId` TEXT NOT NULL, `linkId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, " +
+                "`preferred` INTEGER NOT NULL, `preferredSource` TEXT NOT NULL, `preferredItemId` TEXT NOT NULL, PRIMARY KEY(`linkId`, `source`, `itemId`), " +
+                "FOREIGN KEY(`source`, `itemId`) REFERENCES `feed_items`(`source`, `itemId`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "INSERT INTO feed_matches_new SELECT source, itemId, linkId, groupKey, preferred, preferredSource, preferredItemId FROM feed_matches WHERE linkId IN (SELECT id FROM media_links)",
+            "DROP TABLE feed_matches",
+            "ALTER TABLE feed_matches_new RENAME TO feed_matches",
+            "CREATE INDEX IF NOT EXISTS `index_feed_matches_source_itemId` ON `feed_matches` (`source`, `itemId`)",
+            "CREATE INDEX IF NOT EXISTS `index_feed_matches_groupKey` ON `feed_matches` (`groupKey`)",
+            "DROP TABLE linked_members",
+            "DROP TABLE linked_creators",
+            // why: a peer at version 30 has no such tables, so their pending changes would only fail there
+            "DELETE FROM sync_log WHERE tbl IN ('linked_creators', 'linked_members')",
+            "CREATE TABLE IF NOT EXISTS `group_media_links` (`groupId` INTEGER NOT NULL, `linkId` INTEGER NOT NULL, PRIMARY KEY(`groupId`, `linkId`), " +
+                "FOREIGN KEY(`groupId`) REFERENCES `user_groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`linkId`) REFERENCES `media_links`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            "CREATE INDEX IF NOT EXISTS `index_group_media_links_linkId` ON `group_media_links` (`linkId`)",
+            "CREATE TABLE IF NOT EXISTS `external_ids` (`localKey` TEXT NOT NULL, `scheme` TEXT NOT NULL, `id` TEXT NOT NULL, `origin` TEXT NOT NULL, " +
+                "`confirmed` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`localKey`, `scheme`))",
+        ).forEach { connection.execSQL(it) }
+    }
+}
+
+// why: Room's KSP processor generates the actual for each target
+@Suppress("KotlinNoActualForExpect")
+public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatabase> {
+    override fun initialize(): TybaDatabase
+}
+
+internal fun RoomDatabase.Builder<TybaDatabase>.tyba(): TybaDatabase =
+    setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).addMigrations(MediaLinksMigration).build()

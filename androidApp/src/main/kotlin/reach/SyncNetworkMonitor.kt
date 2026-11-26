@@ -13,8 +13,8 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 
 /** Feeds the system's network and battery saver state to device sync (ADR 0092), as [Library.syncHost]'s `network`. */
 object SyncNetworkMonitor {
@@ -33,20 +33,29 @@ object SyncNetworkMonitor {
             })
         }
         val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
-        val wifiCallback = if (Build.VERSION.SDK_INT >= 31) object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
-            override fun onAvailable(network: Network) = recheck()
-            override fun onLost(network: Network) = recheck()
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
-        } else object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = recheck()
-            override fun onLost(network: Network) = recheck()
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
+        val wifiCallback = if (Build.VERSION.SDK_INT >= 31) {
+            object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+                override fun onAvailable(network: Network) = recheck()
+                override fun onLost(network: Network) = recheck()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
+            }
+        } else {
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = recheck()
+                override fun onLost(network: Network) = recheck()
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
+            }
         }
         runCatching { cm.registerNetworkCallback(request, wifiCallback) }
         runCatching {
-            ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) = recheck()
-            }, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(
+                app,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = recheck()
+                },
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
         }
         recheck()
     }
@@ -76,8 +85,12 @@ object SyncNetworkMonitor {
     }
 
     private fun ssidOf(context: Context, caps: NetworkCapabilities): String? {
-        val raw = if (Build.VERSION.SDK_INT >= 31) (caps.transportInfo as? WifiInfo)?.ssid
-        else @Suppress("DEPRECATION") runCatching { context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid }.getOrNull()
+        val raw = if (Build.VERSION.SDK_INT >= 31) {
+            (caps.transportInfo as? WifiInfo)?.ssid
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { context.getSystemService(WifiManager::class.java)?.connectionInfo?.ssid }.getOrNull()
+        }
         val name = raw?.trim()?.removeSurrounding("\"")?.trim()
         return name?.takeIf { it.isNotEmpty() && it != "<unknown ssid>" }
     }

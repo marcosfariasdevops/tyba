@@ -1,0 +1,104 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.test.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class InterfaceSettingsTest {
+    @Test
+    fun autoTakesMaterialsPickForTheWindow() {
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.AUTO, windowInfo(400, 800)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 1280)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.AUTO, windowInfo(1400, 900)))
+        // why: a phone held sideways is wide but short, so Material keeps a bar, with the icons beside the labels
+        assertEquals(NavigationSuiteType.ShortNavigationBarMedium, navigationSuiteType(UiLayout.AUTO, windowInfo(800, 400)))
+    }
+
+    @Test
+    fun forcedLayoutsIgnoreTheWindow() {
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.DESKTOP, windowInfo(400, 800)))
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationSuiteType(UiLayout.PHONE, windowInfo(1600, 900)))
+        assertEquals(NavigationSuiteType.WideNavigationRailCollapsed, navigationSuiteType(UiLayout.TABLET, windowInfo(400, 800)))
+    }
+
+    private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection, desktop: Boolean = false, levels: Levels = VideoDim()) =
+        setContent { TestHost(library, shell = testShell(expanded = true), desktop = desktop, levels = levels) { SettingsScreen(library, section, {}, null) } }
+
+    private class SystemLevels : Levels {
+        var asked = 0
+        override val offersSystem = true
+        override fun brightness(system: Boolean) = 1f
+        override fun setBrightness(level: Float, system: Boolean) {}
+        override fun requestSystemBrightness(): Boolean {
+            asked++
+            return false
+        }
+    }
+
+    @Test
+    fun interfaceRowWritesTheSetting() = runComposeUiTest {
+        val library = testLibrary()
+        show(library, SettingsSection.LAYOUT)
+        onNodeWithTag("ui-layout").performScrollTo()
+        onNode(hasClickAction() and hasAnyDescendant(hasText(str(Res.string.appearance_interface))) and hasAnyAncestor(hasTestTag("ui-layout")), useUnmergedTree = true).performClick()
+        onAllNodesWithText(str(Res.string.appearance_interface_phone)).onLast().performClick()
+        waitUntil { runBlocking { library.pref(UiLayoutPref).first() } == UiLayout.PHONE }
+    }
+
+    @Test
+    fun gestureSwitches() = runComposeUiTest {
+        val library = testLibrary()
+        show(library, SettingsSection.GESTURES)
+        Gesture.entries.forEach { onNodeWithTag("gesture-${it.name}").assertExists() }
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-DRAG_VOLUME")), useUnmergedTree = true).performScrollTo().performClick()
+        waitUntil { runBlocking { !library.gestures().first().on(Gesture.DRAG_VOLUME) } }
+        assertTrue(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-all")), useUnmergedTree = true).performScrollTo().performClick()
+        waitUntil { runBlocking { !library.gestures().first().enabled } }
+        waitForIdle()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gesture-SWIPE_UP_FULLSCREEN")), useUnmergedTree = true).assertIsNotEnabled()
+        assertFalse(runBlocking { library.gestures().first().on(Gesture.SWIPE_UP_FULLSCREEN) })
+    }
+
+    @Test
+    fun desktopHidesTheSystemTogglesAndExplainsBrightness() = runComposeUiTest {
+        show(testLibrary(), SettingsSection.GESTURES, desktop = true)
+        onNodeWithTag("gestures-volume-scope").assertDoesNotExist()
+        onNodeWithTag("gestures-brightness-scope").assertDoesNotExist()
+        onNode(hasTestTag("help") and hasAnyAncestor(hasTestTag("gesture-DRAG_BRIGHTNESS")), useUnmergedTree = true).performScrollTo().performClick()
+        onNodeWithText(str(Res.string.gestures_brightness_help)).assertExists()
+    }
+
+    @Test
+    fun systemBrightnessAsksForThePermission() = runComposeUiTest {
+        val library = testLibrary()
+        val levels = SystemLevels()
+        show(library, SettingsSection.GESTURES, levels = levels)
+        onNodeWithTag("gestures-volume-scope").assertExists()
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("gestures-brightness-scope")), useUnmergedTree = true).performScrollTo().performClick()
+        onAllNodesWithText(str(Res.string.gestures_scope_system)).onLast().performClick()
+        waitUntil { runBlocking { library.pref(SystemBrightnessPref).first() } }
+        assertEquals(1, levels.asked)
+        assertFalse(runBlocking { library.pref(SystemVolumePref).first() })
+    }
+}

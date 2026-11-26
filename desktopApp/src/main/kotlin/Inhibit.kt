@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.player.Awake
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.core.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,10 +46,12 @@ internal fun inhibitWhilePlaying(controller: PlayerController, library: Library,
             held?.let { path -> runCatching { bus.getRemoteObject(PORTAL, path.path, PortalRequest::class.java).Close() } }
             held = null
             val flags = inhibitFlags(awake)
-            if (flags != 0L) held = runCatching {
-                bus.getRemoteObject(PORTAL, "/org/freedesktop/portal/desktop", InhibitPortal::class.java)
-                    .Inhibit("", UInt32(flags), mapOf("reason" to Variant("Playing media")))
-            }.getOrNull()
+            if (flags != 0L) {
+                held = runCatching {
+                    bus.getRemoteObject(PORTAL, "/org/freedesktop/portal/desktop", InhibitPortal::class.java)
+                        .Inhibit("", UInt32(flags), mapOf("reason" to Variant("Playing media")))
+                }.getOrNull()
+            }
         }
     }
 }
