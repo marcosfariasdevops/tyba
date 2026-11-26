@@ -8,7 +8,6 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.local/bin:$PATH"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local/bin/java")")")}"
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
-SDK=$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null || true); SDK=${SDK:-$ANDROID_HOME}
 
 VERSION=$(sh scripts/version.sh)
 DOWNLOADS=$(xdg-user-dir DOWNLOAD 2>/dev/null || echo "$HOME/Downloads")
@@ -26,16 +25,7 @@ sh scripts/flatpak.sh --bundle
 cp build/tyba.flatpak "$OUT/tyba-$VERSION-linux-x64.flatpak"
 
 echo "== android"
-./gradlew -q :androidApp:assembleRelease
-# why: the release build has no signing config yet (androidApp/build.gradle.kts), so it is signed with the debug key to install.
-# The universal APK keeps the plain name; each ABI's own APK carries its ABI.
-apksigner=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
-for apk in androidApp/build/outputs/apk/release/androidApp-*-release-unsigned.apk; do
-  abi=$(basename "$apk" | sed 's/^androidApp-//; s/-release-unsigned.apk$//')
-  name="tyba-$VERSION-android-$abi.apk"; [ "$abi" = universal ] && name="tyba-$VERSION-android.apk"
-  "$apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$OUT/$name" "$apk"
-  rm -f "$OUT/$name.idsig"
-done
+sh scripts/apk.sh "$OUT"
 
 echo "== extensions"
 (cd "$EXT_SRC" && npm run -s build)
