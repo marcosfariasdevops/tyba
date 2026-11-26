@@ -90,9 +90,7 @@ private const val NOT_IMPORTED_SHOWN = 50
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismiss: () -> Unit, onDone: (MihonImportResult, reposAdded: Int) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val importing = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) })
     val draft by produceState<MihonImportDraft?>(null, preview) {
         val extensions = library.importExtensions()
         val tags = trackTags(library.trackedWorks().first())
@@ -104,54 +102,44 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
     val body: @Composable () -> Unit = {
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onDismiss, enabled = !busy) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
+                IconButton(onDismiss, enabled = !importing.busy) { Icon(Icons.Default.Close, stringResource(Res.string.common_close)) }
                 Text(stringResource(Res.string.mihon_title), Modifier.weight(1f).padding(horizontal = Spacing.sm), style = MaterialTheme.typography.titleLarge)
                 Button(
                     {
                         val d = loaded ?: return@Button
-                        busy = true
-                        error = null
-                        scope.launch {
-                            try {
-                                val result = library.importMihon(preview, d.mapping())
-                                var added = 0
-                                for (check in d.repos.values) {
-                                    val p = (check as? RepoCheck.Ready)?.preview ?: continue
-                                    if (p.key is KeyCheck.FirstUse) {
-                                        library.trustRepo(p)
-                                        added++
-                                    }
+                        importing.runIfIdle {
+                            val result = library.importMihon(preview, d.mapping())
+                            var added = 0
+                            for (check in d.repos.values) {
+                                val p = (check as? RepoCheck.Ready)?.preview ?: continue
+                                if (p.key is KeyCheck.FirstUse) {
+                                    library.trustRepo(p)
+                                    added++
                                 }
-                                onDone(result, added)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                error = getString(Res.string.common_failed, e.errorText())
-                            } finally {
-                                busy = false
                             }
+                            onDone(result, added)
                         }
                     },
-                    Modifier.testTag("mihon-import"), enabled = !busy && (loaded?.importable ?: 0) > 0,
+                    Modifier.testTag("mihon-import"), enabled = !importing.busy && (loaded?.importable ?: 0) > 0,
                 ) {
                     Icon(Icons.Default.FileDownload, null)
                     Spacer(Modifier.width(Spacing.sm))
                     Text(stringResource(Res.string.mihon_import_action))
                 }
             }
-            if (busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
+            if (importing.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+            importing.error?.let { Text(it, Modifier.padding(horizontal = Spacing.lg), color = MaterialTheme.colorScheme.error) }
             HorizontalDivider()
-            loaded?.let { MihonBody(library, it, !busy, Modifier.weight(1f, fill = false)) }
+            loaded?.let { MihonBody(library, it, !importing.busy, Modifier.weight(1f, fill = false)) }
         }
     }
     if (LocalShell.current.window.atLeastMedium) {
         // why: AlertDialog fixes its title and text slots; the mapping has its own top bar and a long scrolling body, so it takes Material's custom-content dialog
-        BasicAlertDialog({ if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        BasicAlertDialog({ if (!importing.busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(Modifier.width(640.dp).heightIn(max = 820.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { body() }
         }
     } else {
-        ModalBottomSheet({ if (!busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        ModalBottomSheet({ if (!importing.busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
     }
 }
 

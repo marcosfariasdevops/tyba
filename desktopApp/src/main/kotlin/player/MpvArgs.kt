@@ -63,6 +63,41 @@ internal fun hlsVariantsOf(master: String): List<HlsVariant> = master.lineSequen
     }
     .toList()
 
+private val HLS_ATTR = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")
+
+private fun hlsAttrs(line: String): Map<String, String> =
+    HLS_ATTR.findAll(line.substringAfter(':')).associate { it.groupValues[1] to it.groupValues[2].removeSurrounding("\"") }
+
+/**
+ * The path that plays an HLS master without opening it: the media playlist of the variant mpv would open at [rate] (an `hls-bitrate` value),
+ * joined with the one audio rendition of its group that fits [language] (else the default one). Null when the master lists no variant.
+ */
+// why: YouTube lists every auto-dub as an audio rendition (#215); FFmpeg's HLS demuxer opens every media playlist of a master before it plays, so 40 dubs take minutes
+internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, language: String?, audioOnly: Boolean): String? {
+    val lines = master.lines().map { it.trim() }
+    val base = runCatching { java.net.URI(masterUrl) }.getOrNull()
+    fun resolve(uri: String) = base?.let { runCatching { it.resolve(uri).toString() }.getOrNull() } ?: uri
+    val variants = lines.withIndex().filter { it.value.startsWith("#EXT-X-STREAM-INF:") }.mapNotNull { (i, line) ->
+        val uri = lines.drop(i + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return@mapNotNull null
+        val attrs = hlsAttrs(line)
+        Triple(attrs["BANDWIDTH"]?.toLongOrNull() ?: return@mapNotNull null, attrs["AUDIO"], resolve(uri))
+    }
+    if (variants.isEmpty()) return null
+    val cap = rate.toLongOrNull()
+    // why: mpv's own hls-bitrate rule, so the sizes and the reopen logic stay as they were
+    val variant = if (cap == null) variants.maxBy { it.first } else variants.filter { it.first <= cap }.maxByOrNull { it.first } ?: variants.minBy { it.first }
+    val renditions = lines.filter { it.startsWith("#EXT-X-MEDIA:") }.map(::hlsAttrs)
+        .filter { it["TYPE"] == "AUDIO" && it["GROUP-ID"] == variant.second && it["URI"] != null }
+    val p = language?.substringBefore('-')?.lowercase()
+    val pool = renditions.filter { p != null && it["LANGUAGE"]?.substringBefore('-')?.lowercase() == p }.ifEmpty { renditions }
+    val audio = (pool.firstOrNull { it["DEFAULT"] == "YES" } ?: pool.firstOrNull())?.get("URI")?.let(::resolve)
+    return when {
+        audio == null -> variant.third
+        audioOnly -> audio
+        else -> edlOf(variant.third, audio)
+    }
+}
+
 /** The `hls-bitrate` value that opens the tallest variant under [maxHeight] (the shortest when none is under; the tallest for null). */
 internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
     // why: mpv opens the variant with the highest BANDWIDTH at or under the value, so the pick's own bandwidth opens the pick even when

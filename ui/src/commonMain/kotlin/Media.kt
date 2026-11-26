@@ -77,6 +77,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.core.library.paged
 import io.gitlab.marcosfariasdev.tyba.core.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
@@ -420,7 +421,7 @@ internal fun rememberPerform(
 }
 
 /** The words and icon an item action goes by, in the item menu. */
-internal fun offerLook(a: ItemOffer): Pair<StringResource, ImageVector> = when (a) {
+internal fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageVector> = when (a) {
     ItemOffer.HideChannel -> Res.string.hidden_channels_hide to Icons.Default.VisibilityOff
     is ItemOffer.Builtin -> when (a.playlist) {
         BuiltinPlaylist.LIKED -> if (a.on) Res.string.playlists_unlike to Icons.Default.ThumbUp else Res.string.playlists_like to Icons.Outlined.ThumbUp
@@ -429,7 +430,12 @@ internal fun offerLook(a: ItemOffer): Pair<StringResource, ImageVector> = when (
             if (a.on) Res.string.playlists_watch_later_remove to Icons.Default.WatchLater else Res.string.playlists_watch_later_add to Icons.Outlined.WatchLater
     }
     ItemOffer.SaveToPlaylist -> Res.string.playlists_save_to to Icons.Default.BookmarkAdd
-    is ItemOffer.Watched -> if (a.on) Res.string.history_mark_unwatched to Icons.Default.VisibilityOff else Res.string.history_mark_watched to Icons.Default.Visibility
+    // why: a chapter is read, not watched
+    is ItemOffer.Watched -> when {
+        paged -> if (a.on) Res.string.item_mark_unread to Icons.Default.VisibilityOff else Res.string.item_mark_read to Icons.Default.Visibility
+        a.on -> Res.string.history_mark_unwatched to Icons.Default.VisibilityOff
+        else -> Res.string.history_mark_watched to Icons.Default.Visibility
+    }
     ItemOffer.PlayNext -> Res.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
     is ItemOffer.Queue -> if (a.on) Res.string.queue_remove to Icons.Default.PlaylistRemove else Res.string.feed_add_to_queue to Icons.AutoMirrored.Filled.PlaylistAdd
     is ItemOffer.Download -> if (a.audioOnly) Res.string.dlmenu_download_audio to Icons.Default.Headphones else Res.string.dlmenu_download to Icons.Default.Download
@@ -507,7 +513,7 @@ private fun ItemMenuBody(
     )
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.size(96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.size(if (item.type.paged) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
@@ -531,7 +537,7 @@ private fun ItemMenuBody(
         extra.forEach { x -> MenuRow(x.label, x.icon, x.enabled) { onDismiss(); x.onClick() } }
         if (channel != null && item.creatorName == null) MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) { onDismiss(); channel() }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
-            val (label, icon) = offerLook(a)
+            val (label, icon) = offerLook(a, item.type.paged)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
         }
     }
@@ -778,7 +784,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(candidates, item.type, Modifier.fillMaxWidth(), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
+            Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -826,6 +832,8 @@ internal fun MediaRow(
     thumbnail: Dp = Sizes.rowThumbnail,
     large: Boolean = false,
     creatorAvatar: CreatorAvatar? = null,
+    /** The artwork is a 2:3 page rather than a 16:9 frame, as wide as keeps the row's height (a comic). */
+    portrait: Boolean = false,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -843,7 +851,7 @@ internal fun MediaRow(
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(thumbnail), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, itemSource = item.source, decorative = true)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -939,11 +947,11 @@ internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @C
         Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12) =
-    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows) else SkeletonCard(large = layout.large) }
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) =
+    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
 
 /** Two rows of skeletons under a page that is loading more. */
-internal fun LazyGridScope.moreSkeletons(layout: GridLayout) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2)
+internal fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
 
 /**
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
@@ -985,7 +993,7 @@ internal fun MediaEntry(
     badge: String? = null,
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
-    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); rows keep their thumbnail. */
+    /** A card's artwork is a 2:3 page rather than a 16:9 frame (a comic's chapters); a row's is narrower with the same height. */
     portrait: Boolean = false,
 ) {
     val library = LocalPlayerUi.current.library
@@ -995,7 +1003,7 @@ internal fun MediaEntry(
     if (layout.list) MediaRow(
         item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
         watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar,
+        creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
         trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
     ) else MediaCard(
         item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
@@ -1007,6 +1015,9 @@ internal fun MediaEntry(
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */
 internal const val PORTRAIT_ASPECT = 2f / 3f
+
+/** A row thumbnail's width: [thumbnail] for a 16:9 frame, and for a portrait page the width that keeps the frame's height. */
+internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portrait) thumbnail * (9f / 16f * PORTRAIT_ASPECT) else thumbnail
 
 /**
  * A screen's View button (ADR 0052, 0060): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane

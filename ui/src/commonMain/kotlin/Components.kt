@@ -97,6 +97,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -355,8 +356,8 @@ internal fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shap
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape) =
-    Box(modifier.aspectRatio(16f / 9f).background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = 16f / 9f) =
+    Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
@@ -374,13 +375,13 @@ private fun SkeletonLines(style: TextStyle, modifier: Modifier, vararg widths: F
 
 /** Measures like [MediaRow]; keep in step when MediaRow changes. */
 @Composable
-internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false) {
+internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, portrait: Boolean = false) {
     val type = MaterialTheme.typography
     Row(
         Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
-        ThumbnailSkeleton(Modifier.width(thumbnail), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium)
+        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, portrait)), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, if (portrait) PORTRAIT_ASPECT else 16f / 9f)
         Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
@@ -391,10 +392,10 @@ internal fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = fa
 
 /** Measures like [MediaCard]; keep in step when MediaCard changes. */
 @Composable
-internal fun SkeletonCard(large: Boolean = false) {
+internal fun SkeletonCard(large: Boolean = false, portrait: Boolean = false) {
     val type = MaterialTheme.typography
     Column(Modifier.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large)
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, if (portrait) PORTRAIT_ASPECT else 16f / 9f)
         SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
         SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
     }

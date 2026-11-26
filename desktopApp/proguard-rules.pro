@@ -36,6 +36,13 @@
 -keep interface * { *; }
 -keep class kotlinx.coroutines.** { *; }
 
+# why: Enum.valueOf finds the constants by calling values() through reflection, and shrinking drops an unused values(),
+# so a library's valueOf (zxing's ErrorCorrectionLevel in the pair dialog QR code, #206) threw "is not an enum class"
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*,SourceFile,LineNumberTable
 -dontnote **
 -ignorewarnings

@@ -1,6 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.aspectRatio
@@ -230,22 +240,52 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp)
     val custom = v.custom
     val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
     val art = v.art ?: b.info?.series?.poster
-    val outline = if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small) else Modifier
+    var menu by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    val sel = st.selected.isNotEmpty()
     Column(
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium)
+            // why: a right click opens the menu and must not also select, so it is consumed before the click sees it
+            .pointerInput(v.id) {
+                awaitEachGesture {
+                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                    if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                        e.changes.forEach { it.consume() }
+                        menu = true
+                    }
+                }
+            }
+            .semantics { this.selected = selected }
             // why: a selection is of the chosen volume's chapters, so the shelf waits until it ends
-            .then(if (st.selected.isNotEmpty()) Modifier else Modifier.selectable(selected, role = Role.Tab) { b.shelf?.open(v.id) }).padding(Spacing.sm).testTag("volume-${v.id}"),
+            .then(
+                if (sel) Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
+                else Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) },
+            )
+            .padding(Spacing.sm).testTag("volume-${v.id}"),
     ) {
         val bytes = own
-        if (bytes != null) Box(Modifier.width(width).then(outline).aspectRatio(PORTRAIT_ASPECT).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-        } else Thumbnail(art, ContentType.COMIC, Modifier.width(width).then(outline), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+        // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
+        Box(Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).testTag("volume-cover-${v.id}")) {
+            if (bytes != null) Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+            } else Thumbnail(art, ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+            if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
+        }
+        DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.series_cover_view)) },
+                leadingIcon = { Icon(Icons.Default.Image, null) },
+                onClick = { menu = false; viewing = true },
+                modifier = Modifier.testTag("volume-view-cover"),
+            )
+        }
         Text(
             volumeTitle(b, v), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
         state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
+    if (viewing) CoverViewer(own ?: art, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its chapters as rows; a source volume's pull the next page as the end comes into view. */

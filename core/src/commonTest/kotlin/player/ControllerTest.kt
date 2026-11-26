@@ -85,6 +85,12 @@ private const val FAILING_SERIES_BUNDLE = """globalThis.extension = {
   section(seriesId, sectionId) { return { items: [{ id: "e21", type: "video", title: "S2E1", url: "https://e/e21" }] }; },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
+// why: the series is known but its section fails to load, so the entries stay empty
+private const val BROKEN_SECTION_BUNDLE = """globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 }] }; },
+  section(seriesId, sectionId) { throw new Error("down"); },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
 // why: one section over two pages, e11 and e12 then e13
 private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
 globalThis.extension = {
@@ -936,6 +942,15 @@ class ControllerTest {
             c.previous()
             assertEquals(before, e.loaded.size)
             assertEquals("e21", c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    @Test fun theNextButtonWaitsForTheEntriesToLoad() = runTest {
+        withSeries(BROKEN_SECTION_BUNDLE) { _, e, c ->
+            c.play(entry("e11", 1))
+            until { c.nowPlaying.value?.loading == false }
+            assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+            assertEquals(false to false, e.navigation)
         }
     }
 
