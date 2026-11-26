@@ -39,6 +39,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -755,13 +758,21 @@ internal fun MediaCard(
                 Thumbnail(shown.thumbnail, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT)
                 Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                     Row {
-                        Text(shown.title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(item.entry?.seriesTitle ?: shown.title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                             IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
                         }
                     }
-                    if (meta != null) Text(meta, Modifier.padding(top = Spacing.xs).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    // why: PROTOTYPE, the meta line spread one fact per line, each behind its icon
+                    val parts = meta?.split(" · ").orEmpty().filter { it != item.entry?.seriesTitle }
+                    val chapter = parts.firstOrNull { !it.startsWith("p. ") } ?: shown.title
+                    val page = parts.firstOrNull { it.startsWith("p. ") }?.removePrefix("p. ")?.replace("/", " / ")
+                    Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        SideFact(Icons.Outlined.Bookmark, chapter, small)
+                        if (page != null) SideFact(Icons.Outlined.AutoStories, page, small)
+                        item.creatorName?.let { SideFact(Icons.Outlined.Person, it, small, Modifier.channelClick(item, creatorLink)) }
+                    }
                     if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -791,6 +802,13 @@ internal fun MediaCard(
         PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
     }
 }
+
+@Composable
+private fun SideFact(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) =
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
