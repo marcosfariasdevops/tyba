@@ -3,7 +3,11 @@
     "TODO: signingConfig from a CI variable (keystore + passwords); unsigned…"
   ],
   "androidApp/src/main/kotlin/MainActivity.kt": [
-    "without the permission downloads still run; only the notification is hi…"
+    "without the permission downloads still run; only the notification is hi…",
+    "A scanned pairing link: pair with that device. A new-upload notificatio…"
+  ],
+  "androidApp/src/main/kotlin/TybaApp.kt": [
+    "Android's own split of the app's memory (PSS by kind, graphics included…"
   ],
   "androidApp/src/main/kotlin/download/AndroidDownloadHost.kt": [
     "getSampleSize needs API 28 (minSdk 26): start from the tracks' declared…"
@@ -20,6 +24,188 @@
   "androidApp/src/main/kotlin/player/PlaybackService.kt": [
     "not the player: the engine is process-wide"
   ],
+  "desktopApp/build.gradle.kts": [
+    "-Pshots=feed-* renders only the shots whose name matches the glob",
+    "scripts/portable.sh: the release jars for another OS, with that OS's Sk…"
+  ],
+  "desktopApp/src/main/kotlin/CrashLog.kt": [
+    "Saves every uncaught throwable of any thread (coroutines in Library.sco…"
+  ],
+  "desktopApp/src/main/kotlin/DesktopDiagnostics.kt": [
+    "HotSpot's native memory tracking summary, or null when the JVM started …",
+    "What the JVM itself knows on every desktop: memory outside the heap it …",
+    "Linux: each DRM card's vendor and kernel driver, as /sys shows them (al…",
+    "Opens the desktop's diagnostics: sampling, the platform probe, and the …"
+  ],
+  "desktopApp/src/main/kotlin/Main.kt": [
+    "WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-t…"
+  ],
+  "desktopApp/src/main/kotlin/Metered.kt": [
+    "shortcut: polls every 30 s instead of subscribing to the portal's \"chan…"
+  ],
+  "desktopApp/src/main/kotlin/PipWindow.kt": [
+    "WHY: lower the minimum first, AWT clamps a smaller size to it",
+    "WHY: AWT's bounds are in the same scaled units Compose's dp map to on d…"
+  ],
+  "desktopApp/src/main/kotlin/ProxyBridge.kt": [
+    "A loopback HTTP proxy for mpv and ffmpeg. They take only an HTTP proxy …"
+  ],
+  "desktopApp/src/main/kotlin/Uploads.kt": [
+    "What each posted notification opens when its default or Open action is …",
+    "The id of a notification whose default or Open action fired (with the a…",
+    "[s] as a GVariant text string, so gdbus never reads a title like \"[Live…"
+  ],
+  "desktopApp/src/main/kotlin/WindowShortcuts.kt": [
+    "The shortcuts only the window can act on; the rest are the app's, in `A…"
+  ],
+  "desktopApp/src/main/kotlin/download/DesktopDownloadHost.kt": [
+    "shortcut: assumes ~/Videos like the screenshot path; a localized XDG_VI…",
+    "Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancellin…"
+  ],
+  "desktopApp/src/main/kotlin/download/Ffmpeg.kt": [
+    "`-user_agent` and `-headers` input options for [headers] (User-Agent ma…",
+    "ffmpeg args that join [video] and [audio] (local files only) into [out]…",
+    "ffprobe args (network inputs only) listing the streams of [url] as `[ST…",
+    "Parses ffprobe's default writer output (\"[STREAM]\", \"index=0\", \"codec_t…",
+    "Stream indexes to map: the video with the highest height <= maxHeight (…",
+    "ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream cop…",
+    "The byte count of a `-progress` line (\"total_size=12345\"), else null."
+  ],
+  "desktopApp/src/main/kotlin/player/DesktopPlayerPlatform.kt": [
+    "shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read,…",
+    "WHY: Main.kt moves and resizes the window on this flag; mpv draws into …"
+  ],
+  "desktopApp/src/main/kotlin/player/LiveWindow.kt": [
+    "How far back a live HLS playlist reaches: [segments] of [segmentMillis]…",
+    "The live window of the media playlist at [url] (following a master play…",
+    "The demuxer cache's seekable range in seconds of `time-pos`, from mpv's…",
+    "Fetches [url] through [client] (the stream's relay, like mpv) or the ap…"
+  ],
+  "desktopApp/src/main/kotlin/player/MpvArgs.kt": [
+    "The User-Agent value (key matched ignoring case) and the other headers …",
+    "One entry of an HLS master playlist.",
+    "The variants of an HLS master playlist; empty for a media playlist.",
+    "The path that plays an HLS master without opening it: the media playlis…",
+    "The `hls-bitrate` value that opens the tallest variant under [maxHeight…",
+    "mpv command-line quoting.",
+    "The `af` value for the two audio switches; empty clears the chain."
+  ],
+  "desktopApp/src/main/kotlin/player/MpvEngine.kt": [
+    "libmpv engine. mpv_kmp keeps a process-wide singleton: create one per p…"
+  ],
+  "desktopApp/src/main/kotlin/player/MpvPort.kt": [
+    "What MpvEngine needs from libmpv; tests replace it.",
+    "The real one: owns Mpv, LocalMpvPlayer and the renderer; initializes la…"
+  ],
+  "desktopApp/src/main/kotlin/tray/DbusMenu.kt": [
+    "One row of the tray menu; a [label] of null is a separator, and a disab…",
+    "The com.canonical.dbusmenu methods a StatusNotifierHost calls to draw a…",
+    "The properties dbusmenu reads for [entry]; an underscore is doubled, si…",
+    "The whole menu as one dbusmenu tree: root 0 with [entries] as its child…",
+    "The tray menu over D-Bus: [entries] and a layout revision that [update]…"
+  ],
+  "desktopApp/src/main/kotlin/tray/SniTray.kt": [
+    "The StatusNotifierItem methods a host calls on a click or scroll.",
+    "The tray item's exported object: icon, title and tooltip, with a click …",
+    "Replaces the menu's rows and tells the host to redraw, with LayoutUpdat…",
+    "Exports the item and its [menu] on a new connection without registering…",
+    "Shows the item in the panel with [menu] as its right-click menu; a left…"
+  ],
+  "desktopApp/src/main/kotlin/tray/TrayMenu.kt": [
+    "What the tray's rows do; [openDevices] gets the clicked device's id, or…",
+    "The tray menu: Open, the uploads check, the Devices section ([devices] …"
+  ],
+  "desktopApp/src/main/kotlin/tray/TrayPixmaps.kt": [
+    "The sizes the tray item offers; the panel picks the closest one, so it …",
+    "[svg] rendered at each of [sizes], ready for the item's IconPixmap.",
+    "[svg] drawn into a [size] square, as RGBA bytes with straight (not prem…",
+    "RGBA bytes reordered to ARGB, most significant byte first (D-Bus networ…"
+  ],
+  "desktopApp/src/test/kotlin/player/MpvArgsTest.kt": [
+    "a taller VP9 variant with a lower bandwidth than the AVC ones, as on Yo…"
+  ],
+  "desktopApp/src/test/kotlin/player/MpvEngineContractTest.kt": [
+    "A libmpv stand-in: properties in a map; mute and volume persist across …"
+  ],
+  "desktopApp/src/test/kotlin/player/MpvHlsQualityTest.kt": [
+    "A libmpv stand-in that records each load with the `hls-bitrate` and `st…"
+  ],
+  "desktopApp/src/test/kotlin/player/MpvLiveSeekTest.kt": [
+    "A libmpv stand-in that records commands and loads, and numbers playlist…"
+  ],
+  "desktopApp/src/test/kotlin/shots/ShotsNav.kt": [
+    "Virtual time: transitions and menu animations finish without wall-clock…",
+    "A media card has no text node; its title sits in the merged content des…",
+    "A settings category is one scrolling page of sections, on every size.",
+    "Subscriptions opens from the Feed's top bar (#9): an icon on a phone, a…",
+    "Settings is a gear in a phone's top bar and a pinned rail item elsewher…",
+    "Searches Browse; the fixture's results for \"cats\" belong to the unsubsc…",
+    "Browse, a source's tile, then one of its sections: a chip on the source…",
+    "A playlist card's text is cleared for its merged description, so cards …"
+  ],
+  "desktopApp/src/test/kotlin/shots/ShotsPlatform.kt": [
+    "A playing 1080p engine with two audio tracks and captions; [position] i…"
+  ],
+  "desktopApp/src/test/kotlin/shots/UiShots.kt": [
+    "One render: the app's graph, the player shown over it and the platform'…",
+    "Waits until the frame stops changing: DB flows and Coil thumbnails land…",
+    "finish transitions and enter animations first, so only IO results can s…",
+    "crossfade of the last thumbnails",
+    "Wall-clock wait: the hover dwell reads the real clock, which virtual ti…",
+    "A media link of Retro Bytes and Fake Channel, named after Retro Bytes (…",
+    "ADR 0080: a type's home (sources as tiles, pinned shelves), another typ…",
+    "the fake-channel series card (kind \"series\") and season 2's episodes",
+    "the queue panel is always part of the expanded player (below the video,…",
+    "the search of a type's home groups its results by source; See all opens…"
+  ],
+  "desktopApp/src/test/kotlin/verify/Journey.kt": [
+    "Main for a journey whose steps run on the Swing event thread: work star…",
+    "A finished download of Fixture Comic chapter 1 under [location]: three …",
+    "Runs [block] on the Swing event thread, where the App runs: zoomimage, …"
+  ],
+  "extension-api/src/commonMain/kotlin/Api.kt": [
+    "Optional source icon: a `data:image/png;base64,...` URI, square, at mos…",
+    "Extensions with the same idSpace use the same item ids (e.g. two YouTub…",
+    "Sizes of [avatar] (API 1.16.0); the host picks one by the user's settin…",
+    "Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used.",
+    "Tabs this creator has content in, in display order. Empty (1.0/1.1 exte…",
+    "Optional still for the chapter (API 1.4.0); the side panel falls back t…",
+    "Like count (API 1.4.0); null when the source hides it.",
+    "The source's own category for the item, e.g. \"Gaming\" (API 1.6.0); null…",
+    "Suggested items to watch next, in the source's order (\"Up next\" in the …",
+    "The item's parts or episodes in play order (API 1.14.0). Non-empty: the…",
+    "Audio track name as the source shows it, e.g. \"English (original)\" (API…",
+    "The source's original audio, as opposed to a dub (API 1.13.0).",
+    "The file's format (API 1.14.0): one of SUBTITLE_FORMATS or another name…",
+    "Language tags a [Subtitle.translateUrl] can produce (API 1.13.0).",
+    "API 1.14.0: every received frame reaches chatParse base64-encoded, and …",
+    "Up to the first few item thumbnails, for the playlist's mosaic (API 1.1…"
+  ],
+  "harness/fixtures/fake-channel/dist/index.js": [
+    "Deterministic fixture extension for tests and scripts/shots.sh: no netw…",
+    "Video series: sr1 is the show; sr2 is titled exactly like the comic cm1…",
+    "Comics: two works. cm1 is paged right to left with two volumes; cm2 set…",
+    "API 1.29.0: one chapter shows counts, one is listed but cannot open",
+    "page images by name: page-N 1000x1500, small 900x1400, spread 2000x1500…",
+    "ASCII only",
+    "comments below the video: timestamps, a pinned chapter list, hearts and…",
+    "a sponsor block across the Intro/Main part boundary (95 s): the seek ba…"
+  ],
+  "harness/fixtures/fake-sources/dist/index.js": [
+    "Deterministic fixture: every call receives the source id as its last ar…",
+    "cm1 in fake-channel has 1, 2, 3, 10, 10.5, 11; the mirror lacks 2 and 1…"
+  ],
+  "harness/src/main/kotlin/Main.kt": [
+    "Reads [input] (file or http(s) URL), reports the resolved format throug…"
+  ],
+  "harness/src/test/kotlin/HarnessTest.kt": [
+    "a binary recording whose output changes fails"
+  ],
+  "sharedLogic/src/commonMain/kotlin/diagnostics/PlaybackMarkers.kt": [
+    "What a playback marker looks at: which item plays, and whether as audio…",
+    "The markers for the player moving from [before] to [after] (null: nothi…",
+    "Marks each change of [nowPlaying] with [mark]; remembers what it saw op…"
+  ],
   "sharedLogic/src/commonMain/kotlin/download/Artifact.kt": [
     "What a finished fetch wrote: the media file and the subtitles kept (url…",
     "shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller"
@@ -34,6 +220,7 @@
     "No request timeout on purpose: downloads run for minutes.",
     "Detail + streams for an item; tests replace it.",
     "Keys being processed; the job is null for runNext() (inline). Guarded b…",
+    "True while [moveTo] runs; nothing is claimed meanwhile. Guarded by [loc…",
     "Marks the oldest runnable row RUNNING and registers it, or null. [limit…",
     "Deletes the oldest evictable archive rows over the cap; [skip] is count…"
   ],
@@ -46,9 +233,15 @@
   "sharedLogic/src/commonMain/kotlin/extension/Chat.kt": [
     "Sends [frame] as text, or, for a binary endpoint, as the bytes it holds…"
   ],
+  "sharedLogic/src/commonMain/kotlin/extension/ContentFilter.kt": [
+    "Drops, from every list in the result, the items [filter] does not keep.…"
+  ],
   "sharedLogic/src/commonMain/kotlin/extension/Http.kt": [
     "API 1.14.0: the response body comes back as base64 of the raw bytes.",
     "shortcut: bodies are read whole (text, or base64 when binary), so huge …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/extension/Repos.kt": [
+    "Returns once every store write queued before the call is in the databas…"
   ],
   "sharedLogic/src/commonMain/kotlin/extension/Runtime.kt": [
     "The source every call is made for (API 1.14.0); null when the manifest …"
@@ -65,77 +258,310 @@
   "sharedLogic/src/commonMain/kotlin/integrations/Integrations.kt": [
     "Skip segments for [videoId] out of a hash-prefix response, which also h…",
     "The branding for [videoId] out of a hash-prefix response. Only the top …",
+    "[t] seconds with a decimal point and at most 3 decimals, as the thumbna…",
     "shortcut: drops the oldest half when full instead of a real LRU",
     "The counts in a `/votes` response, or null when it has neither."
   ],
   "sharedLogic/src/commonMain/kotlin/library/AutoCategory.kt": [
     "The most common non-blank category in [newestFirst]; a tie goes to the …"
   ],
+  "sharedLogic/src/commonMain/kotlin/library/Autoload.kt": [
+    "From this gap between calls, a source counts as under load."
+  ],
   "sharedLogic/src/commonMain/kotlin/library/Avatars.kt": [
     "runtimes are per worker: QuickJS is not shared between coroutines",
+    "Saves the description and tags of [c] on the subscription, if there is …",
     "a failed sweep must not crash the scope; the next run retries"
   ],
   "sharedLogic/src/commonMain/kotlin/library/Backup.kt": [
-    "Null in backups made before playlists existed.",
-    "One backed-up table: [mapped] columns travel; [excluded] maps every oth…",
-    "rows: device-only keys stay on the device, both directions",
-    "Tables a backup leaves out entirely, with why.",
-    "shortcut: one timestamped file per run and old files are never pruned, …"
+    "When an auto-backup last tried and failed.",
+    "The ticked media links (ADR 0071), indexes into [Backup.mediaLinks].",
+    "Indexes into [Backup.folders].",
+    "[members] in position order; [avatar] the member whose avatar shows.",
+    "An installed extension, never its code (ADR 0085): restore installs it …",
+    "A backup file: the [sections] it holds and, by table name, each table i…",
+    "A table of the file with its decoded value.",
+    "A read [backup] with every table the reader knows decoded, in [BackupTa…",
+    "[local] is the same subscription on this device: what the backup lacks,…",
+    "Reads a backup file; an encrypted one needs its [password]. Secrets are…",
+    "The files of [names] that [backupFileName] could have written and are o…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/BackupCrypto.kt": [
+    "Argon2id cost, stored in each file's header so a later change keeps old…",
+    "`TYBA-ENC`, container version, KDF id, Argon2id iterations, memory (KiB…",
+    "The payload of an [encryptBackup] file; [BackupRejected] for a wrong pa…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/BackupTables.kt": [
+    "How a restore joins a present table with this device's rows (ADR 0085, …",
+    "The row with the newer update time wins, by key.",
+    "The union, by key; a key on both keeps the local row.",
+    "Rows are matched (by name, category, built-in...) and a match gets the …",
+    "The backup's rows are added after the local ones.",
+    "The backup's values win for the keys it holds; other keys stay.",
+    "What an export carries from one table to the next (indexes other tables…",
+    "What a restore carries from one table to the next, and what it reports.",
+    "One table a backup carries (ADR 0090): its [name] in the file's `tables…",
+    "A [BackupTable] made of three functions, so a module is one call.",
+    "A table of rows matched by [key]: [MergeRule.NEWER] by [time] or [Merge…",
+    "The repos and grants of the Extensions section (ADR 0085).",
+    "The tables a backup carries, in export and restore order: a table that …",
+    "This subscription with the fields it lacks taken from [other] (the same…",
+    "A merge matches a media link to a local one by name, ignoring case, and…",
+    "Groups, their members and bans (only for subscriptions the restore has)…",
+    "Built-in, then source playlist, then (for the user's own) name, ignorin…",
+    "Repos are only added; [restoreTrust] replaces the grants itself on a re…",
+    "Installs again every backed-up extension that is not installed, from it…",
+    "The settings of one [section] by key: the backup's values win for the k…",
+    "The Secrets section, only ever in an encrypted file (ADR 0086). [proxyL…",
+    "The backup's values win for the keys it holds, in merge and replace ali…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/Browse.kt": [
     "One parallel search call per target (source key to cursor); a failure i…",
     "Interleaves the lists (source key to items) in the given order and de-d…",
     "shortcut: results are not streamed, so one slow source holds the page u…"
   ],
+  "sharedLogic/src/commonMain/kotlin/library/BrowseCatalog.kt": [
+    "Items fetched so far, before Distractions hide any; the Load more foote…",
+    "A list of sections or a first page is still asked for or waiting its tu…",
+    "How many lists of sections and first pages Browse asks for at once, in …",
+    "A section of a source: what a shelf, a feed and a first page are keyed …",
+    "One source's loads. Its sections are asked once: [sectionsAsked] turns …",
+    "One section's first page and who waits for it. A queued page has a pend…",
+    "Marks [key] as asked for by a shelf or a feed; true the first time.",
+    "Starts queued loads while there is room: at most [CATALOG_LOADS] at onc…",
+    "A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s ord…"
+  ],
   "sharedLogic/src/commonMain/kotlin/library/Channel.kt": [
     "Tabs the page shows, in order. A creator that reports none gets [Creato…"
   ],
-  "sharedLogic/src/commonMain/kotlin/library/ChannelCacheDao.kt": [
-    "shortcut: the cache is never pruned (one row per visited channel tab), …"
+  "sharedLogic/src/commonMain/kotlin/library/ChannelTabs.kt": [
+    "Items and posts fetched so far, before Distractions hide any; the Load …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/ComicShelf.kt": [
+    "The own volume behind it; null for every other kind.",
+    "Its chapters loaded so far, in order, each with its entry ref: all of t…",
+    "Null until a source volume's first page arrives; true once every chapte…",
+    "A source volume has another page.",
+    "Why its last page failed.",
+    "Its chapter count when known: the chapters once complete, else the sect…",
+    "Its chapter numbers as ranges (\"1-5, 7\"), once complete, for every kind…",
+    "Chapters read to the end and whether one is part read, from history.",
+    "The cover art: a source section's thumbnail, else its first chapter's; …",
+    "The volume whose chapters are listed.",
+    "The volume the user chose, to keep across a recreation of the page; nul…",
+    "Why the walk failed.",
+    "The first openable chapter as the source lists it: what Read starts wit…",
+    "The own volumes, by position, also while the walk runs (for Move to vol…",
+    "Chapters picked on the page, in the order picked; empty when none or wh…",
+    "History of every chapter the shelf knows, by item id.",
+    "A comic's shelf (ADR 0080, 0088): every volume, the open one, the walk …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/CustomCover.kt": [
+    "PNG, JPEG, WebP or GIF, by their first bytes."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Database.kt": [
+    "Database 22 (ADR 0033): a name-match group's terms become a rule on Nam…",
+    "Database 28 (ADR 0066): queue, updates, playlist and download rows of a…",
+    "Database 30 (ADR 0071): linked creators become media links with the sam…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Distractions.kt": [
+    "Members-only items and posts, on every surface.",
+    "Hidden words (ADR 0026).",
+    "Hidden channels the user is not subscribed to; subscribing lifts the hi…",
+    "The switches and words as they are now, for the surfaces that never hid…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/Entities.kt": [
     "When \"always archive\" was set (grill §5); null = off.",
     "The channel's category (most common among its newest items), set once b…",
+    "The median gap between the channel's known uploads ([uploadCadence]), k…",
+    "Whether this channel's new uploads notify: follow [NotifyForPref], alwa…",
+    "The channel's description on its source, for group rules (ADR 0033); nu…",
+    "The source's tags for the channel (Creator.tags), for group rules, one …",
+    "How [Subscription.tags] stores [tags]: one per line, blank ones and lin…",
     "The source category this group collects when auto-grouping is on; it su…",
+    "The fields [rule] matches; empty: no rule (ADR 0033).",
+    "Comma-separated terms, or one regex when [ruleRegex]; blank: no rule.",
+    "Podcasting 2.0 `podcast:chapters` URL (ADR 0026); RSS items only.",
+    "Podcasting 2.0 `podcast:transcript` entries, encoded by [encodeTranscri…",
+    "Which entry of which series this item is (API 1.24.0); null for anythin…",
+    "Which entry of which series this item is (API 1.24.0); null for anythin…",
     "The part last watched, for items with parts or episodes; [positionMilli…",
     "\"parts\" or \"episodes\".",
+    "The device that wrote this row last (ADR 0039): its sync id and its nam…",
+    "The series, section and number when the item is an entry (API 1.24.0); …",
+    "Which entry of which series this item is (API 1.24.0); null for anythin…",
     "The channel a synced playlist belongs to, from the source; null for loc…",
+    "Non-null: a smart playlist that collects feed items matching these rule…",
+    "Which entry of which series this item is (API 1.24.0); null for anythin…",
     "Video height cap to fetch; null = best available.",
     "Absolute path of the finished file; null until DONE.",
     "Failed attempts so far (retries use backoff).",
     "extensionapi.Detail as JSON (title, description, chapters); see downloa…",
-    "Sidecar subtitles as JSON List<extensionapi.Subtitle> whose url is a lo…"
+    "Sidecar subtitles as JSON List<extensionapi.Subtitle> whose url is a lo…",
+    "Which entry of which series this item is (API 1.24.0); null for anythin…"
   ],
-  "sharedLogic/src/commonMain/kotlin/library/ExploreSession.kt": [
-    "A source key, or [EXPLORE_ALL].",
-    "Loaded, non-empty sections per member source key, in member order; null…",
-    "The shown section; null under All.",
-    "Per source: its sections, or the error that kept them from loading."
+  "sharedLogic/src/commonMain/kotlin/library/ExternalIds.kt": [
+    "Stores automatic [ids] ([origin] URL or EXTENSION, unconfirmed) for [lo…",
+    "The platform id in [url], if any, for [key] with origin URL.",
+    "What a channel header read from the source says: the id in its url (URL…",
+    "What a series header read from the source says: the id in its url (URL)…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/Feed.kt": [
     "Source categories (API 1.6.0) to keep, matched per item or per channel …",
-    "shortcut: filters in memory over the whole cache; move to SQL if the ca…"
+    "Upload frequencies to keep, by the channel's stored gap ([uploadFrequen…",
+    "The selected group and, unless it holds all channels, the [feedKey]s of…",
+    "The most rows read from SQL, as a multiple of the page, to fill a page …",
+    "Hidden words match in memory, not in SQL, so the page is kept full by r…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/FeedDao.kt": [
+    "How [FeedDao] matches a subscription against the `members` keys of a gr…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/FeedPager.kt": [
+    "The order of the feed queries (FeedDao's NEWEST_FIRST): newest first, u…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/FeedStore.kt": [
+    "The one write path for fetched feed items. In a single transaction it h…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Groups.kt": [
+    "The subscription's name; a media link's name is never matched (ADR 0071…",
+    "The source's tags for the channel.",
+    "The source categories of the channel's known items.",
+    "The import path, inside the caller's transaction: adds [keys] by hand t…",
+    "Creates an empty group at the end inside the caller's transaction, with…",
+    "[setGroupsOfAll] against [model], inside the caller's transaction."
   ],
   "sharedLogic/src/commonMain/kotlin/library/History.kt": [
     "shortcut: search filters in memory over the whole table; move to SQL LI…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/HistoryDevices.kt": [
+    "This device's sync id and name, for the rows it writes; the id exists w…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/ImportedProgress.kt": [
+    "Each of [pending] with the item of [items] it names: by chapter link fi…",
+    "Turns the pending marks of a work that [items] name into history (ADR 0…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/ItemActions.kt": [
     "No download row: Download starts one.",
     "Failed or its file is missing: Download retries it ([DownloadManager.do…",
     "Queued, running or paused.",
     "Downloaded, or playing from a local file.",
-    "The source gives nothing downloadable (`chooseDownload` says Unavailabl…"
+    "The source gives nothing downloadable (`chooseDownload` says Unavailabl…",
+    "What the Library knows about an item that decides its actions. [downloa…",
+    "Null for live items: there is nothing to download.",
+    "The rule, pure: the actions offered on [item] in [context], in display …",
+    "[ItemState] kept current: built-in playlists, the item's download row, …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/ItemTraits.kt": [
+    "What each content type can do, in one place: a new [ContentType] is one…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Library.kt": [
+    "Where [sourceRelay] finds peers; null: device sync.",
+    "Files the app can rebuild (images, converted subtitles, transcripts); t…",
+    "The platform's facts for device sync; read by [deviceSync].",
+    "The WireGuard client; null where a build has none (ADR 0092)."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/LibraryScope.kt": [
+    "The selection [saved] wrote."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/LinkSuggestions.kt": [
+    "An item with its title normalized once, for comparing it with many.",
+    "Whether [a] and [b] already share a media link or the user dismissed th…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Links.kt": [
+    "Finds the extension that claims a URL (ADR 0016), lazily and once per s…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Matches.kt": [
+    "The tables whose rows decide match groups; a sync batch that touches on…",
+    "Device sync applied a batch that touched [tables]: rebuilds the match g…",
+    "Rebuilds the groups of the media links [items] belong to through a memb…",
+    "Rebuilds the groups of media links [ids] from their followed members' f…",
+    "The ones of [members] that are followed: a subscription of their source…",
+    "Shares [entry] with every other copy of its item (ADR 0071): a video co…",
+    "Of [fresh] news, the first copies: an item that [copyGroups] matches wi…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/MediaLinkPage.kt": [
+    "One per series member, followed or not, that has history in its series …",
+    "Every member's items newest first, each copy group once from its prefer…",
+    "Every member, in member order.",
+    "Media link [id]'s page; null when the link does not exist. Each unfollo…",
+    "An unfollowed member's first page: a channel's first uploads page, a se…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/MediaLinks.kt": [
+    "The source this media link plays its copies from (ADR 0040); null follo…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/MihonBackup.kt": [
+    "Mihon's `Backup` message: only the fields the import needs.",
+    "Mihon's `BackupManga` message. [categories] holds the `order` of each c…",
+    "Mihon's `BackupChapter` message. [lastPageRead] is 0-based; a negative …",
+    "Mihon's `BackupCategory` message.",
+    "Mihon's `BackupTracking` message.",
+    "Mihon's `BackupSource` message.",
+    "Mihon's `BackupExtensionRepos` message.",
+    "Reads a Mihon `.tachibk` (gzip'd protobuf); anything else, or more than…",
+    "Source id to base URL from a repo's `index.min.json`; entries with an u…",
+    "The `index.min.json` URL of a repo; null unless the repo is https (why:…",
+    "What a match needs of an installed extension.",
+    "The extension that serves [baseUrl]: an exact host first, then a parent…",
+    "The one extension whose name or a source name equals [name] ignoring ca…",
+    "The normal form of a chapter link: path and query only, with a leading …",
+    "Tyba's tracker service name for a Mihon tracker id.",
+    "The external id scheme of a tracker (ADR 0072); null for trackers witho…",
+    "Mihon's status code of MyAnimeList (1) and AniList (2) as a [TrackStatu…",
+    "A Mihon score on Tyba's 1..100 scale; null for no score, NaN or infinit…",
+    "The ISO date of a Mihon timestamp in [zone]; null for 0 or less."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/NewUploads.kt": [
+    "Of a refresh batch, the items worth a notification: from a channel refr…",
+    "The channels of [subs] whose new uploads are news by [notifies]: refres…",
+    "The channels of [subs] that may post a notification: [newsChannels], em…",
+    "Hands [items] to the platform; a failure to post never fails the refres…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/PagePuller.kt": [
+    "No more pages, or one is loading: nothing to show.",
+    "The next page loads by itself when the end is near.",
+    "A \"Load more\" button asks for the next page.",
+    "The source is under heavy load: a button says so and asks for the next …"
   ],
   "sharedLogic/src/commonMain/kotlin/library/PlayItem.kt": [
-    "The source the item was listed under (API 1.14.0); in memory only, neve…"
+    "The source the item was listed under (API 1.14.0); in memory only, neve…",
+    "The entry this is, when it is one (API 1.24.0); stored on every row mad…",
+    "[ItemKind.SERIES] for a card standing for a whole series (its page open…",
+    "The counts the source shows for the entry (API 1.29.0), e.g. a chapter'…",
+    "Why the source cannot open this entry (API 1.29.0), null when it can; i…",
+    "The sizes of [thumbnail] (API 1.16.0); stored on every row made from it."
   ],
   "sharedLogic/src/commonMain/kotlin/library/Playlists.kt": [
     "Idempotent: the unique index on builtin makes a second insert a no-op.",
     "shortcut: counts are computed in memory over all entries; move to SQL i…",
     "Call inside a transaction."
   ],
+  "sharedLogic/src/commonMain/kotlin/library/Pref.kt": [
+    "Whether [prefState] reads the stored values; the first call starts load…"
+  ],
   "sharedLogic/src/commonMain/kotlin/library/Queue.kt": [
+    "A new row, or a played one moved back to up next.",
+    "Already up next; nothing changed.",
+    "An up-next row moved to right after the pointer.",
+    "Already right after the pointer; nothing changed.",
+    "[q] without [entry]; when it held the pointer, the pointer falls back t…",
     "Applies [change] to the queue in one transaction: new entries (id 0) ar…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/ReadModels.kt": [
+    "[groupedSubscriptions] read once, through the DAOs, so it can run insid…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Reader.kt": [
+    "How many entries [nextUnreadEntry] passes over at most, so a long finis…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Refresh.kt": [
+    "Rounds one at a time, the state every screen sees, and one source-limit…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/RefreshLease.kt": [
+    "Whether this device runs the round."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Renumber.kt": [
+    "Gives every row with a numeric id an id that is unique across devices (…",
+    "The tables of database 20. [RenumberForSync] runs on a database at vers…",
+    "Database 20: the sync tables (created by Room) and ids unique across de…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/SearchKeys.kt": [
     "+ source key (e.g. \"yt.ext\" or \"x#live\")"
@@ -145,15 +571,141 @@
     "Null: nothing to show (Browse shows Explore) unless [loading] or [error…",
     "Source key -> error, for sources that failed this round while others an…",
     "Every source asked this round failed and nothing is left to show: their…",
+    "Results fetched so far, before Distractions hide any; the Load more foo…",
     "The scope the shown results were fetched for.",
     "[asked]: how many sources this round queried; the error shows only when…"
   ],
+  "sharedLogic/src/commonMain/kotlin/library/SearchSuggestions.kt": [
+    "An empty query offers the latest searches; text offers the past searche…",
+    "Interleaves each source's list, drops case-only repeats, the query itse…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/SectionWalk.kt": [
+    "[toEnd] with a smaller cap, for tests.",
+    "Whether the source can open this entry (API 1.29.0): an unavailable one…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Series.kt": [
+    "The feed items of a followed series: the first page of its last section…",
+    "Stores what a refresh read of a followed series: its title, poster, lin…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/SeriesSections.kt": [
+    "The reload generation this was fetched at; -1 for a copy from the cache.",
+    "The open section: the picked one, else the first.",
+    "The section the user picked, to keep across a recreation of the page.",
+    "The comic shelf's chosen volume, to keep across a recreation of the pag…",
+    "History of every loaded entry, by item id; empty for a comic.",
+    "A comic's shelf (ADR 0088) once its series is known; null for any other…",
+    "A series page's sections, pages and comic shelf. Not thread-safe: call …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/SmartPlaylists.kt": [
+    "Call inside a transaction. Appends [allItems] that match and no hidden …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/SourceCache.kt": [
+    "The one freshness rule (ADR 0062): written less than [windowMillis] ago…",
+    "Which reuse setting governs a kind of cached row.",
+    "One kind of channel_cache row: where it is stored ([source], [owner], […",
+    "[entry]'s value with its freshness, in one read; null when there is no …",
+    "Stores [value] for [entry], stamped with [Library.clock].",
+    "The cached value while it is fresh, else [fetch]'s answer, stored. A fa…",
+    "A map that keeps the [max] entries used last."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Startup.kt": [
+    "Keeps device sync running while it is on and the platform allows it."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Subscriptions.kt": [
+    "The write half of [subscribe] for any kind: creates [newGroups], writes…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Tables.kt": [
+    "What a backup does with a table.",
+    "What device sync (ADR 0028) does with a table.",
+    "How a row with a numeric `id` gets one that is unique across devices (A…",
+    "[column] of the child holds the numeric id of [table], so renumbering m…",
+    "One Room table and what leaves this device of it, by backup and by sync.",
+    "[column] of child table [table].",
+    "A table whose numeric ids are renumbered, the child columns that move a…",
+    "Built-in playlists take ids 1..3 and synced playlists an id from their …",
+    "Every Room table, each with its backup role, sync role and id policy. S…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Tracking.kt": [
+    "What one change in history does to a tracked row (ADR 0070). [row]: the…",
+    "Brings the series of [item] in step after its history row changed: prog…",
+    "Recounts a tracked work's progress after an episode left history; its s…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Updates.kt": [
+    "How long an update stays in the Updates tab.",
+    "Lists [items] as seen by the round at [roundAt] and drops what is older…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/UploadFrequency.kt": [
+    "Stores the upload gap of each subscribed channel in [keys] from its kno…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/Volumes.kt": [
+    "Chapters moved here by hand; they win over any range."
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/WatchSessions.kt": [
+    "The device it played on (ADR 0039): its sync id and its name then; null…",
+    "Most watched first.",
+    "Watched time per day a session started on, oldest first; days without w…",
+    "[sessions] of [link]'s members, matched by session source and channel i…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/WatchStatsReport.kt": [
+    "Bars are days when true, months otherwise.",
+    "Days the average is spread over.",
+    "The top [NAMED_SLICES] channels, then one \"Other\" slice for the rest; p…",
+    "Whole-number share of every channel in [WatchStats.channels], parallel …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/WriteBatch.kt": [
+    "Writes buffered in batches (refresh, categorize): rows wait until [rule…",
+    "The subscription a row needs to exist; null for a row that needs none."
+  ],
+  "sharedLogic/src/commonMain/kotlin/network/BlockSwitch.kt": [
+    "Counts consecutive refusals ([codes]) per request host. At [threshold] …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/network/Network.kt": [
+    "Where the WireGuard tunnel's SOCKS5 port is; while set it replaces [pro…",
+    "Set by the library that owns the tunnel; tests set and clear it themsel…",
+    "While a tunnel is on, waits for it to be up and for [settings] to hold …",
+    "GETs [url] and reads at most [max] bytes: null when the body is larger,…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/network/TunnelControl.kt": [
+    "True when the tunnel is up within [timeoutMillis]; false as soon as it …",
+    "Why requests fail now.",
+    "True when there is another server to move to and the tunnel is up.",
+    "Moves to the next server in round robin and waits up to 20 s for it to …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/network/WireGuardConfig.kt": [
+    "The file wireproxy reads: the interface and peer of this config, the en…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/network/WireproxyTunnel.kt": [
+    "The wireproxy command line: the config file and the address of its heal…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/CommentSurfaces.kt": [
+    "The source (or the source id) does not implement it.",
+    "Live items have chat only; on-demand items have the others.",
+    "Settings -> Distractions turned comments below the video off for every …",
+    "The source's own comments switch is off."
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/CommentTimeline.kt": [
+    "The times a comment points at the video with: one or two. Three or more…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/Comments.kt": [
+    "Null before the first replies page and after the last.",
+    "The last page failed; [CommentThreads.more] retries it.",
+    "Every page is loaded."
+  ],
   "sharedLogic/src/commonMain/kotlin/player/Controller.kt": [
     "Captions machine-translated into this language are loaded as an extra t…",
-    "0-based index into [parts] while a parts/episodes item plays; null othe…",
-    "The machine-translated track, already made readable by the engine; [rel…",
+    "0-based index into [parts] while a parts/entries item plays; null other…",
+    "The timed transcript of a podcast item (Podcasting 2.0); empty when it …",
+    "The paired device this item loads through (ADR 0037); null when it load…",
+    "The entry playing when the item has no parts (API 1.24.0, ADR 0066); nu…",
+    "The entries of the playing one's section, in order, once loaded; each c…",
+    "True when no entry is known to follow the playing one: the last of its …",
+    "Where the next page of [entries] starts; null once the whole section is…",
+    "Chapters a comment gave this item for this playback only; every new loa…",
+    "Whether [item] goes to [unplayable] instead of the engine, which it the…",
+    "Loads the section of the playing entry into [NowPlaying.entries]; a fai…",
     "Loads part [index] of the playing item, reusing its detail.",
     "The only way a load starts: cancels the previous one, so the last reque…",
+    "Loads [source] for [s]: through its relay, at its speed, its captions p…",
     "Reloads the current item with the current choices, at the current posit…"
   ],
   "sharedLogic/src/commonMain/kotlin/player/Controls.kt": [
@@ -167,6 +719,11 @@
     "0 while muted.",
     "Muted, or at volume 0: the controls show the muted icon."
   ],
+  "sharedLogic/src/commonMain/kotlin/player/ControlsAutoHide.kt": [
+    "Whether the controls are up; the player also draws them whenever playba…",
+    "A screen reader or keyboard focus is inside the controls.",
+    "When the controls were last shown or interacted with."
+  ],
   "sharedLogic/src/commonMain/kotlin/player/Danmaku.kt": [
     "Linear motion: if the new left edge is still right of the old tail when…"
   ],
@@ -178,24 +735,52 @@
     "Preferred audio language (BCP 47 primary tag) for manifests with severa…",
     "Play without video (the controller already picked an audio-only stream …",
     "For the media notification and lock screen.",
+    "The paired device's loopback proxy this source loads through (ADR 0037)…",
     "e.g. \"dash\", \"hls\", \"progressive\", \"video+audio\".",
+    "The loaded source's first video frame is on screen; false from [PlayerE…",
     "For live: the end of the seekable window.",
     "0..1",
     "Start of the seekable window for live (DVR); 0 for on-demand.",
     "Heights of the adaptive renditions the engine found (empty for non-adap…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/Keymap.kt": [
+    "[shortcut]'s keys after [combo] replaces the one at [index], or is adde…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/Navigation.kt": [
+    "One page of the playing entry's section as the player keeps it.",
+    "What the player moves through besides the playing item's parts: the per…",
+    "[NavigationSource] over the Library: its queue table and [SectionWalk].",
+    "Where next and previous go, and whether they can (ADR 0066 for entries)…"
   ],
   "sharedLogic/src/commonMain/kotlin/player/Plan.kt": [
     "When [translation] is set it is the last entry of source.subtitles, not…",
     "\"\" = captions off.",
     "1f for live."
   ],
+  "sharedLogic/src/commonMain/kotlin/player/PlaybackSession.kt": [
+    "What one engine tick asks the controller to do; every field false/None …",
+    "Apply the captions pick to the tracks the engine just reported.",
+    "Record the position and duration of this tick as the item's progress.",
+    "Save the watch session ([PlaybackSession.watchedMillis]).",
+    "Skip, or ask about, a segment; already marked handled.",
+    "One item's time in the player, from its load until the next item or clo…",
+    "Segments already skipped or offered, so each is handled once.",
+    "The captions pick was applied to the current load's tracks; each load c…"
+  ],
   "sharedLogic/src/commonMain/kotlin/player/PlayerPrefs.kt": [
     "[AUDIO_SETTING]: [ORIGINAL_AUDIO], a tag, or null when unset/empty.",
     "[CAPTIONS_SETTING]: a tag, [APP_LANGUAGE], or null when unset/empty.",
     "[SUBTITLES_SETTING], \"\" = off."
   ],
+  "sharedLogic/src/commonMain/kotlin/player/Resolve.kt": [
+    "What an extension may hand the players (ADR 0003): only web addresses. …",
+    "The enclosure, with the feed's chapters as a Detail and its timed trans…"
+  ],
   "sharedLogic/src/commonMain/kotlin/player/Selection.kt": [
     "no height known ranks lowest; nothing under the cap -> the lowest height"
+  ],
+  "sharedLogic/src/commonMain/kotlin/player/SleepTimer.kt": [
+    "The controller calls this when an item ends. True: the timer was waitin…"
   ],
   "sharedLogic/src/commonMain/kotlin/player/TimedComments.kt": [
     "Sorted, non-overlapping, non-adjacent [from, until); until = +inf when …",
@@ -211,8 +796,139 @@
     "shortcut: `begin` on an ancestor div/body is ignored, only the p's own …",
     "Bilibili BCC"
   ],
-  "sharedLogic/src/commonMain/kotlin/subtitle/Prepare.kt": [
-    "shortcut: the cache dir is never pruned beyond the OS temp cleanup; upg…"
+  "sharedLogic/src/commonMain/kotlin/sync/Addresses.kt": [
+    "One address of this device's interfaces with its prefix length; [vpn] w…",
+    "The hosts a peer announced, best first: one on a LAN this device shares…",
+    "Whether [host] is in 10.0.2.0/24, the network QEMU's user-mode NAT give…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Admission.kt": [
+    "Whether a connection's certificate names a device worth greeting: not t…",
+    "What [SyncService] does with a connection once the greeting is in (ADR …",
+    "The admission rules, in order: a tunnel request is served only on an ac…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/AdmittedPeers.kt": [
+    "Whether a tunnel request is served; [Deny.reason] is the [Message.Bye] …",
+    "The relay's admission rules (ADR 0037), in the order they are checked: …",
+    "What runs for a peer once it is admitted: the sync session, tunnels it …",
+    "How a tunnel's target is dialed on this device.",
+    "Runs after a batch of a peer's changes is applied, with the tables it t…",
+    "Answers [request] from [peerId] over [channel] (ADR 0037). [admit] runs…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/ConnectionCheck.kt": [
+    "Whether any round was started."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/DialBackoff.kt": [
+    "When each member may be dialed again after failed dials (ADR 0092): 15 …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Handoff.kt": [
+    "The item taken up from a peer and not played here yet.",
+    "Loads the newest recent peer playback when nothing plays here; returns …",
+    "Where the peer is now: its position, carried forward by the time since …"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Identity.kt": [
+    "TLS that presents [identity] and takes any certificate from the other s…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Pairing.kt": [
+    "The 6 digits both devices show. They bind both certificates and both no…",
+    "The pairing exchange after both hellos: the dialer commits to its nonce…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/PairingSession.kt": [
+    "The other device of a pairing exchange, as its connection names it.",
+    "Pairing as the pairing screen sees it (ADR 0030): whether this device i…",
+    "This device's name for its own row.",
+    "The peer whose code [state] shows, and where the user's answer goes.",
+    "One exchange at a time, dialed or answered."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/PeerDetails.kt": [
+    "The types whose tables are all in [tables]: what a pull that names them…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/PeerRecords.kt": [
+    "Tunnels this peer has open through this device now (ADR 0037).",
+    "The peer lets this device stream through it now.",
+    "What its connections told about it; [PeerDetails.sent] and [PeerDetails…",
+    "Everything this device knows about each paired peer (ADR 0028, 0031, 00…",
+    "Changes sent to and received from each connected peer in its connection…",
+    "Changes what is stored about [peer], a member of the group."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Reach.kt": [
+    "A tyba device answered; [Probe.deviceId] says which.",
+    "The address leads back to this device.",
+    "The host answered but nothing listens on that port: tyba is closed ther…",
+    "No answer in time: a firewall or VPN drops the packets, or the host is …",
+    "This device has no route there: often a VPN kill switch, or another net…",
+    "Something answered on that port, but not tyba."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncHost.kt": [
+    "How this platform finds other devices.",
+    "What the other devices call this one until the user names it ([DeviceNa…",
+    "This device's system as its peers show it, \"Android 16 · Google Pixel 8…",
+    "This build's version as its peers show it."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncSchema.kt": [
+    "A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.sharedlog…",
+    "A table's columns in declaration order and its primary key in key order.",
+    "Matches the row whose key is the JSON array bound to ?1; [prefix] is th…",
+    "Names carry a hash of the columns, so a schema change replaces the trig…",
+    "Insert and update log the row only when its content differs from the lo…",
+    "Logs rows that have no entry yet (the first start of sync, or rows a ta…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncSelection.kt": [
+    "The types to pull in full from each peer, by its id: turned back on her…",
+    "What one session exchanges: the tables this device sends and takes, whe…",
+    "The other members of the group, to re-pull a type from when it is turne…",
+    "Whether handoff runs: sync on and not paused, with the Handoff type on.…",
+    "Pause, then each [SyncType]'s switch in order; a change means every ses…",
+    "What a session with [peer] exchanges now; its [Exchange.caughtUp] clear…",
+    "Drops what [peer] still owed, when it leaves the group."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncService.kt": [
+    "The peer runs a newer database: update this device.",
+    "The peer does not have this device in its group.",
+    "[onAdmitted] runs once, when the peer is [admit]ted or the connection c…",
+    "How long an accepted connection may take for the handshake and its firs…",
+    "How a tunnel's target is dialed on this device; tests point it at a loc…",
+    "Runs after a batch of a peer's changes is applied, with the tables it t…",
+    "Peers whose connection [syncNow] closed; their end dials again at once.",
+    "True once the peer was admitted and its connection kept.",
+    "Hands a tunnel request to [peers]; the socket is closed by [stop] while…",
+    "Keeps one connection per peer: the one dialed by the device with the sm…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncSession.kt": [
+    "Both directions of one connection to a peer, one [Message] at a time.",
+    "The production [MessageChannel]: length-prefixed frames over a TLS sock…",
+    "How the hellos went: [Ready] to pair or sync, or [Mismatch] when the ve…",
+    "The first frames both ways: sends [mine], reads the peer's hello or tun…",
+    "How long to wait for a frame from a peer that pings every [pingEveryMil…",
+    "The sync protocol between two paired devices once their hellos match (A…",
+    "What this device plays; every value goes to the peer.",
+    "What this device offers as a relay; every value goes to the peer.",
+    "True while the app is off screen and nothing plays: pings slow down and…",
+    "Runs after a batch of the peer's changes is applied, with the tables it…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncStore.kt": [
+    "The sender's log position of this change; the receiver keeps the highes…",
+    "Last writer wins: the later timestamp, then the greater device id, so e…",
+    "Rows a paired device may not decide for this one: device settings, a re…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncTables.kt": [
+    "The peer's database version at the last hello, so the device list can s…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/SyncTypes.kt": [
+    "Subscriptions, groups and media links.",
+    "Playlists with their folders, entries and exclusions, and bookmarks.",
+    "History, part progress, watch sessions and the Updates list with its re…",
+    "Repos, extensions and grants.",
+    "Feed items, channel cache and item categories.",
+    "The now-playing message and handoff; no tables.",
+    "The tables this type covers, from the table registry (`SyncRole.Synced.…",
+    "When each peer was last connected or answered, by its id."
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Tunnel.kt": [
+    "How a relaying device dials a tunnel's target: checked by [relayTarget]…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/sync/Wire.kt": [
+    "The largest frame read before the peer is admitted (hellos, pairing): a…",
+    "Null at the end of the stream. Throws on a frame over [maxBytes] before…"
   ],
   "sharedLogic/src/commonTest/kotlin/download/ManagerTest.kt": [
     "Room flows run on real time, outside the test scheduler."
@@ -236,11 +952,19 @@
   "sharedLogic/src/commonTest/kotlin/extension/SourcesTest.kt": [
     "a source icon that is not a valid PNG falls back to the manifest's"
   ],
-  "sharedLogic/src/commonTest/kotlin/library/BackupMappingTest.kt": [
-    "table -> columns of the newest Room schema; the jvm test task runs in c…"
+  "sharedLogic/src/commonTest/kotlin/library/BackupTablesTest.kt": [
+    "Fills every table a backup carries but the extensions and the secrets, …",
+    "A table's rows without the ids and the fields a restore derives again."
   ],
   "sharedLogic/src/commonTest/kotlin/library/BrowseTest.kt": [
     "the shared id \"x\" shows once, under the first source"
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/ComicShelfTest.kt": [
+    "A comic's shelf (ADR 0080, 0088), over fake sources that are JS bundles."
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/CopiesTest.kt": [
+    "---- copyGroups, pure",
+    "---- the library"
   ],
   "sharedLogic/src/commonTest/kotlin/library/FeedTest.kt": [
     "deleted group acts as no group"
@@ -248,13 +972,41 @@
   "sharedLogic/src/commonTest/kotlin/library/ItemStatusTest.kt": [
     "a non-DONE row looks like no row: a DONE sentinel written after it prov…"
   ],
+  "sharedLogic/src/commonTest/kotlin/library/MediaLinkPageTest.kt": [
+    "A page whose unfollowed members are done loading (the fetch happens onc…"
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/PrefRegistry.kt": [
+    "Every setting core declares, each with its [Pref.scope]. Families over …",
+    "The functions and extension properties that make a Pref from arguments;…"
+  ],
   "sharedLogic/src/commonTest/kotlin/library/PrefTest.kt": [
-    "[unset] reads as the default; [value] round-trips; the default deletes …",
-    "garbage video quality keeps reading as 1080, as before",
-    "garbage in an own key reads as the screen's default, not the fallback"
+    "[unset] reads as the default; [value] round-trips; the default deletes …"
   ],
   "sharedLogic/src/commonTest/kotlin/library/RestoreTrustTest.kt": [
     "A backup whose repos are [fresh] (new key), [same] (pinned key), [other…"
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/TableRegistryTest.kt": [
+    "The jvm test task runs in core/."
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/VolumesTest.kt": [
+    "volumesOf: null cases",
+    "volumesOf: own volumes",
+    "volumesOf: the series' own numbering",
+    "volumesOf: blocks",
+    "VolumeBlockPref",
+    "Library storage",
+    "backup",
+    "allChapters"
+  ],
+  "sharedLogic/src/commonTest/kotlin/network/BlockSwitchTest.kt": [
+    "An HTTP server that answers the scripted [codes] in order, then 200."
+  ],
+  "sharedLogic/src/commonTest/kotlin/network/ProxyAuthTest.kt": [
+    "An HTTP proxy that asks for Basic credentials with a 407 and serves \"ok…",
+    "A SOCKS5 proxy that requires username/password; on a good login it expe…"
+  ],
+  "sharedLogic/src/commonTest/kotlin/network/TunnelRouteTest.kt": [
+    "A SOCKS5 proxy that needs \"tyba\"/\"pw\", expects the target by name and s…"
   ],
   "sharedLogic/src/commonTest/kotlin/player/ControllerTest.kt": [
     "Room flows and the extension timeout run on real time, outside the test…",
@@ -267,10 +1019,14 @@
     "part id, and the source id reached the runtime",
     "reopening resumes the last part at its position",
     "the last part ends: the queue takes over, and the item counts as finish…",
-    "a plain item still asks for streams(itemId)"
+    "a plain item still asks for streams(itemId)",
+    "section 2 follows"
   ],
   "sharedLogic/src/commonTest/kotlin/player/DanmakuTest.kt": [
     "Entered by 1000 ms, but a very wide item is faster and would overtake b…"
+  ],
+  "sharedLogic/src/commonTest/kotlin/player/NavigationTest.kt": [
+    "The queue's pointer rules of Queue.kt over a plain list."
   ],
   "sharedLogic/src/commonTest/kotlin/player/PlanTest.kt": [
     "absent: system",
@@ -283,100 +1039,39 @@
     "2026-11-18T14:22:33Z"
   ],
   "sharedLogic/src/commonTest/kotlin/player/TimedCommentsTest.kt": [
-    "6 comments"
+    "6 comments",
+    "6 more: over the cap, the window at 0 is farthest"
   ],
-  "desktopApp/build.gradle.kts": [
-    "-Pshots=feed-* renders only the shots whose name matches the glob",
-    "scripts/portable.sh: the app's jars for another OS, with that OS's Skia…"
+  "sharedLogic/src/commonTest/kotlin/sync/AdmittedPeersTest.kt": [
+    "member, relay on, allowed, proxy set, open => decision"
   ],
-  "desktopApp/src/main/kotlin/Metered.kt": [
-    "shortcut: polls every 30 s instead of subscribing to the portal's \"chan…"
+  "sharedLogic/src/commonTest/kotlin/sync/PairingTest.kt": [
+    "Runs both sides of the exchange over a [Pipe]; each side's code goes to…"
   ],
-  "desktopApp/src/main/kotlin/download/DesktopDownloadHost.kt": [
-    "shortcut: assumes ~/Videos like the screenshot path; a localized XDG_VI…",
-    "Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancellin…"
+  "sharedLogic/src/commonTest/kotlin/sync/Pipe.kt": [
+    "The in-memory [MessageChannel] adapter: a connection whose two ends are…"
   ],
-  "desktopApp/src/main/kotlin/download/Ffmpeg.kt": [
-    "`-user_agent` and `-headers` input options for [headers] (User-Agent ma…",
-    "ffmpeg args that join [video] and [audio] into [out] (Matroska, stream …",
-    "ffprobe args listing the streams of [url] as `[STREAM]` blocks of key=v…",
-    "Parses ffprobe's default writer output (\"[STREAM]\", \"index=0\", \"codec_t…",
-    "Stream indexes to map: the video with the highest height <= maxHeight (…",
-    "ffmpeg args that save [url] (HLS/DASH) into [out] (Matroska, stream cop…",
-    "The byte count of a `-progress` line (\"total_size=12345\"), else null."
+  "sharedLogic/src/commonTest/kotlin/sync/SourceRelayTest.kt": [
+    "Peers that relay as told, and fetch with the answer given, recording ea…"
   ],
-  "desktopApp/src/main/kotlin/player/DesktopPlayerPlatform.kt": [
-    "shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read,…"
+  "sharedLogic/src/commonTest/kotlin/sync/SyncServiceTest.kt": [
+    "A TLS connection to [to] from a device it has never seen."
   ],
-  "desktopApp/src/main/kotlin/player/MpvArgs.kt": [
-    "The User-Agent value (key matched ignoring case) and the other headers …",
-    "mpv command-line quoting."
+  "sharedLogic/src/commonTest/kotlin/sync/SyncStoreTest.kt": [
+    "Everything [from] has that [to] has not seen, in pages as a session sen…"
   ],
-  "desktopApp/src/main/kotlin/player/MpvEngine.kt": [
-    "a seek back from the end (loop) arms Ended again",
-    "shortcut: mpv has no ABR, so \"Auto\" pins the highest video track; upgra…"
+  "sharedLogic/src/commonTest/kotlin/sync/TunnelTest.kt": [
+    "A server that answers every connection by sending back what it reads, r…"
   ],
-  "desktopApp/src/main/kotlin/player/MpvPort.kt": [
-    "What MpvEngine needs from libmpv; tests replace it.",
-    "The real one: owns Mpv, LocalMpvPlayer and the renderer; initializes la…"
-  ],
-  "desktopApp/src/test/kotlin/player/MpvEngineContractTest.kt": [
-    "A libmpv stand-in: properties in a map; mute and volume persist across …"
-  ],
-  "desktopApp/src/test/kotlin/shots/ShotsPlatform.kt": [
-    "Where the shots' player sits; a shot sets it before opening an item."
-  ],
-  "desktopApp/src/test/kotlin/shots/UiShots.kt": [
-    "not started: queued downloads stay as seeded rows and nothing touches t…",
-    "virtual time: transitions and menu animations finish without wall-clock…",
-    "Waits until the frame stops changing: DB flows and Coil thumbnails land…",
-    "finish transitions and enter animations first, so only IO results can s…",
-    "crossfade of the last thumbnails",
-    "the queue panel is always part of the expanded player (below the video,…",
-    "history: finished, partial and a podcast",
-    "queue",
-    "downloads in every state",
-    "extensions: a repo and two installed",
-    "podcast cover art is square"
-  ],
-  "extension-api/src/commonMain/kotlin/Api.kt": [
-    "Optional source icon: a `data:image/png;base64,...` URI, square, at mos…",
-    "Extensions with the same idSpace use the same item ids (e.g. two YouTub…",
-    "Sizes of [avatar] (API 1.16.0); the host picks one by the user's settin…",
-    "Sizes of [thumbnail] (API 1.16.0). Empty: [thumbnail] is used.",
-    "Tabs this creator has content in, in display order. Empty (1.0/1.1 exte…",
-    "Optional still for the chapter (API 1.4.0); the side panel falls back t…",
-    "Like count (API 1.4.0); null when the source hides it.",
-    "The source's own category for the item, e.g. \"Gaming\" (API 1.6.0); null…",
-    "Suggested items to watch next, in the source's order (\"Up next\" in the …",
-    "The item's parts or episodes in play order (API 1.14.0). Non-empty: the…",
-    "Audio track name as the source shows it, e.g. \"English (original)\" (API…",
-    "The source's original audio, as opposed to a dub (API 1.13.0).",
-    "The file's format (API 1.14.0): one of SUBTITLE_FORMATS or another name…",
-    "Language tags a [Subtitle.translateUrl] can produce (API 1.13.0).",
-    "API 1.14.0: every received frame reaches chatParse base64-encoded, and …",
-    "Up to the first few item thumbnails, for the playlist's mosaic (API 1.1…"
-  ],
-  "harness/fixtures/fake-channel/dist/index.js": [
-    "Deterministic fixture extension for tests and scripts/shots.sh: no netw…",
-    "ASCII only",
-    "a sponsor block across the Intro/Main part boundary (95 s): the seek ba…"
-  ],
-  "harness/fixtures/fake-sources/dist/index.js": [
-    "Deterministic fixture: every call receives the source id as its last ar…"
-  ],
-  "harness/src/main/kotlin/Main.kt": [
-    "Reads [input] (file or http(s) URL), reports the resolved format throug…"
-  ],
-  "harness/src/test/kotlin/HarnessTest.kt": [
-    "a binary recording whose output changes fails"
-  ],
-  "testing/src/commonMain/kotlin/FakeEngine.kt": [
-    "true: a load starts at once (what the controller tests want); false: [b…",
-    "Replaces the state a load produces (UiShots shows a fixed position, tra…"
+  "sharedLogic/src/jvmMain/kotlin/library/OpenLibrary.kt": [
+    "\"Fedora Linux 45 · Flatpak\", \"Windows 11\": the system's own name, and h…"
   ],
   "sharedUI/build.gradle.kts": [
     "Settings > About reads these from composeResources/files (gitignored, r…"
+  ],
+  "sharedUI/src/commonMain/kotlin/AboutSettings.kt": [
+    "One \"## version - date\" section of CHANGELOG.md: its [title] and the ra…",
+    "Splits CHANGELOG.md into its release sections, newest first as written;…"
   ],
   "sharedUI/src/commonMain/kotlin/Accessibility.kt": [
     "What the UI adapts to; [reduceMotion] is already resolved against the s…",
@@ -385,48 +1080,215 @@
     "Match navigation-compose's default transitions.",
     "A visible outline on a card in high contrast; nothing otherwise."
   ],
+  "sharedUI/src/commonMain/kotlin/ActionRunner.kt": [
+    "A user action that runs in the background (a save, an import, a page lo…"
+  ],
+  "sharedUI/src/commonMain/kotlin/AdaptiveLayout.kt": [
+    "The navigation the shell draws (ADR 0046). Auto takes Material's own pi…",
+    "Material's window classes, read where a layout means one rather than a …",
+    "Material's size class of a pane or bar [width] (ADR 0051), for content …",
+    "The window info of a pane [width], so Material's directive calculators …",
+    "Material's window margin for the width class: 16dp on compact windows, …",
+    "The drag handle between two panes (ADR 0048), tagged \"$tag-pane-handle\"…",
+    "The one supporting-pane scaffold (ADR 0048, 0059): [main] with [side] b…",
+    "A supporting pane that the pane's own [width] decides (ADR 0051), not t…",
+    "A page with a header (about, actions) over a grid, laid out as Material…",
+    "What a pane of [ListDetail] is given: its own [width], whether both pan…",
+    "Two panes fit [info]'s window (Material's directive), so [ListDetail] s…",
+    "Material's list-detail layout (ADR 0046, 0047) driven by one [selected]…"
+  ],
   "sharedUI/src/commonMain/kotlin/App.kt": [
-    "The expanded player page. One fixed composition shape, so toggling full…"
+    "[NavStack] over the app's `NavController`.",
+    "The expanded player page. One fixed composition shape, so toggling full…",
+    "The Library nav icon: bounces and shows \"+1\" for 1.5 s when something i…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ArchiveRulesSettings.kt": [
+    "The archive rules of ADR 0036, in order, with their editor."
+  ],
+  "sharedUI/src/commonMain/kotlin/BackupDialogs.kt": [
+    "One checkbox row per section of [offered], each with what it holds (ADR…",
+    "ADR 0086: the sections an automatic backup holds. Secrets is never offe…",
+    "ADR 0085: the sections to back up, every one but Secrets ticked to star…",
+    "ADR 0085: the sections the file holds, all ticked; merge or replace (me…",
+    "ADR 0086: asks for an encrypted backup's password; [onSubmit] returns t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/BookmarkPages.kt": [
+    "A channel in Library › Bookmarks, as a playlist card or row: its latest…",
+    "One channel's bookmarked items, each a card with a timeline of its book…",
+    "A bar along the item's length with a mark per bookmark; tapping a mark …",
+    "One item's bookmarks: its header, a large timeline and every bookmark w…"
+  ],
+  "sharedUI/src/commonMain/kotlin/BookmarkViews.kt": [
+    "A small dialog for a bookmark's note; saving with the note empty is all…",
+    "One bookmark: its time, its note, and edit and delete; tapping the row …"
+  ],
+  "sharedUI/src/commonMain/kotlin/BookmarksSection.kt": [
+    "Library › Bookmarks. By channel (the default) shows one card per channe…"
   ],
   "sharedUI/src/commonMain/kotlin/Branding.kt": [
     "Where DeArrow lookups go; [config] is null while DeArrow is off.",
-    "[item] with its DeArrow title and thumbnail once they load; the item it…"
+    "DeArrow's title and thumbnail for [item] once they load; null while DeA…",
+    "[item] with its DeArrow title and thumbnail once they load; the item it…",
+    "What [item]'s thumbnail tries, in order: DeArrow's (when on and found),…"
+  ],
+  "sharedUI/src/commonMain/kotlin/BrowseCatalogUi.kt": [
+    "What the catalog gives the screens: its [state], the first page of a pi…",
+    "The session's catalog showing [feedable], or null while it loads. The e…",
+    "The sources Browse lists as feeds.",
+    "What the shelf cards need to be drawn and acted on, the same as a searc…",
+    "The plural name of a type, as Browse's bar and hints say it.",
+    "The types the sources offer, as chips; only types in [types] are shown.",
+    "The type's sources as tiles above the shelves, each opening the source'…",
+    "A shelf's header: the title, the source under it (a link to its page wh…",
+    "The pin toggle of a section: filled and primary while pinned.",
+    "One pinned section as a shelf: header, its first page as a row of cards…",
+    "A shelf before its section is known: a bar where the title goes and a r…",
+    "The sources whose sections could not be listed, one line each with the …",
+    "Browse's home before any type is known: skeleton shelves while the cata…",
+    "A type's home: its sources as tiles, then a shelf for each pinned secti…",
+    "The page of one source: header, its unpinned sections as chips that ope…",
+    "Manage shelves: the type chips of Browse, opening on [initial], then th…"
+  ],
+  "sharedUI/src/commonMain/kotlin/BrowsePages.kt": [
+    "One source's page over Browse (ADR 0080): its pinned sections as shelve…",
+    "One section's page over Browse: its paged grid, with a pin action.",
+    "\"See all N\" of a search: the full results of [query] in one source.",
+    "The Subscribe flow of a card's action: returns what opens it, and draws…",
+    "What the cards of a pushed Browse page need: the subscriptions, the sou…",
+    "A source's page: a search field that asks only this source, its header,…",
+    "A section's page: its feed as a paged grid, with a pin action in the ba…",
+    "\"See all N\": every result of a search in one source, paged."
+  ],
+  "sharedUI/src/commonMain/kotlin/BrowseResults.kt": [
+    "A search's results below the field: the channel strip, then a list grou…"
   ],
   "sharedUI/src/commonMain/kotlin/BrowseScreen.kt": [
     "Browse's UI state, owned by App so it outlives the Browse destination: …",
-    "Search results and Explore feeds: one card per item, with a Subscribe a…"
+    "The frame of every Browse page that searches: the search field of [plac…",
+    "Browse's home: the type bar, then the picked type's sources and pinned …",
+    "One search result or shelf entry: a card with a Subscribe action for it…",
+    "Items of a section's or a search's list: one card each."
+  ],
+  "sharedUI/src/commonMain/kotlin/BrowseSearch.kt": [
+    "Browse's search as Material's search bar: collapsed in the top app bar,…"
+  ],
+  "sharedUI/src/commonMain/kotlin/BrowseWhere.kt": [
+    "Where Browse's content and search are: a type's home, or one source's p…",
+    "The type Browse shows: the [stored] one when a source still offers it, …",
+    "The sources a type's home lists as tiles: those that offer [type].",
+    "The section [pin] points at, or null while its source's sections load.",
+    "The pins that show as shelves on [type]'s home, in order; a pin whose t…",
+    "Every section of [type] across the sources, as pins: the ones to pin or…",
+    "The source keys a search from a type's home asks: [searchable] sources …",
+    "The keys the search asks: the one a typed key prefix chose ([only]), el…",
+    "How many rows of each source the grouped results show: all of them when…",
+    "The one change that turns [global] (every stored pin) into an order whe…"
   ],
   "sharedUI/src/commonMain/kotlin/Categories.kt": [
-    "The first [INLINE_CATEGORIES] categories (callers pass them most used f…"
+    "Category chips (callers pass them most used first) as the row segment t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ChannelPicker.kt": [
+    "Lower-cased with common Latin accents removed, so \"Café\" and \"cafe\" com…",
+    "The channels the group editor lists: those whose name contains [query] …"
   ],
   "sharedUI/src/commonMain/kotlin/ChannelScreen.kt": [
-    "Same outer padding and bar heights as the real header, so nothing moves…"
+    "Same outer padding and bar heights as the real header, so nothing moves…",
+    "What a channel's uploads show: its own tabs from the source, or the sto…",
+    "The [ChannelBody] of channel [creatorId] on [source] once [info] is kno…",
+    "[b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide."
+  ],
+  "sharedUI/src/commonMain/kotlin/ComicVolumes.kt": [
+    "The grid a comic's chapters list in: one column of rows.",
+    "The dialogs of a comic's volumes.",
+    "What the page does for a volume: queue its download, open a dialog, del…",
+    "A comic's volumes as one page: the shelf in a row (from two volumes), t…",
+    "The two panes of a comic on a wide page: the volumes as a grid of cover…",
+    "The volumes in a row that scrolls sideways, starting at the chosen one.",
+    "The shelf's last tile: a blank cover that opens the New volume dialog.",
+    "Volume [v]'s name: an own volume's title, \"Volume N\", a block's chapter…",
+    "How far volume [v] is read, from history: Read, 6/11, 6 read, or its ch…",
+    "One volume on the shelf: its cover (an own volume's, else its first cha…",
+    "The chosen volume's heading, then its chapters as rows; a source volume…"
   ],
   "sharedUI/src/commonMain/kotlin/Components.kt": [
     "The app's one snackbar: [show] returns at once and outlives the screen …",
+    "Shows what start-up or a refresh round wants the user told; a refresh f…",
+    "The app's snackbar host, Material's own [Snackbar] on the highest surfa…",
     "True when the app runs with a mouse and keyboard (the desktop build).",
-    "True inside the desktop toolbar row, where a [BarAction] shows its labe…",
+    "The desktop has a system tray the app can stay in.",
+    "What screens get from the app's frame: the [nav]igator, the [suite] of …",
     "A screen's bar: [title], back, [actions], then its [filters] row (besid…",
-    "A screen action in an [AppBar]: an icon button with a tooltip, or a lab…",
-    "An icon button whose label is both its content description and its tool…",
-    "A box of [lines] lines of [style] holding bars of the given width fract…",
-    "Measures like [MediaRow]; keep in step when MediaRow changes.",
-    "Measures like [MediaCard]; keep in step when MediaCard changes.",
-    "Measures like [FilterBar]'s [ChipRow]; keep in step when it changes.",
-    "A progress bar laid over the top of what follows, so content does not m…",
-    "The image when there is one that loads, otherwise the name's initial.",
-    "A scrolling card under the chip it belongs to, for choices too many for…"
+    "The bar's overflow menu (ADR 0054): the last action on the bar, a ⋮ ope…"
+  ],
+  "sharedUI/src/commonMain/kotlin/CoverViewer.kt": [
+    "A work's cover over the whole window (ADR 0081), fit to it under its ba…",
+    "Opens the system's image picker; the image chosen becomes the cover of …"
+  ],
+  "sharedUI/src/commonMain/kotlin/CrashReportsUi.kt": [
+    "Exports a file the user chose to give away: the share sheet where there…",
+    "Settings > About > Crash reports: what the app saved when it crashed, t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/DataSettings.kt": [
+    "The chosen auto-backup folder, reached through FileKit; every call fail…",
+    "A slider row for a setting: [title] and [valueLabel] above, the slider …"
   ],
   "sharedUI/src/commonMain/kotlin/DesktopShell.kt": [
-    "The title bar where there is no header: the rail and bottom-bar layouts…",
+    "The desktop window's title bar over the bottom-bar layout and over the …",
+    "The rail layout's top margin on desktop: only the window buttons and a …",
     "The tyba wordmark: a tap goes home, [NAME_TAPS] quick taps tell where t…",
-    "The mini-player as a card over the content: the top-bar and rail layout…",
+    "The mini-player as a card over the content: the rail layouts. It snaps …",
     "fixed scrim so the white controls read on bright frames; the audio badg…",
     "White icon button with a soft dark shadow copy beneath it, for controls…"
   ],
-  "sharedUI/src/commonMain/kotlin/ExplorePane.kt": [
-    "[sections]: each feeding source's sections, in source order. [section] …",
-    "One source in scope: its \"source x\" chip and its sections inline. Two o…"
+  "sharedUI/src/commonMain/kotlin/DevicePage.kt": [
+    "A device the tray or another screen asks Settings › Devices to open the…",
+    "The icon of a paired device: a phone for Android, a computer otherwise.",
+    "Settings › Devices › one paired device (#83): what it is, how it is rea…",
+    "An address as a chip: [kind] then the address; tapping copies the addre…",
+    "Check connection with a spinner while it runs; [onContainer]: drawn on …"
+  ],
+  "sharedUI/src/commonMain/kotlin/DevicesSettings.kt": [
+    "The text of a peer's problem, or \"\" with none.",
+    "Whether a peer is there, or when it was last seen; null when it has a p…",
+    "[link]: a scanned [PairLink] to pair with at once (Android opens tyba w…"
+  ],
+  "sharedUI/src/commonMain/kotlin/DiagnosticsUi.kt": [
+    "Settings > About > Diagnostics: crash reports and the memory history, b…",
+    "The memory history: what the app holds now, a chart of this run with it…",
+    "This run's total size and Java heap over time, markers as thin vertical…"
+  ],
+  "sharedUI/src/commonMain/kotlin/DownloadSettings.kt": [
+    "Settings › Downloads › Removed from archive: the removed items, newest …"
+  ],
+  "sharedUI/src/commonMain/kotlin/DownloadsSection.kt": [
+    "A chapter download's progress by pages; null while the page count is un…",
+    "The Downloads page's filter chips.",
+    "The chips to offer for [rows]: Comics and Videos only when both kinds a…",
+    "Queued, running or paused: still on its way.",
+    "The one button of a chapter row: cancel what is on its way, retry what …",
+    "A series' main button: Pause all while a chapter runs or waits, else Re…",
+    "The parts of [seriesSummary] in words: \"14 of 24 chapters\", \"10 left\", …",
+    "\"14 of 24 chapters · 589 MB · 10 left · 1 failed\": the size only once s…",
+    "The number column of a chapter row, \"10.5\" or \"3\"; empty for a row with…",
+    "A series on the shelf: its cover with the count of done chapters and, w…",
+    "One series' chapter downloads: the cover and a summary, bulk actions, t…",
+    "A compact chapter row: its number, title and state, a thin bar while it…",
+    "A download's state in words, the same on a video card and on a chapter …"
+  ],
+  "sharedUI/src/commonMain/kotlin/Entries.kt": [
+    "What a series calls its sections and entries (ADR 0068).",
+    "An entry number as a source shows it: 3.0 is \"3\", 12.5 stays \"12.5\".",
+    "\"Season 2\" / \"Volume 2\": a section's name when the source gave none.",
+    "The title of the panel listing entries: Episodes, Chapters, Issues or T…",
+    "What a series page says when it has no entries yet.",
+    "The accessibility label for opening one entry of a list.",
+    "\"S2 E5\", \"Vol. 2 Ch. 5\", \"E5\" or \"S2\" by what the source gave and what …",
+    "\"Series title · S2 E5\" for an entry of [ref].",
+    "\"Series title · S2 E5\" for a playing entry, else null.",
+    "The line under an item's title: an entry names its series and place, an…",
+    "\"p. 8/20\" for a comic chapter read part way, from its history row (ADR …",
+    "The counts a source shows for an entry, as one line: \"1.2K views · 34 l…",
+    "The line under an entry's title: why the source cannot open it, then th…"
   ],
   "sharedUI/src/commonMain/kotlin/ExtensionIcon.kt": [
     "An extension's manifest icon, or its letter avatar when it has none or …",
@@ -435,30 +1297,180 @@
     "Icon bytes by source key: each source's, and the extension's own under …"
   ],
   "sharedUI/src/commonMain/kotlin/ExtensionPage.kt": [
-    "One extension's settings: what it can reach, the instances you added if…"
+    "One extension: its header, then its settings, instances and domains as …",
+    "The back arrow of a page inside the Extensions category, with [title] b…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ExtensionSettings.kt": [
+    "The pages of the Extensions category below its entry page; each opens i…",
+    "Settings › Extensions: a short entry page, one tile for each of its pag…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Fab.kt": [
+    "The space a list leaves at its end so its last row can scroll clear of …",
+    "One action of a [CreateFabMenu].",
+    "Where a screen's FAB sits (ADR 0054): the bottom end on the window marg…",
+    "A screen's one create action as Material's FAB (ADR 0054).",
+    "A screen's create actions as Material's FAB menu (ADR 0054): the FAB tu…"
   ],
   "sharedUI/src/commonMain/kotlin/FeedScreen.kt": [
-    "Group chips (pick one), a divider, type chips (pick any), then category…",
-    "The one-time archive offer, as an inline banner that never stretches ac…"
+    "What narrows the feed besides the chips of [LibraryScope]: the sources …",
+    "Material's filter chip with a menu: the sources to show, several at onc…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Firewall.kt": [
+    "The UDP port mDNS discovery uses; fixed by the protocol.",
+    "The firewall a host most likely runs, which picks the commands the guid…",
+    "Picks the firewall from the JVM's os.name and vm name and the host's os…",
+    "The commands that let other devices in on [port] and mDNS. firewalld an…",
+    "Settings › Devices › Connection: the ports other devices need and how t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/GroupDraft.kt": [
+    "Which kinds of channel the editor's list shows, combined; channels in n…",
+    "The group as it was opened, what [GroupDraft.isDirty] compares against.",
+    "The group editor's draft of the user group [groupId] (null: a new one):…"
+  ],
+  "sharedUI/src/commonMain/kotlin/GroupsScreen.kt": [
+    "The editor of [draft]; [GroupsScreen] keeps the draft so it can ask bef…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Help.kt": [
+    "A small outlined ? that goes right after [title] and opens [text], the …"
   ],
   "sharedUI/src/commonMain/kotlin/HistorySection.kt": [
+    "All, then one chip per device (ADR 0039).",
+    "A comic chapter's place and the page reached, each on a line of its own…",
     "\"Part 3 of 12 · Creator\" for a multi-part item (partIndex is 1-based), …"
+  ],
+  "sharedUI/src/commonMain/kotlin/HistorySettings.kt": [
+    "Settings › Playback › History › Per source (ADR 0061): one tile on the …",
+    "The page of [HistorySourcesRow]: the installed sources, filtered by nam…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ImageGate.kt": [
+    "Marks an image that is the content itself (a comic page), which the dat…",
+    "Refuses an image URL that is not http(s) or a file under [roots]; the r…",
+    "Sets the app's image loader. Local files load only from the download fo…",
+    "Decoded images kept in memory; sized per platform."
+  ],
+  "sharedUI/src/commonMain/kotlin/ImageUrls.kt": [
+    "Thrown for an image URL the app does not load. It extends [IllegalState…",
+    "Whether the image loader may load [data]: http(s) URLs, and local files…"
   ],
   "sharedUI/src/commonMain/kotlin/IntegrationsSettings.kt": [
     "SponsorBlock's own palette first, so every default is one tap away"
+  ],
+  "sharedUI/src/commonMain/kotlin/LanguageFlag.kt": [
+    "The country whose flag stands for [tag] (ADR 0089): a table for tags wh…",
+    "[tag]'s name in the app's language, with its region or script (\"Portugu…",
+    "[tag]'s flag, 3:2 with rounded corners, [height] tall; a generic langua…"
+  ],
+  "sharedUI/src/commonMain/kotlin/LibraryScopeState.kt": [
+    "A Library scope (GLOSSARY) as screen state: the user's picks, reconcile…",
+    "A [LibraryScopeState] that survives recreation and follows [Library.sco…"
+  ],
+  "sharedUI/src/commonMain/kotlin/LibraryScreen.kt": [
+    "ADR 0070: the tracking lists; which status shows is the screen's own st…",
+    "The section Library opens on when the app starts; picking another tab l…",
+    "What a section's bar shows: its title, and a Back arrow where the secti…"
+  ],
+  "sharedUI/src/commonMain/kotlin/LinkSuggestions.kt": [
+    "Every matched copy (ADR 0040), for the \"also on\" icons and Play on of a…",
+    "What a list shows for an item's other copies: its source badge with the…",
+    "The Subscriptions entry that opens the suggested links while there are …",
+    "The pairs [suggestions] holds, each with its evidence (the same videos,…",
+    "The pair as members to link, each with its content type when the eviden…",
+    "What makes [s] likely, in words: \"Similar titles\", \"Similar titles · 12…"
+  ],
+  "sharedUI/src/commonMain/kotlin/LinkedText.kt": [
+    "A tappable span of free text: a web link, or a timestamp in the current…",
+    "The `http(s)://` and bare `www.` links in [text], trailing punctuation …",
+    "[text] with its links tappable (ADR 0016): a link an extension claims o…",
+    "Asks before leaving the app: the full link with its domain in bold, Ope…",
+    "A page header's description, clamped to three lines behind Show more. […"
+  ],
+  "sharedUI/src/commonMain/kotlin/ListRows.kt": [
+    "Material's [ListItem] on a screen's grid margin: a list of entries stan…"
   ],
   "sharedUI/src/commonMain/kotlin/Media.kt": [
     "\"5m ago\", \"3h ago\", \"2d ago\", \"3w ago\", then a date.",
     "\"Creator · 3h ago\", either part optional.",
     "Outline for members-only items; @Composable because it reads the theme'…",
+    "A source icon on a thumbnail; [alsoOn] are the sources of the item's ot…",
+    "[candidates] are tried in order: a permanent failure moves to the next,…",
     "A screen's own entry in the item menu, listed above the shared ones.",
-    "The one item menu: [extra], channel, like, dislike, watch later, save t…",
-    "Where an item's menu is open: under the overflow button, or at the poin…",
-    "Click plays, long-press and right-click open the menu where the pointer…",
-    "What a screen reader says for a card or row: the non-empty parts, comma…"
+    "The words for [creatorLink]: the series for an entry, else the channel.",
+    "The app's core [ItemActions], over its Library and downloads.",
+    "Tells what an item action did, in the same words on every surface (list…",
+    "Performs an action on [item] in [scope] and takes its feedback to [noti…",
+    "The words and icon an item action goes by, in the item menu.",
+    "[rememberPerform] with the app's notices and the queue button's pulse; …",
+    "The channel's picture on a card: [url] when the source gave one, else t…",
+    "The one item menu: a bottom sheet on touch layouts and a 360dp card at …"
+  ],
+  "sharedUI/src/commonMain/kotlin/MediaLinkPicker.kt": [
+    "[this] channel of a Browse result as a member to add (ADR 0071), whethe…",
+    "[this] Browse result as a member: a series card is its series, anything…",
+    "What [AddToMediaLinkPicker] lists for [member] (and, from a suggestion,…",
+    "The media links [member] can be added to, by name matching [query]: eve…",
+    "Add to media link… (ADR 0071 \"Making one\"): the media links [member] ca…",
+    "Add member (ADR 0071 \"Making one\", the page edits its members): the sub…",
+    "[m] with its content type: a series with none (one picked from the subs…"
+  ],
+  "sharedUI/src/commonMain/kotlin/MediaLinkScreen.kt": [
+    "A media link's page (ADR 0071).",
+    "The members' source icons side by side, each labelled with its source's…",
+    "A media link's page (ADR 0071 \"The page\"), laid out as the channel and …",
+    "The header: avatar, name, total watch time, the member chips (each open…",
+    "What a member is, in words: its name, its type and its source, and whet…",
+    "A member as a chip: its source and type icons and its name; tonal when …",
+    "One button per series member with history (ADR 0067), labelled in its o…",
+    "Recent, then one tab per member in member order, each with a small erro…",
+    "Recent as the Feed shows items: each copy group once, with its source b…",
+    "Edit members: drag a member's grip, or use Move up and Move down, to re…"
   ],
   "sharedUI/src/commonMain/kotlin/Menus.kt": [
     "A dropdown that stops at [Sizes.menuMax] and scrolls, opened with the […"
+  ],
+  "sharedUI/src/commonMain/kotlin/MihonImportDraft.kt": [
+    "What the Mihon mapping screen edits (ADR 0087), before anything is writ…",
+    "An extension repo of the backup, ticked."
+  ],
+  "sharedUI/src/commonMain/kotlin/MihonImportScreen.kt": [
+    "ADR 0087: what a Mihon backup becomes, before anything is written. A di…",
+    "A text button showing [label] with a drop-down arrow, opening a menu of…"
+  ],
+  "sharedUI/src/commonMain/kotlin/MouseNavigation.kt": [
+    "The mouse's back and forward buttons. Back goes through the same back h…"
+  ],
+  "sharedUI/src/commonMain/kotlin/NavIcon.kt": [
+    "How a navigation icon moves when it is picked, in keeping with what it …",
+    "The house hops and lands with a small second bounce (dp of lift).",
+    "The shelf tips on its base, as if a title were pulled out (degrees).",
+    "The compass swings left, then right, and settles on north (degrees).",
+    "The gear turns half a revolution while it fills; half a turn of a gear …",
+    "A navigation icon: [outlined] while not [selected]; once picked, [fille…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Navigator.kt": [
+    "A top-level place in the navigation bar or rail.",
+    "The back stack the [Navigator] drives: `NavController` in the app, a li…",
+    "Where the app is and how it moves: the selected destination, the back-s…"
+  ],
+  "sharedUI/src/commonMain/kotlin/NetworkCheck.kt": [
+    "One line of the check: a mark, what was checked and what was found.",
+    "Settings › Devices › Check the connection (ADR 0030): what works betwee…",
+    "What the check found for [device]: each address of [check] with its pro…"
+  ],
+  "sharedUI/src/commonMain/kotlin/NotifyBell.kt": [
+    "The three states of a channel's bell as menu rows, the current one chec…",
+    "The channel page's bell: shows [sub]'s state and opens the picker."
+  ],
+  "sharedUI/src/commonMain/kotlin/OverflowChipRow.kt": [
+    "One chip of an [OverflowChipRow]. A [pinned] chip never moves into the …",
+    "A run of chips. Chips of a segment with a [collapseRank] go into the po…",
+    "What [hiddenChips] needs of each chip: its segment, measured width, and…",
+    "The width of [slots] laid out in order, [spacing] apart, with a divider…",
+    "Indices of [slots] to move behind the More chip so the rest plus More (…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Overlay.kt": [
+    "A surface drawn over the whole app (ADR 0050): the expanded player and …",
+    "The overlays in drawing order, so the app asks one question, \"which ove…",
+    "The player and the reader of [player], as the app wires them."
   ],
   "sharedUI/src/commonMain/kotlin/PlaylistOrigin.kt": [
     "The channel chip (when the playlist has one) and the status chip: Synce…",
@@ -470,53 +1482,222 @@
   "sharedUI/src/commonMain/kotlin/Prefs.kt": [
     "Keyed on [Pref.key] because `rateLimitPref(id)` builds a new instance e…"
   ],
+  "sharedUI/src/commonMain/kotlin/PushedRoute.kt": [
+    "A page pushed over a top-level destination, which the [Navigator] pops …",
+    "How the back stack's entry of one [PushedRoute] type is recognised and …",
+    "[name] is what diagnostics record for the page: the route's name, never…",
+    "The one list of pushed routes: a new [PushedRoute] needs an entry here,…",
+    "The page's name for diagnostics: a pushed kind's own name, else the top…",
+    "A top-level route's first segment, so `feed/subscriptions` is `feed`."
+  ],
+  "sharedUI/src/commonMain/kotlin/QrCode.kt": [
+    "[text] as a QR code, dark on white in every theme so a camera reads it …"
+  ],
+  "sharedUI/src/commonMain/kotlin/QueueFeedback.kt": [
+    "Pulses the places the queue lives: the Library nav item, or the Queue t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/RefreshBox.kt": [
+    "Pull to refresh with the loading indicator the Feed uses (ADR 0051). [o…",
+    "Nested-scroll connection that swallows what a list leaves over after a …",
+    "[RefreshBox] over the feed round every subscription list shares: pullin…"
+  ],
+  "sharedUI/src/commonMain/kotlin/Reorder.kt": [
+    "What one row of [ReorderableItems] is given: the [handle] to put on its…",
+    "The [items] as rows that are reordered by dragging each one's grip ([Dr…",
+    "The grip of a [ReorderableItems] row."
+  ],
+  "sharedUI/src/commonMain/kotlin/ReportSharing.kt": [
+    "Hands a file to the user's choice of app (the share sheet); null where …"
+  ],
+  "sharedUI/src/commonMain/kotlin/ScreenSearch.kt": [
+    "The bar a screen draws: a small bar, a bar holding a search, or the fle…",
+    "The scroll behaviour of one [AppBar]: its [connection] goes on the scre…",
+    "Material's behaviour for [kind]: the bar returns on any scroll up; the …",
+    "A screen's own search: its [query] and the Material [state] of its bar.",
+    "What an [AppBar] needs for its search; see [BarSearch.spec].",
+    "A screen's search as Material's search bar (ADR 0049) in a [SearchTopBa…",
+    "A search field's placeholder: one line, cut short in a narrow bar rathe…",
+    "The top bar of every screen search (ADR 0052): Material's [SearchBar] s…",
+    "Material's widest search bar."
+  ],
   "sharedUI/src/commonMain/kotlin/SearchChannels.kt": [
-    "Subscriptions whose name contains [query] (ignoring case), then the res…"
+    "Subscriptions whose name contains [query] (ignoring case), then the res…",
+    "A channel of the results: a click opens its page, a long press or right…"
   ],
   "sharedUI/src/commonMain/kotlin/SearchKeysSettings.kt": [
-    "[sources] is a parameter so a test can pass them without installing ext…",
-    "with one source keys do nothing",
-    "the first source in order keeps a shared key, so only the later one is …"
+    "The search trigger on the Extensions page, with what a search key is; e…",
+    "One tile per searchable source of [extensionId], showing its key; a tap…"
   ],
   "sharedUI/src/commonMain/kotlin/SearchScope.kt": [
-    "The sources a search runs on; [picked] empty = all. Shared by the heade…",
-    "What the search fields need about the searchable sources; [keys] maps s…"
+    "What the search fields need about the searchable sources; [keys] maps s…",
+    "What the expanded search offers: past searches and the sources' suggest…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SeriesScreen.kt": [
+    "A series page (ADR 0066); [title] and [poster] fill the header while th…",
+    "A series' sections and entries as the series page lists them; the serie…",
+    "The series opens in the reader (a comic): its sections are a shelf of v…",
+    "Loads section [String]'s next page; a failure keeps what was loaded and…",
+    "The comic's shelf (ADR 0088); null for any other series, and until a co…",
+    "The page can act on picked chapters (a media link's series tab cannot).",
+    "The open section's entries so far; null until they first load.",
+    "The [SeriesBody] of series [seriesId] on [source] once [info] is known:…",
+    "[b]'s section tabs and entries, as items of a [MediaGrid]; a comic show…",
+    "The chapter picker of a comic series (#150): which chapters (unread, re…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SettingsCatalogue.kt": [
+    "A setting on the settings pages: the section it sits in and the string …",
+    "The one [Pref] this row edits; null for an action, a navigation row or …",
+    "Shown on Android only, so the desktop's search leaves it out."
+  ],
+  "sharedUI/src/commonMain/kotlin/SettingsPages.kt": [
+    "A tile that opens a page: [icon], [title], [hint] and a chevron.",
+    "A tile that opens a page, with [extra] before the chevron.",
+    "The tile of [setting] that opens its page, so a search hit on the setti…",
+    "A page inside a category (ADR 0055): its back arrow and [title], then […",
+    "The filter field at the top of a long list on a [SubPage]."
   ],
   "sharedUI/src/commonMain/kotlin/SettingsScreen.kt": [
-    "[section]'s rows: under a header when the whole category is [shown] (nu…"
+    "The named heading a run of categories sits under, on the phone overview…",
+    "The page a category opens inside itself (an extension's page, a list un…",
+    "[section]'s rows: under a header when the whole category is [shown] (nu…",
+    "Where each tile of a [SettingsGroup] sits, so a tile knows whether it i…",
+    "Material's segmented shape: the group's outer corners large, the corner…",
+    "The segmented shape of this tile and the modifier that reports its plac…",
+    "A row for something that is not a setting of its own (an item of a list…",
+    "The row of [setting], titled and hinted from it; [hint] replaces its hi…",
+    "A switch that is not a setting of its own (a field of a dialog or an ed…",
+    "The switch of a [setting] that carries a boolean [Setting.pref]: it sho…",
+    "The choice of a [setting] that carries a [Setting.pref] of type [T], am…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SettingsSearch.kt": [
+    "A [setting] with its strings in the current language, and the names of …",
+    "Lower case with accents removed, so \"audio\" finds \"Áudio\" and \"ÁUDIO\".",
+    "The settings whose title, hint and help hold every word of [query]; tho…",
+    "The index in the current language; empty for the first frame, and again…",
+    "The row a picked search result brings into view and flashes: the one wr…",
+    "The results of [query] as rows; [onPick] gets the one tapped."
+  ],
+  "sharedUI/src/commonMain/kotlin/Sheets.kt": [
+    "A pane lifted as a bottom sheet (the player panel): the sheet's top-rou…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ShortcutKeys.kt": [
+    "The keys in effect; [App] provides the user's.",
+    "The list a fixed key shows under.",
+    "The caps of [this] as they read on a keyboard: \"Ctrl\", \"Shift\", \"P\".",
+    "\"Ctrl+Shift+P\".",
+    "What a fixed key shows as: \"0-9\" for the digit jumps."
+  ],
+  "sharedUI/src/commonMain/kotlin/ShortcutsDialog.kt": [
+    "Every app and player shortcut, grouped, with the keys in effect under […"
+  ],
+  "sharedUI/src/commonMain/kotlin/ShortcutsSettings.kt": [
+    "The key being recorded: [index] in [shortcut]'s keys, or null for one t…",
+    "A key that could not be given to [recording]'s action, and why.",
+    "Settings › Keyboard shortcuts (desktop): every action with its keys; a …",
+    "The keys of [shortcut], one cap each (the recorder in place of the one …",
+    "A key combination drawn as keycaps: Ctrl + K.",
+    "Takes the next key press: Esc cancels, Backspace removes the key being …"
+  ],
+  "sharedUI/src/commonMain/kotlin/SmartPlaylistEditor.kt": [
+    "Creates a smart playlist when [playlist] is null, else edits its name a…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SubscribeDialog.kt": [
+    "[follow]: what confirming does when it is not a channel subscription (a…",
+    "A group in a Groups dialog (ADR 0033): ticking adds the channel or lift…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SubscriptionsScreen.kt": [
+    "A media link in the list: its avatar and name, and each member's source…"
   ],
   "sharedUI/src/commonMain/kotlin/SystemTheme.kt": [
     "What this OS offers for the theme right now; recomposes when the OS set…",
     "Makes the OS bars' icons readable on the app's colours (Android); nothi…"
+  ],
+  "sharedUI/src/commonMain/kotlin/TagScreen.kt": [
+    "The works a source lists under one of its tags (ADR 0082).",
+    "A series' genres and tags as chips (ADR 0082). A tag with an id opens i…"
   ],
   "sharedUI/src/commonMain/kotlin/Theme.kt": [
     "The one spacing scale; [gutter] is the distance from a screen edge to i…",
     "width; height follows 16:9",
     "a media list's artwork grows with its column up to this",
     "width; height follows 16:9",
-    "minimum width of a cell in the channels grid",
     "minimum width of a cell in the playlists grid",
+    "minimum width of a cell in a channel's bookmarks grid",
     "below this a card drops its meta extras",
-    "from this width a single-column card uses the larger type",
     "a list row never grows wider than this",
-    "from this column width a list row becomes a card",
-    "the layout button's dialog",
-    "a dropdown taller than this scrolls",
-    "from this content width a screen splits into two panes (Library Queue, …",
-    "the expanded player's side panel on wide windows",
-    "the side panel takes the width the video leaves, up to this",
+    "a supporting pane beside the main one (the player's panel, the Feed's V…",
+    "the widest the player's side panel is dragged to",
+    "the details and comments under the video",
     "minimum width of a column of community posts",
     "settings and forms",
+    "the category list pane of two-pane Settings, where each hint gets two l…",
     "a desktop screen's side list (Library sections)",
-    "from this window width the bottom bar becomes a rail",
-    "from this window width the music player adds its About card and volume …",
-    "Behind text and badges drawn over artwork.",
     "WCAG 2 contrast ratio, lighter over darker.",
     "What the OS offers: [dark] is its light/dark preference (null = none, w…"
+  ],
+  "sharedUI/src/commonMain/kotlin/ThumbnailLoad.kt": [
+    "429/503: the host refuses; 400/403/404/410 and an empty or undecodable …",
+    "Which candidate loads now and what to do after a failure. Immutable; ea…",
+    "At most 2 automatic image retries in flight in the whole app (grill #21…",
+    "Whether automatic retries for [source]'s images must wait; the app's as…"
+  ],
+  "sharedUI/src/commonMain/kotlin/TrackingDialog.kt": [
+    "ADR 0070: the series page's one library button. Not tracked and not fol…",
+    "ADR 0070, #147: the library editor, a dialog on a wide window and a ful…",
+    "The poster blurred behind the work's poster, title and progress.",
+    "The list as an exposed dropdown: a read-only outlined field with the li…"
+  ],
+  "sharedUI/src/commonMain/kotlin/TrackingSection.kt": [
+    "ADR 0070: a list's name follows the type it holds, and a mixed list (nu…",
+    "\"3/12\", or \"3\" while the total is not known.",
+    "The one type of every row, or null when they mix (the lists then use th…",
+    "ADR 0070: the statuses head Library's list, with their counts, under a …",
+    "One status's works as a poster grid, with type chips when the lists hol…"
+  ],
+  "sharedUI/src/commonMain/kotlin/TrackingStatsPage.kt": [
+    "ADR 0070, #147: Statistics. Four figures as tiles, the lists as a donut…",
+    "The six lists in the first six categorical hues, each stepped for a lig…",
+    "The lists as a ring, a segment per list with a hairline gap between, th…",
+    "Columns from one baseline, the count above each and 4dp rounded tops, i…",
+    "Every year from the first completion to the last, empty years included,…",
+    "The mean in the scale's own terms, with one decimal where the scale has…"
+  ],
+  "sharedUI/src/commonMain/kotlin/TypeArt.kt": [
+    "The icon for a media link member's kind and type: a person for a channe…",
+    "What [memberTypeIcon] shows, in words: \"Channel\", or the series' conten…",
+    "Each member's source icon with its type icon beside it; a reference mem…"
+  ],
+  "sharedUI/src/commonMain/kotlin/UpdatesSection.kt": [
+    "The uploads that notified, or would have, grouped by the refresh round …"
+  ],
+  "sharedUI/src/commonMain/kotlin/UpdatesSettings.kt": [
+    "How many of the source's channels are watched frequently, occasionally …"
+  ],
+  "sharedUI/src/commonMain/kotlin/WatchStatsView.kt": [
+    "The donut of channel shares with the total in its hole, and its key.",
+    "Bars per day up to a month, per month beyond; the dashed line is the da…"
+  ],
+  "sharedUI/src/commonMain/kotlin/WorkLanguagesAction.kt": [
+    "The series page's language button (ADR 0089): a checkbox per language t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/BookmarksPanel.kt": [
+    "The side panel's Bookmarks tab: the item's bookmarks by position, tap t…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/BounceLoading.kt": [
+    "How long the player waits with the plain spinner before the logo starts…",
+    "A bouncing box: top-left corner [x], [y] and velocity [vx], [vy] in px/…",
+    "Moves [s] for [dt] seconds inside a [w] by [h] area for a [bw] by [bh] …",
+    "The player's wait indicator: the spinner, replaced by the tyba logo bou…"
   ],
   "sharedUI/src/commonMain/kotlin/player/ChatPanel.kt": [
     "Live chat state for one item; [messages] holds at most CHAT_BUFFER, old…",
     "Collects [Library.chat] for [item] while [enabled] and in composition; …"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/CommentsBelow.kt": [
+    "The comments under the video's description, in the page's own scroll ([…",
+    "The comment whose chapters stand in for the item's, if any; [onUseChapt…",
+    "What the comments below do with chapters: which comment's are in use, a…",
+    "Right-click (desktop) or long-press on [c] opens a menu at the pointer:…"
   ],
   "sharedUI/src/commonMain/kotlin/player/CommentsOverlay.kt": [
     "Bilibili-style comments drawn over the picture. Exactly one of [track] …",
@@ -525,6 +1706,8 @@
   ],
   "sharedUI/src/commonMain/kotlin/player/CommentsPanel.kt": [
     "Everything the player needs about comments for the item: what it offers…",
+    "The order the list is shown in, and the sorts the source offers (what […",
+    "True while it is not yet known whether the item has comments below, or …",
     "Computed once per item in the player; chat and the track collect only w…",
     "The track for the playing part (or item), loaded as the position moves …",
     "shortcut: a failed window is retried on the next 5 s move, not on a tim…",
@@ -532,35 +1715,129 @@
     "Side panel list for VOD: comments up to [positionMillis], newest at the…",
     "Remembers the mode on this device (applies to chat and time-synced comm…"
   ],
+  "sharedUI/src/commonMain/kotlin/player/ConnectedTabs.kt": [
+    "One choice of [ConnectedTabs]; [labelModifier] decorates its label (the…",
+    "The player page's menus (ADR 0058): a connected button group read as a …"
+  ],
   "sharedUI/src/commonMain/kotlin/player/MiniPlayer.kt": [
     "material-icons-extended is not a dependency; these are the Material \"pa…",
     "The desktop renderer needs a composed surface to keep drawing video."
   ],
   "sharedUI/src/commonMain/kotlin/player/PartsPanel.kt": [
     "(1-based index, count) of the playing part when the item has 2+ parts, …",
-    "\"Part 3 of 12\" / \"Episode 3 of 12\"."
+    "\"Part 3 of 12\" / \"Episode 3 of 12\".",
+    "A row's own still when it has one (never replaced by DeArrow), else the…",
+    "True when the side panel lists a section's entries: an entry with no pa…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/PlaybackError.kt": [
+    "What kind of failure a playback error is, read from the source's messag…",
+    "The source's message without the script's stack lines or a leading \"Err…",
+    "The kind of [error]; a members-only item that fails is [PlaybackProblem…",
+    "The failure of the playing item over the black video area: what kind it…"
   ],
   "sharedUI/src/commonMain/kotlin/player/PlayerActions.kt": [
-    "On: drawn filled, so a toggled like or dislike reads at a glance."
+    "The Return YouTube Dislike counts for [n], or null while loading or whe…",
+    "The like count the actions bar and the stats row both show: the source'…",
+    "Under the title: connected Like | Dislike, Watch later, Save (a playlis…",
+    "\"Download\" as the leading button of a split button; the trailing arrow …"
   ],
   "sharedUI/src/commonMain/kotlin/player/PlayerKeys.kt": [
-    "Layouts where \"<\" / \">\" are their own keys."
+    "Layouts where \"<\" / \">\" / \"?\" are their own keys."
   ],
   "sharedUI/src/commonMain/kotlin/player/PlayerLayout.kt": [
     "A side panel's list artwork grows with the panel, like a media list's.",
-    "The 16:9 video box for a column [width] wide in a player [height] tall:…"
+    "Height of the full-width video band in a player [width] by [height]: 16…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/PlayerOptions.kt": [
+    "One row of the options sheet.",
+    "The control bar's one options surface: a bottom sheet on touch and comp…",
+    "What a menu row shows for [command]: \"Auto\", \"720p\", \"Normal\", \"1.25×\",…"
   ],
   "sharedUI/src/commonMain/kotlin/player/PlayerScreen.kt": [
+    "The channel picture for the player page: the detail's own creator, else…",
+    "Under the video: title, channel with views, date and category, the acti…",
+    "Views, date and category under the channel's name (ADR 0058); the categ…",
     "A \"headphones · Audio only\" chip, shown wherever the player draws the c…"
   ],
+  "sharedUI/src/commonMain/kotlin/player/PlayerScreenState.kt": [
+    "What the expanded player's snackbar shows; the screen picks the words.",
+    "The expanded player's view state and its rules, apart from rendering. K…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/PlayerStats.kt": [
+    "[PlayerStatsRow] for [n], with the same like count as the actions bar.",
+    "A bordered row under the player title: category, views, chapters, likes…"
+  ],
+  "sharedUI/src/commonMain/kotlin/player/QueuePanel.kt": [
+    "Removes [entry] (shown at [index]) and offers to put it back where it w…"
+  ],
   "sharedUI/src/commonMain/kotlin/player/SeekBar.kt": [
+    "The moment whose place on the bar (of [widthPx]) is within [reachPx] of…",
+    "What [moment]'s comments say, above the bar in place of the time label:…",
     "[chapters] must be sorted by start.",
-    "The chapters' [starts] (fractions of the bar, any order) as contiguous …"
+    "The chapters' [starts] (fractions of the bar, any order) as contiguous …",
+    "The item's comments: while the bar is hovered or dragged, the times the…"
   ],
   "sharedUI/src/commonMain/kotlin/player/SidePanel.kt": [
-    "Tabs with content, in display order; QUEUE alone when nothing has conte…",
+    "The panel's tab row: [row] is every tab drawn, in display order; [enabl…",
+    "The tabs for an item. CHAT (chat or time-synced comments) and PARTS are…",
     "The tab to show: [picked] while visible, else CHAT if visible, else QUE…",
-    "End of chapter [i] in ms: the next chapter's start, else [durationMilli…"
+    "End of chapter [i] in ms: the next chapter's start, else [durationMilli…",
+    "The index of the cue playing at [positionMillis] (the last one that sta…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/PageRequests.kt": [
+    "The request for one page: the chapter's [headers] go with it (ADR 0069)…",
+    "Slice [index] of [count] of a strip, decoded [columnPx] wide: the bitma…",
+    "Keeps rows [index]/[count] to ([index]+1)/[count] of the bitmap.",
+    "A copy of rows [top] (inclusive) to [bottom] (exclusive) of [bitmap], s…",
+    "Whether [error] is the platform refusing the format (AVIF and JPEG XL o…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/PagedReader.kt": [
+    "The paged modes (ADR 0069): one screen per pager page, a single page or…",
+    "Two pages as one zoomable content, so the spread zooms and pans togethe…",
+    "The pager pages before the first screen: the transition page to the pre…",
+    "The width over the height a page is drawn at until its size is known."
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/ReaderLayout.kt": [
+    "A page's pixel size; [wide] is a double-page scan, which stands alone i…",
+    "Whether the paged modes show two pages side by side (ADR 0069): [perScr…",
+    "The screens of a chapter: each is one page or two, listed left to right…",
+    "Where the pager has to go when the screens are re-paired from [old] to …",
+    "Pairs [sizes] (null while a page's size is unknown; such a page pairs l…",
+    "Where a single page sits on its screen before any zoom (ADR 0069): cent…",
+    "A page taller than this many times its width is a strip, cut into slice…",
+    "The tallest slice, in decoded pixels: under Coil's default bitmap cap a…",
+    "How many slices a page of [size] is cut into when drawn [columnPx] wide…",
+    "One item of the vertical column: slice [slice] of [count] of [page] (a …",
+    "The vertical column's items for [sizes] drawn [columnPx] wide, with the…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/ReaderScreen.kt": [
+    "What opening a chapter came to.",
+    "The chapters on either side of the open one; [known] once both were loo…",
+    "The comic reader (ADR 0069), drawn over the whole app while [PlayerUi.r…",
+    "The transition pages on both sides of the open chapter.",
+    "The reading surface and the colour drawn on it (ADR 0069).",
+    "How long the page has to stay before it is written to history, so pagin…",
+    "Pages ahead of the one on screen that are fetched before they are neede…",
+    "What the keys, the wheel, the slider and edge taps do in the current mo…",
+    "The share of the viewport one key press or edge tap scrolls in the vert…",
+    "The mouse wheel turns one screen per burst in the paged modes; with Ctr…",
+    "One page per wheel burst: a wheel notch closer than this to the last on…",
+    "A transition page in the column: the header before the first page and t…",
+    "\"7 / 20\" while the bars are hidden (ADR 0069, [PageChipPref]).",
+    "A page that did not load: Retry, or why it never will (a format this pl…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/ReaderSettings.kt": [
+    "The reader's settings sheet: the mode is saved for this work (a chapter…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/TransitionPage.kt": [
+    "The chapter on one side of the open one, for a transition page: [label]…",
+    "The page between two chapters (ADR 0069): after the last page ([end]) i…"
+  ],
+  "sharedUI/src/commonMain/kotlin/reader/VerticalReader.kt": [
+    "The widest the vertical column grows on a wide window: a readable strip…",
+    "The vertical mode's own zoom: the column is scaled from its top centre …",
+    "The vertical mode: every page in one column, strips cut into slices ([c…",
+    "How many pixels [dp] is, for the slice decode width."
   ],
   "sharedUI/src/jvmMain/kotlin/Portal.kt": [
     "The desktop's appearance as the portal reports it: [accent] null = none…"
@@ -571,10 +1848,59 @@
   "sharedUI/src/jvmMain/kotlin/SystemTheme.jvm.kt": [
     "Portal values to a SystemTheme: color-scheme 1 dark, 2 light, 0 none; a…"
   ],
+  "sharedUI/src/jvmTest/kotlin/BrowseWhereTest.kt": [
+    "c up before b is b down past c: one place later in the global order",
+    "a down past b: lands right after b, which is two places later in the gl…",
+    "a to the end: after c"
+  ],
+  "sharedUI/src/jvmTest/kotlin/ComicOwnVolumesTest.kt": [
+    "ADR 0088: a comic whose source has no volumes still gets a shelf (block…"
+  ],
+  "sharedUI/src/jvmTest/kotlin/GroupsPanesTest.kt": [
+    "Feeds the system back event the way the mouse's back button does (see `…"
+  ],
+  "sharedUI/src/jvmTest/kotlin/MediaLinkMatchingTest.kt": [
+    "Suggested links, one copy per video and the source order (ADR 0040)."
+  ],
+  "sharedUI/src/jvmTest/kotlin/MediaLinkUiTest.kt": [
+    "ADR 0071 in the UI: the Add to media link picker, the media link page a…"
+  ],
+  "sharedUI/src/jvmTest/kotlin/NavigatorTest.kt": [
+    "The expanded flag of a player, for a [Navigator] under test.",
+    "A full-screen overlay that cannot be brought back, like the comic reade…"
+  ],
+  "sharedUI/src/jvmTest/kotlin/PlayerPanesTest.kt": [
+    "The expanded player as the App hosts it: its own Back collapses the pla…",
+    "Theater is a switch in the options menu (ADR 0056), which stays open af…"
+  ],
   "sharedUI/src/jvmTest/kotlin/ScreensSemanticsTest.kt": [
-    "the app bar title, the page heading and one per section"
+    "the page heading and one per section; the search bar holds no title"
+  ],
+  "sharedUI/src/jvmTest/kotlin/SubscriptionsLinkFilterTest.kt": [
+    "The Subscriptions \"Media links\" chip: on it lists only media link rows,…"
   ],
   "sharedUI/src/jvmTest/kotlin/TestHost.kt": [
-    "Shared by every ui test: an in-memory library, a fake player and the lo…"
+    "Shared by every ui test: the app's graph over an in-memory library, a f…",
+    "A shell for one screen under test: the bottom bar on a compact window, …",
+    "Material's V2 window classes for a window of [widthDp] by [heightDp], a…"
+  ],
+  "sharedUI/src/jvmTest/kotlin/ThumbnailRetryUiTest.kt": [
+    "Fails every URL but \"ok\" with [code]; serves a 1x1 bitmap for \"ok\"."
+  ],
+  "spikes/comic-reader/src/test/kotlin/SpikeTest.kt": [
+    "Each case prints `SPIKE <case>: ...` lines; RESULT.md is written from t…",
+    "Waits on the EDT while still dispatching its events (Coil delivers resu…"
+  ],
+  "testing/src/commonMain/kotlin/FakeEngine.kt": [
+    "true: a load starts at once (what the controller tests want); false: [b…",
+    "Replaces the state a load produces (UiShots shows a fixed position, tra…"
+  ],
+  "testing/src/jvmMain/kotlin/ModulePrefs.kt": [
+    "Fully qualified names of the classes in the output root (a directory or…"
+  ],
+  "testing/src/jvmMain/kotlin/Showcase.kt": [
+    "The prefix of the page image URLs in the fake-channel bundle; [Showcase…",
+    "The same for the fake-sources \"comics\" mirror.",
+    "podcast cover art is square"
   ]
 }

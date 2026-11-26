@@ -92,6 +92,12 @@
 |---|---|---|---|---|---|
 | `**` | `**` | alpha | 2026-11-19 |  |  |
 | `extension-api` | `extension-api/**` | beta | 2026-11-19 |  |  |
+| `core` | `core/**` | beta | 2026-11-26 |  |  |
+| `testing` | `testing/**` | beta | 2026-11-26 |  |  |
+| `ui` | `ui/**` | alpha | 2026-11-26 |  |  |
+| `androidApp` | `androidApp/**` | alpha | 2026-11-26 |  |  |
+| `desktopApp` | `desktopApp/**` | alpha | 2026-11-26 |  |  |
+| `harness` | `harness/**` | alpha | 2026-11-26 |  |  |
 
 Release channel: **alpha** (the lowest stage among reachable modules).
 <!-- mstack:end modules -->
