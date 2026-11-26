@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToLong
 
 /** A server URL setting: stored only when the user changed it. */
 public enum class IntegrationServer(public val key: String, public val default: String) {
@@ -44,6 +45,7 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     DEARROW("integrations.dearrow.enabled", false),
     DEARROW_TITLES("integrations.dearrow.titles", true),
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails", true),
+    DEARROW_RANDOM_FRAME("integrations.dearrow.random_frame", false),
     RYD("integrations.ryd.enabled", false),
 }
 
@@ -127,7 +129,7 @@ public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
 public data class Branding(val title: String?, val thumbnail: String?)
 
 /** The DeArrow settings that decide a lookup, or null when DeArrow is off. */
-public data class DeArrowConfig(val server: String, val thumbnailServer: String, val titles: Boolean, val thumbnails: Boolean)
+public data class DeArrowConfig(val server: String, val thumbnailServer: String, val titles: Boolean, val thumbnails: Boolean, val randomFrame: Boolean = false)
 
 public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
     pref(IntegrationSwitch.DEARROW.pref),
@@ -137,24 +139,43 @@ public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
     integrationServer(IntegrationServer.DEARROW_THUMBNAILS),
 ) { on, titles, thumbs, server, thumbServer ->
     if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
-}
+}.combine(pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
 @Serializable private class DaTitle(val title: String, val original: Boolean = false, val votes: Int = 0, val locked: Boolean = false)
 @Serializable private class DaThumb(val timestamp: Double? = null, val original: Boolean = false, val votes: Int = 0, val locked: Boolean = false)
-@Serializable private class DaVideo(val titles: List<DaTitle> = emptyList(), val thumbnails: List<DaThumb> = emptyList())
+@Serializable private class DaVideo(
+    val titles: List<DaTitle> = emptyList(),
+    val thumbnails: List<DaThumb> = emptyList(),
+    val randomTime: Double? = null,
+    val videoDuration: Double? = null,
+)
 
 // why: DeArrow marks words that must keep their case with a leading '>'
 private val KEEP_CASE = Regex("(^|\\s)>(\\S)")
 
 /** The branding for [videoId] out of a hash-prefix response. Only the top submission counts, and only when locked or not voted down. */
-internal fun parseBranding(body: String, videoId: String, config: DeArrowConfig): Branding {
+/** [t] seconds with a decimal point and at most 3 decimals, as the thumbnail server needs ("10.0", "12.5"; "10" answers 400). */
+internal fun deArrowTime(t: Double): String {
+    val ms = (t * 1000).roundToLong()
+    val frac = (ms % 1000).toString().padStart(3, '0').trimEnd('0').ifEmpty { "0" }
+    return "${ms / 1000}.$frac"
+}
+
+internal fun deArrowThumbnailUrl(server: String, videoId: String, time: Double) =
+    "$server/api/v1/getThumbnail?videoID=$videoId&time=${deArrowTime(time)}&generateNow=true"
+
+internal fun parseBranding(body: String, videoId: String, config: DeArrowConfig, durationSeconds: Long? = null): Branding {
     val v = json.decodeFromString<Map<String, DaVideo>>(body)[videoId] ?: return Branding(null, null)
     val t = v.titles.firstOrNull { it.locked || it.votes >= 0 }
     val title = t?.takeIf { config.titles && !it.original }?.title?.replace(KEEP_CASE, "$1$2")?.trim()?.ifEmpty { null }
     val th = v.thumbnails.firstOrNull { it.locked || it.votes >= 0 }
-    val thumb = th?.takeIf { config.thumbnails && !it.original }?.timestamp?.let {
-        "${config.thumbnailServer}/api/v1/getThumbnail?videoID=$videoId&time=$it"
-    }
+    val thumb = if (th != null) {
+        th.takeIf { config.thumbnails && !it.original }?.timestamp?.let { deArrowThumbnailUrl(config.thumbnailServer, videoId, it) }
+    } else if (config.thumbnails && config.randomFrame) {
+        val duration = v.videoDuration?.takeIf { it > 0 } ?: durationSeconds?.takeIf { it > 0 }?.toDouble()
+        val random = v.randomTime
+        if (duration != null && random != null) deArrowThumbnailUrl(config.thumbnailServer, videoId, random * duration) else null
+    } else null
     return Branding(title, thumb)
 }
 
@@ -172,16 +193,16 @@ public class BrandingCache(private val library: Library) {
             entries.getOrPut(key) {
                 // shortcut: drops the oldest half when full instead of a real LRU
                 if (entries.size >= 4000) entries.keys.take(2000).forEach(entries::remove)
-                library.scope.async { fetch(config, id) }
+                library.scope.async { fetch(config, id, item.durationSeconds) }
             }
         }
         return d.await().takeIf { it.title != null || it.thumbnail != null }
     }
 
-    private suspend fun fetch(config: DeArrowConfig, id: String): Branding = try {
+    private suspend fun fetch(config: DeArrowConfig, id: String, durationSeconds: Long?): Branding = try {
         permits.withPermit {
             withTimeoutOrNull(10_000) {
-                parseBranding(library.http.get("${config.server}/api/branding/${hashPrefix(id)}").bodyAsText(), id, config)
+                parseBranding(library.http.get("${config.server}/api/branding/${hashPrefix(id)}").bodyAsText(), id, config, durationSeconds)
             }
         } ?: Branding(null, null)
     } catch (e: CancellationException) {

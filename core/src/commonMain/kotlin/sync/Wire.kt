@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.ItemRow
 import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -100,9 +101,10 @@ public data class WireItem(
     override val thumbnail: String? = null,
     override val durationSeconds: Long? = null,
     @SerialName("episode") override val entry: EntryRef? = null,
+    override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
 @Serializable

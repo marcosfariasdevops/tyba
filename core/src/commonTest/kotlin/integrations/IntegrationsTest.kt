@@ -80,8 +80,41 @@ class IntegrationsTest {
         val body = """{"$id":{"titles":[{"title":"Bad","votes":-1,"locked":false,"original":false},
             {"title":"The >NASA Video","votes":2,"locked":false,"original":false}],
             "thumbnails":[{"timestamp":12.5,"votes":0,"locked":false,"original":false}],"randomTime":0.3}}"""
-        assertEquals(Branding("The NASA Video", "https://thumb.test/api/v1/getThumbnail?videoID=$id&time=12.5"), parseBranding(body, id, config))
+        assertEquals(Branding("The NASA Video", "https://thumb.test/api/v1/getThumbnail?videoID=$id&time=12.5&generateNow=true"), parseBranding(body, id, config))
         assertEquals(Branding(null, null), parseBranding(body, id, config.copy(titles = false, thumbnails = false)))
+    }
+
+    @Test fun randomFrameWhenNoSubmission() {
+        val body = """{"$id":{"titles":[],"thumbnails":[],"randomTime":0.25,"videoDuration":200}}"""
+        val url = "https://thumb.test/api/v1/getThumbnail?videoID=$id&time=50.0&generateNow=true"
+        assertEquals(url, parseBranding(body, id, config.copy(randomFrame = true)).thumbnail)
+        assertNull(parseBranding(body, id, config).thumbnail)
+    }
+
+    @Test fun randomFrameUsesItemDuration() {
+        val body = """{"$id":{"titles":[],"thumbnails":[],"randomTime":0.5}}"""
+        val on = config.copy(randomFrame = true)
+        assertEquals("https://thumb.test/api/v1/getThumbnail?videoID=$id&time=20.0&generateNow=true", parseBranding(body, id, on, 40).thumbnail)
+        assertNull(parseBranding(body, id, on).thumbnail)
+    }
+
+    @Test fun randomFrameKeepsVotedOriginal() {
+        val body = """{"$id":{"titles":[],"thumbnails":[{"original":true,"votes":3}],"randomTime":0.5,"videoDuration":100}}"""
+        assertNull(parseBranding(body, id, config.copy(randomFrame = true)).thumbnail)
+    }
+
+    @Test fun deArrowTimeFormat() {
+        assertEquals("10.0", deArrowTime(10.0))
+        assertEquals("12.5", deArrowTime(12.5))
+        assertEquals("0.0", deArrowTime(0.0001))
+        assertEquals("1234.568", deArrowTime(1234.5678))
+    }
+
+    @Test fun deArrowConfigCarriesRandomFrame() = runBlocking {
+        val lib = testLibrary()
+        lib.set(IntegrationSwitch.DEARROW.pref, true)
+        lib.set(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref, true)
+        assertEquals(true, lib.deArrowConfig().first()?.randomFrame)
     }
 
     @Test fun brandingKeepsOriginal() {

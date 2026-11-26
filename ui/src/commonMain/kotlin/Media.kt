@@ -2,6 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.IconButton
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -230,11 +235,43 @@ internal fun Thumbnail(
     membersOnly: Boolean = false,
     series: Boolean = false,
     aspect: Float = 16f / 9f,
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect)
+
+/** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
+@Composable
+internal fun Thumbnail(
+    candidates: List<String>,
+    type: ContentType,
+    modifier: Modifier = Modifier,
+    durationSeconds: Long? = null,
+    progress: Float? = null,
+    watched: Boolean = false,
+    downloaded: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.large,
+    indeterminate: Boolean = false,
+    badge: String? = null,
+    source: SourceBadge? = null,
+    membersOnly: Boolean = false,
+    series: Boolean = false,
+    aspect: Float = 16f / 9f,
+    itemSource: String? = null,
+    decorative: Boolean = false,
 ) {
-    var failed by remember(url) { mutableStateOf(false) }
+    var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
+    var loadKey by remember(candidates) { mutableIntStateOf(0) }
+    val policy = LocalRetryPolicy.current
+    LaunchedEffect(attempt) {
+        val wait = attempt.retryDelay() ?: return@LaunchedEffect
+        delay(wait)
+        if (policy.spared(itemSource)) return@LaunchedEffect
+        ImageRetryLimit.permits.withPermit { loadKey++ }
+    }
+    val url = attempt.url
+    val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
+    val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
     Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
+      Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier)) {
         val fallback = when {
-            failed -> Icons.Outlined.BrokenImage
             type == ContentType.PODCAST -> Icons.Default.Mic
             type == ContentType.MUSIC -> Icons.Default.MusicNote
             type == ContentType.LIVE -> Icons.Default.Sensors
@@ -242,20 +279,21 @@ internal fun Thumbnail(
             else -> Icons.Default.PlayArrow
         }
         // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
-        if (url == null || failed) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
+        if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
         val artAlpha = if (watched) 0.4f else 1f
         val squareArt = type.squareArt
         // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
-        if (url != null && !failed && squareArt) AsyncImage(
+        if (url != null && !broken && squareArt) key(url, loadKey) { AsyncImage(
             url, null, Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
             contentScale = ContentScale.Crop,
             alpha = if (watched) 0.15f else 0.35f,
-        )
-        if (url != null && !failed) when (type) {
-            ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha) { failed = true }
-            ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha) { failed = true }
-            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { failed = true })
-        }
+        ) }
+        // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
+        if (url != null && !broken) key(url, loadKey) { when (type) {
+            ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
+            ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
+            else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+        } }
         if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
         if (badge != null || source != null || watched || membersOnly) Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             if (source != null) {
@@ -291,6 +329,11 @@ internal fun Thumbnail(
             trackColor = OnScrim.copy(alpha = 0.3f), gapSize = 0.dp,
         ) else if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
             Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        }
+      }
+        // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
+        if (broken) IconButton(onClick = { attempt = attempt.tapped(); loadKey++ }, Modifier.align(Alignment.Center)) {
+            Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
         }
     }
 }
@@ -736,11 +779,12 @@ internal fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
+    val candidates = rememberThumbnailCandidates(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
         Column(Modifier.padding(Spacing.sm)) {
-            Thumbnail(shown.thumbnail, item.type, Modifier.fillMaxWidth().testTag("card-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
+            Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
             Row(Modifier.padding(top = Spacing.sm)) {
                 // why: a compact card has no room beside its title for a picture
                 if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
@@ -799,6 +843,7 @@ internal fun MediaRow(
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
+    val candidates = rememberThumbnailCandidates(item)
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
@@ -806,7 +851,7 @@ internal fun MediaRow(
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(shown.thumbnail, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb").clearAndSetSemantics {}, item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
         }
         val overflow: @Composable () -> Unit = {
             Box {

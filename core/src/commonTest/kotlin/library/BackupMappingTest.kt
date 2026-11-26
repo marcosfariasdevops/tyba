@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.File
@@ -8,6 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+private val SIZES = listOf(SizedImage("http://t/320", 320, 180), SizedImage("http://t/1280", 1280))
 
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
@@ -29,15 +32,18 @@ class BackupMappingTest {
         src.db.extensions().addGrants(listOf(Grant("ext", "example.com")))
         src.db.settings().put(Setting("theme", "dark"))
         src.db.settings().put(Setting("device.x", "1"))
-        src.db.history().upsert(HistoryEntry("rss", "h", ContentType.MUSIC, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
+        src.db.history().upsert(HistoryEntry("rss", "h", ContentType.MUSIC, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk", thumbnails = SIZES))
         src.db.watchSessions().upsert(WatchSession("rss", "h", ContentType.MUSIC, "H", "hc", "hn", 24, 25, 26, "dev", "Desk"))
         src.db.partProgress().upsert(PartProgress("rss", "h", "p", 31, 32, true, 33))
         src.db.downloads().upsert(DownloadEntry(
             "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
-            downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47,
+            downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47, thumbnails = SIZES,
         ))
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
-        src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61))
+        src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
+        src.addBookmark(PlayItem("rss", "bk", ContentType.MUSIC, "B", "http://b", thumbnail = "bt", thumbnails = SIZES), 5, "n")
+        src.enqueue(PlayItem("rss", "qu", ContentType.MUSIC, "Q", "http://q", thumbnail = "qt", thumbnails = SIZES))
+        src.db.updates().insertIgnore(listOf(UpdateEntry("rss", "up", "uc", "un", ContentType.MUSIC, "U", "http://u", "ut", 7, 8, 9, thumbnails = SIZES)))
         src.ensureBuiltins()
         val rules = SmartRules(setOf(SmartChannel("rss", "ca")), setOf(ContentType.VIDEO), listOf(TitleCondition(TitleOp.REGEX, "ep\\.? ?\\d+", negate = true)), 60, 3600)
         val smart = src.db.playlists().insert(Playlist(name = "Smart", createdAtMillis = 53, rules = rules))
@@ -71,6 +77,11 @@ class BackupMappingTest {
         assertEquals(src.db.settings().list().filter { !it.key.startsWith("device.") }, dst.db.settings().list())
         assertNull(dst.db.settings().get("device.x"))
         assertEquals(src.db.history().list(), dst.db.history().list())
+        assertEquals(listOf(SIZES), dst.db.history().list().map { it.thumbnails })
+        assertEquals(listOf(SIZES), dst.db.downloads().list().map { it.thumbnails })
+        assertEquals(listOf(SIZES), dst.db.bookmarks().list().map { it.thumbnails })
+        assertEquals(listOf(SIZES), dst.db.queue().list().map { it.thumbnails })
+        assertEquals(listOf(SIZES), dst.db.updates().list().map { it.thumbnails })
         assertEquals(src.db.pendingProgress().list(), dst.db.pendingProgress().list())
         assertEquals(src.db.trackerRecords().list(), dst.db.trackerRecords().list())
         assertEquals(src.db.partProgress().list(), dst.db.partProgress().list())
@@ -83,6 +94,7 @@ class BackupMappingTest {
     }.toSet()
         assertEquals(entries(src), entries(dst))
         assertTrue(entries(dst).isNotEmpty())
+        assertEquals(listOf(SIZES), dst.db.playlists().listEntries().map { it.thumbnails })
         assertEquals(src.db.playlists().listFolders().map { it.copy(id = 0) }, dst.db.playlists().listFolders().map { it.copy(id = 0) })
         suspend fun tagged(l: Library) = l.playlistFolders().first().flatMap { f -> f.playlistIds.map { f.folder.name to l.db.playlists().get(it)!!.name } }.toSet()
         assertEquals(setOf("F" to "Liked", "F" to "Smart"), tagged(dst))

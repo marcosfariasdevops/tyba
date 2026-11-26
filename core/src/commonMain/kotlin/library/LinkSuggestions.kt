@@ -159,7 +159,7 @@ public fun preferredCopy(copies: List<FeedItem>, order: List<String>, override: 
 /** [entry]'s position and finished mark as the history row of [copy], another copy of the same video (ADR 0040). */
 public fun HistoryEntry.forCopy(copy: FeedItem): HistoryEntry = copy(
     source = copy.source, itemId = copy.itemId, type = copy.type, title = copy.title, url = copy.url,
-    creatorId = copy.creatorId, creatorName = copy.creatorName, thumbnail = copy.thumbnail,
+    creatorId = copy.creatorId, creatorName = copy.creatorName, thumbnail = copy.thumbnail, thumbnails = copy.thumbnails,
     // why: a paged copy's duration column is its own page count (ADR 0069), never the other copy's
     durationMillis = if (copy.type.paged) null else copy.durationSeconds?.let { it * 1000 } ?: durationMillis,
     partId = null, partIndex = null, partCount = null, partsKind = null, entry = copy.entry,

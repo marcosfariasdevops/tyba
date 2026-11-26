@@ -75,6 +75,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
     @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
     val sponsorBlock = rememberPref(library, IntegrationSwitch.SPONSORBLOCK.pref)
     val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
+    val deArrowThumbs = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
     val ryd = rememberPref(library, IntegrationSwitch.RYD.pref)
 
     // why: the note applies to both services, so it heads whichever page shows them
@@ -93,6 +94,7 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
         SwitchRow(Setting.dearrowEnable, library)
         SwitchRow(Setting.dearrowTitles, library, enabled = deArrow.value)
         SwitchRow(Setting.dearrowThumbnails, library, enabled = deArrow.value)
+        SwitchRow(Setting.dearrowRandomFrame, library, enabled = deArrow.value && deArrowThumbs.value)
         ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW, it)
         }

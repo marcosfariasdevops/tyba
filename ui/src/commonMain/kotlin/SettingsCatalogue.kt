@@ -145,6 +145,7 @@ internal class Setting private constructor(
         val dearrowEnable = add(SettingsSection.DEARROW, Res.string.dearrow_enable, Res.string.dearrow_enable_hint, pref = IntegrationSwitch.DEARROW.pref)
         val dearrowTitles = add(SettingsSection.DEARROW, Res.string.dearrow_titles, pref = IntegrationSwitch.DEARROW_TITLES.pref)
         val dearrowThumbnails = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnails, pref = IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+        val dearrowRandomFrame = add(SettingsSection.DEARROW, Res.string.dearrow_random_frame, Res.string.dearrow_random_frame_hint, pref = IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)
         val dearrowThumbnailServer = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server)
         val rydEnable = add(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint, pref = IntegrationSwitch.RYD.pref)
 

@@ -7,7 +7,7 @@ import androidx.compose.runtime.remember
 import coil3.Extras
 import coil3.ImageLoader
 import coil3.getExtra
-import coil3.compose.setSingletonImageLoaderFactory
+import coil3.SingletonImageLoader
 import coil3.PlatformContext
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
@@ -35,7 +35,8 @@ private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : I
 @Composable
 internal fun DataSaverImageLoader(library: Library) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
-    setSingletonImageLoaderFactory { context -> ImageLoader.Builder(context)
+    // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway
+    remember(library) { SingletonImageLoader.setUnsafe { context -> ImageLoader.Builder(context)
             .components {
                 add(CacheOnlyWhileBlocked(blocked))
                 add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
@@ -43,7 +44,7 @@ internal fun DataSaverImageLoader(library: Library) {
             .memoryCache { imageMemoryCache(context) }
             // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)
             .diskCache { DiskCache.Builder().directory(File(library.cacheDir, "images").toOkioPath()).maxSizeBytes(IMAGE_DISK_BYTES).build() }
-            .build() }
+            .build() } }
 }
 
 /** Decoded images kept in memory; sized per platform. */
