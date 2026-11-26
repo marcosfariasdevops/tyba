@@ -15,7 +15,9 @@ import okio.Path.Companion.toOkioPath
 import java.io.File
 import coil3.intercept.Interceptor
 import coil3.request.CachePolicy
+import coil3.request.ErrorResult
 import coil3.request.ImageResult
+import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
 import io.gitlab.marcosfariasdev.tyba.core.library.networkImagesBlocked
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,12 +34,22 @@ private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : I
         else chain.withRequest(chain.request.newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()).proceed()
 }
 
+/** Refuses an image URL that is not http(s) or a file under [roots]; the result is a [BlockedImageUrl] error, shown as a broken image. */
+internal class OnlyAllowedImages(private val roots: () -> List<File>) : Interceptor {
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
+        if (imageAllowed(chain.request.data, roots())) chain.proceed()
+        else ErrorResult(null, chain.request, BlockedImageUrl(chain.request.data.toString()))
+}
+
+/** Sets the app's image loader. Local files load only from the download folders of [downloads] and the app cache. */
 @Composable
-internal fun DataSaverImageLoader(library: Library) {
+internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
     // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway
     remember(library) { SingletonImageLoader.setUnsafe { context -> ImageLoader.Builder(context)
             .components {
+                // why: an extension must not show local files (ADR 0003, #199), so every request is checked here, before any fetcher
+                add(OnlyAllowedImages { downloads.locations().map { File(it.path) } + library.cacheDir })
                 add(CacheOnlyWhileBlocked(blocked))
                 add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
             }
