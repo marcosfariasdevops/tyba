@@ -47,7 +47,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Backup: one gzipped JSON file in sections the user picks (Titles, History and progress, Playlists and bookmarks, Extensions, App settings, Personalization, Network; no media and no extension code), restored section by section, merged with this device by default or replacing it ([ADR 0085](adr/0085-backup-sections-and-merge.md)); optionally encrypted with a password, and only then may it carry Secrets (proxy login, app lock, extension store) ([ADR 0086](adr/0086-encrypted-backups-and-secrets.md)); plus optional periodic auto-backup to a folder the user picks.
 
 ### Device sync
-[ADR 0028](adr/0028-device-sync.md), [ADR 0030](adr/0030-pairing-qr-and-network-check.md).
+[ADR 0028](adr/0028-device-sync.md), [ADR 0030](adr/0030-pairing-qr-and-network-check.md), [ADR 0092](adr/0092-sync-on-battery.md).
 - The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings and search history stay on each device.
 - Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. A device can also be paired by scanning its QR code with the phone camera. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
 - History and watch stats remember the device each item was watched on ([ADR 0039](adr/0039-history-by-device.md)): with more than one device, chips show all of them, this device, each other device (removed ones while they have entries), or entries from before devices were recorded.
@@ -58,6 +58,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Each device picks what it syncs and can pause ([ADR 0031](adr/0031-selective-sync.md)): one switch per data type (settings, subscriptions and groups, playlists and bookmarks, history and progress, queue, extensions, feed cache, handoff); a type that is off is neither sent nor taken there, and turning it back on fetches it again in full. A status view shows each device's state, pending changes and catch-up progress, with Sync now.
 
 - Android can stay reachable in the background ([ADR 0038](adr/0038-android-reachable.md)): "Keep this device reachable" runs sync (and relaying) in a foreground service with an ongoing notification and a Stop action, asks for the battery-optimisation exemption when turned on, and starts again after a reboot. Off, Android syncs while the app is on screen and a minute after.
+- Sync spares the battery ([ADR 0092](adr/0092-sync-on-battery.md)): failed dials back off per member (15 s up to 15 min), an idle phone pings every 4 min and sends changes every 2 min, and the network policy (Automatic, Only these Wi-Fi networks, Always) plus Android battery saver pause sync outside it. One device refreshes the feed for the group, and the others skip their background round.
 
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:

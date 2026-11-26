@@ -200,4 +200,17 @@
     <string name="devices_check_none">No address to try: pair again, or set a VPN address</string>
     <string name="devices_remove_this">Remove this device</string>
     <string name="sync_help">Each kind of data syncs on its own, both ways, with every paired device: this device sends its changes and takes theirs.\n\nOff: this device neither sends nor takes it. Its copy stays as it is, and your other devices keep syncing it among themselves.\n\nTurning one back on fetches it again in full from your devices and sends what changed here meanwhile.</string>
+    <string name="devices_network">Sync on</string>
+    <string name="devices_network_hint">Which networks this device syncs over. Automatic skips metered networks; a VPN still lets devices you added by address sync.</string>
+    <string name="devices_network_automatic">Automatic</string>
+    <string name="devices_network_wifi_list">Only these Wi-Fi networks</string>
+    <string name="devices_network_always">Always</string>
+    <string name="devices_network_wifi">Wi-Fi networks</string>
+    <string name="devices_network_add">Add current network</string>
+    <string name="devices_network_no_wifi">Not on Wi-Fi, or the network name is not available</string>
+    <string name="devices_network_vpn">Also over VPN</string>
+    <string name="devices_network_vpn_hint">Sync with devices you added by address while a VPN is on, even on other networks.</string>
+    <string name="devices_network_paused">Sync is paused: this network is not allowed.</string>
+    <string name="devices_network_paused_saver">Sync is paused while battery saver is on. Open the app to sync.</string>
+    <string name="devices_network_vpn_only">Only devices added by address sync over this VPN.</string>
 </resources>

@@ -58,6 +58,8 @@ import io.gitlab.marcosfariasdev.tyba.core.player.NormalizeVolumePref
 import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.core.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.ui.resources.*
@@ -250,6 +252,10 @@ internal class Setting private constructor(
         val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)
         val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint)
         val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint)
+        val devicesNetwork = add(SettingsSection.THIS_DEVICE, Res.string.devices_network, Res.string.devices_network_hint, pref = SyncNetworkPolicyPref, androidOnly = true)
+        val devicesNetworkWifi = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_wifi, androidOnly = true)
+        val devicesNetworkAdd = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_add, androidOnly = true)
+        val devicesNetworkVpn = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_vpn, Res.string.devices_network_vpn_hint, pref = SyncWifiVpnPref, androidOnly = true)
         val devicesName = add(SettingsSection.THIS_DEVICE, Res.string.devices_name)
         val devicesPair = add(SettingsSection.THIS_DEVICE, Res.string.devices_pair, Res.string.devices_pair_hint)
         val syncNow = add(SettingsSection.THIS_DEVICE, Res.string.sync_now, Res.string.sync_now_hint)

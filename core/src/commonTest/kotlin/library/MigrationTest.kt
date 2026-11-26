@@ -341,6 +341,17 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v37To38AddsTheRefreshLease() = runBlocking<Unit> {
+        val file = fileAt(37) {}
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(null, db.refreshLease().get())
+        val lease = RefreshLease(0, "d", 1, 2, 3)
+        db.refreshLease().put(lease)
+        assertEquals(lease, db.refreshLease().get())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

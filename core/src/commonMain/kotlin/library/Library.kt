@@ -83,6 +83,9 @@ public class Library(
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    // why: Android sets it from the battery; the desktop counts as plugged in
+    public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
     /** Device sync (ADR 0028). */

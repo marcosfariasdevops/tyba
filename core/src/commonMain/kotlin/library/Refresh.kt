@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
 import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -25,8 +27,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/** [skipped]: subscriptions smart updates left for a later round. */
-public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0)
+/** [skipped]: subscriptions smart updates left for a later round. [leftToPeer]: another device holds the feed lease or the group refreshed recently, so this round did not run. */
+public data class RefreshResult(val refreshed: Int, val failed: Map<SubKey, String>, val noExtension: Int, val skipped: Int = 0, val leftToPeer: Boolean = false)
 
 // why: a refresh rewrites fetchedAtMillis of items still in a channel's upload list, so only items that fell out of every refresh for 90 days go; history, playlists and downloads are other tables.
 internal const val FEED_KEEP_MILLIS: Long = 90L * 24 * 60 * 60 * 1000
@@ -66,11 +68,11 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
  * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
  * Per source the round decides heavy load and stores the source's stats; a source limit stops that source until its retry.
  */
-public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult =
-    refreshing.round(mode, onProgress)
+public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult =
+    refreshing.round(mode, trigger, onProgress)
 
 /** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
-public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART): Job? = refreshing.later(mode)
+public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER): Job? = refreshing.later(mode, trigger)
 
 /** Stops the running [refresh] round: what it already fetched stays written, the channels it had not checked keep their schedule. No round: nothing happens. */
 public fun Library.stopRefresh(): Unit = refreshing.stop()
@@ -96,11 +98,13 @@ internal class Refresh(private val lib: Library) {
         job.cancel()
     }
 
-    suspend fun round(mode: RefreshMode, onProgress: (RefreshProgress) -> Unit): RefreshResult = lock.withLock {
+    suspend fun round(mode: RefreshMode, trigger: RefreshTrigger, onProgress: (RefreshProgress) -> Unit): RefreshResult = lock.withLock {
         val own = Job(currentCoroutineContext()[Job])
         stopRequested = false
         running = own
         var round: Round? = null
+        var claim: RefreshLease? = null
+        var completed = false
         try {
             state.value = UpdatesState(running = true)
             var stopped = false
@@ -108,6 +112,15 @@ internal class Refresh(private val lib: Library) {
                 withContext(own) {
                     // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
                     if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
+                    if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncType.FEED.onPref)) {
+                        val id = lib.deviceSync.identity().id
+                        val now = lib.clock()
+                        val held = lib.db.refreshLease().get()
+                        if (!leaseAllows(held, id, now, trigger, lib.onBattery.value, lib.prefValue(BackgroundCheckPref).minutes * 60_000)) {
+                            return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
+                        }
+                        claim = RefreshLease(0, id, now, now + LEASE_MILLIS, held?.finishedAtMillis).also { lib.db.refreshLease().put(it) }
+                    }
                     val all = lib.db.subscriptions().list()
                     val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
                     val heavy = plan.due.map { it.source }.distinct().filter { lib.isHeavyLoad(it) }.toSet()
@@ -121,19 +134,27 @@ internal class Refresh(private val lib: Library) {
             }
             // why: a stopped round still stores its stats and schedules its retries, but never counts as a full refresh
             round?.finish(complete = !stopped)
+            completed = !stopped && !result.leftToPeer
             result
         } finally {
+            // why: a stopped or cancelled round still releases its lease; a round that did not finish keeps the group's last finish
+            claim?.let { mine ->
+                withContext(NonCancellable) {
+                    val end = lib.clock()
+                    runCatching { lib.db.refreshLease().put(mine.copy(untilMillis = end, finishedAtMillis = if (completed) end else mine.finishedAtMillis)) }
+                }
+            }
             running = null
             own.cancel()
             state.value = UpdatesState()
         }
     }
 
-    fun later(mode: RefreshMode): Job? {
+    fun later(mode: RefreshMode, trigger: RefreshTrigger): Job? {
         if (lock.isLocked) return null
         return lib.scope.launch {
             try {
-                round(mode) {}
+                round(mode, trigger) {}
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -165,7 +186,7 @@ internal class Refresh(private val lib: Library) {
         retries.put(source, lib.scope.launch {
             delay((at - lib.clock()).coerceAtLeast(0))
             try {
-                round(RefreshMode.SMART) {}
+                round(RefreshMode.SMART, RefreshTrigger.USER) {}
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
