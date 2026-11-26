@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.notify
 
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
 import android.Manifest
 import android.app.NotificationChannel
@@ -36,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
@@ -110,7 +113,7 @@ class UploadsWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     override suspend fun doWork(): Result {
         val lib = AndroidDownloads.library(applicationContext)
         // why: the refresh waits for the other devices' feed only while sync runs, and in the background nothing else starts it
-        if (lib.prefValue(SyncOnPref)) runCatching { lib.deviceSync.start() }
+        if (lib.prefValue(SyncOnPref) && lib.syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatching { lib.deviceSync.start() }
         lib.onBattery.value = !isCharging(applicationContext)
         lib.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
         if ((!lib.syncHost.deviceSyncAllowed.value || !AndroidUploads.inForeground) && !lib.prefValue(SyncReachablePref)) runCatching { lib.deviceSync.stop() }
