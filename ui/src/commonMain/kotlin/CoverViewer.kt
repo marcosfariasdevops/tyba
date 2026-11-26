@@ -45,7 +45,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun CoverViewer(model: Any?, title: String, onChange: (() -> Unit)?, onReset: (() -> Unit)?, onDismiss: () -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black).testTag("cover-viewer")) {
-            AsyncImage(model, title, Modifier.fillMaxSize().padding(top = 56.dp), contentScale = ContentScale.Fit)
+            // why: with no image there is nothing to load, and touching Coil would create its singleton loader before the App sets it
+            if (model != null) AsyncImage(model, title, Modifier.fillMaxSize().padding(top = 56.dp), contentScale = ContentScale.Fit)
             // why: the bar stays light on the black backdrop whatever the app's theme, as an image viewer's does
             Row(
                 Modifier.fillMaxWidth().align(Alignment.TopStart).background(Color.Black.copy(alpha = 0.55f)).safeDrawingPadding().padding(horizontal = Spacing.xs),
