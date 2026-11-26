@@ -28,6 +28,14 @@
     <string name="updates_rate_limit_hint">Set on the extension page</string>
     <string name="updates_channel_cadence">%1$s · posts every ~%2$s, next check %3$s</string>
     <string name="updates_channel_no_cadence">%1$s · too few uploads to tell, next check %2$s</string>
+    <string name="updates_channel_slot">%1$s · posts %2$s ~%3$s, next check %4$s</string>
+    <string name="updates_slot_monday">Mondays</string>
+    <string name="updates_slot_tuesday">Tuesdays</string>
+    <string name="updates_slot_wednesday">Wednesdays</string>
+    <string name="updates_slot_thursday">Thursdays</string>
+    <string name="updates_slot_friday">Fridays</string>
+    <string name="updates_slot_saturday">Saturdays</string>
+    <string name="updates_slot_sunday">Sundays</string>
     <string name="updates_days">%1$d days</string>
     <string name="updates_hours">%1$d h</string>
     <string name="updates_next_in">in %1$s</string>

@@ -41,7 +41,12 @@ public class Library(
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost(),
+    /** The WireGuard client; null where a build has none (ADR 0092). */
+    tunnel: io.gitlab.marcosfariasdev.tyba.core.network.Tunnel? = null,
 ) {
+    /** The WireGuard tunnel's state and route (ADR 0092). */
+    public val tunnelControl: io.gitlab.marcosfariasdev.tyba.core.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.core.network.TunnelControl(this, tunnel) }
+
     /** Which sources go through a paired device now (ADR 0037). */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.core.sync.SyncRelayPeers { deviceSync })

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.core.sync
 
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.Opening
 import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.seeksByTime
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
@@ -53,7 +54,7 @@ public class Handoff(private val library: Library, private val controller: Playe
     private var published: RemotePlayback? = null
     private var storedAt = 0L
 
-    private data class Prepared(val key: String, val from: RemotePlayback)
+    private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean)
 
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
         launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
@@ -77,7 +78,8 @@ public class Handoff(private val library: Library, private val controller: Playe
 
     private suspend fun onLocal(np: NowPlaying?, position: Long, playing: Boolean, started: Boolean) {
         val p = prepared
-        if (p != null && np?.item?.key() != p.key) prepared = null
+        // why: a comic goes to the reader and never becomes nowPlaying, so an empty player does not mean the user left it
+        if (p != null && np?.item?.key() != p.key && !(p.handedOver && np == null)) prepared = null
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
@@ -118,7 +120,7 @@ public class Handoff(private val library: Library, private val controller: Playe
             prepared = p.copy(from = newest)
             return null
         }
-        prepared = Prepared(key, newest)
+        prepared = Prepared(key, newest, Opening.of(newest.item.toPlayItem()) != Opening.Play)
         // why: a comic has no time to seek to; the reader resumes its page from history
         val start = if (newest.item.type.seeksByTime) expected(newest) else null
         controller.prepare(newest.item.toPlayItem(), start)

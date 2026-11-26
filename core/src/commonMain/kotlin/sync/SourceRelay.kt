@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.core.library.Pref
 import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.core.network.TunnelOnPref
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -163,8 +164,8 @@ public class SourceRelay(private val library: Library, private val peers: RelayP
         w.peer?.let { lastWorked[w.source] = it }
     }
 
-    // why: a peer's requests leave from its own address, around the proxy set here (ADR 0024); only a route the user picked goes through one then
-    private suspend fun proxySet(): Boolean = library.prefValue(ProxyPref) != null
+    // why: a peer's requests leave from its own address, around the proxy or WireGuard tunnel set here (ADR 0024, 0092); only a route the user picked goes through one then
+    private suspend fun proxySet(): Boolean = library.prefValue(ProxyPref) != null || library.prefValue(TunnelOnPref)
 
     private fun forget(source: String, peer: String) {
         if (active.remove(source, peer)) _moved.update { it - source }
