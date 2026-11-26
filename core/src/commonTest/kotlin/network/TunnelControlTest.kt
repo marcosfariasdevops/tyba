@@ -83,7 +83,9 @@ class TunnelControlTest {
         assertEquals(TunnelState.Unavailable, lib.tunnelControl.state.value)
         lib.importTunnelServer("a.conf", conf("a.example"))
         lib.set(TunnelOnPref, true)
-        lib.tunnelControl.reach { it == TunnelState.Unavailable && lib.tunnelControl.route.value != null }
+        // why: the state is Unavailable from the start, so only the route tells that the tunnel being on was seen
+        withTimeout(10_000) { lib.tunnelControl.route.first { it != null } }
+        assertEquals(TunnelState.Unavailable, lib.tunnelControl.state.value)
         assertEquals(TunnelRoute(null), lib.tunnelControl.route.value)
     }
 
