@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class UpdateStatsTest {
@@ -44,7 +45,9 @@ class UpdateStatsTest {
         assertEquals(listOf("watched", "idle"), lines.map { it.sub.creatorId })
         val watched = lines.first()
         assertEquals(7 * DAY_MILLIS, watched.cadence?.typicalGapMillis)
-        assertEquals(now + 7 * DAY_MILLIS * 2 / 3, watched.nextCheckAt)
+        // why: four weekly uploads at the same time make a weekly slot, which decides the next check instead of the gap
+        assertNotNull(watched.slot)
+        assertEquals(nextCheckAt(now, watched.cadence, watched.slot), watched.nextCheckAt)
         assertNull(lines.last().cadence)
         assertEquals(0L, lines.last().nextCheckAt)
     }

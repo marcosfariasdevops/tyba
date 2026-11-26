@@ -67,6 +67,10 @@ _Avoid_: auto-link, match
 A channel's typical gap between uploads; the only thing that decides when a smart refresh checks the channel again, skipping it until a new upload is likely.
 _Avoid_: posting frequency, schedule
 
+**Weekly slot**:
+The weekday and time a channel usually posts, learned when 4 of its last 6 uploads fall on one weekday within 2 h of each other. A channel with a slot is checked 30 min after it and then hourly for 6 h, until the upload lands, plus one safety check mid-week; without a slot the Upload cadence applies.
+_Avoid_: schedule, posting day
+
 **Heavy load**:
 The per-source state in which the app paces itself because refreshing that source risks overloading it.
 _Avoid_: throttling mode, slow mode

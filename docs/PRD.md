@@ -92,7 +92,7 @@ Casting comes later.
 - Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.
 - Android: an in-app check of GitLab releases. F-Droid later.
 - Extensions: a daily index check.
-- New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
+- New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
 ## Testing
 - Unit tests in `:core`: feed merge, archive eviction, imports, manifest and signature checks.

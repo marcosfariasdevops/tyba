@@ -2,7 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.ui
 
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.core.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.core.library.UNWATCHED
+import io.gitlab.marcosfariasdev.tyba.core.library.UploadCadence
+import io.gitlab.marcosfariasdev.tyba.core.library.WeeklySlot
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import java.time.DayOfWeek
 import io.gitlab.marcosfariasdev.tyba.core.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.core.library.SourceStats
 import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
@@ -22,6 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val NOW = 1_800_000_000_000L + 30 * 60_000L
+private const val DAY = 24 * 3_600_000L
 
 @OptIn(ExperimentalTestApi::class)
 class UpdatesSettingsTest {
@@ -33,6 +42,21 @@ class UpdatesSettingsTest {
     @Test
     fun categoryHoldsNotificationsSmartUpdatesAndAutoload() =
         assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.UPDATES.sections)
+
+    @Test
+    fun aChannelWithAWeeklySlotShowsItInItsLine() = runComposeUiTest {
+        val sub = Subscription("yt", "a", "A")
+        val cadence = UploadCadence(7 * DAY, NOW - DAY)
+        setContent {
+            TestHost(testLibrary()) {
+                Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000, slot = WeeklySlot(DayOfWeek.TUESDAY, 18 * 60)), NOW), Modifier.testTag("slot"))
+                Text(channelCadenceLine(ChannelUpdate(sub, UNWATCHED, cadence, NOW + 3_600_000), NOW), Modifier.testTag("gap"))
+            }
+        }
+        onNode(hasTestTag("slot") and hasText(str(Res.string.updates_slot_tuesday), substring = true)).assertExists()
+        onNode(hasTestTag("gap") and hasText(str(Res.string.updates_slot_tuesday), substring = true)).assertDoesNotExist()
+        onNode(hasTestTag("gap") and hasText("7", substring = true)).assertExists()
+    }
 
     @Test
     fun toggleWritesTheSetting() = runComposeUiTest {
