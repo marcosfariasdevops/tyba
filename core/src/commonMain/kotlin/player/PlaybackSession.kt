@@ -4,19 +4,38 @@ import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.core.library.WatchMeter
 import io.gitlab.marcosfariasdev.tyba.core.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentAction
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+
+// why: progress is saved while playing without a database write on every engine tick
+internal const val RECORD_EVERY_MILLIS: Long = 5_000L
+
+/** What one engine tick asks the controller to do; every field false/None is "nothing". */
+internal data class Tick(
+    /** Apply the captions pick to the tracks the engine just reported. */
+    val pickCaptions: Boolean = false,
+    /** Record the position and duration of this tick as the item's progress. */
+    val recordProgress: Boolean = false,
+    /** Save the watch session ([PlaybackSession.watchedMillis]). */
+    val saveWatch: Boolean = false,
+    /** Skip, or ask about, a segment; already marked handled. */
+    val skip: SkipDecision = SkipDecision.None,
+)
 
 /**
  * One item's time in the player, from its load until the next item or close: what it showed, recorded and measured. A reload (quality,
  * audio, audio only, translated captions) stays in the same session; a new item makes a new one. [startedAtMillis] is when it began, for
- * the watch session it records.
+ * the watch session it records. The session decides each engine tick ([tick]); the controller performs what it returns.
  */
 internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** Segments already skipped or offered, so each is handled once. */
-    val handled: MutableSet<Segment> = mutableSetOf()
-    val meter: WatchMeter = WatchMeter()
-    var wasPlaying: Boolean = false
-    var lastRecordMillis: Long = startedAtMillis
+    private val handled: MutableSet<Segment> = mutableSetOf()
+    private val meter: WatchMeter = WatchMeter()
+    private var wasPlaying: Boolean = false
+    private var lastRecordMillis: Long = startedAtMillis
+    /** The captions pick was applied to the current load's tracks; each load clears it. */
+    private var subtitleApplied: Boolean = false
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
@@ -25,6 +44,53 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     var speed: Float = 1f
     /** The paired device this item loads through (ADR 0037); null when direct. */
     var relay: RelayProxy? = null
-    /** The captions pick was applied to the current load's tracks; each load clears it. */
-    var subtitleApplied: Boolean = false
+
+    /** Playing time measured so far (the watch session). */
+    val watchedMillis: Long get() = meter.watchedMillis
+
+    /** A new load of this session's item started: the captions pick applies again to its tracks. */
+    fun loaded() {
+        subtitleApplied = false
+    }
+
+    /** The item starts over (loop): every segment is skipped or offered again. */
+    fun looped() {
+        handled.clear()
+    }
+
+    /** Decides engine tick [es] at [now] for an item that is [live], with its [segments] and the user's [actions]. */
+    fun tick(
+        es: EngineState,
+        now: Long,
+        live: Boolean,
+        segments: List<Segment>,
+        actions: Map<SegmentCategory, SegmentAction>,
+    ): Tick {
+        if (!es.loaded) return Tick()
+        var pick = false
+        if (!subtitleApplied && es.subtitleTracks.isNotEmpty()) {
+            subtitleApplied = true
+            pick = true
+        }
+        if (!es.started) return Tick(pickCaptions = pick)
+        meter.tick(now, es.playing && !es.buffering)
+        val paused = wasPlaying && !es.playing
+        wasPlaying = es.playing
+        var save = false
+        if (paused || (es.playing && now - lastRecordMillis >= RECORD_EVERY_MILLIS)) {
+            lastRecordMillis = now
+            save = true
+        }
+        val base = Tick(pickCaptions = pick, recordProgress = save && !live, saveWatch = save)
+        if (live) return base
+        // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
+        if (!es.playing || es.buffering) return base
+        val d = decideSkip(es.positionMillis, segments, actions, handled)
+        when (d) {
+            SkipDecision.None -> {}
+            is SkipDecision.Skip -> handled += d.segment
+            is SkipDecision.Ask -> handled += d.segment
+        }
+        return base.copy(skip = d)
+    }
 }

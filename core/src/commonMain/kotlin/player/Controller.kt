@@ -16,7 +16,6 @@ import io.gitlab.marcosfariasdev.tyba.core.library.pref
 import io.gitlab.marcosfariasdev.tyba.core.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.core.library.recordWatch
-import io.gitlab.marcosfariasdev.tyba.core.library.WatchMeter
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePart
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePartPosition
 import io.gitlab.marcosfariasdev.tyba.core.library.resumePosition
@@ -130,8 +129,6 @@ public sealed interface PlayerNotice {
 public fun interface UnplayableSink {
     public fun handOver(item: PlayItem)
 }
-
-private const val RECORD_EVERY_MILLIS = 5_000L
 
 /** The one player of the process. Every engine call runs in [scope] (the main thread). */
 public class PlayerController internal constructor(
@@ -319,7 +316,7 @@ public class PlayerController internal constructor(
 
     /** Loads [source] for [s]: through its relay, at its speed, its captions pick applied anew once the tracks arrive; playing when [play]. */
     private fun apply(s: PlaybackSession, source: MediaSource, play: Boolean) {
-        s.subtitleApplied = false
+        s.loaded()
         engine.load(source.copy(relay = s.relay))
         engine.setSpeed(s.speed)
         if (play) engine.play() else engine.pause()
@@ -328,7 +325,7 @@ public class PlayerController internal constructor(
     private suspend fun saveSession() {
         val np = _nowPlaying.value ?: return
         val s = session ?: return
-        library.recordWatch(np.item, s.startedAtMillis, s.meter.watchedMillis)
+        library.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
     }
 
     private suspend fun saveProgress() {
@@ -534,34 +531,20 @@ public class PlayerController internal constructor(
 
     internal suspend fun onState(es: EngineState) {
         val np = _nowPlaying.value ?: return
-        if (np.loading || np.error != null || !es.loaded) return
+        if (np.loading || np.error != null) return
         val s = session ?: return
-        if (!s.subtitleApplied && es.subtitleTracks.isNotEmpty()) {
-            s.subtitleApplied = true
-            subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
-        }
-        if (!es.started) return
-        val now = library.clock()
-        s.meter.tick(now, es.playing && !es.buffering)
-        val paused = s.wasPlaying && !es.playing
-        s.wasPlaying = es.playing
-        if (paused || (es.playing && now - s.lastRecordMillis >= RECORD_EVERY_MILLIS)) {
-            s.lastRecordMillis = now
-            if (!np.live) record(np, es.positionMillis, es.durationMillis)
-            saveSession()
-        }
-        if (np.live) return
-        // why: while a seek settles the engine still reports the position before it, so a skip there lands at the wrong time
-        if (!es.playing || es.buffering) return
-        when (val d = decideSkip(es.positionMillis, np.segments, actions, s.handled)) {
+        val t = s.tick(es, library.clock(), np.live, np.segments, actions)
+        if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
+        if (t.recordProgress) record(np, es.positionMillis, es.durationMillis)
+        if (t.saveWatch) saveSession()
+        when (val d = t.skip) {
             SkipDecision.None -> {}
             is SkipDecision.Skip -> {
-                s.handled += d.segment
                 println("(tyba.player) skip ${d.segment.category} at ${es.positionMillis}ms to ${d.toMillis}ms")
                 engine.seekTo(d.toMillis)
                 _notices.emit(PlayerNotice.Skipped(d.segment))
             }
-            is SkipDecision.Ask -> { s.handled += d.segment; _notices.emit(PlayerNotice.AskSkip(d.segment)) }
+            is SkipDecision.Ask -> _notices.emit(PlayerNotice.AskSkip(d.segment))
         }
     }
 
@@ -570,7 +553,7 @@ public class PlayerController internal constructor(
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
                 if (sleepTimer.itemEnded()) { saveSession(); return }
-                if (_loop.value && !np.live) { session?.handled?.clear(); engine.seekTo(0); engine.play(); return }
+                if (_loop.value && !np.live) { session?.looped(); engine.seekTo(0); engine.play(); return }
                 val s = engine.state.value
                 val d = s.durationMillis ?: s.positionMillis
                 record(np, d, d)
