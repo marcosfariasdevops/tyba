@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.graphics.Color
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.ui.player.CommentsUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
-import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
-import io.gitlab.marcosfariasdev.tyba.ui.player.readableColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PanelTab
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.panelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.readableColor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

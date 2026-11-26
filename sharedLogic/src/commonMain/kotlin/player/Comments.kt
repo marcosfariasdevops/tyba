@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.core.library.PagePuller
-import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
-import io.gitlab.marcosfariasdev.tyba.core.library.autoload
-import io.gitlab.marcosfariasdev.tyba.core.library.sourceBusy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceBusy
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page

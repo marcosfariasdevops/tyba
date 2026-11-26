@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsOn
@@ -12,14 +12,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
-import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.core.extension.workLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

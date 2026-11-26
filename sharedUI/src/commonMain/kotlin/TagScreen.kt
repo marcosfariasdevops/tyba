@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -32,16 +32,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.tagged
-import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
-import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 

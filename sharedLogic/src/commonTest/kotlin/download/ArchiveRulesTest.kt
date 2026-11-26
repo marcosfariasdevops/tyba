@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
-import io.gitlab.marcosfariasdev.tyba.ui.player.DragKind
-import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.ui.player.dimAlpha
-import io.gitlab.marcosfariasdev.tyba.ui.player.dragKind
-import io.gitlab.marcosfariasdev.tyba.ui.player.dragLevel
-import io.gitlab.marcosfariasdev.tyba.ui.player.levelToSteps
-import io.gitlab.marcosfariasdev.tyba.ui.player.stepsToLevel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.DragKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.dimAlpha
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.dragKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.dragLevel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

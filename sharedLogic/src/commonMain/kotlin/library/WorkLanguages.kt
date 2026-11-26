@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.effectiveWorkLanguages
-import io.gitlab.marcosfariasdev.tyba.core.extension.readingLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.core.extension.workLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 
 /** The tags calls for this work ask for (ADR 0089); null when the work has no pick and lists no languages, so the runtime's global list applies. [seriesLanguages]: the work's languages when the caller has the series, else read from the cached series. */
 public suspend fun Library.workLanguages(source: String, seriesId: String, seriesLanguages: List<String>? = null): List<String>? {

@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind

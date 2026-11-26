@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import java.io.File
 

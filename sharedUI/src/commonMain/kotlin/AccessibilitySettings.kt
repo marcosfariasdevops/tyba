@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,17 +31,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Animations
-import io.gitlab.marcosfariasdev.tyba.core.library.AnimationsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionIntensityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ColorCorrectionScopePref
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionScope
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
-import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Animations
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AnimationsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

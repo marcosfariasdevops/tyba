@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope

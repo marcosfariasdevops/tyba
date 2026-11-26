@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,12 +13,12 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentMoment
-import io.gitlab.marcosfariasdev.tyba.core.player.commentHeat
-import io.gitlab.marcosfariasdev.tyba.core.player.commentMoments
-import io.gitlab.marcosfariasdev.tyba.core.player.smoothHeat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentHeat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.smoothHeat
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
-import io.gitlab.marcosfariasdev.tyba.ui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import org.jetbrains.compose.resources.pluralStringResource
 import kotlin.math.abs
 import androidx.compose.foundation.Canvas
@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.ui.LocalAccessibility
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

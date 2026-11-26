@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 class FakeEngineContractTest : EngineContract() {
     override fun engine(): PlayerEngine = FakeEngine(autoStart = false)

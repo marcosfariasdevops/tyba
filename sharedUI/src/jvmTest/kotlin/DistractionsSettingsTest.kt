@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Distractions
-import io.gitlab.marcosfariasdev.tyba.core.library.distractions
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

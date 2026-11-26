@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -6,13 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.core.integrations.Branding
-import io.gitlab.marcosfariasdev.tyba.core.integrations.DeArrowConfig
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.imageLadder
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.thumbnailQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Branding
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageLadder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQuality
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Where DeArrow lookups go; [config] is null while DeArrow is off. */

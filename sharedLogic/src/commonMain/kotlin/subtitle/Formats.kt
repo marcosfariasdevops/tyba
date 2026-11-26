@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.subtitle
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject

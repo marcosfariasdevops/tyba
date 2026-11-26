@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination

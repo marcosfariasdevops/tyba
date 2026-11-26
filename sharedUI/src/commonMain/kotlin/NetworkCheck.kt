@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,16 +34,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.sync.AddressSource
-import io.gitlab.marcosfariasdev.tyba.core.sync.DeviceCheck
-import io.gitlab.marcosfariasdev.tyba.core.sync.LocalAddress
-import io.gitlab.marcosfariasdev.tyba.core.sync.Probe
-import io.gitlab.marcosfariasdev.tyba.core.sync.Reach
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
-import io.gitlab.marcosfariasdev.tyba.core.sync.connectionCheck
-import io.gitlab.marcosfariasdev.tyba.core.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.LocalAddress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Probe
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 

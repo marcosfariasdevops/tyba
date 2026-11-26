@@ -1,19 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
-import io.gitlab.marcosfariasdev.tyba.core.library.HideExploreFeedsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.HideLivesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.HideMembersOnlyPref
-import io.gitlab.marcosfariasdev.tyba.core.library.HideShortsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.HideUpNextPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

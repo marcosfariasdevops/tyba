@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
@@ -7,8 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.autoload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,26 +21,26 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.ComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
-import io.gitlab.marcosfariasdev.tyba.ui.player.CommentsBelow
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoloadList
-import io.gitlab.marcosfariasdev.tyba.core.library.autoloadPref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import androidx.compose.runtime.remember
 
 @OptIn(ExperimentalTestApi::class)

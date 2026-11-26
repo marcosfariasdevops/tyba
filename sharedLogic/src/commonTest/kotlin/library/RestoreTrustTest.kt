@@ -1,12 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
-import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
-import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
-import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RestoreRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64

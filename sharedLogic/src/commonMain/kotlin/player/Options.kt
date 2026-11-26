@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 /** How many minutes the sleep timer's Extend adds. */
 public const val SLEEP_EXTEND_MINUTES: Int = 5

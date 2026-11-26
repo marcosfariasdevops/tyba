@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.LazyItemScope
@@ -15,8 +15,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import androidx.compose.ui.unit.dp
 
 /** What the UI adapts to; [reduceMotion] is already resolved against the system setting. */

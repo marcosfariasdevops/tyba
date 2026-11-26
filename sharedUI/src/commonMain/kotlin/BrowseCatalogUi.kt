@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.clickable
@@ -59,20 +59,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.core.library.BROWSE_TYPE_ORDER
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSource
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogState
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedState
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource

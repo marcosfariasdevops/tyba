@@ -5,14 +5,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.Track
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 

@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.animation.AnimatedVisibility
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -33,14 +33,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.ui.WindowControls
-import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.ui.resources.player_next
-import io.gitlab.marcosfariasdev.tyba.ui.resources.player_pause
-import io.gitlab.marcosfariasdev.tyba.ui.resources.player_pip_exit
-import io.gitlab.marcosfariasdev.tyba.ui.resources.player_play
-import io.gitlab.marcosfariasdev.tyba.ui.resources.player_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.WindowControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pip_exit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 

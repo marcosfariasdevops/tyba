@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,22 +28,22 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_GRID
-import io.gitlab.marcosfariasdev.tyba.core.library.FEED_MAX_LIST
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

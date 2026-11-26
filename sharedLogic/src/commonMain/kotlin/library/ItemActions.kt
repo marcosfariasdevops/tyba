@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadChoice
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
-import io.gitlab.marcosfariasdev.tyba.core.download.chooseDownload
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import kotlinx.coroutines.flow.Flow

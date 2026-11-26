@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
@@ -14,11 +14,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.playlists
-import io.gitlab.marcosfariasdev.tyba.core.library.playlistsContaining
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistsContaining
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

@@ -1,34 +1,34 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.ui.WindowButtonStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.RectangleShape
-import io.gitlab.marcosfariasdev.tyba.ui.LocalKeymap
-import io.gitlab.marcosfariasdev.tyba.ui.SidePaneScaffold
-import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.ui.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.ui.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.ui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import androidx.compose.runtime.snapshotFlow
-import io.gitlab.marcosfariasdev.tyba.ui.WindowTitleBar
-import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
-import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import androidx.compose.foundation.layout.size
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.ui.OnScrim
-import io.gitlab.marcosfariasdev.tyba.ui.Scrim
-import io.gitlab.marcosfariasdev.tyba.ui.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.Scrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.shrinkOut
@@ -52,7 +52,7 @@ import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.DockedEdge
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
-import io.gitlab.marcosfariasdev.tyba.ui.SidePaneAnchors
+import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneAnchors
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
@@ -64,13 +64,13 @@ import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.Dp
-import io.gitlab.marcosfariasdev.tyba.ui.levitatedSheet
-import io.gitlab.marcosfariasdev.tyba.ui.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.levitatedSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import androidx.compose.foundation.layout.widthIn
-import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.Sizes
-import io.gitlab.marcosfariasdev.tyba.ui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -79,8 +79,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.material.icons.filled.BrightnessMedium
-import io.gitlab.marcosfariasdev.tyba.core.library.SystemBrightnessPref
-import io.gitlab.marcosfariasdev.tyba.core.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -106,10 +106,10 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
-import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
-import io.gitlab.marcosfariasdev.tyba.core.player.OptionId
-import io.gitlab.marcosfariasdev.tyba.core.player.OptionRow
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Headphones
@@ -125,10 +125,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material.icons.filled.ClosedCaptionOff
-import io.gitlab.marcosfariasdev.tyba.core.player.ControlState
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.core.player.controlState
-import io.gitlab.marcosfariasdev.tyba.core.player.showsMusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -153,22 +153,22 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
-import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.scaleOut
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.removeFromQueue
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.SpeakerNotesOff
-import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
-import io.gitlab.marcosfariasdev.tyba.ui.creatorLink
-import io.gitlab.marcosfariasdev.tyba.ui.nowPlayingEntryLine
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.nowPlayingEntryLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -181,11 +181,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.ui.semantics.onClick
-import io.gitlab.marcosfariasdev.tyba.core.player.speedLabel
-import io.gitlab.marcosfariasdev.tyba.ui.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.ui.categoryLabelOrSourceName
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
-import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -198,17 +198,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.semantics
-import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
-import io.gitlab.marcosfariasdev.tyba.core.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import androidx.compose.material.icons.filled.Flag
-import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
-import io.gitlab.marcosfariasdev.tyba.ui.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
@@ -470,8 +470,8 @@ private suspend fun SnackbarHostState.show(s: PlayerSnack) {
 
 @Composable
 private fun Controls(
-    n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying,
-    es: io.gitlab.marcosfariasdev.tyba.core.player.EngineState,
+    n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying,
+    es: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState,
     comments: CommentsUi,
     wide: Boolean,
     fullscreen: Boolean,
@@ -491,7 +491,7 @@ private fun Controls(
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
-    controller: io.gitlab.marcosfariasdev.tyba.core.player.PlayerController,
+    controller: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController,
     scope: kotlinx.coroutines.CoroutineScope,
     centerPlay: Boolean,
     onChapters: () -> Unit,
@@ -719,7 +719,7 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) =
     )
 
 /** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
-internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.core.library.Subscription>): String? =
+internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription>): String? =
     n.detail?.item?.creator?.avatar
         ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 

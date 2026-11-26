@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.CancellationException
 
 /** The one text for a failure shown to the user or stored as a lastError. */
@@ -15,7 +15,7 @@ public fun notInstalled(source: String): ExtensionRejected = ExtensionRejected("
 
 /**
  * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not installed: throws [notInstalled].
- * A failure that looks like a block runs [block] once more through a paired device ([io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay.reroute]).
+ * A failure that looks like a block runs [block] once more through a paired device ([io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay.reroute]).
  */
 public suspend inline fun <T> Library.callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T {
     val watch = sourceRelay.watch(source)

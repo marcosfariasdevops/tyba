@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import java.time.ZoneOffset
 import java.util.Locale

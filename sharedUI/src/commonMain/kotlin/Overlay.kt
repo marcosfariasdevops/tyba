@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 
 /** A surface drawn over the whole app (ADR 0050): the expanded player and the comic reader. */
 internal interface Overlay {

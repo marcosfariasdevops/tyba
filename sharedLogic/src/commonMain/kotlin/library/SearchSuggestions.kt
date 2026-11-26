@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.hasChat
-import io.gitlab.marcosfariasdev.tyba.core.library.CommentsBelowPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasChat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

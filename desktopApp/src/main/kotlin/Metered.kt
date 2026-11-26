@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -6,17 +6,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.MeteredQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.MeteredAudioQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.MeteredImagesOffPref
-import io.gitlab.marcosfariasdev.tyba.core.library.meteredImagePref
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 private fun ImageKind.setting(metered: Boolean): Setting = when (this) {

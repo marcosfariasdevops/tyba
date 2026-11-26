@@ -1,19 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.core.library.Opening
-import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.core.library.playFromQueue
-import io.gitlab.marcosfariasdev.tyba.core.library.queue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

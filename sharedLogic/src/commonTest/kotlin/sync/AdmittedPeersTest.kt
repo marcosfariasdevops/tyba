@@ -1,12 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -150,7 +150,7 @@ class AdmittedPeersTest {
         }
         val pipe = Pipe()
         val scope = CoroutineScope(Dispatchers.Default)
-        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION) }
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
         val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")

@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.testing
 
-import io.gitlab.marcosfariasdev.tyba.core.download.declineArchiveOffer
-import io.gitlab.marcosfariasdev.tyba.core.extension.openRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.signedMessage
-import io.gitlab.marcosfariasdev.tyba.core.library.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.*
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import org.bouncycastle.math.ec.rfc8032.Ed25519
@@ -271,7 +271,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
 
         /** Audio-only playback over a queue of six music tracks, for the music player. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
-            f.library.set(io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref, true)
+            f.library.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
             f.library.clearQueue()
             listOf("Paper Lanterns" to "Kite Season", "Glasshouse" to "Mira Vale", "Low Orbit" to "Neon Harbor", "Saltwater Radio" to "The Quiet Fleet", "Northbound" to "Kite Season", "Amber Hours" to "Mira Vale")
                 .forEachIndexed { i, (t, a) -> f.library.enqueue(PlayItem("rss", "q$i", ContentType.MUSIC, t, "https://x/q$i", "a$i", a, thumbs.square(i + 2), 180L + i * 17)) }

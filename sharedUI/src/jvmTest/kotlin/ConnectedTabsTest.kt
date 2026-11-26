@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
@@ -16,8 +16,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.ui.player.ConnectedTab
-import io.gitlab.marcosfariasdev.tyba.ui.player.ConnectedTabs
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.ConnectedTab
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.ConnectedTabs
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)

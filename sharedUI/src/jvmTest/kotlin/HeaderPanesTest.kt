@@ -1,21 +1,21 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.asMember
-import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
 /** ADR 0059: a page's header is a supporting pane beside its grid from an expanded page width, and the grid's first row below it. */
 @OptIn(ExperimentalTestApi::class)
 class HeaderPanesTest {
-    private fun mediaLink(): Pair<io.gitlab.marcosfariasdev.tyba.core.library.Library, Long> {
+    private fun mediaLink(): Pair<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library, Long> {
         val db = testDatabase()
         val library = testLibrary(db)
         val id = runBlocking {

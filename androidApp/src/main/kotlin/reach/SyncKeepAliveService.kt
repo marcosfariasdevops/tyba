@@ -18,10 +18,10 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.MainActivity
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import kotlinx.coroutines.Job

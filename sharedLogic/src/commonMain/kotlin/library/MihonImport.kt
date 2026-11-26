@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.core.extension.getLimited
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import kotlinx.coroutines.CancellationException

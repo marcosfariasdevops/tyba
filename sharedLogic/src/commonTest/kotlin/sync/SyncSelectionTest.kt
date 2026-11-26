@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Tables
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

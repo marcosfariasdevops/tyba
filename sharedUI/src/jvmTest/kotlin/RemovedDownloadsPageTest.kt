@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownload
-import io.gitlab.marcosfariasdev.tyba.core.download.RemovedDownloadsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

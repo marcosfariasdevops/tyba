@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.download.chapterRanges
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section

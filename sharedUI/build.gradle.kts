@@ -11,7 +11,7 @@ kotlin {
     jvmToolchain(libs.versions.jdk.get().toInt())
     jvm()
     android {
-        namespace = "io.gitlab.marcosfariasdev.tyba.ui"
+        namespace = "io.gitlab.marcosfariasdev.tyba.sharedui"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
         androidResources { enable = true }
@@ -69,7 +69,7 @@ kotlin {
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
 
 compose.resources {
-    packageOfResClass = "io.gitlab.marcosfariasdev.tyba.ui.resources"
+    packageOfResClass = "io.gitlab.marcosfariasdev.tyba.sharedui.resources"
 }
 
 // Settings > About reads these from composeResources/files (gitignored, rebuilt on every build).

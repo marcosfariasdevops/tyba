@@ -1,19 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.density
-import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.HighContrastPref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeModePref
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalettePref
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest {
     private fun ComposeUiTest.click(tag: String) = onNodeWithTag(tag).performScrollTo().performClick()
-    private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.core.library.Library) =
+    private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) =
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
 
     @Test
@@ -82,7 +82,7 @@ class AppearanceSettingsTest {
         onNode(hasText(list) and hasAnyAncestor(hasTestTag("layout-mode-CHANNEL")), useUnmergedTree = true).assertExists()
     }
 
-    private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.core.library.Library) =
+    private fun ComposeUiTest.showTheme(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) =
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THEME, {}, null) } }
 
     private fun str(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,16 +19,16 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchHistoryPref
-import io.gitlab.marcosfariasdev.tyba.core.library.SourceSuggestionsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.clearSearchHistory
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.lock.AppLockPref
-import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeout
-import io.gitlab.marcosfariasdev.tyba.core.lock.LockTimeoutPref
-import io.gitlab.marcosfariasdev.tyba.core.lock.disableLock
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSearchHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.disableLock
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource

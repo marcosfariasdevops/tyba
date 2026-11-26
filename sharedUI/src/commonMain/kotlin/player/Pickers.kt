@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.Modifier
@@ -12,15 +12,15 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import io.gitlab.marcosfariasdev.tyba.core.player.OptionRow
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerCommand
-import io.gitlab.marcosfariasdev.tyba.core.player.Quality
-import io.gitlab.marcosfariasdev.tyba.core.player.SLEEP_MINUTES
-import io.gitlab.marcosfariasdev.tyba.core.player.SleepState
-import io.gitlab.marcosfariasdev.tyba.core.player.SleepTimer
-import io.gitlab.marcosfariasdev.tyba.core.player.Track
-import io.gitlab.marcosfariasdev.tyba.ui.ScrollMenu
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SLEEP_MINUTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepTimer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 internal fun displayLanguage(tag: String): String =

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.SQLiteConnection
@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 
 
 private fun fileAt(version: Int, seed: SQLiteConnection.() -> Unit): File {
-    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase/$version.json").readText())
+    val schema = Json.parseToJsonElement(File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/$version.json").readText())
         .jsonObject.getValue("database").jsonObject
     val file = File.createTempFile("tyba-v$version", ".db").also { it.delete() }
     BundledSQLiteDriver().open(file.path).apply {

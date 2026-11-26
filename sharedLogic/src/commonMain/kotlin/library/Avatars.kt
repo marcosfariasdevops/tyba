@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

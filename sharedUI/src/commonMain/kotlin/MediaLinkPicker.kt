@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
@@ -50,22 +50,22 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.core.library.MemberKey
-import io.gitlab.marcosfariasdev.tyba.core.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.SubscriptionKind
-import io.gitlab.marcosfariasdev.tyba.core.library.addToMediaLink
-import io.gitlab.marcosfariasdev.tyba.core.library.asMember
-import io.gitlab.marcosfariasdev.tyba.core.library.mediaLinks
-import io.gitlab.marcosfariasdev.tyba.core.library.memberKey
-import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.core.library.searchSession
-import io.gitlab.marcosfariasdev.tyba.core.library.seriesTypeOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesTypeOf
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

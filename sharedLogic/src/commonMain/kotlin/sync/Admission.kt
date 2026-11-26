@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 /** Whether a connection's certificate names a device worth greeting: not this device, and the one dialed when a dial [expect]ed one. */
 internal fun greets(peerId: String, selfId: String, expect: String?): Boolean = peerId != selfId && (expect == null || peerId == expect)

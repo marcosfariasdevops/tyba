@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,13 +41,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoRestore
-import io.gitlab.marcosfariasdev.tyba.core.library.BACKUP_PASSWORD_MIN
-import io.gitlab.marcosfariasdev.tyba.core.library.BackupSection
-import io.gitlab.marcosfariasdev.tyba.core.library.DEFAULT_BACKUP_SECTIONS
-import io.gitlab.marcosfariasdev.tyba.core.library.RestoreMode
-import io.gitlab.marcosfariasdev.tyba.core.library.RestorePreview
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BACKUP_PASSWORD_MIN
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.launch

@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.imageQualityPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

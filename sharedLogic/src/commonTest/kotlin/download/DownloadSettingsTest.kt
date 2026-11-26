@@ -1,12 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.player.QualityPref
-import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.core.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail

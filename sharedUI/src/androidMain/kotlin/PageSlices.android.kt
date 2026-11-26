@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import coil3.Bitmap
 

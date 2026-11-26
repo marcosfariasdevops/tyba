@@ -13,8 +13,8 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 
 /** Feeds the system's network and battery saver state to device sync (ADR 0092), as [Library.syncHost]'s `network`. */
 object SyncNetworkMonitor {

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 /** What the Feed shows below its bars: skeletons, one of its empty states, or the items. */
 public enum class FeedView { LOADING, NO_SUBSCRIPTIONS, FILTERED_EMPTY, ALL_WATCHED, NO_ITEMS, ITEMS }

@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.download.chapterRanges
-import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series

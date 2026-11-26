@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 
 private const val ACCENTED = "àáâãäåāăąçćčďđèéêëēėęěğìíîïīįıłñńňòóôõöøōőŕřśšşťùúûüūůűųýÿźżž"
 private const val PLAIN = "aaaaaaaaacccddeeeeeeeegiiiiiiilnnnooooooooorrssstuuuuuuuuyyzzz"

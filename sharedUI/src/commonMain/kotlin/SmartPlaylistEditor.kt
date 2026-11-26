@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,19 +46,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Playlist
-import io.gitlab.marcosfariasdev.tyba.core.library.SmartChannel
-import io.gitlab.marcosfariasdev.tyba.core.library.SmartRules
-import io.gitlab.marcosfariasdev.tyba.core.library.TitleCondition
-import io.gitlab.marcosfariasdev.tyba.core.library.TitleOp
-import io.gitlab.marcosfariasdev.tyba.core.library.createSmartPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.core.library.renamePlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.setSmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartRules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleCondition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TitleOp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createSmartPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSmartRules
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

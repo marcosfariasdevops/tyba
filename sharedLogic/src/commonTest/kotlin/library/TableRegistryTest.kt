@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -22,7 +22,7 @@ private class SchemaTable(val columns: Map<String, String>, val pk: List<String>
 class TableRegistryTest {
     /** The jvm test task runs in core/. */
     private val dir: File by lazy {
-        File("schemas/io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase").also {
+        File("schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase").also {
             if (!it.isDirectory) fail("schema folder not found at ${it.absolutePath} (working directory ${System.getProperty("user.dir")}, expected core/)")
         }
     }

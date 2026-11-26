@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.subtitle
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element

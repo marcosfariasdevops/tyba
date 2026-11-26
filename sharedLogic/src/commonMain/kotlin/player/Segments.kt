@@ -1,17 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.enumPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSourceOrNull
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.core.integrations.sponsorBlockSegments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.sponsorBlockSegments
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

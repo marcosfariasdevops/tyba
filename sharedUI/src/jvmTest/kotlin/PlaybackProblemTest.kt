@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlaybackProblem
-import io.gitlab.marcosfariasdev.tyba.ui.player.errorDetails
-import io.gitlab.marcosfariasdev.tyba.ui.player.playbackProblem
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlaybackProblem
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.errorDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.playbackProblem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.tray
 
-import io.gitlab.marcosfariasdev.tyba.ui.TrayDevice
-import io.gitlab.marcosfariasdev.tyba.ui.TrayDevices
-import io.gitlab.marcosfariasdev.tyba.ui.TrayTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayDevice
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayDevices
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

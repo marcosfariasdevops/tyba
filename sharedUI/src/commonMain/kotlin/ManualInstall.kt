@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FileDownload
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +28,12 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
-import io.gitlab.marcosfariasdev.tyba.core.extension.UnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.core.extension.readExtensionArchive
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.UnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.diagnostics
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import java.time.Duration
 import java.time.Instant

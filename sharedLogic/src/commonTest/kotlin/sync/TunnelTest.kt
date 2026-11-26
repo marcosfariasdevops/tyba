@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.core.network.readHead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import okhttp3.Request
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

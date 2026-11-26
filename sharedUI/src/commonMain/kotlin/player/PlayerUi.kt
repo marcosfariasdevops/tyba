@@ -1,17 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.LinkResolver
-import io.gitlab.marcosfariasdev.tyba.core.library.Opening
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.core.player.UnplayableSink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolver
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 
 class PlayerUi(val library: Library, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)

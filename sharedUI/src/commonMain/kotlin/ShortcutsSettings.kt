@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,19 +51,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.player.Bind
-import io.gitlab.marcosfariasdev.tyba.core.player.FixedShortcut
-import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
-import io.gitlab.marcosfariasdev.tyba.core.player.KeyOwner
-import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
-import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
-import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutGroup
-import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
-import io.gitlab.marcosfariasdev.tyba.ui.player.keyName
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Bind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FixedShortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyOwner
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRejected
-import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item

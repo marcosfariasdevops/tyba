@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +18,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.core.library.Bookmark
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.deleteBookmark
-import io.gitlab.marcosfariasdev.tyba.core.library.setBookmarkNote
-import io.gitlab.marcosfariasdev.tyba.ui.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.ui.BookmarkRow
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

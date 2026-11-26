@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item

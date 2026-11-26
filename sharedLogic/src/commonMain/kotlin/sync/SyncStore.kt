@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.PooledConnection
 import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Tables
-import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -210,17 +210,17 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
         val key = Json.parseToJsonElement(pk).jsonArray
         return when (ch.table) {
-            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.core.library.DEVICE_PREFIX)
+            "settings" -> !key[0].jsonPrimitive.content.startsWith(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX)
             "repos" -> {
                 val url = key[0].jsonPrimitive.content
-                if (url == io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO) return false
+                if (url == io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO) return false
                 if (ch.deleted) return true
                 val pinned = repoKey(c, url) ?: return true
                 pinned == ch.row?.let { rowParser.parseToJsonElement(it).jsonObject["publicKey"]?.jsonPrimitive?.contentOrNull }
             }
             "extensions" -> {
                 // why: a manual install stays on its device (ADR 0028), so a peer's row or deletion for its id is ignored
-                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st -> st.bindText(1, key[0].jsonPrimitive.content); st.bindText(2, io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO); st.step() }
+                val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st -> st.bindText(1, key[0].jsonPrimitive.content); st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO); st.step() }
                 !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
             }
             else -> true

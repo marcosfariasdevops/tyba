@@ -1,35 +1,35 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.bookmarksOf
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.ui.player.Menu
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.ui.player.Levels
-import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerScreenState
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerSnack
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
-import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreenState
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerSnack
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -179,7 +179,7 @@ class PlayerScreenStateTest {
         // why: the chapters fetch holds the load open until the gate opens, and then fails without touching the network
         val http = HttpClient().apply { plugin(HttpSend).intercept { gate.await(); throw java.io.IOException("offline") } }
         val db = testDatabase()
-        val library = io.gitlab.marcosfariasdev.tyba.core.library.testLibrary(http = http, db = db)
+        val library = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary(http = http, db = db)
         db.subscriptions().upsert(Subscription(RSS_SOURCE, "c", "C"))
         db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "p", "c", "C", ContentType.VIDEO, "Tp", "https://x/p.mp4", chaptersUrl = "https://x/ch.json")))
         val t = screen(library)

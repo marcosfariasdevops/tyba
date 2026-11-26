@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.TranscriptCue
-import io.gitlab.marcosfariasdev.tyba.ui.player.PanelTab
-import io.gitlab.marcosfariasdev.tyba.ui.player.cueAt
-import io.gitlab.marcosfariasdev.tyba.ui.player.panelTabs
-import io.gitlab.marcosfariasdev.tyba.ui.player.searchCues
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PanelTab
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.cueAt
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.panelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.searchCues
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

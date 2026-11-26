@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -10,14 +10,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.ui.player.PipOverlay
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.ui.player.VideoDim
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -39,7 +39,7 @@ class PipOverlayTest {
         override val screenshots = Screenshots { null }
     }
 
-    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.core.library.Library) =
+    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) =
         PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
 
     @Test fun overlayShowsOneSurfaceAndLeavesPip() = runComposeUiTest {
@@ -48,7 +48,7 @@ class PipOverlayTest {
         val ui = play(platform, library)
         platform.windowMode.enterPictureInPicture()
         assertTrue(platform.windowMode.inPictureInPicture.value)
-        setContent { TestHost(library) { val p = remember { ui }; CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi provides p) { PipOverlay(p, null) } } }
+        setContent { TestHost(library) { val p = remember { ui }; CompositionLocalProvider(io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi provides p) { PipOverlay(p, null) } } }
         waitForIdle()
         assertEquals(1, platform.surfaces)
         onNodeWithContentDescription("Back to the app").performClick()

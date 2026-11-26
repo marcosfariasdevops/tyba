@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus.*
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadAction as A
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction as A
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.ui.player.segmentColor
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sqrt

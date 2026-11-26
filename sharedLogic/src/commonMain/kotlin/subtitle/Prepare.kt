@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.subtitle
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.ktor.client.HttpClient

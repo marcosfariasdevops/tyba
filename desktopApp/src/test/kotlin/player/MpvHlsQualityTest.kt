@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

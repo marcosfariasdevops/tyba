@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,9 +13,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionScope
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals

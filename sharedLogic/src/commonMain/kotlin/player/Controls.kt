@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 /** One audio choice: [id] is the language tag ("" when unknown), [label] the source's own name for it (null: the UI names it from [language]), [original] the source marks it as the original audio. */
 public data class AudioChoice(val id: String, val language: String?, val label: String?, val original: Boolean)

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import android.content.Context
 import android.net.ConnectivityManager
@@ -8,9 +8,9 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import androidx.room.Room
-import io.gitlab.marcosfariasdev.tyba.core.network.WireproxyTunnel
-import io.gitlab.marcosfariasdev.tyba.core.sync.MdnsDiscovery
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import java.io.File
 
 public fun openLibrary(context: Context): Library {

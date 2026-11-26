@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 

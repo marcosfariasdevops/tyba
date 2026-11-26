@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -148,8 +148,8 @@ class PeerRecordsTest {
 
     @Test fun oldStoredDataStillReads() = runBlocking<Unit> {
         member()
-        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.sync.seen", """{"p":777}"""))
-        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.core.library.Setting("device.sync.details", """{"p":{"app":"0.1","connectedAtMillis":5,"unknown":1}}"""))
+        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting("device.sync.seen", """{"p":777}"""))
+        library.db.settings().put(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting("device.sync.details", """{"p":{"app":"0.1","connectedAtMillis":5,"unknown":1}}"""))
         val p = peer()
         assertEquals(777L, p.lastSeenAtMillis)
         assertEquals("0.1", p.details.app)

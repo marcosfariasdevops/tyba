@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.ui.creatorLine
-import io.gitlab.marcosfariasdev.tyba.ui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -38,14 +38,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.ui.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_close
-import io.gitlab.marcosfariasdev.tyba.ui.resources.a11y_sr_loading
-import io.gitlab.marcosfariasdev.tyba.ui.resources.shell_open_player
-import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_next
-import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_pause
-import io.gitlab.marcosfariasdev.tyba.ui.resources.miniplayer_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_open_player
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_pause
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_play
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.ktor.http.Url
 import kotlinx.coroutines.test.runTest

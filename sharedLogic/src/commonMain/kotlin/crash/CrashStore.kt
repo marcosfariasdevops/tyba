@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.crash
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.crash
 
 import java.io.ByteArrayOutputStream
 import java.io.File

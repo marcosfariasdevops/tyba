@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,14 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchSuggestions
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /** What the search fields need about the searchable sources; [keys] maps source key -> search key. */

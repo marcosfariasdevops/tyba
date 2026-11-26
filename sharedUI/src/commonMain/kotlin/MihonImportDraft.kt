@@ -1,19 +1,19 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.core.library.CategoryTarget
-import io.gitlab.marcosfariasdev.tyba.core.library.ImportExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.MihonMapping
-import io.gitlab.marcosfariasdev.tyba.core.library.MihonPreview
-import io.gitlab.marcosfariasdev.tyba.core.library.MihonSource
-import io.gitlab.marcosfariasdev.tyba.core.library.SourceHosts
-import io.gitlab.marcosfariasdev.tyba.core.library.SourceMatch
-import io.gitlab.marcosfariasdev.tyba.core.library.SourcePick
-import io.gitlab.marcosfariasdev.tyba.core.library.defaultCategoryTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ImportExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonMapping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MihonSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceHosts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceMatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcePick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.defaultCategoryTargets
 
 /** What the Mihon mapping screen edits (ADR 0087), before anything is written. [extensions]: what a source can go to; [tags]: the tags in use. */
 internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<ImportExtension>, val tags: List<String>) {
@@ -60,7 +60,7 @@ internal class MihonImportDraft(val preview: MihonPreview, val extensions: List<
     /** How many works have a source with a pick. */
     val importable: Int get() = preview.sources.filter { picks[it.id] != null }.sumOf { it.titles.size }
 
-    /** The mapping [io.gitlab.marcosfariasdev.tyba.core.library.importMihon] takes. */
+    /** The mapping [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon] takes. */
     fun mapping(): MihonMapping = MihonMapping(
         categories.toMap(), preview.sources.associate { it.id to picks[it.id]?.extensionId }, hosts?.baseUrls.orEmpty(), follow,
     )

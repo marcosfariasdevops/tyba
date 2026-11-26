@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.lock
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
-import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.restoreBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -84,7 +84,7 @@ class LockSecretTest {
 
     @Test fun rateLimitBlocksEvenTheRightPinAndSurvivesRestarts() = runTest {
         var now = 1_000_000L
-        val db = io.gitlab.marcosfariasdev.tyba.core.library.testDatabase()
+        val db = io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase()
         val lib = testLibrary(db = db, clock = { now })
         lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
         repeat(4) { assertEquals(Attempt.Wrong(0), lib.checkLockSecret("0000")) }

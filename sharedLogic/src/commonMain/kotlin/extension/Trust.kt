@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.library.ExtensionDao
-import io.gitlab.marcosfariasdev.tyba.core.library.Grant
-import io.gitlab.marcosfariasdev.tyba.core.library.BGrant
-import io.gitlab.marcosfariasdev.tyba.core.library.BRepo
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url

@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

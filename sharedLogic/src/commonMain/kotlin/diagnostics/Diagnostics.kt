@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.diagnostics
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap

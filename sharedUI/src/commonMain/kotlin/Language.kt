@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.ORIGINAL_TEXT
-import io.gitlab.marcosfariasdev.tyba.core.extension.TitlesLanguagePref
-import io.gitlab.marcosfariasdev.tyba.core.extension.ReadingLanguagesPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.readingLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioLanguagePref
-import io.gitlab.marcosfariasdev.tyba.core.player.CaptionsLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ORIGINAL_TEXT
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidedValue
@@ -17,17 +17,17 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.core.extension.translate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.remember
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
-import io.gitlab.marcosfariasdev.tyba.core.player.ORIGINAL_AUDIO
-import io.gitlab.marcosfariasdev.tyba.ui.player.displayLanguage
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 // why: the language belongs to the device, and backups skip device.* keys

@@ -1,12 +1,12 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadAction
-import io.gitlab.marcosfariasdev.tyba.core.download.SeriesDownloads
-import io.gitlab.marcosfariasdev.tyba.core.download.UNAVAILABLE_ERROR
-import io.gitlab.marcosfariasdev.tyba.core.download.seriesDownloads
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlin.test.Test

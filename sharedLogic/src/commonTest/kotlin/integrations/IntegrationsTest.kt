@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.integrations
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
-import io.gitlab.marcosfariasdev.tyba.core.player.fetchSegments
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColors
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fetchSegments
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory

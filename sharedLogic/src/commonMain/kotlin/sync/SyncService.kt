@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.core.library.optionalStringPref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,9 +39,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.core.network.splice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.splice
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
@@ -58,15 +58,15 @@ import javax.net.ssl.SSLSocket
 public const val SYNC_PORT: Int = 47110
 
 /** Whether this device syncs: it listens, announces itself and dials its group. Turned on by pairing. */
-public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
+public val SyncOnPref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.on", PrefScope.DEVICE, false)
 /** Android only (ADR 0038): keep sync running with the app off screen, in a foreground service. Off by default. */
-public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
+public val SyncReachablePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<Boolean> = boolPref("device.sync.reachable", PrefScope.DEVICE, false)
 
 /** Whether device sync should run: it is on, and either the platform allows it now (the app is on screen) or this device is kept reachable. */
 public fun syncShouldRun(on: Boolean, allowed: Boolean, reachable: Boolean): Boolean = on && (allowed || reachable)
 
 /** The name the other devices show for this one; unset reads as the platform's name. */
-public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.core.library.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
+public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
 internal val IdentityPref = optionalStringPref("device.sync.identity", PrefScope.DEVICE)
 
 public enum class PeerProblem {

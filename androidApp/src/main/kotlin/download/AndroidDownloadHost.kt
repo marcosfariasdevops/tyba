@@ -11,9 +11,9 @@ import android.os.storage.StorageManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.muxer.MediaMuxerCompat
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext

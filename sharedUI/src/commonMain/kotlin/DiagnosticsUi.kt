@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -36,12 +36,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.THREADS
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.currentSession
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource

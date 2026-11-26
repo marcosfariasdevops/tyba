@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -11,9 +11,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
-import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.core.player.shortcutFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shortcutFor
 
 /**
  * Turns hardware key presses into [PlayerAction]s, as [keymap] binds them. The caller must give the player a

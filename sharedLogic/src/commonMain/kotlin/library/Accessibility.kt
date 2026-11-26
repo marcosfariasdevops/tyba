@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 // why: no `device.` prefix, so a backup carries them to the next device
 public const val HIGH_CONTRAST_SETTING: String = "accessibility.highContrast"

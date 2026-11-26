@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
@@ -18,11 +18,11 @@ import kotlin.test.assertTrue
 import kotlin.math.abs
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import io.gitlab.marcosfariasdev.tyba.core.extension.installUnsigned
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseUnsignedExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import kotlinx.coroutines.runBlocking

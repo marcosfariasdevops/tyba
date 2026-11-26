@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.library.checkModulePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.checkModulePrefs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 

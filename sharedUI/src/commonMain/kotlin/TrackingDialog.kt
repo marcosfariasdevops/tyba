@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -93,17 +93,17 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import io.gitlab.marcosfariasdev.tyba.core.library.tagList
-import io.gitlab.marcosfariasdev.tyba.core.library.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.core.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.core.library.withStatus
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneOffset

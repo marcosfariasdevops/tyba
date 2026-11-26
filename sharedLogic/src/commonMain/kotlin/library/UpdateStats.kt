@@ -1,10 +1,10 @@
 @file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
-import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest

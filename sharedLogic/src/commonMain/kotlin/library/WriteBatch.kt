@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock

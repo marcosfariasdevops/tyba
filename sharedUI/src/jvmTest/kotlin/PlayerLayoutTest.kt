@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.ui.player.playerVideoHeight
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.playerVideoHeight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

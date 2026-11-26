@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.ui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 
 internal const val PLAYER_MAX_HEIGHT_FRACTION = 0.85f
 

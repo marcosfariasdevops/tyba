@@ -1,8 +1,8 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Grant
-import io.gitlab.marcosfariasdev.tyba.core.library.exportBackup
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CompletableDeferred

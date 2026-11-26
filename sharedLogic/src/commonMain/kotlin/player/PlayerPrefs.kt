@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.core.library.playbackAudioQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.playbackQuality
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playbackAudioQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playbackQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
 
 /** The empty string is unset: how the player stores "Auto". */
 public val AudioLanguagePref: Pref<String> = stringPref(AUDIO_SETTING, PrefScope.SYNCED)

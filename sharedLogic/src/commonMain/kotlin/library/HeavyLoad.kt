@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.CallCount
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.core.extension.imagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable

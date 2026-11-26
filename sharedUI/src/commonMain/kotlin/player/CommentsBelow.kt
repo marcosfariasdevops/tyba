@@ -1,8 +1,8 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +34,9 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.IntOffset
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentChapters
-import io.gitlab.marcosfariasdev.tyba.core.player.chaptersInComment
-import io.gitlab.marcosfariasdev.tyba.core.player.commentTimes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.chaptersInComment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentTimes
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,20 +63,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.widthIn
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentOrder
-import io.gitlab.marcosfariasdev.tyba.core.player.orderThreads
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentThread
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.orderThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThread
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
-import io.gitlab.marcosfariasdev.tyba.ui.Avatar
-import io.gitlab.marcosfariasdev.tyba.core.library.LinkContext
-import io.gitlab.marcosfariasdev.tyba.ui.LinkedText
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
-import io.gitlab.marcosfariasdev.tyba.ui.relativeTime
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource

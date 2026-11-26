@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI

@@ -1,16 +1,16 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.library.GroupBan
-import io.gitlab.marcosfariasdev.tyba.core.library.GroupExclusion
-import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString

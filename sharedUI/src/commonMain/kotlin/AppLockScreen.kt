@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,17 +53,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.core.lock.Attempt
-import io.gitlab.marcosfariasdev.tyba.core.lock.PIN_LENGTH
-import io.gitlab.marcosfariasdev.tyba.core.lock.SecretKind
-import io.gitlab.marcosfariasdev.tyba.core.lock.checkLockSecret
-import io.gitlab.marcosfariasdev.tyba.core.lock.checkRecoveryCode
-import io.gitlab.marcosfariasdev.tyba.core.lock.lockRetryAt
-import io.gitlab.marcosfariasdev.tyba.core.lock.lockSecretKind
-import io.gitlab.marcosfariasdev.tyba.core.lock.setLockSecret
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.PIN_LENGTH
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkRecoveryCode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockRetryAt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockSecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

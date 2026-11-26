@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -49,13 +49,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.core.library.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.TrackedWork
-import io.gitlab.marcosfariasdev.tyba.core.library.TrackingStats
-import io.gitlab.marcosfariasdev.tyba.core.library.trackingStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /**

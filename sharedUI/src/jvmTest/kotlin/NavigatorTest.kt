@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers

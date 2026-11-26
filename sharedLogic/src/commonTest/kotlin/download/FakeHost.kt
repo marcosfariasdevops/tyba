@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import java.io.File
 

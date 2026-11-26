@@ -1,15 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.addBookmark
-import io.gitlab.marcosfariasdev.tyba.core.player.ControlsAutoHide
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerNotice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.core.player.shownVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shownVolume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -16,17 +16,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.SEARCH_TRIGGERS
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchTriggerPref
-import io.gitlab.marcosfariasdev.tyba.core.library.normalizeSearchKey
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyOverrides
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeyPref
-import io.gitlab.marcosfariasdev.tyba.core.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.core.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SEARCH_TRIGGERS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.normalizeSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

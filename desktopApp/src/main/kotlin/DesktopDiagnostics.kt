@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import com.sun.jna.Function
 import com.sun.jna.Memory
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.MemoryProbe
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.THREADS
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.parseNmtSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.parseNmtSummary
 import java.io.File
 import java.lang.management.BufferPoolMXBean
 import java.lang.management.ManagementFactory

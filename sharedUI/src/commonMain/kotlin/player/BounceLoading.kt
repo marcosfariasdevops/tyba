@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import kotlinx.coroutines.delay
 
 /** How long the player waits with the plain spinner before the logo starts bouncing. */

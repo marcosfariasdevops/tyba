@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.runtime.compositionLocalOf
@@ -77,12 +77,12 @@ import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
-import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
-import io.gitlab.marcosfariasdev.tyba.core.library.paged
-import io.gitlab.marcosfariasdev.tyba.core.library.squareArt
-import io.gitlab.marcosfariasdev.tyba.core.library.ItemContext
-import io.gitlab.marcosfariasdev.tyba.core.library.ItemFeedback
-import io.gitlab.marcosfariasdev.tyba.core.library.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
 import kotlinx.coroutines.CoroutineScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ModalBottomSheet
@@ -110,8 +110,8 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import io.gitlab.marcosfariasdev.tyba.core.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.core.library.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
@@ -149,24 +149,24 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.ItemActions
-import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import androidx.compose.material.icons.filled.PlaylistRemove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import io.gitlab.marcosfariasdev.tyba.core.library.itemStatus
-import io.gitlab.marcosfariasdev.tyba.core.library.itemStatusNow
-import io.gitlab.marcosfariasdev.tyba.core.library.feedColumns
-import io.gitlab.marcosfariasdev.tyba.core.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.core.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

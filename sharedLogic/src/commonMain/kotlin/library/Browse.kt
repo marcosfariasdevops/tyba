@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.sourceKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection

@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.stringPref
-import io.gitlab.marcosfariasdev.tyba.core.player.APP_LANGUAGE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 
 /** The pick that asks sources for titles and descriptions as the creator wrote them. */
 public const val ORIGINAL_TEXT: String = "original"

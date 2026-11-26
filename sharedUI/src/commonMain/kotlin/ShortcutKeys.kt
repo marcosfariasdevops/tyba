@@ -1,15 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.core.player.FixedShortcut
-import io.gitlab.marcosfariasdev.tyba.core.player.KeyCombo
-import io.gitlab.marcosfariasdev.tyba.core.player.Keymap
-import io.gitlab.marcosfariasdev.tyba.core.player.Shortcut
-import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutGroup
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FixedShortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 
 /** The keys in effect; [App] provides the user's. */

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import coil3.Bitmap
 import coil3.PlatformContext
@@ -12,7 +12,7 @@ import coil3.size.Precision
 import coil3.size.Size
 import coil3.transform.Transformation
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
-import io.gitlab.marcosfariasdev.tyba.ui.ContentImage
+import io.gitlab.marcosfariasdev.tyba.sharedui.ContentImage
 
 /** The request for one page: the chapter's [headers] go with it (ADR 0069), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
 internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0): ImageRequest =

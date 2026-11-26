@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -6,20 +6,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.library.Group
-import io.gitlab.marcosfariasdev.tyba.core.library.GroupRule
-import io.gitlab.marcosfariasdev.tyba.core.library.GroupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.MediaLinkView
-import io.gitlab.marcosfariasdev.tyba.core.library.RuleField
-import io.gitlab.marcosfariasdev.tyba.core.library.SubKey
-import io.gitlab.marcosfariasdev.tyba.core.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.core.library.createGroup
-import io.gitlab.marcosfariasdev.tyba.core.library.key
-import io.gitlab.marcosfariasdev.tyba.core.library.rule
-import io.gitlab.marcosfariasdev.tyba.core.library.updateGroup
-import io.gitlab.marcosfariasdev.tyba.core.library.withRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 
 /** Which kinds of channel the editor's list shows, combined; channels in none of them (the ones to add from) always show. */

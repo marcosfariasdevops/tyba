@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.library.SearchSuggestions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

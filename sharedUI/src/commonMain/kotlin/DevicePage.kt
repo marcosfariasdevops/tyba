@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,15 +54,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.sync.AddressSource
-import io.gitlab.marcosfariasdev.tyba.core.sync.KnownAddress
-import io.gitlab.marcosfariasdev.tyba.core.sync.connectionCheck
-import io.gitlab.marcosfariasdev.tyba.core.sync.PeerOverview
-import io.gitlab.marcosfariasdev.tyba.core.sync.PeerState
-import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PROTOCOL
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.AddressSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.KnownAddress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerOverview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

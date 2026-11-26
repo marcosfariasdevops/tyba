@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.core.sync.SYNC_PROTOCOL
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString

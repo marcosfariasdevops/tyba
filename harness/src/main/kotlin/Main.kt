@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.fingerprint
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpRequest
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.resolveSubtitleFormat
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.toWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.resolveSubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject

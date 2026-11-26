@@ -37,38 +37,38 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveCardPref
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.AutoCategoryPref
-import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.Pref
-import io.gitlab.marcosfariasdev.tyba.core.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.core.library.UiLayoutPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
-import io.gitlab.marcosfariasdev.tyba.core.library.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.core.library.VideoCategoriesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.clearQueue
-import io.gitlab.marcosfariasdev.tyba.core.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import kotlinx.coroutines.flow.first
-import io.gitlab.marcosfariasdev.tyba.core.library.newMediaLink
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.core.library.MemoryBackupFolder
-import io.gitlab.marcosfariasdev.tyba.core.library.start
-import io.gitlab.marcosfariasdev.tyba.core.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.core.library.toggleBuiltin
-import io.gitlab.marcosfariasdev.tyba.core.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentsModePref
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -76,9 +76,9 @@ import io.gitlab.marcosfariasdev.tyba.testing.Scenario
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
-import io.gitlab.marcosfariasdev.tyba.ui.App
-import io.gitlab.marcosfariasdev.tyba.ui.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -307,12 +307,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         ).forEach { (name, category, section) -> shot(name) { settings(category); scrollToText(section) } }
         shot("settings-data") { settings("Data & backup") }
         shot("settings-devices") { settings("Devices") }
-        shot("settings-devices-on") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices") }
-        shot("settings-devices-pair") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true))(this, e); settings("Devices"); click("Pair a device"); expectText("Or its address or pairing link") }
+        shot("settings-devices-on") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e); settings("Devices") }
+        shot("settings-devices-pair") { e -> prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e); settings("Devices"); click("Pair a device"); expectText("Or its address or pairing link") }
         val pairedPhone = Scenario { f ->
             val now = System.currentTimeMillis()
-            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
-            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
+            f.db.sync().putDevice(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice("pixel", "Pixel 8", "cert", now - 41L * 86_400_000))
+            f.db.sync().putPeer(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer("pixel", address = "100.101.7.3", lastAddress = "192.168.1.42:47110", lastSeenAtMillis = now - 120_000))
             f.db.settings().put(Setting("device.sync.seen", """{"pixel":${now - 3_600_000}}"""))
             f.db.settings().put(
                 Setting(
@@ -322,9 +322,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 ),
             )
         }
-        shot("settings-devices-paired") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices") }
-        shot("settings-devices-page") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true), pairedPhone); settings("Devices"); click("Pixel 8") }
-        shot("settings-devices-help") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref, true)); settings("Devices"); clickDesc("Help: What this device syncs") }
+        shot("settings-devices-paired") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone); settings("Devices") }
+        shot("settings-devices-page") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone); settings("Devices"); click("Pixel 8") }
+        shot("settings-devices-help") { e -> e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true)); settings("Devices"); clickDesc("Help: What this device syncs") }
         if (sizeName != "desktop") shot("feed-frequency-help") { openMoreChips(); clickDesc("Help: Upload frequency") }
         shot("settings-devices-firewall") { settings("Devices"); click("Devices can't find each other?"); expectText("Other devices reach this one on:") }
         if (sizeName == "desktop") {

@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * What the platform tells device sync about itself, given once when the [io.gitlab.marcosfariasdev.tyba.core.library.Library] is made (ADR 0028): how it finds other devices, what
+ * What the platform tells device sync about itself, given once when the [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library] is made (ADR 0028): how it finds other devices, what
  * they call it, what they show of it, and the two switches the platform flips while the app runs.
  */
 public class SyncHost(

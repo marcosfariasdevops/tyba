@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.sniffSubtitle
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.toWebVtt
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.transcriptJsonToWebVtt
-import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.sniffSubtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 
 // why: content sits on `surface`; the chrome (app bar, rail, bottom bar) is `surfaceContainer`, and `background` is the darker well behind both
 internal val TybaDark = darkColorScheme(

@@ -1,14 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineEvent
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
-import io.gitlab.marcosfariasdev.tyba.core.player.PlaybackStats
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
-import io.gitlab.marcosfariasdev.tyba.core.player.Track
-import io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

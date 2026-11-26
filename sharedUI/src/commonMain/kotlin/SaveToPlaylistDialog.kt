@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -58,15 +58,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.PlaylistSummary
-import io.gitlab.marcosfariasdev.tyba.core.library.addToPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.createPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.playlists
-import io.gitlab.marcosfariasdev.tyba.core.library.playlistsContaining
-import io.gitlab.marcosfariasdev.tyba.core.library.setInPlaylist
-import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistsContaining
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

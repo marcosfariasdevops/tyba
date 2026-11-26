@@ -1,39 +1,39 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.library.HistoryPausedPref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.download.encodeDetail
-import io.gitlab.marcosfariasdev.tyba.core.download.encodeSubtitles
-import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadKind
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeDetail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.Repo
-import io.gitlab.marcosfariasdev.tyba.core.library.Setting
-import io.gitlab.marcosfariasdev.tyba.core.library.enqueue
-import io.gitlab.marcosfariasdev.tyba.core.library.pointerIndex
-import io.gitlab.marcosfariasdev.tyba.core.library.queue
-import io.gitlab.marcosfariasdev.tyba.core.library.partProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.partProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
-import io.gitlab.marcosfariasdev.tyba.core.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -404,7 +404,7 @@ class ControllerTest {
         })
         val l = testLibrary(http = http)
         val fake = FakeEngine()
-        val e = object : PlayerEngine by fake { override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.core.subtitle.SubtitleFormat>() }
+        val e = object : PlayerEngine by fake { override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>() }
         val realScope = CoroutineScope(Dispatchers.Default + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
         try {

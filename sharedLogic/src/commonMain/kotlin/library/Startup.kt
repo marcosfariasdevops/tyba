@@ -1,17 +1,17 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.applyNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.watchNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.watchNetwork
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import io.gitlab.marcosfariasdev.tyba.core.sync.NetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.syncNetworkVerdict
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.core.sync.syncShouldRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged

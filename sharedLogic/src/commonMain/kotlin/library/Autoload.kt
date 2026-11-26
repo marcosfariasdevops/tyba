@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import kotlinx.coroutines.flow.Flow
 
 /** A paged list that can load its next page by itself as the user scrolls near its end. */

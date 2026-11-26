@@ -1,14 +1,14 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.CALL_TIMEOUT_MILLIS
-import io.gitlab.marcosfariasdev.tyba.core.extension.CallOutcome
-import io.gitlab.marcosfariasdev.tyba.core.extension.ExtensionRuntime
-import io.gitlab.marcosfariasdev.tyba.core.extension.callSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.forEachOfSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.forEachOfSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable

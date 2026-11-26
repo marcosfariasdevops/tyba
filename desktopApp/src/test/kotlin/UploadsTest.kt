@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import kotlin.test.Test
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 

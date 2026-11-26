@@ -1,13 +1,13 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.KtorChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.integrations.BrandingCache
-import io.gitlab.marcosfariasdev.tyba.core.extension.KtorFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
@@ -36,20 +36,20 @@ public class Library(
     public val chatConnector: ChatConnector = KtorChatConnector(),
     public val pacers: Pacers = Pacers(),
     /** Where [sourceRelay] finds peers; null: device sync. */
-    relayPeers: io.gitlab.marcosfariasdev.tyba.core.sync.RelayPeers? = null,
+    relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
     /** The platform's facts for device sync; read by [deviceSync]. */
-    public val syncHost: io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.core.sync.SyncHost(),
+    public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0092). */
-    tunnel: io.gitlab.marcosfariasdev.tyba.core.network.Tunnel? = null,
+    tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
 ) {
     /** The WireGuard tunnel's state and route (ADR 0092). */
-    public val tunnelControl: io.gitlab.marcosfariasdev.tyba.core.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.core.network.TunnelControl(this, tunnel) }
+    public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
     /** Which sources go through a paired device now (ADR 0037). */
-    public val sourceRelay: io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay by lazy {
-        io.gitlab.marcosfariasdev.tyba.core.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.core.sync.SyncRelayPeers { deviceSync })
+    public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
@@ -89,8 +89,8 @@ public class Library(
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
     /** Device sync (ADR 0028). */
-    public val deviceSync: io.gitlab.marcosfariasdev.tyba.core.sync.SyncService by lazy {
-        io.gitlab.marcosfariasdev.tyba.core.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
+    public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
     }
     internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
     internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 /** How long the player's controls stay up after the last interaction while playing. */
 public const val CONTROLS_HIDE_AFTER_MS: Long = 3000

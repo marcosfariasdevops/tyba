@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionIntensity
-import io.gitlab.marcosfariasdev.tyba.core.library.CorrectionType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import kotlin.math.pow
 
 private val Identity = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)

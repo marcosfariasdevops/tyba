@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import com.dokar.quickjs.QuickJs
 import com.dokar.quickjs.QuickJsException

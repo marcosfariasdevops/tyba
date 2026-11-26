@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.ktor.client.HttpClient
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage

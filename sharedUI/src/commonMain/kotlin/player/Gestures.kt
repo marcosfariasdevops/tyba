@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -11,8 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.Gesture
-import io.gitlab.marcosfariasdev.tyba.core.library.GestureSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
 
 internal enum class DragKind { ENTER_FULLSCREEN, EXIT_FULLSCREEN, MINIMIZE, BRIGHTNESS, VOLUME }
 

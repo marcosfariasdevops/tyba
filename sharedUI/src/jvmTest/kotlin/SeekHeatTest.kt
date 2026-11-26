@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -11,11 +11,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentMoment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.ui.player.SeekBar
-import io.gitlab.marcosfariasdev.tyba.ui.player.nearestMoment
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.nearestMoment
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

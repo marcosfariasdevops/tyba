@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerAction.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

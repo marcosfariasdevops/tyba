@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 public const val SEARCH_CACHE_TTL_MILLIS: Long = 10 * 60 * 1000L
 

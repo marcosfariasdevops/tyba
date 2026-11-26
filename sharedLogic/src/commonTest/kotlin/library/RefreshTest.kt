@@ -1,17 +1,17 @@
 @file:OptIn(ExperimentalCoroutinesApi::class)
 
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.core.extension.Keys
-import io.gitlab.marcosfariasdev.tyba.core.extension.Pacers
-import io.gitlab.marcosfariasdev.tyba.core.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.core.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncOnPref
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.core.sync.onPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred

@@ -1,16 +1,16 @@
-package io.gitlab.marcosfariasdev.tyba.core.extension
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 
-import io.gitlab.marcosfariasdev.tyba.core.library.currentImagePrefs
-import io.gitlab.marcosfariasdev.tyba.core.library.isHeavyLoad
-import io.gitlab.marcosfariasdev.tyba.core.library.underHeavyLoad
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.Repo
-import io.gitlab.marcosfariasdev.tyba.core.library.StoredValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.currentImagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.isHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.underHeavyLoad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url

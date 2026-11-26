@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.lock.Attempt
-import io.gitlab.marcosfariasdev.tyba.core.lock.SecretKind
-import io.gitlab.marcosfariasdev.tyba.core.lock.checkLockSecret
-import io.gitlab.marcosfariasdev.tyba.core.lock.setLockSecret
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream

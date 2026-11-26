@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.library.DB_VERSION
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

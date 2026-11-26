@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.core.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals

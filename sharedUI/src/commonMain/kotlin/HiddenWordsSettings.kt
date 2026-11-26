@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,16 +21,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannel
-import io.gitlab.marcosfariasdev.tyba.core.library.HiddenChannelsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.HiddenWord
-import io.gitlab.marcosfariasdev.tyba.core.library.HiddenWordsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.addHiddenWord
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.removeHiddenWord
-import io.gitlab.marcosfariasdev.tyba.core.library.unhideChannel
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HiddenWordsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addHiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeHiddenWord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unhideChannel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

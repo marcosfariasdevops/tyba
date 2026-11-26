@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import okhttp3.OkHttpClient
@@ -26,7 +26,7 @@ public class RelayProxy internal constructor(public val deviceId: String, public
             .build()
     }
 
-    /** A Ktor client on [okHttp]; [block] configures it like [io.gitlab.marcosfariasdev.tyba.core.network.appHttpClient]. */
+    /** A Ktor client on [okHttp]; [block] configures it like [io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient]. */
     public fun httpClient(block: io.ktor.client.HttpClientConfig<io.ktor.client.engine.okhttp.OkHttpConfig>.() -> Unit = {}): HttpClient = HttpClient(OkHttp) {
         engine { preconfigured = okHttp }
         block()

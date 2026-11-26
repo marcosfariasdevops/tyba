@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,18 +31,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_HEIGHTS
-import io.gitlab.marcosfariasdev.tyba.core.download.ARCHIVE_LENGTH_STOPS
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveAction
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRule
-import io.gitlab.marcosfariasdev.tyba.core.download.ArchiveRulesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.archivable
-import io.gitlab.marcosfariasdev.tyba.core.library.RSS_SOURCE
-import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ARCHIVE_HEIGHTS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ARCHIVE_LENGTH_STOPS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }

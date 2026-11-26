@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
-import io.gitlab.marcosfariasdev.tyba.ui.WindowControls
-import io.gitlab.marcosfariasdev.tyba.ui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.WindowControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import java.awt.Cursor
 import java.awt.MouseInfo
 import java.awt.Point

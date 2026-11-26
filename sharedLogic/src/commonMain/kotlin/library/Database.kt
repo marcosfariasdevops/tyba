@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
@@ -12,11 +12,11 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.room.TypeConverters
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDao
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncDevice
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncLogEntry
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncPeer
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncState
 import kotlinx.coroutines.Dispatchers
 
 /** Peers sync only at the same version (ADR 0028). */

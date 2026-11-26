@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.download
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.core.player.bestAudio
-import io.gitlab.marcosfariasdev.tyba.core.player.primary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.bestAudio
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.primary
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind

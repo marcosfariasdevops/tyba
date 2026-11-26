@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.sync
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-/** A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.core.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device. */
+/** A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device. */
 internal class SyncedTable(val name: String, val keep: String? = null) {
     fun keepFor(alias: String): String = keep?.replace("R.", "$alias.")?.let { " AND ($it)" } ?: ""
 }

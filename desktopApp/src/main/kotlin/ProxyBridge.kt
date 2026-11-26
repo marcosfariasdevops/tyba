@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.LoopbackProxy
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.core.network.dialLikeApp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.dialLikeApp
 
 /**
  * A loopback HTTP proxy for mpv and ffmpeg. They take only an HTTP proxy and ask the system resolver,

@@ -1,15 +1,15 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.player.CommentSurfaces
-import io.gitlab.marcosfariasdev.tyba.core.player.SurfaceOff
-import io.gitlab.marcosfariasdev.tyba.core.player.commentSurfaces
-import io.gitlab.marcosfariasdev.tyba.core.extension.commentsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.extension.rateLimitPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
-import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.ui.text.style.TextAlign
-import io.gitlab.marcosfariasdev.tyba.core.extension.uninstall
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.uninstall
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -42,21 +42,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.core.extension.RateLimit
-import io.gitlab.marcosfariasdev.tyba.core.sync.RelayRoute
-import io.gitlab.marcosfariasdev.tyba.core.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.core.extension.addGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addGrant
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import kotlinx.coroutines.launch
-import io.gitlab.marcosfariasdev.tyba.core.extension.parsedManifest
-import io.gitlab.marcosfariasdev.tyba.core.extension.removeGrant
-import io.gitlab.marcosfariasdev.tyba.core.library.Grant
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */

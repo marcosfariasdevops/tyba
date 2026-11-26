@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.saveable.SaverScope
-import io.gitlab.marcosfariasdev.tyba.core.library.CategoryMode
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.Group
-import io.gitlab.marcosfariasdev.tyba.core.library.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CategoryMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

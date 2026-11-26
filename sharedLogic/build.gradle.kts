@@ -12,7 +12,7 @@ kotlin {
     jvmToolchain(libs.versions.jdk.get().toInt())
     jvm()
     android {
-        namespace = "io.gitlab.marcosfariasdev.tyba.core"
+        namespace = "io.gitlab.marcosfariasdev.tyba.sharedlogic"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
     }

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.network
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import okhttp3.Request
 import java.io.InputStream

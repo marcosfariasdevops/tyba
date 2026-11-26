@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -49,16 +49,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.BucketLabel
-import io.gitlab.marcosfariasdev.tyba.core.library.ChannelStats
-import io.gitlab.marcosfariasdev.tyba.core.library.DeviceFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.StatsPeriod
-import io.gitlab.marcosfariasdev.tyba.core.library.StatsReport
-import io.gitlab.marcosfariasdev.tyba.core.library.statsReport
-import io.gitlab.marcosfariasdev.tyba.core.library.WatchStats
-import io.gitlab.marcosfariasdev.tyba.core.library.watchStats
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BucketLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource

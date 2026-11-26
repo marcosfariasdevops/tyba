@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean

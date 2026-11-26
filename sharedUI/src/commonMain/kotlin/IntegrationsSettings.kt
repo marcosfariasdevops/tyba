@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
@@ -42,19 +42,19 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationServer
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.core.integrations.integrationServer
-import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.core.integrations.setIntegrationServer
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.player.SegmentAction
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentActionPref
-import io.gitlab.marcosfariasdev.tyba.core.player.segmentColorPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.setIntegrationServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
-import io.gitlab.marcosfariasdev.tyba.ui.player.segmentColor
-import io.gitlab.marcosfariasdev.tyba.ui.player.segmentLabel
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

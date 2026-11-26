@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.ui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.ui.BiasAlignment
-import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
-import io.gitlab.marcosfariasdev.tyba.core.library.PagesPerScreen
-import io.gitlab.marcosfariasdev.tyba.core.library.ZoomStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import kotlin.test.Test
 import kotlin.test.assertEquals

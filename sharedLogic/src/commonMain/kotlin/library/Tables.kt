@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncType
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncedTable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncedTable
 
 /** What a backup does with a table. */
 internal sealed interface BackupRole {

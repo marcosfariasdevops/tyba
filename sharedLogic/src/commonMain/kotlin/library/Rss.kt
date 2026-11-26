@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import com.fleeksoft.ksoup.Ksoup
 import com.fleeksoft.ksoup.nodes.Element
 import com.fleeksoft.ksoup.parser.Parser
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.ktor.client.request.get
-import io.gitlab.marcosfariasdev.tyba.core.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter

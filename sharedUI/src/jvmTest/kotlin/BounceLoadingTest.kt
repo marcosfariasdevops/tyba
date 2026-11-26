@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.runComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.ui.player.Bounce
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerLoading
-import io.gitlab.marcosfariasdev.tyba.ui.player.stepBounce
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.Bounce
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerLoading
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepBounce
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

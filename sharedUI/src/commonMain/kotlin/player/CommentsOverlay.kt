@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -33,14 +33,14 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
-import io.gitlab.marcosfariasdev.tyba.core.player.DanmakuItem
-import io.gitlab.marcosfariasdev.tyba.core.player.DanmakuLayout
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.core.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.core.player.toDanmaku
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.DanmakuItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.DanmakuLayout
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.toDanmaku
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentPosition
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.reduceMotion
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.floor

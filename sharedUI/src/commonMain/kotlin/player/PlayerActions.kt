@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -15,12 +15,12 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material.icons.filled.Headphones
-import io.gitlab.marcosfariasdev.tyba.ui.ItemMenu
-import io.gitlab.marcosfariasdev.tyba.ui.SplitArrow
-import io.gitlab.marcosfariasdev.tyba.ui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,21 +57,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.BuiltinPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.DownloadOffer
-import io.gitlab.marcosfariasdev.tyba.core.library.ItemAction as ItemOffer
-import io.gitlab.marcosfariasdev.tyba.ui.Notices
-import io.gitlab.marcosfariasdev.tyba.ui.rememberItemActions
-import io.gitlab.marcosfariasdev.tyba.ui.rememberPerform
-import io.gitlab.marcosfariasdev.tyba.ui.SaveToPlaylistDialog
-import io.gitlab.marcosfariasdev.tyba.ui.compactCount
-import io.gitlab.marcosfariasdev.tyba.core.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.core.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.core.integrations.dislikeVotes
-import io.gitlab.marcosfariasdev.tyba.core.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.ui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction as ItemOffer
+import io.gitlab.marcosfariasdev.tyba.sharedui.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
+import io.gitlab.marcosfariasdev.tyba.sharedui.SaveToPlaylistDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.dislikeVotes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CoroutineScope
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource

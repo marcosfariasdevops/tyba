@@ -1,11 +1,11 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.IndexEntry
-import io.gitlab.marcosfariasdev.tyba.core.extension.KeyCheck
-import io.gitlab.marcosfariasdev.tyba.core.extension.LOCAL_REPO
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoIndex
-import io.gitlab.marcosfariasdev.tyba.core.extension.RepoPreview
-import io.gitlab.marcosfariasdev.tyba.core.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

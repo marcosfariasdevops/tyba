@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import io.gitlab.marcosfariasdev.tyba.core.library.PagePuller
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagePuller
 import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.ui.test.ExperimentalTestApi

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core
+package io.gitlab.marcosfariasdev.tyba.sharedlogic
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

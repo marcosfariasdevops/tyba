@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
@@ -11,10 +11,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
-import io.gitlab.marcosfariasdev.tyba.core.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.ui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -59,7 +59,7 @@ class PlayerClickTest {
         assertEquals(before, playing)
     }
 
-    private val seeks get() = (ui.platform.engine as io.gitlab.marcosfariasdev.tyba.core.player.FakeEngine).seeks
+    private val seeks get() = (ui.platform.engine as io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine).seeks
 
     @Test fun aDoubleTapOnTheRightHalfSkipsForwardAndOnTheLeftGoesBack() = runDesktopComposeUiTest(1000, 800) {
         player()

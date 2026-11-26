@@ -1,9 +1,9 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.RestoreRepo
-import io.gitlab.marcosfariasdev.tyba.core.extension.compareRepos
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RestoreRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareRepos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

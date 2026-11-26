@@ -1,10 +1,10 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSection
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSource
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogState
-import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlin.test.Test

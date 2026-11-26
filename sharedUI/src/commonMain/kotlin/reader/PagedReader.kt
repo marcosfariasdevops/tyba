@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.reader
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,12 +28,12 @@ import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import com.github.panpf.zoomimage.compose.zoom.rememberZoomableState
 import com.github.panpf.zoomimage.compose.zoom.zoom
 import com.github.panpf.zoomimage.rememberCoilZoomState
-import io.gitlab.marcosfariasdev.tyba.core.library.PageFit
-import io.gitlab.marcosfariasdev.tyba.core.library.ZoomStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.ui.resources.reader_page_n
-import io.gitlab.marcosfariasdev.tyba.ui.resources.reader_pages_n
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_pages_n
 import org.jetbrains.compose.resources.stringResource
 
 internal val PageFit.scale: ContentScale get() = when (this) {

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui.player
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,20 +28,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import io.gitlab.marcosfariasdev.tyba.core.library.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.core.library.PartProgress
-import io.gitlab.marcosfariasdev.tyba.core.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
-import io.gitlab.marcosfariasdev.tyba.ui.Sizes
-import io.gitlab.marcosfariasdev.tyba.ui.Spacing
-import io.gitlab.marcosfariasdev.tyba.ui.Thumbnail
-import io.gitlab.marcosfariasdev.tyba.ui.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.ui.Terms
-import io.gitlab.marcosfariasdev.tyba.ui.entryNumberText
-import io.gitlab.marcosfariasdev.tyba.ui.playRes
-import io.gitlab.marcosfariasdev.tyba.ui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
+import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
+import io.gitlab.marcosfariasdev.tyba.sharedui.playRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 /** (1-based index, count) of the playing part when the item has 2+ parts, else null. */

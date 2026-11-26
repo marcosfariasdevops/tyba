@@ -7,10 +7,10 @@ import android.net.NetworkCapabilities
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
-import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
 import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.notify.isCharging
 import io.gitlab.marcosfariasdev.tyba.reach.Reachable

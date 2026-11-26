@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineContract
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineContract
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 

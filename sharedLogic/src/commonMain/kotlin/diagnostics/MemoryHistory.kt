@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.diagnostics
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

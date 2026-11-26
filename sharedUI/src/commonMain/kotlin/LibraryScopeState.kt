@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,14 +8,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.LibraryScope
-import io.gitlab.marcosfariasdev.tyba.core.library.ScopeChoices
-import io.gitlab.marcosfariasdev.tyba.core.library.feedFilterOf
-import io.gitlab.marcosfariasdev.tyba.core.library.saved
-import io.gitlab.marcosfariasdev.tyba.core.library.scopeChoices
-import io.gitlab.marcosfariasdev.tyba.core.library.within
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedFilterOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saved
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.within
 
 /**
  * A Library scope (GLOSSARY) as screen state: the user's picks, reconciled with what the app offers now. [scope] never shows a pick the

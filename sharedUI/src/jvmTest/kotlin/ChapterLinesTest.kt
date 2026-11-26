@@ -1,7 +1,7 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
-import io.gitlab.marcosfariasdev.tyba.ui.player.withoutChapterLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.withoutChapterLines
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

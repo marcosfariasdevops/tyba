@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import io.gitlab.marcosfariasdev.tyba.desktop.ProxyBridge
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadLocation
-import io.gitlab.marcosfariasdev.tyba.core.download.ManifestFetcher
-import io.gitlab.marcosfariasdev.tyba.core.sync.RelayContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.io.IOException

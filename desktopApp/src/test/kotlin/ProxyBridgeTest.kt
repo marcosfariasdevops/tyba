@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.core.network.TunnelRoute
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.core.network.hostPort
-import io.gitlab.marcosfariasdev.tyba.core.network.readHead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.hostPort
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket

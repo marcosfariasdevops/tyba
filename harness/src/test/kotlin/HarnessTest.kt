@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnection
-import io.gitlab.marcosfariasdev.tyba.core.extension.ChatConnector
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.core.extension.HttpResponse
-import io.gitlab.marcosfariasdev.tyba.core.extension.VerifiedExtension
-import io.gitlab.marcosfariasdev.tyba.core.extension.decodeKey
-import io.gitlab.marcosfariasdev.tyba.core.extension.parseIndex
-import io.gitlab.marcosfariasdev.tyba.core.extension.verifyExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec

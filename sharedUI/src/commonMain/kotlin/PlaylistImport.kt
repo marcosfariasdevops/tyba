@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FileDownload
@@ -17,18 +17,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.addSyncedPlaylist
-import io.gitlab.marcosfariasdev.tyba.core.library.resolvePlaylistLink
-import io.gitlab.marcosfariasdev.tyba.ui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.ui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_add
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_failed
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_hint
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_link
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_title
-import io.gitlab.marcosfariasdev.tyba.ui.resources.playlists_import_unknown
-import io.gitlab.marcosfariasdev.tyba.core.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resolvePlaylistLink
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_link
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import_unknown
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.size
@@ -17,14 +17,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.core.extension.BrowseSource
-import io.gitlab.marcosfariasdev.tyba.core.extension.MaxContentRatingPref
-import io.gitlab.marcosfariasdev.tyba.core.extension.adultSourcesShown
-import io.gitlab.marcosfariasdev.tyba.core.extension.browseSources
-import io.gitlab.marcosfariasdev.tyba.core.extension.iconBytes
-import io.gitlab.marcosfariasdev.tyba.core.extension.pngDataUriBytes
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.adultSourcesShown
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.pngDataUriBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import kotlinx.coroutines.flow.map
 
 /** An extension's manifest icon, or its letter avatar when it has none or the image fails to decode. [name] is the accessible label when [label] is true. */

@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.ui
+package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -7,12 +7,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSection
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogSource
-import io.gitlab.marcosfariasdev.tyba.core.library.CatalogState
-import io.gitlab.marcosfariasdev.tyba.core.library.FeedState
-import io.gitlab.marcosfariasdev.tyba.core.library.ShelfPin
-import io.gitlab.marcosfariasdev.tyba.core.library.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import androidx.compose.runtime.getValue

@@ -1,6 +1,6 @@
-package io.gitlab.marcosfariasdev.tyba.core.diagnostics
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
-import io.gitlab.marcosfariasdev.tyba.core.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
