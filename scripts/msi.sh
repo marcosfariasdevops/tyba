@@ -11,7 +11,8 @@ MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
 WORK=build/msi
 rm -rf "$WORK" && mkdir -p "$WORK"
 
-magick -background none packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg -define icon:auto-resize=256,64,48,32,16 "$WORK/tyba.ico"
+# why: Ubuntu's ImageMagick 6 (the CI image) has no magick command, only convert
+$(command -v magick || echo convert) -background none packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg -define icon:auto-resize=256,64,48,32,16 "$WORK/tyba.ico"
 # why: tyba.bat is the portable launcher; the MSI's Start menu shortcut runs javaw.exe itself
 find "$STAGE" -type f ! -name tyba.bat | sort \
   | wixl-heat --win64 -p "$STAGE/" --var var.SourceDir --directory-ref INSTALLDIR --component-group AppFiles > "$WORK/files.wxs"
