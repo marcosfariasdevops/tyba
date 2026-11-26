@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -49,6 +48,7 @@ internal fun SearchResults(
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsState()
+    val more by session.search.more.collectAsState()
     val margin = LocalGridMargin.current
     val layout = gridLayout(FeedDensity.LIST, env.width)
     st.failed.forEach { (s, msg) ->
@@ -128,11 +128,8 @@ internal fun SearchResults(
                         }
                         sourcedItems(rows.take(rowsPerSource(groups.size)), layout, env, showSource = false)
                     }
-                    if (st.loading) {
-                        moreSkeletons(layout)
-                    } else if (end != ListEnd.NONE) {
-                        pagedFooter(session.search)
-                    }
+                    val before = 1 + (if (channels.isNotEmpty()) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(rowsPerSource(groups.size)).size }
+                    pagedTail(session.search, more, end, before, layout)
                 }
             }
         }
