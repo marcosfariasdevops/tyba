@@ -171,17 +171,11 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var viewingCover by remember { mutableStateOf(false) }
     val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
+    val queuing = rememberActionRunner(describe = { getString(Res.string.series_download_failed, it.errorText()) }, report = { notices.show(it) })
     val queue: (suspend () -> Int) -> Unit = { start ->
-        scope.launch {
-            val text = try {
-                val n = start()
-                if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                getString(Res.string.series_download_failed, e.errorText())
-            }
-            notices.show(text)
+        queuing.run {
+            val n = start()
+            notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n))
         }
     }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { downloads.downloadChapters(chapters) } }

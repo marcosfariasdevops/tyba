@@ -125,7 +125,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.stateDescription
 import io.gitlab.marcosfariasdev.tyba.core.library.clonePlaylist
 import io.gitlab.marcosfariasdev.tyba.core.library.syncPlaylist
-import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
