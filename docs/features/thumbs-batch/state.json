@@ -16,7 +16,8 @@
       "status": "merged"
     },
     "003.1": {
-      "status": "in progress"
+      "reason": "check.sh fails: ui allTests order-dependent: 'The singleton image loader has already been created' in PlayerSnackbarTest, SubscriptionsNavTest, FeedChipsTest, GroupRulesUiTest; and ComicOwnVolumesTest.downloadVolumeOnAnOwnVolumeQueuesItsChapters cannot find 'Download volume'",
+      "status": "blocked"
     }
   },
   "waves": {
