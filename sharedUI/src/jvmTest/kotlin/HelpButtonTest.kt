@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -49,5 +50,37 @@ class HelpButtonTest {
     @Test fun theSyncNoteIsNoLongerUnderTheChips() = runComposeUiTest {
         devices(desktop = true)
         onAllNodesWithText(str(Res.string.sync_help)).assertCountEquals(0)
+    }
+
+    private fun ComposeUiTest.bare(desktop: Boolean, learn: Boolean, opened: IntArray) {
+        setContent {
+            TestHost(testLibrary(), shell = testShell(expanded = desktop), desktop = desktop) {
+                HelpButton("Title", "Body", learnMore = if (learn) ({ opened[0]++ }) else null)
+            }
+        }
+        onNodeWithContentDescription(str(Res.string.help_for, "Title")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.learnMoreCloses(desktop: Boolean) {
+        val opened = intArrayOf(0)
+        bare(desktop, true, opened)
+        onNodeWithTag("help-learn-more").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, opened[0])
+    }
+
+    @Test fun learnMoreOpensThePageAndClosesTheTooltip() = runComposeUiTest { learnMoreCloses(desktop = true) }
+
+    @Test fun learnMoreOpensThePageAndClosesTheSheet() = runComposeUiTest { learnMoreCloses(desktop = false) }
+
+    @Test fun noLearnMoreActionWithoutTheCallback() = runComposeUiTest {
+        bare(desktop = true, learn = false, opened = intArrayOf(0))
+        onNodeWithTag("help-learn-more").assertDoesNotExist()
+    }
+
+    @Test fun noLearnMoreActionInTheSheetWithoutTheCallback() = runComposeUiTest {
+        bare(desktop = false, learn = false, opened = intArrayOf(0))
+        onNodeWithTag("help-learn-more").assertDoesNotExist()
     }
 }
