@@ -7,7 +7,7 @@ all=$(mktemp)
 page=1
 while :; do
   json=$(curl -sf -H "$auth" "$api/releases?limit=50&page=$page")
-  rows=$(echo "$json" | jq -r '.[] | "\(.created_at) \(.id) \(.tag_name)"')
+  rows=$(printf '%s' "$json" | jq -r '.[] | "\(.created_at) \(.id) \(.tag_name)"')
   [ -n "$rows" ] || break
   echo "$rows" >> "$all"
   page=$((page + 1))
