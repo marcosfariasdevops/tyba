@@ -119,7 +119,12 @@ public data class NetworkSettings(
     val proxy: ProxySetting? = null,
     val doh: DohProvider = DohProvider.OFF,
     val dohUrl: String = "",
+    /** Where the WireGuard tunnel's SOCKS5 port is; while set it replaces [proxy] (ADR 0092). */
+    val tunnel: TunnelRoute? = null,
 ) {
+    /** True when requests do not leave through the system as they are: a proxy, a resolver or a tunnel. */
+    public val routed: Boolean get() = proxy != null || doh != DohProvider.OFF || tunnel != null
+
     /** True when a proxy is set, because it then resolves names and the DoH choice is not used. */
     val proxyOverridesDoh: Boolean get() = proxy != null && doh != DohProvider.OFF
 }
@@ -134,6 +139,9 @@ public object AppNetwork {
     @Volatile private var resolver: Dns = Dns.SYSTEM
     private val plain = OkHttpClient()
 
+    /** Set by the library that owns the tunnel; tests set and clear it themselves. */
+    @Volatile internal var tunnelHooks: TunnelControl? = null
+
     private val selector = object : ProxySelector() {
         override fun select(uri: URI?): List<Proxy> = listOf(proxy() ?: Proxy.NO_PROXY)
         // why: no fallback to a direct connection, a proxy that fails must not leak the request around it
@@ -143,6 +151,10 @@ public object AppNetwork {
     // why: the JDK asks one process-wide Authenticator for a SOCKS5 login; it answers only for the configured proxy's port, and with nothing for any other asker
     private val socksLogin = object : Authenticator() {
         override fun getPasswordAuthentication(): PasswordAuthentication? {
+            val t = settings.tunnel
+            if (t != null) {
+                return if (t.port != null && requestingProtocol.equals("SOCKS5", true) && requestingPort == t.port) PasswordAuthentication(t.user, t.password.toCharArray()) else null
+            }
             val p = settings.proxy ?: return null
             if (p.type != ProxyType.SOCKS || !requestingProtocol.equals("SOCKS5", true) || requestingPort != p.port) return null
             return PasswordAuthentication(p.user, p.password.toCharArray())
@@ -161,6 +173,14 @@ public object AppNetwork {
             if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) null
             else response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
         }
+        .addInterceptor { chain ->
+            ensureTunnel()
+            chain.proceed(chain.request())
+        }
+        .addInterceptor(BlockSwitch(
+            canSwitch = { settings.tunnel?.port != null && tunnelHooks?.canSwitch == true },
+            switch = { tunnelHooks?.switchAfterBlock(); ensureTunnel() },
+        ))
         .addInterceptor { chain ->
             // why: fail closed with a clear error, not a 407 page or a bare socket message
             val response = try {
@@ -185,8 +205,33 @@ public object AppNetwork {
         return if (p?.hasCredentials == true) "The $kind proxy rejected the username or password" else "The $kind proxy needs a username and password"
     }
 
+    /**
+     * While a tunnel is on, waits for it to be up and for [settings] to hold its live route, and throws [TunnelDownException] when it is not.
+     * Does nothing without a tunnel, or when the route in use is the live one.
+     */
+    internal fun ensureTunnel() {
+        val t = settings.tunnel ?: return
+        val hooks = tunnelHooks
+        if (hooks == null) {
+            if (t.port == null) throw TunnelDownException("The WireGuard tunnel is not up")
+            return
+        }
+        if (t.port != null && t.port == hooks.route.value?.port) return
+        if (!hooks.awaitSettled(TUNNEL_WAIT_MILLIS)) throw TunnelDownException(hooks.downMessage())
+        val until = System.nanoTime() + TUNNEL_APPLY_NANOS
+        while (System.nanoTime() < until) {
+            val now = settings.tunnel ?: return
+            if (now.port != null && now.port == hooks.route.value?.port) return
+            Thread.sleep(25)
+        }
+        throw TunnelDownException(hooks.downMessage())
+    }
+
     /** The proxy as a [Proxy], its address resolved by the system; null for a direct connection. */
-    public fun proxy(): Proxy? = settings.proxy?.let {
+    public fun proxy(): Proxy? = settings.tunnel?.let {
+        // why: port 1 has no listener, so a caller that skips the interceptor still fails closed
+        Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), it.port ?: 1))
+    } ?: settings.proxy?.let {
         Proxy(if (it.type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress(it.host, it.port))
     }
 
@@ -214,6 +259,9 @@ public object AppNetwork {
             .build()
     }
 }
+
+private const val TUNNEL_WAIT_MILLIS = 20_000L
+private const val TUNNEL_APPLY_NANOS = 3_000_000_000L
 
 private val IPV4 = Regex("""(\d{1,3})(\.\d{1,3}){3}""")
 private val IPV6 = Regex("""\[?[0-9a-fA-F:.]*:[0-9a-fA-F:.]*]?""")
@@ -244,7 +292,9 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = 
 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */
 public suspend fun Library.applyNetwork() {
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref)))
+    // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
+    val tunnel = if (prefValue(TunnelOnPref) && prefValue(TunnelServersPref).isNotEmpty()) TunnelRoute(null) else null
+    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref), tunnel))
 }
 
 private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
@@ -261,7 +311,11 @@ public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.
 
 /** Keeps [AppNetwork] on the stored settings as they change. */
 public fun Library.watchNetwork(): Job = scope.launch {
-    combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
+    // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
+    val tunnel = combine(pref(TunnelOnPref), pref(TunnelServersPref), tunnelControl.route) { on, servers, route ->
+        if (on && servers.isNotEmpty()) route ?: TunnelRoute(null) else null
+    }
+    combine(combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
         NetworkSettings(proxy?.withLogin(user, password), doh, url)
-    }.collect(AppNetwork::apply)
+    }, tunnel) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }
