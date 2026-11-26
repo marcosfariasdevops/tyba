@@ -41,6 +41,9 @@ okhttp = "5.5.1"
 zxing = "3.5.4"
 camerax = "1.4.2"
 navigationevent = "1.1.0"
+kover = "0.9.11"
+spotless = "8.12.0"
+ktlint = "1.8.0"
 
 [libraries]
 material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
@@ -110,3 +113,5 @@ android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 aboutlibraries = { id = "com.mikepenz.aboutlibraries.plugin", version.ref = "aboutlibraries" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
