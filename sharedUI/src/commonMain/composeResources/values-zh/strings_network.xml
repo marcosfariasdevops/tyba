@@ -30,7 +30,10 @@
     <string name="net_tunnel_hint">让应用自身的流量经由 WireGuard 服务器。若某个来源连续三次拒绝，则改用下一台服务器。隧道中断时，请求会失败，而不会绕过隧道。仅保存在此设备上：备份不包含它。</string>
     <string name="net_tunnel_servers">服务器</string>
     <string name="net_tunnel_import">导入配置文件</string>
-    <string name="net_tunnel_import_hint">来自你的 WireGuard 服务商的 .conf 文件。</string>
+    <string name="net_tunnel_import_hint">来自你的 WireGuard 服务商的 .conf 文件或二维码。</string>
+    <string name="net_tunnel_scan_qr">扫描二维码</string>
+    <string name="net_tunnel_import_qr_image">从二维码图片导入</string>
+    <string name="net_tunnel_qr_none">该图片中没有 WireGuard 配置二维码</string>
     <string name="net_tunnel_remove">移除服务器</string>
     <string name="net_tunnel_unavailable">此版本不支持 WireGuard。</string>
     <string name="net_tunnel_connecting">正在连接 %1$s…</string>

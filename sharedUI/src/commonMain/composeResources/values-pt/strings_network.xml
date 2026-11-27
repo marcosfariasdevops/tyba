@@ -30,7 +30,10 @@
     <string name="net_tunnel_hint">Envia o tráfego do próprio app por um servidor WireGuard. Se uma fonte recusar três vezes seguidas, o próximo servidor é usado. Se o túnel cair, as requisições falham em vez de contorná-lo. Fica só neste aparelho: os backups não o incluem.</string>
     <string name="net_tunnel_servers">Servidores</string>
     <string name="net_tunnel_import">Importar arquivo de configuração</string>
-    <string name="net_tunnel_import_hint">Um arquivo .conf do seu provedor WireGuard.</string>
+    <string name="net_tunnel_import_hint">Um arquivo .conf ou um QR code do seu provedor WireGuard.</string>
+    <string name="net_tunnel_scan_qr">Escanear QR code</string>
+    <string name="net_tunnel_import_qr_image">De imagem com QR code</string>
+    <string name="net_tunnel_qr_none">Nenhum QR code de configuração WireGuard nessa imagem</string>
     <string name="net_tunnel_remove">Remover servidor</string>
     <string name="net_tunnel_unavailable">O WireGuard não está disponível nesta versão.</string>
     <string name="net_tunnel_connecting">Conectando a %1$s…</string>

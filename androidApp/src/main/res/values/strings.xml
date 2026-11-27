@@ -6,6 +6,7 @@
     <string name="uploads_channel">New uploads</string>
     <string name="uploads_summary">%1$d new uploads</string>
     <string name="scan_hint">Point the camera at the pairing QR code</string>
+    <string name="scan_hint_wireguard">Point the camera at the WireGuard config QR code</string>
     <string name="scan_permission_denied">Camera permission is needed to scan a QR code</string>
     <string name="reachable_channel">Reachable for your devices</string>
     <string name="reachable_title">Reachable for your devices</string>

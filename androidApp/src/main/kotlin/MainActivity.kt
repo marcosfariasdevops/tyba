@@ -57,6 +57,13 @@ class MainActivity : FragmentActivity() {
         r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
     }
 
+    // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
+    private var pendingConfig: ((String) -> Unit)? = null
+    private val scannedConfig = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { text -> pendingConfig?.invoke(text) }
+        pendingConfig = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val lib = AndroidDownloads.library(applicationContext)
@@ -94,6 +101,11 @@ class MainActivity : FragmentActivity() {
         val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
             object : QrScanner {
                 override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
+
+                override fun scanWireGuard(onText: (String) -> Unit) {
+                    pendingConfig = onText
+                    scannedConfig.launch(Intent(this@MainActivity, ScanActivity::class.java).putExtra(ScanActivity.EXTRA_MODE, ScanActivity.MODE_WIREGUARD))
+                }
             }
         } else {
             null

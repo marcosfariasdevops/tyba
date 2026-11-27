@@ -91,6 +91,8 @@ class DevicesSettingsTest {
             override fun scan() {
                 scans++
             }
+
+            override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()

@@ -25,6 +25,7 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import io.gitlab.marcosfariasdev.tyba.R
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -32,32 +33,40 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val PAIR_LINK_PREFIX = "tyba://pair?"
 
 /**
- * Reads a pairing QR code with the camera (ADR 0034) and returns its link in [EXTRA_TEXT].
+ * Reads a pairing QR code (or, in [MODE_WIREGUARD], a WireGuard config QR code, #224) with the camera (ADR 0034) and returns its text in [EXTRA_TEXT].
  * The camera permission is asked here, so only a user who taps Scan QR is ever asked.
  */
 class ScanActivity : ComponentActivity() {
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startCamera() else { Toast.makeText(this, R.string.scan_permission_denied, Toast.LENGTH_LONG).show(); finish() }
+        if (granted) {
+            startCamera()
+        } else {
+            Toast.makeText(this, R.string.scan_permission_denied, Toast.LENGTH_LONG).show()
+            finish()
+        }
     }
     private lateinit var preview: PreviewView
     private lateinit var analysis: ExecutorService
     private val done = AtomicBoolean(false)
+    private val wireGuard get() = intent.getStringExtra(EXTRA_MODE) == MODE_WIREGUARD
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         analysis = Executors.newSingleThreadExecutor()
         preview = PreviewView(this)
         val hint = TextView(this).apply {
-            setText(R.string.scan_hint)
+            setText(if (wireGuard) R.string.scan_hint_wireguard else R.string.scan_hint)
             setTextColor(Color.WHITE)
             setBackgroundColor(0x99000000.toInt())
             setPadding(48, 48, 48, 48)
             gravity = Gravity.CENTER
         }
-        setContentView(FrameLayout(this).apply {
-            addView(preview, FrameLayout.LayoutParams(-1, -1))
-            addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        })
+        setContentView(
+            FrameLayout(this).apply {
+                addView(preview, FrameLayout.LayoutParams(-1, -1))
+                addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            }
+        )
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera() else permission.launch(Manifest.permission.CAMERA)
     }
 
@@ -88,7 +97,7 @@ class ScanActivity : ComponentActivity() {
             val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(data, plane.rowStride, rows, 0, 0, minOf(it.width, plane.rowStride), rows, false)))
             val text = runCatching { reader.decodeWithState(bitmap).text }.getOrNull()
             reader.reset()
-            if (text != null && text.startsWith(PAIR_LINK_PREFIX) && done.compareAndSet(false, true)) {
+            if (text != null && (if (wireGuard) looksLikeWireGuardConfig(text) else text.startsWith(PAIR_LINK_PREFIX)) && done.compareAndSet(false, true)) {
                 runOnUiThread {
                     setResult(RESULT_OK, Intent().putExtra(EXTRA_TEXT, text))
                     finish()
@@ -103,5 +112,10 @@ class ScanActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TEXT = "text"
+
+        /** The kind of code to accept: [MODE_PAIR] (default) or [MODE_WIREGUARD]. */
+        const val EXTRA_MODE = "mode"
+        const val MODE_PAIR = "pair"
+        const val MODE_WIREGUARD = "wireguard"
     }
 }
