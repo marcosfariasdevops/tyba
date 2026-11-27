@@ -139,6 +139,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
@@ -196,6 +199,8 @@ internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()):
 @Composable
 internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? =
     listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
+
+private val BLUR_BACKDROP_PX = Size(64, 64)
 
 @Composable
 internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
@@ -289,8 +294,9 @@ internal fun Thumbnail(
             // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
             if (url != null && !broken && squareArt) {
                 key(url, loadKey) {
+                    // why: a blur hides the detail, so decoding the art at a thumbnail size keeps the per-card blur cheap
                     AsyncImage(
-                        url,
+                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).build(),
                         null,
                         Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
                         contentScale = ContentScale.Crop,
