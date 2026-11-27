@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -17,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -181,5 +185,51 @@ class BrowseShelvesTest {
         state = state.copy(loading = false)
         waitForIdle()
         onNodeWithText("Nothing to explore").assertExists()
+    }
+
+    private val trendingLabel = ShelfLabel(pinned, "Trending", ContentType.VIDEO)
+
+    private fun provisionalView(sections: List<CatalogSection>? = null, loaded: Boolean = false) = CatalogView(
+        CatalogState(listOf(CatalogSource("a", setOf(ContentType.VIDEO), sections, null)), listOf(ContentType.VIDEO), listOf(pinned), hidden = false, loading = !loaded),
+        { pin ->
+            if (loaded) {
+                MutableStateFlow(FeedState(listOf(SourcedItem("a", Item("i-${pin.sectionId}", ContentType.VIDEO, "Card of ${pin.sectionId}", "https://x/${pin.sectionId}"))), loading = false))
+            } else {
+                MutableStateFlow(FeedState(loading = true))
+            }
+        },
+        {},
+        { _, _ -> },
+        mapOf(pinned to trendingLabel),
+        provisional = !loaded,
+    )
+
+    @Test fun aShelfKeepsItsTitleAndPlaceWhenTheCatalogReplacesTheProvisionalView() = runDesktopComposeUiTest(400, 800) {
+        var shown by mutableStateOf(provisionalView())
+        val grid = LazyGridState()
+        setContent { TestHost(testLibrary()) { TypeHome(shown, ContentType.VIDEO, grid, env, {}, {}) } }
+        onNodeWithText("Trending").assertExists()
+        assertTrue(onAllNodesWithText("Alpha").fetchSemanticsNodes().size >= 2, "tile and shelf source")
+        onNode(card("Card of s1")).assertDoesNotExist()
+        val before = grid.firstVisibleItemIndex
+        shown = provisionalView(listOf(trending), loaded = true)
+        waitForIdle()
+        onNodeWithText("Trending").assertExists()
+        onNode(card("Card of s1")).assertExists()
+        assertEquals(before, grid.firstVisibleItemIndex)
+    }
+
+    @Test fun aProvisionalSourcePageDrawsLabelsAndChipSkeletonsWithoutAPinToggle() = runDesktopComposeUiTest(400, 800) {
+        var shown by mutableStateOf(provisionalView())
+        var source by mutableStateOf(shown.state.sources.first())
+        setContent { TestHost(testLibrary()) { SourcePageBody(shown, source, rememberLazyGridState(), env) {} } }
+        onNodeWithText("Trending").assertExists()
+        assertTrue(onAllNodes(hasTestTag("chip-skeleton")).fetchSemanticsNodes().isNotEmpty())
+        onNode(hasContentDescription("Unpin")).assertDoesNotExist()
+        shown = provisionalView(listOf(trending, gaming), loaded = true)
+        source = shown.state.sources.first()
+        waitForIdle()
+        assertTrue(onAllNodes(hasTestTag("chip-skeleton")).fetchSemanticsNodes().isEmpty())
+        onNodeWithText("Gaming").assertExists()
     }
 }

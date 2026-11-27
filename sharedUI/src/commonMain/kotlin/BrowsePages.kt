@@ -100,12 +100,12 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
 internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route: BrowseSourceRoute, onBack: () -> Unit) {
     val browse = rememberBrowseSources(library).orEmpty()
     val source = browse.firstOrNull { it.key == route.source }
-    val view = rememberCatalogView(session, browse.feedable())
+    val view = rememberCatalogView(library, session, browse.feedable())
     val icons = rememberSourceIcons(library)
     val texts = LocalExtensionTexts.current
     val shell = LocalShell.current
     val name = source?.let { texts.of(it.extensionId, it.name) } ?: route.source
-    val cat = view?.state?.sources?.firstOrNull { it.key == route.source }
+    val cat = view.state.sources.firstOrNull { it.key == route.source }
     val searchable = source != null && Capability.SEARCH in source.capabilities
     val grid = rememberLazyGridState()
     val types = cat?.types.orEmpty().sortedBy { it.ordinal }.map { browseTypeName(it) }.joinToString(", ")
@@ -123,10 +123,10 @@ internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route:
         title = name,
         header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
     ) { env ->
-        if (view == null || cat == null) {
+        if (cat == null) {
             LoadingBar(true)
         } else {
-            LoadingBar(cat.sections == null && cat.error == null)
+            LoadingBar(view.provisional || (cat.sections == null && cat.error == null))
             SourcePageBody(view, cat, grid, env) { id -> shell.nav.openBrowseSection(BrowseSectionRoute(route.source, id)) }
         }
     }
@@ -136,7 +136,7 @@ internal fun BrowseSourceScreen(library: Library, session: BrowseSession, route:
 @Composable
 internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route: BrowseSectionRoute, onBack: () -> Unit) {
     val browse = rememberBrowseSources(library).orEmpty()
-    val view = rememberCatalogView(session, browse.feedable())
+    val view = rememberCatalogView(library, session, browse.feedable())
     val texts = LocalExtensionTexts.current
     val feed = remember(session, route) { session.catalog.section(route.source, route.section) }
     val st by feed.state.collectAsState()
@@ -144,17 +144,17 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
     val more by feed.more.collectAsState()
     val subscribe = rememberSubscribe(library)
     val pin = ShelfPin(route.source, route.section)
-    val section = view?.state?.sectionOf(pin)
+    val section = view.state.sectionOf(pin)
     val ext = parseSourceKey(route.source).first
     val sourceName = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
-    val title = section?.title?.let { texts.of(ext, it) } ?: ""
+    val title = (section?.title ?: view.labels[pin]?.title)?.let { texts.of(ext, it) } ?: ""
     val subtitle = section?.type?.let { stringResource(Res.string.browse_pair, sourceName, browseTypeName(it)) } ?: sourceName
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val env = rememberShelfEnv(library, width, subscribe)
         Column(Modifier.fillMaxSize()) {
             AppBar(title, onBack = onBack, subtitle = subtitle) {
-                if (view != null && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
+                if (!view.provisional && !view.state.hidden) PinButton(pin in view.state.pins) { view.toggle(pin) }
             }
             LoadingBar(st.loading)
             st.error?.let { msg ->
@@ -162,7 +162,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
             }
             val layout = env.density?.let { gridLayout(it, width) } ?: return@Column
             when {
-                view?.state?.hidden == true -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
+                view.state.hidden -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
 
                 st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type == ContentType.COMIC) }
 
