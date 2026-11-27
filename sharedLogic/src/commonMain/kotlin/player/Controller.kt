@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -201,6 +202,7 @@ public class PlayerController internal constructor(
         scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
         scope.launch { engine.state.collect { onState(it) } }
         scope.launch { engine.events.collect { onEvent(it) } }
+        scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { library.tunnelControl.playbackActive(it) } }
         scope.launch { library.segmentActions().collect { actions = it } }
         scope.launch {
             navigation.source.queue.collect {
@@ -287,7 +289,10 @@ public class PlayerController internal constructor(
         engine.pause()
         if (push && current != null) navigation.left(current.item)
         updateNavigation()
+        val newVideo = current == null || current.item.source != item.source || current.item.itemId != item.itemId
         _nowPlaying.value = NowPlaying(item)
+        // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
+        if (newVideo) library.tunnelControl.beforeNewVideo()
         var entry: EntryRef? = null
         val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null

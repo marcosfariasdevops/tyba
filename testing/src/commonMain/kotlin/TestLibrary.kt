@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -21,4 +22,5 @@ public fun testLibrary(
     db: TybaDatabase = testDatabase(),
     clock: () -> Long = { now },
     syncHost: SyncHost = SyncHost(),
-): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock, syncHost = syncHost)
+    tunnel: Tunnel? = null,
+): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock, syncHost = syncHost, tunnel = tunnel)
