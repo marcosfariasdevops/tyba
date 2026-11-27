@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
@@ -81,6 +82,7 @@ class NavigatorTest {
 
     private val listeners = mutableListOf<Job>()
 
+    @OptIn(DelicateCoroutinesApi::class)
     private fun reselections() = mutableListOf<String>().also { heard ->
         listeners += GlobalScope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
     }

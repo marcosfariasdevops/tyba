@@ -16,13 +16,21 @@ private fun Project.catalogVersion(name: String): Int =
 private fun Project.kotlinToolchain() =
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
 
+// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
+private const val TEST_OPT_IN = "kotlinx.coroutines.ExperimentalCoroutinesApi"
+
 /** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
 class KmpPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
-            extensions.configure<KotlinMultiplatformExtension> { jvm() }
+            extensions.configure<KotlinMultiplatformExtension> {
+                jvm()
+                // why: Room's KSP-generated database constructor is an expect/actual class, which is still Beta
+                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
+                sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+            }
         }
     }
 }
@@ -49,6 +57,9 @@ class JvmPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             kotlinToolchain()
+            extensions.configure<KotlinProjectExtension>("kotlin") {
+                sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+            }
         }
     }
 }

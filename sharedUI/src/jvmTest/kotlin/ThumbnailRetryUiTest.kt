@@ -25,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class)
+@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
 class ThumbnailRetryUiTest {
     private val requested = CopyOnWriteArrayList<String>()
 
