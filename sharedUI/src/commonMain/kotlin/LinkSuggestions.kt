@@ -73,12 +73,16 @@ internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>
 @Composable
 internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
     val player = LocalPlayerUi.current
-    val others = index.otherCopies(ItemKey(source, itemId))
-    val also = others.map { SourceBadge(sourceLabel(it.source, installed), icons[it.source]) }
-    val actions = others.mapIndexed { i, copy ->
-        ItemAction(stringResource(Res.string.match_play_on, also[i].name), Icons.Default.PlayArrow) { player.open(copy.toPlayItem()) }
+    val others = remember(index, source, itemId) { index.otherCopies(ItemKey(source, itemId)) }
+    val names = others.map { sourceLabel(it.source, installed) }
+    val playOn = names.map { stringResource(Res.string.match_play_on, it) }
+    val own = sourceLabel(source, installed)
+    // why: a card calls this on every recomposition; the same inputs must give the same objects so the card can skip
+    return remember(player, others, names, playOn, own, icons, source) {
+        val also = others.mapIndexed { i, copy -> SourceBadge(names[i], icons[copy.source]) }
+        val actions = others.mapIndexed { i, copy -> ItemAction(playOn[i], Icons.Default.PlayArrow) { player.open(copy.toPlayItem()) } }
+        CopyExtras(SourceBadge(own, icons[source], also), actions)
     }
-    return CopyExtras(SourceBadge(sourceLabel(source, installed), icons[source], also), actions)
 }
 
 /** The Subscriptions entry that opens the suggested links while there are any. */

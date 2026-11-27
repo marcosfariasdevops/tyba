@@ -51,7 +51,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     public suspend fun deviceId(): String? = dao.state()?.device
 
-    /** Turns sync on for [deviceId] (idempotent) and makes sure every synced table has current triggers and every row a log entry. */
+    /**
+     * Turns sync on for [deviceId] (idempotent), makes sure every synced table has current triggers and every row a log entry,
+     * and merges same-named groups, playlists and folders already in the database (ADR 0095).
+     */
     public suspend fun start(deviceId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
@@ -62,6 +65,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     check(s.device == deviceId) { "This database already syncs as ${s.device}" }
                 }
                 for (t in Tables.synced) install(this, t)
+                mergeSameNamed(this)
             }
         }
     }
@@ -149,7 +153,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
-     * Rows are applied parents first; rows left without their parent (deleted meanwhile) are removed at the end, which logs them as deleted.
+     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0095), and rows left without their
+     * parent (deleted meanwhile) are removed at the end, which logs them as deleted.
      */
     public suspend fun apply(changes: List<Change>): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
@@ -230,6 +235,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 st.bindLong(1, newest)
                 st.step()
             }
+            // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
+            mergeSameNamed(this)
             Applied(applied, skipped, rejected, removeOrphans(this))
         }
     }
