@@ -13,11 +13,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ServerFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFilterPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
@@ -169,6 +176,9 @@ private val samples: Map<String, Any> by lazy {
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
         TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
+        TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),
+        TunnelRelaysPref.key to ProviderRelays(5, listOf(ProviderServer("a-1", "se", "Sweden", "Gothenburg", "k", "192.0.2.1"))),
+        TunnelFilterPref.key to ServerFilter("se"),
         ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,
@@ -187,6 +197,7 @@ private val samples: Map<String, Any> by lazy {
         VolumeBlockPref.key to 25,
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
+        workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID).key to PageGap.LARGE,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
         "device.sync.seen" to mapOf("peer" to 1_234L),

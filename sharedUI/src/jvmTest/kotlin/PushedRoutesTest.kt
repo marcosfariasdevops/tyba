@@ -44,8 +44,8 @@ class PushedRoutesTest {
     }
 
     @Test fun topLevelScreensAreNamedByTheirFirstSegment() {
-        val named = listOf(Routes.FEED, Routes.SUBSCRIPTIONS, Routes.GROUPS, Routes.LIBRARY, Routes.BROWSE, Routes.SETTINGS, Routes.FAILED_SUBSCRIPTIONS).map(::topLevelScreenName)
-        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings"), named)
+        val named = listOf(Routes.FEED, Routes.SUBSCRIPTIONS, Routes.GROUPS, Routes.LIBRARY, Routes.BROWSE, Routes.SETTINGS, Routes.FAILED_SUBSCRIPTIONS, Routes.TUNNEL_INFO).map(::topLevelScreenName)
+        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings"), named)
     }
 
     @Test fun selectingADestinationPopsEveryPushedRoute() {

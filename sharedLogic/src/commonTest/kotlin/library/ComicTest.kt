@@ -196,6 +196,43 @@ class ComicTest {
         l.scope.cancel()
     }
 
+    @Test fun aWorkFollowsTheReaderDefaultsUntilItPicksItsOwn() = runBlocking<Unit> {
+        val l = library()
+        assertEquals(PageFit.SCREEN, l.workReaderSetting(PageFitPref, SOURCE, "cm").first())
+        l.set(PageFitPref, PageFit.WIDTH)
+        assertEquals(PageFit.WIDTH, l.workReaderSetting(PageFitPref, SOURCE, "cm").first(), "a work with no pick follows the default")
+        l.set(workReaderPref(PageFitPref, SOURCE, "cm"), PageFit.HEIGHT)
+        assertEquals(PageFit.HEIGHT, l.workReaderSetting(PageFitPref, SOURCE, "cm").first(), "the work's pick beats the default")
+        assertEquals(PageFit.WIDTH, l.workReaderSetting(PageFitPref, SOURCE, "other").first(), "another work keeps the default")
+        l.set(PageFitPref, PageFit.ORIGINAL)
+        assertEquals(PageFit.HEIGHT, l.workReaderSetting(PageFitPref, SOURCE, "cm").first(), "a new default leaves the work's pick")
+        l.scope.cancel()
+    }
+
+    @Test fun resettingAWorkDropsEveryPickItHolds() = runBlocking<Unit> {
+        val l = library()
+        assertFalse(l.workReaderOverridden(SOURCE, "cm").first())
+        l.set(workReaderPref(SkipReadPref, SOURCE, "cm"), true)
+        l.set(workReadingModePref(SOURCE, "cm"), ReadingMode.VERTICAL)
+        l.set(workReaderPref(ReaderBackgroundPref, SOURCE, "other"), ReaderBackground.WHITE)
+        assertTrue(l.workReaderOverridden(SOURCE, "cm").first())
+        l.resetWorkReader(SOURCE, "cm")
+        assertFalse(l.workReaderOverridden(SOURCE, "cm").first())
+        assertEquals(SkipReadPref.default, l.workReaderSetting(SkipReadPref, SOURCE, "cm").first())
+        assertEquals(ReadingModePref.default, l.readingMode(SOURCE, "cm", null).first())
+        assertEquals(ReaderBackground.WHITE, l.workReaderSetting(ReaderBackgroundPref, SOURCE, "other").first(), "another work keeps its pick")
+        l.scope.cancel()
+    }
+
+    @Test fun aWorkPickIsStoredUnderTheWorkAndSynced() {
+        val p = workReaderPref(PageGapPref, SOURCE, "cm")
+        assertEquals("reader.work.$SOURCE.cm.gap", p.key)
+        assertEquals(PrefScope.SYNCED, p.scope)
+        assertNull(p.default)
+        assertEquals(PageGap.LARGE, p.decode(p.encode(PageGap.LARGE)))
+        assertFailsWith<IllegalArgumentException> { workReaderPref(ReadingModePref, SOURCE, "cm") }
+    }
+
     @Test fun nextUnreadEntrySkipsFinishedChaptersAcrossVolumes() = runBlocking<Unit> {
         val l = library()
         l.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)

@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
@@ -33,25 +34,40 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateMinutesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
@@ -127,6 +143,19 @@ internal class Setting private constructor(
         val gesturesBrightnessScope = add(SettingsSection.GESTURES, Res.string.gestures_brightness_scope, Res.string.gestures_brightness_scope_hint, pref = SystemBrightnessPref, androidOnly = true)
         val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint, pref = gesturePref(Gesture.DOUBLE_TAP_SEEK))
         val linksTitle = add(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted)
+
+        val readerReading = add(SettingsSection.READER_READING, Res.string.reader_tab_reading, help = Res.string.reader_defaults_hint)
+        val readerMode = add(SettingsSection.READER_READING, Res.string.reader_mode, pref = ReadingModePref)
+        val readerTapZones = add(SettingsSection.READER_READING, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, pref = TapZonesPref)
+        val readerSkipRead = add(SettingsSection.READER_READING, Res.string.reader_skip_read, Res.string.reader_skip_read_hint, pref = SkipReadPref)
+        val readerPerGroup = add(SettingsSection.READER_READING, Res.string.series_volume_per_group, pref = VolumeBlockPref)
+        val readerGap = add(SettingsSection.READER_LAYOUT, Res.string.reader_gap, pref = PageGapPref)
+        val readerPerScreen = add(SettingsSection.READER_LAYOUT, Res.string.reader_per_screen, pref = PagesPerScreenPref)
+        val readerFit = add(SettingsSection.READER_LAYOUT, Res.string.reader_fit, pref = PageFitPref)
+        val readerZoomStart = add(SettingsSection.READER_LAYOUT, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, pref = ZoomStartPref)
+        val readerFirstAlone = add(SettingsSection.READER_LAYOUT, Res.string.reader_first_alone, Res.string.reader_first_alone_hint, pref = FirstPageAlonePref)
+        val readerBackground = add(SettingsSection.READER_DISPLAY, Res.string.reader_background, pref = ReaderBackgroundPref)
+        val readerPageChip = add(SettingsSection.READER_DISPLAY, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint, pref = PageChipPref)
 
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)
@@ -247,8 +276,18 @@ internal class Setting private constructor(
         val netDohFilter = add(SettingsSection.NETWORK, Res.string.net_doh_filter)
         val netDohUrl = add(SettingsSection.NETWORK, Res.string.net_doh_url, searchOnly = Res.string.net_doh_url_hint)
         val netTunnel = add(SettingsSection.NETWORK, Res.string.net_tunnel, Res.string.net_tunnel_hint, pref = TunnelOnPref)
+        val netTunnelSource = add(SettingsSection.NETWORK, Res.string.net_tunnel_source, pref = TunnelSourcePref)
+        val netTunnelProvider = add(SettingsSection.NETWORK, Res.string.net_tunnel_provider)
+        val netTunnelAddMullvad = add(SettingsSection.NETWORK, Res.string.net_tunnel_add_mullvad, searchOnly = Res.string.net_tunnel_add_mullvad_hint)
+        val netTunnelAddWindscribe = add(SettingsSection.NETWORK, Res.string.net_tunnel_add_windscribe, searchOnly = Res.string.net_tunnel_add_windscribe_hint)
+        val netTunnelCountry = add(SettingsSection.NETWORK, Res.string.net_tunnel_country)
+        val netTunnelCity = add(SettingsSection.NETWORK, Res.string.net_tunnel_city)
+        val netTunnelFreePlan = add(SettingsSection.NETWORK, Res.string.net_tunnel_free_plan, Res.string.net_tunnel_free_plan_hint, pref = TunnelFreeOnlyPref)
         val netTunnelServers = add(SettingsSection.NETWORK, Res.string.net_tunnel_servers)
         val netTunnelImport = add(SettingsSection.NETWORK, Res.string.net_tunnel_import, searchOnly = Res.string.net_tunnel_import_hint)
+        val netTunnelRotateVideo = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_video, Res.string.net_tunnel_rotate_video_hint, pref = TunnelRotateVideoPref)
+        val netTunnelRotateEvery = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_every, Res.string.net_tunnel_rotate_every_hint, pref = TunnelRotateMinutesPref)
+        val netTunnelRotateStart = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_start, Res.string.net_tunnel_rotate_start_hint, pref = TunnelRotateStartPref)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
         val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)

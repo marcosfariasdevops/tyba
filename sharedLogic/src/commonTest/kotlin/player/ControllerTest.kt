@@ -34,6 +34,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1073,5 +1078,24 @@ class ControllerTest {
         c.play(rss("a"))
         c.perform(PlayerAction.Next)
         until { c.nowPlaying.value?.item?.itemId == "b" }
+    }
+
+    @Test fun rotatingTheTunnelOnEachNewVideoSkipsReloadsOfTheSameItem() = runTest {
+        val tunnel = FakeTunnel()
+        val l = testLibrary(tunnel = tunnel)
+        val c = PlayerController(l, FakeEngine(), backgroundScope)
+        val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
+        l.importTunnelServer("s1.conf", conf.format("s1"))
+        l.importTunnelServer("s2.conf", conf.format("s2"))
+        l.set(TunnelRotateVideoPref, true)
+        l.set(TunnelOnPref, true)
+        l.tunnelControl.start()
+        until { l.tunnelControl.state.value == TunnelState.Up("s1") }
+        c.play(rss("a"))
+        assertEquals(listOf("s1", "s2"), tunnel.started)
+        c.play(rss("b"))
+        assertEquals(listOf("s1", "s2", "s1"), tunnel.started)
+        c.play(rss("b"))
+        assertEquals(3, tunnel.started.size)
     }
 }

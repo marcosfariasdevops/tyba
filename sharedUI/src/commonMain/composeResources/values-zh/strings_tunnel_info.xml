@@ -1,0 +1,25 @@
+<resources>
+    <string name="tunnel_info_title">WireGuard 隧道的工作原理</string>
+    <string name="tunnel_info_diagram">隧道示意图</string>
+    <string name="tunnel_info_diagram_description">应用的请求先到本设备上的 WireGuard 客户端，再加密发送到 VPN 服务器，然后到达来源和网站。设备同步仍在您的本地网络内进行。</string>
+    <string name="tunnel_info_node_app">Tyba</string>
+    <string name="tunnel_info_node_client">本设备上的 WireGuard</string>
+    <string name="tunnel_info_node_server">VPN 服务器</string>
+    <string name="tunnel_info_node_server_hint">Mullvad、Windscribe 或您的文件</string>
+    <string name="tunnel_info_node_sites">来源和网站</string>
+    <string name="tunnel_info_node_lan">留在您的网络内：设备同步、查找设备、设备之间的中继</string>
+    <string name="tunnel_info_through_title">经过隧道的内容</string>
+    <string name="tunnel_info_through_body">订阅源、扩展、图片、播放和下载。网站域名在隧道内解析。</string>
+    <string name="tunnel_info_outside_title">不经过隧道的内容</string>
+    <string name="tunnel_info_outside_body">与您自己设备的同步、在网络中查找这些设备，以及它们之间的中继。解析服务器自身的地址，以及首次获取提供商的服务器列表，也在隧道之外进行。</string>
+    <string name="tunnel_info_down_title">隧道断开时</string>
+    <string name="tunnel_info_down_body">请求最多等待隧道 20 秒，然后失败。任何流量都不会绕过隧道。</string>
+    <string name="tunnel_info_blocked_title">来源屏蔽您时</string>
+    <string name="tunnel_info_blocked_body">同一网站连续拒绝三次后，应用会切换到所选位置的下一台服务器，并重试一次。</string>
+    <string name="tunnel_info_providers_title">提供商</string>
+    <string name="tunnel_info_providers_body">使用 Mullvad 时，您的账号编号会注册本设备，它会占用账号 5 个设备名额中的一个，直到您将其移除。使用 Windscribe 时，其 WireGuard 配置生成器的一个文件即包含所有服务器。您也可以导入自己的配置文件。</string>
+    <string name="tunnel_info_rotation_title">更换服务器</string>
+    <string name="tunnel_info_rotation_body">您可以在每个新视频时、按定时器或每次启动时更换服务器。定时更换会等到没有打开的视频时才进行，因此播放不会被中断。</string>
+    <string name="tunnel_info_privacy_title">保留在本设备上的内容</string>
+    <string name="tunnel_info_privacy_body">密钥、账号编号和服务器列表只存储在本设备上。备份和同步不包含它们。</string>
+</resources>

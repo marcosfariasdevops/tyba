@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 class SettingsGroupsTest {
     @Test fun groupsHoldTheirCategoriesInTheOrderOfTheSpec() = assertEquals(
         mapOf(
-            CategoryGroup.WATCHING to listOf(SettingsCategory.PLAYBACK, SettingsCategory.LANGUAGE, SettingsCategory.DISTRACTIONS, SettingsCategory.INTEGRATIONS),
+            CategoryGroup.WATCHING to listOf(SettingsCategory.PLAYBACK, SettingsCategory.READER, SettingsCategory.LANGUAGE, SettingsCategory.DISTRACTIONS, SettingsCategory.INTEGRATIONS),
             CategoryGroup.LIBRARY to listOf(SettingsCategory.DATA, SettingsCategory.DOWNLOADS, SettingsCategory.UPDATES, SettingsCategory.EXTENSIONS),
             CategoryGroup.APP to listOf(SettingsCategory.APPEARANCE, SettingsCategory.ACCESSIBILITY, SettingsCategory.DATA_SAVER, SettingsCategory.PRIVACY, SettingsCategory.DEVICES, SettingsCategory.SHORTCUTS),
             CategoryGroup.ABOUT to listOf(SettingsCategory.ABOUT),

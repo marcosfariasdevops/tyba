@@ -485,7 +485,7 @@ internal fun ConfirmDialog(
 }
 
 @Composable
-internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null, trailing: (@Composable () -> Unit)? = null) {
+internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null, trailing: (@Composable () -> Unit)? = null, learnMore: (() -> Unit)? = null) {
     val padding = Modifier.fillMaxWidth().padding(start = inset, end = inset, top = Spacing.lg, bottom = Spacing.xs)
     if (trailing != null) {
         return Row(padding, verticalAlignment = Alignment.CenterVertically) {
@@ -496,7 +496,7 @@ internal fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: Strin
     if (help == null) return Text(text, padding.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     Row(padding, verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        HelpButton(text, help, Modifier.padding(start = Spacing.xs))
+        HelpButton(text, help, Modifier.padding(start = Spacing.xs), learnMore = learnMore)
     }
 }
 
