@@ -50,9 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentHeat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.smoothHeat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -196,11 +195,11 @@ fun SeekBar(
     val density = LocalDensity.current
     val reachPx = with(density) { HEAT_REACH.toPx() }
     val heat = remember(comments, end, compact, enabled) {
-        if (compact || !enabled) null else smoothHeat(commentHeat(comments, end, HEAT_BINS)).takeIf { h -> h.any { it > 0f } }
+        if (compact || !enabled) null else heatCurve(comments, end, HEAT_BINS)
     }
-    val moments = remember(comments, end, heat != null) { if (heat == null) emptyList() else commentMoments(comments, end, HEAT_SLOTS) }
+    val moments = remember(comments, end, compact, enabled) { if (compact || !enabled) emptyList() else commentMoments(comments, end, HEAT_SLOTS) }
     val using = dragFraction != null || hoverFraction != null
-    val rise by animateFloatAsState(if (using && heat != null) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
+    val rise by animateFloatAsState(if (using && (heat != null || moments.isNotEmpty())) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
     fun near(f: Float, widthPx: Float) = nearestMoment(moments, f, widthPx, reachPx, ::frac)
 
     var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
@@ -274,7 +273,16 @@ fun SeekBar(
                 val amp = HEAT_HEIGHT.toPx() * rise
                 val curve = Path().apply {
                     moveTo(0f, base)
-                    heat.forEachIndexed { i, v -> lineTo(i * step, base - v / top * amp) }
+                    // why: each bin is a control point and the midpoints are the knots, so the curve is smooth with no corner per bin
+                    for (i in heat.indices) {
+                        val x = i * step
+                        val y = base - heat[i] / top * amp
+                        if (i == heat.size - 1) {
+                            quadraticTo(x, y, x, y)
+                        } else {
+                            quadraticTo(x, y, (x + (i + 1) * step) / 2, (y + base - heat[i + 1] / top * amp) / 2)
+                        }
+                    }
                     lineTo(w, base)
                     close()
                 }
@@ -326,7 +334,7 @@ fun SeekBar(
             if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }
         val d = dragFraction ?: hoverFraction
-        val card = if (d != null && heat != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
+        val card = if (d != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
         if (card != null && widthPx > 0) {
             MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart))
         } else if (d != null && widthPx > 0) {
