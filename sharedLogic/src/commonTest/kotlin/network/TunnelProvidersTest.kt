@@ -1,0 +1,223 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandler
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TunnelProvidersTest {
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+    private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    private fun b64(b: Int) = Base64.getEncoder().encodeToString(ByteArray(32) { b.toByte() })
+    private val now = 5_000_000L
+
+    private val mullvadList =
+        """
+        {"locations":{"se-got":{"country":"Sweden","city":"Gothenburg"},"de-fra":{"country":"Germany","city":"Frankfurt"}},
+        "wireguard":{"relays":[
+        {"hostname":"se-got-wg-001","location":"se-got","active":true,"ipv4_addr_in":"192.0.2.1","public_key":"$key"},
+        {"hostname":"de-fra-wg-001","location":"de-fra","active":true,"ipv4_addr_in":"192.0.2.3","public_key":"$key"}]}}
+        """.trimIndent()
+
+    private val windscribeList =
+        """
+        {"data":[{"id":1,"name":"Canada East","country_code":"CA","premium_only":0,"groups":[
+          {"id":1,"city":"Toronto","wg_pubkey":"$key","nodes":[{"hostname":"ca-001.example","ip3":"192.0.2.12"}]}]}]}
+        """.trimIndent()
+
+    private fun windscribeConfig(preshared: Boolean = true) = buildString {
+        appendLine("[Interface]")
+        appendLine("PrivateKey = ${b64(1)}")
+        appendLine("Address = 100.64.1.2/32")
+        appendLine("DNS = 10.255.255.1")
+        appendLine("[Peer]")
+        appendLine("PublicKey = ${b64(2)}")
+        if (preshared) appendLine("PresharedKey = ${b64(3)}")
+        appendLine("Endpoint = yyz-10-wg.example:443")
+        appendLine("AllowedIPs = 0.0.0.0/0")
+    }
+
+    private val device =
+        """{"id":"d1","name":"happy otter","pubkey":"x","ipv4_address":"10.66.0.2/32","ipv6_address":"fc00:bbbb:bbbb:bb01::2/128","hijack_dns":false,"created":"x"}"""
+
+    private class Seen(val log: MutableList<String> = mutableListOf())
+
+    private fun client(seen: Seen, relays: HttpStatusCode = HttpStatusCode.OK, remove: HttpStatusCode = HttpStatusCode.NoContent): HttpClient {
+        val handler: MockRequestHandler = { req ->
+            val path = req.url.encodedPath
+            seen.log += "${req.method.value} $path"
+            when {
+                path == "/auth/v1/token" -> respond("""{"access_token":"tok","expiry":"x"}""", HttpStatusCode.OK, json)
+                path == "/accounts/v1/devices" -> respond(device, HttpStatusCode.Created, json)
+                path.startsWith("/accounts/v1/devices/") -> respond("", remove, json)
+                path.startsWith("/serverlist/") -> respond(windscribeList, relays, json)
+                else -> respond(if (relays == HttpStatusCode.OK) mullvadList else "", relays, json)
+            }
+        }
+        return HttpClient(MockEngine(handler)) { expectSuccess = true }
+    }
+
+    private fun library(): Library = testLibrary(now = now)
+
+    @Test fun addMullvad() = runBlocking {
+        val lib = library()
+        val r = lib.addMullvadProvider("1234 5678 9012 3456", client(Seen()))
+        assertEquals(ProviderAdd.Added(ProviderKind.MULLVAD, 2), r)
+        val account = assertIs<MullvadAccount>(lib.prefValue(TunnelProviderPref))
+        assertEquals("d1", account.deviceId)
+        assertEquals(ProviderRelays(now, lib.prefValue(TunnelRelaysPref).servers), lib.prefValue(TunnelRelaysPref))
+        assertEquals(2, lib.prefValue(TunnelRelaysPref).servers.size)
+        assertEquals(TunnelSource.PROVIDER, lib.prefValue(TunnelSourcePref))
+        assertEquals(ServerFilter(), lib.prefValue(TunnelFilterPref))
+    }
+
+    @Test fun tooManyDevicesStoresNothing() = runBlocking {
+        val lib = library()
+        val http = HttpClient(
+            MockEngine {
+                if (it.url.encodedPath == "/auth/v1/token") {
+                    respond("""{"access_token":"tok","expiry":"x"}""", HttpStatusCode.OK, json)
+                } else {
+                    respond("""{"code":"MAX_DEVICES_REACHED","detail":"x"}""", HttpStatusCode.BadRequest, json)
+                }
+            },
+        ) { expectSuccess = true }
+        assertEquals(ProviderFailure.TOO_MANY_DEVICES, assertIs<ProviderAdd.Failed>(lib.addMullvadProvider("1234567890123456", http)).reason)
+        assertNull(lib.prefValue(TunnelProviderPref))
+        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+    }
+
+    @Test fun relayFailureDeletesDevice() = runBlocking {
+        val lib = library()
+        val seen = Seen()
+        val r = lib.addMullvadProvider("1234567890123456", client(seen, relays = HttpStatusCode.InternalServerError))
+        assertEquals(ProviderFailure.NETWORK, assertIs<ProviderAdd.Failed>(r).reason)
+        assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
+        assertNull(lib.prefValue(TunnelProviderPref))
+    }
+
+    @Test fun badAccountNumberSendsNothing() = runBlocking {
+        val seen = Seen()
+        val r = library().addMullvadProvider("12", client(seen))
+        assertEquals(ProviderFailure.BAD_ACCOUNT_NUMBER, assertIs<ProviderAdd.Failed>(r).reason)
+        assertTrue(seen.log.isEmpty())
+    }
+
+    @Test fun addWindscribe() = runBlocking {
+        val lib = library()
+        val seen = Seen()
+        assertEquals(ProviderAdd.Added(ProviderKind.WINDSCRIBE, 1), lib.addWindscribeProvider(windscribeConfig(), client(seen)))
+        assertTrue(seen.log.single().startsWith("GET /serverlist/mob-v2/1/"))
+        assertIs<WindscribeAccount>(lib.prefValue(TunnelProviderPref))
+        val no = lib.addWindscribeProvider(windscribeConfig(preshared = false), client(Seen()))
+        assertEquals(ProviderFailure.NO_PRESHARED_KEY, assertIs<ProviderAdd.Failed>(no).reason)
+    }
+
+    @Test fun removeWithoutFilesTurnsTunnelOff() = runBlocking {
+        val lib = library()
+        val seen = Seen()
+        lib.addMullvadProvider("1234567890123456", client(seen))
+        lib.set(TunnelOnPref, true)
+        lib.set(TunnelFreeOnlyPref, true)
+        assertTrue(lib.removeProvider(client(seen)))
+        assertTrue("DELETE /accounts/v1/devices/d1" in seen.log)
+        assertNull(lib.prefValue(TunnelProviderPref))
+        assertEquals(ProviderRelays(), lib.prefValue(TunnelRelaysPref))
+        assertFalse(lib.prefValue(TunnelFreeOnlyPref))
+        assertFalse(lib.prefValue(TunnelOnPref))
+        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+    }
+
+    @Test fun removeWithFilesKeepsTunnelOn() = runBlocking {
+        val lib = library()
+        lib.addMullvadProvider("1234567890123456", client(Seen()))
+        lib.set(TunnelServersPref, listOf(TunnelServer("a", "[Interface]")))
+        lib.set(TunnelOnPref, true)
+        lib.removeProvider(client(Seen()))
+        assertTrue(lib.prefValue(TunnelOnPref))
+        assertEquals(TunnelSource.FILES, lib.prefValue(TunnelSourcePref))
+    }
+
+    @Test fun removeFailureStillClears() = runBlocking {
+        val lib = library()
+        lib.addMullvadProvider("1234567890123456", client(Seen()))
+        assertFalse(lib.removeProvider(client(Seen(), remove = HttpStatusCode.InternalServerError)))
+        assertNull(lib.prefValue(TunnelProviderPref))
+    }
+
+    @Test fun refreshWaitsADayThenFetchesAndKeepsOnFailure() = runBlocking {
+        var time = now
+        val seen = Seen()
+        val http = client(seen)
+        val lib = testLibrary(http = http, clock = { time })
+        lib.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
+        lib.set(TunnelRelaysPref, ProviderRelays(now, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
+        assertFalse(lib.refreshProviderRelays())
+        assertTrue(seen.log.isEmpty())
+        time += RELAY_REFRESH_MILLIS
+        assertTrue(lib.refreshProviderRelays())
+        assertEquals(time, lib.prefValue(TunnelRelaysPref).fetchedAtMillis)
+        assertEquals(2, lib.prefValue(TunnelRelaysPref).servers.size)
+
+        val failing = testLibrary(http = client(Seen(), relays = HttpStatusCode.InternalServerError), clock = { time })
+        failing.set(TunnelProviderPref, MullvadAccount("1", "d", "n", "k", "10.0.0.2/32"))
+        failing.set(TunnelRelaysPref, ProviderRelays(0, listOf(ProviderServer("old", "se", "Sweden", "G", key, "192.0.2.9"))))
+        assertFalse(failing.refreshProviderRelays())
+        assertEquals("old", failing.prefValue(TunnelRelaysPref).servers.single().hostname)
+    }
+
+    @Test fun configs() {
+        val server = ProviderServer("se-got-wg-001", "se", "Sweden", "G", key, "192.0.2.1")
+        val m = MullvadAccount("1", "d", "n", "pk", "10.0.0.2/32", "fc00::2/128").config(server)
+        assertEquals("192.0.2.1", m.peer.endpointHost)
+        assertEquals(51820, m.peer.endpointPort)
+        assertEquals(listOf("10.64.0.1"), m.dns)
+        assertEquals(listOf("10.0.0.2/32", "fc00::2/128"), m.addresses)
+        assertNull(m.peer.presharedKey)
+        val w = WindscribeAccount("pk", listOf("100.64.1.2/32"), "psk", 443, listOf("10.255.255.1")).config(server)
+        assertEquals("psk", w.peer.presharedKey)
+        assertEquals(443, w.peer.endpointPort)
+        assertEquals(listOf("10.255.255.1"), w.dns)
+    }
+
+    @Test fun candidatesFreeOnlyForWindscribeOnly() {
+        val relays = ProviderRelays(1, listOf(ProviderServer("a", "se", "S", "G", key, "1.1.1.1", premium = true), ProviderServer("b", "se", "S", "G", key, "1.1.1.2")))
+        val w = WindscribeAccount("pk", listOf("1/32"), "p", 443, emptyList())
+        val m = MullvadAccount("1", "d", "n", "k", "10.0.0.2/32")
+        assertEquals(listOf("b"), relays.candidates(w, ServerFilter(), true).map { it.hostname })
+        assertEquals(2, relays.candidates(m, ServerFilter(), true).size)
+        assertTrue(relays.candidates(null, ServerFilter(), false).isEmpty())
+    }
+
+    @Test fun gate() {
+        val account = MullvadAccount("1", "d", "n", "k", "10.0.0.2/32")
+        val files = listOf(TunnelServer("a", "x"))
+        assertTrue(tunnelWanted(true, TunnelSource.PROVIDER, emptyList(), account))
+        assertFalse(tunnelWanted(true, TunnelSource.PROVIDER, files, null))
+        assertTrue(tunnelWanted(true, TunnelSource.FILES, files, null))
+        assertFalse(tunnelWanted(false, TunnelSource.FILES, files, null))
+    }
+
+    @Test fun deviceOnly() {
+        listOf(
+            TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref,
+            TunnelProviderCurrentPref, TunnelRotateVideoPref, TunnelRotateMinutesPref, TunnelRotateStartPref,
+        ).forEach { assertNull(backupSectionOf(it.key), it.key) }
+    }
+}
