@@ -80,6 +80,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
@@ -90,7 +92,7 @@ internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
-    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountsKt.trackerAccountPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -123,6 +125,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         LayoutScreen.entries.map { it.pref } +
         AutoloadList.entries.map(::autoloadPref) +
         IntegrationSwitch.entries.map { it.pref } +
+        TrackerService.entries.map(::trackerAccountPref) +
         IntegrationServer.entries.map { it.pref } +
         SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }
 }

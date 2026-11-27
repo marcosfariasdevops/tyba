@@ -40,6 +40,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.reflect.Method
@@ -176,6 +179,8 @@ private val samples: Map<String, Any> by lazy {
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
         RemovedDownloadsPref.key to listOf(RemovedDownload("s", "i", "T", "C", 1)),
         TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
+        trackerAccountPref(TrackerService.ANILIST).key to TrackerAccount("t", null, 9, "Ann", "id"),
+        trackerAccountPref(TrackerService.MAL).key to TrackerAccount("t", "r", 9, "Ann", "id"),
         TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),
         TunnelRelaysPref.key to ProviderRelays(5, listOf(ProviderServer("a-1", "se", "Sweden", "Gothenburg", "k", "192.0.2.1"))),
         TunnelFilterPref.key to ServerFilter("se"),
