@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -66,11 +67,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelfLabelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
@@ -85,20 +90,34 @@ internal class CatalogView(
     val shelf: (ShelfPin) -> StateFlow<FeedState>,
     val toggle: (ShelfPin) -> Unit,
     val move: (ShelfPin, Int) -> Unit,
+    val labels: Map<ShelfPin, ShelfLabel> = emptyMap(),
+    val provisional: Boolean = false,
 )
 
-/** The session's catalog showing [feedable], or null while it loads. The edits run on the session's scope, so a pin made as a page closes still lands. */
+/**
+ * The session's catalog showing [feedable]. While it loads the view is provisional: drawn from the installed sources, the stored pins and the cached shelf labels,
+ * with no edits. The edits run on the session's scope, so a pin made as a page closes still lands.
+ */
 @Composable
-internal fun rememberCatalogView(session: BrowseSession, feedable: List<BrowseSource>): CatalogView? {
+internal fun rememberCatalogView(library: Library, session: BrowseSession, feedable: List<BrowseSource>): CatalogView {
     LaunchedEffect(feedable) { session.catalog.show(feedable) }
-    val state = session.catalog.state.collectAsState().value ?: return null
-    return remember(state) {
-        CatalogView(
-            state,
-            session.catalog::shelf,
-            { p -> session.scope.launch { session.catalog.togglePin(p) } },
-            { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
-        )
+    val pins = rememberPref(library, BrowseShelvesPref).value
+    val labelList = rememberPref(library, BrowseShelfLabelsPref).value
+    val hidden = rememberPref(library, HideExploreFeedsPref).value
+    val labels = remember(labelList) { labelList.associateBy { it.pin } }
+    val state = session.catalog.state.collectAsState().value
+    return remember(state, feedable, pins, labelList, hidden) {
+        if (state == null) {
+            CatalogView(provisionalCatalog(feedable, pins, labelList, hidden), session.catalog::shelf, {}, { _, _ -> }, labels, provisional = true)
+        } else {
+            CatalogView(
+                state,
+                session.catalog::shelf,
+                { p -> session.scope.launch { session.catalog.togglePin(p) } },
+                { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
+                labels,
+            )
+        }
     }
 }
 
@@ -192,11 +211,15 @@ private fun SourceTiles(sources: List<CatalogSource>, env: ShelfEnv, onOpen: (St
 
 /** A shelf's header: the title, the source under it (a link to its page when [onSource] is given) and [trailing] actions. */
 @Composable
-private fun ShelfHeader(title: String, source: Pair<String, ByteArray?>?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
+private fun ShelfHeader(title: String?, source: Pair<String, ByteArray?>?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     Row(Modifier.fillMaxWidth().padding(start = margin, end = Spacing.sm, top = Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (title.isNullOrBlank()) {
+                SkeletonBlock(Modifier.size(width = 160.dp, height = 20.dp))
+            } else {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+            }
             if (source != null) {
                 val open = source.first.let { name -> stringResource(Res.string.browse_open_source, name) }
                 Row(
@@ -279,14 +302,14 @@ internal fun Shelf(
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin)
     val feed by remember(view, pin) { view.shelf(pin) }.collectAsState()
-    val title = section?.title?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }.orEmpty()
+    val title = (section?.title ?: view.labels[pin]?.title)?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(
             title,
             if (showSource) (env.names[pin.sourceKey] ?: pin.sourceKey) to env.icons[pin.sourceKey] else null,
             onOpenSource,
         ) {
-            if (pinToggle) PinButton(pin in view.state.pins) { view.toggle(pin) }
+            if (pinToggle && !view.provisional) PinButton(pin in view.state.pins) { view.toggle(pin) }
             TextButton(onOpenSection) { Text(stringResource(Res.string.browse_see_all)) }
         }
         feed.error?.let { msg ->
@@ -295,7 +318,7 @@ internal fun Shelf(
         if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            ShelfRow(feed, section?.type, env, rows)
+            ShelfRow(feed, view.state.shelfType(pin, view.labels), env, rows)
         }
     }
 }
@@ -341,7 +364,7 @@ internal fun TypeHome(
     onOpenSection: (ShelfPin) -> Unit,
 ) {
     val tiles = typeSources(type, view.state.sources)
-    val shelves = view.state.shelvesOf(type)
+    val shelves = view.state.shelvesOf(type, view.labels)
     LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
         if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
         if (view.state.sources.any { it.error != null }) item(key = "errors", contentType = "errors") { SourceErrors(view.state.sources, env) }
@@ -355,7 +378,7 @@ internal fun TypeHome(
             Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
         }
         // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
-        if (view.state.loading) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
+        if (view.state.loading && view.labels.isEmpty()) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
     }
 }
 
@@ -379,7 +402,11 @@ internal fun SourcePageBody(
     source.error?.let { msg ->
         Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
     }
-    if (rest.isNotEmpty()) {
+    if (source.sections == null && source.error == null) {
+        Row(Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            repeat(3) { SkeletonBlock(Modifier.testTag("chip-skeleton").size(width = 96.dp, height = 32.dp), MaterialTheme.shapes.small) }
+        }
+    } else if (rest.isNotEmpty()) {
         OverflowChipRow(
             listOf(
                 ChipSegment(
