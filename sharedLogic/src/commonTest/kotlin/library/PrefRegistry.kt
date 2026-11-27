@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
@@ -89,7 +90,7 @@ internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
-    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "VolumesKt.blockPrefOf",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -100,7 +101,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         MeteredQualityPref, MeteredAudioQualityPref, MeteredImagesOffPref,
         SearchTriggerPref, searchKeyPref(SAMPLE_ID),
         AutoBackupFolderPref, AutoBackupLastPref, AutoBackupTriedPref, AutoBackupIntervalPref, AutoBackupKeepPref, AutoBackupSectionsPref,
-        TrackSeriesPref, ScoreScalePref, TrackingSeededPref,
+        TrackSeriesPref, LegacyScoreScalePref, scoreScalePref(ContentType.COMIC), TrackingSeededPref,
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
         HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, PageChipPref, SkipReadPref, FirstPageAlonePref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,

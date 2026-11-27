@@ -1,10 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,7 +72,13 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         HistoryKeepRow(library)
         HistorySourcesRow(library) { sources = "" }
         SwitchRow(Setting.trackingAuto, library)
-        ChoiceRow(Setting.trackingScale, library, ScoreScale.entries.map { it to stringResource(it.label) })
+        // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
+        Text(stringResource(Res.string.tracking_scale), Modifier.padding(start = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        val scales = ScoreScale.entries.map { it to stringResource(it.label) }
+        ChoiceRow(Setting.trackingScaleVideo, library, scales)
+        ChoiceRow(Setting.trackingScalePodcast, library, scales)
+        ChoiceRow(Setting.trackingScaleMusic, library, scales)
+        ChoiceRow(Setting.trackingScaleComic, library, scales)
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)

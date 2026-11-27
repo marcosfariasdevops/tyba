@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
@@ -43,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
@@ -132,7 +133,10 @@ internal class Setting private constructor(
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
         val trackingAuto = add(SettingsSection.HISTORY, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
-        val trackingScale = add(SettingsSection.HISTORY, Res.string.tracking_scale, Res.string.tracking_scale_hint, pref = ScoreScalePref)
+        val trackingScaleVideo = add(SettingsSection.HISTORY, Res.string.tracking_scale_video, Res.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
+        val trackingScalePodcast = add(SettingsSection.HISTORY, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
+        val trackingScaleMusic = add(SettingsSection.HISTORY, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
+        val trackingScaleComic = add(SettingsSection.HISTORY, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))

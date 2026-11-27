@@ -63,10 +63,11 @@ import org.jetbrains.compose.resources.stringResource
  * completed per year as columns, side by side and of one height when the pane is wide.
  */
 @Composable
-internal fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scale: ScoreScale, onBack: () -> Unit) {
+internal fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scaleOf: (ContentType) -> ScoreScale, onBack: () -> Unit) {
     val s = remember(rows, type) { trackingStats(rows, type) }
     val total = s.byStatus.values.sum()
     val names = type ?: rows.oneType()
+    val scale = (names ?: type)?.let(scaleOf) ?: ScoreScale.POINT_10
     val margin = LocalGridMargin.current
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.tracking_stats), onBack)

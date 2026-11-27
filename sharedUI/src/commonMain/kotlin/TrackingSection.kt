@@ -76,12 +76,13 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteTrackTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameTrackTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setTrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
@@ -228,13 +229,14 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
     val scope = rememberCoroutineScope()
     var sortName by rememberSaveable { mutableStateOf(TrackSort.UPDATED.name) }
     var stats by rememberSaveable { mutableStateOf(false) }
-    val scale = rememberPref(library, ScoreScalePref).value
+    val scales = ScoreScaleTypes.associateWith { rememberPref(library, scoreScalePref(it)).value }
+    fun scaleOf(t: ContentType) = scales.getValue(if (t == ContentType.LIVE) ContentType.VIDEO else t)
     val all = rows.orEmpty().let { r -> if (tag == null) r else r.filter { tag in it.tagList } }
     val tagStatus = tagStatusName?.let { TrackStatus.valueOf(it) }
     val types = all.map { it.type.kindLabel() }.distinct()
     val type = typeName?.let { n -> ContentType.entries.firstOrNull { it.name == n } }?.takeIf { it.kindLabel() in types }
     val margin = LocalGridMargin.current
-    if (stats) return TrackingStatsPage(all, type, scale) { stats = false }
+    if (stats) return TrackingStatsPage(all, type, ::scaleOf) { stats = false }
     val sort = TrackSort.valueOf(sortName)
     val shown = all.filter { (if (tag == null) it.status == status else tagStatus == null || it.status == tagStatus) && (type == null || it.type.kindLabel() == type.kindLabel()) }.let { list ->
         when (sort) {
@@ -313,7 +315,7 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(library, it, scale) }
+                items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(library, it, scaleOf(it.type)) }
             }
         }
     }

@@ -147,7 +147,29 @@ public enum class ScoreScale(public val steps: List<Int>) {
     public fun snap(score: Int): Int = steps.minBy { kotlin.math.abs(it - score) }
 }
 
-public val ScoreScalePref: Pref<ScoreScale> = enumPref("tracking.scoreScale", PrefScope.SYNCED, ScoreScale.POINT_10)
+/** The kinds of media that have a score scale of their own, in Settings order (#250). LIVE shares VIDEO's. */
+public val ScoreScaleTypes: List<ContentType> = listOf(ContentType.VIDEO, ContentType.PODCAST, ContentType.MUSIC, ContentType.COMIC)
+
+/** How scores of [type] show and are entered; stored scores are 0-100 whatever the scale. Comics default to 5 stars, the rest to 10 points. */
+public fun scoreScalePref(type: ContentType): Pref<ScoreScale> = when (type) {
+    ContentType.VIDEO, ContentType.LIVE -> enumPref("tracking.scoreScale.video", PrefScope.SYNCED, ScoreScale.POINT_10)
+    ContentType.PODCAST -> enumPref("tracking.scoreScale.podcast", PrefScope.SYNCED, ScoreScale.POINT_10)
+    ContentType.MUSIC -> enumPref("tracking.scoreScale.music", PrefScope.SYNCED, ScoreScale.POINT_10)
+    ContentType.COMIC -> enumPref("tracking.scoreScale.comic", PrefScope.SYNCED, ScoreScale.STARS_5)
+}
+
+// why: the user-wide scale before #250; read once by seedScoreScales, then deleted
+internal val LegacyScoreScalePref: Pref<ScoreScale> = enumPref("tracking.scoreScale", PrefScope.SYNCED, ScoreScale.POINT_10)
+
+// why: copies a stored legacy scale onto every type without its own, then deletes it; runs at every start and does nothing without the old row
+internal suspend fun Library.seedScoreScales() {
+    val raw = db.settings().get(LegacyScoreScalePref.key) ?: return
+    val legacy = LegacyScoreScalePref.decode(raw)
+    if (legacy != null) {
+        for (t in ScoreScaleTypes) if (db.settings().get(scoreScalePref(t).key) == null) set(scoreScalePref(t), legacy)
+    }
+    db.settings().delete(LegacyScoreScalePref.key)
+}
 
 internal val TrackingSeededPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}tracking.seeded", PrefScope.DEVICE, false)
 
