@@ -337,25 +337,6 @@
   "sharedLogic/src/commonMain/kotlin/library/ChannelTabs.kt": [
     "Items and posts fetched so far, before Distractions hide any; the Load …"
   ],
-  "sharedLogic/src/commonMain/kotlin/library/ComicShelf.kt": [
-    "The own volume behind it; null for every other kind.",
-    "Its chapters loaded so far, in order, each with its entry ref: all of t…",
-    "Null until a source volume's first page arrives; true once every chapte…",
-    "A source volume has another page.",
-    "Why its last page failed.",
-    "Its chapter count when known: the chapters once complete, else the sect…",
-    "Its chapter numbers as ranges (\"1-5, 7\"), once complete, for every kind…",
-    "Chapters read to the end and whether one is part read, from history.",
-    "The cover art: a source section's thumbnail, else its first chapter's; …",
-    "The volume whose chapters are listed.",
-    "The volume the user chose, to keep across a recreation of the page; nul…",
-    "Why the walk failed.",
-    "The first openable chapter as the source lists it: what Read starts wit…",
-    "The own volumes, by position, also while the walk runs (for Move to vol…",
-    "Chapters picked on the page, in the order picked; empty when none or wh…",
-    "History of every chapter the shelf knows, by item id.",
-    "A comic's shelf (ADR 0080, 0088): every volume, the open one, the walk …"
-  ],
   "sharedLogic/src/commonMain/kotlin/library/CustomCover.kt": [
     "PNG, JPEG, WebP or GIF, by their first bytes."
   ],
@@ -589,12 +570,30 @@
   ],
   "sharedLogic/src/commonMain/kotlin/library/SeriesSections.kt": [
     "The reload generation this was fetched at; -1 for a copy from the cache.",
+    "The series shows its sections as a shelf ([shelved]).",
     "The open section: the picked one, else the first.",
     "The section the user picked, to keep across a recreation of the page.",
-    "The comic shelf's chosen volume, to keep across a recreation of the pag…",
-    "History of every loaded entry, by item id; empty for a comic.",
-    "A comic's shelf (ADR 0088) once its series is known; null for any other…",
-    "A series page's sections, pages and comic shelf. Not thread-safe: call …"
+    "The shelf's chosen volume, to keep across a recreation of the page.",
+    "History of every loaded entry, by item id; empty for a shelved series (…",
+    "The shelf (ADR 0088, 0093) once a shelved series is known; null for any…",
+    "A series page's sections, pages and shelf. Not thread-safe: call from o…"
+  ],
+  "sharedLogic/src/commonMain/kotlin/library/SeriesShelf.kt": [
+    "The own volume behind it; null for every other kind.",
+    "Its chapters loaded so far, in order, each with its entry ref: all of t…",
+    "Null until a source volume's first page arrives; true once every chapte…",
+    "A source volume has another page.",
+    "Its chapter count when known: the chapters once complete, else the sect…",
+    "Its chapter numbers as ranges (\"1-5, 7\"), once complete, for every kind…",
+    "Chapters read to the end and whether one is part read, from history.",
+    "The cover art: a source section's thumbnail, else its first chapter's; …",
+    "The volume whose chapters are listed.",
+    "The volume the user chose, to keep across a recreation of the page; nul…",
+    "The first openable chapter as the source lists it: what Read starts wit…",
+    "The own volumes, by position, also while the walk runs (for Move to vol…",
+    "Chapters picked on the page, in the order picked; empty when none or wh…",
+    "History of every chapter the shelf knows, by item id.",
+    "A series' shelf (ADR 0080, 0088, 0093), a comic's volumes or a video se…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/SmartPlaylists.kt": [
     "Call inside a transaction. Appends [allItems] that match and no hidden …"
@@ -959,9 +958,6 @@
   "sharedLogic/src/commonTest/kotlin/library/BrowseTest.kt": [
     "the shared id \"x\" shows once, under the first source"
   ],
-  "sharedLogic/src/commonTest/kotlin/library/ComicShelfTest.kt": [
-    "A comic's shelf (ADR 0080, 0088), over fake sources that are JS bundles."
-  ],
   "sharedLogic/src/commonTest/kotlin/library/CopiesTest.kt": [
     "---- copyGroups, pure",
     "---- the library"
@@ -984,6 +980,9 @@
   ],
   "sharedLogic/src/commonTest/kotlin/library/RestoreTrustTest.kt": [
     "A backup whose repos are [fresh] (new key), [same] (pinned key), [other…"
+  ],
+  "sharedLogic/src/commonTest/kotlin/library/SeriesShelfTest.kt": [
+    "A series' shelf (ADR 0080, 0088, 0093), over fake sources that are JS b…"
   ],
   "sharedLogic/src/commonTest/kotlin/library/TableRegistryTest.kt": [
     "The jvm test task runs in core/."
@@ -1196,19 +1195,6 @@
     "What a channel's uploads show: its own tabs from the source, or the sto…",
     "The [ChannelBody] of channel [creatorId] on [source] once [info] is kno…",
     "[b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide."
-  ],
-  "sharedUI/src/commonMain/kotlin/ComicVolumes.kt": [
-    "The grid a comic's chapters list in: one column of rows.",
-    "The dialogs of a comic's volumes.",
-    "What the page does for a volume: queue its download, open a dialog, del…",
-    "A comic's volumes as one page: the shelf in a row (from two volumes), t…",
-    "The two panes of a comic on a wide page: the volumes as a grid of cover…",
-    "The volumes in a row that scrolls sideways, starting at the chosen one.",
-    "The shelf's last tile: a blank cover that opens the New volume dialog.",
-    "Volume [v]'s name: an own volume's title, \"Volume N\", a block's chapter…",
-    "How far volume [v] is read, from history: Read, 6/11, 6 read, or its ch…",
-    "One volume on the shelf: its cover (an own volume's, else its first cha…",
-    "The chosen volume's heading, then its chapters as rows; a source volume…"
   ],
   "sharedUI/src/commonMain/kotlin/Components.kt": [
     "The app's one snackbar: [show] returns at once and outlives the screen …",
@@ -1535,14 +1521,29 @@
   "sharedUI/src/commonMain/kotlin/SeriesScreen.kt": [
     "A series page (ADR 0066); [title] and [poster] fill the header while th…",
     "A series' sections and entries as the series page lists them; the serie…",
-    "The series opens in the reader (a comic): its sections are a shelf of v…",
+    "The series opens in the reader (a comic).",
+    "Its sections are a shelf: a comic's volumes (ADR 0080) or a video serie…",
     "Loads section [String]'s next page; a failure keeps what was loaded and…",
-    "The comic's shelf (ADR 0088); null for any other series, and until a co…",
+    "The shelf (ADR 0088, 0093); null for a series that is not shelved, and …",
     "The page can act on picked chapters (a media link's series tab cannot).",
     "The open section's entries so far; null until they first load.",
     "The [SeriesBody] of series [seriesId] on [source] once [info] is known:…",
-    "[b]'s section tabs and entries, as items of a [MediaGrid]; a comic show…",
-    "The chapter picker of a comic series (#150): which chapters (unread, re…"
+    "[b]'s section tabs and entries, as items of a [MediaGrid]; a shelved se…",
+    "The entry picker of a shelved series (#150, ADR 0093): which chapters o…"
+  ],
+  "sharedUI/src/commonMain/kotlin/SeriesShelf.kt": [
+    "The words of a shelf: a comic's volumes and chapters, or a video series…",
+    "The grid a shelf's entries list in: one column of rows.",
+    "The dialogs of a comic's volumes.",
+    "What the page does for a volume: queue its download, open a dialog, del…",
+    "A shelved series' volumes as one page: the shelf in a row (from two vol…",
+    "The two panes of a comic on a wide page: the volumes as a grid of cover…",
+    "The volumes in a row that scrolls sideways, starting at the chosen one.",
+    "The shelf's last tile: a blank cover that opens the New volume dialog.",
+    "Volume [v]'s name: an own volume's title, \"Volume N\", a block's chapter…",
+    "How far volume [v] is read, from history: Read, 6/11, 6 read, or its ch…",
+    "One volume on the shelf: its cover (an own volume's, else its first cha…",
+    "The chosen volume's heading, then its chapters as rows; a source volume…"
   ],
   "sharedUI/src/commonMain/kotlin/SettingsCatalogue.kt": [
     "A setting on the settings pages: the section it sits in and the string …",

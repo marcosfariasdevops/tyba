@@ -35,25 +35,26 @@ public class SectionPage(
     public val next: String? get() = walk.cursor
 }
 
-/** What a series page draws: the sections, the open one with its pages, the progress of the loaded entries and a comic's shelf. */
+/** What a series page draws: the sections, the open one with its pages, the progress of the loaded entries and a shelf (comics and video). */
 public data class SeriesSectionsState(
     val series: Series? = null,
-    val comic: Boolean = false,
+    /** The series shows its sections as a shelf ([shelved]). */
+    val shelved: Boolean = false,
     val sections: List<Section> = emptyList(),
     /** The open section: the picked one, else the first. */
     val section: Section? = null,
     /** The section the user picked, to keep across a recreation of the page. */
     val chosenSection: String? = null,
-    /** The comic shelf's chosen volume, to keep across a recreation of the page. */
+    /** The shelf's chosen volume, to keep across a recreation of the page. */
     val chosenVolume: String? = null,
     val pages: Map<String, SectionPage> = emptyMap(),
-    /** History of every loaded entry, by item id; empty for a comic. */
+    /** History of every loaded entry, by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
-    /** A comic's shelf (ADR 0088) once its series is known; null for any other series. */
-    val shelf: ComicShelf? = null,
+    /** The shelf (ADR 0088, 0093) once a shelved series is known; null for any other series. */
+    val shelf: SeriesShelf? = null,
 )
 
-/** A series page's sections, pages and comic shelf. Not thread-safe: call from one dispatcher (the UI's). */
+/** A series page's sections, pages and shelf. Not thread-safe: call from one dispatcher (the UI's). */
 @OptIn(ExperimentalCoroutinesApi::class)
 public class SeriesSections internal constructor(
     scope: CoroutineScope,
@@ -65,7 +66,7 @@ public class SeriesSections internal constructor(
     private val load: suspend (SectionWalk) -> SectionWalk = { it.load() },
     private val next: suspend (SectionWalk) -> SectionWalk = { it.more() },
     progressOf: (List<String>) -> Flow<Map<String, HistoryEntry>>,
-    private val shelfOf: (CoroutineScope, Series, String?) -> ComicShelf,
+    private val shelfOf: (CoroutineScope, Series, String?) -> SeriesShelf,
 ) {
     private val job = SupervisorJob(scope.coroutineContext[Job])
     private val own = CoroutineScope(scope.coroutineContext + job)
@@ -81,7 +82,7 @@ public class SeriesSections internal constructor(
 
     init {
         own.launch {
-            mutable.map { s -> if (s.comic) emptyList() else s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId }.distinct() }
+            mutable.map { s -> if (s.shelved) emptyList() else s.sections.flatMap { sec -> s.pages[sec.id]?.items.orEmpty() }.map { it.itemId }.distinct() }
                 .distinctUntilChanged()
                 .flatMapLatest { progressOf(it) }
                 .collect { p -> publish { it.copy(progress = p) } }
@@ -98,12 +99,12 @@ public class SeriesSections internal constructor(
 
     private fun putPage(id: String, page: SectionPage) = publish { it.copy(pages = it.pages + (id to page)) }
 
-    /** The series is known (or was fetched again): loads what the page shows, or hands a comic to its shelf. */
+    /** The series is known (or was fetched again): loads what the page shows, or hands a shelved series to its shelf. */
     public fun show(series: Series?) {
         if (series == null) return
-        val comic = series.type.opensIn == OpensIn.READER
-        publish { it.copy(series = series, comic = comic, sections = series.sections) }
-        if (comic) {
+        val shelved = series.type.shelved
+        publish { it.copy(series = series, shelved = shelved, sections = series.sections) }
+        if (shelved) {
             if (mutable.value.shelf == null || series != shelfSeries) startShelf(series)
         } else {
             dropShelf()
@@ -143,7 +144,7 @@ public class SeriesSections internal constructor(
         publish { it.copy(chosenSection = sectionId) }
         val s = mutable.value
         val series = s.series ?: return
-        if (s.comic) return
+        if (s.shelved) return
         s.section?.let { begin(series, it) }
     }
 
@@ -187,11 +188,11 @@ public class SeriesSections internal constructor(
         }
     }
 
-    /** Fetches the open section again (a comic: its shelf); returns once that answered. */
+    /** Fetches the open section again (a shelved series: its shelf); returns once that answered. */
     public suspend fun reload() {
         generation++
         val s = mutable.value
-        if (s.comic) {
+        if (s.shelved) {
             s.shelf?.reload()
             return
         }
@@ -221,5 +222,5 @@ public fun Library.seriesSections(
     chosenVolume,
     cached = { ref -> cachedSectionEntries(source, ref.seriesId, ref.sectionId!!)?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
     progressOf = { seriesProgress(source, it) },
-    shelfOf = { s, series, volume -> comicShelf(s, source, series, volume, selectable) },
+    shelfOf = { s, series, volume -> seriesShelf(s, source, series, volume, selectable) },
 )

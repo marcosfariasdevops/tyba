@@ -6,6 +6,7 @@ import androidx.room.Query
 import androidx.room.Upsert
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
@@ -61,6 +62,12 @@ public interface CustomVolumeDao {
 
 /** The block size pref: chapters per volume when the source has no volumes. */
 public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+
+/** The block size pref of a video series (ADR 0093): episodes per season when the source has no seasons. */
+public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 25, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+
+/** The block size pref of a series of [type]: chapters per volume for a comic, episodes per season otherwise. */
+public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.COMIC) VolumeBlockPref else EpisodeBlockPref
 
 /**
  * The volumes of a comic. With several sections and no own volumes: the source's sections as they are (ADR 0080, [sourceVolumes]).
