@@ -31,6 +31,7 @@ API in place (package `...sharedlogic.network`):
 - 001.2: `List<ProviderServer>.randomOther(hostname, random)`.
 
 1. `TunnelControl.kt`:
+   - Fix from 003.1: `TunnelProviderCurrentPref` starts as `""`, and `current("")` picks the first candidate, so a reordered relay list could restart a tunnel that never switched. When a PROVIDER target reaches `Up` and `TunnelProviderCurrentPref` is empty, write the up server's hostname to it (no restart: the target is unchanged). Add a test in `TunnelRotationTest.kt`: with an empty current hostname, after Up the pref holds the started hostname, and a reordered relay list does not start the tunnel again.
    - `private val playing = MutableStateFlow(false)`.
    - `public fun playbackActive(active: Boolean)`: KDoc "True while an item is open in the player and has not ended; a timed switch waits for false (ADR 0094)."
    - `internal var minuteMillis: Long = 60_000L` and `internal var random: kotlin.random.Random = Random.Default`, both for tests.
