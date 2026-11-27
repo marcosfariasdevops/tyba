@@ -35,4 +35,10 @@
     <string name="history_source_keep">保留时间</string>
     <string name="history_source_clear">清除此来源的历史</string>
     <string name="history_source_clear_title">清除 %1$s 的历史？</string>
+    <plurals name="history_run_count">
+        <item quantity="one">%1$d 章</item>
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="history_run_expand">显示章节</string>
+    <string name="history_run_collapse">隐藏章节</string>
 </resources>

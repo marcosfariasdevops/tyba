@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Bookmark
@@ -37,11 +39,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
@@ -52,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
@@ -83,6 +88,7 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
     val gridState = rememberLazyGridState()
+    var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
     val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
@@ -132,23 +138,49 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches))
 
             else -> {
-                val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.lastWatchedAtMillis } }
+                val days = remember(current) {
+                    groupByDay(current, LocalDate.now(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
+                }
                 MediaGrid(layout, gridState) {
                     days.forEach { (day, rows) ->
                         sectionHeader("day/$day", layout) { dayLabel(day) }
-                        items(rows, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e ->
+                        val shown = rows.flatMap { r -> if (r is HistoryRow.Run && runKey(r) in expanded) listOf(r) + r.entries.map { HistoryRow.Single(it) } else listOf(r) }
+                        items(shown, key = { r -> if (r is HistoryRow.Run) runKey(r) else "${r.latest.source}/${r.latest.itemId}" }, contentType = { "item" }) { r ->
+                            val e = r.latest
                             val item = remember(e) { e.toPlayItem() }
                             val extras = copyExtras(e.source, e.itemId, matches, installed, icons)
-                            MediaEntry(
-                                item,
-                                { onPlay(item) },
-                                layout,
-                                meta = historyMeta(e),
-                                portrait = e.type == ContentType.COMIC,
-                                beside = if (e.type == ContentType.COMIC) chapterFacts(e) else null,
-                                source = extras.source,
-                                actions = listOf(ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) { scope.launch { library.removeFromHistory(e.source, e.itemId) } }) + extras.actions,
-                            )
+                            val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
+                                scope.launch { (if (r is HistoryRow.Run) r.entries else listOf(e)).forEach { library.removeFromHistory(it.source, it.itemId) } }
+                            }
+                            if (r is HistoryRow.Run) {
+                                val key = runKey(r)
+                                val open = key in expanded
+                                MediaEntry(
+                                    item,
+                                    { onPlay(item) },
+                                    layout,
+                                    meta = e.entry?.seriesTitle,
+                                    portrait = true,
+                                    beside = runFacts(r),
+                                    source = extras.source,
+                                    actions = listOf(remove) + extras.actions,
+                                    primary = ItemAction(
+                                        stringResource(if (open) Res.string.history_run_collapse else Res.string.history_run_expand),
+                                        if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    ) { expanded = if (open) expanded - key else expanded + key },
+                                )
+                            } else {
+                                MediaEntry(
+                                    item,
+                                    { onPlay(item) },
+                                    layout,
+                                    meta = historyMeta(e),
+                                    portrait = e.type == ContentType.COMIC,
+                                    beside = if (e.type == ContentType.COMIC) chapterFacts(e) else null,
+                                    source = extras.source,
+                                    actions = listOf(remove) + extras.actions,
+                                )
+                            }
                         }
                     }
                 }
@@ -205,6 +237,42 @@ private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
     (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
     e.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
 )
+
+private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${r.latest.entry!!.seriesId}/${r.latest.itemId}"
+
+/** "1–5, 8": [numbers] sorted, those within 1.0 of each other joined as ranges with an en dash; unknown numbers are left out. */
+internal fun chapterRangesText(numbers: List<Double?>): String {
+    val sorted = numbers.filterNotNull().distinct().sorted()
+    if (sorted.isEmpty()) return ""
+    val ranges = mutableListOf<Pair<Double, Double>>()
+    var start = sorted.first()
+    var end = start
+    for (n in sorted.drop(1)) {
+        if (n - end <= 1.0) {
+            end = n
+        } else {
+            ranges += start to end
+            start = n
+            end = n
+        }
+    }
+    ranges += start to end
+    return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
+}
+
+/** A run's label ("Ch. 1–5, 8 · 6 chapters" when it has gaps) and the latest chapter's page, beside its cover. */
+@Composable
+private fun runFacts(r: HistoryRow.Run): List<CardFact> {
+    val numbers = r.entries.map { it.entry?.number }
+    val text = chapterRangesText(numbers)
+    val contiguous = !text.contains(", ")
+    val label = stringResource(Res.string.entry_chapter_short, text) +
+        if (contiguous) "" else " · " + pluralStringResource(Res.plurals.history_run_count, r.entries.size, r.entries.size)
+    return listOfNotNull(
+        CardFact(Icons.Outlined.Bookmark, label),
+        r.latest.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
+    )
+}
 
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable

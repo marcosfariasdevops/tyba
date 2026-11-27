@@ -116,6 +116,48 @@ public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, mill
         }
     }.toList()
 
+/** One row of History (#252): one entry, or a run of chapters of one comic read one after another. */
+public sealed interface HistoryRow {
+    /** The newest entry: what the row opens and whose progress it shows. */
+    public val latest: HistoryEntry
+
+    public data class Single(val entry: HistoryEntry) : HistoryRow {
+        override val latest: HistoryEntry get() = entry
+    }
+
+    /** Two or more comic chapters of one series on one source, adjacent in time, newest first. */
+    public data class Run(val entries: List<HistoryEntry>) : HistoryRow {
+        override val latest: HistoryEntry get() = entries.first()
+    }
+}
+
+/** [rows] (newest first, one day) with each stretch of adjacent comic rows of the same source and series made one [HistoryRow.Run]; everything else stays a [HistoryRow.Single], in order. */
+public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
+    val out = mutableListOf<HistoryRow>()
+    var run = mutableListOf<HistoryEntry>()
+    fun flush() {
+        when (run.size) {
+            0 -> {}
+            1 -> out += HistoryRow.Single(run.first())
+            else -> out += HistoryRow.Run(run)
+        }
+        run = mutableListOf()
+    }
+    for (e in rows) {
+        val ref = e.entry
+        if (e.type != ContentType.COMIC || ref == null) {
+            flush()
+            out += HistoryRow.Single(e)
+            continue
+        }
+        val prev = run.lastOrNull()
+        if (prev != null && (prev.source != e.source || prev.entry?.seriesId != ref.seriesId)) flush()
+        run += e
+    }
+    flush()
+    return out
+}
+
 /** "source/itemId" -> entry, for the feed's watched marks. */
 public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
     db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
