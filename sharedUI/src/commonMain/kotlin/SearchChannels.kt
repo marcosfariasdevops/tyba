@@ -35,28 +35,40 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 internal const val CHANNEL_STRIP_MAX = 20
 
+/** Hide subscribed channels in search: off shows them, as before. */
+internal val HideSubscribedInSearchPref: Pref<Boolean> = boolPref("search.hideSubscribed", PrefScope.SYNCED, false)
+
+/** [items] without the rows whose creator is one of [subs] (same source and creator id). Rows without a creator stay. */
+internal fun withoutSubscribed(items: List<SourcedItem>, subs: List<Subscription>): List<SourcedItem> {
+    val followed = subs.mapTo(HashSet()) { it.source to it.creatorId }
+    return items.filterNot { (s, item, _) -> item.creator?.let { (s to it.id) in followed } == true }
+}
+
 /**
  * Subscriptions whose name contains [query] (ignoring case), then the results' creators; de-duplicated by (source, creator id), in that order.
  * Only channels of [sources] count, so a search scoped to one source lists no other source's channels.
  */
 // why: the results are already scoped, but the subscriptions are every source's
-internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, query: String, sources: Collection<String>): List<ChannelRoute> {
-    val matchingSubs = if (query.isEmpty()) {
+internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, query: String, sources: Collection<String>, hideSubscribed: Boolean = false): List<ChannelRoute> {
+    val matchingSubs = if (query.isEmpty() || hideSubscribed) {
         emptyList()
     } else {
         subs
             .filter { it.source in sources && it.name.contains(query, ignoreCase = true) }
             .map { ChannelRoute(it.source, it.creatorId, it.name, it.avatar) }
     }
-    val resultCreators = items.filter { it.source in sources }.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
+    val resultCreators = (if (hideSubscribed) withoutSubscribed(items, subs) else items).filter { it.source in sources }.mapNotNull { (s, item, _) -> item.creator?.let { ChannelRoute(s, it.id, it.name, it.avatar) } }
     return (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }
 }
 
