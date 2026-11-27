@@ -55,10 +55,10 @@ class ReaderLayoutTest {
         assertEquals(3, followScreen(before, after, shown = 2), "pages 3 and 4 move from screen 2 to screen 3 once page 2 stands alone")
     }
 
-    @Test fun theEndPageIsLeftAlone() {
+    @Test fun theEndPageFollowsTheScreenCount() {
         val before = readerLayout(listOf(null, null), spread = false, rtl = false, firstPageAlone = true)
         val after = readerLayout(listOf(null, null, null), spread = false, rtl = false, firstPageAlone = true)
-        assertEquals(null, followScreen(before, after, shown = 2))
+        assertEquals(3, followScreen(before, after, shown = 2), "the end page stays the end page when the screens re-pair")
     }
 
     @Test fun pageAndScreenMapBothWays() {

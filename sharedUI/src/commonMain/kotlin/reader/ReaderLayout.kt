@@ -41,13 +41,21 @@ internal class ReaderLayout(val screens: List<List<Int>>) {
 
 /**
  * Where the pager has to go when the screens are re-paired from [old] to [new] while it shows or turns to screen [shown] of [old]:
- * the screen of [new] that holds the same page, or null when it is already there (the screens are the same, or that page did not move)
- * or [shown] is the end page past the last screen.
+ * the screen of [new] that holds the same page, or null when it is already there (the screens are the same, or that page did not move).
+ * The end page past the last screen of [old] follows to the end page of [new], so a late page size never pulls the reader off it.
  */
 internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int? {
-    if (old.screens == new.screens || shown >= old.screens.size) return null
+    if (old.screens == new.screens) return null
+    if (shown >= old.screens.size) return new.screens.size.takeIf { it != shown }
     return new.screenOf(old.pageOf(shown)).takeIf { it != shown }
 }
+
+/** The pager page of the end transition page: the one after the last screen. */
+internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
+
+/** Whether a forward turn ([direction] > 0) from pager page [pagerPage] opens the next chapter: only from the end page, with a next chapter and no chapters missing in between. */
+internal fun turnOpensNext(pagerPage: Int, direction: Int, layout: ReaderLayout, hasNext: Boolean, missing: Int): Boolean =
+    direction > 0 && pagerPage >= endPagerPage(layout) && hasNext && missing == 0
 
 /**
  * Pairs [sizes] (null while a page's size is unknown; such a page pairs like a portrait one) into screens. Without [spread] every page is
