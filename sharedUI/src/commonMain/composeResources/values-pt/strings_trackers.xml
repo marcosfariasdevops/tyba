@@ -1,0 +1,18 @@
+<resources>
+    <string name="trackers_title">Rastreadores</string>
+    <string name="trackers_anilist">AniList</string>
+    <string name="trackers_mal">MyAnimeList</string>
+    <string name="trackers_anilist_hint">Enviar as mudanças da sua lista ao AniList</string>
+    <string name="trackers_mal_hint">Enviar as mudanças da sua lista ao MyAnimeList</string>
+    <string name="trackers_connect">Conectar</string>
+    <string name="trackers_disconnect">Desconectar</string>
+    <string name="trackers_signed_in">Conectado como %1$s</string>
+    <string name="trackers_not_connected">Não conectado</string>
+    <string name="trackers_waiting">Aguardando o navegador…</string>
+    <string name="trackers_cancel">Cancelar</string>
+    <string name="trackers_failed">O login não foi concluído. Tente de novo.</string>
+    <string name="trackers_unavailable">Indisponível nesta versão</string>
+    <string name="trackers_disconnect_title">Desconectar %1$s?</string>
+    <string name="trackers_disconnect_body">O Tyba para de enviar mudanças. Sua lista no site continua como está.</string>
+    <string name="trackers_privacy">O Tyba envia apenas: o status, a nota, o progresso e as datas das obras que você vincular. Não lê nada de volta além do seu nome de usuário.</string>
+</resources>
