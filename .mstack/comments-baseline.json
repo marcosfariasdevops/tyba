@@ -153,7 +153,7 @@
     "crossfade of the last thumbnails",
     "Wall-clock wait: the hover dwell reads the real clock, which virtual ti…",
     "A media link of Retro Bytes and Fake Channel, named after Retro Bytes (…",
-    "ADR 0080: a type's home (sources as tiles, pinned shelves), another typ…",
+    "ADR 0100: a type's home (sources as tiles, pinned shelves), another typ…",
     "the fake-channel series card (kind \"series\") and season 2's episodes",
     "the queue panel is always part of the expanded player (below the video,…",
     "the search of a type's home groups its results by source; See all opens…"
@@ -575,7 +575,7 @@
     "The section the user picked, to keep across a recreation of the page.",
     "The shelf's chosen volume, to keep across a recreation of the page.",
     "History of every loaded entry, by item id; empty for a shelved series (…",
-    "The shelf (ADR 0088, 0093) once a shelved series is known; null for any…",
+    "The shelf (ADR 0088, 0103) once a shelved series is known; null for any…",
     "A series page's sections, pages and shelf. Not thread-safe: call from o…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/SeriesShelf.kt": [
@@ -593,7 +593,7 @@
     "The own volumes, by position, also while the walk runs (for Move to vol…",
     "Chapters picked on the page, in the order picked; empty when none or wh…",
     "History of every chapter the shelf knows, by item id.",
-    "A series' shelf (ADR 0080, 0088, 0093), a comic's volumes or a video se…"
+    "A series' shelf (ADR 0080, 0088, 0103), a comic's volumes or a video se…"
   ],
   "sharedLogic/src/commonMain/kotlin/library/SmartPlaylists.kt": [
     "Call inside a transaction. Appends [allItems] that match and no hidden …"
@@ -817,7 +817,7 @@
     "Whether any round was started."
   ],
   "sharedLogic/src/commonMain/kotlin/sync/DialBackoff.kt": [
-    "When each member may be dialed again after failed dials (ADR 0092): 15 …"
+    "When each member may be dialed again after failed dials (ADR 0102): 15 …"
   ],
   "sharedLogic/src/commonMain/kotlin/sync/Handoff.kt": [
     "The item taken up from a peer and not played here yet.",
@@ -982,7 +982,7 @@
     "A backup whose repos are [fresh] (new key), [same] (pinned key), [other…"
   ],
   "sharedLogic/src/commonTest/kotlin/library/SeriesShelfTest.kt": [
-    "A series' shelf (ADR 0080, 0088, 0093), over fake sources that are JS b…"
+    "A series' shelf (ADR 0080, 0088, 0103), over fake sources that are JS b…"
   ],
   "sharedLogic/src/commonTest/kotlin/library/TableRegistryTest.kt": [
     "The jvm test task runs in core/."
@@ -1149,7 +1149,7 @@
     "Manage shelves: the type chips of Browse, opening on [initial], then th…"
   ],
   "sharedUI/src/commonMain/kotlin/BrowsePages.kt": [
-    "One source's page over Browse (ADR 0080): its pinned sections as shelve…",
+    "One source's page over Browse (ADR 0100): its pinned sections as shelve…",
     "One section's page over Browse: its paged grid, with a pin action.",
     "\"See all N\" of a search: the full results of [query] in one source.",
     "The Subscribe flow of a card's action: returns what opens it, and draws…",
@@ -1524,12 +1524,12 @@
     "The series opens in the reader (a comic).",
     "Its sections are a shelf: a comic's volumes (ADR 0080) or a video serie…",
     "Loads section [String]'s next page; a failure keeps what was loaded and…",
-    "The shelf (ADR 0088, 0093); null for a series that is not shelved, and …",
+    "The shelf (ADR 0088, 0103); null for a series that is not shelved, and …",
     "The page can act on picked chapters (a media link's series tab cannot).",
     "The open section's entries so far; null until they first load.",
     "The [SeriesBody] of series [seriesId] on [source] once [info] is known:…",
     "[b]'s section tabs and entries, as items of a [MediaGrid]; a shelved se…",
-    "The entry picker of a shelved series (#150, ADR 0093): which chapters o…"
+    "The entry picker of a shelved series (#150, ADR 0103): which chapters o…"
   ],
   "sharedUI/src/commonMain/kotlin/SeriesShelf.kt": [
     "The words of a shelf: a comic's volumes and chapters, or a video series…",

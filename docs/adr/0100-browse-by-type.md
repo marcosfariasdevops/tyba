@@ -1,6 +1,6 @@
-# 0080: Browse by type, sources and pinned shelves
+# 0100: Browse by type, sources and pinned shelves
 
-Status: accepted, 2026-11-25; the type's home end and Manage shelves amended by [0088](0088-manage-shelves-by-type-and-source.md). Replaces Browse's Explore pane of [0048](0048-browse-search-and-player-supporting-pane.md) and the browse bar of plan 003.1. Issue #167. Prototype: tag `prototype/browse-shelves`.
+Status: accepted, 2026-11-25; the type's home end and Manage shelves amended by [0101](0101-manage-shelves-by-type-and-source.md). Replaces Browse's Explore pane of [0048](0048-browse-search-and-player-supporting-pane.md) and the browse bar of plan 003.1. Issue #167. Prototype: tag `prototype/browse-shelves`.
 
 ## Context
 Browse's Explore merged the first section of every source, newest first. With video, live, music, podcast and comic sources installed, a trending video sat beside a manga chapter and a Kick stream. The list was long and aimless, and the rest of each source's sections hid in a "Sections" popup. Search always asked every source. The page was opened now and then, not used.

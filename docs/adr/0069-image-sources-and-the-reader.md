@@ -18,7 +18,7 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 
 ### Reader
 - **Opening.** Every place that plays an item (cards, the series page, history, queue, links) opens the reader instead when the item is a comic.
-- **Modes**, saved per work, with a default in Settings (every other reader setting too since [0094](0094-reader-settings-per-work.md)):
+- **Modes**, saved per work, with a default in Settings (every other reader setting too since [0104](0104-reader-settings-per-work.md)):
   - **Vertical**: one continuous column, with a page gap of none (for webtoon strips), small or large.
   - **Left to right** and **right to left**: paged, one swipe, key or edge tap per screen. Edge taps follow the reading direction.
 - **Adaptive layout.**

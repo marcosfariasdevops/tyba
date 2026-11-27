@@ -172,7 +172,7 @@ One table a backup carries, with its section, its shape in the file, its export 
 _Avoid_: backup field, backup section (a section holds several tables)
 
 **Series shelf**:
-A comic's volumes or a video series' seasons as the series page shows them: the source's sections, or the user's own volumes, the entries' volume or season numbers, or blocks of entries (ADR 0080, 0088, 0093); which one is open, each volume's entries, title and how far it is read or watched, and what Download volume or Download season queues. Decided in core (`SeriesShelf`); the page only draws it.
+A comic's volumes or a video series' seasons as the series page shows them: the source's sections, or the user's own volumes, the entries' volume or season numbers, or blocks of entries (ADR 0080, 0088, 0103); which one is open, each volume's entries, title and how far it is read or watched, and what Download volume or Download season queues. Decided in core (`SeriesShelf`); the page only draws it.
 _Avoid_: comic shelf, volume list, volume grid, season tabs
 
 **WireGuard tunnel**:

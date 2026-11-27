@@ -1,6 +1,6 @@
-# 0088: Manage shelves by type and source
+# 0101: Manage shelves by type and source
 
-Status: accepted, 2026-11-25. Amends the type's home and Manage shelves of [0080](0080-browse-by-type.md). Issue #191.
+Status: accepted, 2026-11-25. Amends the type's home and Manage shelves of [0100](0100-browse-by-type.md). Issue #191.
 
 ## Context
 A type's home ended with "N more sections you can pin" and a Manage shelves button, the same action the top bar already has. Manage shelves listed every section of every source, one type after another. Most sources have many sections, so the list was long and a section was found by scrolling.

@@ -1,4 +1,4 @@
-# 0096: Multiplatform test tasks are cached
+# 0105: Multiplatform test tasks are cached
 
 Status: accepted, 2026-11-27. Issue #279. Amends [0093](0093-shared-modules-are-sharedlogic-and-sharedui.md).
 

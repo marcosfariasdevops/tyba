@@ -1,4 +1,4 @@
-# 0092: Device sync spares the battery
+# 0102: Device sync spares the battery
 
 Status: accepted, 2026-11-26. Amends [0028](0028-device-sync.md) and [0038](0038-android-reachable.md). Issue #226.
 

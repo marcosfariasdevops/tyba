@@ -67,7 +67,7 @@ internal class AdmittedPeers(
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
 
-    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0092)
+    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0102)
     private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
     private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
 

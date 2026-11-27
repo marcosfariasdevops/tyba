@@ -1,6 +1,6 @@
 # 0017: App lock gates the UI only
 
-Status: accepted, 2026-11-19. Decided in [[Security] App lock behavior](https://gitlab.com/marcosFariasDev/tyba/-/work_items/17), after the research in [#16](https://gitlab.com/marcosFariasDev/tyba/-/work_items/16) ([desktop-app-lock.md](../research/desktop-app-lock.md)).
+Status: accepted, 2026-11-19. Decided in [[Security] App lock behavior](https://gitlab.com/marcosFariasDev/tyba/-/work_items/17), after the research in [#16](https://gitlab.com/marcosFariasDev/tyba/-/work_items/16).
 
 ## Context
 Users asked for a way to keep someone holding their phone or sitting at their computer from seeing what they watch. Android has an OS prompt for the device credential (BiometricPrompt). The desktop has no common equivalent: Flatpak exposes no portal that verifies the user, and Windows Hello and macOS LocalAuthentication need native helpers.

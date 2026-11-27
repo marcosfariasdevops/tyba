@@ -1,4 +1,4 @@
-# 0094. Reader settings: defaults in Settings, values saved per work
+# 0104. Reader settings: defaults in Settings, values saved per work
 
 Date: 2026-11-26
 
