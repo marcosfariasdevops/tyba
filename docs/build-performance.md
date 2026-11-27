@@ -1,0 +1,50 @@
+# Build performance
+
+What the build does with each recommendation of Gradle's [performance guide](https://docs.gradle.org/current/userguide/performance.html), and why. Memory settings (heaps, GC, workers, idle timeout) are tracked in #277.
+
+## Measured
+
+`./gradlew check` with a warm build cache (2026-11-27, 10 cores, 12 GB):
+
+| Case | Before | After |
+|---|---|---|
+| New worktree, commit already built elsewhere (the CI case) | 108 s | 6 s |
+| Nothing changed (same worktree) | 3 s | 3 s |
+
+Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran, because multiplatform test tasks were kept out of the cache. [ADR 0096](adr/0096-multiplatform-test-tasks-are-cached.md) caches them.
+
+To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/profile/*.html`. To see why a task missed the cache: `-Dorg.gradle.caching.debug=true`, then compare the input hashes it prints in two checkouts. Build scans (`--scan`) upload to a public service, so they are not used here.
+
+## Settings
+
+| Guide item | Tyba | Why |
+|---|---|---|
+| Recent Gradle, JDK and plugins | Gradle 9.9, JDK 25 toolchain, current AGP and Kotlin | Kept current with the catalog |
+| Parallel execution | `org.gradle.parallel=true` | Modules build at the same time |
+| Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
+| Daemon | Default (on) | CI keeps one daemon per job, so `mstack check` reuses the `check` the job ran first |
+| Build cache | `org.gradle.caching=true`, local cache only | One machine runs the builds and the CI runner. CI keeps its Gradle home in the `forgejo-ci-cache` volume (`GRADLE_USER_HOME=/ci-cache/gradle`), so its cache lasts between jobs |
+| Configuration cache | `org.gradle.configuration-cache=true` | A second run with the same inputs skips configuration (about 5 s) |
+| Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
+| Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
+| No work at configuration time | `providers.exec` only for `scripts/version.sh` and `scripts/changelog.sh` (a few `git` calls) | Both are configuration cache inputs, so they rerun on every build to check it. Cheap |
+| Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0093); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
+| Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google and the plugin portal | Nothing to resolve again on each build |
+| Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. Measure again once the flaky tests (#274, #276) are fixed |
+| `forkEvery` | Not set | A new JVM per batch only adds startup time here |
+| Test reports off | Left on | Small cost, and CI failures need them |
+| Fork `javac` | No Java sources | Kotlin compiles in the Kotlin daemon |
+
+## Tasks that run every time
+
+They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolvedDependenciesChecker`, `check*ComposeLibrariesCompatibility`, the `spotless*Check` tasks (`ratchetFrom` reads git) and `koverVerify`.
+
+## CI
+
+One check job runs `./gradlew check koverXmlReport` and then `mstack check` in the same daemon. It stays one job:
+
+- The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
+- `mstack / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
+- With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
+
+Split it again if the runner gets more slots and the memory for them.

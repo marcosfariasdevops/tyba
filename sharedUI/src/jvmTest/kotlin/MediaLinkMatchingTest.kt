@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -22,8 +23,11 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// why: the suggestions are computed off the UI thread, and a loaded CI machine took longer than 5-10 s (#157)
+// why: the suggestions are computed on Dispatchers.Default in real time, which a loaded CI machine slows (#157)
 private const val WAIT = 30_000L
+
+// why: v2, whose StandardTestDispatcher runs effects on the test thread; the v1 runner's UnconfinedTestDispatcher resumes a
+// collectAsState of a flowOn(Default) flow on a worker thread, whose state write races the frame and can be missed for good (#269)
 
 /** Suggested links, one copy per video and the source order (ADR 0040). */
 @OptIn(ExperimentalTestApi::class)

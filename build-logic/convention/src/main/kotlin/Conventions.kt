@@ -4,11 +4,9 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
-import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
-import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
 
@@ -25,10 +23,6 @@ class KmpPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
             extensions.configure<KotlinMultiplatformExtension> { jvm() }
-            tasks.withType<AbstractTestTask>().configureEach {
-                // why: allTests makes multiplatform test tasks succeed with failing tests and fails itself instead, so a cached test task would replay those failures as a pass
-                outputs.doNotCacheIf("multiplatform test tasks succeed with failing tests") { true }
-            }
         }
     }
 }
