@@ -21,7 +21,7 @@
   },
   "waves": {
     "001": {
-      "note": "001.1: `sh scripts/check.sh` exited 1",
+      "note": "001.1: `sh scripts/check.sh` exited 1; 001.1: `mstack check` exited 1; 001.2: `sh scripts/check.sh` exited 1; 001.2: `mstack check` exited 1",
       "status": "blocked"
     }
   }
