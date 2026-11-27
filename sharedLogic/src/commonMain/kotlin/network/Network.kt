@@ -20,6 +20,7 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.io.readByteArray
 import okhttp3.Credentials
@@ -345,7 +346,7 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */
 public suspend fun Library.applyNetwork() {
     // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
-    val tunnel = if (prefValue(TunnelOnPref) && prefValue(TunnelServersPref).isNotEmpty()) TunnelRoute(null) else null
+    val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
     AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref), tunnel))
 }
 
@@ -364,9 +365,8 @@ public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.
 /** Keeps [AppNetwork] on the stored settings as they change. */
 public fun Library.watchNetwork(): Job = scope.launch {
     // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
-    val tunnel = combine(pref(TunnelOnPref), pref(TunnelServersPref), tunnelControl.route) { on, servers, route ->
-        if (on && servers.isNotEmpty()) route ?: TunnelRoute(null) else null
-    }
+    val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
+    val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
     combine(
         combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
             NetworkSettings(proxy?.withLogin(user, password), doh, url)
