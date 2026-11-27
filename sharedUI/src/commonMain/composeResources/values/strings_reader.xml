@@ -8,7 +8,6 @@
     <string name="reader_next_chapter">Next chapter</string>
     <string name="reader_settings">Reading settings</string>
     <string name="reader_mode">Reading mode</string>
-    <string name="reader_mode_hint">For this work</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Left to right</string>
     <string name="reader_mode_rtl">Right to left</string>
@@ -64,6 +63,15 @@
     <string name="reader_skip_read">Skip read chapters</string>
     <string name="reader_skip_read_hint">The next chapter passes over chapters you finished</string>
     <string name="reader_settings_close">Close reading settings</string>
+    <string name="reader_title">Reader</string>
+    <string name="settings_reader_hint">Mode, layout, background</string>
+    <string name="reader_tab_reading">Reading</string>
+    <string name="reader_tab_layout">Layout</string>
+    <string name="reader_tab_display">Display</string>
+    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reader.</string>
+    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reader.</string>
+    <string name="reader_use_defaults">Use defaults</string>
+    <string name="reader_defaults_hint">Every work opens with these. A change made in the reader is saved for that work only.</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d chapter missing in between</item>
         <item quantity="other">%1$d chapters missing in between</item>

@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.DataSaverOn
 import androidx.compose.material.icons.filled.Devices
@@ -114,6 +115,7 @@ internal enum class CategoryGroup(val title: StringResource?) {
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val desktopOnly: Boolean = false) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
+    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.WATCHING),
     LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.WATCHING),
     DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
     INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, CategoryGroup.WATCHING),
@@ -137,6 +139,9 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
     GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
     LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),
+    READER_READING(SettingsCategory.READER, Res.string.reader_tab_reading),
+    READER_LAYOUT(SettingsCategory.READER, Res.string.reader_tab_layout),
+    READER_DISPLAY(SettingsCategory.READER, Res.string.reader_tab_display),
     DISTRACTIONS(SettingsCategory.DISTRACTIONS, Res.string.distractions_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
@@ -256,6 +261,7 @@ internal val GroupInset = Spacing.lg
 @Composable
 private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?, section: SettingsSection? = null) = when (category) {
     SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
+    SettingsCategory.READER -> ReaderDefaultsSettings(library, shown)
     SettingsCategory.DISTRACTIONS -> DistractionsSettings(library, shown)
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)

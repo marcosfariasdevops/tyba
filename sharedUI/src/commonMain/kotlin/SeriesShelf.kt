@@ -548,10 +548,13 @@ internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> U
     )
 }
 
+/** The sizes a block of chapters can take on the series page. */
+internal val ChaptersPerGroupOptions: List<Int> = listOf(5, 10, 20, 25, 50)
+
 /** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
 @Composable
 internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true, words: ShelfWords = ShelfWords.COMIC) {
-    val options = listOf(5, 10, 20, 25, 50)
+    val options = ChaptersPerGroupOptions
     Column(modifier.fillMaxWidth()) {
         if (titled) Text(stringResource(words.perGroup), style = MaterialTheme.typography.titleSmall)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
