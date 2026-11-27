@@ -1,6 +1,7 @@
 # AGENTS.md
 
 - Read `docs/PRD.md` for scope and `docs/adr/` for why. A change that contradicts an ADR needs a new ADR, not a silent edit.
+- Docs describe the present: no plans or write-ups of finished work in the tree (git history and issues keep them). `docs-links` (`scripts/check-docs.sh`, in `mstack check`) fails on a relative link or a backticked path that does not exist, and on a stale ADR index: after adding an ADR run `sh scripts/adr-index.sh > docs/adr/README.md`.
 - Never add source or scraping code to this repo. Extensions live in `tyba-extensions` ([ADR 0003](docs/adr/0003-extension-trust.md)).
 - Pick libraries on their own merits. Don't import other apps' setups or code (FreeTube, Materialious, Grayjay and Mihon are GPL, AGPL or non-commercial).
 - Shared Gradle setup (plugins, JDK, `jvm()`, Android SDK levels, namespace) lives in the `build-logic` convention plugins `tyba.kmp`, `tyba.kmp.library`, `tyba.jvm` and `tyba.android.application` ([ADR 0093](docs/adr/0093-shared-modules-are-sharedlogic-and-sharedui.md)). Put a setting there when more than one module needs it.

@@ -1,10 +1,6 @@
-# 0104. Reader settings: defaults in Settings, values saved per work
+# 0104: Reader settings: defaults in Settings, values saved per work
 
-Date: 2026-11-26
-
-## Status
-
-Accepted. Extends [0069](0069-image-sources-and-the-reader.md).
+Status: accepted, 2026-11-26. Extends [0069](0069-image-sources-and-the-reader.md).
 
 ## Context
 
