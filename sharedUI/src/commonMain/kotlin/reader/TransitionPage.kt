@@ -32,8 +32,8 @@ internal data class Edge(val label: String?, val missing: Int = 0, val known: Bo
 
 /**
  * The page between two chapters (ADR 0069): after the last page ([end]) it names the chapter just finished and the next one, before the
- * first page the previous one. With nothing missing the next chapter opens by itself, so the page only shows it is coming; with chapters
- * missing, or going back, it waits for [onGo]. Without a chapter there it says so and offers [onClose].
+ * first page the previous one. The page is a stop (ADR 0096): it always waits for [onGo], and after the last page one more
+ * forward turn does the same, unless chapters are missing in between. Without a chapter there it says so and offers [onClose].
  */
 @Composable
 internal fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () -> Unit, onClose: () -> Unit) {
@@ -58,11 +58,8 @@ internal fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () 
                         Text(pluralStringResource(Res.plurals.reader_missing, edge.missing, edge.missing), style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("reader-missing"))
                     }
                 }
-                if (end && edge.missing == 0) {
-                    LoadingIndicator()
-                } else {
-                    Button(onGo) { Text(stringResource(if (end) Res.string.reader_read_next else Res.string.reader_read_previous)) }
-                }
+                Button(onGo) { Text(stringResource(if (end) Res.string.reader_read_next else Res.string.reader_read_previous)) }
+                if (end && edge.missing == 0) Text(stringResource(Res.string.reader_turn_hint), color = hint, textAlign = TextAlign.Center)
             }
 
             end -> {

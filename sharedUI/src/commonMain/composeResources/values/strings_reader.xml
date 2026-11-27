@@ -39,6 +39,7 @@
     <string name="reader_next">Next</string>
     <string name="reader_previous">Previous</string>
     <string name="reader_read_next">Read next</string>
+    <string name="reader_turn_hint">Turn the page to keep reading</string>
     <string name="reader_read_previous">Read previous</string>
     <string name="reader_no_previous">This is the first chapter</string>
     <string name="reader_fit_original">Original</string>

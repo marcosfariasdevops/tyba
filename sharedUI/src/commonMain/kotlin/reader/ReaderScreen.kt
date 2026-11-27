@@ -327,8 +327,18 @@ private fun Pages(
         val upcoming = neighbour { library.chapterPages(next.source, next.itemId) } ?: return@LaunchedEffect
         upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers)) }
     }
-    // why: with chapters missing in between the transition page waits for Read next, so the warning is seen (ADR 0069)
-    LaunchedEffect(atEnd, next, ends.end.missing) { if (atEnd && next != null && ends.end.missing == 0) onOpen(next) }
+    val nextNow by rememberUpdatedState(next)
+    val opened = remember { BooleanArray(1) }
+    // why: the settle past the end page and a layout change can both ask for the next chapter; it opens once
+    val openNext = {
+        nextNow?.let {
+            if (!opened[0]) {
+                opened[0] = true
+                onOpen(it)
+            }
+        }
+        Unit
+    }
 
     val rtl = mode == ReadingMode.PAGED_RTL
     val focus = remember { FocusRequester() }
@@ -376,24 +386,36 @@ private fun Pages(
             val zoom = remember { ColumnZoom() }
             val columnNow by rememberUpdatedState(column)
             var scrolled by remember { mutableStateOf(false) }
+            val canOpen = next != null && ends.end.missing == 0
             LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (it) scrolled = true } }
             LaunchedEffect(list) {
-                snapshotFlow { Triple(list.firstVisibleItemIndex, list.layoutInfo.visibleItemsInfo.lastOrNull()?.key == "footer" && !list.canScrollForward, scrolled) }.collect { (first, bottom, moved) ->
+                snapshotFlow {
+                    val info = list.layoutInfo
+                    val footer = info.visibleItemsInfo.firstOrNull { it.key == "footer" }
+                    Triple(list.firstVisibleItemIndex, footer != null && footer.offset + footer.size <= info.viewportEndOffset, scrolled)
+                }.collect { (first, bottom, moved) ->
                     page = columnNow.pageAt((first - LEAD).coerceAtLeast(0))
                     seen = if (bottom) count - 1 else page
                     // why: a chapter short enough to fit the window shows its end at once; only scrolling down to it moves on
                     atEnd = bottom && moved
                 }
             }
+            // why: the footer is a stop; scrolling a whole screen past it, onto the loading item after it, opens the next chapter
+            LaunchedEffect(list, canOpen) {
+                if (!canOpen) return@LaunchedEffect
+                snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.key == "beyond" && !list.canScrollForward && scrolled }.collect { if (it) openNext() }
+            }
             val viewport = constraints.maxHeight * SCREEN_STEP
             moves.go = { p -> scope.launch { list.scrollToItem(columnNow.itemOf(p) + LEAD) } }
-            moves.turn = { d -> scope.launch { list.animateScrollBy(viewport * d) } }
+            moves.turn = { d -> if (d > 0 && atEnd && canOpen) openNext() else scope.launch { list.animateScrollBy(viewport * d) } }
             slider = page
             sliderMax = count - 1
-            VerticalReader(pages, column, sizes, gap, list, zoom, colPx, loader, onTap, onSize, { ColumnEdge(start) }) { ColumnEdge(end) }
+            VerticalReader(pages, column, sizes, gap, list, zoom, colPx, loader, onTap, onSize, canOpen, { ColumnEdge(start) }) { ColumnEdge(end) }
         } else {
             val layoutNow by rememberUpdatedState(layout)
-            val pager = rememberPagerState(initialPage = layout.screenOf(page) + LEAD) { layoutNow.screens.size + LEAD + 1 }
+            // why: a page past the end page exists only when a turn may open the next chapter, so a swipe onto it opens it (#253)
+            val beyond by rememberUpdatedState(turnOpensNext(endPagerPage(layout), 1, layout, next != null, ends.end.missing))
+            val pager = rememberPagerState(initialPage = layout.screenOf(page) + LEAD) { endPagerPage(layoutNow) + 1 + (if (beyond) 1 else 0) }
             // why: a page's size lands while the pager turns to it; the turn's target, read against the screens it was made on, is the page to keep
             var pagedOn by remember { mutableStateOf(layout) }
             LaunchedEffect(layout) {
@@ -402,8 +424,8 @@ private fun Pages(
                 if (pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD)?.let { pager.scrollToPage(it + LEAD) }
             }
             LaunchedEffect(pager) {
-                snapshotFlow { pager.settledPage - LEAD }.collect { s ->
-                    val l = layoutNow
+                snapshotFlow { pager.settledPage to layoutNow }.collect { (settled, l) ->
+                    val s = settled - LEAD
                     when {
                         s >= l.screens.size -> {
                             seen = count - 1
@@ -424,8 +446,17 @@ private fun Pages(
                     }
                 }
             }
+            LaunchedEffect(pager) {
+                snapshotFlow { pager.settledPage }.collect { if (it > endPagerPage(layoutNow)) openNext() }
+            }
             moves.go = { p -> scope.launch { pager.scrollToPage(layoutNow.screenOf(p) + LEAD) } }
-            moves.turn = { d -> scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, pager.pageCount - 1)) } }
+            moves.turn = { d ->
+                if (turnOpensNext(pager.currentPage, d, layoutNow, next != null, ends.end.missing)) {
+                    openNext()
+                } else {
+                    scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, pager.pageCount - 1)) }
+                }
+            }
             slider = layout.screenOf(page)
             sliderMax = layout.screens.size - 1
             Box(Modifier.fillMaxSize().wheelTurns(pager) { moves.turn(it) }) {
