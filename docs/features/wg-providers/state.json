@@ -31,7 +31,8 @@
       "status": "merged"
     },
     "004.2": {
-      "status": "in progress"
+      "reason": "disk full (btrfs metadata); resumed after cleanup",
+      "status": "blocked"
     }
   },
   "waves": {
