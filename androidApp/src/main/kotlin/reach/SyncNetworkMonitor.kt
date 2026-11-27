@@ -16,7 +16,7 @@ import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 
-/** Feeds the system's network and battery saver state to device sync (ADR 0092), as [Library.syncHost]'s `network`. */
+/** Feeds the system's network and battery saver state to device sync (ADR 0102), as [Library.syncHost]'s `network`. */
 object SyncNetworkMonitor {
     private var attached: Pair<Context, Library>? = null
 

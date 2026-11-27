@@ -27,7 +27,7 @@ The app has to run on Android and Linux, and must not be Electron/web. One consi
   - X11, which the JDK needs to draw (`--socket=x11 --share=ipc`); the app runs on XWayland
   - screenshots go to `~/Pictures/tyba` (`--filesystem=xdg-pictures/tyba:create`)
 
-## Spike result, 2026-11-17 ([spikes/desktop-player-mpv/RESULT.md](../../spikes/desktop-player-mpv/RESULT.md))
+## Spike result, 2026-11-17 (the spike was removed in #305; its write-up is in git history)
 **libmpv passes** inside `flatpak run`, embedded in the Compose window. It played separate A/V, DASH `.mpd`, live HLS and a podcast MP3 with A/V offset ≤ 0.05 s, and seek worked. That settles:
 - **Binding:** mpv_kmp, with its locale bug worked around in `Main.kt`. A JNA fallback is modest work if the single-maintainer library stalls.
 - **Embedding:** the render API in software mode, drawing into a Compose Canvas.

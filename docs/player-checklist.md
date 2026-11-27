@@ -1,12 +1,15 @@
 # Player manual checklist
 
-Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/features/player/grill.md` §9.
+Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in the app lists them ([navigation](navigation.md#keyboard-shortcuts)).
 
 ## How to run
 
 - Desktop: `sh scripts/flatpak.sh`.
 - Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :androidApp:installDebug`.
-- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; the public test streams named in `spikes/desktop-player-mpv/src/main/kotlin/Main.kt` (GPAC separate A/V, Akamai DASH, Unified Streaming live HLS), reached through a dev extension or a local fixture.
+- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
+  - separate A/V (GPAC): video `https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4`, audio `.../mp4-onDemand-aaclc_high.mp4` in the same folder;
+  - DASH (Akamai): `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`;
+  - live HLS (Unified Streaming): `https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8`.
 
 ## Core cases
 

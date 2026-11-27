@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
 
-/** Who refreshes the group's feed (ADR 0092): one row, synced last-writer-wins. [untilMillis]: the round's claim ends then; [finishedAtMillis]: when the group's last complete round ended. */
+/** Who refreshes the group's feed (ADR 0102): one row, synced last-writer-wins. [untilMillis]: the round's claim ends then; [finishedAtMillis]: when the group's last complete round ended. */
 @Entity(tableName = "refresh_lease")
 public data class RefreshLease(
     @PrimaryKey val id: Int = 0,

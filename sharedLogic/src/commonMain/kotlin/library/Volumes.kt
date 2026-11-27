@@ -63,7 +63,7 @@ public interface CustomVolumeDao {
 /** The block size pref: chapters per volume when the source has no volumes. */
 public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
 
-/** The block size pref of a video series (ADR 0093): episodes per season when the source has no seasons. */
+/** The block size pref of a video series (ADR 0103): episodes per season when the source has no seasons. */
 public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 25, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
 
 /** The block size pref of a series of [type]: chapters per volume for a comic, episodes per season otherwise. */
