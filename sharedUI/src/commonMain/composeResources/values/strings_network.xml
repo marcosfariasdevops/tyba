@@ -79,4 +79,16 @@
     <string name="net_tunnel_fail_no_psk">This config has no PresharedKey. Generate it again in Windscribe’s config generator.</string>
     <string name="net_tunnel_fail_no_servers">The server list was empty. Try again later.</string>
     <string name="net_tunnel_fail_network">Couldn’t reach the provider: %1$s</string>
+    <string name="net_tunnel_help">The tunnel sends the app’s own traffic through a WireGuard server, so sources see the server’s address instead of yours. Device sync stays on your network.\n\nServers come from config files you import, or from a Mullvad or Windscribe account. If the tunnel is down, requests fail instead of going around it.</string>
+    <string name="net_tunnel_rotation">Changing servers</string>
+    <string name="net_tunnel_rotate_video">New server for each video</string>
+    <string name="net_tunnel_rotate_video_hint">Before a new video starts, move to another server in the chosen location.</string>
+    <string name="net_tunnel_rotate_every">Change server on a timer</string>
+    <string name="net_tunnel_rotate_every_hint">Waits until no video is open, so playback is never cut.</string>
+    <string name="net_tunnel_rotate_never">Never</string>
+    <string name="net_tunnel_rotate_minutes">Every %1$d minutes</string>
+    <string name="net_tunnel_rotate_hour">Every hour</string>
+    <string name="net_tunnel_rotate_hours">Every %1$d hours</string>
+    <string name="net_tunnel_rotate_start">Random server at start</string>
+    <string name="net_tunnel_rotate_start_hint">Each time the app starts, pick a random server in the chosen location.</string>
 </resources>
