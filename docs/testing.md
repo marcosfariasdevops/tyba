@@ -33,6 +33,11 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 
 No mocking libraries: write a fake in `testing` that behaves like the real thing.
 
+### Flows and properties
+- Turbine: `flow.test { assertEquals(a, awaitItem()); ...; ensureAllEventsConsumed() }` inside `runTest`. It waits on what the flow emits, so a test does not poll, yield in a loop or collect into a list by hand.
+- kotest-property runs inside `kotlin.test` (no Kotest runner): `checkAll(props(), Arb.string()) { ... }` inside `runTest`. `props()` (`sharedLogic/src/commonTest/kotlin/Property.kt`) fixes the seed and the iteration count, so a CI failure repeats locally and the test time stays flat. Keep the count low (25 to 60) when each iteration builds a `Library`.
+- Good properties: `decode(encode(x)) == x`, a parser fed any bytes or text only throws its own rejection type, and a value only the signer or the key holder could make is refused when changed. Examples: `PrefPropertyTest`, `BackupPropertyTest`, `OpmlPropertyTest`, `BridgePropertyTest`, `KeymapPropertyTest`.
+
 ## Hunting a bug
 1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
 2. Fix the code until the test passes, and keep the test.
