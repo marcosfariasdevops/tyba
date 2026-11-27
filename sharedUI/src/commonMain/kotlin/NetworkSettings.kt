@@ -219,13 +219,13 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     if (account == null) {
         val addLabel = stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_add)
         Box(Modifier.testTag("tunnel-add-mullvad")) {
-            ActionRow(Setting.netTunnelAddMullvad, addLabel, enabled = !adding && !unavailable) { mullvadDialog = true }
+            ActionRow(Setting.netTunnelAddMullvad, addLabel, enabled = !adding) { mullvadDialog = true }
         }
         Box(Modifier.testTag("tunnel-add-windscribe")) {
             ActionRow(
                 Setting.netTunnelAddWindscribe,
                 stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_import),
-                enabled = !adding && !unavailable,
+                enabled = !adding,
             ) { windscribePicker.launch() }
         }
         addFailure?.let { SettingNote(failureText(it), MaterialTheme.colorScheme.error) }

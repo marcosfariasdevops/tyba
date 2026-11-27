@@ -3,20 +3,31 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ServerFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFilterPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +62,98 @@ class NetworkSettingsTest {
             l.importTunnelServer("one.conf", conf("one.example"))
             l.importTunnelServer("two.conf", conf("two.example"))
         }
+    }
+
+    private fun windscribe(): Library = tunnelLibrary().also { l ->
+        runBlocking {
+            l.set(TunnelProviderPref, WindscribeAccount(key(3), listOf("100.64.0.2/32"), key(4), 443, listOf("10.255.255.1")))
+            l.set(
+                TunnelRelaysPref,
+                ProviderRelays(
+                    1,
+                    listOf(
+                        ProviderServer("ca-1", "ca", "Canada", "Toronto", key(5), "192.0.2.1"),
+                        ProviderServer("ca-2", "ca", "Canada", "Montreal", key(5), "192.0.2.2"),
+                        ProviderServer("de-1", "de", "Germany", "Frankfurt", key(6), "192.0.2.3", premium = true),
+                    ),
+                ),
+            )
+        }
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) =
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+
+    @Test
+    fun withoutAnAccountTheAddRowsShowAndTheSourceRowDoesNot() = runComposeUiTest {
+        network(tunnelLibrary())
+        onNodeWithTag("tunnel-add-mullvad").performScrollTo().assertExists()
+        onNodeWithTag("tunnel-add-windscribe").assertExists()
+        onNodeWithTag("tunnel-source").assertDoesNotExist()
+    }
+
+    @Test
+    fun theMullvadDialogAcceptsOnlyASixteenDigitNumber() = runComposeUiTest {
+        network(tunnelLibrary())
+        onNode(hasText(str(Res.string.net_tunnel_add)) and hasAnyAncestor(hasTestTag("tunnel-add-mullvad"))).performScrollTo().performClick()
+        onNodeWithTag("mullvad-number").performTextInput("123")
+        onNode(hasText(str(Res.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsNotEnabled()
+        onNodeWithTag("mullvad-number").performTextInput("4567890123456")
+        onNode(hasText(str(Res.string.net_tunnel_add)) and !hasAnyAncestor(hasTestTag("tunnel-add-mullvad")) and hasClickAction()).assertIsEnabled()
+    }
+
+    @Test
+    fun aWindscribeAccountShowsItsNameCountAndCountryPicksWriteTheFilter() = runComposeUiTest {
+        val library = windscribe()
+        network(library)
+        onNodeWithText(str(Res.string.net_tunnel_provider_windscribe)).performScrollTo().assertExists()
+        onNodeWithText("3 servers").assertExists()
+        onNodeWithTag("tunnel-city").assertDoesNotExist()
+        onNodeWithTag("tunnel-country").performScrollTo().performClick()
+        onNodeWithText("Canada").performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelFilterPref) } == ServerFilter("ca") }
+        onNodeWithTag("tunnel-city").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun theFreePlanSwitchDropsPremiumCountries() = runComposeUiTest {
+        val library = windscribe()
+        network(library)
+        onNodeWithTag("tunnel-country").performScrollTo().performClick()
+        onNodeWithText("Germany").assertExists()
+        onNodeWithText(str(Res.string.common_cancel)).performClick()
+        onNode(isToggleable() and hasText(str(Res.string.net_tunnel_free_plan))).performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelFreeOnlyPref) } }
+        onNodeWithTag("tunnel-country").performScrollTo().performClick()
+        onNodeWithText("Canada").assertExists()
+        onNodeWithText("Germany").assertDoesNotExist()
+    }
+
+    @Test
+    fun theSourceRowSwitchesTheSource() = runComposeUiTest {
+        val library = windscribe()
+        runBlocking { library.set(TunnelSourcePref, TunnelSource.PROVIDER) }
+        network(library)
+        onNodeWithTag("tunnel-source").performScrollTo().performClick()
+        onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
+    }
+
+    @Test
+    fun removingTheAccountClearsIt() = runComposeUiTest {
+        val library = windscribe()
+        network(library)
+        onNodeWithTag("tunnel-provider-remove").performScrollTo().performClick()
+        onNode(hasText(str(Res.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelProviderPref) } == null }
+    }
+
+    @Test
+    fun theSwitchIsEnabledForAProviderSourceWithoutFiles() = runComposeUiTest {
+        val library = windscribe()
+        runBlocking { library.set(TunnelSourcePref, TunnelSource.PROVIDER) }
+        network(library)
+        onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().assertIsEnabled()
     }
 
     @Test
