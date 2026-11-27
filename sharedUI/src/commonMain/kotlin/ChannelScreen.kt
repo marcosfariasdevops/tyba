@@ -322,6 +322,7 @@ internal class ChannelBody(
     val state: TabState?,
     internal val local: List<ChannelItem>?,
     val end: ListEnd,
+    val more: Boolean,
     val select: (CreatorTab) -> Unit,
 ) {
     val uploads: ChannelUploads get() = info.uploads
@@ -335,6 +336,7 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
     val holder = remember(source, creatorId) { library.channelTabs(scope, source, creatorId) }
     val end by holder.end.collectAsState()
+    val more by holder.more.collectAsState()
     val tabs by holder.tabs.collectAsState()
     val uploads = info.uploads
     LaunchedEffect(holder, info) {
@@ -349,7 +351,7 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
             library.visibleLocalChannelItems(source, creatorId).map { list -> list.map { ChannelItem(it.toPlayItem(), it.publishedAtMillis) } }
         }
     }.collectAsState(null)
-    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end) { t ->
+    return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more) { t ->
         savedTab = t.name
         holder.select(t)
     }
@@ -463,7 +465,9 @@ internal fun LazyGridScope.channelBody(
                 MediaEntry(play, { open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
             }
         }
-        if (state.loadingMore && tab != CreatorTab.COMMUNITY) {
+        if (state.view(tab) == TabView.ITEMS) {
+            pagedTail(b.holder, b.more, b.end, page.items.size, layout, label = Res.string.channel_load_more)
+        } else if (state.loadingMore && tab != CreatorTab.COMMUNITY) {
             moreSkeletons(layout)
         } else if (b.end != ListEnd.NONE) {
             pagedFooter(b.holder, Res.string.channel_load_more)

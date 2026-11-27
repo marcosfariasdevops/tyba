@@ -30,6 +30,8 @@ private class CatalogFx(scope: TestScope) {
     val stored = MutableStateFlow<List<ShelfPin>?>(null)
     val order = MutableStateFlow<List<String>>(emptyList())
     var busy: Set<String> = emptySet()
+    val labels = MutableStateFlow<List<ShelfLabel>>(emptyList())
+    var labelSaves = 0
 
     /** Sources whose sections, or whose pages, never answer. */
     val silent = mutableSetOf<String>()
@@ -53,6 +55,11 @@ private class CatalogFx(scope: TestScope) {
         order = order,
         pins = stored,
         savePins = { stored.value = it },
+        labels = labels,
+        saveLabels = {
+            labelSaves++
+            labels.value = it
+        },
     )
     val state get() = catalog.state.value!!
     fun source(key: String) = state.sources.first { it.key == key }
@@ -344,5 +351,53 @@ class BrowseCatalogTest {
         gate.complete(Unit)
         runCurrent()
         assertEquals(listOf("a", "b", "c", "a", "d", "e"), asked)
+    }
+
+    @Test fun shownShelvesAreSavedInOrderWithTitlesAndTypes() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(FeedSection("s1", "Hot", ContentType.MUSIC))
+        f.sections["b"] = listOf(FeedSection("t", "New", ContentType.VIDEO))
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertEquals(
+            listOf(ShelfLabel(ShelfPin("a", "s1"), "Hot", ContentType.MUSIC), ShelfLabel(ShelfPin("b", "t"), "New", ContentType.VIDEO)),
+            f.labels.value,
+        )
+    }
+
+    @Test fun aTypeToldByTheFirstPageIsSavedWhenItLands() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s2"))
+        f.pages[Triple("a", "s2", null)] = Page(listOf(catItem("1", ContentType.COMIC)))
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC, ContentType.MUSIC)))
+        runCurrent()
+        assertEquals(listOf(ShelfLabel(ShelfPin("a", "s2"), "s2", ContentType.COMIC)), f.labels.value)
+    }
+
+    @Test fun nothingIsSavedWhileASourceStillLoads() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s", ContentType.VIDEO))
+        f.sections["slow"] = listOf(catSec("t", ContentType.VIDEO))
+        f.silent += "slow"
+        f.catalog.show(listOf(catSource("a"), catSource("slow")))
+        runCurrent()
+        assertEquals(0, f.labelSaves)
+    }
+
+    @Test fun unpinningDropsTheShelfAndUnchangedAnswersAreNotSavedAgain() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s1", ContentType.VIDEO), catSec("s2", ContentType.VIDEO))
+        f.catalog.show(listOf(catSource("a")))
+        runCurrent()
+        f.catalog.togglePin(ShelfPin("a", "s2"))
+        runCurrent()
+        assertEquals(listOf(ShelfPin("a", "s1"), ShelfPin("a", "s2")), f.labels.value.map { it.pin })
+        val saves = f.labelSaves
+        f.catalog.movePin(ShelfPin("a", "s2"), 0)
+        runCurrent()
+        assertEquals(saves, f.labelSaves)
+        f.catalog.togglePin(ShelfPin("a", "s1"))
+        runCurrent()
+        assertEquals(listOf(ShelfPin("a", "s2")), f.labels.value.map { it.pin })
     }
 }

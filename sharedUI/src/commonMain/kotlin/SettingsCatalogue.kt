@@ -245,6 +245,7 @@ internal class Setting private constructor(
         val appearanceScreenSubscriptions = add(SettingsSection.LAYOUT, Res.string.appearance_screen_subscriptions, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenGroups = add(SettingsSection.LAYOUT, Res.string.appearance_screen_groups, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenSeries = add(SettingsSection.LAYOUT, Res.string.appearance_screen_series, searchOnly = Res.string.appearance_layout_hint)
+        val appearanceScreenSearch = add(SettingsSection.LAYOUT, Res.string.appearance_screen_search, searchOnly = Res.string.appearance_layout_hint)
 
         val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_high_contrast, Res.string.a11y_high_contrast_hint, pref = HighContrastPref)
         val a11yAnimations = add(SettingsSection.ACCESSIBILITY, Res.string.a11y_animations, Res.string.a11y_animations_hint, pref = AnimationsPref)
