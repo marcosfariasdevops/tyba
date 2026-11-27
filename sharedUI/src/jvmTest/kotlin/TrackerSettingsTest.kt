@@ -49,6 +49,15 @@ class TrackerSettingsTest {
         onNodeWithTag("tracker-connect-mal").assertDoesNotExist()
     }
 
+    @Test fun aRevokedSignInAsksToSignInAgain() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
+        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), Opened(), library)
+        onNodeWithText("Signed out by AniList. Connect again to keep sending changes.").assertExists()
+        onNodeWithTag("tracker-connect-anilist").assertExists()
+        onNodeWithTag("tracker-disconnect-anilist").assertDoesNotExist()
+    }
+
     @Test fun aSignedInAccountCanBeDisconnected() = runComposeUiTest {
         val library = testLibrary()
         val pref = trackerAccountPref(TrackerService.ANILIST)

@@ -1,0 +1,202 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LocalKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Duration
+
+class TrackerPushTest {
+    private class Call(val method: HttpMethod, val url: String, val body: String, val auth: String?)
+
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+    private val calls = mutableListOf<Call>()
+    private var now = 1_000_000L
+    private var malPatch = HttpStatusCode.OK
+    private var aniListStatus = HttpStatusCode.OK
+
+    private val library: Library = testLibrary(
+        http = HttpClient(
+            MockEngine { req ->
+                calls += Call(req.method, req.url.toString(), req.body.toByteArray().decodeToString(), req.headers[HttpHeaders.Authorization])
+                when {
+                    req.url.host == "graphql.anilist.co" -> respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus, json)
+                    req.url.encodedPath.endsWith("/token") -> respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+                    req.url.encodedPath.endsWith("/my_list_status") -> respond("{}", malPatch, json)
+                    else -> respond("", HttpStatusCode.NotFound)
+                }
+            },
+        ) { expectSuccess = true },
+        clock = { now },
+    )
+
+    private val anilist = TrackerService.ANILIST
+    private val mal = TrackerService.MAL
+
+    @AfterTest fun nothingIsReadBack() {
+        for (c in calls) {
+            val ok = (c.method == HttpMethod.Post && c.body.contains("SaveMediaListEntry")) ||
+                (c.method == HttpMethod.Patch && c.url.endsWith("/my_list_status")) ||
+                (c.method == HttpMethod.Post && c.url.endsWith("/token"))
+            assertTrue(ok, c.method.value + " " + c.url)
+        }
+    }
+
+    private suspend fun signIn(service: TrackerService, expiresAt: Long = now + 10 * 86_400_000L, refresh: String? = if (service == mal) "r" else null) =
+        library.set(trackerAccountPref(service), TrackerAccount("tok", refresh, expiresAt, "Ann", "cid"))
+
+    private suspend fun work(id: String, type: ContentType = ContentType.COMIC, progress: Int = 0, score: Int? = null): TrackedWork =
+        TrackedWork("x", id, type, "T" + id, progress = progress, score = score, addedAtMillis = 1, updatedAtMillis = 1).also { library.db.tracked().upsert(it) }
+
+    private suspend fun link(id: String, scheme: String, remote: String, confirmed: Boolean = true) =
+        library.db.externalIds().put(ExternalId(LocalKeys.tracked("x", id), scheme, remote, ExternalIdOrigin.USER, confirmed, 1))
+
+    private suspend fun push() = library.pushTrackersOnce(pace = Duration.ZERO)
+
+    private fun saves() = calls.filter { it.body.contains("SaveMediaListEntry") }
+
+    @Test fun firstConnectPushesEveryConfirmedLink() = runBlocking {
+        signIn(anilist)
+        work("a")
+        work("b")
+        work("c")
+        work("d")
+        link("a", "anilist", "1")
+        link("b", "anilist", "2")
+        link("c", "anilist", "3", confirmed = false)
+        val report = push()
+        assertEquals(2, saves().size)
+        assertEquals(mapOf(anilist to 2), report.sent)
+        assertTrue(report.failed.isEmpty())
+    }
+
+    @Test fun nothingChangedNothingSent() = runBlocking {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        push()
+        calls.clear()
+        push()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun aChangeIsPushedOnce() = runBlocking {
+        signIn(anilist)
+        work("a")
+        work("b")
+        link("a", "anilist", "1")
+        link("b", "anilist", "2")
+        push()
+        calls.clear()
+        now += 1000
+        library.db.tracked().upsert(work("a").copy(progress = 4, updatedAtMillis = now))
+        push()
+        assertEquals(1, calls.size)
+        push()
+        assertEquals(1, calls.size)
+    }
+
+    private fun record(score: Double, read: Double) = TrackerRecord("x", "a", "anilist", "1", null, "T", "", 1, score, read, 0, null, null, 1)
+
+    @Test fun theFirstPushReconcilesWithTheMihonRecord() = runBlocking {
+        signIn(anilist)
+        work("a", progress = 2)
+        link("a", "anilist", "1")
+        library.db.trackerRecords().upsertAll(listOf(record(8.0, 12.0)))
+        push()
+        assertTrue(calls.single().body.contains("\"scoreRaw\":80"), calls.single().body)
+        assertTrue(calls.single().body.contains("\"progress\":12"), calls.single().body)
+    }
+
+    @Test fun laterPushesUseTybasRowAlone() = runBlocking {
+        signIn(anilist)
+        work("a", progress = 2)
+        link("a", "anilist", "1")
+        library.db.trackerRecords().upsertAll(listOf(record(8.0, 12.0)))
+        push()
+        calls.clear()
+        library.db.tracked().upsert(work("a").copy(progress = 3, updatedAtMillis = 5))
+        push()
+        assertTrue(calls.single().body.contains("\"progress\":3"), calls.single().body)
+    }
+
+    @Test fun comicsGoToTheMangaList() = runBlocking {
+        signIn(mal)
+        work("c", ContentType.COMIC)
+        work("v", ContentType.VIDEO)
+        work("m", ContentType.MUSIC)
+        work("p", ContentType.PODCAST)
+        for ((id, remote) in listOf("c" to "11", "v" to "22", "m" to "33", "p" to "44")) link(id, "mal", remote)
+        push()
+        val paths = calls.map { it.url.substringAfter("/v2") }.sorted()
+        assertEquals(listOf("/anime/22/my_list_status", "/manga/11/my_list_status"), paths)
+        assertTrue(calls.all { it.method == HttpMethod.Patch })
+    }
+
+    @Test fun anExpiringMalTokenIsRefreshedFirst() = runBlocking {
+        signIn(mal, expiresAt = now + 3_600_000L)
+        work("c")
+        link("c", "mal", "11")
+        push()
+        assertEquals(2, calls.size)
+        assertTrue(calls[0].url.endsWith("/token"))
+        assertEquals("Bearer new", calls[1].auth)
+        val a = library.prefValue(trackerAccountPref(mal))!!
+        assertEquals("new", a.token)
+        assertEquals("newr", a.refreshToken)
+        assertEquals(now + 3_600_000L, a.expiresAtMillis)
+    }
+
+    @Test fun anAuthFailureAsksToSignInAgain() = runBlocking {
+        signIn(anilist)
+        signIn(mal)
+        work("a")
+        work("b")
+        link("a", "anilist", "1")
+        link("a", "mal", "5")
+        link("b", "mal", "6")
+        malPatch = HttpStatusCode.Unauthorized
+        val report = push()
+        assertTrue(library.prefValue(trackerAccountPref(mal))!!.needsLogin)
+        assertEquals(setOf(mal), report.failed)
+        assertEquals(1, saves().size)
+        // why: one PATCH, one refresh, one retried PATCH; the second work is not tried
+        assertEquals(listOf("PATCH", "POST", "PATCH"), calls.filter { it.url.contains("myanimelist") }.map { it.method.value })
+        calls.clear()
+        push()
+        assertTrue(calls.isEmpty())
+    }
+
+    @Test fun signingOutForgetsWhatWasPushed() = runBlocking {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        push()
+        assertEquals(1, saves().size)
+        library.set(trackerAccountPref(anilist), null)
+        push()
+        assertEquals(emptyMap(), library.prefValue(trackerPushedPref(anilist)))
+        signIn(anilist)
+        push()
+        assertEquals(2, saves().size)
+    }
+}

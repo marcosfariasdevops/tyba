@@ -7,6 +7,7 @@
     <string name="trackers_connect">连接</string>
     <string name="trackers_disconnect">断开连接</string>
     <string name="trackers_signed_in">已登录为 %1$s</string>
+    <string name="trackers_sign_in_again">已被 %1$s 登出。请重新连接以继续发送更改。</string>
     <string name="trackers_not_connected">未连接</string>
     <string name="trackers_waiting">正在等待浏览器…</string>
     <string name="trackers_cancel">取消</string>

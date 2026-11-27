@@ -7,6 +7,7 @@
     <string name="trackers_connect">Conectar</string>
     <string name="trackers_disconnect">Desconectar</string>
     <string name="trackers_signed_in">Conectado como %1$s</string>
+    <string name="trackers_sign_in_again">Desconectado do %1$s. Conecte de novo para continuar enviando as alterações.</string>
     <string name="trackers_not_connected">Não conectado</string>
     <string name="trackers_waiting">Aguardando o navegador…</string>
     <string name="trackers_cancel">Cancelar</string>

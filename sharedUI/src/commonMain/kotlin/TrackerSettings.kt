@@ -50,6 +50,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
 
     val state = when {
         client == null && account == null -> stringResource(Res.string.trackers_unavailable)
+        account != null && account.needsLogin -> stringResource(Res.string.trackers_sign_in_again, name)
         account != null -> stringResource(Res.string.trackers_signed_in, account.userName)
         waiting != null -> stringResource(Res.string.trackers_waiting)
         failed -> stringResource(Res.string.trackers_failed)
@@ -57,7 +58,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
     }
     SettingRow(setting, state, enabled = client != null || account != null) {
         when {
-            account != null -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
+            account != null && !account.needsLogin -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
 
             waiting != null -> TextButton({
                 waiting?.cancel()
@@ -87,6 +88,8 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                     uri.openUri(url)
                 }
             }, Modifier.testTag("tracker-connect-${service.scheme}")) { Text(stringResource(Res.string.trackers_connect)) }
+
+            account != null -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
         }
     }
 
