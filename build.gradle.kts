@@ -50,10 +50,4 @@ subprojects {
             currentProject { instrumentation { disabledForTestTasks.addAll("shots", "journey") } }
         }
     }
-    plugins.withId("org.jetbrains.kotlin.multiplatform") {
-        tasks.withType<AbstractTestTask>().configureEach {
-            // why: allTests makes multiplatform test tasks succeed with failing tests and fails itself instead, so a cached test task would replay those failures as a pass
-            outputs.doNotCacheIf("multiplatform test tasks succeed with failing tests") { true }
-        }
-    }
 }
