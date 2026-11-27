@@ -84,4 +84,10 @@ class FeedDensityTest {
         assertEquals(5, LayoutScreen.PLAYLISTS.maxColumnsFor(false, 1360))
         for (d in listOf(FeedDensity.AUTO, FeedDensity.LIST, grid(4))) for (w in listOf(0, 411, 1360)) assertEquals(feedColumns(d, w), LayoutScreen.FEED.columnsFor(d, w))
     }
+
+    @Test
+    fun searchResultsDefaultToAList() {
+        assertEquals(FeedDensity.LIST, LayoutScreen.SEARCH.default)
+        assertEquals(null, LayoutScreen.SEARCH.fallback)
+    }
 }

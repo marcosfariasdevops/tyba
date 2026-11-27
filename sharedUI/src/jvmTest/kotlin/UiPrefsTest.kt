@@ -6,6 +6,6 @@ import kotlin.test.Test
 
 class UiPrefsTest {
     @Test fun everyDeclaredPrefIsListedAndScoped() = runTest {
-        checkModulePrefs(LibrarySection::class.java, listOf(LanguagePref, StartSectionPref))
+        checkModulePrefs(LibrarySection::class.java, listOf(LanguagePref, StartSectionPref, HideSubscribedInSearchPref))
     }
 }

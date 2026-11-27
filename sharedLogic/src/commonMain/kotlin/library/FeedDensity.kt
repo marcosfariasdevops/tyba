@@ -32,7 +32,8 @@ public enum class LayoutScreen(
     PLAYLIST("device.playlist.density", FeedDensity.LIST),
     SUBSCRIPTIONS("device.subscriptions.density", FeedDensity.AUTO, CHANNEL_AUTO_CARD_DP, CHANNEL_MIN_CARD_DP),
     GROUPS("device.groups.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
-    SERIES("device.series.density", FeedDensity.AUTO);
+    SERIES("device.series.density", FeedDensity.AUTO),
+    SEARCH("device.search.density", FeedDensity.LIST);
 
     // why: grill 1: the existing Browse value is their default until they pick one
     public val fallback: LayoutScreen? get() = when (this) {
