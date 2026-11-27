@@ -83,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ComicShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -96,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
@@ -113,6 +113,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWork
@@ -171,11 +172,11 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var viewingCover by remember { mutableStateOf(false) }
     val pickCover = rememberCoverPicker(library, route.source, route.seriesId, scope, notices)
     // why: the page's scope, not the sheet's, so the queueing outlives the sheet closing
-    val queuing = rememberActionRunner(describe = { getString(Res.string.series_download_failed, it.errorText()) }, report = { notices.show(it) })
+    val queuing = rememberActionRunner(describe = { getString(body.words.queueFailed, it.errorText()) }, report = { notices.show(it) })
     val queue: (suspend () -> Int) -> Unit = { start ->
         queuing.run {
             val n = start()
-            notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(Res.plurals.series_download_queued, n, n))
+            notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(body.words.queued, n, n))
         }
     }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { downloads.downloadChapters(chapters) } }
@@ -198,7 +199,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
             if (shelfState != null && shelfState.selected.isNotEmpty()) {
-                ChapterSelectionBar(shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
+                ChapterSelectionBar(body.words, shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
             } else {
                 AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                     series?.takeIf { it.languages.size >= 2 }?.let { s ->
@@ -207,23 +208,23 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             reload++
                         }
                     }
-                    if (!body.comic) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
+                    if (!body.shelved) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                     sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                     OverflowAction { close ->
-                        if (body.comic) {
+                        if (body.shelved) {
                             OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) {
                                 close()
                                 picking = true
                             }
                         }
-                        if (body.comic) {
-                            OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add, enabled = series != null) {
+                        if (body.shelved) {
+                            OverflowItem(stringResource(body.words.new), Icons.Default.Add, enabled = series != null) {
                                 close()
                                 volumeDialog = VolumeDialog.Create()
                             }
                         }
-                        if (body.comic && shelfState?.custom?.isNotEmpty() == true) {
-                            OverflowItem(stringResource(Res.string.series_volume_restore), Icons.Default.Restore) {
+                        if (body.shelved && shelfState?.custom?.isNotEmpty() == true) {
+                            OverflowItem(stringResource(body.words.restore), Icons.Default.Restore) {
                                 close()
                                 volumeDialog = VolumeDialog.Restore
                             }
@@ -279,7 +280,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             )
                         }
                         LibraryButton(tracked, followed, enabled = series != null) { editing = true }
-                        if (body.comic) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
+                        if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { picking = true }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     TagChips(seriesTags, browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
                     series?.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), startExpanded = beside) }
@@ -287,15 +288,15 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
-                val layout = if (body.comic) comicLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
-                // why: ADR 0080, from a medium pane a comic's volumes and the chosen volume's chapters sit side by side
-                val volumePanes = body.comic && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
+                val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
+                // why: ADR 0080, 0093, from a medium pane the shelf and the chosen volume's entries sit side by side
+                val volumePanes = body.shelved && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
                     refreshing = true
                     reload++
                 }) {
                     if (volumePanes && shelfState != null) {
-                        ComicVolumePanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
+                        ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
@@ -316,7 +317,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             onReset = if (customCover != null) ({ scope.launch { library.resetCustomCover(route.source, route.seriesId) } }) else null,
         ) { viewingCover = false }
     }
-    if (picking) series?.let { s -> DownloadChaptersSheet(route.source, s.id, s.title, downloadChapters) { picking = false } }
+    if (picking) series?.let { s -> DownloadChaptersSheet(body.words, route.source, s.id, s.title, downloadChapters) { picking = false } }
     if (linking) {
         val s = series
         val member = NewMember(
@@ -386,8 +387,10 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
 internal class SeriesBody(
     val source: String,
     val info: SeriesInfo?,
-    /** The series opens in the reader (a comic): its sections are a shelf of volumes (ADR 0080). */
+    /** The series opens in the reader (a comic). */
     val comic: Boolean,
+    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0093). */
+    val shelved: Boolean,
     val sections: List<Section>,
     val section: Section?,
     val terms: Terms,
@@ -396,18 +399,21 @@ internal class SeriesBody(
     val select: (String) -> Unit,
     /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
     val more: (String) -> Unit,
-    /** The comic's shelf (ADR 0088); null for any other series, and until a comic's series is known. */
-    val shelf: ComicShelf? = null,
+    /** The shelf (ADR 0088, 0093); null for a series that is not shelved, and until the series is known. */
+    val shelf: SeriesShelf? = null,
     val shelfState: ShelfState? = null,
     /** The page can act on picked chapters (a media link's series tab cannot). */
     val selectable: Boolean = false,
 ) {
+    /** What the shelf calls its volumes and entries. */
+    val words: ShelfWords get() = ShelfWords.of(comic)
+
     /** The open section's entries so far; null until they first load. */
     internal val page: SectionPage? get() = section?.let { pages[it.id] }
 
-    /** The first openable entry of a comic's shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
+    /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
     val first: PlayItem? get() =
-        if (comic) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
+        if (shelved) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
 }
 
 /**
@@ -446,13 +452,14 @@ internal fun rememberSeriesBody(
     }
     val shelfState = st.shelf?.state?.collectAsState()?.value
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
-    val comic = (series?.type ?: fallbackType)?.opensIn == OpensIn.READER
-    return SeriesBody(source, info, comic, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
+    val type = series?.type ?: fallbackType
+    val comic = type?.opensIn == OpensIn.READER
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
 }
 
-/** [b]'s section tabs and entries, as items of a [MediaGrid]; a comic shows its shelf of volumes instead ([comicVolumes]), [volumeActions] act on a volume. */
+/** [b]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a volume. */
 internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, open: (PlayItem) -> Unit) {
-    if (b.comic) return comicVolumes(b, layout, open, volumeActions)
+    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
     val sections = b.sections
     val section = b.section
     val page = b.page
@@ -518,12 +525,12 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 }
 
 /**
- * The chapter picker of a comic series (#150): which chapters (unread, read or all) and how many, over every chapter of the series, skipping
+ * The entry picker of a shelved series (#150, ADR 0093): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
  * the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
+private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
     val downloads = LocalPlayerUi.current.downloads
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
     var limit by rememberSaveable { mutableStateOf<Int?>(10) }
@@ -542,9 +549,9 @@ private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle:
     val label: @Composable (String) -> Unit = { Text(it, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
     ModalBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
-            Text(stringResource(Res.string.series_download_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            label(stringResource(Res.string.series_download_which))
-            val sets = listOf(ChapterSet.UNREAD to Res.string.series_download_unread, ChapterSet.READ to Res.string.series_download_read, ChapterSet.ALL to Res.string.common_all)
+            Text(stringResource(words.pickTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            label(stringResource(words.pickWhich))
+            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to Res.string.common_all)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 sets.forEachIndexed { i, (v, name) ->
                     SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }
@@ -565,18 +572,18 @@ private fun DownloadChaptersSheet(source: String, seriesId: String, seriesTitle:
                     when {
                         loaded == null -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
 
-                        failure != null -> Text(stringResource(Res.string.series_download_load_failed, failure.errorText()), color = MaterialTheme.colorScheme.error)
+                        failure != null -> Text(stringResource(words.pickLoadFailed, failure.errorText()), color = MaterialTheme.colorScheme.error)
 
                         else -> {
                             Text(
                                 if (picked.isEmpty()) {
-                                    stringResource(Res.string.series_download_none)
+                                    stringResource(words.pickNone)
                                 } else {
-                                    pluralStringResource(Res.plurals.series_download_summary, picked.size, picked.size, chapterRanges(picked.mapNotNull { it.item.entry?.number }))
+                                    pluralStringResource(words.pickSummary, picked.size, picked.size, chapterRanges(picked.mapNotNull { it.item.entry?.number }))
                                 },
                                 style = MaterialTheme.typography.bodyLarge,
                             )
-                            Text(stringResource(Res.string.series_download_skipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(words.pickSkipped), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
