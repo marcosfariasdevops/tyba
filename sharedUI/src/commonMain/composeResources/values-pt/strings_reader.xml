@@ -8,7 +8,6 @@
     <string name="reader_next_chapter">Próximo capítulo</string>
     <string name="reader_settings">Opções de leitura</string>
     <string name="reader_mode">Modo de leitura</string>
-    <string name="reader_mode_hint">Para esta obra</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Da esquerda para a direita</string>
     <string name="reader_mode_rtl">Da direita para a esquerda</string>
@@ -64,6 +63,15 @@
     <string name="reader_skip_read">Pular capítulos lidos</string>
     <string name="reader_skip_read_hint">O próximo capítulo pula os que você terminou</string>
     <string name="reader_settings_close">Fechar as configurações de leitura</string>
+    <string name="reader_title">Leitor</string>
+    <string name="settings_reader_hint">Modo, layout, fundo</string>
+    <string name="reader_tab_reading">Leitura</string>
+    <string name="reader_tab_layout">Layout</string>
+    <string name="reader_tab_display">Exibição</string>
+    <string name="reader_saved_for_work">As mudanças aqui ficam salvas para esta obra. As outras seguem Configurações &gt; Leitor.</string>
+    <string name="reader_saved_as_default">Este capítulo não faz parte de uma obra, então as mudanças aqui alteram o padrão em Configurações &gt; Leitor.</string>
+    <string name="reader_use_defaults">Usar o padrão</string>
+    <string name="reader_defaults_hint">Toda obra abre com estas opções. Uma mudança feita no leitor fica salva só para aquela obra.</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d capítulo faltando no meio</item>
         <item quantity="other">%1$d capítulos faltando no meio</item>

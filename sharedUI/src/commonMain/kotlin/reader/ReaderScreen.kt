@@ -129,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -160,7 +159,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         library.reading.value = true
         onDispose { library.reading.value = false }
     }
-    val (surface, content) = readerColors(rememberPref(library, ReaderBackgroundPref).value)
+    val (surface, content) = readerColors(rememberReaderPref(library, ReaderBackgroundPref, chapter).value)
     // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
@@ -192,7 +191,7 @@ private fun ReaderChapter(library: Library, chapter: PlayItem, onOpen: (PlayItem
     val mode by remember(ref?.seriesId, series) {
         if (ref == null) library.pref(ReadingModePref) else library.readingMode(chapter.source, ref.seriesId, series?.resolvedReadingMode())
     }.collectAsState(null)
-    val skipRead = rememberPref(library, SkipReadPref).value
+    val skipRead = rememberReaderPref(library, SkipReadPref, chapter).value
     val around by produceState(Around(), ref, skipRead) {
         value = if (ref == null) {
             Around(known = true)
@@ -297,13 +296,13 @@ private fun Pages(
     val scope = rememberCoroutineScope()
     val sizes = remember(pages) { mutableStateListOf<PageSize?>().apply { pages.images.forEach { add(if (it.width != null && it.height != null) PageSize(it.width!!, it.height!!) else null) } } }
     val onSize = { i: Int, s: PageSize -> if (sizes.getOrNull(i) == null) sizes[i] = s }
-    val gap = rememberPref(library, PageGapPref).value
-    val perScreen = rememberPref(library, PagesPerScreenPref).value
-    val fit = rememberPref(library, PageFitPref).value
-    val firstAlone = rememberPref(library, FirstPageAlonePref).value
-    val zoomStart = rememberPref(library, ZoomStartPref).value
-    val zones = rememberPref(library, TapZonesPref).value
-    val pageChip = rememberPref(library, PageChipPref).value
+    val gap = rememberReaderPref(library, PageGapPref, chapter).value
+    val perScreen = rememberReaderPref(library, PagesPerScreenPref, chapter).value
+    val fit = rememberReaderPref(library, PageFitPref, chapter).value
+    val firstAlone = rememberReaderPref(library, FirstPageAlonePref, chapter).value
+    val zoomStart = rememberReaderPref(library, ZoomStartPref, chapter).value
+    val zones = rememberReaderPref(library, TapZonesPref, chapter).value
+    val pageChip = rememberReaderPref(library, PageChipPref, chapter).value
     // why: until the data saver's state is known nothing is preloaded, so a metered start does not fetch pages ahead
     val imagesBlocked by remember(library) { library.networkImagesBlocked() }.collectAsState(true)
     // why: the page in reading order the reader is on; it outlives a change of mode or window, which re-pairs the screens around it

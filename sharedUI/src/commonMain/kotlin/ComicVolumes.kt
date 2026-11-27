@@ -457,9 +457,13 @@ internal fun ChapterSelectionBar(count: Int, onClear: () -> Unit, onMove: () -> 
 }
 
 /** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
+
+/** The sizes a block of chapters can take on the series page. */
+internal val ChaptersPerGroupOptions: List<Int> = listOf(5, 10, 20, 25, 50)
+
 @Composable
 internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true) {
-    val options = listOf(5, 10, 20, 25, 50)
+    val options = ChaptersPerGroupOptions
     Column(modifier.fillMaxWidth()) {
         if (titled) Text(stringResource(Res.string.series_volume_per_group), style = MaterialTheme.typography.titleSmall)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
