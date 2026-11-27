@@ -98,32 +98,95 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0080, a comic's volumes are a shelf of covers and only the chosen volume's chapters are listed, as compact rows
+// why: ADR 0080, 0093, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
+
+/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0093). */
+internal class ShelfWords(
+    val shelf: StringResource,
+    val entries: PluralStringResource,
+    val done: StringResource,
+    val finishedCount: StringResource,
+    val download: StringResource,
+    val new: StringResource,
+    val edit: StringResource,
+    val renameTitle: StringResource,
+    val changeEntries: StringResource,
+    val delete: StringResource,
+    val options: StringResource,
+    val other: StringResource,
+    val from: StringResource,
+    val to: StringResource,
+    val rangeHint: StringResource,
+    val restore: StringResource,
+    val restoreBody: StringResource,
+    val move: StringResource,
+    val perGroup: StringResource,
+    val pickTitle: StringResource,
+    val pickWhich: StringResource,
+    val pickUnfinished: StringResource,
+    val pickFinished: StringResource,
+    val pickNone: StringResource,
+    val pickSkipped: StringResource,
+    val pickLoadFailed: StringResource,
+    val pickSummary: PluralStringResource,
+    val queueFailed: StringResource,
+    val queued: PluralStringResource,
+) {
+    companion object {
+        val COMIC = ShelfWords(
+            Res.string.series_volumes, Res.plurals.series_volume_chapters, Res.string.series_volume_done, Res.string.series_volume_finished_count,
+            Res.string.series_volume_download, Res.string.series_volume_new, Res.string.series_volume_edit, Res.string.series_volume_rename_title,
+            Res.string.series_volume_change_chapters, Res.string.series_volume_delete, Res.string.series_volume_options, Res.string.series_volume_other,
+            Res.string.series_volume_from, Res.string.series_volume_to, Res.string.series_volume_range_hint, Res.string.series_volume_restore,
+            Res.string.series_volume_restore_body, Res.string.series_volume_move, Res.string.series_volume_per_group,
+            Res.string.series_download_title, Res.string.series_download_which, Res.string.series_download_unread, Res.string.series_download_read,
+            Res.string.series_download_none, Res.string.series_download_skipped, Res.string.series_download_load_failed, Res.plurals.series_download_summary,
+            Res.string.series_download_failed, Res.plurals.series_download_queued,
+        )
+        val VIDEO = ShelfWords(
+            Res.string.series_seasons, Res.plurals.series_season_episodes, Res.string.series_season_done, Res.string.series_season_finished_count,
+            Res.string.series_season_download, Res.string.series_season_new, Res.string.series_season_edit, Res.string.series_season_rename_title,
+            Res.string.series_season_change_episodes, Res.string.series_season_delete, Res.string.series_season_options, Res.string.series_season_other,
+            Res.string.series_season_from, Res.string.series_season_to, Res.string.series_season_range_hint, Res.string.series_season_restore,
+            Res.string.series_season_restore_body, Res.string.series_season_move, Res.string.series_season_per_group,
+            Res.string.series_season_download_title, Res.string.series_season_download_which, Res.string.series_season_download_unwatched,
+            Res.string.series_season_download_watched, Res.string.series_season_download_none, Res.string.series_season_download_skipped,
+            Res.string.series_season_download_load_failed, Res.plurals.series_season_download_summary,
+            Res.string.series_season_download_failed, Res.plurals.series_season_download_queued,
+        )
+
+        /** A comic's words, or a video series'. */
+        fun of(comic: Boolean): ShelfWords = if (comic) COMIC else VIDEO
+    }
+}
 
 private val SHELF_COVER = 72.dp
 private val PANE_COVER = 88.dp
 
-/** The grid a comic's chapters list in: one column of rows. */
+/** The grid a shelf's entries list in: one column of rows. */
 @Composable
-internal fun comicLayout(width: Dp): GridLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false, margin = LocalGridMargin.current, fixedColumns = 1)
+internal fun shelfLayout(width: Dp): GridLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false, margin = LocalGridMargin.current, fixedColumns = 1)
 
 /** The dialogs of a comic's volumes. */
 internal sealed interface VolumeDialog {
@@ -141,8 +204,8 @@ internal class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDi
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
-/** A comic's volumes as one page: the shelf in a row (from two volumes), then the chosen volume's chapters. */
-internal fun LazyGridScope.comicVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
+/** A shelved series' volumes as one page: the shelf in a row (from two volumes), then the chosen volume's chapters. */
+internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) return loadingSkeletons(layout, 6)
     if (st.volumes.isEmpty()) {
@@ -159,7 +222,7 @@ internal fun LazyGridScope.comicVolumes(b: SeriesBody, layout: GridLayout, open:
  * beside, and the chosen volume's chapters in a pane of their own.
  */
 @Composable
-internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Composable (Dp) -> Unit)?, open: (PlayItem) -> Unit, actions: VolumeActions?) {
+internal fun ShelfPanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Composable (Dp) -> Unit)?, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val margin = LocalGridMargin.current
     val shelfWidth = width * 0.42f
     Row(Modifier.fillMaxSize().testTag("volume-panes")) {
@@ -169,9 +232,9 @@ internal fun ComicVolumePanes(b: SeriesBody, st: ShelfState, width: Dp, header: 
             contentPadding = PaddingValues(start = (margin - Spacing.sm).coerceAtLeast(0.dp), end = Spacing.sm, bottom = Spacing.lg),
         ) {
             header?.let { h -> item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h(shelfWidth) } }
-            item(key = "shelf-title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { SectionHeader(stringResource(Res.string.series_volumes), inset = Spacing.sm) }
+            item(key = "shelf-title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { SectionHeader(stringResource(b.words.shelf), inset = Spacing.sm) }
             items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, PANE_COVER) }
-            if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(PANE_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+            if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, PANE_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
         }
         Surface(
             Modifier.weight(1f).fillMaxHeight().padding(end = margin, bottom = Spacing.lg),
@@ -194,13 +257,13 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, inset: Dp, actions: Volum
         contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
     ) {
         items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER) }
-        if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(SHELF_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+        if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, SHELF_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
     }
 }
 
 /** The shelf's last tile: a blank cover that opens the New volume dialog. */
 @Composable
-private fun NewVolumeTile(width: Dp, enabled: Boolean, onClick: () -> Unit) {
+private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClick: () -> Unit) {
     Column(
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium).then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(Spacing.sm).testTag("volume-new"),
     ) {
@@ -208,7 +271,7 @@ private fun NewVolumeTile(width: Dp, enabled: Boolean, onClick: () -> Unit) {
             Modifier.width(width).aspectRatio(PORTRAIT_ASPECT).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(stringResource(Res.string.series_volume_new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(stringResource(words.new), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -218,21 +281,21 @@ private fun volumeTitle(b: SeriesBody, v: ShelfVolume): String = when (val t = v
     is VolumeTitle.Named -> t.text
     is VolumeTitle.Numbered -> sectionName(b.terms.section, t.number)
     is VolumeTitle.Range -> t.text
-    VolumeTitle.Other -> stringResource(Res.string.series_volume_other)
+    VolumeTitle.Other -> stringResource(b.words.other)
 }
 
 private class VolumeState(val label: String?, val done: Boolean)
 
 /** How far volume [v] is read, from history: Read, 6/11, 6 read, or its chapter count when none is read. */
 @Composable
-private fun volumeState(v: ShelfVolume): VolumeState {
+private fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
     val total = v.count
     val finished = v.finished
     return when {
-        total != null && total > 0 && finished >= total -> VolumeState(stringResource(Res.string.series_volume_done), true)
-        finished == 0 && !v.started -> VolumeState(total?.let { pluralStringResource(Res.plurals.series_volume_chapters, it, it) }, false)
+        total != null && total > 0 && finished >= total -> VolumeState(stringResource(words.done), true)
+        finished == 0 && !v.started -> VolumeState(total?.let { pluralStringResource(words.entries, it, it) }, false)
         total != null -> VolumeState(stringResource(Res.string.series_volume_progress, finished, total), false)
-        else -> VolumeState(stringResource(Res.string.series_volume_finished_count, finished), false)
+        else -> VolumeState(stringResource(words.finishedCount, finished), false)
     }
 }
 
@@ -240,7 +303,7 @@ private fun volumeState(v: ShelfVolume): VolumeState {
 @Composable
 private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp) {
     val selected = v.id == st.open?.id
-    val state = volumeState(v)
+    val state = volumeState(b.words, v)
     val library = LocalPlayerUi.current.library
     val custom = v.custom
     val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
@@ -279,7 +342,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp)
                     AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = PORTRAIT_ASPECT, watched = state.done)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
@@ -329,7 +392,11 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
         else -> {
             items(v.chapters, key = { "${v.id}/${it.id}" }, contentType = { "chapter" }) { chapter ->
                 val play = chapter.toPlayItem(b.source)
-                ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
+                if (b.comic) {
+                    ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
+                } else {
+                    EpisodeRow(b, st, play, chapter.publishedAtMillis, chapter.language) { open(play) }
+                }
             }
             if (v.more) {
                 item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
@@ -344,7 +411,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 
 @Composable
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
-    val line = listOfNotNull(v.numbers, v.count?.let { pluralStringResource(Res.plurals.series_volume_chapters, it, it) }).joinToString(" · ").ifEmpty { null }
+    val line = listOfNotNull(v.numbers, v.count?.let { pluralStringResource(b.words.entries, it, it) }).joinToString(" · ").ifEmpty { null }
     val custom = v.custom
     val library = LocalPlayerUi.current.library
     val pickCover = rememberCoverPicker(library, b.source, custom?.let { volumeCoverRef(it) }.orEmpty(), rememberCoroutineScope(), LocalNotices.current)
@@ -358,18 +425,18 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
             TextButton({ actions.download(v.volume) }, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
                 Icon(Icons.Default.Download, null, Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(Res.string.series_volume_download))
+                Text(stringResource(b.words.download))
             }
             Box {
                 var open by remember { mutableStateOf(false) }
-                IconAction(Icons.Default.MoreVert, stringResource(Res.string.series_volume_options), { open = true })
+                IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
                 DropdownMenu(open, { open = false }) {
                     if (custom != null) {
                         OverflowItem(stringResource(Res.string.series_volume_rename), Icons.Default.Edit) {
                             open = false
                             actions.show(VolumeDialog.Rename(custom))
                         }
-                        OverflowItem(stringResource(Res.string.series_volume_change_chapters), Icons.Default.Tune) {
+                        OverflowItem(stringResource(b.words.changeEntries), Icons.Default.Tune) {
                             open = false
                             actions.show(VolumeDialog.Edit(custom))
                         }
@@ -377,18 +444,18 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                             open = false
                             pickCover()
                         }
-                        OverflowItem(stringResource(Res.string.series_volume_delete), Icons.Default.Delete) {
+                        OverflowItem(stringResource(b.words.delete), Icons.Default.Delete) {
                             open = false
                             actions.delete(custom)
                         }
                     }
                     if (v.volume.kind == VolumeKind.BLOCK) {
-                        OverflowItem(stringResource(Res.string.series_volume_per_group), Icons.Default.Tune) {
+                        OverflowItem(stringResource(b.words.perGroup), Icons.Default.Tune) {
                             open = false
                             actions.show(VolumeDialog.BlockSize)
                         }
                     }
-                    OverflowItem(stringResource(Res.string.series_volume_new), Icons.Default.Add) {
+                    OverflowItem(stringResource(b.words.new), Icons.Default.Add) {
                         open = false
                         actions.show(VolumeDialog.Create())
                     }
@@ -434,11 +501,36 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
     )
 }
 
+/** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0093). */
+@Composable
+private fun EpisodeRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, language: String?, onClick: () -> Unit) {
+    val library = LocalPlayerUi.current.library
+    val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
+    val seen = st.progress[play.itemId]
+    val shelf = b.shelf
+    val selecting = st.selected.isNotEmpty()
+    val picked = play.itemId in st.selected
+    MediaRow(
+        play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
+        modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, language?.let(::languageName), publishedAtMillis?.let { relativeTime(it) })
+            .joinToString(" · ").ifEmpty { null },
+        metaLeading = language?.let { { LanguageFlag(it) } },
+        status = entryStatus(play),
+        statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        progress = seen?.takeIf { !it.finished }?.progress?.fraction,
+        watched = status.watched, downloaded = status.downloaded, creatorLink = false,
+        badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
+        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(play.itemId) } },
+        selected = if (selecting) picked else null,
+    )
+}
+
 /** The bar of a selection of chapters: Material's contextual top bar, with a close button and the move action. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ChapterSelectionBar(count: Int, onClear: () -> Unit, onMove: () -> Unit) {
-    val move = stringResource(Res.string.series_volume_move)
+internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, onMove: () -> Unit) {
+    val move = stringResource(words.move)
     TopAppBar(
         title = { Text(stringResource(Res.string.series_selected, count)) },
         modifier = Modifier.testTag("chapter-selection"),
@@ -456,16 +548,15 @@ internal fun ChapterSelectionBar(count: Int, onClear: () -> Unit, onMove: () -> 
     )
 }
 
-/** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
-
 /** The sizes a block of chapters can take on the series page. */
 internal val ChaptersPerGroupOptions: List<Int> = listOf(5, 10, 20, 25, 50)
 
+/** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
 @Composable
-internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true) {
+internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true, words: ShelfWords = ShelfWords.COMIC) {
     val options = ChaptersPerGroupOptions
     Column(modifier.fillMaxWidth()) {
-        if (titled) Text(stringResource(Res.string.series_volume_per_group), style = MaterialTheme.typography.titleSmall)
+        if (titled) Text(stringResource(words.perGroup), style = MaterialTheme.typography.titleSmall)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
             options.forEachIndexed { i, o ->
                 SegmentedButton(o == value, { onPick(o) }, SegmentedButtonDefaults.itemShape(i, options.size)) { Text(o.toString(), maxLines = 1) }
@@ -479,10 +570,11 @@ internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modif
 internal fun VolumeDialogs(library: Library, source: String, seriesId: String, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
     val scope = rememberCoroutineScope()
     val close = { change(null) }
+    val words = body.words
     when (dialog) {
         null -> {}
 
-        is VolumeDialog.Create -> VolumeForm(stringResource(Res.string.series_volume_new), null, true, { name, from, to ->
+        is VolumeDialog.Create -> VolumeForm(words, stringResource(words.new), null, true, { name, from, to ->
             scope.launch {
                 val made = library.addCustomVolume(source, seriesId, name, from, to, dialog.itemIds)
                 body.shelf?.clearSelection()
@@ -490,17 +582,17 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             }
         }, close)
 
-        is VolumeDialog.Edit -> VolumeForm(stringResource(Res.string.series_volume_edit), dialog.volume, true, { name, from, to ->
+        is VolumeDialog.Edit -> VolumeForm(words, stringResource(words.edit), dialog.volume, true, { name, from, to ->
             scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name, fromNumber = from, toNumber = to)) }
         }, close)
 
-        is VolumeDialog.Rename -> VolumeForm(stringResource(Res.string.series_volume_rename_title), dialog.volume, false, { name, _, _ ->
+        is VolumeDialog.Rename -> VolumeForm(words, stringResource(words.renameTitle), dialog.volume, false, { name, _, _ ->
             scope.launch { library.updateCustomVolume(dialog.volume.copy(title = name)) }
         }, close)
 
         VolumeDialog.Move -> AlertDialog(
             onDismissRequest = close,
-            title = { Text(stringResource(Res.string.series_volume_move)) },
+            title = { Text(stringResource(words.move)) },
             text = {
                 Column {
                     body.shelfState?.custom.orEmpty().forEach { v ->
@@ -515,7 +607,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                         )
                     }
                     ListItem(
-                        { Text(stringResource(Res.string.series_volume_new)) },
+                        { Text(stringResource(words.new)) },
                         Modifier.clickable { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
                         leadingContent = { Icon(Icons.Default.Add, null) },
                     )
@@ -526,18 +618,18 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
         )
 
         VolumeDialog.BlockSize -> {
-            val perGroup = rememberPref(library, VolumeBlockPref)
+            val perGroup = rememberPref(library, blockPrefOf(body.info?.series?.type ?: ContentType.COMIC))
             AlertDialog(
                 onDismissRequest = close,
-                title = { Text(stringResource(Res.string.series_volume_per_group)) },
-                text = { ChaptersPerGroup(perGroup.value, perGroup::set, titled = false) },
+                title = { Text(stringResource(words.perGroup)) },
+                text = { ChaptersPerGroup(perGroup.value, perGroup::set, titled = false, words = words) },
                 confirmButton = { TextButton(close) { Text(stringResource(Res.string.common_done)) } },
             )
         }
 
         VolumeDialog.Restore -> ConfirmDialog(
-            title = stringResource(Res.string.series_volume_restore),
-            text = stringResource(Res.string.series_volume_restore_body),
+            title = stringResource(words.restore),
+            text = stringResource(words.restoreBody),
             confirmLabel = stringResource(Res.string.series_volume_restore_confirm),
             onConfirm = { scope.launch { library.clearCustomVolumes(source, seriesId) } },
             onDismiss = close,
@@ -547,7 +639,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
 
 /** The form of an own volume: its name and, with [ranges], the chapter numbers it spans (either end may stay empty). */
 @Composable
-private fun VolumeForm(title: String, initial: CustomVolume?, ranges: Boolean, onSave: (String, Double?, Double?) -> Unit, onDismiss: () -> Unit) {
+private fun VolumeForm(words: ShelfWords, title: String, initial: CustomVolume?, ranges: Boolean, onSave: (String, Double?, Double?) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(initial?.title.orEmpty()) }
     var from by remember { mutableStateOf(initial?.fromNumber?.let { entryNumberText(it) }.orEmpty()) }
     var to by remember { mutableStateOf(initial?.toNumber?.let { entryNumberText(it) }.orEmpty()) }
@@ -560,10 +652,10 @@ private fun VolumeForm(title: String, initial: CustomVolume?, ranges: Boolean, o
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("volume-title"), label = { Text(stringResource(Res.string.series_volume_name)) }, singleLine = true)
                 if (ranges) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        OutlinedTextField(from, { from = it }, Modifier.weight(1f).testTag("volume-from"), label = { Text(stringResource(Res.string.series_volume_from)) }, singleLine = true)
-                        OutlinedTextField(to, { to = it }, Modifier.weight(1f).testTag("volume-to"), label = { Text(stringResource(Res.string.series_volume_to)) }, singleLine = true)
+                        OutlinedTextField(from, { from = it }, Modifier.weight(1f).testTag("volume-from"), label = { Text(stringResource(words.from)) }, singleLine = true)
+                        OutlinedTextField(to, { to = it }, Modifier.weight(1f).testTag("volume-to"), label = { Text(stringResource(words.to)) }, singleLine = true)
                     }
-                    Text(stringResource(Res.string.series_volume_range_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(words.rangeHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },

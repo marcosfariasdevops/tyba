@@ -21,18 +21,18 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** A comic's shelf (ADR 0080, 0088), over fake sources that are JS bundles. */
+/** A series' shelf (ADR 0080, 0088, 0093), over fake sources that are JS bundles. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ComicShelfTest {
+class SeriesShelfTest {
     private var db = testDatabase()
 
     // why: one section that pages its chapters 10 at a time, so the walk must follow every cursor; [failAfter] makes a later page throw
-    private fun pagedCode(count: Int, sectionOf: String = "null", failAfter: Boolean = false) = """
+    private fun pagedCode(count: Int, sectionOf: String = "null", failAfter: Boolean = false, type: String = "comic") = """
 const sectionOf = (n) => $sectionOf;
-const ch = (n) => ({ id: "c" + n, type: "comic", title: "Ch " + n, url: "https://c.test/" + n,
+const ch = (n) => ({ id: "c" + n, type: "$type", title: "Ch " + n, url: "https://c.test/" + n,
   entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "all", section: sectionOf(n), number: n } });
 globalThis.extension = {
-  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sections: [ { id: "all", title: "All", entryCount: $count } ] }; },
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "$type", sections: [ { id: "all", title: "All", entryCount: $count } ] }; },
   async section(seriesId, sectionId, cursor) {
     if ($failAfter && cursor) throw new Error("boom");
     const from = cursor ? Number(cursor) : 1;
@@ -64,12 +64,12 @@ globalThis.extension = {
         )
     }
 
-    private fun shelf(lib: Library, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): ComicShelf = runBlocking {
+    private fun shelf(lib: Library, chosen: String? = null, selectable: Boolean = false, scope: CoroutineScope): SeriesShelf = runBlocking {
         val series: Series = lib.seriesInfo(SRC, "m").series
-        lib.comicShelf(scope, SRC, series, chosen, selectable)
+        lib.seriesShelf(scope, SRC, series, chosen, selectable)
     }
 
-    private fun run(code: String, body: suspend (Library, CoroutineScope, (String?, Boolean) -> ComicShelf) -> Unit) = runBlocking {
+    private fun run(code: String, body: suspend (Library, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
         db = testDatabase()
         val lib = library(code)
         val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob())
@@ -81,7 +81,7 @@ globalThis.extension = {
         }
     }
 
-    private suspend fun ComicShelf.until(p: (ShelfState) -> Boolean): ShelfState = withTimeout(10_000) { state.first(p) }
+    private suspend fun SeriesShelf.until(p: (ShelfState) -> Boolean): ShelfState = withTimeout(10_000) { state.first(p) }
 
     private fun ShelfState.volume(id: String) = volumes.first { it.id == id }
 
@@ -90,6 +90,15 @@ globalThis.extension = {
         assertEquals(listOf(VolumeKind.BLOCK, VolumeKind.BLOCK, VolumeKind.BLOCK), s.volumes.map { it.volume.kind })
         assertEquals(listOf(10, 10, 5), s.volumes.map { it.chapters.size })
         assertEquals((1..25).map { "c$it" }, s.volumes.flatMap { v -> v.chapters.map { it.id } })
+    }
+
+    @Test fun aVideoSeriesBlocksByTheEpisodePref() = run(pagedCode(60, type = "video")) { lib, _, make ->
+        lib.set(VolumeBlockPref, 10)
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 3 }
+        assertEquals(listOf(25, 25, 10), s.volumes.map { it.chapters.size })
+        lib.set(EpisodeBlockPref, 50)
+        val wider = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
+        assertEquals(listOf(50, 10), wider.volumes.map { it.chapters.size })
     }
 
     @Test fun severalSectionsWithoutOwnVolumesAreTheSourcesSectionsAndNeverWalk() = run(sectionsCode()) { _, _, make ->

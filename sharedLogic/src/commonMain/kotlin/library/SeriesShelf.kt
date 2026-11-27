@@ -47,13 +47,12 @@ public data class ShelfVolume(
     val title: VolumeTitle,
     /** The own volume behind it; null for every other kind. */
     val custom: CustomVolume?,
-    /** Its chapters loaded so far, in order, each with its entry ref: all of them, except a source volume's, which page in ([ComicShelf.more]). */
+    /** Its chapters loaded so far, in order, each with its entry ref: all of them, except a source volume's, which page in ([SeriesShelf.more]). */
     val chapters: List<Item>,
     /** Null until a source volume's first page arrives; true once every chapter is known (every page arrived without an error). */
     val complete: Boolean?,
     /** A source volume has another page. */
     val more: Boolean,
-    /** Why its last page failed. */
     val error: String?,
     /** Its chapter count when known: the chapters once complete, else the section's entry count. */
     val count: Int?,
@@ -68,7 +67,7 @@ public data class ShelfVolume(
     val id: String get() = volume.id
 }
 
-/** What a comic's page draws. */
+/** What a shelved series' page draws. */
 public data class ShelfState(
     val volumes: List<ShelfVolume> = emptyList(),
     /** The volume whose chapters are listed. */
@@ -76,7 +75,6 @@ public data class ShelfState(
     /** The volume the user chose, to keep across a recreation of the page; null when the shelf picked [open] itself. */
     val chosen: String? = null,
     val walk: ShelfWalk = ShelfWalk.NOT_NEEDED,
-    /** Why the walk failed. */
     val walkError: String? = null,
     /** The first openable chapter as the source lists it: what Read starts with nothing to continue. */
     val first: Item? = null,
@@ -105,11 +103,11 @@ private data class Raw(
 )
 
 /**
- * A comic's shelf (ADR 0080, 0088): every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
+ * A series' shelf (ADR 0080, 0088, 0093), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
  * title inputs and reads, and the chapters Download volume queues. Not thread-safe: call from one dispatcher (the UI's).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-public class ComicShelf internal constructor(
+public class SeriesShelf internal constructor(
     private val scope: CoroutineScope,
     private val library: Library,
     private val source: String,
@@ -128,7 +126,7 @@ public class ComicShelf internal constructor(
 
     init {
         scope.launch { library.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
-        scope.launch { library.pref(VolumeBlockPref).collect { b -> raw.update { it.copy(blockSize = b) } } }
+        scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
         scope.launch { library.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
         scope.launch { library.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
         scope.launch {
@@ -277,7 +275,7 @@ public class ComicShelf internal constructor(
         val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId) }
         val resume = r.continuing
         val open = shelf.firstOrNull { it.id == r.chosen }
-            // why: a comic opens on the volume holding the chapter to continue, the way a reader picks up a book where they left it
+            // why: a series opens on the volume holding the entry to continue, the way a reader picks up a book where they left it
             ?: resume?.let { c -> shelf.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == c.entry?.sectionId else c.itemId in it.volume.itemIds } }
             ?: shelf.firstOrNull()
         val first = (sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().firstOrNull { it.openable }) ?: walked.orEmpty().firstOrNull { it.openable }
@@ -316,8 +314,8 @@ public class ComicShelf internal constructor(
 }
 
 /**
- * The shelf of comic [series] on [source], living in [scope]. [chosen]: a volume the user picked before (a saved id); [selectable]: the page
+ * The shelf of [series] (a comic or a video series) on [source], living in [scope]. [chosen]: a volume the user picked before (a saved id); [selectable]: the page
  * can act on picked chapters (the series page can, a media link's tab cannot).
  */
-public fun Library.comicShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): ComicShelf =
-    ComicShelf(scope, this, source, series, chosen, selectable)
+public fun Library.seriesShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf =
+    SeriesShelf(scope, this, source, series, chosen, selectable)

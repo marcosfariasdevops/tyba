@@ -46,5 +46,8 @@ public val ContentType.archivable: Boolean get() = traits().archivable
 /** Whether the art is square cover art rather than a 16:9 frame: the audio-only look. */
 public val ContentType.squareArt: Boolean get() = traits().squareArt
 
+/** Whether a series of this type shows its sections as a shelf (ADR 0080, 0093): comics and video; music and podcasts keep tabs. */
+public val ContentType.shelved: Boolean get() = this == ContentType.COMIC || this == ContentType.VIDEO
+
 /** Which screen opens an item of this type. */
 public val ContentType.opensIn: OpensIn get() = if (paged) OpensIn.READER else OpensIn.PLAYER
