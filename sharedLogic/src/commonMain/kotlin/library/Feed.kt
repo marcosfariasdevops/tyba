@@ -2,15 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transform
 
 public data class FeedFilter(
@@ -98,7 +101,20 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
 }
 
 // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
+private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> =
+    feedRows(filter, text, scope, mode, d, hideWatched, limit).settled()
+
+// why: a refresh and every applied sync batch write feed_items many times; each write re-reads the page and recomposes the grid.
+// The first read of a query (a new filter or setting) stays immediate.
+private const val FEED_DEBOUNCE_MILLIS = 1_000L
+
+@OptIn(FlowPreview::class)
+private fun Flow<List<FeedItem>>.settled(): Flow<List<FeedItem>> = flow {
+    var first = true
+    emitAll(debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })
+}
+
+private fun Library.feedRows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
     val dao = db.feed()
     when {
         categories.isEmpty() -> dao.observeFiltered(
