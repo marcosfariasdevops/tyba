@@ -56,6 +56,7 @@ class MediaLinkMatchingTest {
 
     @Test
     fun subscriptionsSuggestsAPairAndDismissRemembersIt() = runComposeUiTest {
+        kotlinx.coroutines.debug.DebugProbes.install()
         val db = testDatabase()
         val lib = testLibrary(db)
         runBlocking {
@@ -86,10 +87,9 @@ class MediaLinkMatchingTest {
         probe("feedCount", db.feed().observeCount())
         probe("linkSuggestions", lib.linkSuggestions())
         println("DIAG recent=" + runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { db.feed().recent("youtube", "UCa", 200).size } })
-        for ((t, st) in Thread.getAllStackTraces()) {
-            println("DIAG THREAD ${t.name} ${t.state}")
-            st.take(25).forEach { println("DIAG   at $it") }
-        }
+        val dump = java.io.ByteArrayOutputStream()
+        kotlinx.coroutines.debug.DebugProbes.dumpCoroutines(java.io.PrintStream(dump))
+        dump.toString().lines().forEach { println("DIAG CO $it") }
     }
 
     @Test
