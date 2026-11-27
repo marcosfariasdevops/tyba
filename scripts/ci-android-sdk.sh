@@ -8,7 +8,7 @@ if [ ! -d "$sdk/platforms/android-37.0" ]; then
   fi
   rm -rf /tmp/ct "$sdk/cmdline-tools/latest"
   mkdir -p "$sdk/cmdline-tools"
-  curl -sSLo /tmp/ct.zip "https://dl.google.com/android/repository/$tools"
+  curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --speed-limit 1024 --speed-time 60 -o /tmp/ct.zip "https://dl.google.com/android/repository/$tools"
   unzip -q /tmp/ct.zip -d /tmp/ct
   mv /tmp/ct/cmdline-tools "$sdk/cmdline-tools/latest"
   # why: yes dies of SIGPIPE once sdkmanager stops reading, which set -e would treat as a failure

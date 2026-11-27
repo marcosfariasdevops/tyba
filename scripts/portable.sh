@@ -25,7 +25,7 @@ mkdir -p "$CACHE"
 
 download_once() {
   url=$1 file=$CACHE/$2 sha=${3:-}
-  if [ ! -s "$file" ]; then curl -fsSL -o "$file.part" "$url" && mv "$file.part" "$file"; fi
+  if [ ! -s "$file" ]; then curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$file.part" "$url" && mv "$file.part" "$file"; fi
   [ -z "$sha" ] || echo "$sha  $file" | sha256sum -c --quiet -
 }
 
