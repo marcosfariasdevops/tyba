@@ -25,8 +25,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val SECTIONS_SRC = "test.ext"
-private fun entry(id: String) = Item(id, ContentType.VIDEO, id.uppercase(), "u")
-private val show = Series("sr", "Show", "u", sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
+private fun entry(id: String) = Item(id, ContentType.PODCAST, id.uppercase(), "u")
+
+// why: a podcast keeps the section tabs (ADR 0093), so the holder pages its sections itself
+private val show = Series("sr", "Show", "u", type = ContentType.PODCAST, sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private class Rig(
@@ -57,7 +59,7 @@ private class Rig(
         },
         shelfOf = { s, series, _ ->
             shelfScopes += s
-            library.comicShelf(s, SECTIONS_SRC, series)
+            library.seriesShelf(s, SECTIONS_SRC, series)
         },
     )
 
@@ -224,6 +226,22 @@ class SeriesSectionsTest {
             assertEquals(2, shelfScopes.size)
             assertFalse(shelfScopes[0].isActive)
             assertTrue(shelfScopes[1].isActive)
+        }
+    }
+
+    @Test
+    fun aVideoSeriesIsShelvedAndAMusicSeriesIsNot() {
+        Rig().run {
+            holder.show(show.copy(type = ContentType.VIDEO))
+            val video = until { it.shelf != null }
+            assertTrue(video.shelved)
+            assertEquals(0, loadsOf("s1"))
+        }
+        Rig().run {
+            holder.show(show.copy(type = ContentType.MUSIC))
+            val music = until { it.pages["s1"] != null }
+            assertFalse(music.shelved)
+            assertNull(music.shelf)
         }
     }
 }
