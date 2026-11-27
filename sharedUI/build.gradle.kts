@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.aboutlibraries)
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 kotlin {
     android {
         androidResources { enable = true }

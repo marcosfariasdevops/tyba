@@ -264,15 +264,18 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
                                     val extras = copyExtras(item.source, item.itemId, matches, installed, icons)
+                                    val creator = creatorLine(play)
+                                    val open = remember(play, player) { { player.open(play) } }
+                                    val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
                                     MediaEntry(
                                         play,
-                                        { player.open(play) },
+                                        open,
                                         layout,
-                                        meta = metaLine(creatorLine(play), item.publishedAtMillis),
-                                        compactMeta = creatorLine(play),
+                                        meta = metaLine(creator, item.publishedAtMillis),
+                                        compactMeta = creator,
                                         actions = extras.actions,
                                         source = extras.source,
-                                        creatorAvatar = CreatorAvatar(avatars[item.source to item.creatorId]),
+                                        creatorAvatar = avatar,
                                     )
                                 }
                             }
