@@ -3,7 +3,7 @@
 Status: Superseded by [0033](0033-group-rules.md).
 
 ## Context
-A user group is either all channels or a chosen channel list, optionally narrowed by type and source ([grill](../features/library/grill.md)). A group like "Minecraft" or "Lo-fi" had to be kept up by hand: every new subscription that belongs in it had to be ticked. Smart playlists already collect items by rules ([ADR 0023](0023-playlist-folders-and-smart-playlists.md)); groups had no rule over channels.
+A user group is either all channels or a chosen channel list, optionally narrowed by type and source. A group like "Minecraft" or "Lo-fi" had to be kept up by hand: every new subscription that belongs in it had to be ticked. Smart playlists already collect items by rules ([ADR 0023](0023-playlist-folders-and-smart-playlists.md)); groups had no rule over channels.
 
 ## Decision
 - **A third way to choose channels.** A group takes its channels from all channels, a chosen list, or **channels whose name matches**: one or more terms, and a subscription is in when its name, contains any term, ignoring case. Source and type narrowing apply on top, as for the other two kinds.

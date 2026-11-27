@@ -1888,10 +1888,6 @@
   "sharedUI/src/jvmTest/kotlin/ThumbnailRetryUiTest.kt": [
     "Fails every URL but \"ok\" with [code]; serves a 1x1 bitmap for \"ok\"."
   ],
-  "spikes/comic-reader/src/test/kotlin/SpikeTest.kt": [
-    "Each case prints `SPIKE <case>: ...` lines; RESULT.md is written from t…",
-    "Waits on the EDT while still dispatching its events (Coil delivers resu…"
-  ],
   "testing/src/commonMain/kotlin/FakeEngine.kt": [
     "true: a load starts at once (what the controller tests want); false: [b…",
     "Replaces the state a load produces (UiShots shows a fixed position, tra…"
