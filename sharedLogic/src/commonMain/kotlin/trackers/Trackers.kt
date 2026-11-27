@@ -1,0 +1,55 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
+import kotlin.math.max
+
+/** A tracker tyba pushes to (ADR 0097); [scheme] is its external id scheme. */
+public enum class TrackerService(public val scheme: String) { ANILIST("anilist"), MAL("mal") }
+
+/** What one tracker list entry holds, as tyba sends it. Null fields are left as the tracker has them. */
+public data class TrackerEntry(
+    val status: TrackStatus,
+    val score: Int?,
+    val progress: Int,
+    val repeats: Int,
+    val startedOn: String?,
+    val finishedOn: String?,
+)
+
+/** A search result to link a work to (ADR 0070: picked by the user). */
+public data class TrackerMatch(
+    val id: String,
+    val title: String,
+    val alternative: String?,
+    val year: Int?,
+    val format: String?,
+    val cover: String?,
+    val total: Int?,
+)
+
+/** The tracker refused the token, or it expired: the user must sign in again. */
+public class TrackerAuthException(message: String) : Exception(message)
+
+/**
+ * [work] as a tracker entry. [record], the tracker's own record from a Mihon import, is given only on the first push:
+ * it fills a missing score or date and progress never drops below it.
+ */
+public fun trackerEntry(work: TrackedWork, record: TrackerRecord?): TrackerEntry = TrackerEntry(
+    status = work.status,
+    score = work.score ?: record?.let { recordScore(it.score) },
+    progress = if (record == null) work.progress else max(work.progress, record.chaptersRead.toInt()),
+    repeats = work.repeats,
+    startedOn = work.startedOn ?: record?.startedOn,
+    finishedOn = work.finishedOn ?: record?.finishedOn,
+)
+
+private fun recordScore(score: Double): Int? = when {
+    score <= 0.0 -> null
+    score <= 10.0 -> (score * 10).toInt()
+    else -> score.toInt()
+}?.coerceIn(0, 100)
+
+/** A stable text of this entry to tell whether it changed since the last push (enum names, not hash codes). */
+public fun TrackerEntry.fingerprint(): String = listOf(status.name, score, progress, repeats, startedOn, finishedOn).joinToString("|")

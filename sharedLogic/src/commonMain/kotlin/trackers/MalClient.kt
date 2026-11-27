@@ -1,0 +1,149 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ResponseException
+import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
+import io.ktor.http.contentType
+import io.ktor.http.formUrlEncode
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlin.math.roundToInt
+
+/** A MyAnimeList login: [expiresAtMillis] is when [access] stops working. */
+public data class MalTokens(val access: String, val refresh: String, val expiresAtMillis: Long)
+
+/** MyAnimeList's API v2 (ADR 0097): OAuth token calls, the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
+public class MalClient(
+    private val http: HttpClient,
+    private val clientId: String,
+    private val api: String = "https://api.myanimelist.net/v2",
+    private val auth: String = "https://myanimelist.net/v1/oauth2",
+) {
+    /** Trades the redirect's [code] and the PKCE [verifier] for tokens; [now] is epoch millis. */
+    public suspend fun exchange(code: String, verifier: String, redirect: String, now: Long): MalTokens = token(
+        now,
+        Parameters.build {
+            append("client_id", clientId)
+            append("grant_type", "authorization_code")
+            append("code", code)
+            append("code_verifier", verifier)
+            append("redirect_uri", redirect)
+        },
+    )
+
+    /** New tokens from a [refresh] token; [now] is epoch millis. */
+    public suspend fun refresh(refresh: String, now: Long): MalTokens = token(
+        now,
+        Parameters.build {
+            append("client_id", clientId)
+            append("grant_type", "refresh_token")
+            append("refresh_token", refresh)
+        },
+    )
+
+    /** The name of the user [token] belongs to. */
+    public suspend fun userName(token: String): String {
+        val text = authed { http.get("$api/users/@me") { header(HttpHeaders.Authorization, "Bearer $token") }.bodyAsText() }
+        return Json.parseToJsonElement(text).jsonObject.getValue("name").jsonPrimitive.content
+    }
+
+    /** Up to 10 titles matching [query] (empty below 3 characters, which MAL refuses), anime or (for [comic]) manga. Without a [token] the client id identifies the app. */
+    public suspend fun search(query: String, comic: Boolean, token: String?): List<TrackerMatch> {
+        if (query.trim().length < 3) return emptyList()
+        val text = authed {
+            http.get("$api/${kind(comic)}") {
+                parameter("q", query.trim())
+                parameter("limit", 10)
+                parameter("fields", "alternative_titles,start_date,num_episodes,num_chapters,media_type")
+                if (token != null) header(HttpHeaders.Authorization, "Bearer $token") else header("X-MAL-CLIENT-ID", clientId)
+            }.bodyAsText()
+        }
+        val data = Json.parseToJsonElement(text).jsonObject["data"] as? JsonArray ?: return emptyList()
+        return data.map { it.jsonObject.getValue("node").jsonObject }.map { n ->
+            val title = n.text("title") ?: ""
+            val alt = n["alternative_titles"] as? JsonObject
+            TrackerMatch(
+                id = n.getValue("id").jsonPrimitive.content,
+                title = title,
+                alternative = alt.text("en")?.takeIf { it.isNotBlank() && it != title }
+                    ?: (alt?.get("synonyms") as? JsonArray)?.firstOrNull()?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                year = n.text("start_date")?.take(4)?.toIntOrNull(),
+                format = n.text("media_type"),
+                cover = (n["main_picture"] as? JsonObject).text("medium"),
+                total = n["num_episodes"]?.intValue()?.takeIf { it > 0 } ?: n["num_chapters"]?.intValue()?.takeIf { it > 0 },
+            )
+        }
+    }
+
+    /** Writes [entry] to the list entry of title [id] (a number as text). */
+    public suspend fun save(token: String, id: String, comic: Boolean, entry: TrackerEntry) {
+        val form = Parameters.build {
+            append("status", malStatus(entry.status, comic))
+            append(if (comic) "is_rereading" else "is_rewatching", (entry.status == TrackStatus.REPEATING).toString())
+            entry.score?.let { append("score", (it / 10.0).roundToInt().toString()) }
+            append(if (comic) "num_chapters_read" else "num_watched_episodes", entry.progress.toString())
+            append(if (comic) "num_times_reread" else "num_times_rewatched", entry.repeats.toString())
+            entry.startedOn?.let { append("start_date", it) }
+            entry.finishedOn?.let { append("finish_date", it) }
+        }
+        authed {
+            http.patch("$api/${kind(comic)}/$id/my_list_status") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.FormUrlEncoded)
+                setBody(form.formUrlEncode())
+            }.bodyAsText()
+        }
+    }
+
+    private suspend fun token(now: Long, form: Parameters): MalTokens {
+        val text = authed { http.submitForm("$auth/token", form).bodyAsText() }
+        val o = Json.parseToJsonElement(text).jsonObject
+        val seconds = o["expires_in"]?.jsonPrimitive?.longOrNull ?: 0L
+        return MalTokens(
+            access = o.getValue("access_token").jsonPrimitive.content,
+            refresh = o.getValue("refresh_token").jsonPrimitive.content,
+            expiresAtMillis = now + seconds * 1000,
+        )
+    }
+
+    private fun kind(comic: Boolean) = if (comic) "manga" else "anime"
+
+    private suspend fun <T> authed(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ResponseException) {
+        if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("MyAnimeList refused the token")
+        throw e
+    }
+}
+
+private fun JsonObject?.text(key: String): String? = (this?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+
+private fun JsonElement.intValue(): Int? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.intOrNull
+
+internal fun malStatus(s: TrackStatus, comic: Boolean): String = when (s) {
+    TrackStatus.CURRENT, TrackStatus.REPEATING -> if (comic) "reading" else "watching"
+    TrackStatus.PLANNED -> if (comic) "plan_to_read" else "plan_to_watch"
+    TrackStatus.COMPLETED -> "completed"
+    TrackStatus.PAUSED -> "on_hold"
+    TrackStatus.DROPPED -> "dropped"
+}
