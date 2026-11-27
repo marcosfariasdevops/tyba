@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
@@ -97,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
+import io.gitlab.marcosfariasdev.tyba.sharedui.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
@@ -449,11 +451,14 @@ private fun WideMusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, c:
                 }
                 if (related.isNotEmpty()) {
                     Text(stringResource(Res.string.music_more_like_this), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    LazyRow(Modifier.padding(bottom = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        items(related, key = { it.itemId }) { r ->
-                            Column(Modifier.width(112.dp).clickable { player.open(r) }) {
-                                AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
-                                Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val rowState = rememberLazyListState()
+                    HorizontalScrollFrame(rowState) {
+                        LazyRow(Modifier.padding(bottom = Spacing.md), rowState, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            items(related, key = { it.itemId }) { r ->
+                                Column(Modifier.width(112.dp).clickable { player.open(r) }) {
+                                    AsyncImage(r.thumbnail, null, Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(ArtPlaceholder).mediaCorrection(), contentScale = ContentScale.Crop)
+                                    Text(r.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }

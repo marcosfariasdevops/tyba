@@ -39,6 +39,23 @@ class SearchChannelsTest {
     }
 
     @Test
+    fun withoutSubscribedDropsOnlyThatSourcesFollowedCreator() {
+        val subs = listOf(sub("a", "Name a"))
+        val other = SourcedItem("o", video("a").item)
+        val noCreator = SourcedItem("s", Item("nc", ContentType.VIDEO, "t", "u"))
+        val kept = withoutSubscribed(listOf(video("a"), video("b"), other, noCreator), subs)
+        assertEquals(listOf(video("b"), other, noCreator), kept)
+    }
+
+    @Test
+    fun hideSubscribedListsNoSubscriptionAndNoSubscribedCreator() {
+        val subs = listOf(sub("x", "Cat Videos"), sub("a", "Name a"))
+        val items = listOf(video("a"), video("b"))
+        assertEquals(listOf("b"), ids(searchChannels(items, subs, "cat", listOf("s"), hideSubscribed = true)))
+        assertEquals(listOf("x", "a", "b"), ids(searchChannels(items, subs, "cat", listOf("s"), hideSubscribed = false)))
+    }
+
+    @Test
     fun stripShowsCountAndOpens() = runComposeUiTest {
         var all = 0
         var opened: ChannelRoute? = null

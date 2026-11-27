@@ -1,15 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,10 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -49,8 +58,12 @@ internal fun SearchResults(
     onSeeAll: (String) -> Unit,
 ) {
     val end by session.search.end.collectAsState()
+    val more by session.search.more.collectAsState()
     val margin = LocalGridMargin.current
-    val layout = gridLayout(FeedDensity.LIST, env.width)
+    val library = LocalPlayerUi.current.library
+    val density by remember(library) { library.density(LayoutScreen.SEARCH) }.collectAsState(null)
+    val layout = gridLayout(density ?: LayoutScreen.SEARCH.default, env.width)
+    val hide = rememberPref(library, HideSubscribedInSearchPref)
     st.failed.forEach { (s, msg) ->
         Text(
             stringResource(Res.string.browse_source_failed, env.names[s] ?: s, msg),
@@ -60,8 +73,8 @@ internal fun SearchResults(
         )
     }
     st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(margin), color = MaterialTheme.colorScheme.error) }
-    val list = st.results
-    val channels = list?.let { searchChannels(it, env.subs, st.searched, keys) }.orEmpty()
+    val list = st.results?.let { if (hide.value) withoutSubscribed(it, env.subs) else it }
+    val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hide.value) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
     val widen = {
@@ -83,6 +96,7 @@ internal fun SearchResults(
                 stringResource(Res.string.browse_no_results),
                 actionLabel = if (canWiden) stringResource(Res.string.browse_search_everywhere) else null,
                 onAction = widen,
+                actionIcon = Icons.Default.TravelExplore,
             )
 
             list == null -> {}
@@ -101,14 +115,30 @@ internal fun SearchResults(
                 val groups = groupBySource(list, keys)
                 MediaGrid(layout, session.grid) {
                     item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") {
-                        Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
                             Text(
                                 pluralStringResource(Res.plurals.browse_results_head, list.size, list.size, st.searched, where),
-                                Modifier.weight(1f),
+                                Modifier.padding(start = layout.inset, end = Spacing.sm),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (canWiden) TextButton(widen) { Text(stringResource(Res.string.browse_search_everywhere)) }
+                            Row(Modifier.fillMaxWidth().padding(start = layout.inset, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                FilterChip(
+                                    hide.value,
+                                    { hide.set(!hide.value) },
+                                    { Text(stringResource(Res.string.search_hide_subscribed)) },
+                                    leadingIcon = if (hide.value) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                if (canWiden) {
+                                    TextButton(widen) {
+                                        Icon(Icons.Default.TravelExplore, null, Modifier.size(ButtonDefaults.IconSize))
+                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                        Text(stringResource(Res.string.browse_search_everywhere))
+                                    }
+                                }
+                                ViewAction(library, LayoutScreen.SEARCH, density, env.width)
+                            }
                         }
                     }
                     if (channels.isNotEmpty()) {
@@ -128,11 +158,8 @@ internal fun SearchResults(
                         }
                         sourcedItems(rows.take(rowsPerSource(groups.size)), layout, env, showSource = false)
                     }
-                    if (st.loading) {
-                        moreSkeletons(layout)
-                    } else if (end != ListEnd.NONE) {
-                        pagedFooter(session.search)
-                    }
+                    val before = 1 + (if (channels.isNotEmpty()) 1 else 0) + groups.sumOf { (_, rows) -> 1 + rows.take(rowsPerSource(groups.size)).size }
+                    pagedTail(session.search, more, end, before, layout)
                 }
             }
         }

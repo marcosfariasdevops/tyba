@@ -78,6 +78,7 @@ public class ChannelTabs(
     /** The selected tab's foot; follows the selection. */
     override val end: StateFlow<ListEnd> get() = puller.end
     override val loaded: StateFlow<Int> get() = puller.loaded
+    override val more: StateFlow<Boolean> get() = puller.more
     override fun nearEnd(): Unit = puller.nearEnd()
 
     private fun syncPuller() {

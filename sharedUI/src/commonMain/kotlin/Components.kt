@@ -339,6 +339,7 @@ internal fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    actionIcon: ImageVector? = null,
 ) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
@@ -357,7 +358,15 @@ internal fun EmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (actionLabel != null) FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) { Text(actionLabel) }
+        if (actionLabel != null) {
+            FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) {
+                if (actionIcon != null) {
+                    Icon(actionIcon, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                }
+                Text(actionLabel)
+            }
+        }
     }
 }
 

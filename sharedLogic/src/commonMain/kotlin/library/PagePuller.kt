@@ -29,6 +29,9 @@ public interface PagedList {
     /** Items fetched so far, before Distractions hide any; changes whenever a page lands. */
     public val loaded: StateFlow<Int>
 
+    /** More pages exist, whether one is loading now or not; placeholders hold their place while this is true. */
+    public val more: StateFlow<Boolean>
+
     /** The end is in view, or a page landed while it stays in view: pulls the next page when [end] is [ListEnd.AUTO]. */
     public fun nearEnd()
 
@@ -56,6 +59,7 @@ public class PagePuller(
     private var paused = false
     private val endFlow = MutableStateFlow(ListEnd.NONE)
     private val loadedFlow = MutableStateFlow(0)
+    private val moreFlow = MutableStateFlow(false)
 
     init {
         scope.launch {
@@ -68,6 +72,7 @@ public class PagePuller(
 
     override val end: StateFlow<ListEnd> = endFlow.asStateFlow()
     override val loaded: StateFlow<Int> = loadedFlow.asStateFlow()
+    override val more: StateFlow<Boolean> = moreFlow.asStateFlow()
 
     /** The owning list's state: more pages exist, one is loading, and [loaded] items are fetched. */
     public fun update(hasMore: Boolean, loading: Boolean, loaded: Int) {
@@ -77,6 +82,7 @@ public class PagePuller(
         if (loaded != count) paused = false
         count = loaded
         loadedFlow.value = loaded
+        moreFlow.value = hasMore
         refresh()
     }
 

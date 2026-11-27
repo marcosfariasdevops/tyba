@@ -61,6 +61,7 @@ private val LayoutScreen.catalogueEntry: Setting
         LayoutScreen.SUBSCRIPTIONS -> Setting.appearanceScreenSubscriptions
         LayoutScreen.GROUPS -> Setting.appearanceScreenGroups
         LayoutScreen.SERIES -> Setting.appearanceScreenSeries
+        LayoutScreen.SEARCH -> Setting.appearanceScreenSearch
     }
 
 @Composable
