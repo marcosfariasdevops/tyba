@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
