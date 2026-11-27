@@ -171,9 +171,9 @@ _Avoid_: chapter archive, page cache
 One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0090).
 _Avoid_: backup field, backup section (a section holds several tables)
 
-**Comic shelf**:
-A comic's volumes as the series page shows them: the source's sections, or the user's own volumes, the chapters' volume numbers, or blocks of chapters (ADR 0080, 0088); which one is open, each volume's chapters, title and how far it is read, and what Download volume queues. Decided in core; the page only draws it.
-_Avoid_: volume list, volume grid
+**Series shelf**:
+A comic's volumes or a video series' seasons as the series page shows them: the source's sections, or the user's own volumes, the entries' volume or season numbers, or blocks of entries (ADR 0080, 0088, 0093); which one is open, each volume's entries, title and how far it is read or watched, and what Download volume or Download season queues. Decided in core (`SeriesShelf`); the page only draws it.
+_Avoid_: comic shelf, volume list, volume grid, season tabs
 
 **WireGuard tunnel**:
 The app's own traffic sent through a userspace WireGuard client (`wireproxy`) that serves a SOCKS5 port on 127.0.0.1, with the configs the user imported or a provider's servers, the one in use, and a switch to the next after 3 refusals from one host (ADR 0092). Not a relay "tunnel" (the bytes a paired device carries for a source, ADR 0037), and not a system VPN.

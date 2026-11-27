@@ -76,4 +76,42 @@
     <string name="series_selection_clear">Clear selection</string>
     <string name="series_languages">Languages</string>
     <string name="series_languages_default">Use default</string>
+    <string name="series_season_download_failed">Could not queue the episodes: %1$s</string>
+    <string name="series_season_download_title">Download episodes</string>
+    <string name="series_season_download_which">Episodes</string>
+    <string name="series_season_download_unwatched">Unwatched</string>
+    <string name="series_season_download_watched">Watched</string>
+    <string name="series_season_download_none">No episodes to download</string>
+    <string name="series_season_download_skipped">Episodes already downloaded are skipped</string>
+    <string name="series_season_download_load_failed">Could not load the episodes: %1$s</string>
+    <string name="series_season_done">Watched</string>
+    <string name="series_season_finished_count">%1$d watched</string>
+    <string name="series_season_download">Download season</string>
+    <string name="series_seasons">Seasons</string>
+    <string name="series_season_new">New season</string>
+    <string name="series_season_edit">Edit season</string>
+    <string name="series_season_rename_title">Rename season</string>
+    <string name="series_season_change_episodes">Change episodes</string>
+    <string name="series_season_delete">Delete season</string>
+    <string name="series_season_options">Season options</string>
+    <string name="series_season_other">Other episodes</string>
+    <string name="series_season_from">From episode</string>
+    <string name="series_season_to">To episode</string>
+    <string name="series_season_range_hint">Episodes in this range join the season. An episode you moved by hand stays where you put it.</string>
+    <string name="series_season_restore">Restore source seasons</string>
+    <string name="series_season_restore_body">Your own seasons of this series are deleted and the seasons the source gives are shown again.</string>
+    <string name="series_season_move">Move to season</string>
+    <string name="series_season_per_group">Episodes per group</string>
+    <plurals name="series_season_download_queued">
+        <item quantity="one">%1$d episode queued</item>
+        <item quantity="other">%1$d episodes queued</item>
+    </plurals>
+    <plurals name="series_season_download_summary">
+        <item quantity="one">%1$d episode · Ep. %2$s</item>
+        <item quantity="other">%1$d episodes · Ep. %2$s</item>
+    </plurals>
+    <plurals name="series_season_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
 </resources>

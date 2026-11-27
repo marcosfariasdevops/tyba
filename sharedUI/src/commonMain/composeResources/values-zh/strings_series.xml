@@ -72,4 +72,39 @@
     <string name="series_selection_clear">取消选择</string>
     <string name="series_languages">语言</string>
     <string name="series_languages_default">使用默认设置</string>
+    <string name="series_season_download_failed">无法将剧集加入队列：%1$s</string>
+    <string name="series_season_download_title">下载剧集</string>
+    <string name="series_season_download_which">剧集</string>
+    <string name="series_season_download_unwatched">未看</string>
+    <string name="series_season_download_watched">已看</string>
+    <string name="series_season_download_none">没有可下载的剧集</string>
+    <string name="series_season_download_skipped">已下载的剧集将被跳过</string>
+    <string name="series_season_download_load_failed">无法加载剧集：%1$s</string>
+    <string name="series_season_done">已看完</string>
+    <string name="series_season_finished_count">已看 %1$d</string>
+    <string name="series_season_download">下载本季</string>
+    <string name="series_seasons">季</string>
+    <string name="series_season_new">新建季</string>
+    <string name="series_season_edit">编辑季</string>
+    <string name="series_season_rename_title">重命名季</string>
+    <string name="series_season_change_episodes">更改剧集</string>
+    <string name="series_season_delete">删除季</string>
+    <string name="series_season_options">季选项</string>
+    <string name="series_season_other">其他剧集</string>
+    <string name="series_season_from">起始集</string>
+    <string name="series_season_to">结束集</string>
+    <string name="series_season_range_hint">此范围内的剧集会加入该季。你手动移动的剧集会留在原处。</string>
+    <string name="series_season_restore">恢复来源的季</string>
+    <string name="series_season_restore_body">将删除你为此系列创建的季，并重新显示来源提供的季。</string>
+    <string name="series_season_move">移到季</string>
+    <string name="series_season_per_group">每组集数</string>
+    <plurals name="series_season_download_queued">
+        <item quantity="other">已将 %1$d 集加入队列</item>
+    </plurals>
+    <plurals name="series_season_download_summary">
+        <item quantity="other">%1$d 集 · 第 %2$s 集</item>
+    </plurals>
+    <plurals name="series_season_episodes">
+        <item quantity="other">%1$d 集</item>
+    </plurals>
 </resources>

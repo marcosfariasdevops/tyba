@@ -242,6 +242,13 @@ class VolumesTest {
         assertNull(VolumeBlockPref.decode("abc"))
     }
 
+    @Test fun aVideoSeriesBlocksByTwentyFiveEpisodesAndAComicByItsChapterPref() {
+        assertEquals(25, EpisodeBlockPref.default)
+        assertEquals(PrefScope.SYNCED, PrefScope.of(EpisodeBlockPref.key))
+        assertEquals(VolumeBlockPref, blockPrefOf(ContentType.COMIC))
+        assertEquals(EpisodeBlockPref, blockPrefOf(ContentType.VIDEO))
+    }
+
     @Test fun aStoredBlockSizeRoundTripsAndAnOutOfRangeOneReadsAsTheDefault() = runTest {
         val lib = testLibrary()
         lib.set(VolumeBlockPref, 25)

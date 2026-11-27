@@ -76,4 +76,42 @@
     <string name="series_selection_clear">Limpar seleção</string>
     <string name="series_languages">Idiomas</string>
     <string name="series_languages_default">Usar padrão</string>
+    <string name="series_season_download_failed">Não foi possível enfileirar os episódios: %1$s</string>
+    <string name="series_season_download_title">Baixar episódios</string>
+    <string name="series_season_download_which">Episódios</string>
+    <string name="series_season_download_unwatched">Não assistidos</string>
+    <string name="series_season_download_watched">Assistidos</string>
+    <string name="series_season_download_none">Nenhum episódio para baixar</string>
+    <string name="series_season_download_skipped">Episódios já baixados são ignorados</string>
+    <string name="series_season_download_load_failed">Não foi possível carregar os episódios: %1$s</string>
+    <string name="series_season_done">Assistida</string>
+    <string name="series_season_finished_count">%1$d assistidos</string>
+    <string name="series_season_download">Baixar temporada</string>
+    <string name="series_seasons">Temporadas</string>
+    <string name="series_season_new">Nova temporada</string>
+    <string name="series_season_edit">Editar temporada</string>
+    <string name="series_season_rename_title">Renomear temporada</string>
+    <string name="series_season_change_episodes">Alterar episódios</string>
+    <string name="series_season_delete">Excluir temporada</string>
+    <string name="series_season_options">Opções da temporada</string>
+    <string name="series_season_other">Outros episódios</string>
+    <string name="series_season_from">Do episódio</string>
+    <string name="series_season_to">Até o episódio</string>
+    <string name="series_season_range_hint">Os episódios desse intervalo entram na temporada. Um episódio que você moveu à mão fica onde você o pôs.</string>
+    <string name="series_season_restore">Restaurar temporadas da fonte</string>
+    <string name="series_season_restore_body">Suas temporadas desta série são excluídas e as temporadas da fonte voltam a aparecer.</string>
+    <string name="series_season_move">Mover para a temporada</string>
+    <string name="series_season_per_group">Episódios por grupo</string>
+    <plurals name="series_season_download_queued">
+        <item quantity="one">%1$d episódio na fila</item>
+        <item quantity="other">%1$d episódios na fila</item>
+    </plurals>
+    <plurals name="series_season_download_summary">
+        <item quantity="one">%1$d episódio · Ep. %2$s</item>
+        <item quantity="other">%1$d episódios · Ep. %2$s</item>
+    </plurals>
+    <plurals name="series_season_episodes">
+        <item quantity="one">%1$d episódio</item>
+        <item quantity="other">%1$d episódios</item>
+    </plurals>
 </resources>
