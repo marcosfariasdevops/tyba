@@ -23,3 +23,6 @@ The app is a public release, and its legal survival depends on not shipping or p
 
 ## Update (2026-11-26): image URLs
 The image loader accepts only http(s) URLs, and local files only under the download folders and the app cache. One Coil interceptor checks every request; anything else shows as a broken image (#199).
+
+## Update (2026-11-27): one official repo
+The app now ships one repo pre-added, `tyba-official-extensions`, limited to own-server and public-domain sources ([0107](0107-official-extension-repo.md)). Every other repo is still added by URL and trusted on first use.

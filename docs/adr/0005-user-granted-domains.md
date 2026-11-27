@@ -16,3 +16,6 @@ Federated platforms such as PeerTube run on thousands of independent hosts. A si
 - A federated extension does nothing until the user adds a host, so onboarding asks for one.
 - Items from such extensions carry the host in their id (`host/…`), so each call knows which grant to use.
 - The app needs a UI to add and remove grants (with the library step).
+
+## Update (2026-11-27): server settings
+A `server` setting also grants its host, and may name an IP literal or a single-label LAN name, matched exactly ([0108](0108-server-text-and-secret-settings.md)).
