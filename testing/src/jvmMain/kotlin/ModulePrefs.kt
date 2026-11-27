@@ -43,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.lang.reflect.Method
@@ -181,6 +182,8 @@ private val samples: Map<String, Any> by lazy {
         TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
         trackerAccountPref(TrackerService.ANILIST).key to TrackerAccount("t", null, 9, "Ann", "id"),
         trackerAccountPref(TrackerService.MAL).key to TrackerAccount("t", "r", 9, "Ann", "id"),
+        trackerPushedPref(TrackerService.ANILIST).key to mapOf("tracked|s|1" to "f"),
+        trackerPushedPref(TrackerService.MAL).key to mapOf("tracked|s|1" to "f"),
         TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),
         TunnelRelaysPref.key to ProviderRelays(5, listOf(ProviderServer("a-1", "se", "Sweden", "Gothenburg", "k", "192.0.2.1"))),
         TunnelFilterPref.key to ServerFilter("se"),

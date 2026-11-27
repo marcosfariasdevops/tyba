@@ -82,6 +82,9 @@ public interface ExternalIdDao {
     @Query("SELECT * FROM external_ids WHERE localKey = :localKey AND scheme = :scheme")
     public suspend fun get(localKey: String, scheme: String): ExternalId?
 
+    @Query("SELECT * FROM external_ids WHERE localKey LIKE 'tracked|%'")
+    public fun observeTracked(): Flow<List<ExternalId>>
+
     @Query("SELECT * FROM external_ids ORDER BY localKey, scheme")
     public suspend fun list(): List<ExternalId>
 
