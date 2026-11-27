@@ -226,7 +226,7 @@ internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
 
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
 @Composable
-private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
+private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1) {
     val margin = LocalGridMargin.current
     val narrow = type == ContentType.COMIC || type == ContentType.MUSIC
     val cardW = when {
@@ -237,11 +237,24 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv) {
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
         LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
+            val portrait = type == ContentType.COMIC
+            val colW = cardW + Spacing.sm * 2
+            // why: a LazyHorizontalGrid inside the page's vertical lazy grid needs a fixed height, and a card's height depends on its text; columns of two cards in a row give the same two-row grid without one
             if (feed.items.isEmpty() && feed.loading) {
-                items(6) { Box(Modifier.width(cardW + Spacing.sm * 2)) { SkeletonCard(portrait = type == ContentType.COMIC) } }
+                if (rows == 2) {
+                    items(6) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(portrait = portrait) } } }
+                } else {
+                    items(6) { Box(Modifier.width(colW)) { SkeletonCard(portrait = portrait) } }
+                }
+            } else if (rows == 2) {
+                items(feed.items.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
+                    Column(Modifier.width(colW)) {
+                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                    }
+                }
             } else {
                 items(feed.items, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                    Box(Modifier.width(cardW + Spacing.sm * 2)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = type == ContentType.COMIC, showSource = false) }
+                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
                 }
             }
         }
@@ -261,6 +274,7 @@ internal fun Shelf(
     onOpenSource: (() -> Unit)? = null,
     showSource: Boolean = true,
     pinToggle: Boolean = false,
+    rows: Int = 1,
 ) {
     val texts = LocalExtensionTexts.current
     val section = view.state.sectionOf(pin)
@@ -281,16 +295,16 @@ internal fun Shelf(
         if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            ShelfRow(feed, section?.type, env)
+            ShelfRow(feed, section?.type, env, rows)
         }
     }
 }
 
 /** A shelf before its section is known: a bar where the title goes and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known. */
 @Composable
-internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null) = Column(Modifier.fillMaxWidth()) {
+internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1) = Column(Modifier.fillMaxWidth()) {
     SkeletonBlock(Modifier.padding(start = LocalGridMargin.current, top = Spacing.lg, bottom = Spacing.sm).size(width = 160.dp, height = 20.dp))
-    ShelfRow(FeedState(), type, env)
+    ShelfRow(FeedState(), type, env, rows)
 }
 
 /** The sources whose sections could not be listed, one line each with the source's error. */
@@ -398,8 +412,9 @@ internal fun SourcePageBody(
                 )
             }
         }
+        val rows = shelfRows(pins.size)
         items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
-            Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true)
+            Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows)
         }
     }
 }

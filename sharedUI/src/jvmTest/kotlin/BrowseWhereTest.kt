@@ -57,6 +57,13 @@ class BrowseWhereTest {
         assertEquals(3, rowsPerSource(2))
     }
 
+    @Test fun aSourcePageWithOnePinnedSectionShowsItTwoRowsTall() {
+        assertEquals(1, shelfRows(0))
+        assertEquals(2, shelfRows(1))
+        assertEquals(1, shelfRows(2))
+        assertEquals(1, shelfRows(5))
+    }
+
     @Test fun dragWithinATypeBecomesOneMoveOfTheGlobalOrder() {
         val a = ShelfPin("s", "a")
         val b = ShelfPin("s", "b")

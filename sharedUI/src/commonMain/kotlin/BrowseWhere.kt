@@ -46,6 +46,9 @@ internal fun searchedKeys(only: String?, widened: Boolean, place: List<String>, 
 /** How many rows of each source the grouped results show: all of them when one source is in scope, else the first few. */
 internal fun rowsPerSource(sources: Int): Int = if (sources <= 1) Int.MAX_VALUE else 3
 
+/** How many rows of cards a source page's shelves show: two when the page has a single pinned section, so it fills the page; else one each. */
+internal fun shelfRows(pinCount: Int): Int = if (pinCount == 1) 2 else 1
+
 /**
  * The one change that turns [global] (every stored pin) into an order where [reordered] (the pins of one type) is in its new order:
  * which pin moved and by how many places in [global], for the catalog's `movePin`. Null when nothing moved.
