@@ -1,0 +1,25 @@
+<resources>
+    <string name="tunnel_info_title">Como funciona o túnel WireGuard</string>
+    <string name="tunnel_info_diagram">Diagrama do túnel</string>
+    <string name="tunnel_info_diagram_description">As requisições do app vão para um cliente WireGuard neste dispositivo, depois seguem criptografadas até um servidor VPN e então para as fontes e os sites. A sincronização entre dispositivos fica na sua rede.</string>
+    <string name="tunnel_info_node_app">Tyba</string>
+    <string name="tunnel_info_node_client">WireGuard neste dispositivo</string>
+    <string name="tunnel_info_node_server">Servidor VPN</string>
+    <string name="tunnel_info_node_server_hint">Mullvad, Windscribe ou o seu arquivo</string>
+    <string name="tunnel_info_node_sites">Fontes e sites</string>
+    <string name="tunnel_info_node_lan">Fica na sua rede: sincronização entre dispositivos, busca de dispositivos, retransmissão entre os seus dispositivos</string>
+    <string name="tunnel_info_through_title">O que passa por ele</string>
+    <string name="tunnel_info_through_body">Feeds, extensões, imagens, reprodução e downloads. Os nomes dos sites são resolvidos dentro do túnel.</string>
+    <string name="tunnel_info_outside_title">O que não passa</string>
+    <string name="tunnel_info_outside_body">A sincronização com os seus próprios dispositivos, a busca deles na rede e a retransmissão entre eles. Descobrir o endereço do próprio servidor e baixar a lista de servidores de um provedor pela primeira vez também acontecem fora do túnel.</string>
+    <string name="tunnel_info_down_title">Quando o túnel está fora do ar</string>
+    <string name="tunnel_info_down_body">As requisições esperam por ele até 20 segundos e depois falham. Nada passa por fora do túnel.</string>
+    <string name="tunnel_info_blocked_title">Quando uma fonte bloqueia você</string>
+    <string name="tunnel_info_blocked_body">Depois de três recusas seguidas do mesmo site, o app passa para o próximo servidor do local escolhido e tenta mais uma vez.</string>
+    <string name="tunnel_info_providers_title">Provedores</string>
+    <string name="tunnel_info_providers_body">Com a Mullvad, o número da sua conta registra este dispositivo, que usa um dos 5 dispositivos da conta até você removê-lo. Com a Windscribe, um arquivo do gerador de configuração WireGuard dela dá todos os servidores. Ou importe os seus próprios arquivos de configuração.</string>
+    <string name="tunnel_info_rotation_title">Troca de servidor</string>
+    <string name="tunnel_info_rotation_body">Você pode mudar de servidor a cada vídeo novo, por tempo ou a cada início. Uma troca por tempo espera até que nenhum vídeo esteja aberto, então a reprodução nunca é cortada.</string>
+    <string name="tunnel_info_privacy_title">O que fica neste dispositivo</string>
+    <string name="tunnel_info_privacy_body">As chaves, o número da conta e a lista de servidores ficam guardados só neste dispositivo. Backups e sincronização não os incluem.</string>
+</resources>

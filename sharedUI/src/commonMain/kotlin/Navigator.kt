@@ -18,6 +18,7 @@ internal object Routes {
     const val BROWSE = "browse"
     const val SETTINGS = "settings"
     const val FAILED_SUBSCRIPTIONS = "settings/failed"
+    const val TUNNEL_INFO = "settings/tunnel"
 }
 
 /** A top-level place in the navigation bar or rail. */
@@ -62,7 +63,7 @@ internal class Navigator(
     /** The route of a destination selected again while at its root, for its screen to scroll to the top. */
     val reselected: SharedFlow<String> = reselectedRoutes
 
-    val inSettings: Boolean get() = here == Routes.SETTINGS || here == Routes.FAILED_SUBSCRIPTIONS
+    val inSettings: Boolean get() = here == Routes.SETTINGS || here == Routes.FAILED_SUBSCRIPTIONS || here == Routes.TUNNEL_INFO
     val atBrowse: Boolean get() = here == Routes.BROWSE
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
@@ -109,6 +110,7 @@ internal class Navigator(
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
     fun openGroups() = open(Routes.GROUPS)
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
+    fun openTunnelInfo() = open(Routes.TUNNEL_INFO, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
 
