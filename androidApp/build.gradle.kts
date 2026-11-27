@@ -4,6 +4,7 @@ import java.security.MessageDigest
 plugins {
     id("tyba.android.application")
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
 }
 
 // why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
@@ -104,7 +105,14 @@ androidComponents {
     }
 }
 
+// why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 dependencies {
+    baselineProfile(projects.baselineprofile)
     implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
