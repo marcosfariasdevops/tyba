@@ -56,7 +56,7 @@ jobs:
       FLATPAK_BUILDER: flatpak-builder
     steps:
       - name: tools
-        run: dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel git dbus-daemon xz bzip2 elfutils patch unzip curl jq >/dev/null
+        run: dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq >/dev/null
       - name: checkout
         run: |
           server='${{ github.server_url }}'
