@@ -234,7 +234,7 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
             is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
             else -> stringResource(Res.string.net_tunnel_provider_windscribe)
         }
-        SettingRow(title, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size)) {
+        SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
             IconButton({ confirmRemove = true }, Modifier.testTag("tunnel-provider-remove")) {
                 Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove))
             }

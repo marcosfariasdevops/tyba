@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -137,6 +138,19 @@ class NetworkSettingsTest {
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
+    }
+
+    @Test
+    fun pickingTheProviderSearchResultHighlightsTheAccountRow() = runComposeUiTest {
+        val lib = windscribe()
+        val focus = SettingFocus().also { it.target = Setting.netTunnelProvider }
+        setContent {
+            CompositionLocalProvider(LocalSettingFocus provides focus) {
+                TestHost(lib, shell = testShell(expanded = true)) { NetworkRows(lib) }
+            }
+        }
+        // why: the row clears the focus once it has flashed, so a cleared target means a row took it
+        waitUntil(timeoutMillis = 5_000) { focus.target == null }
     }
 
     @Test
