@@ -57,19 +57,54 @@ public class TunnelControl internal constructor(private val library: Library, pr
         library.scope.launch { run() }
     }
 
-    private suspend fun run() {
-        combine(library.pref(TunnelOnPref), library.pref(TunnelServersPref), library.pref(TunnelCurrentPref)) { on, servers, current ->
-            // why: only the chosen server restarts the tunnel, so adding or removing another one leaves a running tunnel alone
-            if (on) servers.getOrNull(current.coerceAtLeast(0) % servers.size.coerceAtLeast(1)) else null
-        }.distinctUntilChanged().collectLatest { server -> apply(server) }
+    private sealed interface Target {
+        data class File(val server: TunnelServer) : Target
+        data class Provider(val account: ProviderAccount, val server: ProviderServer) : Target
+        data object NoMatch : Target
     }
 
-    private suspend fun apply(server: TunnelServer?) {
+    private suspend fun run() {
+        val files = combine(library.pref(TunnelServersPref), library.pref(TunnelCurrentPref)) { servers, current ->
+            // why: only the chosen server restarts the tunnel, so adding or removing another one leaves a running tunnel alone
+            servers.getOrNull(current.coerceAtLeast(0) % servers.size.coerceAtLeast(1))?.let { Target.File(it) }
+        }
+        val provider = combine(
+            library.pref(TunnelProviderPref),
+            library.pref(TunnelRelaysPref),
+            library.pref(TunnelFilterPref),
+            library.pref(TunnelFreeOnlyPref),
+            library.pref(TunnelProviderCurrentPref),
+        ) { account, relays, filter, freeOnly, hostname ->
+            if (account == null) {
+                null
+            } else {
+                // why: current is by hostname, so a reordered relay list leaves a running tunnel alone
+                relays.candidates(account, filter, freeOnly).current(hostname)?.let { Target.Provider(account, it) } ?: Target.NoMatch
+            }
+        }
+        combine(library.pref(TunnelOnPref), library.pref(TunnelSourcePref), files, provider) { on, source, file, prov ->
+            if (!on) {
+                null
+            } else if (source == TunnelSource.FILES) {
+                file
+            } else {
+                prov
+            }
+        }.distinctUntilChanged().collectLatest { target -> apply(target) }
+    }
+
+    private suspend fun apply(target: Target?) {
         val t = tunnel
-        if (server == null) {
+        if (target == null) {
             t?.stop()
             _state.value = idle
             _route.value = null
+            return
+        }
+        if (target == Target.NoMatch) {
+            t?.stop()
+            _route.value = TunnelRoute(null)
+            _state.value = TunnelState.Failed(null, "No server matches the chosen location")
             return
         }
         if (t?.available != true) {
@@ -77,17 +112,29 @@ public class TunnelControl internal constructor(private val library: Library, pr
             _route.value = TunnelRoute(null)
             return
         }
+        val name = when (target) {
+            is Target.File -> target.server.name
+            is Target.Provider -> target.server.hostname
+            Target.NoMatch -> return
+        }
         _route.value = TunnelRoute(null)
-        _state.value = TunnelState.Connecting(server.name)
+        _state.value = TunnelState.Connecting(name)
         try {
-            val route = t.start(parseWireGuardConfig(server.name, server.config))
+            val config = when (target) {
+                is Target.File -> parseWireGuardConfig(name, target.server.config)
+                is Target.Provider -> target.account.config(target.server)
+                Target.NoMatch -> return
+            }
+            val route = t.start(config)
             _route.value = route
-            _state.value = TunnelState.Up(server.name)
+            _state.value = TunnelState.Up(name)
+            // why: the first fetch left the tunnel and later ones go through it (ADR 0094); the call keeps the 24 h rule itself
+            if (target is Target.Provider) library.scope.launch { library.refreshProviderRelays() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _route.value = TunnelRoute(null)
-            _state.value = TunnelState.Failed(server.name, e.message ?: "The tunnel did not start")
+            _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }
     }
 
@@ -103,18 +150,33 @@ public class TunnelControl internal constructor(private val library: Library, pr
         else -> "The WireGuard tunnel is not up"
     }
 
+    internal suspend fun providerCandidates(): List<ProviderServer> {
+        if (library.prefValue(TunnelSourcePref) != TunnelSource.PROVIDER) return emptyList()
+        val account = library.prefValue(TunnelProviderPref) ?: return emptyList()
+        return library.prefValue(TunnelRelaysPref).candidates(account, library.prefValue(TunnelFilterPref), library.prefValue(TunnelFreeOnlyPref))
+    }
+
     /** True when there is another server to move to and the tunnel is up. */
     internal val canSwitch: Boolean
-        get() = _state.value is TunnelState.Up && runBlocking { library.prefValue(TunnelServersPref).size >= 2 }
+        get() = _state.value is TunnelState.Up && runBlocking {
+            if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else library.prefValue(TunnelServersPref).size >= 2
+        }
 
     /** Moves to the next server in round robin and waits up to 20 s for it to come up or fail. Blocks. */
     internal fun switchAfterBlock() = runBlocking {
         switching.withLock {
-            val servers = library.prefValue(TunnelServersPref)
-            if (servers.size < 2) return@withLock
-            val next = (library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
-            library.set(TunnelCurrentPref, next)
-            val name = servers[next].name
+            val name = if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+                val next = providerCandidates().let { c -> c.next(c.current(library.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
+                    ?: return@withLock
+                library.set(TunnelProviderCurrentPref, next.hostname)
+                next.hostname
+            } else {
+                val servers = library.prefValue(TunnelServersPref)
+                if (servers.size < 2) return@withLock
+                val next = (library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
+                library.set(TunnelCurrentPref, next)
+                servers[next].name
+            }
             withTimeoutOrNull(SETTLE_MILLIS) {
                 _state.first { (it is TunnelState.Up && it.server == name) || (it is TunnelState.Failed && it.server == name) }
             }
@@ -144,7 +206,7 @@ public suspend fun Library.importTunnelServer(fileName: String, text: String): T
     return TunnelImport.Added(name)
 }
 
-/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left. */
+/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
 public suspend fun Library.removeTunnelServer(name: String) {
     val servers = prefValue(TunnelServersPref)
     val index = servers.indexOfFirst { it.name == name }
@@ -157,7 +219,7 @@ public suspend fun Library.removeTunnelServer(name: String) {
         index < current -> current - 1
         else -> current
     }
-    if (left.isEmpty()) set(TunnelOnPref, false)
+    if (left.isEmpty() && prefValue(TunnelSourcePref) == TunnelSource.FILES) set(TunnelOnPref, false)
     set(TunnelCurrentPref, next)
     set(TunnelServersPref, left)
 }
