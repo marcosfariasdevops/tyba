@@ -90,7 +90,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -138,8 +140,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val matches = rememberMatchIndex(library)
     val player = LocalPlayerUi.current
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
-    val updates by library.updates.collectAsState()
-    val refreshing = updates.running
+    // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
+    val refreshing by remember(library) { library.updates.map { it.running }.distinctUntilChanged() }.collectAsState(library.updates.value.running)
     val notices = LocalNotices.current
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
@@ -174,7 +176,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
         }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
     }
 
-    val progress = updates.progress
     val shell = LocalShell.current
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
@@ -224,18 +225,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     }
                 }
             }
-            HeavyLoadStrip(updates.heavy, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
-            progress?.takeIf { refreshing && it.total > 0 }?.let { p ->
-                Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
-                    LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
-                    Text(
-                        stringResource(Res.string.feed_progress, p.done, p.total),
-                        Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            RefreshStrips(library, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
             if (archiveOffer) {
                 ArchiveBanner(
                     onEnable = { scope.launch { library.acceptArchiveOffer() } },
@@ -291,6 +281,23 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RefreshStrips(library: Library, installed: List<InstalledExtension>, onOpenHeavy: () -> Unit) {
+    val updates by library.updates.collectAsState()
+    HeavyLoadStrip(updates.heavy, installed, onOpenHeavy)
+    updates.progress?.takeIf { updates.running && it.total > 0 }?.let { p ->
+        Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
+            LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
+            Text(
+                stringResource(Res.string.feed_progress, p.done, p.total),
+                Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
