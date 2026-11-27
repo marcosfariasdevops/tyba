@@ -35,4 +35,10 @@
     <string name="history_source_keep">Keep for</string>
     <string name="history_source_clear">Clear this source's history</string>
     <string name="history_source_clear_title">Clear the history of %1$s?</string>
+    <plurals name="history_run_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="history_run_expand">Show chapters</string>
+    <string name="history_run_collapse">Hide chapters</string>
 </resources>

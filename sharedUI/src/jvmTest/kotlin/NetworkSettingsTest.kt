@@ -263,6 +263,44 @@ class NetworkSettingsTest {
         assertEquals(true, runBlocking { library.prefValue(TunnelOnPref) })
     }
 
+    private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) =
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) }
+            }
+        }
+
+    private fun scannerOf(text: String) = object : QrScanner {
+        override fun scan() = Unit
+
+        override fun scanWireGuard(onText: (String) -> Unit) = onText(text)
+    }
+
+    @Test
+    fun scanningAConfigQrCodeAddsAServerNamedAfterItsHost() = runComposeUiTest {
+        val library = tunnelLibrary()
+        networkWithScanner(library, scannerOf(conf("qr.example")))
+        onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelServersPref) }.isNotEmpty() }
+        assertEquals("qr.example", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
+    }
+
+    @Test
+    fun aScannedTextThatDoesNotParseShowsTheRefusal() = runComposeUiTest {
+        val library = tunnelLibrary()
+        networkWithScanner(library, scannerOf("[Interface]\n[Peer]\n"))
+        onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("QR code.conf", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
+    }
+
+    @Test
+    fun withoutAScannerTheScanButtonIsAbsentButTheImageRowStays() = runComposeUiTest {
+        networkWithScanner(tunnelLibrary(), null)
+        onNodeWithTag("tunnel-import-qr-image").performScrollTo().assertExists()
+        onNodeWithTag("tunnel-scan-qr").assertDoesNotExist()
+    }
+
     @Test
     fun aFileThatIsNotAWireGuardConfigIsRefused() {
         val library = tunnelLibrary()

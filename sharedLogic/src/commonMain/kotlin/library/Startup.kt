@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncNetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.runTrackerPush
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -64,6 +65,7 @@ public fun Library.start(
     }
     scope.launch {
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
+        attempt { seedScoreScales() }
         attempt { seedTrackingOnce() }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
@@ -71,6 +73,7 @@ public fun Library.start(
         attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
+        launch { runTrackerPush() }
         launch {
             while (true) {
                 attempt { autoBackupIfDue(backupFolder) }

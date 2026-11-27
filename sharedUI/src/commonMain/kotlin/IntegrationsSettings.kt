@@ -114,6 +114,8 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
+
+    Section(SettingsSection.TRACKERS, shown) { TrackerRows(library) }
 }
 
 @Composable

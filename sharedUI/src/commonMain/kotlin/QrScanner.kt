@@ -6,6 +6,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 interface QrScanner {
     /** Opens the camera, asking for its permission now. A pairing link it reads goes where an opened tyba://pair link goes (the `pairLink` flow of [App]). */
     fun scan()
+
+    /** Opens the camera for a WireGuard config QR code (#224); [onText] gets the config text the first such code holds. */
+    fun scanWireGuard(onText: (String) -> Unit)
 }
 
 internal val LocalQrScanner = staticCompositionLocalOf<QrScanner?> { null }

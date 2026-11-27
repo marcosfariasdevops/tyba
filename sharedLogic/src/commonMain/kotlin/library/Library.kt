@@ -53,6 +53,10 @@ public class Library(
     }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
+
+    /** Signing in to AniList and MyAnimeList (ADR 0097). */
+    public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
+
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
 
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card

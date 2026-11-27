@@ -1,0 +1,106 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+
+/** The tracker clients of this build; null where a build has none, which reads as "not available". */
+internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { null }
+
+/** One row per tracker: sign in, wait for the browser, or sign out (ADR 0097). */
+@Composable
+internal fun TrackerRows(library: Library) {
+    SettingNote(stringResource(Res.string.trackers_privacy))
+    TrackerRow(library, TrackerService.ANILIST, Setting.trackersAnilist)
+    TrackerRow(library, TrackerService.MAL, Setting.trackersMal)
+}
+
+@Composable
+private fun TrackerRow(library: Library, service: TrackerService, setting: Setting) {
+    val config = LocalTrackerConfig.current
+    val client = config?.of(service)
+    val account = rememberPref(library, trackerAccountPref(service)).value
+    val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var waiting by remember { mutableStateOf<Job?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    val name = stringResource(setting.title)
+
+    val state = when {
+        client == null && account == null -> stringResource(Res.string.trackers_unavailable)
+        account != null && account.needsLogin -> stringResource(Res.string.trackers_sign_in_again, name)
+        account != null -> stringResource(Res.string.trackers_signed_in, account.userName)
+        waiting != null -> stringResource(Res.string.trackers_waiting)
+        failed -> stringResource(Res.string.trackers_failed)
+        else -> stringResource(Res.string.trackers_not_connected)
+    }
+    SettingRow(setting, state, enabled = client != null || account != null) {
+        when {
+            account != null && !account.needsLogin -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
+
+            waiting != null -> TextButton({
+                waiting?.cancel()
+                waiting = null
+                library.trackerLogin.cancel(service)
+            }) { Text(stringResource(Res.string.trackers_cancel)) }
+
+            client != null -> TextButton({
+                failed = false
+                val url = library.trackerLogin.begin(service, client)
+                if (config.loopback) {
+                    waiting = scope.launch {
+                        val ok = try {
+                            // why: the receiver binds before the browser opens, so the redirect cannot arrive early
+                            val receiver = LoopbackRedirect()
+                            uri.openUri(url)
+                            receiver.await()?.let { library.trackerLogin.complete(it) } is TrackerLoginResult.SignedIn
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            false
+                        }
+                        failed = !ok
+                        waiting = null
+                    }
+                } else {
+                    uri.openUri(url)
+                }
+            }, Modifier.testTag("tracker-connect-${service.scheme}")) { Text(stringResource(Res.string.trackers_connect)) }
+
+            account != null -> TextButton({ confirm = true }, Modifier.testTag("tracker-disconnect-${service.scheme}")) { Text(stringResource(Res.string.trackers_disconnect)) }
+        }
+    }
+
+    if (confirm) {
+        ConfirmDialog(
+            title = stringResource(Res.string.trackers_disconnect_title, name),
+            text = stringResource(Res.string.trackers_disconnect_body),
+            confirmLabel = stringResource(Res.string.trackers_disconnect),
+            destructive = true,
+            onConfirm = { scope.launch { library.set(trackerAccountPref(service), null) } },
+            onDismiss = { confirm = false },
+        )
+    }
+}

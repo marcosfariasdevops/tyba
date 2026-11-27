@@ -92,12 +92,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
@@ -119,6 +120,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.untrack
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.CancellationException
@@ -147,14 +151,15 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var following by remember { mutableStateOf(false) }
     var confirmUnfollow by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
+    var trackerLinking by remember { mutableStateOf<TrackerService?>(null) }
     val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
     val allTracked by remember { library.trackedWorks() }.collectAsState(emptyList())
-    val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
+    val scale = rememberPref(library, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
     val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type, selectable = true) { refreshing = false }
     val shelfState = body.shelfState
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
@@ -236,6 +241,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                         OverflowItem(stringResource(Res.string.media_link_menu), Icons.Default.Link) {
                             close()
                             linking = true
+                        }
+                        tracked?.takeIf { it.type in TRACKER_TYPES }?.let { w ->
+                            TrackerLinkItems(library, w) { service ->
+                                close()
+                                trackerLinking = service
+                            }
                         }
                     }
                 }
@@ -329,6 +340,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         )
         AddToMediaLinkPicker(library, member) { linking = false }
     }
+    trackerLinking?.let { service -> tracked?.let { w -> TrackerLinkDialog(library, w, service) { trackerLinking = null } } }
     if (following) {
         series?.let { s ->
             SubscribeDialog(
@@ -600,5 +612,22 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
                 }
             }
         }
+    }
+}
+
+private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
+
+/** One overflow item per signed-in tracker (ADR 0070: linking is the user's choice), worded as a change when [work] is already linked. */
+@Composable
+private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
+    val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())
+    for (service in TrackerService.entries) {
+        if (rememberPref(library, trackerAccountPref(service)).value == null) continue
+        val anilist = service == TrackerService.ANILIST
+        val label = when {
+            service in links -> if (anilist) Res.string.tracker_linked_anilist else Res.string.tracker_linked_mal
+            else -> if (anilist) Res.string.tracker_link_anilist else Res.string.tracker_link_mal
+        }
+        OverflowItem(stringResource(label), Icons.Default.Link) { onPick(service) }
     }
 }

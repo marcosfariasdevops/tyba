@@ -53,7 +53,11 @@
     <string name="tracking_auto">Track series you watch</string>
     <string name="tracking_auto_hint">Finishing an episode adds its series to Watching</string>
     <string name="tracking_scale">Score scale</string>
-    <string name="tracking_scale_hint">How scores show and are entered</string>
+    <string name="tracking_scale_video">Series and videos</string>
+    <string name="tracking_scale_podcast">Podcasts</string>
+    <string name="tracking_scale_music">Music</string>
+    <string name="tracking_scale_comic">Comics</string>
+    <string name="tracking_scale_hint">How scores show and are entered, for each kind of media</string>
     <string name="tracking_scale_10">10 points</string>
     <string name="tracking_scale_10d">10 points with decimals</string>
     <string name="tracking_scale_100">100 points</string>

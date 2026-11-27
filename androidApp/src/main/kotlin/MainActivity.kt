@@ -28,6 +28,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
@@ -55,6 +59,13 @@ class MainActivity : FragmentActivity() {
     // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
+    }
+
+    // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
+    private var pendingConfig: ((String) -> Unit)? = null
+    private val scannedConfig = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { text -> pendingConfig?.invoke(text) }
+        pendingConfig = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,11 +105,16 @@ class MainActivity : FragmentActivity() {
         val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
             object : QrScanner {
                 override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
+
+                override fun scanWireGuard(onText: (String) -> Unit) {
+                    pendingConfig = onText
+                    scannedConfig.launch(Intent(this@MainActivity, ScanActivity::class.java).putExtra(ScanActivity.EXTRA_MODE, ScanActivity.MODE_WIREGUARD))
+                }
             }
         } else {
             null
         }
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach) }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -108,6 +124,11 @@ class MainActivity : FragmentActivity() {
 
     /** A scanned pairing link: pair with that device. A new-upload notification was tapped: open that item in the player. */
     private fun openFrom(intent: Intent?) {
+        intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
+            lifecycleScope.launch { AndroidDownloads.library(applicationContext).trackerLogin.complete(uri.toString()) }
+            intent.data = null
+            return
+        }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
             pairLink.value = uri.toString()
             intent.data = null

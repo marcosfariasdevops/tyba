@@ -30,7 +30,10 @@
     <string name="net_tunnel_hint">Send the app's own traffic through a WireGuard server. If a source refuses three times in a row, the next server is used. If the tunnel is down, requests fail instead of going around it. Stays on this device: backups leave it out.</string>
     <string name="net_tunnel_servers">Servers</string>
     <string name="net_tunnel_import">Import config file</string>
-    <string name="net_tunnel_import_hint">A .conf file from your WireGuard provider.</string>
+    <string name="net_tunnel_import_hint">A .conf file or a QR code from your WireGuard provider.</string>
+    <string name="net_tunnel_scan_qr">Scan QR code</string>
+    <string name="net_tunnel_import_qr_image">From QR image</string>
+    <string name="net_tunnel_qr_none">No WireGuard config QR code found in that image</string>
     <string name="net_tunnel_remove">Remove server</string>
     <string name="net_tunnel_unavailable">WireGuard isn't available in this build.</string>
     <string name="net_tunnel_connecting">Connecting to %1$s…</string>
