@@ -114,6 +114,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.muxer)
     implementation(libs.work.runtime)
+    // why: compiles the baseline profiles that Compose and AndroidX ship, which a sideloaded install never gets from the Play Store
+    implementation(libs.profileinstaller)
     implementation(libs.biometric)
     implementation(libs.fragment)
     // why: ADR 0034, the in-app pairing scanner: CameraX for frames, ZXing core to decode them (no ML Kit or Play Services)
