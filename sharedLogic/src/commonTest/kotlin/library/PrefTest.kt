@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
-import java.io.File
 import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,31 +89,6 @@ class PrefTest {
 
     @Test fun everyDeclaredPrefIsListedAndScoped() = runTest {
         checkModulePrefs(Pref::class.java, AllPrefs, CoreFamilies)
-    }
-
-    /**
-     * A function whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)` adds a name
-     * to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
-     * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
-     * an internal Pref (it is the only way in from outside core).
-     */
-    @Test fun noFunctionOnlyForwardsToAPublicPref() {
-        val sources = File("src/commonMain/kotlin").walk().filter { it.extension == "kt" }.toList()
-        val hidden = sources.flatMap { it.readLines() }
-            .mapNotNull { Regex("""^(?:internal|private) val (\w+)\s*:\s*Pref<""").find(it)?.groupValues?.get(1) }.toSet()
-        val forward = Regex(
-            """fun Library\.(\w+)\(([^)]*)\)\s*(?::\s*[^=\n{]+)?=\s*(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)\s*$""",
-            RegexOption.MULTILINE,
-        )
-        val found = sources.flatMap { f ->
-            forward.findAll(f.readText()).mapNotNull { m ->
-                val (name, params, pref, arg) = m.destructured
-                val paramNames = params.split(",").map { it.substringBefore(":").trim() }.filter { it.isNotEmpty() }
-                val forwards = arg.isEmpty() || arg in paramNames
-                if (forwards && pref !in hidden) "${f.name}: $name" else null
-            }.toList()
-        }
-        assertTrue(found.isEmpty(), "use pref/set/rememberPref on the Pref instead of these pass-throughs: $found")
     }
 
     @Test fun highContrastFalseDeletesTheKey() = runTest {

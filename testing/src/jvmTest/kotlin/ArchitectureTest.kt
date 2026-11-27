@@ -1,0 +1,104 @@
+package io.gitlab.marcosfariasdev.tyba.testing
+
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.declaration.KoFunctionDeclaration
+import com.lemonappdev.konsist.api.ext.list.withTopLevel
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Architecture rules over the whole repo's Kotlin source, read from the project root. */
+class ArchitectureTest {
+    private val project = Konsist.scopeFromProject()
+    private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
+
+    private fun assertNone(rule: String, found: List<String>) =
+        assertTrue(found.isEmpty(), "$rule: $found")
+
+    private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
+
+    /**
+     * A function whose whole body is `pref(XPref)`, `prefValue(XPref)` or `set(XPref, itsOwnParameter)` adds a name
+     * to learn and no behaviour: callers use `pref`, `set` or `rememberPref` on the public Pref instead.
+     * Allowed: a setter of a fixed value (it names a domain action, like `declineArchiveOffer`), and a function over
+     * an internal Pref (it is the only way in from outside core).
+     */
+    @Test fun noFunctionOnlyForwardsToAPublicPref() {
+        val sources = sharedLogic.files.filter { "/src/commonMain/" in it.path }
+        val hidden = sources.flatMap { it.properties() }
+            .filter { p -> p.hasInternalModifier || p.hasPrivateModifier }
+            .filter { it.type?.name?.startsWith("Pref<") == true }
+            .map { it.name }
+            .toSet()
+        val forward = Regex("""^=\s*(?:prefValue|pref|set)\((\w+)(?:,\s*(\w+))?\)$""")
+        val found = sources.flatMap { it.functions(includeNested = false) }
+            .withTopLevel()
+            .filter { it.receiverType?.name == "Library" && it.hasExpressionBody }
+            .filter { f ->
+                val body = f.text.substringAfter(")", "").substringAfter("=", "").let { "=" + it.trim() }
+                val m = forward.matchEntire(body.lines().joinToString(" ") { it.trim() }) ?: return@filter false
+                val (pref, arg) = m.destructured
+                val params = f.parameters.map { it.name }
+                (arg.isEmpty() || arg in params) && pref !in hidden
+            }
+            .map { it.where() }
+        assertNone("use pref/set/rememberPref on the Pref instead of these pass-throughs", found)
+    }
+
+    private fun importsOf(module: String, prefix: String): List<String> {
+        val files = project.files.filter { it.path.contains("/$module/src/") }
+        assertTrue(files.isNotEmpty(), "no files found for $module: is the project root right?")
+        return files.flatMap { f -> f.imports.filter { it.name.startsWith(prefix) }.map { "${f.name}: ${it.name}" } }
+    }
+
+    @Test fun sharedLogicNeverImportsCompose() {
+        val found = importsOf("sharedLogic", "androidx.compose") + importsOf("sharedLogic", "org.jetbrains.compose")
+        assertNone("sharedLogic holds no UI code", found)
+    }
+
+    @Test fun modulesOnlyDependDownTheLayers() {
+        val base = "io.gitlab.marcosfariasdev.tyba"
+        val found = importsOf("extension-api", "$base.sharedlogic") + importsOf("extension-api", "$base.sharedui") +
+            importsOf("sharedLogic", "$base.sharedui") + importsOf("sharedLogic", "$base.desktop") +
+            importsOf("sharedUI", "$base.desktop")
+        assertNone("extension-api < sharedLogic < sharedUI < the apps", found)
+    }
+
+    /** ADR 0077: a source file's directory is its package relative to the module's base package. */
+    @Test fun sourceDirectoriesOmitThePackagePrefix() {
+        val base = "io.gitlab.marcosfariasdev.tyba"
+        // why: :testing declares the packages of the code it fakes, to reach its internal members
+        val modulePackages = mapOf(
+            "extension-api" to "$base.extensionapi",
+            "sharedLogic" to "$base.sharedlogic",
+            "sharedUI" to "$base.sharedui",
+            "androidApp" to base,
+            "desktopApp" to "$base.desktop",
+            "harness" to "$base.harness",
+        )
+        val found = project.files.mapNotNull { f ->
+            val (module, rest) = Regex("""/([^/]+)/src/[^/]+/kotlin/(.*)$""").find(f.path)?.destructured ?: return@mapNotNull null
+            val basePackage = modulePackages[module] ?: return@mapNotNull null
+            val dir = rest.substringBeforeLast("/", "").replace('/', '.')
+            val expected = listOf(basePackage, dir).filter { it.isNotEmpty() }.joinToString(".")
+            if (f.packagee?.name == expected) null else "${f.path.substringAfter("/$module/")}: ${f.packagee?.name}, expected $expected"
+        }
+        assertNone("a file's directory is its package below the module's base package", found)
+    }
+
+    @Test fun noMockingLibraryIsImported() {
+        val found = project.files.flatMap { f ->
+            f.imports.filter { i -> listOf("io.mockk", "org.mockito", "org.easymock").any(i.name::startsWith) }.map { "${f.name}: ${it.name}" }
+        }
+        assertNone("tests use fakes from :testing, not mocks", found)
+    }
+
+    // why: a row written from a title string instead of a Setting would not be in the catalogue, so the search could not find it
+    @Test fun noSettingsFileWritesARowFromAResourceTitle() {
+        val rows = Regex("""\b(?:SwitchRow|ChoiceRow|ActionRow|SettingRow)\(\s*(?:stringResource\()?Res\.string\.\w+""")
+        val files = project.files.filter {
+            it.path.contains("/sharedUI/src/commonMain/") && (it.name.endsWith("Settings") || it.name == "Language")
+        }
+        assertTrue(files.size > 10, "found only ${files.size} files: is the source path right?")
+        assertNone("build rows from Setting, not a resource title", files.flatMap { f -> rows.findAll(f.text).map { f.name + ": " + it.value.lines().joinToString(" ") }.toList() })
+    }
+}

@@ -19,6 +19,7 @@ ktor = "3.6.1"
 serialization = "1.13.0"
 ksoup = "0.2.6"
 bouncycastle = "1.87"
+konsist = "0.18.1"
 jmdns = "3.6.5"
 coroutines = "1.11.0"
 slf4j = "2.0.17"
@@ -81,6 +82,7 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 serialization-protobuf = { module = "org.jetbrains.kotlinx:kotlinx-serialization-protobuf", version.ref = "serialization" }
 ksoup = { module = "com.fleeksoft.ksoup:ksoup", version.ref = "ksoup" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 jmdns = { module = "org.jmdns:jmdns", version.ref = "jmdns" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }

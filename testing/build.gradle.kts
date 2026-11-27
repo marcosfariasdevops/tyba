@@ -10,6 +10,8 @@ kotlin {
             implementation(libs.room.runtime)
             implementation(libs.sqlite.bundled)
         }
+        // why: the architecture rules read the whole repo's Kotlin source; they run here because :testing sees every module's files from the root
+        jvmTest.dependencies { implementation(libs.konsist) }
         // why: kotlin.test's @Test needs its JUnit actual in a main source set too
         jvmMain.dependencies {
             api(kotlin("test-junit"))
