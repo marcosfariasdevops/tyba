@@ -12,6 +12,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
@@ -24,6 +25,7 @@ import kotlinx.io.readByteArray
 import okhttp3.Credentials
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.io.IOException
@@ -162,9 +164,7 @@ public object AppNetwork {
     private val socksLogin = object : Authenticator() {
         override fun getPasswordAuthentication(): PasswordAuthentication? {
             val t = settings.tunnel
-            if (t != null) {
-                return if (t.port != null && requestingProtocol.equals("SOCKS5", true) && requestingPort == t.port) PasswordAuthentication(t.user, t.password.toCharArray()) else null
-            }
+            if (t?.port != null && requestingProtocol.equals("SOCKS5", true) && requestingPort == t.port) return PasswordAuthentication(t.user, t.password.toCharArray())
             val p = settings.proxy ?: return null
             if (p.type != ProxyType.SOCKS || !requestingProtocol.equals("SOCKS5", true) || requestingPort != p.port) return null
             return PasswordAuthentication(p.user, p.password.toCharArray())
@@ -175,17 +175,41 @@ public object AppNetwork {
         Authenticator.setDefault(socksLogin)
     }
 
+    private val outsideSelector = object : ProxySelector() {
+        override fun select(uri: URI?): List<Proxy> = listOf(proxyOutsideTunnel() ?: Proxy.NO_PROXY)
+
+        // why: no fallback to a direct connection, a proxy that fails must not leak the request around it
+        override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
+    }
+
+    private val proxyAuthenticator = okhttp3.Authenticator { _, response ->
+        val p = settings.proxy
+        // why: a second 407 means the credentials were wrong, so stop instead of looping
+        if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) {
+            null
+        } else {
+            response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
+        }
+    }
+
+    private val proxyAuthGuard = Interceptor { chain ->
+        // why: fail closed with a clear error, not a 407 page or a bare socket message
+        val response = try {
+            chain.proceed(chain.request())
+        } catch (e: IOException) {
+            if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(authMessage(), e)
+            throw e
+        }
+        if (response.code == 407 && settings.proxy?.type == ProxyType.HTTP) {
+            response.close()
+            throw ProxyAuthException(authMessage())
+        }
+        response
+    }
+
     public val client: OkHttpClient = OkHttpClient.Builder()
         .proxySelector(selector)
-        .proxyAuthenticator { _, response ->
-            val p = settings.proxy
-            // why: a second 407 means the credentials were wrong, so stop instead of looping
-            if (p == null || p.type != ProxyType.HTTP || !p.hasCredentials || response.request.header("Proxy-Authorization") != null) {
-                null
-            } else {
-                response.request.newBuilder().header("Proxy-Authorization", Credentials.basic(p.user, p.password, Charsets.UTF_8)).build()
-            }
-        }
+        .proxyAuthenticator(proxyAuthenticator)
         .addInterceptor { chain ->
             ensureTunnel()
             chain.proceed(chain.request())
@@ -199,22 +223,25 @@ public object AppNetwork {
                 },
             )
         )
-        .addInterceptor { chain ->
-            // why: fail closed with a clear error, not a 407 page or a bare socket message
-            val response = try {
-                chain.proceed(chain.request())
-            } catch (e: IOException) {
-                if (settings.proxy != null && e.isProxyAuthFailure()) throw ProxyAuthException(authMessage(), e)
-                throw e
-            }
-            if (response.code == 407 && settings.proxy?.type == ProxyType.HTTP) {
-                response.close()
-                throw ProxyAuthException(authMessage())
-            }
-            response
-        }
+        .addInterceptor(proxyAuthGuard)
         .dns { host -> lookup(host) }
         .build()
+
+    /**
+     * For the few requests that must not use the WireGuard tunnel: adding a provider and its first server list (ADR 0094).
+     * The proxy and DoH still apply.
+     */
+    public val outsideTunnel: OkHttpClient = OkHttpClient.Builder()
+        .proxySelector(outsideSelector)
+        .proxyAuthenticator(proxyAuthenticator)
+        .addInterceptor(proxyAuthGuard)
+        .dns { host -> lookup(host) }
+        .build()
+
+    /** The configured proxy as a [Proxy], ignoring the tunnel; null for a direct connection. */
+    public fun proxyOutsideTunnel(): Proxy? = settings.proxy?.let {
+        Proxy(if (it.type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress(it.host, it.port))
+    }
 
     /** The user-facing reason a proxy login failed, for the current proxy. */
     public fun authMessage(): String {
@@ -249,9 +276,7 @@ public object AppNetwork {
     public fun proxy(): Proxy? = settings.tunnel?.let {
         // why: port 1 has no listener, so a caller that skips the interceptor still fails closed
         Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), it.port ?: 1))
-    } ?: settings.proxy?.let {
-        Proxy(if (it.type == ProxyType.HTTP) Proxy.Type.HTTP else Proxy.Type.SOCKS, InetSocketAddress(it.host, it.port))
-    }
+    } ?: proxyOutsideTunnel()
 
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
     public fun lookup(host: String): List<InetAddress> = when {
@@ -265,6 +290,7 @@ public object AppNetwork {
         resolver = resolverFor(next)
         settings = next
         client.connectionPool.evictAll()
+        outsideTunnel.connectionPool.evictAll()
     }
 
     private fun resolverFor(s: NetworkSettings): Dns {
@@ -299,6 +325,14 @@ internal fun isLocalName(host: String): Boolean {
 public fun appHttpClient(block: HttpClientConfig<OkHttpConfig>.() -> Unit = {}): HttpClient = HttpClient(OkHttp) {
     engine { preconfigured = AppNetwork.client }
     block()
+}
+
+/** A Ktor client on [AppNetwork.outsideTunnel], with a 30 s request timeout; never through the tunnel (ADR 0094). */
+public val outsideTunnelHttp: HttpClient by lazy {
+    HttpClient(OkHttp) {
+        engine { preconfigured = AppNetwork.outsideTunnel }
+        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
+    }
 }
 
 /** GETs [url] and reads at most [max] bytes: null when the body is larger, [IllegalArgumentException] on a status other than 2xx. */
