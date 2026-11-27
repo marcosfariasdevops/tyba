@@ -13,8 +13,13 @@ jobs:
       image: localhost/tyba-ci:1
     env:
       ANDROID_HOME: /ci-cache/android-sdk
-      # why: the job's daemon dies with its container, so its registry stays in the container and not in the shared Gradle home
-      GRADLE_OPTS: -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
+      # why: the job's daemon dies with its container, so its registry stays in the container and not in the shared Gradle home.
+      # Two workers and the Kotlin compiler inside the Gradle daemon (no separate Kotlin daemon) take the job's peak from 7.0 to
+      # 5.6 GB, so the OOM killer stops ending it on the shared 12 GB machine (#314, docs/build-performance.md)
+      GRADLE_OPTS: >-
+        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       - name: tools
         run: |
