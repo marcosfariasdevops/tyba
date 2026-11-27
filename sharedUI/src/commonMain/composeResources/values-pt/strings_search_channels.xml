@@ -3,4 +3,5 @@
     <string name="search_channels_see_all">Ver todos · %1$d</string>
     <string name="search_channels_count">Canais · %1$d</string>
     <string name="search_channels_back">Voltar aos vídeos</string>
+    <string name="search_hide_subscribed">Ocultar inscritos</string>
 </resources>

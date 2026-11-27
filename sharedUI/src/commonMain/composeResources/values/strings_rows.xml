@@ -1,0 +1,4 @@
+<resources>
+    <string name="row_scroll_back">Scroll back</string>
+    <string name="row_scroll_forward">Scroll forward</string>
+</resources>

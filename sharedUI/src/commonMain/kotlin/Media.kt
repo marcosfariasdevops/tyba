@@ -1112,6 +1112,44 @@ internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12,
 /** Two rows of skeletons under a page that is loading more. */
 internal fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
 
+/** How many placeholder slots follow a paged list: at least a viewport's worth, whole rows of [layout]'s columns. */
+internal fun trailingSlotCount(layout: GridLayout): Int = layout.columns * if (layout.list) 12 else 6
+
+/** The key of the placeholder at grid position [index]: by position, so the entry that lands at [index] takes the slot's place without moving the viewport. */
+internal fun slotKey(index: Int): String = "slot/$index"
+
+/** Whether a paged list's tail shows slots: more pages exist and none waits for a button press. */
+internal fun showsSlots(more: Boolean, end: ListEnd): Boolean = more && end != ListEnd.BUTTON && end != ListEnd.BUSY
+
+/**
+ * The end of a paged grid: while [more] pages exist, [trailingSlotCount] skeleton slots keyed [slotKey] from [before] (the number of grid entries
+ * emitted before the tail, headers included); the first slot coming into view tells [list] the end is near. With autoload off or a busy source,
+ * the Load more button of [pagedFooter] instead.
+ */
+internal fun LazyGridScope.pagedTail(
+    list: PagedList,
+    more: Boolean,
+    end: ListEnd,
+    before: Int,
+    layout: GridLayout,
+    portrait: Boolean = false,
+    label: StringResource = Res.string.browse_load_more,
+) {
+    if (showsSlots(more, end)) {
+        items(trailingSlotCount(layout), key = { slotKey(before + it) }, contentType = { "skeleton" }) { i ->
+            Box(Modifier.testTag("slot")) {
+                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait)
+            }
+            if (i == 0) {
+                val loaded by list.loaded.collectAsState()
+                LaunchedEffect(loaded) { list.nearEnd() }
+            }
+        }
+    } else if (end != ListEnd.NONE) {
+        pagedFooter(list, label)
+    }
+}
+
 /**
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.

@@ -2,9 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BROWSE_TYPE_ORDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchScope
 
@@ -25,8 +27,25 @@ internal fun typeSources(type: ContentType?, sources: List<CatalogSource>): List
 internal fun CatalogState.sectionOf(pin: ShelfPin): CatalogSection? =
     sources.firstOrNull { it.key == pin.sourceKey }?.sections?.firstOrNull { it.id == pin.sectionId }
 
-/** The pins that show as shelves on [type]'s home, in order; a pin whose type is not known yet is left out. */
-internal fun CatalogState.shelvesOf(type: ContentType?): List<ShelfPin> = pins.filter { sectionOf(it)?.type == type }
+/** The type of [pin]'s shelf: its section's when known, else the one it showed last time ([labels]). */
+internal fun CatalogState.shelfType(pin: ShelfPin, labels: Map<ShelfPin, ShelfLabel>): ContentType? = sectionOf(pin)?.type ?: labels[pin]?.type
+
+/** The pins that show as shelves on [type]'s home, in order; a pin whose type is not known yet (not even from [labels]) is left out. */
+internal fun CatalogState.shelvesOf(type: ContentType?, labels: Map<ShelfPin, ShelfLabel> = emptyMap()): List<ShelfPin> =
+    pins.filter { shelfType(it, labels) == type }
+
+/**
+ * Browse before its catalog has loaded, from what is known at once: [sources] (the feedable ones), the stored [pins] (null: never edited, so the
+ * shelves last shown, [labels], stand), and [labels]' types. Sections are not listed yet (null) and the state is loading.
+ */
+internal fun provisionalCatalog(sources: List<BrowseSource>, pins: List<ShelfPin>?, labels: List<ShelfLabel>, hidden: Boolean): CatalogState {
+    val keys = sources.map { it.key }.toSet()
+    val shown = if (hidden) emptyList() else (pins ?: labels.map { it.pin }).filter { it.sourceKey in keys }
+    val labelTypes = labels.filter { it.pin in shown }.groupBy({ it.pin.sourceKey }, { it.type })
+    val catalog = sources.map { s -> CatalogSource(s.key, s.types + labelTypes[s.key].orEmpty().filterNotNull(), null, null) }
+    val have = catalog.flatMap { it.types }.toSet()
+    return CatalogState(catalog, BROWSE_TYPE_ORDER.filter { it in have }, shown, hidden, loading = true)
+}
 
 /** Every section of [type] across the sources, as pins: the ones to pin or manage. */
 internal fun CatalogState.pinsOfType(type: ContentType): List<ShelfPin> =
@@ -45,6 +64,9 @@ internal fun searchedKeys(only: String?, widened: Boolean, place: List<String>, 
 
 /** How many rows of each source the grouped results show: all of them when one source is in scope, else the first few. */
 internal fun rowsPerSource(sources: Int): Int = if (sources <= 1) Int.MAX_VALUE else 3
+
+/** How many rows of cards a source page's shelves show: two when the page has a single pinned section, so it fills the page; else one each. */
+internal fun shelfRows(pinCount: Int): Int = if (pinCount == 1) 2 else 1
 
 /**
  * The one change that turns [global] (every stored pin) into an order where [reordered] (the pins of one type) is in its new order:

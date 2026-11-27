@@ -285,9 +285,9 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val browse = rememberBrowseSources(library).orEmpty()
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
-    val view = rememberCatalogView(session, feedable)
+    val view = rememberCatalogView(library, session, feedable)
     val stored = rememberPref(library, BrowseTypePref)
-    val type = pickedType(view?.state?.types.orEmpty(), stored.value)
+    val type = pickedType(view.state.types, stored.value)
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
     ScrollToTopOnReselect(Routes.BROWSE, session.grid)
@@ -299,7 +299,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
         }
     }
     val everything = searchable.map { it.key }
-    val own = homeScope(type, searchable, view?.state)
+    val own = homeScope(type, searchable, view.state)
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
@@ -309,16 +309,14 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
         title = stringResource(Res.string.nav_browse),
         actions = { width ->
-            if (view != null && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
+            if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
             ViewAction(library, LayoutScreen.BROWSE, density, width)
         },
         header = {
-            if (view != null) {
-                BrowseTypeBar(view.state.types, type, {
-                    session.widened = false
-                    stored.set(it)
-                })
-            }
+            BrowseTypeBar(view.state.types, type, {
+                session.widened = false
+                stored.set(it)
+            })
         },
     ) { env ->
         when {
@@ -331,8 +329,6 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
             feedable.isEmpty() -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none))
 
-            view == null -> Column { repeat(2) { SkeletonShelf(env) } }
-
             type == null -> {
                 LoadingBar(view.state.loading)
                 HomeLoading(view.state, env) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
@@ -344,7 +340,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
             }
         }
     }
-    if (managing && view != null) {
+    if (managing && !view.provisional) {
         val icons = rememberSourceIcons(library)
         val texts = LocalExtensionTexts.current
         val names = browse.associate { it.key to texts.of(it.extensionId, it.name) }

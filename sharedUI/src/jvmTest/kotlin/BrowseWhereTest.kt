@@ -6,10 +6,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BrowseWhereTest {
     private val tube = CatalogSource("tube", setOf(ContentType.VIDEO), listOf(CatalogSection("t1", "Trending", ContentType.VIDEO), CatalogSection("t2", "Gaming", ContentType.VIDEO)), null)
@@ -57,6 +59,13 @@ class BrowseWhereTest {
         assertEquals(3, rowsPerSource(2))
     }
 
+    @Test fun aSourcePageWithOnePinnedSectionShowsItTwoRowsTall() {
+        assertEquals(1, shelfRows(0))
+        assertEquals(2, shelfRows(1))
+        assertEquals(1, shelfRows(2))
+        assertEquals(1, shelfRows(5))
+    }
+
     @Test fun dragWithinATypeBecomesOneMoveOfTheGlobalOrder() {
         val a = ShelfPin("s", "a")
         val b = ShelfPin("s", "b")
@@ -70,5 +79,48 @@ class BrowseWhereTest {
         // a to the end: after c
         assertEquals(a to 3, reorderBy(global, listOf(b, c, a)))
         assertNull(reorderBy(global, listOf(a, b, c)))
+    }
+
+    private fun src(key: String, vararg types: ContentType) = BrowseSource(key, null, key, null, setOf(Capability.FEED), types = types.toSet())
+    private val labels = listOf(
+        ShelfLabel(ShelfPin("tube", "t2"), "Gaming", ContentType.VIDEO),
+        ShelfLabel(ShelfPin("gone", "g1"), "Gone", ContentType.VIDEO),
+        ShelfLabel(ShelfPin("manga", "m1"), "Updated", ContentType.COMIC),
+    )
+
+    @Test fun aProvisionalCatalogWithNoStoredPinsTakesTheLabelsInTheirOrderAndDropsUninstalledSources() {
+        val s = provisionalCatalog(listOf(src("tube", ContentType.VIDEO), src("manga")), null, labels, hidden = false)
+        assertEquals(listOf(ShelfPin("tube", "t2"), ShelfPin("manga", "m1")), s.pins)
+        assertTrue(s.loading)
+        assertTrue(s.sources.all { it.sections == null && it.error == null })
+    }
+
+    @Test fun aProvisionalSourcesTypesAreItsDeclaredOnesPlusItsLabelsAndTheyFollowTheTypeOrder() {
+        val s = provisionalCatalog(listOf(src("tube", ContentType.MUSIC), src("manga")), null, labels, hidden = false)
+        assertEquals(setOf(ContentType.MUSIC, ContentType.VIDEO), s.sources[0].types)
+        assertEquals(setOf(ContentType.COMIC), s.sources[1].types)
+        assertEquals(listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.COMIC), s.types)
+    }
+
+    @Test fun storedPinsWinOverLabelsInAProvisionalCatalog() {
+        val s = provisionalCatalog(listOf(src("tube", ContentType.VIDEO)), listOf(ShelfPin("tube", "t1")), labels, hidden = false)
+        assertEquals(listOf(ShelfPin("tube", "t1")), s.pins)
+    }
+
+    @Test fun aProvisionalCatalogWithExploreFeedsHiddenHasNoPinsAndSaysHidden() {
+        val s = provisionalCatalog(listOf(src("tube", ContentType.VIDEO)), null, labels, hidden = true)
+        assertTrue(s.hidden)
+        assertEquals(emptyList(), s.pins)
+    }
+
+    @Test fun aShelfWhoseSectionIsNotListedYetTakesItsLabelsTypeAndAListedSectionsOwnTypeWins() {
+        val byPin = labels.associateBy { it.pin }
+        val unlisted = CatalogState(listOf(CatalogSource("tube", setOf(ContentType.VIDEO), null, null)), listOf(ContentType.VIDEO), listOf(ShelfPin("tube", "t2")), hidden = false)
+        assertEquals(listOf(ShelfPin("tube", "t2")), unlisted.shelvesOf(ContentType.VIDEO, byPin))
+        assertEquals(emptyList(), unlisted.shelvesOf(ContentType.VIDEO))
+        val listed = state(listOf(ShelfPin("tube", "t2")))
+        val stale = mapOf(ShelfPin("tube", "t2") to ShelfLabel(ShelfPin("tube", "t2"), "Gaming", ContentType.COMIC))
+        assertEquals(emptyList(), listed.shelvesOf(ContentType.COMIC, stale))
+        assertEquals(listOf(ShelfPin("tube", "t2")), listed.shelvesOf(ContentType.VIDEO, stale))
     }
 }

@@ -93,6 +93,18 @@ class PagePullerTest {
         assertEquals(ListEnd.NONE, f.end)
     }
 
+    @Test fun moreFollowsHasMoreAndStaysTrueWhileLoading() = runTest {
+        val f = PullFx(this)
+        assertEquals(false, f.puller.more.value)
+        f.puller.update(true, false, 10)
+        assertEquals(true, f.puller.more.value)
+        f.puller.update(true, true, 10)
+        assertEquals(ListEnd.NONE, f.end)
+        assertEquals(true, f.puller.more.value)
+        f.puller.update(false, false, 20)
+        assertEquals(false, f.puller.more.value)
+    }
+
     @Test fun theFirstPageLoadsByItselfEvenWithAutoloadOffOrBusy() = runTest {
         val f = PullFx(this, auto = false, first = true)
         runCurrent()
