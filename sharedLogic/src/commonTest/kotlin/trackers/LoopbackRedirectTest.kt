@@ -5,6 +5,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URL
 import kotlin.test.Test
@@ -45,6 +47,9 @@ class LoopbackRedirectTest {
         val server = LoopbackRedirect(port = 0)
         val port = server.port
         assertNull(server.await(timeoutMillis = 200))
-        ServerSocket(port).close()
+        ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), port))
+        }.close()
     }
 }

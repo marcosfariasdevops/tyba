@@ -10,6 +10,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.io.IOException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 
@@ -26,11 +27,22 @@ public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT) : Clos
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
-        val first = ServerSocket(port, 8, InetAddress.getByName("127.0.0.1"))
-        val second = runCatching { ServerSocket(first.localPort, 8, InetAddress.getByName("::1")) }.getOrNull()
+        val first = bound(port, "127.0.0.1")
+        val second = runCatching { bound(first.localPort, "::1") }.getOrNull()
         sockets = listOfNotNull(first, second)
         this.port = first.localPort
         for (s in sockets) scope.launch { accept(s) }
+    }
+
+    // why: reuseAddress lets a sign-in started right after a timeout or a close rebind the fixed port
+    private fun bound(port: Int, host: String): ServerSocket = ServerSocket().apply {
+        reuseAddress = true
+        try {
+            bind(InetSocketAddress(InetAddress.getByName(host), port), 8)
+        } catch (e: IOException) {
+            close()
+            throw e
+        }
     }
 
     private fun accept(server: ServerSocket) {
