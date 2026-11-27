@@ -1,10 +1,10 @@
 # tyba: product requirements
 
-Status: agreed 2026-11-17 (design interview). Decisions with trade-offs live in [adr/](adr/).
+Status: agreed 2026-11-17 (design interview), kept current with the app. Decisions with trade-offs live in [adr/](adr/README.md).
 
 ## What it is
 
-A content aggregator for **video, live, podcasts and comics** (manga, webtoon, comics), with the data model open to more types later. Public release targets the **Android APK** and **Flatpak** on Linux desktop. The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts and comics** (manga, webtoon, comics), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux and portable **Windows** and **macOS** packages ([ADR 0106](adr/0106-windows-and-macos-portable-packages.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
@@ -18,10 +18,10 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 ### Platforms
 - Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
 - Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s.
-- Linux desktop: navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](navigation.md)).
+- Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](navigation.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](navigation.md))
-- Out of v1: Android TV, Windows, macOS, iOS.
-- UI language is English, with all strings in resources. Translations come later via Weblate.
+- Out of v1: Android TV, iOS.
+- UI in English, Brazilian Portuguese and Simplified Chinese, following the system language or picked in Settings, with all strings in resources. More languages later via Weblate.
 
 ### Extensions
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
@@ -32,7 +32,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
 - Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden ([ADR 0075](adr/0075-content-languages-and-age-ratings.md)); a work can override them from its page ([ADR 0089](adr/0089-per-work-reading-languages.md)).
-- Later: comments, live chat, login.
+- Comments ([ADR 0018](adr/0018-comments.md)) and live chat ([ADR 0010](adr/0010-live-chat.md)), read-only. Signing in to a source comes later.
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
@@ -90,8 +90,9 @@ Casting comes later.
 - An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0092](adr/0092-wireguard-tunnel.md), [ADR 0094](adr/0094-wireguard-providers.md))
 
 ### Updates
-- Desktop: Flathub, once public. Until then, a `.flatpak` bundle from releases.
-- Android: an in-app check of GitLab releases. F-Droid later.
+- Linux: Flathub, once public. Until then, a `.flatpak` bundle from releases.
+- Windows and macOS: the packages from releases, updated by hand.
+- Android: the APK from releases; an in-app check of new releases and F-Droid later.
 - Extensions: a daily index check.
 - New uploads (off by default): a background check of the subscriptions every 30 min to 12 h notifies about new items, per channel muteable. A channel that posts on the same weekday at the same time is checked right after that slot. On the desktop, closing the window can minimize the app (to the system tray where there is one) instead of quitting.
 
@@ -99,18 +100,9 @@ Casting comes later.
 - Unit tests in `:sharedLogic`: feed merge, archive eviction, imports, manifest and signature checks.
 - An extension harness runs an extension's JS against recorded HTTP responses, so CI never hits live sites.
 - The player is covered by a manual checklist: DASH with separate A/V, live HLS, podcast MP3 ([checklist](player-checklist.md)).
-- No UI test suite in v1.
+- UI tests in `:sharedUI` run screens with Compose's test rules on the JVM; the `verify-tyba` skill drives the real desktop app for end-to-end checks.
 
 ## Infrastructure
-- Private GitLab repos `tyba` and `tyba-extensions` until the first public release. Rename or move `tyba-extensions` to a separate group before going public, so the app project is shielded from takedowns.
-- Forgejo Actions builds the APK on tags; the Flatpak bundle is built locally with `scripts/flatpak.sh`. The APK signing key lives in a CI secret, with an offline backup.
-- Extension repo CI builds, signs and publishes `index.json` to GitLab Pages, which stays private until release. Dev builds can load a repo from a local file or localhost.
-
-## Build order
-1. **Desktop player spike** in a Flatpak: DASH with separate A/V, live HLS, podcast MP3. libmpv first, then vlcj. If both fail, revisit the stack (Flutter fallback).
-2. Skeleton: the 5 modules, CI building APK and Flatpak, an empty adaptive shell.
-3. Extension host (quickjs-kt, manifest, signing, allowlisted HTTP), the test harness, and the **PeerTube** extension.
-4. Library: subscriptions, merged feed, RSS/OPML, imports, backup.
-5. Player features.
-6. Downloads and archive-as-you-go.
-7. **YouTube** extension as the stress test, extracting locally, with Piped instances as an option ([ADR 0006](adr/0006-youtube-local-and-piped.md)), then a private beta.
+- Private repos `tyba` and `tyba-extensions` until the first public release. Rename or move `tyba-extensions` to a separate group before going public, so the app project is shielded from takedowns.
+- Forgejo Actions runs the full check on every pull request, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the release. The APK signing key lives in a CI secret, with an offline backup.
+- `tyba-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.
