@@ -104,4 +104,15 @@ class BrowseTypesTest {
         assertNull(lib.pref(BrowseTypePref).first())
         assertEquals(PrefScope.DEVICE, BrowseTypePref.scope)
     }
+
+    @Test fun shelfLabelsPrefRoundTrips() = runTest {
+        val lib = testLibrary()
+        assertEquals(emptyList(), lib.pref(BrowseShelfLabelsPref).first())
+        val labels = listOf(ShelfLabel(ShelfPin("a#b", "x"), "Hot", ContentType.MUSIC), ShelfLabel(ShelfPin("c", ""), "New"))
+        lib.set(BrowseShelfLabelsPref, labels)
+        assertEquals(labels, lib.pref(BrowseShelfLabelsPref).first())
+        lib.db.settings().put(Setting(BrowseShelfLabelsPref.key, "not json"))
+        assertEquals(emptyList(), lib.pref(BrowseShelfLabelsPref).first())
+        assertEquals(PrefScope.DEVICE, BrowseShelfLabelsPref.scope)
+    }
 }

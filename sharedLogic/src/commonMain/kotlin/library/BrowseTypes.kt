@@ -81,3 +81,18 @@ public val BrowseTypePref: Pref<ContentType?> = Pref(
     { it?.name.orEmpty() },
     { s -> ContentType.entries.firstOrNull { it.name == s } },
 )
+
+/** What a shelf showed last time: its pin, the section's title as the source gave it, and its type when known. */
+@Serializable
+public data class ShelfLabel(val pin: ShelfPin, val title: String, val type: ContentType? = null)
+
+private val labelList = ListSerializer(ShelfLabel.serializer())
+
+/** The shelves Browse last showed on this device, in shelf order: what its skeletons draw before the catalog loads. A cache, so device scoped. */
+public val BrowseShelfLabelsPref: Pref<List<ShelfLabel>> = Pref(
+    "device.browse.shelfLabels",
+    PrefScope.DEVICE,
+    emptyList(),
+    { pinJson.encodeToString(labelList, it) },
+    { s -> runCatching { pinJson.decodeFromString(labelList, s) }.getOrNull() },
+)

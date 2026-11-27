@@ -72,6 +72,8 @@ public class BrowseCatalog internal constructor(
     order: Flow<List<String>> = flowOf(emptyList()),
     pins: Flow<List<ShelfPin>?> = flowOf(null),
     private val savePins: suspend (List<ShelfPin>) -> Unit = {},
+    labels: Flow<List<ShelfLabel>> = flowOf(emptyList()),
+    private val saveLabels: suspend (List<ShelfLabel>) -> Unit = {},
 ) {
     private var given: List<BrowseSource> = emptyList()
     private var rank: List<String> = emptyList()
@@ -79,6 +81,7 @@ public class BrowseCatalog internal constructor(
     private var dist: Distractions? = null
     private var pinsRead = false
     private var stored: List<ShelfPin>? = null
+    private var known: List<ShelfLabel> = emptyList()
 
     /** A section of a source: what a shelf, a feed and a first page are keyed by. */
     private data class ShelfKey(val sourceKey: String, val sectionId: String)
@@ -152,6 +155,7 @@ public class BrowseCatalog internal constructor(
                 update()
             }
         }
+        scope.launch { labels.collect { known = it } }
     }
 
     /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
@@ -334,11 +338,24 @@ public class BrowseCatalog internal constructor(
         }
         shelves.values.forEach { it.pinned = false }
         pins.forEach { loads(ShelfKey(it.sourceKey, it.sectionId)).pinned = true }
+        remember(pins, byKey)
         pump()
         val keys = shown.map { it.key }.toSet()
         val loading = keys.any { source(it).sectionsQueued || source(it).inFlight > 0 } || shelves.any { (k, l) -> k.sourceKey in keys && l.queuedAt != null }
         flow.value = CatalogState(catalog, typesOf(catalog.map { it.types }), pins, hidden = false, loading = loading)
         shelves.values.forEach { it.feed?.publish() }
+    }
+
+    private fun remember(pins: List<ShelfPin>, byKey: Map<String, CatalogSource>) {
+        // why: save titles and types only once every source of a pin has answered, and only on change; default pins only list sources whose sections arrived, so with no stored pins every shown source must have answered
+        val unanswered = { src: CatalogSource? -> src == null || (src.sections == null && src.error == null) }
+        if (pins.any { unanswered(byKey[it.sourceKey]) } || (stored == null && byKey.values.any(unanswered))) return
+        val next = pins.mapNotNull { p ->
+            byKey[p.sourceKey]?.sections?.firstOrNull { it.id == p.sectionId }?.let { ShelfLabel(p, it.title, it.type) } ?: known.firstOrNull { it.pin == p }
+        }
+        if (next == known) return
+        known = next
+        scope.launch { saveLabels(next) }
     }
 
     private fun typesOf(sets: List<Set<ContentType>>): List<ContentType> = BROWSE_TYPE_ORDER.filter { t -> sets.any { t in it } }
@@ -416,4 +433,6 @@ public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseC
     sourceOrder(),
     pref(BrowseShelvesPref),
     { set(BrowseShelvesPref, it) },
+    pref(BrowseShelfLabelsPref),
+    { set(BrowseShelfLabelsPref, it) },
 )
