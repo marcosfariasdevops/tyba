@@ -125,6 +125,16 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: I
     }
 }
 
+/** True when [text] has an [Interface] and a [Peer] section header line, as a wg-quick config does; says nothing about the keys being valid. */
+public fun looksLikeWireGuardConfig(text: String): Boolean {
+    val headers = text.lineSequence().map { it.trim().lowercase().replace(Regex("\\s+"), "") }.toSet()
+    return "[interface]" in headers && "[peer]" in headers
+}
+
+/** A file name for a config read from a QR code (#224): the peer's endpoint host plus ".conf", or "QR code.conf" when [text] does not parse. */
+public fun qrServerName(text: String): String =
+    runCatching { parseWireGuardConfig("", text).peer.endpointHost + ".conf" }.getOrDefault("QR code.conf")
+
 /** A name for a server imported from [fileName]: the file name without ".conf", at most 64 characters, unique among [taken]. */
 public fun serverName(fileName: String, taken: Collection<String>): String {
     val base = fileName.substringAfterLast('/').substringAfterLast('\\').removeSuffix(".conf").trim().take(64).ifEmpty { "WireGuard" }

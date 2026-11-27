@@ -16,6 +16,19 @@ class WireGuardConfigTest {
 
     private fun problem(text: String) = assertFailsWith<WireGuardConfigException> { parseWireGuardConfig("x", text) }.problem
 
+    @Test fun `config text is told from other QR contents`() {
+        assertTrue(looksLikeWireGuardConfig(file()))
+        assertTrue(looksLikeWireGuardConfig("[interface]\r\nPrivateKey = x\r\n[ PEER ]\r\n"))
+        assertFalse(looksLikeWireGuardConfig("tyba://pair?x=1"))
+        assertFalse(looksLikeWireGuardConfig("https://example.com/[Interface]"))
+        assertFalse(looksLikeWireGuardConfig("[Interface]\nPrivateKey = x\n"))
+    }
+
+    @Test fun `a QR server is named after its endpoint host`() {
+        assertEquals("vpn.example.com.conf", qrServerName(file()))
+        assertEquals("QR code.conf", qrServerName("[Interface]\n[Peer]\n"))
+    }
+
     @Test fun `a provider style file parses`() {
         val c = parseWireGuardConfig("Home", "# generated\n[interface]\nprivatekey = $key ; c\nADDRESS = 10.2.0.2/32\nAddress = fd00::2/128\nDNS = 10.2.0.1, example.org\nMTU = 1280\n\n[PEER]\nPublicKey = $key\nPresharedKey = $key\nEndpoint = [2001:db8::1]:51820\n")
         assertEquals("Home", c.name)

@@ -19,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -80,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addMullvadProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addWindscribeProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
@@ -87,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setCustomDohUrl
@@ -179,6 +182,24 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
                 addFailure = null
                 addFailure = library.addWindscribeProvider(file.readBytes().decodeToString()) as? ProviderAdd.Failed
                 adding = false
+            }
+        }
+    }
+    val scanner = LocalQrScanner.current
+    val importText = { text: String ->
+        scope.launch {
+            val name = qrServerName(text)
+            invalid = ((library.importTunnelServer(name, text) as? TunnelImport.Invalid)?.let { listOf(name to it.problem) }).orEmpty()
+        }
+        Unit
+    }
+    var noQr by remember { mutableStateOf(false) }
+    val qrPicker = rememberFilePickerLauncher(type = FileKitType.Image, mode = FileKitMode.Single) { file ->
+        if (file != null) {
+            scope.launch {
+                val text = decodeQrImage(file.readBytes())?.takeIf(::looksLikeWireGuardConfig)
+                noQr = text == null
+                if (text != null) importText(text)
             }
         }
     }
@@ -286,6 +307,17 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
         }
     }
     ActionRow(Setting.netTunnelImport, stringResource(Res.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        if (scanner != null) {
+            OutlinedButton({ scanner.scanWireGuard(importText) }, Modifier.testTag("tunnel-scan-qr"), enabled = !unavailable) {
+                Text(stringResource(Res.string.net_tunnel_scan_qr))
+            }
+        }
+        OutlinedButton({ qrPicker.launch() }, Modifier.testTag("tunnel-import-qr-image"), enabled = !unavailable) {
+            Text(stringResource(Res.string.net_tunnel_import_qr_image))
+        }
+    }
+    if (noQr) SettingNote(stringResource(Res.string.net_tunnel_qr_none), MaterialTheme.colorScheme.error)
     invalid.forEach { (name, problem) ->
         SettingNote(stringResource(Res.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
     }
