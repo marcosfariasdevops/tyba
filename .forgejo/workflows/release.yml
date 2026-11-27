@@ -67,7 +67,9 @@ jobs:
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
       - name: linux
+        # why: flatpak-builder hard-links between its state dir and build/, so the state dir must be on the workspace's filesystem
         run: |
+          export TYBA_FLATPAK_STATE="$PWD/build/flatpak-builder"
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           dbus-run-session sh scripts/flatpak.sh --bundle
           mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/version.sh)-linux-x64.flatpak"
