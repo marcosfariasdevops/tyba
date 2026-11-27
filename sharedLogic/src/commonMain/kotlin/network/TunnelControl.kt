@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlin.random.Random
 
 /** One imported server: the name shown, and the config text as imported. */
 @Serializable
@@ -46,6 +48,10 @@ public class TunnelControl internal constructor(private val library: Library, pr
     private val _state = MutableStateFlow(idle)
     private val _route = MutableStateFlow<TunnelRoute?>(null)
     private val switching = Mutex()
+    private val playing = MutableStateFlow(false)
+
+    internal var minuteMillis: Long = 60_000L
+    internal var random: Random = Random.Default
 
     /** What a screen shows. */
     public val state: StateFlow<TunnelState> = _state.asStateFlow()
@@ -53,23 +59,89 @@ public class TunnelControl internal constructor(private val library: Library, pr
     /** Null while the tunnel is off; a route with no port while it is on but not up. */
     public val route: StateFlow<TunnelRoute?> = _route.asStateFlow()
 
+    /** True while an item is open in the player and has not ended; a timed switch waits for false (ADR 0094). */
+    public fun playbackActive(active: Boolean) {
+        playing.value = active
+    }
+
     internal fun start() {
-        library.scope.launch { run() }
+        library.scope.launch {
+            if (library.prefValue(TunnelRotateStartPref) && library.prefValue(TunnelOnPref)) pickRandomAtStart()
+            run()
+        }
+        library.scope.launch {
+            combine(library.pref(TunnelOnPref), library.pref(TunnelRotateMinutesPref)) { on, m -> if (on) m else 0 }
+                .distinctUntilChanged()
+                .collectLatest { m ->
+                    if (m <= 0) return@collectLatest
+                    while (true) {
+                        delay(m * minuteMillis)
+                        // why: a timed switch never cuts playback, so it waits until no video is open
+                        playing.first { !it }
+                        rotate()
+                    }
+                }
+        }
+    }
+
+    private suspend fun pickRandomAtStart() {
+        if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+            val current = library.prefValue(TunnelProviderCurrentPref)
+            providerCandidates().randomOther(current, random)?.let { library.set(TunnelProviderCurrentPref, it.hostname) }
+        } else {
+            val size = library.prefValue(TunnelServersPref).size
+            if (size > 0) library.set(TunnelCurrentPref, random.nextInt(size))
+        }
+    }
+
+    private sealed interface Target {
+        data class File(val server: TunnelServer) : Target
+        data class Provider(val account: ProviderAccount, val server: ProviderServer) : Target
+        data object NoMatch : Target
     }
 
     private suspend fun run() {
-        combine(library.pref(TunnelOnPref), library.pref(TunnelServersPref), library.pref(TunnelCurrentPref)) { on, servers, current ->
+        val files = combine(library.pref(TunnelServersPref), library.pref(TunnelCurrentPref)) { servers, current ->
             // why: only the chosen server restarts the tunnel, so adding or removing another one leaves a running tunnel alone
-            if (on) servers.getOrNull(current.coerceAtLeast(0) % servers.size.coerceAtLeast(1)) else null
-        }.distinctUntilChanged().collectLatest { server -> apply(server) }
+            servers.getOrNull(current.coerceAtLeast(0) % servers.size.coerceAtLeast(1))?.let { Target.File(it) }
+        }
+        val provider = combine(
+            library.pref(TunnelProviderPref),
+            library.pref(TunnelRelaysPref),
+            library.pref(TunnelFilterPref),
+            library.pref(TunnelFreeOnlyPref),
+            library.pref(TunnelProviderCurrentPref),
+        ) { account, relays, filter, freeOnly, hostname ->
+            if (account == null) {
+                null
+            } else {
+                // why: current is by hostname, so a reordered relay list leaves a running tunnel alone
+                relays.candidates(account, filter, freeOnly).current(hostname)?.let { Target.Provider(account, it) } ?: Target.NoMatch
+            }
+        }
+        combine(library.pref(TunnelOnPref), library.pref(TunnelSourcePref), files, provider) { on, source, file, prov ->
+            if (!on) {
+                null
+            } else if (source == TunnelSource.FILES) {
+                file
+            } else {
+                prov
+            }
+        }.distinctUntilChanged().collectLatest { target -> apply(target) }
     }
 
-    private suspend fun apply(server: TunnelServer?) {
+    private suspend fun apply(target: Target?) {
         val t = tunnel
-        if (server == null) {
+        if (target == null) {
             t?.stop()
             _state.value = idle
             _route.value = null
+            return
+        }
+        if (target == Target.NoMatch) {
+            t?.stop()
+            _route.value = TunnelRoute(null)
+            _state.value = TunnelState.Failed(null, "No server matches the chosen location")
             return
         }
         if (t?.available != true) {
@@ -77,17 +149,33 @@ public class TunnelControl internal constructor(private val library: Library, pr
             _route.value = TunnelRoute(null)
             return
         }
+        val name = when (target) {
+            is Target.File -> target.server.name
+            is Target.Provider -> target.server.hostname
+            Target.NoMatch -> return
+        }
         _route.value = TunnelRoute(null)
-        _state.value = TunnelState.Connecting(server.name)
+        _state.value = TunnelState.Connecting(name)
         try {
-            val route = t.start(parseWireGuardConfig(server.name, server.config))
+            val config = when (target) {
+                is Target.File -> parseWireGuardConfig(name, target.server.config)
+                is Target.Provider -> target.account.config(target.server)
+                Target.NoMatch -> return
+            }
+            val route = t.start(config)
             _route.value = route
-            _state.value = TunnelState.Up(server.name)
+            _state.value = TunnelState.Up(name)
+            // why: the first fetch left the tunnel and later ones go through it (ADR 0094); the call keeps the 24 h rule itself
+            if (target is Target.Provider) {
+                // why: an empty current makes the first candidate current, so a reordered relay list could restart a tunnel that never switched; the target is unchanged, so nothing restarts
+                if (library.prefValue(TunnelProviderCurrentPref).isEmpty()) library.set(TunnelProviderCurrentPref, name)
+                library.scope.launch { library.refreshProviderRelays() }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _route.value = TunnelRoute(null)
-            _state.value = TunnelState.Failed(server.name, e.message ?: "The tunnel did not start")
+            _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }
     }
 
@@ -103,22 +191,73 @@ public class TunnelControl internal constructor(private val library: Library, pr
         else -> "The WireGuard tunnel is not up"
     }
 
+    internal suspend fun providerCandidates(): List<ProviderServer> {
+        if (library.prefValue(TunnelSourcePref) != TunnelSource.PROVIDER) return emptyList()
+        val account = library.prefValue(TunnelProviderPref) ?: return emptyList()
+        return library.prefValue(TunnelRelaysPref).candidates(account, library.prefValue(TunnelFilterPref), library.prefValue(TunnelFreeOnlyPref))
+    }
+
     /** True when there is another server to move to and the tunnel is up. */
     internal val canSwitch: Boolean
-        get() = _state.value is TunnelState.Up && runBlocking { library.prefValue(TunnelServersPref).size >= 2 }
+        get() = _state.value is TunnelState.Up && runBlocking {
+            if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) providerCandidates().size >= 2 else library.prefValue(TunnelServersPref).size >= 2
+        }
+
+    // why: shared by the block switch and rotation: set the pref through choose, then wait up to 20 s for the new name to settle
+    private suspend fun moveTo(choose: suspend () -> String?): TunnelState? {
+        val name = choose() ?: return null
+        return withTimeoutOrNull(SETTLE_MILLIS) {
+            _state.first { (it is TunnelState.Up && it.server == name) || (it is TunnelState.Failed && it.server == name) }
+        } ?: TunnelState.Connecting(name)
+    }
 
     /** Moves to the next server in round robin and waits up to 20 s for it to come up or fail. Blocks. */
-    internal fun switchAfterBlock() = runBlocking {
-        switching.withLock {
-            val servers = library.prefValue(TunnelServersPref)
-            if (servers.size < 2) return@withLock
-            val next = (library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
-            library.set(TunnelCurrentPref, next)
-            val name = servers[next].name
-            withTimeoutOrNull(SETTLE_MILLIS) {
-                _state.first { (it is TunnelState.Up && it.server == name) || (it is TunnelState.Failed && it.server == name) }
+    internal fun switchAfterBlock() {
+        runBlocking {
+            switching.withLock {
+                moveTo {
+                    if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+                        val next = providerCandidates().let { c -> c.next(c.current(library.prefValue(TunnelProviderCurrentPref))?.hostname.orEmpty()) }
+                            ?: return@moveTo null
+                        library.set(TunnelProviderCurrentPref, next.hostname)
+                        next.hostname
+                    } else {
+                        val servers = library.prefValue(TunnelServersPref)
+                        if (servers.size < 2) return@moveTo null
+                        val next = (library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size + 1) % servers.size
+                        library.set(TunnelCurrentPref, next)
+                        servers[next].name
+                    }
+                }
             }
         }
+    }
+
+    internal suspend fun rotate(): Boolean = switching.withLock {
+        if (_state.value !is TunnelState.Up) return@withLock false
+        val settled = moveTo {
+            if (library.prefValue(TunnelSourcePref) == TunnelSource.PROVIDER) {
+                val candidates = providerCandidates()
+                if (candidates.size < 2) return@moveTo null
+                val next = candidates.randomOther(library.prefValue(TunnelProviderCurrentPref).ifEmpty { candidates.first().hostname }, random) ?: return@moveTo null
+                library.set(TunnelProviderCurrentPref, next.hostname)
+                next.hostname
+            } else {
+                val servers = library.prefValue(TunnelServersPref)
+                if (servers.size < 2) return@moveTo null
+                val current = library.prefValue(TunnelCurrentPref).coerceAtLeast(0) % servers.size
+                val next = (0 until servers.size).filter { it != current }.random(random)
+                library.set(TunnelCurrentPref, next)
+                servers[next].name
+            }
+        }
+        settled is TunnelState.Up
+    }
+
+    /** Called by the player before a new item's stream is resolved; moves to a random other server when "rotate on each video" is on. */
+    public suspend fun beforeNewVideo() {
+        if (!library.prefValue(TunnelOnPref) || !library.prefValue(TunnelRotateVideoPref)) return
+        rotate()
     }
 }
 
@@ -144,7 +283,7 @@ public suspend fun Library.importTunnelServer(fileName: String, text: String): T
     return TunnelImport.Added(name)
 }
 
-/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left. */
+/** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
 public suspend fun Library.removeTunnelServer(name: String) {
     val servers = prefValue(TunnelServersPref)
     val index = servers.indexOfFirst { it.name == name }
@@ -157,7 +296,7 @@ public suspend fun Library.removeTunnelServer(name: String) {
         index < current -> current - 1
         else -> current
     }
-    if (left.isEmpty()) set(TunnelOnPref, false)
+    if (left.isEmpty() && prefValue(TunnelSourcePref) == TunnelSource.FILES) set(TunnelOnPref, false)
     set(TunnelCurrentPref, next)
     set(TunnelServersPref, left)
 }

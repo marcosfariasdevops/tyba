@@ -137,6 +137,27 @@ class NavigatorTest {
         assertFalse(nav.inSettings)
     }
 
+    @Test fun tunnelInfoIsASettingsPageAndBackReturnsToSettings() {
+        nav.openSettings()
+        nav.openTunnelInfo()
+        assertEquals(Routes.TUNNEL_INFO, stack.top)
+        assertTrue(nav.inSettings)
+        nav.back()
+        assertEquals(Routes.SETTINGS, stack.top)
+    }
+
+    @Test fun leavingTunnelInfoThroughTheNavBarShapesTheStackLikeFailedSubscriptions() {
+        nav.openSettings()
+        nav.openFailedSubscriptions()
+        nav.select(Destination.Library)
+        val expected = stack.routes
+        nav.select(Destination.Feed)
+        nav.openSettings()
+        nav.openTunnelInfo()
+        nav.select(Destination.Library)
+        assertEquals(expected, stack.routes)
+    }
+
     @Test fun settingsKeepsTheDestinationItWasOpenedFrom() {
         nav.select(Destination.Library)
         nav.openSettings()

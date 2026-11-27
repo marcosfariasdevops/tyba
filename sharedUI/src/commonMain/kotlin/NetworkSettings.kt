@@ -53,24 +53,41 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.MullvadAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderAdd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ServerFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelCurrentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFilterPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addMullvadProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addWindscribeProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohVariant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setCustomDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setProxy
@@ -132,9 +149,19 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     val servers = rememberPref(library, TunnelServersPref).value
     val current = rememberPref(library, TunnelCurrentPref).value
     val on = rememberPref(library, TunnelOnPref).value
+    val source = rememberPref(library, TunnelSourcePref).value
+    val account = rememberPref(library, TunnelProviderPref).value
+    val relays = rememberPref(library, TunnelRelaysPref).value
+    val filter = rememberPref(library, TunnelFilterPref).value
+    val freeOnly = rememberPref(library, TunnelFreeOnlyPref).value
     val state = library.tunnelControl.state.collectAsState().value
     // why: a failed import stays on screen until the next one, so the user can read why the file was refused
     var invalid by remember { mutableStateOf<List<Pair<String, ConfigProblem>>>(emptyList()) }
+    var adding by remember { mutableStateOf(false) }
+    var addFailure by remember { mutableStateOf<ProviderAdd.Failed?>(null) }
+    var mullvadDialog by remember { mutableStateOf(false) }
+    var confirmRemove by remember { mutableStateOf(false) }
+    var removeFailed by remember { mutableStateOf(false) }
     // why: Android reports .conf files under assorted MIME types, so the extension filter may hide them there; the parser is the real check
     val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("conf")), mode = FileKitMode.Multiple()) { files ->
         if (!files.isNullOrEmpty()) {
@@ -145,9 +172,20 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
             }
         }
     }
-    SectionHeader(stringResource(Res.string.net_tunnel))
+    val windscribePicker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("conf")), mode = FileKitMode.Single) { file ->
+        if (file != null) {
+            scope.launch {
+                adding = true
+                addFailure = null
+                addFailure = library.addWindscribeProvider(file.readBytes().decodeToString()) as? ProviderAdd.Failed
+                adding = false
+            }
+        }
+    }
+    SectionHeader(stringResource(Res.string.net_tunnel), help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     val unavailable = state is TunnelState.Unavailable
-    Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = servers.isNotEmpty() && !unavailable) }
+    val usable = source == TunnelSource.FILES && servers.isNotEmpty() || source == TunnelSource.PROVIDER && account != null
+    Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
     if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
     val status = when (state) {
         is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
@@ -161,11 +199,87 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
         }
     }
     if (on && proxySet) SettingNote(stringResource(Res.string.net_tunnel_over_proxy))
+    if (account != null) {
+        val providerName = if (account is MullvadAccount) "Mullvad" else stringResource(Res.string.net_tunnel_provider_windscribe)
+        Box(Modifier.testTag("tunnel-source")) {
+            ChoiceRow(
+                Setting.netTunnelSource,
+                library,
+                listOf(
+                    TunnelSource.FILES to stringResource(Res.string.net_tunnel_source_files),
+                    TunnelSource.PROVIDER to stringResource(Res.string.net_tunnel_source_provider, providerName),
+                ),
+            )
+        }
+    }
+    if (state is TunnelState.Failed && account is WindscribeAccount && source == TunnelSource.PROVIDER) {
+        SettingNote(stringResource(Res.string.net_tunnel_windscribe_expired))
+    }
+    SectionHeader(stringResource(Res.string.net_tunnel_rotation))
+    Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, library, enabled = !unavailable) }
+    val every = listOf(
+        0 to stringResource(Res.string.net_tunnel_rotate_never),
+        15 to stringResource(Res.string.net_tunnel_rotate_minutes, 15),
+        30 to stringResource(Res.string.net_tunnel_rotate_minutes, 30),
+        60 to stringResource(Res.string.net_tunnel_rotate_hour),
+        120 to stringResource(Res.string.net_tunnel_rotate_hours, 2),
+        240 to stringResource(Res.string.net_tunnel_rotate_hours, 4),
+    )
+    Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, library, every, enabled = !unavailable) }
+    Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, library, enabled = !unavailable) }
+    SectionHeader(stringResource(Res.string.net_tunnel_provider))
+    if (account == null) {
+        val addLabel = stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_add)
+        Box(Modifier.testTag("tunnel-add-mullvad")) {
+            ActionRow(Setting.netTunnelAddMullvad, addLabel, enabled = !adding) { mullvadDialog = true }
+        }
+        Box(Modifier.testTag("tunnel-add-windscribe")) {
+            ActionRow(
+                Setting.netTunnelAddWindscribe,
+                stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_import),
+                enabled = !adding,
+            ) { windscribePicker.launch() }
+        }
+        addFailure?.let { SettingNote(failureText(it), MaterialTheme.colorScheme.error) }
+    } else {
+        val title = when (account) {
+            is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
+            else -> stringResource(Res.string.net_tunnel_provider_windscribe)
+        }
+        SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
+            IconButton({ confirmRemove = true }, Modifier.testTag("tunnel-provider-remove")) {
+                Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove))
+            }
+        }
+        if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
+        val anywhere = stringResource(Res.string.net_tunnel_anywhere)
+        val anyCity = stringResource(Res.string.net_tunnel_any_city)
+        val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
+        Box(Modifier.testTag("tunnel-country")) {
+            ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country) {
+                scope.launch { library.set(TunnelFilterPref, ServerFilter(it)) }
+            }
+        }
+        val cities = countries.firstOrNull { it.code == filter.country }?.cities
+        if (filter.country != null && cities != null) {
+            Box(Modifier.testTag("tunnel-city")) {
+                ChoiceRow(Setting.netTunnelCity, listOf<Pair<String?, String>>(null to anyCity) + cities.map { it to it }, filter.city) {
+                    scope.launch { library.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
+                }
+            }
+        }
+        if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, library)
+    }
     if (servers.isNotEmpty()) {
         SectionHeader(stringResource(Res.string.net_tunnel_servers))
         Column(Modifier.selectableGroup()) {
             servers.forEachIndexed { i, server ->
-                TunnelServerRow(server, i == current, i, { scope.launch { library.set(TunnelCurrentPref, i) } }) {
+                TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
+                    scope.launch {
+                        library.set(TunnelCurrentPref, i)
+                        library.set(TunnelSourcePref, TunnelSource.FILES)
+                    }
+                }) {
                     scope.launch { library.removeTunnelServer(server.name) }
                 }
             }
@@ -175,6 +289,71 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     invalid.forEach { (name, problem) ->
         SettingNote(stringResource(Res.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
     }
+    if (mullvadDialog) {
+        MullvadDialog({ mullvadDialog = false }) { number ->
+            mullvadDialog = false
+            scope.launch {
+                adding = true
+                addFailure = null
+                addFailure = library.addMullvadProvider(number) as? ProviderAdd.Failed
+                adding = false
+            }
+        }
+    }
+    if (confirmRemove) {
+        ConfirmDialog(
+            stringResource(Res.string.net_tunnel_provider_remove),
+            stringResource(Res.string.net_tunnel_provider_remove),
+            onConfirm = {
+                confirmRemove = false
+                removeFailed = false
+                scope.launch { if (!library.removeProvider()) removeFailed = true }
+            },
+            onDismiss = { confirmRemove = false },
+            text = stringResource(Res.string.net_tunnel_provider_remove_text) +
+                if (account is MullvadAccount) " " + stringResource(Res.string.net_tunnel_provider_remove_mullvad_text) else "",
+            destructive = true,
+        )
+    }
+}
+
+@Composable
+private fun failureText(f: ProviderAdd.Failed): String = when (f.reason) {
+    ProviderFailure.BAD_ACCOUNT_NUMBER -> stringResource(Res.string.net_tunnel_fail_bad_number)
+    ProviderFailure.INVALID_ACCOUNT -> stringResource(Res.string.net_tunnel_fail_invalid_account)
+    ProviderFailure.TOO_MANY_DEVICES -> stringResource(Res.string.net_tunnel_fail_too_many_devices)
+    ProviderFailure.BAD_CONFIG -> stringResource(Res.string.net_tunnel_fail_bad_config, f.problem?.let { problemText(it) }.orEmpty())
+    ProviderFailure.NO_PRESHARED_KEY -> stringResource(Res.string.net_tunnel_fail_no_psk)
+    ProviderFailure.NO_SERVERS -> stringResource(Res.string.net_tunnel_fail_no_servers)
+    ProviderFailure.NETWORK -> stringResource(Res.string.net_tunnel_fail_network, f.detail.orEmpty())
+}
+
+@Composable
+private fun MullvadDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val number = normalizeMullvadAccount(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.net_tunnel_add_mullvad), Modifier.semantics { heading() }) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.net_tunnel_add_mullvad_hint), Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    text,
+                    { text = it },
+                    Modifier.fillMaxWidth().testTag("mullvad-number"),
+                    label = { Text(stringResource(Res.string.net_tunnel_mullvad_number)) },
+                    singleLine = true,
+                    isError = text.isNotBlank() && number == null,
+                    supportingText = { Text(stringResource(Res.string.net_tunnel_mullvad_number_hint)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+            }
+        },
+        confirmButton = { ConfirmButton(stringResource(Res.string.net_tunnel_add), Icons.Default.Check, { number?.let(onAdd) }, enabled = number != null) },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
 }
 
 @Composable

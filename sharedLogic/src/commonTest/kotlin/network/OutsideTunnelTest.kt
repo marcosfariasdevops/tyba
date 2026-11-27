@@ -1,0 +1,61 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
+
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OutsideTunnelTest {
+    @AfterTest fun reset() {
+        AppNetwork.apply(NetworkSettings())
+        AppNetwork.tunnelHooks = null
+    }
+
+    private fun get(client: OkHttpClient, url: String) = client.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
+
+    // why: answers "ok" to anything and records each request line in heads, so a test can see what reached it
+    private fun server(heads: MutableList<String> = mutableListOf()): ServerSocket {
+        val server = ServerSocket(0)
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val s = runCatching { server.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) {
+                    s.use {
+                        heads += readHead(s.getInputStream())?.lineSequence()?.first().orEmpty()
+                        s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray())
+                    }
+                }
+            }
+        }
+        return server
+    }
+
+    @Test fun `a tunnel that is down blocks the app client but not outsideTunnel`() {
+        val origin = server()
+        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        val url = "http://127.0.0.1:${origin.localPort}/"
+        assertFailsWith<TunnelDownException> { get(AppNetwork.client, url) }
+        assertEquals("ok", get(AppNetwork.outsideTunnel, url))
+        origin.close()
+    }
+
+    @Test fun `the proxy applies outside the tunnel`() {
+        val heads = mutableListOf<String>()
+        val proxy = server(heads)
+        AppNetwork.apply(NetworkSettings(proxy = ProxySetting(ProxyType.HTTP, "127.0.0.1", proxy.localPort), tunnel = TunnelRoute(null)))
+        assertEquals("ok", get(AppNetwork.outsideTunnel, "http://example.invalid/"))
+        assertTrue(heads.single().startsWith("GET http://example.invalid/"), heads.toString())
+        proxy.close()
+    }
+
+    @Test fun `no proxy outside the tunnel when only a tunnel is set`() {
+        AppNetwork.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+        assertNull(AppNetwork.proxyOutsideTunnel())
+    }
+}

@@ -1,0 +1,56 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class TunnelInfoScreenTest {
+    private val titles = listOf(
+        Res.string.tunnel_info_title,
+        Res.string.tunnel_info_through_title,
+        Res.string.tunnel_info_outside_title,
+        Res.string.tunnel_info_down_title,
+        Res.string.tunnel_info_blocked_title,
+        Res.string.tunnel_info_providers_title,
+        Res.string.tunnel_info_rotation_title,
+        Res.string.tunnel_info_privacy_title,
+    )
+
+    @Test
+    fun showsTitleSectionsAndDiagram() = runComposeUiTest {
+        setContent { TestHost(testLibrary(), shell = testShell()) { TunnelInfoScreen {} } }
+        for (t in titles) onAllNodesWithText(runBlocking { getString(t) }).onFirst().assertExists()
+        onNodeWithTag("tunnel-diagram").assertExists()
+    }
+
+    @Test
+    fun expandedWindowPutsTheDiagramBeside() = runComposeUiTest {
+        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { TunnelInfoScreen {} } }
+        onNodeWithTag("tunnel-info-diagram-pane").assertExists()
+        onNodeWithTag("tunnel-diagram").assertExists()
+    }
+
+    @Test
+    fun compactWindowStacksTheDiagram() = runComposeUiTest {
+        // why: the pane reads the width it is given, and the test window is wider than compact
+        setContent { TestHost(testLibrary(), shell = testShell()) { Box(Modifier.width(400.dp)) { TunnelInfoScreen {} } } }
+        onNodeWithTag("tunnel-info-diagram-pane").assertDoesNotExist()
+        onNodeWithTag("tunnel-diagram").assertExists()
+    }
+
+    @Test
+    fun backArrowCallsOnBack() = runComposeUiTest {
+        var back = 0
+        setContent { TestHost(testLibrary(), shell = testShell()) { TunnelInfoScreen { back++ } } }
+        onNodeWithContentDescription(runBlocking { getString(Res.string.nav_back) }).performClick()
+        assertTrue(back == 1)
+    }
+}
