@@ -79,4 +79,16 @@
     <string name="net_tunnel_fail_no_psk">此配置没有 PresharedKey。请在 Windscribe 的配置生成器中重新生成。</string>
     <string name="net_tunnel_fail_no_servers">服务器列表为空。请稍后再试。</string>
     <string name="net_tunnel_fail_network">无法连接到提供商：%1$s</string>
+    <string name="net_tunnel_help">隧道会让应用自身的流量经由 WireGuard 服务器，因此来源看到的是服务器的地址，而不是你的地址。设备同步仍走你的网络。\n\n服务器来自你导入的配置文件，或来自 Mullvad 或 Windscribe 账户。隧道中断时，请求会失败，而不会绕过隧道。</string>
+    <string name="net_tunnel_rotation">更换服务器</string>
+    <string name="net_tunnel_rotate_video">每个视频换一台新服务器</string>
+    <string name="net_tunnel_rotate_video_hint">新视频开始前，在所选位置内切换到另一台服务器。</string>
+    <string name="net_tunnel_rotate_every">按计时更换服务器</string>
+    <string name="net_tunnel_rotate_every_hint">会等到没有打开的视频时再换，因此播放不会被中断。</string>
+    <string name="net_tunnel_rotate_never">从不</string>
+    <string name="net_tunnel_rotate_minutes">每 %1$d 分钟</string>
+    <string name="net_tunnel_rotate_hour">每小时</string>
+    <string name="net_tunnel_rotate_hours">每 %1$d 小时</string>
+    <string name="net_tunnel_rotate_start">启动时随机选服务器</string>
+    <string name="net_tunnel_rotate_start_hint">每次应用启动时，在所选位置内随机选一台服务器。</string>
 </resources>

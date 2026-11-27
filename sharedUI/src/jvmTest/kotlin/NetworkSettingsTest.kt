@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -24,6 +25,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateMinutesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
@@ -41,6 +45,8 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class NetworkSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
+
+    private fun str(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
     private fun key(seed: Int) = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + seed).toByte() })
 
@@ -138,6 +144,71 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
         waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
     }
+
+    @Test
+    fun pickingTheProviderSearchResultHighlightsTheAccountRow() = runComposeUiTest {
+        val lib = windscribe()
+        val focus = SettingFocus().also { it.target = Setting.netTunnelProvider }
+        setContent {
+            CompositionLocalProvider(LocalSettingFocus provides focus) {
+                TestHost(lib, shell = testShell(expanded = true)) { NetworkRows(lib) }
+            }
+        }
+        // why: the row clears the focus once it has flashed, so a cleared target means a row took it
+        waitUntil(timeoutMillis = 5_000) { focus.target == null }
+    }
+
+    @Test
+    fun theRotateVideoSwitchWritesItsPref() = runComposeUiTest {
+        val library = tunnelLibrary()
+        network(library)
+        onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-video"))).performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateVideoPref) } }
+    }
+
+    @Test
+    fun theTimerChoiceWritesItsMinutes() = runComposeUiTest {
+        val library = tunnelLibrary()
+        network(library)
+        onNodeWithTag("tunnel-rotate-every").performScrollTo().performClick()
+        onNodeWithText(str(Res.string.net_tunnel_rotate_minutes, 30)).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateMinutesPref) } == 30 }
+    }
+
+    @Test
+    fun theStartSwitchWritesItsPref() = runComposeUiTest {
+        val library = tunnelLibrary()
+        network(library)
+        onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-start"))).performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateStartPref) } }
+    }
+
+    private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
+        val library = tunnelLibrary()
+        val stack = ListStack()
+        val title = str(Res.string.net_tunnel)
+        setContent {
+            TestHost(library, shell = testShell(stack = stack, expanded = desktop), desktop = desktop) {
+                if (desktop) {
+                    SettingsScreen(library, SettingsSection.NETWORK, {}, null)
+                } else {
+                    // why: SettingsScreen on a compact shell never goes idle under test, so the sheet is driven through the same header it uses.
+                    SectionHeader(title, help = str(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+                }
+            }
+        }
+        onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-learn-more").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("help-learn-more").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
+        assertEquals(Routes.TUNNEL_INFO, stack.top)
+    }
+
+    @Test
+    fun theTunnelHelpLearnMoreOpensTheInfoPageOnTheDesktop() = runComposeUiTest { tunnelHelpLearnMore(desktop = true) }
+
+    @Test
+    fun theTunnelHelpLearnMoreOpensTheInfoPageFromTheSheet() = runComposeUiTest { tunnelHelpLearnMore(desktop = false) }
 
     @Test
     fun removingTheAccountClearsIt() = runComposeUiTest {

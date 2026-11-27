@@ -53,6 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateMinutesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
@@ -257,6 +260,9 @@ internal class Setting private constructor(
         val netTunnelFreePlan = add(SettingsSection.NETWORK, Res.string.net_tunnel_free_plan, Res.string.net_tunnel_free_plan_hint, pref = TunnelFreeOnlyPref)
         val netTunnelServers = add(SettingsSection.NETWORK, Res.string.net_tunnel_servers)
         val netTunnelImport = add(SettingsSection.NETWORK, Res.string.net_tunnel_import, searchOnly = Res.string.net_tunnel_import_hint)
+        val netTunnelRotateVideo = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_video, Res.string.net_tunnel_rotate_video_hint, pref = TunnelRotateVideoPref)
+        val netTunnelRotateEvery = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_every, Res.string.net_tunnel_rotate_every_hint, pref = TunnelRotateMinutesPref)
+        val netTunnelRotateStart = add(SettingsSection.NETWORK, Res.string.net_tunnel_rotate_start, Res.string.net_tunnel_rotate_start_hint, pref = TunnelRotateStartPref)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
         val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)

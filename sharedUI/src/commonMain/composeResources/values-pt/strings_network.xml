@@ -79,4 +79,16 @@
     <string name="net_tunnel_fail_no_psk">Esta config não tem PresharedKey. Gere de novo no gerador de configs do Windscribe.</string>
     <string name="net_tunnel_fail_no_servers">A lista de servidores veio vazia. Tente de novo mais tarde.</string>
     <string name="net_tunnel_fail_network">Não foi possível alcançar o provedor: %1$s</string>
+    <string name="net_tunnel_help">O túnel envia o tráfego do próprio app por um servidor WireGuard, então as fontes veem o endereço do servidor em vez do seu. A sincronização entre aparelhos continua na sua rede.\n\nOs servidores vêm de arquivos de configuração que você importa, ou de uma conta Mullvad ou Windscribe. Se o túnel cair, as requisições falham em vez de contorná-lo.</string>
+    <string name="net_tunnel_rotation">Troca de servidores</string>
+    <string name="net_tunnel_rotate_video">Novo servidor a cada vídeo</string>
+    <string name="net_tunnel_rotate_video_hint">Antes de um novo vídeo começar, muda para outro servidor no local escolhido.</string>
+    <string name="net_tunnel_rotate_every">Trocar de servidor por tempo</string>
+    <string name="net_tunnel_rotate_every_hint">Espera até não haver vídeo aberto, então a reprodução nunca é cortada.</string>
+    <string name="net_tunnel_rotate_never">Nunca</string>
+    <string name="net_tunnel_rotate_minutes">A cada %1$d minutos</string>
+    <string name="net_tunnel_rotate_hour">A cada hora</string>
+    <string name="net_tunnel_rotate_hours">A cada %1$d horas</string>
+    <string name="net_tunnel_rotate_start">Servidor aleatório ao iniciar</string>
+    <string name="net_tunnel_rotate_start_hint">A cada início do app, escolhe um servidor aleatório no local escolhido.</string>
 </resources>
