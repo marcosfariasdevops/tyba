@@ -1,0 +1,16 @@
+<resources>
+    <string name="tracker_link_anilist">Vincular ao AniList</string>
+    <string name="tracker_link_mal">Vincular ao MyAnimeList</string>
+    <string name="tracker_linked_anilist">Vínculo com o AniList</string>
+    <string name="tracker_linked_mal">Vínculo com o MyAnimeList</string>
+    <string name="tracker_link_title">Encontrar no %1$s</string>
+    <string name="tracker_link_query">Título</string>
+    <string name="tracker_link_search">Buscar</string>
+    <string name="tracker_link_min">Digite pelo menos 3 caracteres</string>
+    <string name="tracker_link_none">Nenhum resultado</string>
+    <string name="tracker_link_confirm">Vincular</string>
+    <string name="tracker_link_current">Vinculado a %1$s</string>
+    <string name="tracker_unlink">Desvincular</string>
+    <string name="tracker_link_failed">A busca falhou. Verifique a conexão e tente novamente.</string>
+    <string name="tracker_link_privacy">Apenas o título que você busca é enviado.</string>
+</resources>

@@ -1,0 +1,256 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import javax.net.ssl.SSLSocket
+import kotlin.coroutines.coroutineContext
+
+/** Both directions of one connection to a peer, one [Message] at a time. */
+internal interface MessageChannel {
+    suspend fun send(m: Message)
+
+    /** Null once the peer has closed its side. */
+    suspend fun receive(): Message?
+    fun close()
+
+    /** How long [receive] waits for a frame before the connection counts as gone. */
+    fun readTimeout(millis: Int) {}
+}
+
+/** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
+internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
+    // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
+    val input = DataInputStream(BufferedInputStream(socket.inputStream))
+    private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
+    private val writeLock = Mutex()
+
+    /** The largest frame [receive] takes; small until the peer is admitted. */
+    @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
+
+    override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
+    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
+    override fun close() {
+        runCatching { socket.close() }
+    }
+    override fun readTimeout(millis: Int) {
+        runCatching { socket.soTimeout = millis }
+    }
+}
+
+/**
+ * How the hellos went: [Ready] to pair or sync, or [Mismatch] when the versions differ, after which this side has said [Message.Bye].
+ * [Tunnel]: the peer asked for a tunnel instead of saying hello (ADR 0037).
+ */
+internal sealed interface Greeting {
+    data class Ready(val hello: Message.Hello) : Greeting
+    data class Mismatch(val hello: Message.Hello, val problem: PeerProblem) : Greeting
+    data class Tunnel(val request: Message.Tunnel) : Greeting
+}
+
+/** The first frames both ways: sends [mine], reads the peer's hello or tunnel request. Null when the peer sent something else or closed. */
+internal suspend fun greet(channel: MessageChannel, mine: Message.Hello): Greeting? {
+    channel.send(mine)
+    val theirs = when (val m = channel.receive()) {
+        is Message.Hello -> m
+        is Message.Tunnel -> return Greeting.Tunnel(m)
+        else -> return null
+    }
+    if (theirs.protocol == mine.protocol && theirs.dbVersion == mine.dbVersion) return Greeting.Ready(theirs)
+    channel.send(Message.Bye(BYE_VERSION))
+    val theirsNewer = if (theirs.dbVersion != mine.dbVersion) theirs.dbVersion > mine.dbVersion else theirs.protocol > mine.protocol
+    return Greeting.Mismatch(theirs, if (theirsNewer) PeerProblem.UPDATE_THIS else PeerProblem.UPDATE_PEER)
+}
+
+internal const val BYE_VERSION = "version"
+internal const val BYE_NOT_PAIRED = "not paired"
+internal const val BYE_PAIRING_CLOSED = "pairing closed"
+
+internal const val PAGE = 200
+internal const val PING_EVERY_MILLIS = 30_000L
+internal const val IDLE_PING_EVERY_MILLIS = 240_000L
+internal const val IDLE_FLUSH_EVERY_MILLIS = 120_000L
+
+/** How long to wait for a frame from a peer that pings every [pingEveryMillis]: two pings and some slack. */
+internal fun readTimeoutFor(pingEveryMillis: Long): Int = (pingEveryMillis * 2 + 30_000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
+/**
+ * The sync protocol between two paired devices once their hellos match (ADR 0028, 0031). Each side asks for the peer's changes after its
+ * stored cursor, of the tables it takes, sends its own changes of the tables both sides take in pages as they happen, applies a peer's
+ * pages together once the last one (`more = false`) arrives, then stores the cursor. It also carries what each device plays, when
+ * handoff is on, and keeps the connection alive with pings.
+ */
+internal class SyncSession(
+    private val store: SyncStore,
+    private val peers: SyncDao,
+    private val clock: () -> Long,
+    /** What this device plays; every value goes to the peer. */
+    private val playback: Flow<RemotePlayback?>,
+    /** What this device offers as a relay; every value goes to the peer. */
+    private val offer: Flow<Message.Offer> = emptyFlow(),
+    private val pageSize: Int = PAGE,
+    private val pingEveryMillis: Long = PING_EVERY_MILLIS,
+    /** True while the app is off screen and nothing plays: pings slow down and local changes go out in batches. */
+    private val idle: Flow<Boolean> = flowOf(false),
+    private val idlePingEveryMillis: Long = IDLE_PING_EVERY_MILLIS,
+    private val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
+    /** Runs after a batch of the peer's changes is applied, with the tables it touched. */
+    private val onApplied: suspend (Set<String>) -> Unit = {},
+) {
+    /**
+     * Runs the session with [peerId] over [channel] until the connection ends, exchanging what [selection] allows.
+     * [onCaughtUp]: a batch of the peer's changes is applied and stored; the first one means this side has what the peer had when it
+     * connected (and the tables it asked in full). [onRemote]: the peer told what it plays. [onIncoming]: a page arrived, with how many
+     * changes of the batch came so far and how many still follow. [onSent]: this side sent the peer everything of [Selection.tables]
+     * the peer takes, up to that `seq`. [onPull]: the peer said what it takes. [onCount]: changes sent to and applied from the peer, as they go.
+     * Returns the reason of the peer's [Message.Bye], or null when the connection ended without one.
+     */
+    suspend fun run(
+        channel: MessageChannel,
+        peerId: String,
+        selection: Selection = Selection.ALL,
+        onCaughtUp: suspend () -> Unit = {},
+        onRemote: (RemotePlayback?) -> Unit = {},
+        onIncoming: (received: Long, remaining: Long) -> Unit = { _, _ -> },
+        onSent: (upTo: Long, tables: Set<String>) -> Unit = { _, _ -> },
+        onOffer: (Message.Offer) -> Unit = {},
+        onPull: (Message.Pull) -> Unit = {},
+        onCount: (sent: Int, received: Int) -> Unit = { _, _ -> },
+    ): String? = try {
+        coroutineScope {
+            val asked = CompletableDeferred<Message.Pull>()
+            val idleNow = idle.distinctUntilChanged().stateIn(this)
+            val sender = launch { push(channel, peerId, asked.await(), selection.tables, idleNow, onSent, onCount) }
+            val pinger = launch {
+                idleNow.collectLatest { i ->
+                    val every = if (i) idlePingEveryMillis else pingEveryMillis
+                    channel.send(Message.Pace(every))
+                    while (true) {
+                        delay(every)
+                        channel.send(Message.Ping)
+                    }
+                }
+            }
+            // why: a peer may still hold what this device played before handoff was turned off here
+            val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
+            val offers = launch { offer.collect { channel.send(it) } }
+            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff))
+            try {
+                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount)
+            } finally {
+                // why: the idle state's own collector is a child too, and the scope waits for it
+                coroutineContext.cancelChildren()
+            }
+        }
+    } catch (_: IOException) {
+        null
+    }
+
+    private suspend fun pull(
+        channel: MessageChannel,
+        peerId: String,
+        asked: CompletableDeferred<Message.Pull>,
+        selection: Selection,
+        onCaughtUp: suspend () -> Unit,
+        onRemote: (RemotePlayback?) -> Unit,
+        onIncoming: (Long, Long) -> Unit,
+        onOffer: (Message.Offer) -> Unit,
+        onPull: (Message.Pull) -> Unit,
+        onCount: (Int, Int) -> Unit,
+    ): String? {
+        val pending = mutableListOf<Change>()
+        while (true) {
+            when (val m = channel.receive() ?: return null) {
+                is Message.Pull -> {
+                    asked.complete(m)
+                    onPull(m)
+                }
+
+                is Message.Changes -> {
+                    pending += m.changes
+                    onIncoming(pending.size.toLong(), m.remaining)
+                    if (m.more) continue
+                    // why: a table this device does not take is never applied, whatever the peer sent
+                    val taken = pending.filter { it.table in selection.tables }
+                    if (taken.isNotEmpty()) {
+                        store.apply(taken)
+                        onApplied(taken.map { it.table }.toSet())
+                        onCount(0, taken.size)
+                    }
+                    pending.clear()
+                    peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
+                    onCaughtUp()
+                }
+
+                is Message.Pace -> channel.readTimeout(readTimeoutFor(m.pingEveryMillis))
+
+                is Message.Now -> if (selection.handoff) onRemote(m.state)
+
+                is Message.Offer -> onOffer(m)
+
+                is Message.Bye -> return m.reason
+
+                else -> {}
+            }
+        }
+    }
+
+    private suspend fun push(channel: MessageChannel, peerId: String, asked: Message.Pull, mine: Set<String>, idleNow: StateFlow<Boolean>, onSent: (Long, Set<String>) -> Unit, onCount: (Int, Int) -> Unit) {
+        val tables = mine intersect asked.tables.toSet()
+        val full = tables intersect asked.full.toSet()
+        var after = asked.after
+        // why: the first round ends with a page even when there is nothing to send, so the peer learns it is caught up
+        var first = true
+        store.observeLastSeq().conflate().collect {
+            // why: the flow is conflated, so changes made while held go out together; the first round is never held
+            if (!first && idleNow.value) withTimeoutOrNull(idleFlushEveryMillis) { idleNow.first { !it } }
+            if (first && full.isNotEmpty()) {
+                // why: the delta round below ends the batch, so these pages say more and carry the delta cursor
+                var from = 0L
+                while (true) {
+                    val page = store.after(from, peerId, pageSize, full)
+                    if (page.isEmpty()) break
+                    from = page.last().seq
+                    channel.send(Message.Changes(page, more = true, upTo = after, remaining = store.count(from, peerId, full) + store.count(after, peerId, tables)))
+                    onCount(page.size, 0)
+                }
+            }
+            var open = first
+            first = false
+            while (true) {
+                val page = store.after(after, peerId, pageSize, tables)
+                if (page.isEmpty()) {
+                    if (open) channel.send(Message.Changes(emptyList(), more = false, upTo = after))
+                    break
+                }
+                after = page.last().seq
+                open = page.size == pageSize
+                channel.send(Message.Changes(page, more = open, upTo = after, remaining = if (open) store.count(after, peerId, tables) else 0))
+                onCount(page.size, 0)
+                if (!open) break
+            }
+            onSent(after, tables)
+        }
+    }
+}

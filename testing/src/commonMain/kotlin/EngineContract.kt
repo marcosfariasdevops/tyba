@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.player
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -15,8 +15,10 @@ import kotlin.test.assertTrue
 public abstract class EngineContract {
     /** A fresh engine for one test. */
     protected abstract fun engine(): PlayerEngine
+
     /** Makes the loaded source start drawing frames and lets the engine publish its state. */
     protected abstract suspend fun startPlayback(e: PlayerEngine)
+
     /** Makes the loaded on-demand source reach its end and lets the engine publish its state. */
     protected abstract suspend fun reachEnd(e: PlayerEngine)
     protected open fun source(n: Int): MediaSource = MediaSource(url = "file:///contract/$n.mp4", kind = StreamKind.PROGRESSIVE, title = "contract $n")

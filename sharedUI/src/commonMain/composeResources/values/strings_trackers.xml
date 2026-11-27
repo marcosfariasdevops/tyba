@@ -1,0 +1,19 @@
+<resources>
+    <string name="trackers_title">Trackers</string>
+    <string name="trackers_anilist">AniList</string>
+    <string name="trackers_mal">MyAnimeList</string>
+    <string name="trackers_anilist_hint">Send your list changes to AniList</string>
+    <string name="trackers_mal_hint">Send your list changes to MyAnimeList</string>
+    <string name="trackers_connect">Connect</string>
+    <string name="trackers_disconnect">Disconnect</string>
+    <string name="trackers_signed_in">Signed in as %1$s</string>
+    <string name="trackers_sign_in_again">Signed out by %1$s. Connect again to keep sending changes.</string>
+    <string name="trackers_not_connected">Not connected</string>
+    <string name="trackers_waiting">Waiting for the browser…</string>
+    <string name="trackers_cancel">Cancel</string>
+    <string name="trackers_failed">Sign-in did not finish. Try again.</string>
+    <string name="trackers_unavailable">Not available in this build</string>
+    <string name="trackers_disconnect_title">Disconnect %1$s?</string>
+    <string name="trackers_disconnect_body">Tyba stops sending changes. Your list on the site stays as it is.</string>
+    <string name="trackers_privacy">Tyba only sends: the status, score, progress and dates of the works you link. It reads nothing back but your user name.</string>
+</resources>

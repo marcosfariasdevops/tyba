@@ -1,0 +1,110 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+
+public class Library(
+    internal val db: TybaDatabase,
+    public val http: HttpClient = appHttpClient {
+        expectSuccess = true
+        install(HttpTimeout) { requestTimeoutMillis = 30_000 }
+    },
+    public val extensionHttp: HttpFetcher = KtorFetcher(),
+    public val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    public val clock: () -> Long = { System.currentTimeMillis() },
+    public val chatConnector: ChatConnector = KtorChatConnector(),
+    public val pacers: Pacers = Pacers(),
+    /** Where [sourceRelay] finds peers; null: device sync. */
+    relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
+    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
+    public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
+    /** The platform's facts for device sync; read by [deviceSync]. */
+    public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
+    /** The WireGuard client; null where a build has none (ADR 0092). */
+    tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
+) {
+    /** The WireGuard tunnel's state and route (ADR 0092). */
+    public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
+
+    /** Which sources go through a paired device now (ADR 0037). */
+    public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
+    }
+    public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
+    public val branding: BrandingCache by lazy { BrandingCache(this) }
+
+    /** Signing in to AniList and MyAnimeList (ADR 0097). */
+    public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
+
+    public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
+
+    // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
+    internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
+        combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
+            val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
+            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.progress.finished, it.progress.fraction) }
+            (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    }
+
+    // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
+    internal val prefRows: StateFlow<Map<String, String>?> by lazy {
+        db.settings().observeAll().map { rows -> rows.associate { it.key to it.value } }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
+    internal val categorizing: Mutex = Mutex()
+
+    // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
+    internal val storeWrites: Channel<suspend () -> Unit> by lazy {
+        Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
+            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
+        }
+    }
+    internal val refreshing: Refresh by lazy { Refresh(this) }
+
+    /** Whether a refresh round runs and its progress, for every screen. */
+    public val updates: StateFlow<UpdatesState> get() = refreshing.state
+
+    @Volatile internal var avatarJob: Job? = null
+    internal val onScreenAvatars: Mutex = Mutex()
+    internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (ADR 0069). */
+    public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
+    public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    // why: Android sets it from the battery; the desktop counts as plugged in
+    public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
+
+    /** The platform posts these; set once at start. See [NewUploadsPref]. */
+    @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
+
+    /** Device sync (ADR 0028). */
+    public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
+        io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
+    }
+    internal val started: java.util.concurrent.atomic.AtomicBoolean = java.util.concurrent.atomic.AtomicBoolean()
+    internal val startupChannel: Channel<StartupNotice> = Channel(Channel.UNLIMITED)
+}

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -15,8 +15,12 @@ private class RecordingMpv : MpvPort {
     val loads = mutableListOf<Pair<String, String?>>()
     private var entry = 0
     override fun get(name: String) = props[name]
-    override fun set(name: String, value: String) { props[name] = value }
-    override fun command(c: String) { commands += c }
+    override fun set(name: String, value: String) {
+        props[name] = value
+    }
+    override fun command(c: String) {
+        commands += c
+    }
     override fun load(path: String) {
         loads += path to props["demuxer-lavf-o"]
         props["path"] = path

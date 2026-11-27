@@ -1,26 +1,36 @@
 [project]
 default_branch = "master"
 integration_branch = "dev"
-forge = "forgejo"
+forge = "gitlab"
 stale_after_days = 30
 
 [checks]
 jvm-check = "./gradlew {gradle:check}"
+jvm-format = "./gradlew {gradle:spotlessCheck}"
 
 [stages.alpha]
-checks = ["secrets"]
+checks = ["jvm-format", "secrets"]
 process = { issue = "umbrella", pr = false }
 
 [stages.beta]
-checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "secrets", "coverage"]
 coverage = 50.0
 process = { issue = "required", pr = true }
 
 [stages.stable]
-checks = ["jvm-check", "imports", "no-mocks", "comments", "flags", "docs", "secrets"]
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "secrets", "coverage"]
 coverage = 85.0
 demote_hint = 0.4
 process = { issue = "required", pr = true, review = true }
+
+[mocks]
+# why: Kotlin Multiplatform keeps tests and their helpers in src/<target>Test, and testing/ is the shared test-support library whose fakes every test module uses
+tests = ["**/tests/**", "**/test/**", "**/*Test.kt", "**/src/*Test/**", "testing/**"]
+
+[[coverage]]
+report = "build/reports/kover/report.xml"
+format = "jacoco"
+run = "./gradlew koverXmlReport"
 
 [entrypoints]
 paths = []
@@ -35,6 +45,42 @@ name = "extension-api"
 path = "extension-api/**"
 stage = "beta"
 since = "2026-11-19"
+
+[[module]]
+name = "sharedLogic"
+path = "sharedLogic/**"
+stage = "beta"
+since = "2026-11-26"
+
+[[module]]
+name = "testing"
+path = "testing/**"
+stage = "beta"
+since = "2026-11-26"
+
+[[module]]
+name = "sharedUI"
+path = "sharedUI/**"
+stage = "alpha"
+since = "2026-11-26"
+
+[[module]]
+name = "androidApp"
+path = "androidApp/**"
+stage = "alpha"
+since = "2026-11-26"
+
+[[module]]
+name = "desktopApp"
+path = "desktopApp/**"
+stage = "alpha"
+since = "2026-11-26"
+
+[[module]]
+name = "harness"
+path = "harness/**"
+stage = "alpha"
+since = "2026-11-26"
 
 [agent]
 marketplaces = { m-stack = "https://gitlab.com/project-mstack/m-stack.git", caveman = "JuliusBrussee/caveman", ponytail = "DietrichGebert/ponytail" }
@@ -51,5 +97,5 @@ marker = "why:"
 [review]
 required = "always"
 auto_merge = "low"
-sensitive = ["mstack.toml", ".forgejo/**", "scripts/**", "packaging/**", "gradle/**", "**/*.gradle.kts", "gradle.properties", "extension-api/**"]
+sensitive = ["mstack.toml", ".forgejo/**", "scripts/**", "packaging/**", "gradle/**", "build-logic/**", "**/*.gradle.kts", "gradle.properties", "extension-api/**"]
 max_lines = 400

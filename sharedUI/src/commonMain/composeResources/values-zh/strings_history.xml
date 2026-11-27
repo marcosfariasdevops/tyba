@@ -1,0 +1,44 @@
+<resources>
+    <string name="history_title">历史记录</string>
+    <string name="history_search">搜索历史记录</string>
+    <string name="playback_pause_history">暂停历史记录</string>
+    <string name="history_paused_notice">历史记录已暂停。</string>
+    <string name="history_clear">清除历史记录</string>
+    <string name="history_clear_title">清除所有观看历史？</string>
+    <string name="history_clear_body">此操作无法撤销。</string>
+    <string name="history_today">今天</string>
+    <string name="history_yesterday">昨天</string>
+    <string name="history_remove">从历史记录中移除</string>
+    <string name="history_empty">还没有观看记录。</string>
+    <string name="history_no_matches">没有匹配项。</string>
+    <string name="history_mark_watched">标记为已看</string>
+    <string name="history_mark_unwatched">标记为未看</string>
+    <string name="history_keep">历史记录保留时间</string>
+    <string name="history_keep_forever">永久</string>
+    <string name="history_keep_7">7 天</string>
+    <string name="history_keep_30">30 天</string>
+    <string name="history_keep_90">90 天</string>
+    <string name="history_keep_year">1 年</string>
+    <string name="history_keep_default">默认</string>
+    <string name="history_keep_hint">较早的记录会在应用启动时以及每天删除一次。统计中的观看时长保持不变。</string>
+    <string name="history_per_source">按来源</string>
+    <string name="history_no_sources">未安装任何来源。</string>
+    <string name="history_per_source_hint">按来源设置记录历史、保留时长和清除</string>
+    <string name="history_sources_changed">已更改 %1$d / %2$d 个</string>
+    <string name="history_sources_default">全部遵循默认设置</string>
+    <string name="history_source_on">记录中 · %1$s</string>
+    <string name="history_source_off">不记录 · %1$s</string>
+    <string name="history_sources_search">搜索来源</string>
+    <string name="history_sources_none">没有匹配的来源。</string>
+    <string name="history_source_record">记录历史</string>
+    <string name="history_source_record_hint">关闭后，此来源不再新增记录，已有记录保留。</string>
+    <string name="history_source_keep">保留时间</string>
+    <string name="history_source_clear">清除此来源的历史</string>
+    <string name="history_source_clear_title">清除 %1$s 的历史？</string>
+    <plurals name="history_run_count">
+        <item quantity="one">%1$d 章</item>
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="history_run_expand">显示章节</string>
+    <string name="history_run_collapse">隐藏章节</string>
+</resources>

@@ -1,13 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
-import io.gitlab.marcosfariasdev.tyba.core.network.NetworkSettings
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.core.network.ProxyType
-import io.gitlab.marcosfariasdev.tyba.core.network.TunnelRoute
-import io.gitlab.marcosfariasdev.tyba.core.network.Upstream
-import io.gitlab.marcosfariasdev.tyba.core.network.hostPort
-import io.gitlab.marcosfariasdev.tyba.core.network.readHead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.hostPort
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -42,7 +42,13 @@ class ProxyBridgeTest {
     }
 
     @Test fun `a CONNECT tunnel carries bytes both ways`() {
-        thread { origin.accept().use { s -> val b = ByteArray(4); s.getInputStream().read(b); s.getOutputStream().write(b.reversedArray()) } }
+        thread {
+            origin.accept().use { s ->
+                val b = ByteArray(4)
+                s.getInputStream().read(b)
+                s.getOutputStream().write(b.reversedArray())
+            }
+        }
         send("CONNECT example.com:443 HTTP/1.1\r\n$auth\r\n\r\n").use { s ->
             val input = s.getInputStream()
             assertEquals("HTTP/1.1 200 Connection established", readHead(input))
@@ -54,7 +60,12 @@ class ProxyBridgeTest {
 
     @Test fun `a plain request goes to its host in origin form, one per connection`() {
         var head = ""
-        thread { origin.accept().use { s -> head = readHead(s.getInputStream())!!; s.getOutputStream().write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray()) } }
+        thread {
+            origin.accept().use { s ->
+                head = readHead(s.getInputStream())!!
+                s.getOutputStream().write("HTTP/1.1 204 No Content\r\n\r\n".toByteArray())
+            }
+        }
         val reply = send("GET http://feeds.example:8080/a?b=1 HTTP/1.1\r\nHost: feeds.example:8080\r\n$auth\r\nConnection: keep-alive\r\n\r\n").use { readHead(it.getInputStream()) }
         assertEquals("HTTP/1.1 204 No Content", reply)
         assertEquals("feeds.example" to 8080, dialed)
@@ -104,7 +115,10 @@ class ProxyBridgeUpstreamAuthTest {
     @Test fun `a 407 from the upstream proxy fails the bridge request with a clear reason`() {
         val upstream = ServerSocket(0)
         thread(isDaemon = true) {
-            upstream.accept().use { s -> readHead(s.getInputStream()); s.getOutputStream().write("HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n".toByteArray()) }
+            upstream.accept().use { s ->
+                readHead(s.getInputStream())
+                s.getOutputStream().write("HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\n\r\n".toByteArray())
+            }
         }
         AppNetwork.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, "127.0.0.1", upstream.localPort, "ana", "wrong")))
         assertEquals("HTTP/1.1 502 Proxy Authentication Failed", connect(ProxyBridge()))
@@ -123,7 +137,10 @@ class ProxyBridgeUpstreamAuthTest {
                 i.read()
                 val user = String(i.readNBytes(i.read()))
                 val pass = String(i.readNBytes(i.read()))
-                if (!accept || user != "ana" || pass != "s3cret") { o.write(byteArrayOf(1, 1)); return@use }
+                if (!accept || user != "ana" || pass != "s3cret") {
+                    o.write(byteArrayOf(1, 1))
+                    return@use
+                }
                 o.write(byteArrayOf(1, 0))
                 i.readNBytes(5)
                 o.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))

@@ -1,0 +1,237 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.Request
+import java.io.BufferedInputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import javax.net.ssl.SSLSocket
+import kotlin.concurrent.thread
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
+    val library: Library = testLibrary(clock = { System.currentTimeMillis() })
+    val sync = if (dial == null) {
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
+    } else {
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
+    }
+    suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
+    suspend fun id() = sync.identity().id
+}
+
+private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
+    while (true) {
+        block()?.let { return@withTimeout it }
+        kotlinx.coroutines.delay(50)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
+}
+
+private suspend fun pair(a: RelayNode, b: RelayNode) {
+    b.sync.openPairing()
+    a.sync.pair(b.address())
+    val codeA = soon { a.sync.pairing.value as? PairingState.Compare }
+    val codeB = soon { b.sync.pairing.value as? PairingState.Compare }
+    a.sync.answer(codeA.peerId, true)
+    b.sync.answer(codeB.peerId, true)
+    soon { a.sync.pairing.value as? PairingState.Paired }
+    soon { b.sync.pairing.value as? PairingState.Paired }
+}
+
+/** A server that answers every connection by sending back what it reads, reversed in blocks of four bytes. */
+private fun reverser(): ServerSocket = ServerSocket(0, 50, InetAddress.getLoopbackAddress()).also { s ->
+    thread(isDaemon = true) {
+        while (!s.isClosed) {
+            runCatching { s.accept() }.onSuccess { c ->
+                thread(isDaemon = true) {
+                    c.use {
+                        val b = ByteArray(4)
+                        while (c.getInputStream().readNBytes(b, 0, 4) == 4) c.getOutputStream().write(b.reversedArray())
+                    }
+                }
+            }
+        }
+    }
+}
+
+class TunnelTest {
+    private val nodes = mutableListOf<RelayNode>()
+    private val origin = reverser()
+    private var dialed: Pair<String, Int>? = null
+    private fun node(name: String, local: Boolean = true) =
+        RelayNode(
+            name,
+            if (!local) {
+                null
+            } else {
+                { h, p ->
+                    dialed = h to p
+                    Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+                }
+            }
+        )
+            .also { nodes += it }
+
+    @AfterTest fun stop() = runBlocking {
+        nodes.forEach { it.sync.stop() }
+        origin.close()
+    }
+
+    @Test fun `only public addresses on 80 and 443 are relayed`() {
+        fun lookup(vararg ips: String): (String) -> List<InetAddress> = { ips.map(InetAddress::getByName) }
+        assertEquals("93.184.215.14", relayTarget("example.com", 443, lookup("93.184.215.14")).hostAddress)
+        assertEquals("2606:2800:21f:cb07:6820:80da:af6b:8b2c", relayTarget("example.com", 80, lookup("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).hostAddress)
+        listOf(
+            "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "100.127.255.254", "224.0.0.251", "255.255.255.255",
+            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1"
+        )
+            .forEach { ip -> assertEquals(BYE_REFUSED, assertFailsWith<TunnelException>(ip) { relayTarget("x.example", 443, lookup(ip)) }.reason) }
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("x.example", 443, lookup("93.184.215.14", "10.0.0.1")) }.reason)
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("example.com", 22, lookup("93.184.215.14")) }.reason)
+        assertTrue(isPublicAddress(InetAddress.getByName("100.128.0.1")))
+        assertFalse(isPublicAddress(InetAddress.getByName("100.100.100.100")))
+        listOf("64:ff9b::a00:1", "2002:a00:1::1", "198.18.0.1", "198.19.255.1", "192.0.0.8").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
+        assertTrue(isPublicAddress(InetAddress.getByName("64:ff9b::5db8:d70e")))
+    }
+
+    @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val up = a.sync.openTunnel(bid, "media.example", 443)
+        up.socket.use { s ->
+            withContext(Dispatchers.IO) {
+                s.getOutputStream().write("abcdwxyz".toByteArray())
+                s.getOutputStream().flush()
+                assertEquals("dcbazyxw", String(up.input.readNBytes(8)))
+            }
+            assertEquals(1, soon { b.sync.tunnels.value[a.id()] })
+            assertEquals(1, b.sync.overview().first { o -> o.peers.any { it.tunnels == 1 } }.peers.single().tunnels)
+            assertTrue(a.sync.overview().first { o -> o.peers.any { it.relays } }.peers.single().relays)
+        }
+        assertEquals("media.example" to 443, dialed)
+        assertTrue(soon { b.sync.tunnels.value.takeIf { it.isEmpty() } }.isEmpty())
+    }
+
+    @Test fun `a relay turned off is not offered and refuses tunnels`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        b.library.syncHost.relayAllowed.value = false
+        soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
+        assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
+        assertEquals(null, dialed)
+    }
+
+    @Test fun `a device with a proxy set does not relay`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        b.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+        soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
+        assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
+        assertEquals(null, dialed)
+    }
+
+    @Test fun `the relaying device refuses its own network`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop", local = false)
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "127.0.0.1", 443) }.reason)
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "localhost", 443) }.reason)
+    }
+
+    @Test fun `the relay proxy carries an app request and a CONNECT through the peer`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val web = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        var head = ""
+        thread(isDaemon = true) {
+            web.accept().use { s ->
+                head = readHead(s.getInputStream())!!
+                s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nhi".toByteArray())
+            }
+        }
+        val b = RelayNode("Desktop") { h, p ->
+            dialed = h to p
+            Socket("127.0.0.1", web.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
+        }.also { nodes += it }
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val relay = a.sync.relayProxy(bid)
+        assertEquals("Desktop", relay.deviceName)
+        val body = withContext(Dispatchers.IO) { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        assertEquals("hi", body)
+        assertEquals("feeds.example" to 80, dialed)
+        assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
+        web.close()
+    }
+
+    @Test fun `the relay proxy fails closed when the peer does not relay`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid] }
+        val relay = a.sync.relayProxy(bid)
+        withContext(Dispatchers.IO) {
+            assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
+        }
+        assertEquals(null, dialed)
+    }
+
+    @Test fun `a device outside the group gets no tunnel`() = runBlocking<Unit> {
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        b.sync.start()
+        val port = b.sync.boundPort.first { it != null }!!
+        val reply = withContext(Dispatchers.IO) {
+            (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
+                s.soTimeout = 5_000
+                s.startHandshake()
+                DataOutputStream(s.outputStream).writeMessage(Message.Tunnel("media.example", 443))
+                val input = DataInputStream(s.inputStream)
+                assertIs<Message.Hello>(input.readMessage())
+                input.readMessage()
+            }
+        }
+        assertEquals(Message.Bye(BYE_NOT_PAIRED), reply)
+        assertEquals(null, dialed)
+    }
+}

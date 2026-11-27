@@ -1,0 +1,98 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+
+/** The content types Browse offers, in the order its type bar lists them. */
+public val BROWSE_TYPE_ORDER: List<ContentType> =
+    listOf(ContentType.VIDEO, ContentType.LIVE, ContentType.MUSIC, ContentType.PODCAST, ContentType.COMIC)
+
+/**
+ * What a feed section holds: the type the source [declared] for it, else the only type of its source ([sourceTypes]),
+ * else the most common type among [firstPage]'s items (a tie goes to the earlier in [BROWSE_TYPE_ORDER]); null when none of them tells.
+ */
+public fun sectionType(declared: ContentType?, sourceTypes: Set<ContentType>, firstPage: List<Item>?): ContentType? {
+    if (declared != null) return declared
+    if (sourceTypes.size == 1) return sourceTypes.first()
+    val counts = firstPage.orEmpty().groupingBy { it.type }.eachCount()
+    return counts.maxOfOrNull { it.value }?.let { top -> BROWSE_TYPE_ORDER.firstOrNull { counts[it] == top } ?: counts.entries.first { it.value == top }.key }
+}
+
+/** The types of a source: the ones it [declared] when it declared any, else the types of its sections ([sectionTypes]). */
+public fun sourceTypes(declared: Set<ContentType>, sectionTypes: Collection<ContentType?>): Set<ContentType> =
+    declared.ifEmpty { sectionTypes.filterNotNull().toSet() }
+
+/** One pinned section: it shows as a shelf on its type's home and inside its source. */
+@Serializable
+public data class ShelfPin(val sourceKey: String, val sectionId: String)
+
+/** The pins nobody has edited: the first section of each source, in source order. A source without sections has none. */
+public fun defaultPins(sections: List<Pair<String, List<FeedSection>>>): List<ShelfPin> =
+    sections.mapNotNull { (source, list) -> list.firstOrNull()?.let { ShelfPin(source, it.id) } }
+
+/** Adds [pin] at the end, or removes it when it is already there. */
+public fun List<ShelfPin>.togglePin(pin: ShelfPin): List<ShelfPin> = if (pin in this) this - pin else this + pin
+
+/** Moves [pin] by [by] places (negative: earlier), stopping at either end; the list is unchanged when [pin] is not in it. */
+public fun List<ShelfPin>.movePin(pin: ShelfPin, by: Int): List<ShelfPin> {
+    val from = indexOf(pin)
+    if (from < 0) return this
+    val to = (from + by).coerceIn(0, lastIndex)
+    return toMutableList().apply {
+        removeAt(from)
+        add(to, pin)
+    }
+}
+
+/**
+ * The source keys a search under [type] goes to: those whose types contain it. A source with no declared types ([sources]'s empty set) is in every type.
+ * A null [type] is every source. Order is kept.
+ */
+public fun searchScope(type: ContentType?, sources: List<Pair<String, Set<ContentType>>>): List<String> =
+    sources.filter { (_, types) -> type == null || types.isEmpty() || type in types }.map { it.first }
+
+/** [results] grouped by source: the groups of [order] first, then any other source in the order it first appears; items keep their order. */
+public fun groupBySource(results: List<SourcedItem>, order: List<String>): List<Pair<String, List<SourcedItem>>> {
+    val by = results.groupBy { it.key }
+    return (order.filter { it in by } + by.keys.filter { it !in order }).map { it to by.getValue(it) }
+}
+
+private val pinJson = Json { ignoreUnknownKeys = true }
+private val pinList = ListSerializer(ShelfPin.serializer())
+
+/** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). */
+public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
+    "browse.shelves",
+    PrefScope.SYNCED,
+    null,
+    { pinJson.encodeToString(pinList, it.orEmpty()) },
+    { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
+)
+
+/** The content type Browse was last on; null shows the first one there is. */
+public val BrowseTypePref: Pref<ContentType?> = Pref(
+    "device.browse.type",
+    PrefScope.DEVICE,
+    null,
+    { it?.name.orEmpty() },
+    { s -> ContentType.entries.firstOrNull { it.name == s } },
+)
+
+/** What a shelf showed last time: its pin, the section's title as the source gave it, and its type when known. */
+@Serializable
+public data class ShelfLabel(val pin: ShelfPin, val title: String, val type: ContentType? = null)
+
+private val labelList = ListSerializer(ShelfLabel.serializer())
+
+/** The shelves Browse last showed on this device, in shelf order: what its skeletons draw before the catalog loads. A cache, so device scoped. */
+public val BrowseShelfLabelsPref: Pref<List<ShelfLabel>> = Pref(
+    "device.browse.shelfLabels",
+    PrefScope.DEVICE,
+    emptyList(),
+    { pinJson.encodeToString(labelList, it) },
+    { s -> runCatching { pinJson.decodeFromString(labelList, s) }.getOrNull() },
+)

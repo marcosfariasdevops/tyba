@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.library
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
@@ -132,14 +132,38 @@ public fun sampleMihonBackup(): ByteArray = tachibk {
         string(3, "Delta")
         bool(100, false)
     }
-    message(2) { string(1, "Reading"); varint(2, 1) }
-    message(2) { string(1, "Favourites"); varint(2, 2) }
-    message(2) { string(1, "Later"); varint(2, 3) }
-    message(100) { string(1, "Gone Site"); varint(2, 3003) }
-    message(101) { string(1, "Manga Site"); varint(2, 1001) }
-    message(101) { string(1, "Other Site"); varint(2, 2002) }
-    message(104) { string(1, "ignored"); varint(2, 9) }
-    message(106) { string(1, "https://repo.example.test"); string(2, "Example") }
+    message(2) {
+        string(1, "Reading")
+        varint(2, 1)
+    }
+    message(2) {
+        string(1, "Favourites")
+        varint(2, 2)
+    }
+    message(2) {
+        string(1, "Later")
+        varint(2, 3)
+    }
+    message(100) {
+        string(1, "Gone Site")
+        varint(2, 3003)
+    }
+    message(101) {
+        string(1, "Manga Site")
+        varint(2, 1001)
+    }
+    message(101) {
+        string(1, "Other Site")
+        varint(2, 2002)
+    }
+    message(104) {
+        string(1, "ignored")
+        varint(2, 9)
+    }
+    message(106) {
+        string(1, "https://repo.example.test")
+        string(2, "Example")
+    }
 }
 
 /** A repo index.min.json that maps source 1001 to https://www.mangasite.test. */

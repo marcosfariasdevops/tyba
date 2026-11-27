@@ -1,0 +1,18 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
+
+/** The pick that asks sources for titles and descriptions as the creator wrote them. */
+public const val ORIGINAL_TEXT: String = "original"
+
+/** The language of titles and descriptions (ADR 0041): empty or [APP_LANGUAGE] for the app's, [ORIGINAL_TEXT], or a language tag. */
+public val TitlesLanguagePref: Pref<String> = stringPref("content.titlesLanguage", PrefScope.SYNCED)
+
+/** What extensions read as `contentLanguage`: [ORIGINAL_TEXT] or a language tag, [appTag] standing in for the app's language. */
+public fun contentLanguageFor(pick: String, appTag: String): String = when (pick) {
+    "", APP_LANGUAGE -> appTag
+    else -> pick
+}

@@ -1,0 +1,316 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import com.dokar.quickjs.QuickJs
+import com.dokar.quickjs.QuickJsException
+import com.dokar.quickjs.QuickJsInterruptedException
+import com.dokar.quickjs.binding.asyncFunction
+import com.dokar.quickjs.binding.define
+import com.dokar.quickjs.binding.function
+import com.fleeksoft.ksoup.Ksoup
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.TimedComments
+import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlTarget
+import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
+import io.ktor.http.Url
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+
+public interface ExtensionStore {
+    public fun get(key: String): String?
+    public fun set(key: String, value: String?)
+}
+
+public class MemoryStore : ExtensionStore {
+    private val map = mutableMapOf<String, String>()
+    override fun get(key: String): String? = map[key]
+    override fun set(key: String, value: String?) {
+        if (value == null) map.remove(key) else map[key] = value
+    }
+}
+
+@Serializable
+internal data class HtmlNode(val text: String, val html: String, val attrs: Map<String, String>)
+
+internal fun htmlSelect(source: String, css: String): List<HtmlNode> =
+    Ksoup.parse(source).select(css).map { el ->
+        HtmlNode(el.text(), el.outerHtml(), el.attributes().associate { it.key to it.value })
+    }
+
+private val PRELUDE = """
+(() => {
+  const h = globalThis.__host;
+  delete globalThis.__host;
+  const http = Object.freeze({
+    async fetch(url, opts = {}) {
+      const req = { url: String(url), method: opts.method ?? "GET", headers: opts.headers ?? {}, body: opts.body ?? null };
+      if (opts.binary === true) req.binary = true;
+      return JSON.parse(h.takeResponse(await h.fetch(JSON.stringify(req))));
+    },
+    get(url, opts = {}) { return http.fetch(url, { ...opts, method: "GET" }); },
+  });
+  const html = Object.freeze({ select: (source, css) => JSON.parse(h.select(String(source), String(css))) });
+  const store = Object.freeze({
+    get: (k) => h.storeGet(String(k)) ?? null,
+    set: (k, v) => { h.storeSet(String(k), v == null ? null : String(v)); },
+  });
+  const grants = Object.freeze({ domains: Object.freeze(JSON.parse(h.grants())) });
+  const picked = Object.freeze(JSON.parse(h.settings()));
+  const settings = Object.freeze({ get: (k) => picked[String(k)] ?? null });
+  Object.defineProperties(globalThis, {
+    http: { value: http }, html: { value: html }, store: { value: store }, grants: { value: grants }, settings: { value: settings },
+    contentLanguage: { value: String(h.contentLanguage()) },
+    // why: a refresh runs every followed series of a source through one runtime, so the list has to be read per call
+    readingLanguages: { get: () => Object.freeze(JSON.parse(h.readingLanguages())) },
+    contentRatings: { value: Object.freeze(JSON.parse(h.contentRatings())) },
+  });
+  globalThis.__tybaCall = async (fn, args) => {
+    const ext = globalThis.extension;
+    if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
+    // why: QuickJS rejects an async call that ran out of memory with null, which would reach Kotlin with no message
+    try { return JSON.stringify(await ext[fn](...args)); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
+  };
+})();
+"""
+
+private const val MEMORY_LIMIT = 64L * 1024 * 1024
+
+private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
+
+// why: quickjs-kt 1.0.18 never frees the value an asyncFunction resolves with, so a runtime that fetched 1 MB pages ran out of its
+// MEMORY_LIMIT after ~50 calls (a refresh reuses one runtime per source, #50). The async call resolves with a short key and the
+// body crosses through a plain function, whose result is freed.
+private class PendingResponses {
+    private val bodies = HashMap<String, String>()
+    private var next = 0L
+
+    fun put(body: String): String = synchronized(bodies) { (next++).toString().also { bodies[it] = body } }
+
+    fun take(key: String): String = synchronized(bodies) { checkNotNull(bodies.remove(key)) { "no response $key" } }
+}
+
+public const val CALL_TIMEOUT_MILLIS: Long = 30_000
+
+// why: the JS awaits between host calls, so two calls at once on one runtime would see each other's override; the per-work calls run
+// alone today (callSource opens a runtime per call and a refresh runs its items in order)
+private class CallLanguages(val default: List<String>) {
+    @Volatile var current: List<String>? = null
+    fun now(): List<String> = current ?: default
+}
+
+public class ExtensionRuntime private constructor(
+    public val manifest: Manifest,
+    private val js: QuickJs,
+    private val dispatcher: CoroutineDispatcher,
+    private val callTimeoutMillis: Long,
+    public val allowedDomains: List<String>,
+    /** The source every call is made for (API 1.14.0); null when the manifest has no `sources`. */
+    public val sourceId: String? = null,
+    private val images: ImagePrefs = ImagePrefs(),
+    private val filter: ContentFilter = ContentFilter(),
+    private val languages: CallLanguages = CallLanguages(filter.readingLanguages),
+) : AutoCloseable {
+
+    public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
+
+    /** [section]: a [FeedSection.id] from [feeds]; null for an extension without sections (1.0-1.4), which ignores it. */
+    public suspend fun feed(cursor: String? = null, section: String? = null): Page<Item> = call("feed", cursor.js(), section.js())
+
+    /** The extension's feed sections; empty when it predates API 1.5.0 and has only the one unnamed feed. */
+    public suspend fun feeds(): List<FeedSection> = if (implements("feeds")) call("feeds") else emptyList()
+
+    private suspend fun implements(fn: String): Boolean = withContext(dispatcher) {
+        try {
+            js.evaluate<Boolean>("typeof globalThis.extension?.[${lenientJson.encodeToString(fn)}] === \"function\"", "has.js")
+        } catch (e: QuickJsInterruptedException) {
+            throw ExtensionRejected("${manifest.id}.$fn timed out")
+        }
+    }
+    public suspend fun creator(id: String): Creator =
+        call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
+        require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
+        return call("tabItems", JsonPrimitive(creatorId), lenientJson.encodeToJsonElement(CreatorTab.serializer(), tab), cursor.js())
+    }
+    public suspend fun playlists(creatorId: String, cursor: String? = null): Page<PlaylistRef> = call("playlists", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun playlist(playlistId: String, cursor: String? = null): Page<Item> = call("playlist", JsonPrimitive(playlistId), cursor.js())
+
+    // why: extensions before API 1.10.0 lack resolvePlaylist; calling it would be a JS error, not "not mine"
+    public suspend fun resolvePlaylist(url: String): PlaylistRef? = if (implements("resolvePlaylist")) call("resolvePlaylist", JsonPrimitive(url)) else null
+
+    // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
+    public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
+
+    // why: extensions before API 1.18.0 lack comments; their items have none
+    public suspend fun hasComments(): Boolean = implements("comments")
+
+    /** The orders this source's `comments` takes (API 1.21.0); empty for an older extension, which has the one order. */
+    public fun commentSorts(): List<CommentSort> = manifest.commentSortsOf(sourceId)
+
+    // why: the sort is passed only when the manifest lists orders, so an older `comments(id, cursor, source)` still finds the source in third place
+    public suspend fun comments(id: String, cursor: String? = null, sort: CommentSort? = null): Page<Comment>? =
+        if (!implements("comments")) {
+            null
+        } else if (commentSorts().isEmpty()) {
+            call("comments", JsonPrimitive(id), cursor.js())
+        } else {
+            call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
+        }
+
+    // why: extensions before API 1.20.0 lack suggestions; they offer none
+    public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
+
+    // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
+    public suspend fun hasSeries(): Boolean = implements("series")
+
+    /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
+    public suspend fun series(id: String, languages: List<String>? = null): Series =
+        call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> =
+        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
+
+    // why: extensions before API 1.30.0 lack tagged; their tags open nothing
+    public suspend fun hasTagged(): Boolean = implements("tagged")
+
+    /** The works the source lists under tag [tagId] (API 1.30.0), a page at a time. */
+    public suspend fun tagged(tagId: String, cursor: String? = null): Page<Item> = call("tagged", JsonPrimitive(tagId), cursor.js())
+
+    // why: extensions before API 1.26.0 lack pages; their items have no page images
+    public suspend fun hasPages(): Boolean = implements("pages")
+
+    /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
+    public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
+    public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
+    public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
+    public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
+    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> =
+        call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
+
+    public suspend fun chat(id: String): ChatEndpoint {
+        val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))
+        if (ep.unavailable != null) return ep
+        val raw = ep.url ?: throw ChatUrlRejected("${manifest.id}.chat: no url")
+        val url = runCatching { Url(raw) }.getOrNull()
+        if (url == null || !isAllowedChatUrl(url, allowedDomains)) throw ChatUrlRejected("${manifest.id}.chat: socket not allowed: $raw")
+        // why: re-serialized from the parse we checked, like AllowlistedHttp
+        return ep.copy(url = url.toString())
+    }
+
+    public suspend fun chatParse(frames: List<String>): ChatBatch = call("chatParse", lenientJson.encodeToJsonElement(frames))
+
+    public suspend fun timedComments(id: String, fromSeconds: Double): TimedComments = call("timedComments", JsonPrimitive(id), JsonPrimitive(fromSeconds))
+
+    private fun String?.js(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
+
+    private suspend inline fun <reified T> call(fn: String, vararg args: JsonElement, languages: List<String>? = null): T {
+        // why: with sources the source id is the last argument of every call, after the call's own (optional ones as null)
+        val argv = lenientJson.encodeToString(args.toList() + listOfNotNull(sourceId?.let(::JsonPrimitive)))
+        // why: runs on the runtime's dispatcher so the timeout uses real time, also under runTest's virtual clock
+        val out = withContext(dispatcher) {
+            withTimeoutOrNull(callTimeoutMillis) {
+                try {
+                    this@ExtensionRuntime.languages.current = languages
+                    js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
+                } catch (e: QuickJsInterruptedException) {
+                    // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
+                    throw ExtensionRejected("${manifest.id}.$fn timed out")
+                } catch (e: QuickJsException) {
+                    if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
+                    throw e
+                } finally {
+                    this@ExtensionRuntime.languages.current = null
+                }
+            }
+        } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
+        return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(if (languages == null) filter else filter.copy(readingLanguages = languages))) }
+            .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
+    }
+
+    override fun close(): Unit = js.close()
+
+    public companion object {
+        public suspend fun load(
+            ext: VerifiedExtension,
+            http: HttpFetcher,
+            store: ExtensionStore,
+            grantedDomains: List<String> = emptyList(),
+            settings: Map<String, String> = emptyMap(),
+            dispatcher: CoroutineDispatcher = Dispatchers.Default,
+            callTimeoutMillis: Long = CALL_TIMEOUT_MILLIS,
+            sourceId: String? = null,
+            images: ImagePrefs = ImagePrefs(),
+            contentLanguage: String = "en",
+            filter: ContentFilter = ContentFilter(),
+        ): ExtensionRuntime {
+            val sources = ext.manifest.sources
+            val source = when {
+                sources.isEmpty() -> null
+                sourceId == null -> ext.manifest.defaultSource()
+                sources.any { it.id == sourceId } -> sourceId
+                else -> throw ExtensionRejected("${ext.manifest.id}: unknown source $sourceId")
+            }
+            val grants = usableGrants(ext.manifest, grantedDomains)
+            val allowed = ext.manifest.domains + grants
+            val guarded = AllowlistedHttp(allowed, http)
+            val declared = ext.manifest.settings.map { it.key }.toSet()
+            val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
+            val picked = defaults + settings.filterKeys { it in declared }
+            val js = QuickJs.create(dispatcher)
+            val responses = PendingResponses()
+            val languages = CallLanguages(filter.readingLanguages)
+            try {
+                js.memoryLimit = MEMORY_LIMIT
+                js.evaluationTimeoutMillis = callTimeoutMillis
+                js.define("__host") {
+                    asyncFunction("fetch") { args ->
+                        responses.put(lenientJson.encodeToString(guarded.fetch(lenientJson.decodeFromString<HttpRequest>(args[0] as String))))
+                    }
+                    function("takeResponse") { args -> responses.take(args[0] as String) }
+                    function("select") { args -> lenientJson.encodeToString(htmlSelect(args[0] as String, args[1] as String)) }
+                    function("grants") { lenientJson.encodeToString(grants) }
+                    function("settings") { lenientJson.encodeToString(picked) }
+                    function("contentLanguage") { contentLanguage }
+                    function("readingLanguages") { lenientJson.encodeToString(languages.now()) }
+                    function("contentRatings") { lenientJson.encodeToString(filter.maxRating.andBelow().map { it.name.lowercase() }) }
+                    function("storeGet") { args -> store.get(args[0] as String) }
+                    function("storeSet") { args -> store.set(args[0] as String, args[1] as String?) }
+                }
+                js.evaluate<Any?>(PRELUDE, "prelude.js")
+                try {
+                    js.evaluate<Any?>(ext.code, "${ext.manifest.id}.js")
+                } catch (e: QuickJsInterruptedException) {
+                    throw ExtensionRejected("${ext.manifest.id}: load timed out")
+                }
+                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
+            } catch (e: Throwable) {
+                js.close()
+                throw e
+            }
+        }
+    }
+}

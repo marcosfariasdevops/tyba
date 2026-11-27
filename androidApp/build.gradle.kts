@@ -2,11 +2,10 @@ import java.net.URI
 import java.security.MessageDigest
 
 plugins {
-    alias(libs.plugins.android.application)
+    id("tyba.android.application")
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.baselineprofile)
 }
-
-kotlin { jvmToolchain(25) }
 
 // why: ADR 0092, the prebuilt wireproxy release per ABI, pinned by sha256 (checked against the release's checksums.txt)
 val wireproxyVersion = "v1.1.3"
@@ -17,13 +16,21 @@ val wireproxyAbis = mapOf(
     "x86" to ("linux_386" to "e24340318d5e9ea5f9e5746ec80370736d8712c76c5fa9868d449d69d2373244"),
 )
 
+// why: cacheable, so a new worktree takes the binaries from the build cache instead of downloading them again
+@CacheableTask
 abstract class FetchWireproxy : DefaultTask() {
     @get:Input abstract val version: Property<String>
+
     @get:Input abstract val abis: MapProperty<String, String>
+
     @get:Input abstract val shas: MapProperty<String, String>
+
     @get:OutputDirectory abstract val cache: DirectoryProperty
+
     @get:OutputDirectory abstract val jniLibs: DirectoryProperty
+
     @get:Inject abstract val fs: FileSystemOperations
+
     @get:Inject abstract val archives: ArchiveOperations
 
     @TaskAction
@@ -60,11 +67,8 @@ val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
 
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
-    compileSdk = 37
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 1
         versionName = project.version.toString()
     }
@@ -101,8 +105,15 @@ androidComponents {
     }
 }
 
+// why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 dependencies {
-    implementation(project(":ui"))
+    baselineProfile(projects.baselineprofile)
+    implementation(projects.sharedUI)
     implementation(libs.androidx.activity.compose)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.dash)
@@ -111,6 +122,8 @@ dependencies {
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.muxer)
     implementation(libs.work.runtime)
+    // why: compiles the baseline profiles that Compose and AndroidX ship, which a sideloaded install never gets from the Play Store
+    implementation(libs.profileinstaller)
     implementation(libs.biometric)
     implementation(libs.fragment)
     // why: ADR 0034, the in-app pairing scanner: CameraX for frames, ZXing core to decode them (no ML Kit or Play Services)

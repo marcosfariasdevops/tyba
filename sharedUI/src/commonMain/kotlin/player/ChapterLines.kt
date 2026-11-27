@@ -1,0 +1,21 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+
+private val timestamp = Regex("""(?<!\d)(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?!\d)""")
+
+// why: a chapter list in the description duplicates the chapter UI; the heading right above it goes too, unrelated timestamps stay
+internal fun withoutChapterLines(description: String, chapters: List<Chapter>): String {
+    if (chapters.isEmpty()) return description
+    val starts = chapters.map { it.startSeconds.toLong() }.toSet()
+    fun isChapterLine(line: String) = timestamp.findAll(line).any { m ->
+        val (h, min, s) = m.destructured
+        (h.toLongOrNull() ?: 0) * 3600 + min.toLong() * 60 + s.toLong() in starts
+    }
+    val lines = description.lines()
+    val chapter = lines.map(::isChapterLine)
+    val kept = lines.filterIndexed { i, l ->
+        !chapter[i] && !(l.trim().endsWith(":") && l.length <= 40 && chapter.getOrElse(i + 1) { false })
+    }
+    return kept.filterIndexed { i, l -> l.isNotBlank() || (i > 0 && kept[i - 1].isNotBlank()) }.joinToString("\n").trim()
+}

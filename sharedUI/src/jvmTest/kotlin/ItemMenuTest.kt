@@ -1,0 +1,43 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class ItemMenuTest {
+    private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+
+    @Test
+    fun aComicMenuOffersNoQueueNorVotes() = runComposeUiTest {
+        val item = PlayItem("test", "c", ContentType.COMIC, "Ch 1", "https://x/c", creatorName = "Manga")
+        setContent { TestHost(testLibrary()) { ItemMenu(true, {}, item) } }
+        listOf(Res.string.playlists_like, Res.string.playlists_dislike).forEach { onAllNodesWithContentDescription(s(it)).assertCountEquals(0) }
+        listOf(Res.string.item_menu_queue, Res.string.item_menu_play_next, Res.string.item_menu_later).forEach { onAllNodesWithText(s(it)).assertCountEquals(0) }
+        onNodeWithText(s(Res.string.item_mark_read)).assertExists()
+    }
+
+    @Test
+    fun likeToggleFlipsWhenClicked() = runComposeUiTest {
+        val item = PlayItem("test", "v", ContentType.VIDEO, "Title", "https://x/v", creatorName = "Chan")
+        setContent { TestHost(testLibrary()) { ItemMenu(true, {}, item) } }
+        onNodeWithContentDescription(s(Res.string.playlists_like)).assertIsEnabled()
+        onNodeWithContentDescription(s(Res.string.playlists_dislike)).assertIsEnabled()
+        onNodeWithContentDescription(s(Res.string.playlists_like)).assertIsOff().performClick()
+        onNodeWithContentDescription(s(Res.string.playlists_unlike)).assertIsOn()
+    }
+}

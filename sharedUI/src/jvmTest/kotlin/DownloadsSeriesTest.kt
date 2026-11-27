@@ -1,0 +1,64 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: ContentType = ContentType.COMIC, number: Double? = 1.0, size: Long = 0, error: String? = null) =
+    DownloadEntry(
+        "s", id, type, "Title $id", "u", kind = DownloadKind.MANUAL, status = status, sizeBytes = size, error = error, createdAtMillis = 1,
+        entry = number?.let { EntryRef("A", "Series A", "v1", 1, it) },
+    )
+
+private fun words(s: SeriesDownloads) = SeriesWords("${s.done} of ${s.rows.size}", "${s.active} left", "${s.failed} failed")
+
+class DownloadsSeriesTest {
+    @Test fun summaryNamesSizeLeftAndFailed() {
+        val s = seriesDownloads(
+            listOf(row("1", size = 300_000_000), row("2", size = 289_000_000), row("3", DownloadStatus.RUNNING, number = 3.0), row("4", DownloadStatus.FAILED, number = 4.0)),
+        ).single()
+        assertEquals("2 of 4 · 589 MB · 1 left · 1 failed", seriesSummary(s, words(s)))
+    }
+
+    @Test fun summaryLeavesOutWhatIsZero() {
+        val s = seriesDownloads(listOf(row("1", DownloadStatus.QUEUED), row("2", DownloadStatus.QUEUED, number = 2.0))).single()
+        assertEquals("0 of 2 · 2 left", seriesSummary(s, words(s)))
+    }
+
+    @Test fun kindChipsShowOnlyWithBothKinds() {
+        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("1"))))
+        assertEquals(listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS), downloadFilters(listOf(row("v", type = ContentType.VIDEO, number = null))))
+        assertEquals(DownloadFilter.entries, downloadFilters(listOf(row("1"), row("v", type = ContentType.VIDEO, number = null))))
+    }
+
+    @Test fun chapterRowOffersOneActionPerState() {
+        assertEquals(DownloadAction.CANCEL, chapterAction(row("1", DownloadStatus.RUNNING)))
+        assertEquals(DownloadAction.CANCEL, chapterAction(row("1", DownloadStatus.PAUSED)))
+        assertEquals(DownloadAction.DELETE, chapterAction(row("1")))
+        assertEquals(DownloadAction.RETRY, chapterAction(row("1", DownloadStatus.FAILED, error = "HTTP 503")))
+        assertEquals(DownloadAction.DOWNLOAD_AGAIN, chapterAction(row("1", DownloadStatus.MISSING)))
+        assertEquals(DownloadAction.CANCEL, chapterAction(row("1", DownloadStatus.FAILED, error = UNAVAILABLE_ERROR)))
+    }
+
+    @Test fun bulkPausesWhileRunningThenResumes() {
+        assertEquals(DownloadAction.PAUSE, seriesBulkAction(seriesDownloads(listOf(row("1", DownloadStatus.QUEUED), row("2", DownloadStatus.PAUSED, number = 2.0))).single()))
+        assertEquals(DownloadAction.RESUME, seriesBulkAction(seriesDownloads(listOf(row("1"), row("2", DownloadStatus.PAUSED, number = 2.0))).single()))
+        assertEquals(DownloadAction.RESUME, seriesBulkAction(seriesDownloads(listOf(row("1", DownloadStatus.FAILED, error = "HTTP 503"))).single()))
+        assertNull(seriesBulkAction(seriesDownloads(listOf(row("1"), row("2", DownloadStatus.FAILED, number = 2.0, error = UNAVAILABLE_ERROR))).single()))
+    }
+
+    @Test fun chapterNumberDropsTheWholePart() {
+        assertEquals("3", chapterNumber(row("1", number = 3.0)))
+        assertEquals("10.5", chapterNumber(row("1", number = 10.5)))
+        assertEquals("", chapterNumber(row("1", number = null)))
+    }
+}

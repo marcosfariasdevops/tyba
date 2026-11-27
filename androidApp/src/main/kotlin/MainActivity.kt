@@ -1,39 +1,43 @@
 package io.gitlab.marcosfariasdev.tyba
 
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Job
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import io.gitlab.marcosfariasdev.tyba.core.library.NewUploadsPref
-import io.gitlab.marcosfariasdev.tyba.core.library.feedItem
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
-import io.gitlab.marcosfariasdev.tyba.core.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.lifecycleScope
 import android.view.WindowManager
-import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
-import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
-import io.gitlab.marcosfariasdev.tyba.core.player.Awake
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.core.player.awake
-import io.gitlab.marcosfariasdev.tyba.core.lock.AppLock
-import io.gitlab.marcosfariasdev.tyba.core.lock.appLock
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.lock.AndroidOsAuth
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
-import io.gitlab.marcosfariasdev.tyba.ui.App
-import io.gitlab.marcosfariasdev.tyba.ui.QrScanner
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -55,6 +59,13 @@ class MainActivity : FragmentActivity() {
     // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
+    }
+
+    // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
+    private var pendingConfig: ((String) -> Unit)? = null
+    private val scannedConfig = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { text -> pendingConfig?.invoke(text) }
+        pendingConfig = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,10 +102,19 @@ class MainActivity : FragmentActivity() {
         }
         // why: after process death a relaunch from Recents redelivers the original intent, which would replay a notification's item or a pairing link
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openFrom(intent)
-        val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) object : QrScanner {
-            override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
-        } else null
-        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach) }
+        val scanner = if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            object : QrScanner {
+                override fun scan() = scanned.launch(Intent(this@MainActivity, ScanActivity::class.java))
+
+                override fun scanWireGuard(onText: (String) -> Unit) {
+                    pendingConfig = onText
+                    scannedConfig.launch(Intent(this@MainActivity, ScanActivity::class.java).putExtra(ScanActivity.EXTRA_MODE, ScanActivity.MODE_WIREGUARD))
+                }
+            }
+        } else {
+            null
+        }
+        setContent { App(lib, p, lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, backgroundReach = reach, trackers = TrackerConfig(TrackerClientIds.ANILIST_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.ANILIST_ANDROID) }, TrackerClientIds.MAL_ANDROID.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.MAL_ANDROID) }, loopback = false)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -104,6 +124,11 @@ class MainActivity : FragmentActivity() {
 
     /** A scanned pairing link: pair with that device. A new-upload notification was tapped: open that item in the player. */
     private fun openFrom(intent: Intent?) {
+        intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
+            lifecycleScope.launch { AndroidDownloads.library(applicationContext).trackerLogin.complete(uri.toString()) }
+            intent.data = null
+            return
+        }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
             pairLink.value = uri.toString()
             intent.data = null
@@ -122,7 +147,10 @@ class MainActivity : FragmentActivity() {
         lock?.back()
         backgroundReach?.refresh()
         syncOff?.cancel()
-        AndroidDownloads.library(applicationContext).syncHost.run { deviceSyncAllowed.value = true; onScreen.value = true }
+        AndroidDownloads.library(applicationContext).syncHost.run {
+            deviceSyncAllowed.value = true
+            onScreen.value = true
+        }
     }
 
     override fun onStop() {
@@ -132,7 +160,10 @@ class MainActivity : FragmentActivity() {
         val lib = AndroidDownloads.library(applicationContext)
         lib.syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
-        syncOff = MainScope().launch { delay(SYNC_GRACE_MILLIS); lib.syncHost.deviceSyncAllowed.value = false }
+        syncOff = MainScope().launch {
+            delay(SYNC_GRACE_MILLIS)
+            lib.syncHost.deviceSyncAllowed.value = false
+        }
     }
 
     private var syncOff: Job? = null
@@ -140,14 +171,21 @@ class MainActivity : FragmentActivity() {
 
     // why: Media3's network wake mode already keeps the CPU up for audio; only video needs the screen
     private fun keepScreenOn(on: Boolean) {
-        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (on) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     // why: API 33+ can skip only the Overview snapshot; below, FLAG_SECURE is the one way, and it also blocks screenshots of the app
     private fun hideFromRecents(hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
-        else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) {
+            setRecentsScreenshotEnabled(!hide)
+        } else if (hide) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 }

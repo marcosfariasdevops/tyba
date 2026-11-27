@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.player.EngineContract
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineContract
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 private class FakeMpv : MpvPort {
     val props = mutableMapOf("mute" to "no", "volume" to "100", "pause" to "yes", "speed" to "1")
     override fun get(name: String) = props[name]
-    override fun set(name: String, value: String) { props[name] = value }
+    override fun set(name: String, value: String) {
+        props[name] = value
+    }
     override fun command(c: String) {}
     override fun load(path: String) {
         props["path"] = path
@@ -18,7 +20,9 @@ private class FakeMpv : MpvPort {
         props["core-idle"] = "yes"
         props["eof-reached"] = "no"
     }
-    override fun stop() { props.remove("path") }
+    override fun stop() {
+        props.remove("path")
+    }
     override fun close() {}
 }
 
@@ -26,7 +30,10 @@ class MpvEngineContractTest : EngineContract() {
     private val mpv = FakeMpv()
     override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
     override suspend fun startPlayback(e: PlayerEngine) {
-        mpv.props["time-pos"] = "1.0"; mpv.props["core-idle"] = "no"; mpv.props["pause"] = "no"; mpv.props["video-params/w"] = "1920"
+        mpv.props["time-pos"] = "1.0"
+        mpv.props["core-idle"] = "no"
+        mpv.props["pause"] = "no"
+        mpv.props["video-params/w"] = "1920"
         (e as MpvEngine).poll()
     }
     override suspend fun reachEnd(e: PlayerEngine) {

@@ -5,10 +5,10 @@ import android.app.Application
 import android.content.ComponentCallbacks2
 import android.os.Build
 import android.os.Debug
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashEnvironment
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.MemoryProbe
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

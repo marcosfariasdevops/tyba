@@ -27,6 +27,8 @@ key PageDown
 wait 1500
 shot vertical-slice-seam      # the first slice of the strip ends 3600 px down, near the top of this screen
 desc Reading settings
+click Layout
+wait 500
 click Large
 desc Close reading settings
 key End

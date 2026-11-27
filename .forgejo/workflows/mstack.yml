@@ -9,10 +9,12 @@ jobs:
   check:
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk-noble
+      # why: built on the runner's host by scripts/ci-image.sh (git, curl, gitleaks and the desktop test libraries)
+      image: localhost/tyba-ci:1
     env:
       ANDROID_HOME: /ci-cache/android-sdk
-      GRADLE_OPTS: -Dorg.gradle.daemon=false
+      # why: the job's daemon dies with its container, so its registry stays in the container and not in the shared Gradle home
+      GRADLE_OPTS: -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
     steps:
       - name: tools
         run: |
@@ -38,6 +40,10 @@ jobs:
           git checkout -q --detach '${{ github.sha }}'
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
+      # why: the full build first, in a daemon the job keeps, so the Gradle calls mstack check makes find their tasks up to date
+      # and the configuration cached; the daemon ends with the container
+      - name: gradle
+        run: ./gradlew check koverXmlReport
       - name: check
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -68,10 +74,6 @@ jobs:
           else
             mstack check --all
           fi
-      - name: desktop-libs
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 >/dev/null
-      - name: gradle
-        run: ./gradlew check
 
   plans:
     if: github.event_name == 'pull_request' && !startsWith(github.event.pull_request.title, 'WIP:')

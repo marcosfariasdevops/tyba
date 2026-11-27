@@ -1,0 +1,482 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Subscriptions
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.acceptArchiveOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveOfferShown
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedPager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideWatchedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.notices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import java.time.LocalDate
+import java.time.ZoneId
+
+// why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
+private const val LOAD_AHEAD = 40
+
+internal fun typeLabel(t: ContentType): StringResource = when (t) {
+    ContentType.VIDEO -> Res.string.type_video
+    ContentType.LIVE -> Res.string.type_live
+    ContentType.PODCAST -> Res.string.type_podcast
+    ContentType.MUSIC -> Res.string.type_music
+    ContentType.COMIC -> Res.string.type_comic
+}
+
+internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
+
+internal fun duration(s: Long): String {
+    val h = s / 3600
+    val m = s / 60 % 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
+@Composable
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}) {
+    val search = rememberBarSearch()
+    val scopeState = rememberLibraryScope(library)
+    val filter = scopeState.scope
+    val scope = rememberCoroutineScope()
+    // why: the limit survives recreation, so the scroll position does too
+    val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
+    val searched = search.query.trim()
+    remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
+    val items by pager.items.collectAsState()
+    val feedEnd by pager.end.collectAsState()
+    val more by pager.more.collectAsState()
+    val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
+    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val subs = grouped?.subscriptions
+    val installed = grouped?.extensions.orEmpty()
+    val icons = rememberSourceIcons(library)
+    val matches = rememberMatchIndex(library)
+    val player = LocalPlayerUi.current
+    val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
+    // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
+    val refreshing by remember(library) { library.updates.map { it.running }.distinctUntilChanged() }.collectAsState(library.updates.value.running)
+    val notices = LocalNotices.current
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(Routes.FEED, gridState)
+    // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
+    var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }.filter { !it }.collect {
+            followNewest = gridState.firstVisibleItemIndex <= gridState.layoutInfo.maxSpan
+        }
+    }
+    val imports by library.subscriptions.imports.collectAsState()
+    var seenImports by rememberSaveable { mutableStateOf(imports) }
+    LaunchedEffect(imports) {
+        if (imports == seenImports) return@LaunchedEffect
+        seenImports = imports
+        followNewest = true
+        gridState.scrollToItem(0)
+    }
+    val newest = items?.firstOrNull()?.let { it.publishedAtMillis ?: it.fetchedAtMillis }
+    var newestSeen by rememberSaveable(filter.selection, searched) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(newest) {
+        val seen = newestSeen
+        if (newest == null || (seen != null && newest <= seen)) return@LaunchedEffect
+        newestSeen = newest
+        if (seen != null && followNewest && !gridState.isScrollInProgress) gridState.scrollToItem(0)
+    }
+    LaunchedEffect(gridState) {
+        snapshotFlow {
+            val info = gridState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
+        }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
+    }
+
+    val shell = LocalShell.current
+    fun refresh(mode: RefreshMode) {
+        if (refreshing) return
+        followNewest = true
+        scope.launch {
+            library.refresh(mode).notices().forEach { notices.show(it, shell.nav) }
+        }
+    }
+    fun refresh() = refresh(RefreshMode.SMART)
+
+    val sources = subs.orEmpty().map { it.source }.distinct()
+
+    val hideWatched = rememberPref(library, HideWatchedPref)
+    val margin = LocalShell.current.window.windowMargin
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("feed-main-pane")) {
+        val width = maxWidth
+        val scroll = rememberBarScroll(BarKind.Search)
+        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+            val toSources = stringResource(Res.string.feed_search_sources)
+            AppBar(
+                stringResource(Res.string.nav_feed),
+                scroll = scroll,
+                filters = {
+                    if (subs == null) {
+                        ChipBarSkeleton()
+                    } else if (!subs.isNullOrEmpty()) {
+                        FilterBar(filter, FeedNarrowing(sources, installed, filter.selection.sources, { scopeState.set(filter.toggleSource(it)) }, hideWatched.value, hideWatched::set)) { scopeState.set(it) }
+                    }
+                },
+                search = search.spec(
+                    stringResource(Res.string.feed_search),
+                    trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
+                ),
+            ) {
+                BarAction(Icons.Outlined.Subscriptions, stringResource(Res.string.nav_subscriptions), onOpenSubscriptions)
+                // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
+                if (refreshing) {
+                    BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), library::stopRefresh)
+                } else if (LocalDesktop.current) {
+                    BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
+                }
+                ViewAction(library, LayoutScreen.FEED, density, width)
+                OverflowAction { close ->
+                    OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
+                        close()
+                        refresh(RefreshMode.ALL)
+                    }
+                }
+            }
+            RefreshStrips(library, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
+            if (archiveOffer) {
+                ArchiveBanner(
+                    onEnable = { scope.launch { library.acceptArchiveOffer() } },
+                    onLater = { scope.launch { library.declineArchiveOffer() } },
+                )
+            }
+            RefreshBox(refreshing, ::refresh) {
+                val current = items
+                val layout = density?.let { gridLayout(it, width) }
+                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
+                    FeedView.LOADING ->
+                        (layout ?: gridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
+
+                    FeedView.NO_SUBSCRIPTIONS ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+
+                    FeedView.FILTERED_EMPTY -> if (searched.isNotEmpty()) {
+                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
+                    } else {
+                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(Res.string.feed_clear_filters), onAction = { scopeState.set(FeedFilter()) })
+                    }
+
+                    FeedView.ALL_WATCHED ->
+                        EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { hideWatched.set(false) })
+
+                    FeedView.NO_ITEMS ->
+                        EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+
+                    FeedView.ITEMS -> if (current != null && layout != null) {
+                        val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
+                        val zone = remember { ZoneId.systemDefault() }
+                        val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        MediaGrid(layout, gridState, margin) {
+                            days.forEach { (day, dayItems) ->
+                                sectionHeader("day/$day", layout) { dayLabel(day) }
+                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
+                                    val play = remember(item) { item.toPlayItem() }
+                                    val extras = copyExtras(item.source, item.itemId, matches, installed, icons)
+                                    val creator = creatorLine(play)
+                                    val open = remember(play, player) { { player.open(play) } }
+                                    val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
+                                    MediaEntry(
+                                        play,
+                                        open,
+                                        layout,
+                                        meta = metaLine(creator, item.publishedAtMillis),
+                                        compactMeta = creator,
+                                        actions = extras.actions,
+                                        source = extras.source,
+                                        creatorAvatar = avatar,
+                                    )
+                                }
+                            }
+                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RefreshStrips(library: Library, installed: List<InstalledExtension>, onOpenHeavy: () -> Unit) {
+    val updates by library.updates.collectAsState()
+    HeavyLoadStrip(updates.heavy, installed, onOpenHeavy)
+    updates.progress?.takeIf { updates.running && it.total > 0 }?.let { p ->
+        Column(Modifier.fillMaxWidth().testTag("feed-progress")) {
+            LinearWavyProgressIndicator(progress = { p.done.toFloat() / p.total }, Modifier.fillMaxWidth())
+            Text(
+                stringResource(Res.string.feed_progress, p.done, p.total),
+                Modifier.align(Alignment.End).padding(horizontal = Spacing.gutter),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from and hide watched (ADR 0054). */
+internal class FeedNarrowing(
+    val sources: List<String>,
+    val installed: List<InstalledExtension>,
+    val picked: Set<String>,
+    val onToggleSource: (String) -> Unit,
+    val hideWatched: Boolean,
+    val onHideWatched: (Boolean) -> Unit,
+)
+
+/** Material's filter chip with a menu: the sources to show, several at once, the menu staying open as they are ticked. */
+@Composable
+private fun SourceMenuChip(n: FeedNarrowing) = Box {
+    var open by remember { mutableStateOf(false) }
+    val picked = n.sources.filter { it in n.picked }
+    val label = when (picked.size) {
+        0 -> stringResource(Res.string.feed_filter_sources)
+        1 -> sourceLabel(picked.single(), n.installed)
+        else -> stringResource(Res.string.feed_filter_sources_count, picked.size)
+    }
+    FilterChip(
+        picked.isNotEmpty(),
+        { open = true },
+        { Text(label) },
+        Modifier.testTag("feed-source-chip"),
+        leadingIcon = if (picked.isNotEmpty()) {
+            { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+        } else {
+            null
+        },
+        trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+    )
+    DropdownMenu(open, { open = false }) {
+        n.sources.forEach { s ->
+            val on = s in n.picked
+            DropdownMenuItem(
+                { Text(sourceLabel(s, n.installed)) },
+                { n.onToggleSource(s) },
+                Modifier.semantics { selected = on }.testTag("feed-source-$s"),
+                trailingIcon = { Checkbox(on, null) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
+    listOfNotNull(
+        if (n.sources.size > 1) RowChip("sources", n.picked.isNotEmpty()) { SourceMenuChip(n) } else null,
+        RowChip("hide-watched", n.hideWatched) {
+            FilterChip(
+                n.hideWatched,
+                { n.onHideWatched(!n.hideWatched) },
+                { Text(stringResource(Res.string.feed_hide_watched)) },
+                Modifier.testTag("feed-hide-watched"),
+                leadingIcon = if (n.hideWatched) {
+                    { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        },
+    ),
+    collapseRank = 1,
+    title = stringResource(Res.string.feed_filter),
+    divider = true,
+)
+
+// why: on a narrow row, categories and frequencies go behind "+N" first, then groups, then types
+@Composable
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (FeedFilter) -> Unit) {
+    val filter = scope.selection
+    val groups = scope.groups.orEmpty()
+    val types = ChipSegment(
+        ContentType.entries.map { t ->
+            val on = t in filter.types
+            RowChip("type/$t", on) {
+                FilterChip(
+                    on,
+                    { onChange(scope.toggleType(t)) },
+                    { Text(stringResource(typeLabel(t))) },
+                    leadingIcon = if (on) {
+                        { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        },
+        // why: types collapse only when nothing else is left to, so the "+N" chip stays on screen on the narrowest phone
+        collapseRank = 2,
+        title = stringResource(Res.string.groups_content_types),
+        divider = true,
+    )
+    OverflowChipRow(
+        listOfNotNull(
+            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(scope.selectGroup(it)) },
+            types,
+            narrowingSegment(narrowing),
+            frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
+            categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(scope.toggleCategory(c)) },
+        ),
+    )
+}
+
+private val UploadFrequency.label get() = when (this) {
+    UploadFrequency.DAILY -> Res.string.feed_frequency_daily
+    UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
+    UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
+    UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
+}
+
+@Composable
+private fun frequencySegment(picked: Set<UploadFrequency>, onToggle: (UploadFrequency) -> Unit) = ChipSegment(
+    UploadFrequency.entries.map { f ->
+        val on = f in picked
+        RowChip("frequency/$f", on) {
+            FilterChip(
+                on,
+                { onToggle(f) },
+                { Text(stringResource(f.label)) },
+                leadingIcon = if (on) {
+                    { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        }
+    },
+    collapseRank = 0,
+    title = stringResource(Res.string.feed_frequency),
+    divider = true,
+    help = stringResource(Res.string.feed_frequency_help),
+)
+
+// why: a quiet line, not a banner: heavy load is the app pacing itself, nothing for the user to fix
+@Composable
+private fun HeavyLoadStrip(heavy: Map<String, RefreshProgress>, installed: List<InstalledExtension>, onOpen: () -> Unit) {
+    val (source, p) = heavy.entries.maxByOrNull { it.value.total }?.toPair() ?: return
+    Text(
+        stringResource(Res.string.feed_heavy_strip, sourceLabel(source, installed), count(p.done), count(p.total)),
+        Modifier.fillMaxWidth().testTag("feed-heavy-strip")
+            .clickable(onClickLabel = stringResource(Res.string.feed_heavy_strip_open), role = Role.Button, onClick = onOpen)
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The one-time archive offer, as an inline banner that never stretches across a wide window. */
+@Composable
+private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
+    Surface(
+        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm).widthIn(max = Sizes.bannerMax).fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(Modifier.padding(start = Spacing.lg, top = Spacing.lg, end = Spacing.sm, bottom = Spacing.sm)) {
+            Icon(Icons.Outlined.Inventory2, null, tint = MaterialTheme.colorScheme.primary)
+            Column(Modifier.padding(start = Spacing.md)) {
+                Text(stringResource(Res.string.dlmenu_card_title), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(Res.string.dlmenu_card_body),
+                    Modifier.padding(top = Spacing.xs, end = Spacing.sm),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.align(Alignment.End).padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    TextButton(onLater) { Text(stringResource(Res.string.dlmenu_card_later)) }
+                    FilledTonalButton(onEnable) { Text(stringResource(Res.string.dlmenu_card_on)) }
+                }
+            }
+        }
+    }
+}

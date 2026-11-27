@@ -4,18 +4,21 @@ on:
   push:
     tags: ['v*']
 
+env:
+  CI_COMMIT_TAG: ${{ github.ref_name }}
+  ANDROID_HOME: /ci-cache/android-sdk
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
 jobs:
-  apk:
+  packages:
     runs-on: docker
     container:
       image: eclipse-temurin:25-jdk-noble
-    env:
-      ANDROID_HOME: /ci-cache/android-sdk
-      GRADLE_OPTS: -Dorg.gradle.daemon=false
     steps:
+      - name: tools
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl unzip zip p7zip-full wixl imagemagick librsvg2-bin jq >/dev/null
       - name: checkout
         run: |
-          command -v git >/dev/null || (apt-get update -qq && apt-get install -y -qq git curl)
           server='${{ github.server_url }}'
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
@@ -23,29 +26,68 @@ jobs:
           git checkout -q --detach '${{ github.sha }}'
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
-      - name: build
+      - name: android
         env:
-          CI_COMMIT_TAG: ${{ github.ref_name }}
-        run: ./gradlew :androidApp:assembleRelease
-      - name: upload
-        env:
-          TAG: ${{ github.ref_name }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          TYBA_APK_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
-          api='${{ github.server_url }}/api/v1/repos/${{ github.repository }}'
-          auth='Authorization: token ${{ github.token }}'
-          tag="$TAG"
-          release_id() { curl -sf -H "$auth" "$api/releases/tags/$tag" | grep -o '"id":[0-9]*' | head -n 1 | cut -d: -f2; }
-          id=
-          for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            id=$(release_id || true)
-            [ -n "$id" ] && break
-            sleep 30
-          done
-          if [ -z "$id" ]; then
-            curl -sf -X POST -H "$auth" -H 'Content-Type: application/json' -d "{\"tag_name\":\"$tag\",\"name\":\"$tag\"}" "$api/releases" >/dev/null
-            id=$(release_id)
-          fi
-          for apk in androidApp/build/outputs/apk/release/*.apk; do
-            curl -sf -X POST -H "$auth" -F "attachment=@$apk" "$api/releases/$id/assets?name=tyba-$tag.apk" >/dev/null
-            echo "uploaded $apk to release $tag"
-          done
+          test -n "$KEYSTORE_B64" || { echo "set the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASS secrets"; exit 1; }
+          ks=$(mktemp)
+          echo "$KEYSTORE_B64" | base64 -d > "$ks"
+          TYBA_APK_KS="$ks" sh scripts/apk.sh dist
+          rm -f "$ks"
+      - name: windows-macos
+        run: |
+          sh scripts/portable.sh
+          cp build/portable/tyba-*.zip build/portable/tyba-*.msi build/portable/tyba-*.tar.gz dist/
+      - name: upload
+        run: sh scripts/upload-release.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
+
+  # why: Fedora, not the Ubuntu image: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream
+  # compose fails; bubblewrap needs the privileged container (the runner allows it)
+  flatpak:
+    runs-on: docker
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+      options: --privileged
+    env:
+      JAVA_HOME: /usr/lib/jvm/java-25-openjdk
+      FLATPAK_USER_DIR: /ci-cache/flatpak
+      FLATPAK_BUILDER: flatpak-builder
+    steps:
+      - name: tools
+        run: dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel git dbus-daemon xz bzip2 elfutils patch unzip curl jq >/dev/null
+      - name: checkout
+        run: |
+          server='${{ github.server_url }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git checkout -q --detach '${{ github.sha }}'
+      - name: android-sdk
+        run: sh scripts/ci-android-sdk.sh
+      - name: linux
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          dbus-run-session sh scripts/flatpak.sh --bundle
+          mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/version.sh)-linux-x64.flatpak"
+      - name: upload
+        run: sh scripts/upload-release.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
+
+  prune:
+    needs: [packages, flatpak]
+    runs-on: docker
+    container:
+      image: eclipse-temurin:25-jdk-noble
+    steps:
+      - name: tools
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl jq >/dev/null
+      - name: checkout
+        run: |
+          server='${{ github.server_url }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q origin '${{ github.sha }}'
+          git checkout -q --detach '${{ github.sha }}'
+      - name: prune
+        run: sh scripts/prune-releases.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' 3

@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.tray
 
-import io.gitlab.marcosfariasdev.tyba.ui.TrayDevices
-import io.gitlab.marcosfariasdev.tyba.ui.TrayTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayDevices
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayTexts
 
 /** What the tray's rows do; [openDevices] gets the clicked device's id, or null for the Devices page as such. */
 internal class TrayActions(

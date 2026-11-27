@@ -1,0 +1,61 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+
+public data class PlaybackPlan(
+    /** When [translation] is set it is the last entry of source.subtitles, not yet prepared. */
+    val source: MediaSource,
+    val audioLanguage: String?,
+    val audioOnly: Boolean,
+    /** "" = captions off. */
+    val subtitleLanguage: String,
+    val translation: Subtitle?,
+    val quality: Quality,
+    val audioQuality: AudioQuality,
+    val live: Boolean,
+    /** 1f for live. */
+    val speed: Float,
+)
+
+/** The audio language to play; the player and the downloader share it. */
+public fun pickAudio(streams: Streams, saved: String?, sysLang: String): String? =
+    pickAudioLanguage(audioLanguagesOf(streams), sysLang, originalAudioOf(streams), saved)
+
+internal fun titled(item: PlayItem, detail: Detail?, partIndex: Int?): PlayItem {
+    val parts = detail?.parts.orEmpty()
+    return partIndex?.let { parts.getOrNull(it) }?.takeIf { parts.size >= 2 }?.let { item.copy(title = "${item.title} · ${it.title}") } ?: item
+}
+
+/** Turns what an item resolved to and the user's prefs into the source to load and the choices around it. Pure. */
+public fun plan(
+    item: PlayItem,
+    resolved: ResolvedMedia,
+    prefs: PlaybackPrefs,
+    sysLang: String,
+    startMillis: Long,
+    translatedLabel: (String) -> String = { it },
+): PlaybackPlan {
+    val (detail, streams, partIndex, local) = resolved
+    val live = streams.live || item.type == ContentType.LIVE
+    val language = pickAudio(streams, prefs.savedAudio, sysLang)
+    val audioOnly = local?.audioOnly == true || prefs.audioOnly || (isMusic(item, detail) && prefs.musicAudioOnly)
+    val subtitleLanguage = when (val want = prefs.captions) {
+        null -> prefs.lastSubtitles
+
+        else -> {
+            val target = if (want == APP_LANGUAGE) sysLang else want
+            val spoken = spokenLanguage(streams, language)
+            // why: an unknown spoken language is more often the user's own than not; captions stay off
+            if (spoken != null && primary(spoken) != primary(target)) target else ""
+        }
+    }
+    // why: the remembered captions language follows the user to sources that only offer it machine-translated
+    val translation = subtitleLanguage.takeIf { it.isNotEmpty() && !hasSubtitle(streams, it) }
+        ?.let { translatedSubtitle(streams, it, translatedLabel(it)) }
+    val source = buildSource(titled(item, detail, partIndex), streams, prefs.quality, language, audioOnly, startMillis, translation, prefs.audioQuality)
+    return PlaybackPlan(source, language, audioOnly, subtitleLanguage, translation, prefs.quality, prefs.audioQuality, live, if (live) 1f else prefs.speed)
+}

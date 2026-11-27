@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.tray
 
-import io.gitlab.marcosfariasdev.tyba.ui.TrayDevice
-import io.gitlab.marcosfariasdev.tyba.ui.TrayDevices
-import io.gitlab.marcosfariasdev.tyba.ui.TrayTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayDevice
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayDevices
+import io.gitlab.marcosfariasdev.tyba.sharedui.TrayTexts
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,8 +12,12 @@ class TrayMenuTest {
     private val texts = TrayTexts("Open Tyba", "Check for uploads now", "Quit", "Devices", "Connect a device…", "Sync now")
     private val calls = mutableListOf<String>()
     private val actions = TrayActions(
-        open = { calls += "open" }, refresh = { calls += "refresh" }, openDevices = { calls += "devices:$it" },
-        pairDevice = { calls += "pair" }, syncNow = { calls += "sync" }, quit = { calls += "quit" },
+        open = { calls += "open" },
+        refresh = { calls += "refresh" },
+        openDevices = { calls += "devices:$it" },
+        pairDevice = { calls += "pair" },
+        syncNow = { calls += "sync" },
+        quit = { calls += "quit" },
     )
 
     private fun labels(entries: List<MenuEntry>) = entries.map { it.label }

@@ -1,77 +1,81 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
-import io.gitlab.marcosfariasdev.tyba.core.library.prefState
-import io.gitlab.marcosfariasdev.tyba.core.player.ShortcutsPref
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Notification
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.TrayState
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashEnvironment
-import io.gitlab.marcosfariasdev.tyba.core.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.core.diagnostics.Diagnostics
-import io.gitlab.marcosfariasdev.tyba.ui.appVersion
-import java.util.concurrent.atomic.AtomicReference
-import io.gitlab.marcosfariasdev.tyba.core.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.core.download.watchPlayback
-import io.gitlab.marcosfariasdev.tyba.core.library.desktopDataDir
-import io.gitlab.marcosfariasdev.tyba.core.library.openLibrary
-import io.gitlab.marcosfariasdev.tyba.core.lock.appLock
-import io.gitlab.marcosfariasdev.tyba.core.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.ui.App
-import io.gitlab.marcosfariasdev.tyba.ui.DesktopUi
-import io.gitlab.marcosfariasdev.tyba.ui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
+import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.desktopDataDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.appLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.DevicesRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.appVersion
+import io.gitlab.marcosfariasdev.tyba.sharedui.inTrayNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.outOfMemoryNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.trayDevices
+import io.gitlab.marcosfariasdev.tyba.sharedui.trayTexts
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.window.Notification
-import androidx.compose.ui.window.Tray
-import androidx.compose.ui.window.TrayState
-import io.gitlab.marcosfariasdev.tyba.core.library.CloseMinimizesPref
-import io.gitlab.marcosfariasdev.tyba.core.library.DEVICE_PREFIX
-import io.gitlab.marcosfariasdev.tyba.core.library.Library
-import io.gitlab.marcosfariasdev.tyba.core.library.RefreshMode
-import io.gitlab.marcosfariasdev.tyba.core.library.boolPref
-import io.gitlab.marcosfariasdev.tyba.core.library.PrefScope
-import io.gitlab.marcosfariasdev.tyba.core.library.pref
-import io.gitlab.marcosfariasdev.tyba.core.library.prefValue
-import io.gitlab.marcosfariasdev.tyba.core.library.refreshLater
-import io.gitlab.marcosfariasdev.tyba.core.library.set
-import io.gitlab.marcosfariasdev.tyba.core.library.toPlayItem
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import io.gitlab.marcosfariasdev.tyba.ui.inTrayNotice
-import io.gitlab.marcosfariasdev.tyba.ui.outOfMemoryNotice
-import io.gitlab.marcosfariasdev.tyba.ui.trayTexts
-import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
-import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
-import io.gitlab.marcosfariasdev.tyba.ui.DevicesRequest
-import io.gitlab.marcosfariasdev.tyba.ui.trayDevices
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
-import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.awt.SystemTray
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
 
@@ -91,7 +95,10 @@ fun main() {
     val controller = PlayerController(library, platform.engine, scope)
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
-    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply { start(); watchPlayback(controller, scope, library.clock) }
+    val downloads = DownloadManager(library, DesktopDownloadHost(desktopDataDir(), library.metered)).apply {
+        start()
+        watchPlayback(controller, scope, library.clock)
+    }
     val player = PlayerUi(library, controller, platform, downloads)
     inhibitWhilePlaying(controller, library, scope)
     // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0017)
@@ -102,7 +109,8 @@ fun main() {
     val nativeTray = SniTray.watcherPresent()
     val awtTray = runCatching { SystemTray.isSupported() }.getOrDefault(false)
     val visibility = WindowVisibility(
-        nativeTray, awtTray,
+        nativeTray,
+        awtTray,
         library.pref(CloseMinimizesPref).stateIn(scope, SharingStarted.Eagerly, false),
         announced = { library.prefValue(TrayAnnouncedPref) },
         markAnnounced = { library.set(TrayAnnouncedPref, true) },
@@ -122,7 +130,10 @@ fun main() {
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
-        val quit = { platform.engine.release(); exitApplication() }
+        val quit = {
+            platform.engine.release()
+            exitApplication()
+        }
         val pip by platform.windowMode.inPictureInPicture.collectAsState()
         val shown by visibility.state.collectAsState()
         val visible = shown.visible
@@ -131,16 +142,30 @@ fun main() {
         // why: shrinking the window around nothing would leave an empty corner window
         val togglePip = {
             val mode = platform.windowMode
-            if (mode.inPictureInPicture.value) mode.exitPictureInPicture() else if (controller.nowPlaying.value != null) mode.enterPictureInPicture()
+            if (mode.inPictureInPicture.value) {
+                mode.exitPictureInPicture()
+            } else if (controller.nowPlaying.value != null) {
+                mode.enterPictureInPicture()
+            }
         }
         val keymap by remember(library) { library.prefState(ShortcutsPref) }.collectAsState()
         val trayShown = shown.trayShown
         val devices = trayDevices(library)
-        val show = { scope.launch { visibility.show() }; Unit }
+        val show = {
+            scope.launch { visibility.show() }
+            Unit
+        }
         // why: a click on a device or on Connect brings the window up first, then asks it for Settings > Devices
-        val toDevices = { request: DevicesRequest -> scope.launch { visibility.raise(); devicesRequests.emit(request) }; Unit }
+        val toDevices = { request: DevicesRequest ->
+            scope.launch {
+                visibility.raise()
+                devicesRequests.emit(request)
+            }
+            Unit
+        }
         val entries = trayMenu(
-            texts, devices,
+            texts,
+            devices,
             TrayActions(
                 open = show,
                 refresh = { library.refreshLater(RefreshMode.ALL) },
@@ -150,11 +175,18 @@ fun main() {
                 quit = { scope.launch { quit() } },
             ),
         )
-        if (trayShown && !native) Tray(icon, tray, tooltip = "Tyba", onAction = { visibility.show() }) {
-            entries.forEach { e -> if (e.label == null) Separator() else Item(e.label, enabled = e.enabled, onClick = e.onClick) }
+        if (trayShown && !native) {
+            Tray(icon, tray, tooltip = "Tyba", onAction = { visibility.show() }) {
+                entries.forEach { e -> if (e.label == null) Separator() else Item(e.label, enabled = e.enabled, onClick = e.onClick) }
+            }
         }
         // why: TrayState drops a notification sent while no Tray is collecting, so the first-close notice waits until the Tray collects; a delay, since frames may not tick with no window shown
-        LaunchedEffect(trayShown, native) { if (trayShown && !native) { delay(500); visibility.announceOnce { title, body -> tray.sendNotification(Notification(title, body)) } } }
+        LaunchedEffect(trayShown, native) {
+            if (trayShown && !native) {
+                delay(500)
+                visibility.announceOnce { title, body -> tray.sendNotification(Notification(title, body)) }
+            }
+        }
         val latestEntries by rememberUpdatedState(entries)
         LaunchedEffect(trayShown, native) {
             if (!trayShown || !native) return@LaunchedEffect
@@ -174,7 +206,9 @@ fun main() {
         val close: () -> Unit = {
             when (visibility.requestClose()) {
                 CloseAction.Quit -> quit()
+
                 CloseAction.Minimize -> state.isMinimized = true
+
                 // why: the video surface goes with the hidden window, so playback stops rather than play unseen
                 CloseAction.Hide -> platform.engine.pause()
             }
@@ -183,12 +217,18 @@ fun main() {
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
             LaunchedEffect(Unit) { Diagnostics.fact("render", window.renderApi.name) }
-            LaunchedEffect(visible, shown.raise) { if (visible) { state.isMinimized = false; window.toFront(); window.requestFocus() } }
+            LaunchedEffect(visible, shown.raise) {
+                if (visible) {
+                    state.isMinimized = false
+                    window.toFront()
+                    window.requestFocus()
+                }
+            }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests), lock = lock)
+                App(library, player, desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests), lock = lock, trackers = TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true))
                 if (controls != null) ResizeEdges(state)
             }
         }

@@ -19,11 +19,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 
-// why: App builds its own Navigator inside :ui, out of a shot's reach, so a shot moves through the app by what the user sees
+// why: App builds its own Navigator inside :sharedUI, out of a shot's reach, so a shot moves through the app by what the user sees
 
 /** Virtual time: transitions and menu animations finish without wall-clock sleeps. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.settle(ms: Long = 600) { mainClock.advanceTimeBy(ms); waitForIdle() }
+internal fun ComposeUiTest.settle(ms: Long = 600) {
+    mainClock.advanceTimeBy(ms)
+    waitForIdle()
+}
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean, index: Int = 0) {
@@ -31,7 +34,10 @@ internal fun ComposeUiTest.tap(matcher: SemanticsMatcher, unmerged: Boolean, ind
     // why: a phone's settings list runs past the screen; a click outside it does nothing
     runCatching { onAllNodes(matcher, useUnmergedTree = unmerged)[index].performScrollTo() }
     onAllNodes(matcher, useUnmergedTree = unmerged)[index].performClick()
-    onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(center); exit() }
+    onAllNodes(isRoot()).onFirst().performMouseInput {
+        moveTo(center)
+        exit()
+    }
     settle()
 }
 
@@ -73,7 +79,10 @@ internal fun ComposeUiTest.scrollToText(t: String) {
 internal fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") or hasContentDescription("Subscriptions")) and hasClickAction(), false)
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openGroups() { openSubscriptions(); clickDesc("Manage groups") }
+internal fun ComposeUiTest.openGroups() {
+    openSubscriptions()
+    clickDesc("Manage groups")
+}
 
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.library(section: String) {
@@ -92,21 +101,38 @@ internal fun ComposeUiTest.settings(category: String? = null, label: String = "S
 }
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.channel(tab: String? = null) { openSubscriptions(); click("Fake Channel"); if (tab != null) click(tab) }
+internal fun ComposeUiTest.channel(tab: String? = null) {
+    openSubscriptions()
+    click("Fake Channel")
+    if (tab != null) click(tab)
+}
 
 /** Searches Browse; the fixture's results for "cats" belong to the unsubscribed fc-shorts creator. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.search(query: String = "cats") { click("Browse"); type(query, submit = true) }
+internal fun ComposeUiTest.search(query: String = "cats") {
+    click("Browse")
+    type(query, submit = true)
+}
 
 /** Browse, a source's tile, then one of its sections: a chip on the source page while it is not pinned. */
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.browseSection(source: String, section: String) { click("Browse"); click(source); pickChip(section) }
+internal fun ComposeUiTest.browseSection(source: String, section: String) {
+    click("Browse")
+    click(source)
+    pickChip(section)
+}
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.openMoreChips() { onAllNodes(hasTestTag("chips-more")).onFirst().performClick(); settle() }
+internal fun ComposeUiTest.openMoreChips() {
+    onAllNodes(hasTestTag("chips-more")).onFirst().performClick()
+    settle()
+}
 
 @OptIn(ExperimentalTestApi::class)
-internal fun ComposeUiTest.pickChip(t: String) { if (onAllNodes(hasText(t) and hasClickAction()).fetchSemanticsNodes().isEmpty()) openMoreChips(); click(t) }
+internal fun ComposeUiTest.pickChip(t: String) {
+    if (onAllNodes(hasText(t) and hasClickAction()).fetchSemanticsNodes().isEmpty()) openMoreChips()
+    click(t)
+}
 
 /** A playlist card's text is cleared for its merged description, so cards are found by description. */
 @OptIn(ExperimentalTestApi::class)

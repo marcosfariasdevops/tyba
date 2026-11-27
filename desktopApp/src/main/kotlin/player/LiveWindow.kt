@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import io.gitlab.marcosfariasdev.tyba.core.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
@@ -46,5 +46,14 @@ internal fun fetchText(url: String, headers: Map<String, String>, client: OkHttp
     val http = (client ?: AppNetwork.client).newBuilder().callTimeout(Duration.ofSeconds(10)).build()
     val request = Request.Builder().url(url)
     headers.forEach { (k, v) -> runCatching { request.header(k, v) } }
-    return http.newCall(request.build()).execute().use { r -> if (r.code != 200) null else r.body.source().let { s -> s.request(MAX_PLAYLIST_BYTES); s.buffer.readUtf8(minOf(s.buffer.size, MAX_PLAYLIST_BYTES)) } }
+    return http.newCall(request.build()).execute().use { r ->
+        if (r.code != 200) {
+            null
+        } else {
+            r.body.source().let { s ->
+                s.request(MAX_PLAYLIST_BYTES)
+                s.buffer.readUtf8(minOf(s.buffer.size, MAX_PLAYLIST_BYTES))
+            }
+        }
+    }
 }

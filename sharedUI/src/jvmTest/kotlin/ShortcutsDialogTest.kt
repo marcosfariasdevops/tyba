@@ -1,0 +1,25 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class ShortcutsDialogTest {
+    @Test fun listsAppAndPlayerShortcutsAndLeavesWithClose() = runDesktopComposeUiTest(1000, 900) {
+        var open by mutableStateOf(true)
+        setContent { TestHost(testLibrary(), desktop = true) { if (open) ShortcutsDialog { open = false } } }
+        waitForIdle()
+        onNodeWithText("Keyboard shortcuts").assertExists()
+        onNodeWithText("Quit").assertExists()
+        onNodeWithText("Play or pause").assertExists()
+        onNodeWithText("Close").performClick()
+        waitForIdle()
+        onNodeWithText("Keyboard shortcuts").assertDoesNotExist()
+    }
+}

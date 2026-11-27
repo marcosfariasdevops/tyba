@@ -1,0 +1,339 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private class Device(val id: String) {
+    val library: Library = testLibrary()
+    val store = SyncStore(library.db)
+    val cursors = mutableMapOf<String, Long>()
+}
+
+private suspend fun device(id: String) = Device(id).also { it.store.start(id) }
+
+/** Everything [from] has that [to] has not seen, in pages as a session sends them. */
+private suspend fun pull(to: Device, from: Device): Applied {
+    val all = mutableListOf<Change>()
+    while (true) {
+        val page = from.store.after(to.cursors[from.id] ?: 0, to.id, limit = 3)
+        if (page.isEmpty()) break
+        all += page
+        to.cursors[from.id] = page.last().seq
+    }
+    return to.store.apply(all)
+}
+
+private suspend fun both(a: Device, b: Device) {
+    pull(b, a)
+    pull(a, b)
+}
+
+private fun sub(id: String, name: String = id) = Subscription("yt", id, name)
+
+private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
+
+private suspend fun Device.userGroups(name: String) = library.db.groups().listUserGroups().filter { it.name.trim().equals(name, ignoreCase = true) && it.autoCategory == null }
+
+private suspend fun Device.userPlaylists(name: String) = library.db.playlists().list().filter { it.name == name && it.builtin == null && it.remoteSource == null }
+
+private suspend fun Device.entries(playlistId: Long) = library.db.playlists().entries(playlistId).map { it.itemId }
+
+class SyncStoreTest {
+    @Test fun aRowTravelsAndALaterEditWins() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1", "First"))
+        pull(b, a)
+        assertEquals("First", b.library.db.subscriptions().get("yt", "c1")?.name)
+
+        b.library.db.subscriptions().upsert(sub("c1", "Renamed on b"))
+        pull(a, b)
+        assertEquals("Renamed on b", a.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        pull(b, a)
+        assertEquals(1, b.library.db.feed().list().size)
+
+        a.library.db.subscriptions().delete("yt", "c1")
+        pull(b, a)
+        assertNull(b.library.db.subscriptions().get("yt", "c1"))
+        assertEquals(0, b.library.db.feed().list().size)
+    }
+
+    @Test fun deviceSettingsStay() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val synced = boolPref("feed.hideWatched", PrefScope.SYNCED, false)
+        val local = boolPref("device.window.max", PrefScope.DEVICE, false)
+        a.library.set(synced, true)
+        a.library.set(local, true)
+        pull(b, a)
+        assertTrue(b.library.prefValue(synced))
+        assertEquals(false, b.library.prefValue(local))
+    }
+
+    @Test fun concurrentEditsConverge() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1", "from a"))
+        b.library.db.subscriptions().upsert(sub("c1", "from b"))
+        both(a, b)
+        both(a, b)
+        assertEquals(a.library.db.subscriptions().get("yt", "c1")?.name, b.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun changesTravelThroughAThirdDevice() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val c = device("c")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        pull(b, a)
+        pull(c, b)
+        assertEquals("c1", c.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun rewritingTheSameRowLogsNothing() = runBlocking<Unit> {
+        val a = device("a")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        val seq = a.store.lastSeq()
+        a.library.db.subscriptions().upsert(sub("c1"))
+        assertEquals(seq, a.store.lastSeq())
+    }
+
+    @Test fun rowsFromBeforeSyncAreSeeded() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.subscriptions().upsert(sub("old"))
+        a.store.start("a")
+        val b = device("b")
+        pull(b, a)
+        assertEquals("old", b.library.db.subscriptions().get("yt", "old")?.name)
+    }
+
+    @Test fun builtinPlaylistsMerge() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.addToPlaylist(a.library.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v1"))
+        b.library.addToPlaylist(b.library.builtinPlaylist(BuiltinPlaylist.LIKED).id, item("v2"))
+        both(a, b)
+        for (d in listOf(a, b)) {
+            val liked = d.library.db.playlists().list().filter { it.builtin == BuiltinPlaylist.LIKED }
+            assertEquals(1, liked.size)
+            assertEquals(setOf("v1", "v2"), d.library.db.playlists().entries(liked.single().id).map { it.itemId }.toSet())
+        }
+    }
+
+    @Test fun anEntryAddedToAPlaylistDeletedElsewhereGoes() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.library.createPlaylist("Mix")
+        pull(b, a)
+        b.library.deletePlaylist(id)
+        a.library.addToPlaylist(id, item("v1"))
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            assertNull(d.library.db.playlists().get(id))
+            assertEquals(0, d.library.db.playlists().entries(id).size)
+        }
+    }
+
+    @Test fun anExtensionNeedsTheSignatureOfItsPinnedRepo() = runBlocking<Unit> {
+        val keys = Keys()
+        val m = Json.encodeToString(manifest()).encodeToByteArray()
+        val code = "globalThis.extension = {}".encodeToByteArray()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(InstalledExtension("good", "https://repo", "G", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
+        a.library.db.extensions().upsertInstalled(InstalledExtension("forged", "https://repo", "F", "1", m.decodeToString(), "evil()", keys.sign(m, code)))
+        val r = pull(b, a)
+        assertEquals(listOf("good"), b.library.db.extensions().installedFrom("https://repo").map { it.id })
+        assertEquals(1, r.rejected)
+    }
+
+    @Test fun aPeerCannotReplaceOrDeleteAManualInstall() = runBlocking<Unit> {
+        val keys = Keys()
+        val m = Json.encodeToString(manifest()).encodeToByteArray()
+        val code = "globalThis.extension = {}".encodeToByteArray()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(InstalledExtension("test.ext", "https://repo", "T", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
+        b.library.installUnsigned(parseUnsignedExtension(m, code), approved = setOf("example.org"))
+        val r = pull(b, a)
+        assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
+        assertEquals(1, r.rejected)
+        val d = b.store.apply(listOf(Change("extensions", """["test.ext"]""", 6, "a", true, null)))
+        assertEquals(1, d.rejected)
+        assertEquals("local:", b.library.db.extensions().installed("test.ext")?.repoUrl)
+    }
+
+    @Test fun aRepoWithAnotherKeyIsNotTaken() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        b.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(Keys().public))))
+        val pinned = b.library.db.extensions().repo("https://repo")?.publicKey
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(Keys().public))))
+        pull(b, a)
+        assertEquals(pinned, b.library.db.extensions().repo("https://repo")?.publicKey)
+    }
+
+    @Test fun aRowWhoseKeyDiffersFromItsClaimedKeyIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val local = boolPref("device.sync.relay", PrefScope.DEVICE, false)
+        b.library.db.extensions().insertRepos(listOf(Repo("https://repo", "pinned")))
+        val r = b.store.apply(
+            listOf(
+                Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
+                Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
+            )
+        )
+        assertEquals(2, r.rejected)
+        assertEquals(false, b.library.prefValue(local))
+        assertEquals("pinned", b.library.db.extensions().repo("https://repo")?.publicKey)
+    }
+
+    @Test fun aChangeTimedFarInTheFutureIsRejected() = runBlocking<Unit> {
+        val b = device("b")
+        val before = b.store.lastSeq()
+        val r = b.store.apply(listOf(Change("subscriptions", """["yt","c1"]""", Long.MAX_VALUE, "a", false, """{"source":"yt","channelId":"c1","name":"N"}""")))
+        assertEquals(1, r.rejected)
+        assertEquals(before, b.store.lastSeq())
+        assertNull(b.library.db.subscriptions().get("yt", "c1"))
+    }
+
+    @Test fun aChangeNeverComesBackAsNewer() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        pull(b, a)
+        val r = pull(a, b)
+        assertEquals(0, r.applied)
+    }
+
+    @Test fun sameNamedGroupsMadeApartBecomeOne() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        b.library.db.subscriptions().upsert(sub("c2"))
+        b.library.db.subscriptions().upsert(sub("c3"))
+        val ga = a.library.createGroup("Music", members = listOf(SubKey("yt", "c1")))
+        val gb = b.library.createGroup("music", members = listOf(SubKey("yt", "c2")), banned = listOf(SubKey("yt", "c3")))
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            val g = d.userGroups("music").single()
+            assertEquals(minOf(ga, gb), g.id)
+            assertEquals(setOf("c1", "c2"), d.library.db.groups().membersOf(g.id).map { it.creatorId }.toSet())
+            assertEquals(setOf("c3"), d.library.db.groups().bansOf(g.id).map { it.creatorId }.toSet())
+        }
+        assertEquals(a.userGroups("music").single().name, b.userGroups("music").single().name)
+    }
+
+    @Test fun sameNamedPlaylistsMadeApartKeepTheSurvivorsOrderThenTheRest() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val pa = a.library.createPlaylist("Mix")
+        listOf("v1", "v2").forEach { a.library.addToPlaylist(pa, item(it)) }
+        val pb = b.library.createPlaylist("Mix")
+        listOf("v2", "v3").forEach { b.library.addToPlaylist(pb, item(it)) }
+        both(a, b)
+        both(a, b)
+        val expected = if (pa < pb) listOf("v1", "v2", "v3") else listOf("v2", "v3", "v1")
+        for (d in listOf(a, b)) {
+            val p = d.userPlaylists("Mix").single()
+            assertEquals(minOf(pa, pb), p.id)
+            assertEquals(expected, d.entries(p.id))
+        }
+    }
+
+    @Test fun sameNamedFoldersMadeApartBecomeOne() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val p1 = a.library.createPlaylist("One")
+        val fa = a.library.createFolder("Shows")
+        a.library.setInFolder(fa, p1, true)
+        val p2 = b.library.createPlaylist("Two")
+        val fb = b.library.createFolder("Shows")
+        b.library.setInFolder(fb, p2, true)
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            val f = d.library.db.playlists().listFolders().filter { it.name == "Shows" }.single()
+            assertEquals(minOf(fa, fb), f.id)
+            assertEquals(setOf(p1, p2), d.library.db.playlists().listFolderMembers().filter { it.folderId == f.id }.map { it.playlistId }.toSet())
+        }
+    }
+
+    @Test fun duplicatesAlreadyThereMergeWhenSyncStarts() = runBlocking<Unit> {
+        val a = Device("a")
+        val db = a.library.db
+        listOf("c1", "c2").forEach { db.subscriptions().upsert(sub(it)) }
+        val g1 = db.groups().insert(Group(id = 10, name = "Music", position = 0))
+        val g2 = db.groups().insert(Group(id = 20, name = "Music ", position = 1, allChannels = true))
+        val category = db.groups().insert(Group(id = 30, name = "Music", position = 2, autoCategory = "Music"))
+        db.groups().addMembers(listOf(GroupMember(g1, "yt", "c1"), GroupMember(g2, "yt", "c1"), GroupMember(g2, "yt", "c2")))
+        db.groups().addBans(listOf(GroupBan(g2, "yt", "c2")))
+        val p1 = db.playlists().insert(Playlist(id = 40, name = "Mix"))
+        val p2 = db.playlists().insert(Playlist(id = 50, name = "MIX"))
+        a.library.addToPlaylist(p2, item("v2"))
+        a.library.addToPlaylist(p2, item("v1"))
+        a.library.addToPlaylist(p1, item("v1"))
+        a.store.start("a")
+
+        assertEquals(listOf(g1), a.userGroups("music").map { it.id })
+        assertEquals(false, db.groups().listUserGroups().single { it.id == g1 }.allChannels)
+        assertEquals(setOf("c1", "c2"), db.groups().membersOf(g1).map { it.creatorId }.toSet())
+        assertEquals(setOf("c2"), db.groups().bansOf(g1).map { it.creatorId }.toSet())
+        assertEquals("Music", db.groups().byAutoCategory("Music")?.name)
+        assertEquals(category, db.groups().byAutoCategory("Music")?.id)
+        assertEquals(listOf(p1), db.playlists().list().filter { it.name.equals("mix", ignoreCase = true) }.map { it.id })
+        assertEquals(listOf("v1", "v2"), a.entries(p1))
+
+        val b = device("b")
+        pull(b, a)
+        assertEquals(listOf(g1), b.userGroups("music").map { it.id })
+        assertEquals(setOf("c1", "c2"), b.library.db.groups().membersOf(g1).map { it.creatorId }.toSet())
+        assertEquals(listOf("v1", "v2"), b.entries(p1))
+        assertNull(b.library.db.playlists().get(p2))
+    }
+}

@@ -12,7 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.withResumed
 import io.gitlab.marcosfariasdev.tyba.R
-import io.gitlab.marcosfariasdev.tyba.ui.OsAuth
+import io.gitlab.marcosfariasdev.tyba.sharedui.OsAuth
 import kotlinx.coroutines.CompletableDeferred
 
 // why: androidx.biometric refuses BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 28-29 (AuthenticatorUtils.isSupportedCombination)
@@ -52,8 +52,12 @@ internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
             return
         }
         val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) { result.complete(true) }
-            override fun onAuthenticationError(code: Int, message: CharSequence) { result.complete(false) }
+            override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
+                result.complete(true)
+            }
+            override fun onAuthenticationError(code: Int, message: CharSequence) {
+                result.complete(false)
+            }
         }
         val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle(reason)
             .setAllowedAuthenticators(authenticators(Build.VERSION.SDK_INT)).build()

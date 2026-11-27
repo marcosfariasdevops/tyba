@@ -1,0 +1,186 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+private class Peers(val id: String) {
+    val library: Library = testLibrary(clock = { System.currentTimeMillis() })
+    val store = SyncStore(library.db)
+    val records = PeerRecords(library, store)
+    val dialed = CopyOnWriteArrayList<Pair<String, Int>>()
+    val opened = CopyOnWriteArrayList<Socket>()
+    private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+    val admitted = AdmittedPeers(library, store, SyncSelection(library, store) { emptyList() }, records, flowOf(null), tunnelDial = { h, p ->
+        dialed += h to p
+        val s = Socket(InetAddress.getLoopbackAddress(), server.localPort).also { opened += it }
+        server.accept()
+        Upstream(s, s.getInputStream())
+    })
+
+    suspend fun member(peer: String) = library.db.sync().putDevice(SyncDevice(peer, peer, "cert", 0))
+    fun close() {
+        server.close()
+        opened.forEach { runCatching { it.close() } }
+    }
+}
+
+private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
+    while (true) {
+        block()?.let { return@withTimeout it }
+        delay(20)
+    }
+    @Suppress("UNREACHABLE_CODE")
+    error("unreachable")
+}
+
+class AdmittedPeersTest {
+    private val all = mutableListOf<Peers>()
+    private fun peers(id: String) = Peers(id).also { all += it }
+
+    @AfterTest fun close() = all.forEach { it.close() }
+
+    private val request = Message.Tunnel("media.example", 443)
+
+    @Test fun relayRulesDecideInOrder() {
+        val allow = RelayDecision.Allow
+        fun deny(reason: String) = RelayDecision.Deny(reason)
+        val rows = listOf(
+            // member, relay on, allowed, proxy set, open => decision
+            listOf(true, true, true, false, 0) to allow,
+            listOf(true, true, true, false, MAX_TUNNELS - 1) to allow,
+            listOf(true, true, true, false, MAX_TUNNELS) to deny(BYE_BUSY),
+            listOf(false, true, true, false, 0) to deny(BYE_NOT_PAIRED),
+            listOf(false, false, false, true, MAX_TUNNELS) to deny(BYE_NOT_PAIRED),
+            listOf(true, false, true, false, 0) to deny(BYE_RELAY_OFF),
+            listOf(true, true, false, false, 0) to deny(BYE_RELAY_OFF),
+            listOf(true, false, true, true, 0) to deny(BYE_RELAY_OFF),
+            listOf(true, true, true, true, 0) to deny(BYE_PROXY_SET),
+            listOf(true, true, true, true, MAX_TUNNELS) to deny(BYE_PROXY_SET),
+        )
+        for ((input, expected) in rows) {
+            val (m, on, allowed, proxy, open) = input
+            assertEquals(expected, relayDecision(m as Boolean, on as Boolean, allowed as Boolean, proxy as Boolean, open as Int), input.toString())
+        }
+    }
+
+    @Test fun aMemberGetsATunnelWhenTheRelayIsOn() = runBlocking<Unit> {
+        val p = peers("me")
+        p.member("peer")
+        p.library.set(RelayOnPref, true)
+        val pipe = Pipe()
+        var admits = 0
+        var bridged = false
+        p.admitted.serveTunnel("peer", request, pipe.b, admit = { admits++ }) { bridged = soon { p.records.tunnels.value["peer"] } == 1 }
+        assertEquals(listOf("media.example" to 443), p.dialed.toList())
+        assertEquals(listOf<Message>(Message.TunnelOpen), pipe.fromB.toList())
+        assertEquals(1, admits)
+        assertTrue(bridged)
+        assertTrue(p.records.tunnels.value.isEmpty())
+    }
+
+    @Test fun refusalsSayWhyAndDialNothing() = runBlocking<Unit> {
+        suspend fun reply(setup: suspend (Peers) -> Unit, member: Boolean = true): Pair<Message, Int> {
+            val p = peers("me")
+            if (member) p.member("peer")
+            setup(p)
+            val pipe = Pipe()
+            var admits = 0
+            p.admitted.serveTunnel("peer", request, pipe.b, admit = { admits++ }) { error("no bridge") }
+            assertTrue(p.dialed.isEmpty())
+            return pipe.fromB.single() to admits
+        }
+        assertEquals(Message.Bye(BYE_NOT_PAIRED) to 0, reply({ it.library.set(RelayOnPref, true) }, member = false))
+        assertEquals(Message.Bye(BYE_RELAY_OFF) to 1, reply({}))
+        assertEquals(
+            Message.Bye(BYE_RELAY_OFF) to 1,
+            reply({
+                it.library.set(RelayOnPref, true)
+                it.library.syncHost.relayAllowed.value = false
+            })
+        )
+        assertEquals(
+            Message.Bye(BYE_PROXY_SET) to 1,
+            reply({
+                it.library.set(RelayOnPref, true)
+                it.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
+            })
+        )
+    }
+
+    @Test fun noMoreThanTheMostTunnelsAtOnce() = runBlocking<Unit> {
+        val p = peers("me")
+        p.member("peer")
+        p.library.set(RelayOnPref, true)
+        val release = CompletableDeferred<Unit>()
+        val held = (1..MAX_TUNNELS).map { async(Dispatchers.Default) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
+        soon { p.records.tunnels.value["peer"]?.takeIf { it == MAX_TUNNELS } }
+        val pipe = Pipe()
+        p.admitted.serveTunnel("peer", request, pipe.b, admit = {}) { error("no bridge") }
+        assertEquals(listOf<Message>(Message.Bye(BYE_BUSY)), pipe.fromB.toList())
+        release.complete(Unit)
+        held.forEach { it.await() }
+        assertTrue(p.records.tunnels.value.isEmpty())
+        val again = Pipe()
+        p.admitted.serveTunnel("peer", request, again.b, admit = {}) {}
+        assertEquals(listOf<Message>(Message.TunnelOpen), again.fromB.toList())
+    }
+
+    @Test fun aTargetThatIsRefusedEndsTheTunnelWithItsReason() = runBlocking<Unit> {
+        val p = peers("me")
+        p.member("peer")
+        p.library.set(RelayOnPref, true)
+        val refusing = AdmittedPeers(p.library, p.store, SyncSelection(p.library, p.store) { emptyList() }, p.records, flowOf(null), tunnelDial = { _, _ -> throw TunnelException(BYE_REFUSED) })
+        val pipe = Pipe()
+        refusing.serveTunnel("peer", Message.Tunnel("127.0.0.1", 443), pipe.b, admit = {}) { error("no bridge") }
+        assertEquals(listOf<Message>(Message.Bye(BYE_REFUSED)), pipe.fromB.toList())
+        assertTrue(p.records.tunnels.value.isEmpty())
+    }
+
+    @Test fun playbackCrossesAndPausesTheDeviceThatPlays() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val pipe = Pipe()
+        val scope = CoroutineScope(Dispatchers.Default)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        b.admitted.publish(RemotePlayback("b", "B", item, 1_000, playing = true, atMillis = 1))
+        soon { a.records.remote.value["b"] }
+        val pauses = b.admitted.pauseRequests.value
+        a.admitted.publish(RemotePlayback("a", "A", item, 2_000, playing = true, atMillis = 2))
+        soon { b.records.remote.value["a"]?.takeIf { it.positionMillis == 2_000L } }
+        soon { b.admitted.pauseRequests.value.takeIf { it > pauses } }
+        assertEquals(pauses + 1, b.admitted.pauseRequests.value)
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+}

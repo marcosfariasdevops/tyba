@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.core.network
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -6,6 +6,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 public class FakeTunnel(override val available: Boolean = true, private val port: Int = 1080) : Tunnel {
     /** The names of the servers started, in order. */
     public val started: MutableList<String> = CopyOnWriteArrayList()
+
+    /** The configs started, in order. */
+    public val configs: MutableList<WireGuardConfig> = CopyOnWriteArrayList()
 
     /** When true the next [start] throws [TunnelDownException] and clears this. */
     @Volatile public var failNext: Boolean = false
@@ -16,6 +19,7 @@ public class FakeTunnel(override val available: Boolean = true, private val port
 
     override suspend fun start(server: WireGuardConfig): TunnelRoute {
         started += server.name
+        configs += server
         if (failNext) {
             failNext = false
             running = false

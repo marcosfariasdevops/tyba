@@ -1,0 +1,119 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GroupExclusionsTest {
+    private val name = setOf(RuleField.NAME)
+    private val lofi = Subscription(YOUTUBE_SOURCE, "l", "Lofi")
+    private val beats = Subscription(YOUTUBE_SOURCE, "b", "Beats")
+    private val both = Subscription(YOUTUBE_SOURCE, "lb", "Lofi Beats")
+    private val study = Subscription(YOUTUBE_SOURCE, "s", "Lofi study")
+
+    private suspend fun Library.members(id: Long) = groupedSubscriptions().first().membersOf(id).map { it.key }.toSet()
+
+    @Test fun aRuleLeavesOutTheChannelsOfTheGroupsItExcludesButKeepsAddedAndBansWin() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(lofi, both, study, beats))
+        lib.db.feed().upsertAll(listOf(lofi, both, study, beats).map { FeedItem(it.source, "i-" + it.creatorId, it.creatorId, it.name, ContentType.VIDEO, "t", "u", publishedAtMillis = 1) })
+        val studyGroup = lib.createGroup("Study", members = listOf(study.key))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(studyGroup))
+        assertEquals(setOf(lofi.key, both.key), lib.members(chill))
+        val m = lib.groupedSubscriptions().first()
+        assertEquals(setOf(study.key), m.leftOutOf(chill))
+        assertNull(m.reasonOf(chill, study.key))
+        assertEquals(listOf("Study"), m.alsoIn(study.key, null))
+        assertEquals(setOf(lofi.key, both.key), lib.feedScopeKeys(chill))
+
+        lib.updateGroup(lib.db.groups().get(chill)!!, added = listOf(study.key, beats.key), banned = listOf(both.key), excluded = listOf(studyGroup))
+        assertEquals(setOf(lofi.key, study.key, beats.key), lib.members(chill))
+        assertEquals(GroupReason.ADDED, lib.groupedSubscriptions().first().reasonOf(chill, study.key))
+    }
+
+    @Test fun twoGroupsExcludingEachOtherUseEachOthersChannelsBeforeExclusions() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(lofi, beats, both))
+        val x = lib.createGroup("X", rule = GroupRule(name, "lofi"))
+        val y = lib.createGroup("Y", rule = GroupRule(name, "beats"), excluded = listOf(x))
+        lib.updateGroup(lib.db.groups().get(x)!!, added = emptyList(), excluded = listOf(y))
+        assertEquals(setOf(lofi.key), lib.members(x))
+        assertEquals(setOf(beats.key), lib.members(y))
+    }
+
+    @Test fun aBannedChannelOfTheExcludedGroupIsNotLeftOut() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(lofi, both))
+        val other = lib.createGroup("Other", rule = GroupRule(name, "beats"), banned = listOf(both.key))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(other))
+        assertEquals(setOf(lofi.key, both.key), lib.members(chill))
+    }
+
+    @Test fun leavingOutASubscriptionDoesNotLeaveOutItsMediaLinkMembers() = runTest {
+        val lib = testLibrary()
+        val pod = Subscription(RSS_SOURCE, "https://p/feed", "The lofi podcast")
+        lib.db.subscriptions().insertIgnore(listOf(lofi, pod))
+        val link = lib.newMediaLink(lofi.asMember(), pod.asMember())
+        lib.renameMediaLink(link, "Person")
+        val yt = lib.createGroup("YT", members = listOf(lofi.key), sources = setOf(YOUTUBE_SOURCE))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(yt))
+        assertEquals(setOf(pod.key), lib.members(chill))
+    }
+
+    @Test fun onlyARuleGroupKeepsExclusionsOfOtherUserGroupsAndDeletingAGroupDropsThem() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(lofi))
+        val all = lib.createGroup("All", allChannels = true)
+        val plain = lib.createGroup("Plain")
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(all, plain))
+        assertEquals(listOf(GroupExclusion(chill, plain)), lib.db.groups().listExclusions())
+        val noRule = lib.createGroup("No rule", excluded = listOf(plain))
+        assertTrue(lib.db.groups().exclusionsOf(noRule).isEmpty())
+        lib.updateGroup(lib.db.groups().get(chill)!!.withRule(null), emptyList(), excluded = listOf(plain))
+        assertTrue(lib.db.groups().listExclusions().isEmpty())
+        lib.updateGroup(lib.db.groups().get(chill)!!.withRule(GroupRule(name, "lofi")), emptyList(), excluded = listOf(plain))
+        lib.deleteGroup(plain)
+        assertTrue(lib.db.groups().listExclusions().isEmpty())
+    }
+
+    @Test fun tickingALeftOutChannelAddsItByHand() = runTest {
+        val lib = testLibrary()
+        lib.db.subscriptions().insertIgnore(listOf(lofi))
+        val plain = lib.createGroup("Plain", members = listOf(lofi.key))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(plain))
+        lib.setGroupsOf(lofi.key, setOf(plain, chill))
+        assertEquals(listOf(GroupMember(chill, lofi.source, lofi.creatorId)), lib.db.groups().membersOf(chill))
+        lib.setGroupsOf(lofi.key, setOf(plain))
+        assertTrue(lib.db.groups().membersOf(chill).isEmpty())
+        assertTrue(lib.db.groups().bansOf(chill).isEmpty())
+    }
+
+    @Test fun aBackupKeepsExclusionsByName() = runTest {
+        val src = testLibrary()
+        src.db.subscriptions().insertIgnore(listOf(lofi, study))
+        val studyGroup = src.createGroup("Study", members = listOf(study.key))
+        src.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(studyGroup))
+        val dst = testLibrary()
+        dst.restoreBackup(src.exportBackup())
+        val ids = dst.db.groups().list().associate { it.name to it.id }
+        assertEquals(listOf(GroupExclusion(ids.getValue("Chill"), ids.getValue("Study"))), dst.db.groups().listExclusions())
+        assertEquals(setOf(lofi.key), dst.members(ids.getValue("Chill")))
+    }
+
+    @Test fun aNewChannelIsTakenByARuleUnlessAGroupItLeavesOutTakesItToo() = runTest {
+        val lib = testLibrary()
+        val beatsGroup = lib.createGroup("Beats", rule = GroupRule(name, "beats"))
+        val chill = lib.createGroup("Chill", rule = GroupRule(name, "lofi"), excluded = listOf(beatsGroup))
+        val m = lib.groupedSubscriptions().first()
+        val group = m.groups.single { it.id == chill }
+        assertTrue(m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi"))))
+        assertTrue(!m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi Beats"))))
+    }
+
+    private suspend fun Library.feedScopeKeys(id: Long): Set<SubKey> =
+        feed(FeedFilter(groupId = id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
+}
