@@ -163,6 +163,7 @@ private val samples: Map<String, Any> by lazy {
     mapOf(
         QualityPref.key to Quality.Auto,
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
+        BrowseShelfLabelsPref.key to listOf(ShelfLabel(ShelfPin("a.ext", "trending"), "Trending", ContentType.MUSIC)),
         BrowseTypePref.key to ContentType.MUSIC,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),
         HiddenChannelsPref.key to listOf(HiddenChannel("s", "c", "N")),
