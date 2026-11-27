@@ -53,7 +53,11 @@
     <string name="tracking_auto">Acompanhar séries que você assiste</string>
     <string name="tracking_auto_hint">Terminar um episódio adiciona a série a Assistindo</string>
     <string name="tracking_scale">Escala de nota</string>
-    <string name="tracking_scale_hint">Como as notas aparecem e são dadas</string>
+    <string name="tracking_scale_video">Séries e vídeos</string>
+    <string name="tracking_scale_podcast">Podcasts</string>
+    <string name="tracking_scale_music">Música</string>
+    <string name="tracking_scale_comic">Quadrinhos</string>
+    <string name="tracking_scale_hint">Como as notas aparecem e são dadas, para cada tipo de mídia</string>
     <string name="tracking_scale_10">10 pontos</string>
     <string name="tracking_scale_10d">10 pontos com decimais</string>
     <string name="tracking_scale_100">100 pontos</string>

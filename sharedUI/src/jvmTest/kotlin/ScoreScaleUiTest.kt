@@ -1,0 +1,37 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class ScoreScaleUiTest {
+    @Test fun theDialogSliderFollowsTheStarsScale() = runDesktopComposeUiTest(1300, 900) {
+        val start = TrackedWork("x", "a", ContentType.COMIC, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)
+        setContent {
+            TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
+                LibraryDialog(start, isNew = false, followed = false, scale = ScoreScale.STARS_5, today = "2026-11-25", tags = emptyList(), onSave = { _, _ -> }, onRemove = null, onDismiss = {})
+            }
+        }
+        waitForIdle()
+        val info = onNodeWithTag("score-slider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(0f..5f, info.range)
+        assertEquals(4, info.steps)
+    }
+
+    @Test fun historySettingsShowOneScaleRowPerType() = runDesktopComposeUiTest(1300, 900) {
+        val library = testLibrary()
+        setContent { TestHost(library, shell = testShell(expanded = true)) { PlaybackSettings(library, SettingsSection.HISTORY) } }
+        waitForIdle()
+        listOf("Series and videos", "Podcasts", "Music", "Comics").forEach { onNodeWithText(it).assertExists() }
+        onNodeWithText("5 stars").assertExists()
+    }
+}

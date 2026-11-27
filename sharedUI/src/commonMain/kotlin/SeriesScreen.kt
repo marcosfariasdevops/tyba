@@ -92,7 +92,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesShelf
@@ -110,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesSections
@@ -149,12 +149,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var linking by remember { mutableStateOf(false) }
     val tracked by remember(route) { library.trackedWork(route.source, route.seriesId) }.collectAsState(null)
     val allTracked by remember { library.trackedWorks() }.collectAsState(emptyList())
-    val scale = rememberPref(library, ScoreScalePref).value
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
 
     val series = info?.series
+    val scale = rememberPref(library, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
     val body = rememberSeriesBody(library, route.source, route.seriesId, info, reload, tracked?.type, selectable = true) { refreshing = false }
     val shelfState = body.shelfState
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }
