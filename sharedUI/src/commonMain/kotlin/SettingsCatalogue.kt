@@ -184,6 +184,8 @@ internal class Setting private constructor(
         val dearrowRandomFrame = add(SettingsSection.DEARROW, Res.string.dearrow_random_frame, Res.string.dearrow_random_frame_hint, pref = IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)
         val dearrowThumbnailServer = add(SettingsSection.DEARROW, Res.string.dearrow_thumbnail_server)
         val rydEnable = add(SettingsSection.RYD, Res.string.ryd_enable, Res.string.ryd_enable_hint, pref = IntegrationSwitch.RYD.pref)
+        val trackersAnilist = add(SettingsSection.TRACKERS, Res.string.trackers_anilist, Res.string.trackers_anilist_hint)
+        val trackersMal = add(SettingsSection.TRACKERS, Res.string.trackers_mal, Res.string.trackers_mal_hint)
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, Res.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, Res.string.data_add_feed, Res.string.data_add_feed_hint)

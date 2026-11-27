@@ -1,0 +1,18 @@
+<resources>
+    <string name="trackers_title">追踪服务</string>
+    <string name="trackers_anilist">AniList</string>
+    <string name="trackers_mal">MyAnimeList</string>
+    <string name="trackers_anilist_hint">把列表的变动发送到 AniList</string>
+    <string name="trackers_mal_hint">把列表的变动发送到 MyAnimeList</string>
+    <string name="trackers_connect">连接</string>
+    <string name="trackers_disconnect">断开连接</string>
+    <string name="trackers_signed_in">已登录为 %1$s</string>
+    <string name="trackers_not_connected">未连接</string>
+    <string name="trackers_waiting">正在等待浏览器…</string>
+    <string name="trackers_cancel">取消</string>
+    <string name="trackers_failed">登录未完成，请重试。</string>
+    <string name="trackers_unavailable">此版本不可用</string>
+    <string name="trackers_disconnect_title">断开 %1$s？</string>
+    <string name="trackers_disconnect_body">Tyba 将不再发送变动。你在网站上的列表保持不变。</string>
+    <string name="trackers_privacy">Tyba 只发送：你所关联作品的状态、评分、进度和日期。除了你的用户名，它不会读回任何内容。</string>
+</resources>
