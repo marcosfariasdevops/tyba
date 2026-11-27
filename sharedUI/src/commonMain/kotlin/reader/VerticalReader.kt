@@ -99,6 +99,7 @@ internal fun VerticalReader(
     loader: ImageLoader,
     onTap: (Float, Float) -> Unit,
     onSize: (Int, PageSize) -> Unit,
+    beyond: Boolean,
     header: @Composable () -> Unit,
     footer: @Composable () -> Unit,
 ) {
@@ -148,6 +149,8 @@ internal fun VerticalReader(
                     Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, sizes[item.page], columnPx, loader, context, onSize) }
                 }
                 item(key = "footer") { footer() }
+                // why: a screen of loading after the footer, so scrolling past it reads as the next chapter coming (#253)
+                if (beyond) item(key = "beyond") { Box(Modifier.fillMaxWidth().fillParentMaxHeight(), contentAlignment = Alignment.Center) { LoadingIndicator() } }
             }
         }
     }

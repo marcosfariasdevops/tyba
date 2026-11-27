@@ -39,6 +39,7 @@
     <string name="reader_next">下一章</string>
     <string name="reader_previous">上一章</string>
     <string name="reader_read_next">阅读下一章</string>
+    <string name="reader_turn_hint">翻页继续阅读</string>
     <string name="reader_read_previous">阅读上一章</string>
     <string name="reader_no_previous">这是第一章</string>
     <string name="reader_fit_original">原始大小</string>

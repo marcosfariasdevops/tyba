@@ -70,3 +70,6 @@ The [comparison](../research/mihon-reader-comparison.md) found eight cheap featu
 
 ## Addendum 2026-11-24: chapter downloads
 - Chapters now download for offline reading, and `chapterPages` reads the downloaded pages first. See [0079](0079-comic-chapter-downloads.md).
+
+## Addendum 2026-11-27: the transition page is a stop
+- The next chapter no longer opens by itself when nothing is missing; one more turn or Read next opens it. See [0096](0096-chapter-transition-is-a-stop.md).
