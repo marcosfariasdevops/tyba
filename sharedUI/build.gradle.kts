@@ -99,3 +99,10 @@ val aboutFiles = tasks.register("aboutFiles") {
 // why: every Compose resources task reads the whole composeResources dir, so each must run after the two that write into it
 tasks.matching { it.name != "aboutFiles" && it.name != "exportLibraryDefinitions" && ("Resource" in it.name || "ResClass" in it.name) }
     .configureEach { dependsOn(aboutFiles, "exportLibraryDefinitions") }
+
+// why: TEMPORARY (#269) the CI log has to carry the hang's diagnostics; removed with the fix
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}

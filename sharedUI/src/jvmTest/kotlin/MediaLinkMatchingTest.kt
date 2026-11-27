@@ -10,13 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.linkSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -61,12 +64,32 @@ class MediaLinkMatchingTest {
             db.feed().upsertAll(pairs)
         }
         setContent { TestHost(lib) { SubscriptionsScreen(lib, onManageGroups = {}, onBack = {}) } }
-        waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("suggested-links").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError(diagnose(db, lib), e)
+        }
         onNodeWithTag("suggested-links").performClick()
         onNodeWithText(s(Res.string.match_suggested_matches, 3), substring = true).assertExists()
         onNodeWithText(s(Res.string.match_dismiss)).performClick()
         waitUntil(timeoutMillis = WAIT) { runBlocking { lib.prefValue(DismissedLinksPref) }.size == 1 }
         waitUntil(timeoutMillis = WAIT) { onAllNodesWithText(s(Res.string.match_suggested_none)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    // why: TEMPORARY (#269) evidence for a hang seen only on the CI runner; removed with the fix
+    private fun diagnose(db: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase, lib: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library): String = buildString {
+        fun println(s: String) = append(s).append('\n')
+        fun probe(name: String, f: kotlinx.coroutines.flow.Flow<*>) = println("DIAG $name: " + runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { f.first().toString().take(300) } ?: "NO EMISSION in 5 s" })
+        println("DIAG cpus=" + Runtime.getRuntime().availableProcessors())
+        probe("subscriptions", db.subscriptions().observe())
+        probe("dismissed", lib.pref(DismissedLinksPref))
+        probe("feedCount", db.feed().observeCount())
+        probe("linkSuggestions", lib.linkSuggestions())
+        println("DIAG recent=" + runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { db.feed().recent("youtube", "UCa", 200).size } })
+        for ((t, st) in Thread.getAllStackTraces()) {
+            println("DIAG THREAD ${t.name} ${t.state}")
+            st.take(25).forEach { println("DIAG   at $it") }
+        }
     }
 
     @Test
