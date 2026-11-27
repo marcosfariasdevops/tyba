@@ -102,6 +102,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0096](0096-chapter-transition-is-a-stop.md) | The chapter transition is a stop | Accepted |
 | [0097](0097-anilist-and-myanimelist-write-only-sync.md) | AniList and MyAnimeList write-only sync | Accepted |
 | [0098](0098-score-scale-per-media-type.md) | A score scale per media type | Accepted |
+| [0099](0099-zero-findings-every-standard-rule.md) | Zero findings, every standard rule | Accepted |
 | [0100](0100-browse-by-type.md) | Browse by type, sources and pinned shelves | Accepted |
 | [0101](0101-manage-shelves-by-type-and-source.md) | Manage shelves by type and source | Accepted |
 | [0102](0102-sync-on-battery.md) | Device sync spares the battery | Accepted |
