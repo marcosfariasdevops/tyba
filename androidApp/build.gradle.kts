@@ -134,4 +134,6 @@ dependencies {
     implementation(libs.zxing.core)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
+    // why: #298, watches destroyed activities, fragments and view models for leaks; debug only, so release carries none of it
+    debugImplementation(libs.leakcanary.android)
 }

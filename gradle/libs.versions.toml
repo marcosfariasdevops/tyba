@@ -36,6 +36,8 @@ coil = "3.6.3"
 zoomimage = "1.7.0"
 work = "2.12.0"
 profileinstaller = "1.4.1"
+# why: #298, heap-leak detection in the debug build only; 2.14 is the newest stable (3.0 is still alpha)
+leakcanary = "2.14"
 # why: Macrobenchmark and the baselineprofile Gradle plugin share one release line; 1.5.0 is the newest stable
 benchmark = "1.5.0"
 uiautomator = "2.4.1"
@@ -102,6 +104,7 @@ media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp"
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-muxer = { module = "androidx.media3:media3-muxer", version.ref = "media3" }
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
+leakcanary-android = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }
 benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidx-test-junit" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
