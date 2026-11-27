@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -21,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Browse's type bar, a source's page and Manage shelves over a catalog state made by hand, so no extension has to run. */
 @OptIn(ExperimentalTestApi::class)
@@ -35,6 +37,16 @@ class BrowseShelvesTest {
         CatalogState(listOf(tube), listOf(ContentType.VIDEO), pins, hidden),
         { pin -> MutableStateFlow(FeedState(listOf(SourcedItem("a", Item("i-${pin.sectionId}", ContentType.VIDEO, "Card of ${pin.sectionId}", "https://x/${pin.sectionId}"))), loading = false)) },
         { toggled += it },
+        { _, _ -> },
+    )
+
+    private fun pairView(pins: List<ShelfPin>) = CatalogView(
+        CatalogState(listOf(tube), listOf(ContentType.VIDEO), pins, hidden = false),
+        { pin ->
+            val items = (1..2).map { n -> SourcedItem("a", Item("i-${pin.sectionId}-$n", ContentType.VIDEO, "Card of ${pin.sectionId} #$n", "https://x/${pin.sectionId}/$n")) }
+            MutableStateFlow(FeedState(items, loading = false))
+        },
+        { },
         { _, _ -> },
     )
 
@@ -63,6 +75,22 @@ class BrowseShelvesTest {
         onNodeWithText("News").assertExists()
         onNodeWithText("Gaming").performClick()
         assertEquals(listOf("s2"), opened)
+    }
+
+    @Test fun aSourcePageWithOnePinStacksTheShelfsCardsInColumnsOfTwo() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { SourcePageBody(pairView(listOf(pinned)), tube, rememberLazyGridState(), env) {} } }
+        val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
+        val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
+        assertTrue(second.top > first.top, "second card sits below the first")
+        assertEquals(first.left, second.left)
+    }
+
+    @Test fun aSourcePageWithTwoPinsKeepsOneRowEach() = runDesktopComposeUiTest(400, 800) {
+        setContent { TestHost(testLibrary()) { SourcePageBody(pairView(listOf(pinned, ShelfPin("a", "s2"))), tube, rememberLazyGridState(), env) {} } }
+        val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
+        val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
+        assertEquals(first.top, second.top)
+        assertTrue(second.left > first.left, "second card sits beside the first")
     }
 
     @Test fun aSourcePageWithNothingPinnedSaysHowToPin() = runDesktopComposeUiTest(400, 800) {
