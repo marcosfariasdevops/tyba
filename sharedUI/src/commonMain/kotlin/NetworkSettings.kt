@@ -182,7 +182,7 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
             }
         }
     }
-    SectionHeader(stringResource(Res.string.net_tunnel))
+    SectionHeader(stringResource(Res.string.net_tunnel), help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     val unavailable = state is TunnelState.Unavailable
     val usable = source == TunnelSource.FILES && servers.isNotEmpty() || source == TunnelSource.PROVIDER && account != null
     Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
@@ -215,6 +215,18 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     if (state is TunnelState.Failed && account is WindscribeAccount && source == TunnelSource.PROVIDER) {
         SettingNote(stringResource(Res.string.net_tunnel_windscribe_expired))
     }
+    SectionHeader(stringResource(Res.string.net_tunnel_rotation))
+    Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, library, enabled = !unavailable) }
+    val every = listOf(
+        0 to stringResource(Res.string.net_tunnel_rotate_never),
+        15 to stringResource(Res.string.net_tunnel_rotate_minutes, 15),
+        30 to stringResource(Res.string.net_tunnel_rotate_minutes, 30),
+        60 to stringResource(Res.string.net_tunnel_rotate_hour),
+        120 to stringResource(Res.string.net_tunnel_rotate_hours, 2),
+        240 to stringResource(Res.string.net_tunnel_rotate_hours, 4),
+    )
+    Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, library, every, enabled = !unavailable) }
+    Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, library, enabled = !unavailable) }
     SectionHeader(stringResource(Res.string.net_tunnel_provider))
     if (account == null) {
         val addLabel = stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_add)
