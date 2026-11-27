@@ -448,7 +448,7 @@ internal fun SettingRow(
     trailing: @Composable RowScope.() -> Unit = {},
 ) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing)
 
-/** The row of [setting], titled and hinted from it; [hint] replaces its hint where the row shows a value instead. */
+/** The row of [setting], titled and hinted from it; [hint] replaces its hint, and [title] its title, where the row shows a value instead. */
 @Composable
 internal fun SettingRow(
     setting: Setting,
@@ -457,8 +457,9 @@ internal fun SettingRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    title: String = stringResource(setting.title),
     trailing: @Composable RowScope.() -> Unit = {},
-) = RowTile(stringResource(setting.title), hint, setting, modifier, onClick, enabled, leading, trailing)
+) = RowTile(title, hint, setting, modifier, onClick, enabled, leading, trailing)
 
 private class Toggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
 

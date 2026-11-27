@@ -1,0 +1,25 @@
+<resources>
+    <string name="tunnel_info_title">How the WireGuard tunnel works</string>
+    <string name="tunnel_info_diagram">Diagram of the tunnel</string>
+    <string name="tunnel_info_diagram_description">The app’s requests go to a WireGuard client on this device, then encrypted to a VPN server, then to sources and sites. Device sync stays on your network.</string>
+    <string name="tunnel_info_node_app">Tyba</string>
+    <string name="tunnel_info_node_client">WireGuard on this device</string>
+    <string name="tunnel_info_node_server">VPN server</string>
+    <string name="tunnel_info_node_server_hint">Mullvad, Windscribe or your file</string>
+    <string name="tunnel_info_node_sites">Sources and sites</string>
+    <string name="tunnel_info_node_lan">Stays on your network: device sync, finding devices, relays between your devices</string>
+    <string name="tunnel_info_through_title">What goes through it</string>
+    <string name="tunnel_info_through_body">Feeds, extensions, images, playback and downloads. Site names are looked up inside the tunnel.</string>
+    <string name="tunnel_info_outside_title">What doesn’t</string>
+    <string name="tunnel_info_outside_body">Syncing with your own devices, finding them on the network, and relays between them. Looking up the server’s own address, and fetching a provider’s server list the first time, also happen outside the tunnel.</string>
+    <string name="tunnel_info_down_title">When the tunnel is down</string>
+    <string name="tunnel_info_down_body">Requests wait up to 20 seconds for it, then fail. Nothing goes around the tunnel.</string>
+    <string name="tunnel_info_blocked_title">When a source blocks you</string>
+    <string name="tunnel_info_blocked_body">After three refusals in a row from the same site, the app moves to the next server in the chosen location and tries again once.</string>
+    <string name="tunnel_info_providers_title">Providers</string>
+    <string name="tunnel_info_providers_body">With Mullvad, your account number registers this device, which uses one of the account’s 5 devices until you remove it. With Windscribe, one file from its WireGuard config generator gives every server. Or import your own config files.</string>
+    <string name="tunnel_info_rotation_title">Changing servers</string>
+    <string name="tunnel_info_rotation_body">You can move to another server for each new video, on a timer, or at each start. A timed change waits until no video is open, so playback is never cut.</string>
+    <string name="tunnel_info_privacy_title">What stays on this device</string>
+    <string name="tunnel_info_privacy_body">Keys, the account number and the server list are stored on this device only. Backups and sync leave them out.</string>
+</resources>

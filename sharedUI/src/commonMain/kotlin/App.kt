@@ -371,6 +371,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                                         composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(library, search, entry.toRoute(), onBack = back) }
                                         composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
                                         composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
+                                        composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
                                         composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                                     }
                                 }
