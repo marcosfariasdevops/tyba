@@ -348,6 +348,11 @@ public class PlayerController internal constructor(
     private suspend fun saveSession() {
         val np = _nowPlaying.value ?: return
         val s = session ?: return
+        saveSession(np, s)
+    }
+
+    // why: the engine collector runs beside play(); a session saved under the item read at its own tick keeps a new item from taking the previous item's watch time
+    private suspend fun saveSession(np: NowPlaying, s: PlaybackSession) {
         library.recordWatch(np.item, s.startedAtMillis, s.watchedMillis)
     }
 
@@ -582,7 +587,7 @@ public class PlayerController internal constructor(
         val t = s.tick(es, library.clock(), np.live, np.segments, actions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis)
-        if (t.saveWatch) saveSession()
+        if (t.saveWatch) saveSession(np, s)
         when (val d = t.skip) {
             SkipDecision.None -> {}
 
