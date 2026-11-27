@@ -1,0 +1,59 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** History folds a run of chapters of one comic into one row (#252). */
+@OptIn(ExperimentalTestApi::class)
+class HistoryRunsUiTest {
+    @Test fun rangesJoinContiguousNumbers() {
+        assertEquals("1–3", chapterRangesText(listOf(1.0, 2.0, 3.0)))
+        assertEquals("1–5, 8", chapterRangesText(listOf(8.0, 5.0, 4.0, 3.0, 2.0, 1.0)))
+        assertEquals("10.5–11", chapterRangesText(listOf(10.5, 11.0)))
+        assertEquals("2", chapterRangesText(listOf(2.0)))
+    }
+
+    private fun seed(db: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase) = runBlocking {
+        (1..3).forEach { n ->
+            db.history().upsert(HistoryEntry("s", "c$n", ContentType.COMIC, "Chapter $n", "u", lastWatchedAtMillis = n + 1L, entry = EntryRef("cm", "Moon Saga", null, 1, n.toDouble())))
+        }
+        db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video", "u", lastWatchedAtMillis = 1))
+    }
+
+    @Test fun aRunIsOneRowThatExpandsAndRemovesAsAWhole() = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testLibrary(db)
+        seed(db)
+        runBlocking { lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO) }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size)
+        // why: a card has no room for a trailing button, so the expand action leads the run's menu; the run is the newest row, so first
+        onAllNodes(hasContentDescription("More"))[0].performClick()
+        onNode(hasText("Show chapters")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        // why: the run's own label "Ch. 1–3" also contains "Ch. 1" and "Ch. 3", so those match twice once the chapters show
+        assertEquals(1, onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        onAllNodes(hasContentDescription("More"))[0].performClick()
+        onNode(hasText("Remove from history")).performClick()
+        waitUntil(timeoutMillis = 5_000) { runBlocking { db.history().observe().first().size } == 1 }
+        assertEquals("v", runBlocking { db.history().observe().first().single().itemId })
+    }
+}
