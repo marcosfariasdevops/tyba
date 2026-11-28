@@ -647,7 +647,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
 
-/** One overflow item per signed-in tracker (ADR 0070: linking is the user's choice), worded as a change when [work] is already linked. */
+// why: linking is the user's choice (ADR 0070), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
     val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())

@@ -53,10 +53,7 @@ private enum class Width(val label: String, val dp: Int, val height: Int, val de
     EXPANDED("expanded", 1440, 900, true),
 }
 
-/**
- * ADR 0107: the main destinations at the compact, medium and expanded window widths, light and dark, against goldens in
- * src/jvmTest/screenshots/golden. `./gradlew :sharedUI:verifyScreenshots` compares (part of `check`), `:sharedUI:recordScreenshots` rewrites.
- */
+// why: ADR 0107 goldens in src/jvmTest/screenshots/golden; `./gradlew :sharedUI:verifyScreenshots` compares, `:sharedUI:recordScreenshots` rewrites.
 @OptIn(ExperimentalTestApi::class)
 class ScreenshotTest {
     private val golden = File(checkNotNull(System.getProperty("screenshots.dir")) { "run through :sharedUI:verifyScreenshots" })

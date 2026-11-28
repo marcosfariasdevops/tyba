@@ -42,29 +42,20 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
-/** The step one wheel notch moves a row, as a desktop list scrolls by. */
 internal val WheelStep: Dp = 64.dp
 
-/**
- * The row's share of a wheel event, in pixels (positive scrolls forward), or null when the event belongs to the page: a horizontal delta
- * (trackpad swipe, tilt wheel) always goes to the row, a vertical one only with Shift held. [delta] is the event's scrollDelta, [stepPx] one notch.
- */
+// why: a horizontal delta (trackpad swipe, tilt wheel) always goes to the row, a vertical one only with Shift; else the event belongs to the page.
 internal fun horizontalWheelDelta(delta: Offset, shift: Boolean, stepPx: Float): Float? = when {
     abs(delta.x) > abs(delta.y) -> delta.x * stepPx
     shift && delta.y != 0f -> delta.y * stepPx
     else -> null
 }
 
-/** Which edge buttons show: none without a hovering mouse; back only when the row can scroll backward, forward only when it can scroll forward. */
 internal fun edgeButtons(hovered: Boolean, canBack: Boolean, canForward: Boolean): Pair<Boolean, Boolean> = Pair(hovered && canBack, hovered && canForward)
 
-/** How far an edge button pages: one viewport, so the next unseen card lands at the start. */
+// why: one viewport, so the next unseen card lands at the start.
 internal fun pageDistance(viewportPx: Int): Float = viewportPx.toFloat()
 
-/**
- * A horizontal lazy row ([content], built on [state]) that a mouse can scroll: wheel and trackpad per [horizontalWheelDelta], click-and-drag,
- * and on hover round back/forward buttons at its edges. Touch input goes to the row untouched.
- */
 @Composable
 internal fun HorizontalScrollFrame(state: ScrollableState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }

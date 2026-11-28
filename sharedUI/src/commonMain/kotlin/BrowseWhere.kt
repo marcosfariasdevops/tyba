@@ -25,16 +25,12 @@ internal fun typeSources(type: ContentType?, sources: List<CatalogSource>): List
 /** The section [pin] points at, or null while its source's sections load. */
 internal fun CatalogState.sectionOf(pin: ShelfPin): CatalogSection? = sources.firstOrNull { it.key == pin.sourceKey }?.sections?.firstOrNull { it.id == pin.sectionId }
 
-/** The type of [pin]'s shelf: its section's when known, else the one it showed last time ([labels]). */
 internal fun CatalogState.shelfType(pin: ShelfPin, labels: Map<ShelfPin, ShelfLabel>): ContentType? = sectionOf(pin)?.type ?: labels[pin]?.type
 
 /** The pins that show as shelves on [type]'s home, in order; a pin whose type is not known yet (not even from [labels]) is left out. */
 internal fun CatalogState.shelvesOf(type: ContentType?, labels: Map<ShelfPin, ShelfLabel> = emptyMap()): List<ShelfPin> = pins.filter { shelfType(it, labels) == type }
 
-/**
- * Browse before its catalog has loaded, from what is known at once: [sources] (the feedable ones), the stored [pins] (null: never edited, so the
- * shelves last shown, [labels], stand), and [labels]' types. Sections are not listed yet (null) and the state is loading.
- */
+// why: null pins means never edited, so the shelves last shown (labels) stand; sections are unlisted (null) and the state is loading.
 internal fun provisionalCatalog(sources: List<BrowseSource>, pins: List<ShelfPin>?, labels: List<ShelfLabel>, hidden: Boolean): CatalogState {
     val keys = sources.map { it.key }.toSet()
     val shown = if (hidden) emptyList() else (pins ?: labels.map { it.pin }).filter { it.sourceKey in keys }
@@ -59,7 +55,7 @@ internal fun searchedKeys(only: String?, widened: Boolean, place: List<String>, 
 /** How many rows of each source the grouped results show: all of them when one source is in scope, else the first few. */
 internal fun rowsPerSource(sources: Int): Int = if (sources <= 1) Int.MAX_VALUE else 3
 
-/** How many rows of cards a source page's shelves show: two when the page has a single pinned section, so it fills the page; else one each. */
+// why: a page with a single pinned section shows two rows so it fills the page; else one each.
 internal fun shelfRows(pinCount: Int): Int = if (pinCount == 1) 2 else 1
 
 /**

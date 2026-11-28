@@ -121,10 +121,7 @@ internal class CatalogView(
     val provisional: Boolean = false,
 )
 
-/**
- * The session's catalog showing [feedable]. While it loads the view is provisional: drawn from the installed sources, the stored pins and the cached shelf labels,
- * with no edits. The edits run on the session's scope, so a pin made as a page closes still lands.
- */
+// why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
 @Composable
 internal fun rememberCatalogView(library: Library, session: BrowseSession, feedable: List<BrowseSource>): CatalogView {
     LaunchedEffect(feedable) { session.catalog.show(feedable) }

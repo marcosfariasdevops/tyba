@@ -13,7 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Settings > Reader: the defaults every work opens with until it is given its own value in the reader (ADR 0104). */
+// why: these are the defaults every work opens with until it gets its own value in the reader (ADR 0104).
 @Composable
 internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.READER_READING, shown) {
