@@ -1091,9 +1091,12 @@ class ControllerTest {
         l.set(TunnelOnPref, true)
         l.tunnelControl.start()
         until { l.tunnelControl.state.value == TunnelState.Up("s1") }
+        // why: the rotation's settle wait runs on runTest's virtual time while the tunnel comes up on real IO, so wait for the real state before the next play
         c.play(rss("a"))
+        until { l.tunnelControl.state.value == TunnelState.Up("s2") }
         assertEquals(listOf("s1", "s2"), tunnel.started)
         c.play(rss("b"))
+        until { l.tunnelControl.state.value == TunnelState.Up("s1") }
         assertEquals(listOf("s1", "s2", "s1"), tunnel.started)
         c.play(rss("b"))
         assertEquals(3, tunnel.started.size)
