@@ -60,7 +60,44 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_actions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_lan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_last
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_vpn
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_addresses_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_other_protocol
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_protocol
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_check
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_check_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_checking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_connected_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_copied
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_connected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_sync
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_paired_at
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_no
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_yes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_syncs_nothing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_syncs_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unknown_yet
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_vpn_address_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_never_synced
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -73,12 +110,10 @@ import java.time.format.FormatStyle
 internal val requestedDevicePage = mutableStateOf<String?>(null)
 
 /** The icon of a paired device: a phone for Android, a computer otherwise. */
-internal fun deviceIcon(p: PeerOverview): ImageVector =
-    if (p.details.platform?.startsWith("Android") ?: looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer
+internal fun deviceIcon(p: PeerOverview): ImageVector = if (p.details.platform?.startsWith("Android") ?: looksLikePhone(p.device.name)) Icons.Default.Smartphone else Icons.Default.Computer
 
 // why: before a peer's hello said its platform, a name guess picks the icon; Android names carry the model, desktops a host name
-private fun looksLikePhone(name: String): Boolean =
-    listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
+private fun looksLikePhone(name: String): Boolean = listOf("pixel", "galaxy", "phone", "moto", "xiaomi", "redmi", "oneplus", "tablet", "tab ", "pad", "sm-").any { name.lowercase().contains(it) }
 
 /**
  * Settings › Devices › one paired device (#83): what it is, how it is reached and what it syncs, a check of its addresses,
@@ -191,8 +226,7 @@ private fun appLine(app: String?, protocol: Int?): String? {
     return if (protocol == SYNC_PROTOCOL) line else stringResource(Res.string.devices_app_other_protocol, line, SYNC_PROTOCOL.toString())
 }
 
-private fun dateText(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+private fun dateText(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
 private val AddressSource.short
     get() = when (this) {
@@ -202,8 +236,7 @@ private val AddressSource.short
     }
 
 @Composable
-private fun FactLabel(text: String) =
-    Text(text, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+private fun FactLabel(text: String) = Text(text, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun Fact(title: String, value: String) = Column(Modifier.padding(top = Spacing.xs)) {
@@ -238,21 +271,20 @@ internal fun CopyChip(kind: String, address: String, onContainer: Boolean = fals
 
 /** Check connection with a spinner while it runs; [onContainer]: drawn on a coloured card. */
 @Composable
-internal fun CheckButton(running: Boolean, onContainer: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    OutlinedButton(
-        onClick,
-        modifier,
-        enabled = !running,
-        colors = if (onContainer) ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current) else ButtonDefaults.outlinedButtonColors(),
-    ) {
-        if (running) {
-            CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-        } else {
-            Icon(Icons.Default.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
-        }
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(if (running) Res.string.devices_checking else Res.string.devices_check))
+internal fun CheckButton(running: Boolean, onContainer: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = OutlinedButton(
+    onClick,
+    modifier,
+    enabled = !running,
+    colors = if (onContainer) ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current) else ButtonDefaults.outlinedButtonColors(),
+) {
+    if (running) {
+        CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+    } else {
+        Icon(Icons.Default.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
     }
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(stringResource(if (running) Res.string.devices_checking else Res.string.devices_check))
+}
 
 @Composable
 private fun DeviceActions(library: Library, p: PeerOverview, onRemoved: () -> Unit) {

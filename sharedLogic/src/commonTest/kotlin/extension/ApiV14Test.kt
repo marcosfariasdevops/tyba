@@ -19,8 +19,7 @@ import kotlin.test.assertTrue
 
 class ApiV14Test {
     private val all = setOf(Capability.SEARCH, Capability.FEED, Capability.LIVE)
-    private fun m(sources: List<SourceSpec> = listOf(SourceSpec("videos", "Videos"), SourceSpec("live", "Live", capabilities = setOf(Capability.LIVE))), minApi: String = "1.14.0", caps: Set<Capability> = all) =
-        manifest(minApi = minApi).copy(capabilities = caps, sources = sources)
+    private fun m(sources: List<SourceSpec> = listOf(SourceSpec("videos", "Videos"), SourceSpec("live", "Live", capabilities = setOf(Capability.LIVE))), minApi: String = "1.14.0", caps: Set<Capability> = all) = manifest(minApi = minApi).copy(capabilities = caps, sources = sources)
 
     // each function returns [arguments.length, last argument]: the source must come last, after the call's own (null) arguments
     private val code = """
@@ -42,11 +41,9 @@ class ApiV14Test {
     };
     """
 
-    private suspend fun rt(sourceId: String? = null, sources: List<SourceSpec> = m().sources) =
-        ExtensionRuntime.load(VerifiedExtension(m(sources), code), { error("no http") }, MemoryStore(), sourceId = sourceId)
+    private suspend fun rt(sourceId: String? = null, sources: List<SourceSpec> = m().sources) = ExtensionRuntime.load(VerifiedExtension(m(sources), code), { error("no http") }, MemoryStore(), sourceId = sourceId)
 
-    private fun arity(id: String, n: Int, last: String?) =
-        assertEquals("""{"n":$n${last?.let { ",\"last\":\"$it\"" } ?: ""}}""", id)
+    private fun arity(id: String, n: Int, last: String?) = assertEquals("""{"n":$n${last?.let { ",\"last\":\"$it\"" } ?: ""}}""", id)
 
     @Test fun everyCallEndsWithTheSource() = runTest {
         rt("live").use { r ->

@@ -59,7 +59,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_follow_order
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_link
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_play_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_plays_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_plays_from_order
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_prefer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_shared_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_shared_episode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_shared_issue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_shared_track
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_similar_titles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_entry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_entry_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -173,7 +197,7 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
             TextButton({ open = !open }) {
                 Text(
                     stringResource(Res.string.match_suggested_matches, s.matches.size) + " · " +
-                        stringResource(if (open) Res.string.match_suggested_hide else Res.string.match_suggested_show)
+                        stringResource(if (open) Res.string.match_suggested_hide else Res.string.match_suggested_show),
                 )
             }
         }
@@ -240,8 +264,7 @@ internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
 
 /** The media link page's choice of where its copies play: the source order, or one of its members' sources. */
 @Composable
-internal fun preferenceLabel(preferred: String?, installed: List<InstalledExtension>): String =
-    if (preferred == null) stringResource(Res.string.match_plays_from_order) else stringResource(Res.string.match_plays_from, sourceLabel(preferred, installed))
+internal fun preferenceLabel(preferred: String?, installed: List<InstalledExtension>): String = if (preferred == null) stringResource(Res.string.match_plays_from_order) else stringResource(Res.string.match_plays_from, sourceLabel(preferred, installed))
 
 @Composable
 internal fun PreferenceChoices(sources: List<String>, preferred: String?, installed: List<InstalledExtension>, onPick: (String?) -> Unit) {

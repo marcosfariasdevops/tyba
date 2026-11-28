@@ -98,7 +98,85 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_settings_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_theme
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_backup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_connection
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_available_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_about_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_appearance_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_data_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_datasaver_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_devices_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_distractions_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_downloads_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_extensions_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_integrations_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_language_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_playback_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_privacy_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_reader_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_shortcuts_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_updates_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -129,7 +207,8 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
     DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.APP),
     SHORTCUTS(Icons.Default.Keyboard, Res.string.shortcuts_title, Res.string.settings_shortcuts_hint, CategoryGroup.APP, desktopOnly = true),
-    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT);
+    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT),
+    ;
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
@@ -543,17 +622,14 @@ private fun RowTile(
 internal val TrailingIcon = Modifier.offset(x = Spacing.md)
 
 @Composable
-internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
+internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
-internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) =
-    RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) = RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 @Composable
-internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
-    RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) = RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable

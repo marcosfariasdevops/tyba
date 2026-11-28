@@ -127,7 +127,7 @@ class BackupSectionsTest {
         lib.restoreBackup(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["PERSONALIZATION","NETWORK"],"tables":{"personalization":{"device.lock.secret":"x","device.theme.mode":"\"DARK\""},"network":{"device.net.proxy.user":"u"}}}""",
-            )
+            ),
         )
         assertNull(lib.db.settings().get("device.lock.secret"))
         assertNull(lib.db.settings().get("device.net.proxy.user"))

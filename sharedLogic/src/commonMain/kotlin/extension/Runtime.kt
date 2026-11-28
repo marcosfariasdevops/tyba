@@ -56,10 +56,9 @@ public class MemoryStore : ExtensionStore {
 @Serializable
 internal data class HtmlNode(val text: String, val html: String, val attrs: Map<String, String>)
 
-internal fun htmlSelect(source: String, css: String): List<HtmlNode> =
-    Ksoup.parse(source).select(css).map { el ->
-        HtmlNode(el.text(), el.outerHtml(), el.attributes().associate { it.key to it.value })
-    }
+internal fun htmlSelect(source: String, css: String): List<HtmlNode> = Ksoup.parse(source).select(css).map { el ->
+    HtmlNode(el.text(), el.outerHtml(), el.attributes().associate { it.key to it.value })
+}
 
 private val PRELUDE = """
 (() => {
@@ -150,8 +149,7 @@ public class ExtensionRuntime private constructor(
             throw ExtensionRejected("${manifest.id}.$fn timed out")
         }
     }
-    public suspend fun creator(id: String): Creator =
-        call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun creator(id: String): Creator = call<Creator>("creator", JsonPrimitive(id)).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun uploads(creatorId: String, cursor: String? = null): Page<Item> = call("uploads", JsonPrimitive(creatorId), cursor.js())
     public suspend fun tabItems(creatorId: String, tab: CreatorTab, cursor: String? = null): Page<Item> {
         require(tab == CreatorTab.SHORTS || tab == CreatorTab.LIVE) { "tabItems: $tab is not a paged item tab" }
@@ -173,14 +171,13 @@ public class ExtensionRuntime private constructor(
     public fun commentSorts(): List<CommentSort> = manifest.commentSortsOf(sourceId)
 
     // why: the sort is passed only when the manifest lists orders, so an older `comments(id, cursor, source)` still finds the source in third place
-    public suspend fun comments(id: String, cursor: String? = null, sort: CommentSort? = null): Page<Comment>? =
-        if (!implements("comments")) {
-            null
-        } else if (commentSorts().isEmpty()) {
-            call("comments", JsonPrimitive(id), cursor.js())
-        } else {
-            call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
-        }
+    public suspend fun comments(id: String, cursor: String? = null, sort: CommentSort? = null): Page<Comment>? = if (!implements("comments")) {
+        null
+    } else if (commentSorts().isEmpty()) {
+        call("comments", JsonPrimitive(id), cursor.js())
+    } else {
+        call("comments", JsonPrimitive(id), cursor.js(), sort?.id.js())
+    }
 
     // why: extensions before API 1.20.0 lack suggestions; they offer none
     public suspend fun suggestions(query: String): List<String> = if (implements("suggestions")) call("suggestions", JsonPrimitive(query)) else emptyList()
@@ -189,10 +186,8 @@ public class ExtensionRuntime private constructor(
     public suspend fun hasSeries(): Boolean = implements("series")
 
     /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
-    public suspend fun series(id: String, languages: List<String>? = null): Series =
-        call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
-    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> =
-        call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
+    public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
+    public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> = call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
 
     // why: extensions before API 1.30.0 lack tagged; their tags open nothing
     public suspend fun hasTagged(): Boolean = implements("tagged")
@@ -208,8 +203,7 @@ public class ExtensionRuntime private constructor(
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))
-    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> =
-        call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
+    public suspend fun segments(source: String, itemId: String, url: String): List<Segment> = call("segments", JsonPrimitive(source), JsonPrimitive(itemId), JsonPrimitive(url))
 
     public suspend fun chat(id: String): ChatEndpoint {
         val ep = call<ChatEndpoint>("chat", JsonPrimitive(id))

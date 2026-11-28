@@ -1,7 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DismissedLinksPref
@@ -17,7 +25,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rematchAll
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSourceOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_dismiss
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_matches
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_suggested_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -38,8 +51,7 @@ class MediaLinkMatchingTest {
     private val yt = Subscription("youtube", "UCa", "Alice")
     private val pt = Subscription("peertube", "alice@pt", "alice")
 
-    private fun item(sub: Subscription, id: String, title: String, at: Long) =
-        FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = 600, publishedAtMillis = at, fetchedAtMillis = now)
+    private fun item(sub: Subscription, id: String, title: String, at: Long) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = 600, publishedAtMillis = at, fetchedAtMillis = now)
 
     private val pairs = (1..3).flatMap { i -> listOf(item(yt, "y$i", "Talk number $i", now - i * day), item(pt, "p$i", "talk number $i", now - i * day + 60_000)) }
 

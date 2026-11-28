@@ -78,7 +78,7 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
             transcripts = encodeTranscripts(
                 e.kids("podcast:transcript").mapNotNull { t ->
                     t.at("url")?.let { TranscriptRef(it, t.at("type")) }
-                }
+                },
             ),
         )
     }

@@ -104,7 +104,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 val b = bodies[u] ?: u.encodeToByteArray()
                 respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
             }
-        }
+        },
     )
     val m: DownloadManager
 

@@ -14,8 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AppLockTest {
-    private fun TestScope.lock(enabled: Boolean = true, timeout: LockTimeout = LockTimeout.ONE_MINUTE) =
-        AppLock(backgroundScope) { testScheduler.currentTime }.apply { configure(enabled, timeout) }
+    private fun TestScope.lock(enabled: Boolean = true, timeout: LockTimeout = LockTimeout.ONE_MINUTE) = AppLock(backgroundScope) { testScheduler.currentTime }.apply { configure(enabled, timeout) }
 
     @Test fun coldStartLocksOnlyWhenEnabled() = runTest {
         val unread = AppLock(backgroundScope) { 0 }
@@ -109,6 +108,5 @@ class AppLockTest {
     }
 
     // why: the prefs come from the database on a real dispatcher, so the test scheduler cannot drive them.
-    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T =
-        withContext(Dispatchers.Default) { withTimeout(5_000) { first(until) } }
+    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T = withContext(Dispatchers.Default) { withTimeout(5_000) { first(until) } }
 }

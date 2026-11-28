@@ -31,5 +31,4 @@ private fun urlAllowed(s: String, roots: List<File>): Boolean {
 }
 
 // why: canonical paths stop ".." and symlink escapes, as in DownloadStore.managed
-private fun under(f: File, roots: List<File>): Boolean =
-    runCatching { f.canonicalFile.toPath().let { p -> roots.any { p.startsWith(it.canonicalFile.toPath()) } } }.getOrDefault(false)
+private fun under(f: File, roots: List<File>): Boolean = runCatching { f.canonicalFile.toPath().let { p -> roots.any { p.startsWith(it.canonicalFile.toPath()) } } }.getOrDefault(false)

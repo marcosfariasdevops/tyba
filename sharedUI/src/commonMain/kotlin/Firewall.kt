@@ -26,7 +26,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PORT
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_android
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_firewalld
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_macos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_ufw
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_after_windows
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_detected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_every
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_intro
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_android
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_firewalld
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_macos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_ufw
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_os_windows
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_moved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_tcp
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.firewall_port_udp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
@@ -62,11 +81,9 @@ internal fun hostFirewall(osName: String, vmName: String, osRelease: String?): H
 }
 
 // why: inside the Flatpak /etc is the runtime's, and the host's os-release is mounted at /run/host
-private fun readOsRelease(): String? =
-    listOf("/run/host/os-release", "/etc/os-release").map(::File).firstOrNull { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }
+private fun readOsRelease(): String? = listOf("/run/host/os-release", "/etc/os-release").map(::File).firstOrNull { it.isFile }?.let { runCatching { it.readText() }.getOrNull() }
 
-private fun thisHostFirewall(): HostFirewall =
-    hostFirewall(System.getProperty("os.name").orEmpty(), System.getProperty("java.vm.name").orEmpty(), readOsRelease())
+private fun thisHostFirewall(): HostFirewall = hostFirewall(System.getProperty("os.name").orEmpty(), System.getProperty("java.vm.name").orEmpty(), readOsRelease())
 
 /**
  * The commands that let other devices in on [port] and mDNS. firewalld and ufw get a named "tyba" service or app profile,

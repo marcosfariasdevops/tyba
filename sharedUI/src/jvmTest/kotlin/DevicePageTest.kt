@@ -1,6 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
@@ -8,7 +15,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PROTOCOL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_last_counts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relays_yes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_type_subscriptions
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -36,8 +48,7 @@ class DevicePageTest {
         }
     }
 
-    private fun ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val library = paired()

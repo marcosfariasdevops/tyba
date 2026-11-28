@@ -75,11 +75,10 @@ internal suspend fun Library.notifyingChannels(subs: List<Subscription>): Set<Su
 }
 
 /** Whether any subscription is in the Frequent watch tier now. */
-public fun Library.hasFrequentChannels(): Flow<Boolean> =
-    combine(db.subscriptions().observe(), db.history().observe()) { subs, history ->
-        val tiers = watchTiers(history, clock())
-        subs.any { tiers[it.key]?.tier == WatchTier.FREQUENT }
-    }
+public fun Library.hasFrequentChannels(): Flow<Boolean> = combine(db.subscriptions().observe(), db.history().observe()) { subs, history ->
+    val tiers = watchTiers(history, clock())
+    subs.any { tiers[it.key]?.tier == WatchTier.FREQUENT }
+}
 
 /** Hands [items] to the platform; a failure to post never fails the refresh. */
 internal suspend fun Library.announce(items: List<FeedItem>) {

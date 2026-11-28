@@ -16,8 +16,7 @@ import kotlin.test.assertTrue
 
 private typealias Targets = List<Pair<String, String?>>
 
-private fun okResult(key: String, vararg ids: String, cursor: String? = null) =
-    SourceResult(key, key, null, ids.map { Item(it, ContentType.VIDEO, it, "https://e/$it") }, cursor, null)
+private fun okResult(key: String, vararg ids: String, cursor: String? = null) = SourceResult(key, key, null, ids.map { Item(it, ContentType.VIDEO, it, "https://e/$it") }, cursor, null)
 
 private fun badResult(key: String, msg: String) = SourceResult(key, key, null, emptyList(), null, msg)
 

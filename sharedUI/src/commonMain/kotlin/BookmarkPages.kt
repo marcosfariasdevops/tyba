@@ -62,7 +62,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_items
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_play_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_unknown_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -71,8 +81,7 @@ import org.jetbrains.compose.resources.stringResource
 private fun channelName(c: BookmarkChannel) = c.name ?: stringResource(Res.string.bookmarks_unknown_channel)
 
 @Composable
-private fun channelLine(c: BookmarkChannel) =
-    pluralStringResource(Res.plurals.bookmarks_count, c.count, c.count) + " · " + pluralStringResource(Res.plurals.bookmarks_items, c.items.size, c.items.size)
+private fun channelLine(c: BookmarkChannel) = pluralStringResource(Res.plurals.bookmarks_count, c.count, c.count) + " · " + pluralStringResource(Res.plurals.bookmarks_items, c.items.size, c.items.size)
 
 /** A channel in Library › Bookmarks, as a playlist card or row: its latest items' mosaic with the bookmark count. */
 @Composable

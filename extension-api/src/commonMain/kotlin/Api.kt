@@ -107,8 +107,7 @@ public enum class ContentRating { SAFE, SUGGESTIVE, EROTICA, PORNOGRAPHIC }
 public object ContentRatingSerializer : KSerializer<ContentRating> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentRating", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentRating): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): ContentRating =
-        decoder.decodeString().let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
+    override fun deserialize(decoder: Decoder): ContentRating = decoder.decodeString().let { s -> ContentRating.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentRating.PORNOGRAPHIC }
 }
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
@@ -137,8 +136,7 @@ public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC }
 public object ContentTypeSerializer : KSerializer<ContentType> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ContentType): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): ContentType =
-        decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
+    override fun deserialize(decoder: Decoder): ContentType = decoder.decodeString().let { s -> ContentType.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ContentType.VIDEO }
 }
 
 // why: an unknown kind from a newer extension must not fail the detail on an older host
@@ -148,8 +146,7 @@ public enum class PartsKind { PARTS, EPISODES }
 public object PartsKindSerializer : KSerializer<PartsKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("PartsKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: PartsKind): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): PartsKind =
-        decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
+    override fun deserialize(decoder: Decoder): PartsKind = decoder.decodeString().let { s -> PartsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: PartsKind.PARTS }
 }
 
 /** One part or episode of an item (API 1.14.0). [id] is what `streams(id)` and `timedComments(id, ...)` take. */
@@ -204,8 +201,7 @@ public enum class ItemKind { MEDIA, SERIES }
 public object ItemKindSerializer : KSerializer<ItemKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ItemKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: ItemKind): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): ItemKind =
-        decoder.decodeString().let { s -> ItemKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ItemKind.MEDIA }
+    override fun deserialize(decoder: Decoder): ItemKind = decoder.decodeString().let { s -> ItemKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: ItemKind.MEDIA }
 }
 
 /**
@@ -281,7 +277,8 @@ public data class Tag(val id: String, val name: String)
 public enum class ReadingMode(public val key: String) {
     VERTICAL("vertical"),
     PAGED_LTR("paged-ltr"),
-    PAGED_RTL("paged-rtl");
+    PAGED_RTL("paged-rtl"),
+    ;
 
     public companion object {
         /** The mode named [key], or null for a missing or unknown one so the host picks its default. */
@@ -585,8 +582,7 @@ public enum class UrlKind { ITEM, CREATOR, PLAYLIST, SERIES, OTHER }
 public object UrlKindSerializer : KSerializer<UrlKind> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("UrlKind", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: UrlKind): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): UrlKind =
-        decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
+    override fun deserialize(decoder: Decoder): UrlKind = decoder.decodeString().let { s -> UrlKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: UrlKind.OTHER }
 }
 
 /**
@@ -624,8 +620,7 @@ public enum class CommentPosition { SCROLL, TOP, BOTTOM }
 public object CommentPositionSerializer : KSerializer<CommentPosition> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("CommentPosition", PrimitiveKind.STRING)
     override fun serialize(encoder: Encoder, value: CommentPosition): Unit = encoder.encodeString(value.name.lowercase())
-    override fun deserialize(decoder: Decoder): CommentPosition =
-        decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }
+    override fun deserialize(decoder: Decoder): CommentPosition = decoder.decodeString().let { s -> CommentPosition.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } ?: CommentPosition.SCROLL }
 }
 
 /** A comment shown at a point of the video (API 1.14.0). [color]: `#RRGGBB`, null for white. */
@@ -649,7 +644,8 @@ public data class TimedComments(val comments: List<TimedComment> = emptyList(), 
  */
 public enum class CommentSort(public val id: String) {
     TOP("top"),
-    NEWEST("newest");
+    NEWEST("newest"),
+    ;
 
     public companion object {
         /** The sort named [id], or null for an id this API does not know. */

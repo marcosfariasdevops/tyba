@@ -84,7 +84,8 @@ public enum class Shortcut(public val group: ShortcutGroup, keys: List<String>, 
     ToggleSubtitles(ShortcutGroup.View, listOf("c"), player = PlayerAction.ToggleSubtitles),
     ToggleStats(ShortcutGroup.View, listOf("i"), player = PlayerAction.ToggleStats),
     AddBookmark(ShortcutGroup.View, listOf("b"), player = PlayerAction.AddBookmark),
-    Screenshot(ShortcutGroup.View, listOf("ctrl+s"), player = PlayerAction.Screenshot);
+    Screenshot(ShortcutGroup.View, listOf("ctrl+s"), player = PlayerAction.Screenshot),
+    ;
 
     public val defaults: List<KeyCombo> = keys.map { requireNotNull(KeyCombo.parse(it)) { "$name: bad default $it" } }
 }
@@ -94,7 +95,8 @@ public enum class FixedShortcut(keys: List<String>) {
     Search(listOf("ctrl+k")),
     Lock(listOf("ctrl+l")),
     Leave(listOf("esc")),
-    JumpTo(('0'..'9').map { it.toString() });
+    JumpTo(('0'..'9').map { it.toString() }),
+    ;
 
     public val keys: List<KeyCombo> = keys.map { requireNotNull(KeyCombo.parse(it)) }
 }
@@ -138,8 +140,7 @@ public class Keymap private constructor(public val overrides: Map<Shortcut, List
     /** The action [combo] triggers, if any. */
     public fun actionFor(combo: KeyCombo): Shortcut? = holders[combo]
 
-    public fun owner(combo: KeyCombo): KeyOwner? =
-        FixedShortcut.entries.firstOrNull { combo in it.keys }?.let { KeyOwner.Fixed(it) } ?: holders[combo]?.let { KeyOwner.Action(it) }
+    public fun owner(combo: KeyCombo): KeyOwner? = FixedShortcut.entries.firstOrNull { combo in it.keys }?.let { KeyOwner.Fixed(it) } ?: holders[combo]?.let { KeyOwner.Action(it) }
 
     /** Whether [shortcut] has the keys it ships with. */
     public fun isDefault(shortcut: Shortcut): Boolean = shortcut !in overrides
@@ -152,8 +153,7 @@ public class Keymap private constructor(public val overrides: Map<Shortcut, List
         return set(shortcut, (if (index == null || index !in now.indices) now + combo else now.toMutableList().also { it[index] = combo }).distinct())
     }
 
-    private fun set(shortcut: Shortcut, keys: List<KeyCombo>): Keymap =
-        Keymap(if (keys == shortcut.defaults) overrides - shortcut else overrides + (shortcut to keys))
+    private fun set(shortcut: Shortcut, keys: List<KeyCombo>): Keymap = Keymap(if (keys == shortcut.defaults) overrides - shortcut else overrides + (shortcut to keys))
 
     /** Gives [combo] to [shortcut], in place of its key at [index] or added when [index] is null; says why not when it cannot. */
     public fun bind(shortcut: Shortcut, index: Int?, combo: KeyCombo): Bind {

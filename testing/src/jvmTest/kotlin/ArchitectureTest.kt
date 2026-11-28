@@ -11,8 +11,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
 
-    private fun assertNone(rule: String, found: List<String>) =
-        assertTrue(found.isEmpty(), "$rule: $found")
+    private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
 
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 

@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.stateIn
 /** Where a setting lives: [DEVICE] stays on this device (backups neither export nor restore it); [SYNCED] travels in backups. */
 public enum class PrefScope {
     DEVICE,
-    SYNCED;
+    SYNCED,
+    ;
 
     public companion object {
         /** The scope of a stored row, read from its key, so rows without a [Pref] (older or unknown keys) follow the same rule. */
@@ -68,7 +69,6 @@ public fun stringPref(key: String, scope: PrefScope, default: String = ""): Pref
 /** Null (the default) deletes the key. */
 public fun optionalStringPref(key: String, scope: PrefScope): Pref<String?> = Pref(key, scope, null, { it.orEmpty() }) { it }
 
-public inline fun <reified E : Enum<E>> enumPref(key: String, scope: PrefScope, default: E): Pref<E> =
-    Pref(key, scope, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
+public inline fun <reified E : Enum<E>> enumPref(key: String, scope: PrefScope, default: E): Pref<E> = Pref(key, scope, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
 
 public val Pref<*>.deviceOnly: Boolean get() = scope == PrefScope.DEVICE

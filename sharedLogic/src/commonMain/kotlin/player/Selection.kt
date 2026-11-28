@@ -43,14 +43,11 @@ public val AudioQualityPref: Pref<AudioQuality> = Pref(AUDIO_QUALITY_SETTING, Pr
 
 private val VIDEO = setOf(StreamKind.PROGRESSIVE, StreamKind.VIDEO_ONLY)
 
-public fun heightsOf(streams: Streams): List<Int> =
-    streams.streams.filter { it.kind in VIDEO }.mapNotNull { it.height }.distinct().sortedDescending()
+public fun heightsOf(streams: Streams): List<Int> = streams.streams.filter { it.kind in VIDEO }.mapNotNull { it.height }.distinct().sortedDescending()
 
-public fun audioLanguagesOf(streams: Streams): List<String?> =
-    streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }.map { it.language }.distinct()
+public fun audioLanguagesOf(streams: Streams): List<String?> = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY }.map { it.language }.distinct()
 
-public fun hasAdaptive(streams: Streams): Boolean =
-    streams.streams.any { it.kind == StreamKind.HLS || it.kind == StreamKind.DASH }
+public fun hasAdaptive(streams: Streams): Boolean = streams.streams.any { it.kind == StreamKind.HLS || it.kind == StreamKind.DASH }
 
 internal fun primary(tag: String?): String? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
 
@@ -61,9 +58,8 @@ public fun originalAudioOf(streams: Streams): String? {
 }
 
 /** The source's name for each audio language, when it gives one. */
-public fun audioLabelsOf(streams: Streams): Map<String?, String> =
-    streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY && it.label != null }
-        .groupBy { it.language }.mapValues { it.value.first().label!! }
+public fun audioLabelsOf(streams: Streams): Map<String?, String> = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY && it.label != null }
+    .groupBy { it.language }.mapValues { it.value.first().label!! }
 
 /** [AUDIO_SETTING] value for "always the original audio". */
 public const val ORIGINAL_AUDIO: String = "original"
@@ -86,12 +82,10 @@ public fun translatedSubtitle(streams: Streams, language: String, label: String?
 }
 
 /** The language spoken: the audio playing, else the source's speech-recognised captions; null when unknown. */
-public fun spokenLanguage(streams: Streams, audioLanguage: String?): String? =
-    audioLanguage ?: streams.subtitles.firstOrNull { it.auto }?.language
+public fun spokenLanguage(streams: Streams, audioLanguage: String?): String? = audioLanguage ?: streams.subtitles.firstOrNull { it.auto }?.language
 
 /** True when [streams] has captions of their own in [language]. */
-public fun hasSubtitle(streams: Streams, language: String): Boolean =
-    streams.subtitles.any { primary(it.language) == primary(language) }
+public fun hasSubtitle(streams: Streams, language: String): Boolean = streams.subtitles.any { primary(it.language) == primary(language) }
 
 // why: nothing within the cap falls back to the lowest bitrate, so data saver never picks the biggest stream
 internal fun bestAudio(streams: Streams, language: String?, maxBitrate: Long? = null): Stream? {

@@ -37,7 +37,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_assets
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_gradle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_libraries
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_license
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_native
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_version
 import org.jetbrains.compose.resources.stringResource
 
 internal const val SOURCE_URL = "https://gitlab.com/marcosFariasDev/tyba"
@@ -56,8 +63,7 @@ private val NativeProjects = listOf(
 private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
-private fun aboutFile(name: String): String? =
-    produceState<String?>(null) { value = runCatching { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
+private fun aboutFile(name: String): String? = produceState<String?>(null) { value = runCatching { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
 
 @Composable
 internal fun AboutSettings(shown: SettingsSection?) {
@@ -109,21 +115,19 @@ internal fun AboutSettings(shown: SettingsSection?) {
 }
 
 @Composable
-internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
-                AppBar(title, onClose)
-                content()
-            }
+internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize()) {
+            AppBar(title, onClose)
+            content()
         }
     }
+}
 
 @Composable
-internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
-    }
+internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
+}
 
 /** One "## version - date" section of CHANGELOG.md: its [title] and the raw lines below it. */
 internal data class ChangelogRelease(val title: String, val lines: List<String>)

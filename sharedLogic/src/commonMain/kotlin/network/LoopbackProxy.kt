@@ -135,12 +135,11 @@ public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
     return null
 }
 
-public fun hostPort(target: String, default: Int): Pair<String, Int> =
-    if (target.startsWith("[")) {
-        target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
-    } else {
-        target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
-    }
+public fun hostPort(target: String, default: Int): Pair<String, Int> = if (target.startsWith("[")) {
+    target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
+} else {
+    target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
+}
 
 /** Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver. */
 public fun dialLikeApp(host: String, port: Int): Upstream {

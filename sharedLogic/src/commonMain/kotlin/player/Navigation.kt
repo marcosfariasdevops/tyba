@@ -142,8 +142,7 @@ internal class Navigation(val source: NavigationSource) {
     }
 
     /** The queue's next item, else the next entry when one may follow. */
-    suspend fun nextItem(np: NowPlaying?): PlayItem? =
-        // why: the cached queue can lag the table by one emission, so the table decides
+    suspend fun nextItem(np: NowPlaying?): PlayItem? = // why: the cached queue can lag the table by one emission, so the table decides
         source.advanceQueue() ?: if (np != null && entryMayFollow(np)) source.nextEntry(np) else null
 
     /** The queue's previous item, else the previous entry, else the back-stack's last (removed); null: restart. */

@@ -61,14 +61,11 @@ class TrackerPushTest {
         }
     }
 
-    private suspend fun signIn(service: TrackerService, expiresAt: Long = now + 10 * 86_400_000L, refresh: String? = if (service == mal) "r" else null) =
-        library.set(trackerAccountPref(service), TrackerAccount("tok", refresh, expiresAt, "Ann", "cid"))
+    private suspend fun signIn(service: TrackerService, expiresAt: Long = now + 10 * 86_400_000L, refresh: String? = if (service == mal) "r" else null) = library.set(trackerAccountPref(service), TrackerAccount("tok", refresh, expiresAt, "Ann", "cid"))
 
-    private suspend fun work(id: String, type: ContentType = ContentType.COMIC, progress: Int = 0, score: Int? = null): TrackedWork =
-        TrackedWork("x", id, type, "T" + id, progress = progress, score = score, addedAtMillis = 1, updatedAtMillis = 1).also { library.db.tracked().upsert(it) }
+    private suspend fun work(id: String, type: ContentType = ContentType.COMIC, progress: Int = 0, score: Int? = null): TrackedWork = TrackedWork("x", id, type, "T" + id, progress = progress, score = score, addedAtMillis = 1, updatedAtMillis = 1).also { library.db.tracked().upsert(it) }
 
-    private suspend fun link(id: String, scheme: String, remote: String, confirmed: Boolean = true) =
-        library.db.externalIds().put(ExternalId(LocalKeys.tracked("x", id), scheme, remote, ExternalIdOrigin.USER, confirmed, 1))
+    private suspend fun link(id: String, scheme: String, remote: String, confirmed: Boolean = true) = library.db.externalIds().put(ExternalId(LocalKeys.tracked("x", id), scheme, remote, ExternalIdOrigin.USER, confirmed, 1))
 
     private suspend fun push() = library.pushTrackersOnce(pace = Duration.ZERO)
 

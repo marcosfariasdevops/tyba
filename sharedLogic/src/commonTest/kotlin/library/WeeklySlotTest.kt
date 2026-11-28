@@ -11,8 +11,7 @@ private val SP = ZoneId.of("America/Sao_Paulo")
 private val UTC = ZoneId.of("UTC")
 private const val MIN = 60_000L
 
-private fun at(zone: ZoneId, month: Int, day: Int, hour: Int, minute: Int = 0): Long =
-    ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
+private fun at(zone: ZoneId, month: Int, day: Int, hour: Int, minute: Int = 0): Long = ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
 
 // why: 2026-03-03 is a Tuesday
 private val TUESDAYS = listOf(3 to 3, 3 to 10, 3 to 17, 3 to 24, 3 to 31, 4 to 7)
@@ -49,22 +48,18 @@ class WeeklySlotTest {
 
     @Test fun neverCheckedIsDueNow() = assertEquals(0L, nextSlotCheckAt(null, null, SLOT, UTC))
 
-    @Test fun aCheckBeforeTheWindowWaitsForTheFirstWindowCheck() =
-        assertEquals(S + 30 * MIN, nextSlotCheckAt(S - 3 * HOUR_MILLIS, S - 7 * DAY_MILLIS, SLOT, UTC))
+    @Test fun aCheckBeforeTheWindowWaitsForTheFirstWindowCheck() = assertEquals(S + 30 * MIN, nextSlotCheckAt(S - 3 * HOUR_MILLIS, S - 7 * DAY_MILLIS, SLOT, UTC))
 
     @Test fun insideTheWindowWithNoUploadTheNextHourlyStepIsDue() {
         assertEquals(S + 90 * MIN, nextSlotCheckAt(S + 30 * MIN, S - 7 * DAY_MILLIS, SLOT, UTC))
         assertEquals(S + 5 * HOUR_MILLIS + 30 * MIN, nextSlotCheckAt(S + 4 * HOUR_MILLIS + 40 * MIN, S - 7 * DAY_MILLIS, SLOT, UTC))
     }
 
-    @Test fun anUploadThatLandedEndsTheWindowAndTheSafetyCheckComesNext() =
-        assertEquals(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, nextSlotCheckAt(S + 30 * MIN, S + 10 * MIN, SLOT, UTC))
+    @Test fun anUploadThatLandedEndsTheWindowAndTheSafetyCheckComesNext() = assertEquals(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, nextSlotCheckAt(S + 30 * MIN, S + 10 * MIN, SLOT, UTC))
 
-    @Test fun aMissedWindowAlsoFallsBackToTheSafetyCheck() =
-        assertEquals(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, nextSlotCheckAt(S + 5 * HOUR_MILLIS + 30 * MIN, S - 7 * DAY_MILLIS, SLOT, UTC))
+    @Test fun aMissedWindowAlsoFallsBackToTheSafetyCheck() = assertEquals(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, nextSlotCheckAt(S + 5 * HOUR_MILLIS + 30 * MIN, S - 7 * DAY_MILLIS, SLOT, UTC))
 
-    @Test fun afterTheSafetyCheckTheNextWindowIsDue() =
-        assertEquals(S + 7 * DAY_MILLIS + 30 * MIN, nextSlotCheckAt(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, S + 10 * MIN, SLOT, UTC))
+    @Test fun afterTheSafetyCheckTheNextWindowIsDue() = assertEquals(S + 7 * DAY_MILLIS + 30 * MIN, nextSlotCheckAt(S + 3 * DAY_MILLIS + 12 * HOUR_MILLIS, S + 10 * MIN, SLOT, UTC))
 
     @Test fun aDstChangeWeekKeepsSixPmLocal() {
         val ny = ZoneId.of("America/New_York")
@@ -90,6 +85,5 @@ class WeeklySlotTest {
         assertEquals(1, p.skipped)
     }
 
-    @Test fun planRoundTakesASlotChannelInsideItsWindow() =
-        assertEquals(1, plan(S + 30 * MIN, S - 7 * DAY_MILLIS, S + 90 * MIN).due.size)
+    @Test fun planRoundTakesASlotChannelInsideItsWindow() = assertEquals(1, plan(S + 30 * MIN, S - 7 * DAY_MILLIS, S + 90 * MIN).due.size)
 }

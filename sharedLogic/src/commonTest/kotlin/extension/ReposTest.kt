@@ -50,7 +50,7 @@ class ReposTest {
                     else -> return@MockEngine respond("", HttpStatusCode.NotFound)
                 }
                 respond(body)
-            }
+            },
         ) { expectSuccess = true },
     )
 

@@ -43,8 +43,7 @@ class RuntimeTest {
         HttpResponse(req.url, 200, emptyMap(), PAGE)
     }
 
-    private suspend fun load(store: ExtensionStore = MemoryStore()) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, store)
+    private suspend fun load(store: ExtensionStore = MemoryStore()) = ExtensionRuntime.load(VerifiedExtension(manifest(), BUNDLE), fetcher, store)
 
     @Test fun searchUsesHttpHtmlAndStore() = runTest {
         val store = MemoryStore()

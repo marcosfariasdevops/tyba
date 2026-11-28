@@ -51,7 +51,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_normal
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_loop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_normalize_volume
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip_silence
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_of_item
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_extend
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_timer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_speed
 import org.jetbrains.compose.resources.stringResource
 
 /** One row of the options sheet. */
@@ -183,5 +199,5 @@ internal fun optionTitle(id: OptionId): String = stringResource(
         OptionId.SKIP_SILENCE -> Res.string.player_skip_silence
         OptionId.NORMALIZE_VOLUME -> Res.string.player_normalize_volume
         OptionId.LOOP -> Res.string.player_loop
-    }
+    },
 )

@@ -122,7 +122,8 @@ public enum class ScoreScale(public val steps: List<Int>) {
     STARS_5((1..5).map { it * 20 }),
 
     // why: the scores AniList stores for its three faces
-    FACES_3(listOf(35, 60, 85));
+    FACES_3(listOf(35, 60, 85)),
+    ;
 
     /** The stored score as this scale writes it: "7", "7.5", "75", "4", or 1-3 for the faces. */
     public fun format(score: Int): String = when (this) {
@@ -297,7 +298,7 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
                 finishedOn = if (done) date(last) else null,
                 addedAtMillis = now,
                 updatedAtMillis = now,
-            )
+            ),
         )
     }
     for (s in db.subscriptions().list()) {
@@ -307,8 +308,8 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
         db.tracked().upsert(
             TrackedWork(
                 s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now
-            )
+                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now,
+            ),
         )
     }
     set(TrackingSeededPref, true)

@@ -32,7 +32,7 @@ class FeedFrequencyFilterTest {
             db.feed().upsertAll(
                 (0 until 4).map {
                     FeedItem("rss", "d$it", "daily", "Daily", ContentType.VIDEO, "Daily upload $it", "d$it", publishedAtMillis = now - it * day, fetchedAtMillis = now)
-                } + FeedItem("rss", "r1", "rare", "Rare", ContentType.VIDEO, "Rare upload", "r1", publishedAtMillis = now - day / 2, fetchedAtMillis = now)
+                } + FeedItem("rss", "r1", "rare", "Rare", ContentType.VIDEO, "Rare upload", "r1", publishedAtMillis = now - day / 2, fetchedAtMillis = now),
             )
             lib.refresh()
         }

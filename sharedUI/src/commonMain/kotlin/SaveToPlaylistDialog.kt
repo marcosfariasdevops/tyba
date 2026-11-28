@@ -66,7 +66,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistsContaining
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_first
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_pick_unsaved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_to
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,8 +84,7 @@ internal const val PICKER_SEARCH_AFTER = 12
 
 internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> = all.filter { !it.playlist.synced && !it.playlist.smart && it.playlist.builtin == null }
 
-internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> =
-    if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
+internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> = if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -88,7 +88,53 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_library_heading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listened
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_paused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_listen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_watch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_planned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_relistening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeating
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rereading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rewatching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_100
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10d
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_3
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_updated
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -204,8 +250,7 @@ internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStat
 }
 
 @Composable
-private fun ListHeading(text: String) =
-    Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+private fun ListHeading(text: String) = Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
 private enum class TrackSort(val label: StringResource) {
     UPDATED(Res.string.tracking_sort_updated),

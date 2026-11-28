@@ -13,10 +13,8 @@ import kotlin.test.assertTrue
 
 class HistoryDevicesTest {
     private fun item(id: String) = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", "c", "C")
-    private fun entry(id: String, device: String?, at: Long = 1, name: String? = device?.uppercase()) =
-        HistoryEntry("rss", id, ContentType.VIDEO, "T$id", "u", lastWatchedAtMillis = at, deviceId = device, deviceName = name)
-    private fun session(id: String, device: String?, start: Long = 1, name: String? = device?.uppercase()) =
-        WatchSession("rss", id, ContentType.VIDEO, "T$id", "c", "C", start, start + 20_000, 20_000, device, name)
+    private fun entry(id: String, device: String?, at: Long = 1, name: String? = device?.uppercase()) = HistoryEntry("rss", id, ContentType.VIDEO, "T$id", "u", lastWatchedAtMillis = at, deviceId = device, deviceName = name)
+    private fun session(id: String, device: String?, start: Long = 1, name: String? = device?.uppercase()) = WatchSession("rss", id, ContentType.VIDEO, "T$id", "c", "C", start, start + 20_000, 20_000, device, name)
 
     @Test fun everyRecordCarriesThisDevice() = runTest {
         val lib = testLibrary(clock = { 1_000_000 }, syncHost = SyncHost(deviceName = "Desk"))

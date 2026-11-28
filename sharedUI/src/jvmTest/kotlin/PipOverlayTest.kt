@@ -43,8 +43,7 @@ class PipOverlayTest {
         override val screenshots = Screenshots { null }
     }
 
-    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) =
-        PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
 
     @Test fun overlayShowsOneSurfaceAndLeavesPip() = runComposeUiTest {
         val library = testLibrary()

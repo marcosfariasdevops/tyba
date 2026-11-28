@@ -133,5 +133,4 @@ public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatab
     override fun initialize(): TybaDatabase
 }
 
-internal fun RoomDatabase.Builder<TybaDatabase>.tyba(): TybaDatabase =
-    setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).addMigrations(MediaLinksMigration).build()
+internal fun RoomDatabase.Builder<TybaDatabase>.tyba(): TybaDatabase = setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).addMigrations(MediaLinksMigration).build()

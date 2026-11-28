@@ -45,7 +45,7 @@ class ThumbnailRetryUiTest {
                     } else {
                         ErrorResult(null, chain.request, HttpException(NetworkResponse(code = code)))
                     }
-                }
+                },
             )
         }.build()
     }

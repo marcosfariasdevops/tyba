@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_help
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -8,8 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SettingsSearchTest {
-    private fun text(title: String, hint: String? = null, section: SettingsSection = SettingsSection.QUALITY, sectionTitle: String? = "Quality") =
-        SettingText(Setting.playbackQuality, title, hint, "Playback", sectionTitle)
+    private fun text(title: String, hint: String? = null, section: SettingsSection = SettingsSection.QUALITY, sectionTitle: String? = "Quality") = SettingText(Setting.playbackQuality, title, hint, "Playback", sectionTitle)
 
     private val texts = listOf(
         text("Skip silence", "Cuts quiet stretches"),
@@ -45,8 +45,7 @@ class SettingsSearchTest {
         assertEquals(emptyList(), titles("quality silence"))
     }
 
-    @Test fun titleMatchesComeBeforeHintMatches() =
-        assertEquals(listOf("Quality", "Other"), searchSettings("quality", listOf(text("Other", "Best quality"), text("Quality"))).map { it.title })
+    @Test fun titleMatchesComeBeforeHintMatches() = assertEquals(listOf("Quality", "Other"), searchSettings("quality", listOf(text("Other", "Best quality"), text("Quality"))).map { it.title })
 
     @Test fun blankQueryAndNoMatchGiveNothing() {
         assertEquals(emptyList(), titles(""))

@@ -68,8 +68,7 @@ class BookmarksTest {
         assertEquals(listOf(10_000L, 50_000L), groups[0].bookmarks.map { it.positionMillis })
     }
 
-    private fun on(source: String, id: String, creatorId: String?, creatorName: String?, duration: Long? = 90) =
-        PlayItem(source, id, ContentType.VIDEO, "T$id", "http://$id", creatorId, creatorName, null, duration)
+    private fun on(source: String, id: String, creatorId: String?, creatorName: String?, duration: Long? = 90) = PlayItem(source, id, ContentType.VIDEO, "T$id", "http://$id", creatorId, creatorName, null, duration)
 
     @Test fun groupsByChannelNewestFirstAndKeepsSourcesApart() = runTest {
         var now = 0L

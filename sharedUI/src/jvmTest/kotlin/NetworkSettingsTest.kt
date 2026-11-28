@@ -1,7 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -34,7 +51,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -88,8 +122,7 @@ class NetworkSettingsTest {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) =
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
 
     @Test
     fun withoutAnAccountTheAddRowsShowAndTheSourceRowDoesNot() = runComposeUiTest {
@@ -264,12 +297,11 @@ class NetworkSettingsTest {
         assertEquals(true, runBlocking { library.prefValue(TunnelOnPref) })
     }
 
-    private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) =
-        setContent {
-            TestHost(library, shell = testShell(expanded = true)) {
-                CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) }
-            }
+    private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) = setContent {
+        TestHost(library, shell = testShell(expanded = true)) {
+            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) }
         }
+    }
 
     private fun scannerOf(text: String) = object : QrScanner {
         override fun scan() = Unit

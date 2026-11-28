@@ -225,7 +225,7 @@ class SyncStoreTest {
             listOf(
                 Change("settings", """["theme"]""", 5, "a", false, """{"key":"device.sync.relay","value":"true"}"""),
                 Change("repos", """["https://evil/x"]""", 5, "a", false, """{"url":"https://repo","publicKey":"other","addedAtMillis":0}"""),
-            )
+            ),
         )
         assertEquals(2, r.rejected)
         assertEquals(false, b.library.prefValue(local))

@@ -34,8 +34,7 @@ class PlanTest {
     )
     private val streams = Streams(audio)
     private fun resolved(s: Streams = streams, local: LocalMedia? = null, detail: Detail? = null) = ResolvedMedia(detail, s, null, local)
-    private fun go(p: PlaybackPrefs, sys: String = "pt", s: Streams = streams, i: PlayItem = item, r: ResolvedMedia = resolved(s), start: Long = 5_000) =
-        plan(i, r, p, sys, start)
+    private fun go(p: PlaybackPrefs, sys: String = "pt", s: Streams = streams, i: PlayItem = item, r: ResolvedMedia = resolved(s), start: Long = 5_000) = plan(i, r, p, sys, start)
 
     @Test fun audioOnlyPref() {
         assertEquals(false, go(prefs()).audioOnly)

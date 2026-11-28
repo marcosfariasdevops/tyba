@@ -29,8 +29,7 @@ class ApiV31Test {
     ] };
     """
 
-    private suspend fun rt(c: String = code) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.31.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.31.0"), c), { error("no http") }, MemoryStore())
 
     @Test fun aSectionTypeIsReadAndAnUnknownOneIsNotDeclared() = runTest {
         rt().use { r ->

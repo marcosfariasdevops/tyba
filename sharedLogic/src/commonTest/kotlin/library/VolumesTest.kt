@@ -68,11 +68,9 @@ class VolumesTest {
     }
 
     private fun section(n: Int) = Section("s$n", "Section $n", n)
-    private fun chapter(id: String, number: Double? = null, section: Int? = null) =
-        Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", entry = EntryRef("sr", "Show", "s", section, number))
+    private fun chapter(id: String, number: Double? = null, section: Int? = null) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", entry = EntryRef("sr", "Show", "s", section, number))
     private fun plain(id: String) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id")
-    private fun custom(id: String, position: Int, from: Double? = null, to: Double? = null, ids: List<String> = emptyList()) =
-        CustomVolume(SRC, "sr", id, "Vol $id", position, from, to, ids)
+    private fun custom(id: String, position: Int, from: Double? = null, to: Double? = null, ids: List<String> = emptyList()) = CustomVolume(SRC, "sr", id, "Vol $id", position, from, to, ids)
 
     private fun List<Volume>.ids() = map { it.id }
     private fun Volume.chapters() = itemIds

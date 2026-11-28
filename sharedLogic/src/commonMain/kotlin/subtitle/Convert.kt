@@ -96,8 +96,7 @@ private fun srt(t: String): List<Cue> {
     return out
 }
 
-private fun srtText(s: String) =
-    esc(s.replace(braceTag, "")).replace(Regex("&lt;(/?[ibu])&gt;", RegexOption.IGNORE_CASE), "<$1>")
+private fun srtText(s: String) = esc(s.replace(braceTag, "")).replace(Regex("&lt;(/?[ibu])&gt;", RegexOption.IGNORE_CASE), "<$1>")
 
 // ASS/SSA
 

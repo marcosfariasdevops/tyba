@@ -56,7 +56,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderButtons
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource

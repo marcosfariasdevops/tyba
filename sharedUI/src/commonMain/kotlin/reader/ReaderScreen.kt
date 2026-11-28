@@ -129,7 +129,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_cannot_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chapter_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_format_unsupported
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_next_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_open_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_chip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -263,8 +275,7 @@ private suspend fun <T> neighbour(find: suspend () -> T?): T? = try {
 }
 
 @Composable
-private fun Centered(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxSize().padding(Spacing.xl), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { content() }
+private fun Centered(content: @Composable () -> Unit) = Column(Modifier.fillMaxSize().padding(Spacing.xl), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) { content() }
 
 /** How long the page has to stay before it is written to history, so paging through quickly writes once. */
 private const val PROGRESS_DEBOUNCE_MS = 600L

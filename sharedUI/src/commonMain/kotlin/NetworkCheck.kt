@@ -43,7 +43,48 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_found
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_none_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_off_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_fail
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_lan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_looking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_lan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_lan_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_route
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_tyba
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_ok
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_other_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_other_device
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_qemu_nat
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_qemu_nat_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_reachable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_found
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_last
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_this_device
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_timed_out
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_unknown_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_warn
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_close
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -128,8 +169,7 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun CheckHeading(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+private fun CheckHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun NetworkLines(network: List<LocalAddress>) {

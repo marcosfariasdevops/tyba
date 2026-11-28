@@ -120,7 +120,18 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StartupNotice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_no_extension
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_has_rule
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_kept_notice
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -278,8 +289,7 @@ internal fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -
 
 /** One row of an [OverflowAction] menu. */
 @Composable
-internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
-    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+internal fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
 
 /**
  * The space above every top bar, title or search (ADR 0053): Material's system-bar insets, with at least [BarTopGap] at the top.
@@ -293,8 +303,7 @@ private val BarTopGap = Spacing.md
 
 /** A screen action in an [AppBar]: an icon button with a tooltip; [active] marks a filter in use. */
 @Composable
-internal fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false) =
-    IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+internal fun BarAction(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false) = IconAction(icon, label, onClick, enabled = enabled, tint = if (active) MaterialTheme.colorScheme.primary else LocalContentColor.current)
 
 /** An icon button whose label is both its content description and its tooltip. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -371,13 +380,11 @@ internal fun EmptyState(
 }
 
 @Composable
-internal fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shapes.small) =
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+internal fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shapes.small) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = 16f / 9f) =
-    Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = 16f / 9f) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {

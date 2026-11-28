@@ -86,8 +86,7 @@ public fun isEvictable(e: DownloadEntry): Boolean = e.kind == DownloadKind.ARCHI
 public fun archiveUsedBytes(entries: List<DownloadEntry>): Long = entries.filter(::isEvictable).sumOf { it.sizeBytes }
 
 /** Finished files that never count against the archive cap: manual, or pinned. */
-public fun keptBytes(entries: List<DownloadEntry>): Long =
-    entries.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
+public fun keptBytes(entries: List<DownloadEntry>): Long = entries.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
 
 public enum class DownloadAction { PAUSE, RESUME, RETRY, DOWNLOAD_AGAIN, CANCEL, DELETE, PIN, UNPIN }
 

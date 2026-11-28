@@ -37,10 +37,12 @@ internal class MpvRenderer(private val mpv: Mpv) {
         created = support.createSoftwareRenderContext()
         if (!created) return
         support.setRenderCallback {
-            if (framePending.compareAndSet(false, true)) SwingUtilities.invokeLater {
-                framePending.set(false)
-                // why: mpv waits for each frame to be rendered, so with no view on screen it would stall the video
-                if (viewsOnScreen == 0) render(offscreen, 2, 2) else frameCount.intValue++
+            if (framePending.compareAndSet(false, true)) {
+                SwingUtilities.invokeLater {
+                    framePending.set(false)
+                    // why: mpv waits for each frame to be rendered, so with no view on screen it would stall the video
+                    if (viewsOnScreen == 0) render(offscreen, 2, 2) else frameCount.intValue++
+                }
             }
         }
     }
@@ -89,7 +91,10 @@ internal fun MpvVideo(renderer: MpvRenderer, modifier: Modifier) {
     val frame = remember { MpvFrame() }
     DisposableEffect(renderer) {
         renderer.viewsOnScreen++
-        onDispose { renderer.viewsOnScreen--; frame.close() }
+        onDispose {
+            renderer.viewsOnScreen--
+            frame.close()
+        }
     }
     Canvas(modifier) {
         renderer.frameCount.intValue

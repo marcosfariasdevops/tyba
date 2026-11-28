@@ -1,6 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.AddBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.FrameStep
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.Next
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.Previous
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.Screenshot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.SeekBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.SeekToFraction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.Speed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.ToggleFullscreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.ToggleMute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.TogglePlay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.ToggleStats
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.ToggleSubtitles
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.ToggleTheater
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction.Volume
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

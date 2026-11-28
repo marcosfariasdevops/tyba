@@ -22,8 +22,7 @@ public data class PlaybackPlan(
 )
 
 /** The audio language to play; the player and the downloader share it. */
-public fun pickAudio(streams: Streams, saved: String?, sysLang: String): String? =
-    pickAudioLanguage(audioLanguagesOf(streams), sysLang, originalAudioOf(streams), saved)
+public fun pickAudio(streams: Streams, saved: String?, sysLang: String): String? = pickAudioLanguage(audioLanguagesOf(streams), sysLang, originalAudioOf(streams), saved)
 
 internal fun titled(item: PlayItem, detail: Detail?, partIndex: Int?): PlayItem {
     val parts = detail?.parts.orEmpty()

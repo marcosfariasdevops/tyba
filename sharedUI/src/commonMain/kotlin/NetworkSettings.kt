@@ -94,7 +94,85 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.removeTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setCustomDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.setProxy
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_family
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_malware
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_malware_ecs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing_adult
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_strict
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_unfiltered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_url
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_url_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_with_proxy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_login_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_password
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_port
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_user
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_adding
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_any_city
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_anywhere
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_connecting
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_bad_config
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_bad_number
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_invalid_account
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_network
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_no_psk
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_no_servers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_fail_too_many_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_import
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_import_qr_image
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_mullvad_number
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_mullvad_number_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_over_proxy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_bad_key
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_more_than_one_peer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_endpoint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_interface
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_peer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_private_key
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_too_large
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_mullvad
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_mullvad_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_servers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_qr_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_hour
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_hours
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_scan_qr
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_servers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_provider
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_windscribe_expired
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,7 +283,7 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
     }
     SectionHeader(stringResource(Res.string.net_tunnel), help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     val unavailable = state is TunnelState.Unavailable
-    val usable = source == TunnelSource.FILES && servers.isNotEmpty() || source == TunnelSource.PROVIDER && account != null
+    val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
     Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
     if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
     val status = when (state) {
@@ -417,7 +495,7 @@ private fun problemText(p: ConfigProblem) = stringResource(
         ConfigProblem.NO_PEER -> Res.string.net_tunnel_problem_no_peer
         ConfigProblem.MORE_THAN_ONE_PEER -> Res.string.net_tunnel_problem_more_than_one_peer
         ConfigProblem.NO_ENDPOINT -> Res.string.net_tunnel_problem_no_endpoint
-    }
+    },
 )
 
 private fun variantName(v: DohVariant) = when (v) {

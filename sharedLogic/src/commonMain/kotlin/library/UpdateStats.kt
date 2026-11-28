@@ -28,8 +28,7 @@ public data class SourceOverview(
 public data class ChannelUpdate(val sub: Subscription, val watch: Watch, val cadence: UploadCadence?, val nextCheckAt: Long, val slot: WeeklySlot? = null)
 
 /** Every subscribed source's overview, most subscriptions first, again after every round and subscription change. */
-public fun Library.updateOverview(): Flow<List<SourceOverview>> =
-    combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> overviewOf(subs) }
+public fun Library.updateOverview(): Flow<List<SourceOverview>> = combine(db.subscriptions().observe(), updates) { subs, state -> subs to state.running }.mapLatest { (subs, _) -> overviewOf(subs) }
 
 private suspend fun Library.overviewOf(subs: List<Subscription>): List<SourceOverview> {
     val signals = channelSignals()

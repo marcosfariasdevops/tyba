@@ -73,8 +73,8 @@ class PodcastTest {
                         "/small.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro"}]}""")
                         else -> respond(vtt)
                     }
-                }
-            ) { expectSuccess = true }
+                },
+            ) { expectSuccess = true },
         )
         lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         fun row(id: String, chapters: String, transcript: String) = FeedItem(

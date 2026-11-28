@@ -153,8 +153,7 @@ class GroupMediaLinksTest {
         val older = lib.newMediaLink(yt.asMember(), pt.asMember())
         val newer = lib.newMediaLink(yt.asMember(), rss.asMember())
         lib.db.mediaLinks().rename(older, "Older")
-        fun s(source: String, item: String, creator: String, start: Long, watched: Long) =
-            WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
+        fun s(source: String, item: String, creator: String, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         val stats = watchStats(
             listOf(s(yt.source, "a", yt.creatorId, 0, 60_000), s(pt.source, "b", pt.creatorId, 10, 30_000), s(rss.source, "c", rss.creatorId, 20, 10_000), s(bob.source, "d", bob.creatorId, 30, 100_000)),
             ZoneOffset.UTC,
@@ -175,8 +174,7 @@ class GroupMediaLinksTest {
         val other = lib.newMediaLink(yt.asMember(), rss.asMember())
         lib.addToMediaLink(link, ghost)
         lib.subscriptions.remove(pt.source, pt.creatorId)
-        fun s(source: String, item: String, creator: String, start: Long, watched: Long) =
-            WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
+        fun s(source: String, item: String, creator: String, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         lib.db.watchSessions().upsert(s(yt.source, "a", yt.creatorId, 100, 60_000))
         lib.db.watchSessions().upsert(s(yt.source, "a", yt.creatorId, 200, 5_000))
         lib.db.watchSessions().upsert(s(pt.source, "b", pt.creatorId, 300, 30_000))

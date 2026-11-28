@@ -37,7 +37,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_search_everywhere
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all_n
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

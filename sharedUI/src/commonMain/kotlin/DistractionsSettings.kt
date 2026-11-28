@@ -13,7 +13,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideShortsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_erotica
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_pornographic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_safe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_suggestive
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

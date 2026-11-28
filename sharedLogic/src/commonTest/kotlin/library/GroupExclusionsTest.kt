@@ -114,6 +114,5 @@ class GroupExclusionsTest {
         assertTrue(!m.ruleTakesNew(group, YOUTUBE_SOURCE, ChannelFacts(listOf("Lofi Beats"))))
     }
 
-    private suspend fun Library.feedScopeKeys(id: Long): Set<SubKey> =
-        feed(FeedFilter(groupId = id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
+    private suspend fun Library.feedScopeKeys(id: Long): Set<SubKey> = feed(FeedFilter(groupId = id)).first().map { SubKey(it.source, it.creatorId) }.toSet()
 }

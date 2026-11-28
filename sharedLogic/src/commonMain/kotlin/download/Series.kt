@@ -64,13 +64,12 @@ private val readingOrder: Comparator<DownloadEntry> =
 /**
  * Groups paged rows (type.paged) by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A paged row with no entry is its own group (seriesId = itemId, title = row title). Non-paged rows are left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
  */
-public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> =
-    rows.filter { it.type.paged }
-        .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
-        .map { (key, group) ->
-            val sorted = group.sortedWith(readingOrder)
-            SeriesDownloads(key.first, key.second, sorted.first().entry?.seriesTitle ?: sorted.first().title, sorted.first().thumbnail, sorted)
-        }
-        .sortedWith(
-            compareByDescending<SeriesDownloads> { it.active > 0 }.thenByDescending { s -> s.rows.maxOf { it.createdAtMillis } },
-        )
+public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.paged }
+    .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
+    .map { (key, group) ->
+        val sorted = group.sortedWith(readingOrder)
+        SeriesDownloads(key.first, key.second, sorted.first().entry?.seriesTitle ?: sorted.first().title, sorted.first().thumbnail, sorted)
+    }
+    .sortedWith(
+        compareByDescending<SeriesDownloads> { it.active > 0 }.thenByDescending { s -> s.rows.maxOf { it.createdAtMillis } },
+    )

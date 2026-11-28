@@ -23,8 +23,7 @@ public val CommentsModePref: Pref<CommentsMode> =
     Pref(COMMENTS_SETTING, PrefScope.SYNCED, CommentsMode.PANEL, { it.name.lowercase() }) { v -> CommentsMode.entries.firstOrNull { it.name.lowercase() == v } }
 
 /** True when [source] is installed and [sourceId] (API 1.14.0) declares [Capability.TIMED_COMMENTS]. */
-public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean =
-    db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
+public suspend fun Library.hasTimedComments(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
 
 /**
  * The comments of one video (an item or a part), loaded in the windows the extension returns.
@@ -145,10 +144,9 @@ public class TimedCommentsTrack(
 }
 
 /** A track for [playId] (item id, or part id in parts mode) that opens the runtime once per window. */
-public fun Library.timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack =
-    TimedCommentsTrack(
-        fetch = { from ->
-            callSource(source, sourceId) { it.timedComments(playId, from) }
-        },
-        clock = clock,
-    )
+public fun Library.timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack = TimedCommentsTrack(
+    fetch = { from ->
+        callSource(source, sourceId) { it.timedComments(playId, from) }
+    },
+    clock = clock,
+)

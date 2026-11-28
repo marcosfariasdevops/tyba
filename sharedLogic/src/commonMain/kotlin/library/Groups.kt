@@ -75,8 +75,7 @@ public data class GroupRule(val fields: Set<RuleField>, val text: String, val re
 
     public fun matches(facts: ChannelFacts): Boolean = isActive && fields.any { f -> facts.of(f).any(::matchesText) }
 
-    private fun matchesText(value: String): Boolean =
-        if (regex) pattern?.containsMatchIn(value) == true else terms.any { value.contains(it, ignoreCase = true) }
+    private fun matchesText(value: String): Boolean = if (regex) pattern?.containsMatchIn(value) == true else terms.any { value.contains(it, ignoreCase = true) }
 }
 
 private fun regexOrNull(text: String): Regex? = try {
@@ -93,8 +92,7 @@ private fun regexError(text: String): String? = try {
 }
 
 /** Splits what the user typed into rule terms: separated by commas, trimmed, blanks and repeats in any case dropped. */
-public fun nameTermsOf(text: String): Set<String> =
-    text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toSet()
+public fun nameTermsOf(text: String): Set<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toSet()
 
 /** The group's rule, or null when it has none (all channels, nothing checked or no text). */
 public val Group.rule: GroupRule? get() = if (allChannels) null else GroupRule(ruleFields, ruleText, ruleRegex).takeIf { it.isActive }
@@ -153,8 +151,7 @@ internal suspend fun Library.addToGroupNamed(name: String, keys: Collection<SubK
 }
 
 /** Creates an empty group at the end inside the caller's transaction, with the name rules of [createGroup]. */
-internal suspend fun Library.createGroupNamed(name: String): Long =
-    db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
+internal suspend fun Library.createGroupNamed(name: String): Long = db.groups().insert(Group(name = cleanName(name, 0), position = db.groups().nextPosition()))
 
 /**
  * Saves [group] (its rule in its columns) with [added], [banned], [excluded] and [mediaLinks] (ticked media link ids) replacing what it had;

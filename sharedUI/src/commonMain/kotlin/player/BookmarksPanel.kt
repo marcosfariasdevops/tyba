@@ -25,7 +25,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_here
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_item_empty
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

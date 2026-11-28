@@ -23,8 +23,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun item(id: String, source: String = "a", creator: String = "c1", type: ContentType = ContentType.VIDEO, at: Long? = 1) =
-    FeedItem(source, id, creator, "n", type, id, "https://x/$id", publishedAtMillis = at)
+private fun item(id: String, source: String = "a", creator: String = "c1", type: ContentType = ContentType.VIDEO, at: Long? = 1) = FeedItem(source, id, creator, "n", type, id, "https://x/$id", publishedAtMillis = at)
 
 private const val RSS = """<rss><channel><title>T</title><item><title>One</title><link>https://x/1</link><guid>g1</guid></item></channel></rss>"""
 private const val BUNDLE = """globalThis.extension = { async uploads(id) { return { items: [
@@ -87,7 +86,7 @@ class FeedTest {
                 FeedItem("a", "1", "c1", "Cooking Club", ContentType.VIDEO, "Pasta night", "u1", publishedAtMillis = 3),
                 FeedItem("a", "2", "c2", "Tech", ContentType.PODCAST, "New pasta maker", "u2", publishedAtMillis = 2),
                 FeedItem("b", "3", "c3", "Tech", ContentType.VIDEO, "Kernel 100% done", "u3", publishedAtMillis = 1),
-            )
+            ),
         )
         suspend fun ids(text: String, f: FeedFilter = none) = l.feed(f, text = text).first().map { it.itemId }
         assertEquals(listOf("1", "2"), ids("PASTA"))
@@ -154,8 +153,8 @@ class FeedTest {
             HttpClient(
                 MockEngine { req ->
                     if (req.url.encodedPath == "/good" || (badOk && req.url.encodedPath == "/bad")) respond(RSS) else respond("", HttpStatusCode.InternalServerError)
-                }
-            ) { expectSuccess = true }
+                },
+            ) { expectSuccess = true },
         )
         l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
         l.db.extensions().upsertInstalled(
@@ -167,7 +166,7 @@ class FeedTest {
                 Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
                 Subscription("youtube", "yt1", "Yt"),
                 Subscription("test.ext", "ch1", "Chan"),
-            )
+            ),
         )
         return l
     }
@@ -198,8 +197,8 @@ class FeedTest {
                 MockEngine { req ->
                     val p = req.url.encodedPath
                     respond("<rss><channel><title>T</title><item><title>One</title><link>https://x$p</link><guid>g$p</guid></item></channel></rss>")
-                }
-            ) { expectSuccess = true }
+                },
+            ) { expectSuccess = true },
         )
         l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
         val emissions = AtomicInteger()

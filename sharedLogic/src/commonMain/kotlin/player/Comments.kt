@@ -22,16 +22,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
-public suspend fun Library.hasComments(source: String, sourceId: String?): Boolean =
-    runCatching { callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
+public suspend fun Library.hasComments(source: String, sourceId: String?): Boolean = runCatching { callSourceOrNull(source, sourceId) { it.hasComments() } == true }.getOrDefault(false)
 
 /** The orders [source] offers for comments (API 1.21.0), the default first; empty when it offers none or is not installed. */
-public suspend fun Library.commentSorts(source: String, sourceId: String?): List<CommentSort> =
-    runCatching { callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
+public suspend fun Library.commentSorts(source: String, sourceId: String?): List<CommentSort> = runCatching { callSourceOrNull(source, sourceId) { it.commentSorts() }.orEmpty() }.getOrDefault(emptyList())
 
 /** The comments of [itemId] below the video in order [sort] (null: the source's default), paged by the source; replies load per thread. */
-public fun Library.commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort? = null): CommentThreads =
-    CommentThreads(scope, autoload(AutoloadList.COMMENTS), { sourceBusy(source) }) { cursor -> callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
+public fun Library.commentThreads(scope: CoroutineScope, source: String, sourceId: String?, itemId: String, sort: CommentSort? = null): CommentThreads = CommentThreads(scope, autoload(AutoloadList.COMMENTS), { sourceBusy(source) }) { cursor -> callSource(source, sourceId) { it.comments(itemId, cursor, sort) } ?: Page(emptyList()) }
 
 public data class CommentThread(
     val comment: Comment,
@@ -132,6 +129,5 @@ public class CommentThreads(
 
     private fun thread(id: String) = _state.value.threads.firstOrNull { it.comment.id == id }
 
-    private fun change(id: String, f: (CommentThread) -> CommentThread) =
-        _state.update { s -> s.copy(threads = s.threads.map { if (it.comment.id == id) f(it) else it }) }
+    private fun change(id: String, f: (CommentThread) -> CommentThread) = _state.update { s -> s.copy(threads = s.threads.map { if (it.comment.id == id) f(it) else it }) }
 }

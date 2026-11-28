@@ -33,8 +33,7 @@ public fun imageSettingKey(k: ImageKind): String = "images.${k.name.lowercase()}
 /** Unknown or unset = the kind's default. */
 public fun imageQualityPref(k: ImageKind): Pref<ImageQuality> = enumPref(imageSettingKey(k), PrefScope.SYNCED, k.default)
 
-public fun Library.imagePrefs(): Flow<ImagePrefs> =
-    combine(ImageKind.entries.map { k -> pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
+public fun Library.imagePrefs(): Flow<ImagePrefs> = combine(ImageKind.entries.map { k -> pref(imageQualityPref(k)) }) { qs -> ImagePrefs(ImageKind.entries.zip(qs).toMap()) }
 
 /** The URL to load: null when [sizes] is empty (caller keeps its single URL). */
 public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality): String? {

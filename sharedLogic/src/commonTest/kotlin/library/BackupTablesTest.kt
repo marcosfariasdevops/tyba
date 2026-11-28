@@ -81,10 +81,9 @@ class BackupTablesTest {
 
     private fun byName(name: String) = BackupTables.all.first { it.name == name }
 
-    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> =
-        rows.keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
-            runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
-        }
+    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> = rows.keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
+        runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
+    }
 
     private suspend fun srcAndDst(): Pair<Library, Library> = testLibrary().also { it.seedEveryTable("a") } to testLibrary().also { it.seedEveryTable("b") }
 

@@ -20,7 +20,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_end
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_end_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_missing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_no_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_turn_hint
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 

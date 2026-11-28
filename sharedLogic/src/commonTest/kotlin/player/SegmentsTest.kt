@@ -57,7 +57,7 @@ class SegmentsTest {
             listOf("youtube"),
             """globalThis.extension = { segments() { return [
             { startSeconds: 30, endSeconds: 40, category: "outro" }, { startSeconds: 1, endSeconds: 2, category: "intro" },
-            { startSeconds: 1, endSeconds: 2, category: "intro" }, { startSeconds: 5, endSeconds: 5, category: "filler" }]; } };"""
+            { startSeconds: 1, endSeconds: 2, category: "intro" }, { startSeconds: 5, endSeconds: 5, category: "filler" }]; } };""",
         )
         install("seg.b", listOf("vimeo"), """globalThis.extension = { segments() { return [{ startSeconds: 0, endSeconds: 9, category: "sponsor" }]; } };""")
         install("seg.c", listOf("youtube"), """globalThis.extension = { segments() { throw new Error("boom"); } };""")

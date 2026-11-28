@@ -27,8 +27,7 @@ public interface Progress {
 
     public companion object {
         /** From a history row's columns: [positionMillis] and [durationMillis] hold a page and a page count when [type] is a comic. */
-        public fun of(type: ContentType, positionMillis: Long, durationMillis: Long?, finished: Boolean = false): Progress =
-            if (type.paged) PageProgress(positionMillis, durationMillis, finished) else TimeProgress(type, positionMillis, durationMillis, finished)
+        public fun of(type: ContentType, positionMillis: Long, durationMillis: Long?, finished: Boolean = false): Progress = if (type.paged) PageProgress(positionMillis, durationMillis, finished) else TimeProgress(type, positionMillis, durationMillis, finished)
 
         /** No row yet. */
         public fun none(type: ContentType): Progress = of(type, 0, null)

@@ -34,7 +34,7 @@ class AvatarsTest {
                 Subscription("test.ext", "c", "C", avatar = "keep"),
                 Subscription("test.ext", "bad", "Bad"),
                 Subscription(RSS_SOURCE, "https://h/x", "Rss"),
-            )
+            ),
         )
         val dao = l.db.subscriptions()
         assertEquals(2, l.fetchMissingAvatars())

@@ -29,7 +29,7 @@ class FeedPagingTest {
             db.feed().upsertAll(
                 (0 until n).map {
                     FeedItem("rss", "i$it", "c1", "Alpha", ContentType.VIDEO, "Video $it", "u$it", publishedAtMillis = now - it * 1_000L, fetchedAtMillis = now)
-                }
+                },
             )
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }

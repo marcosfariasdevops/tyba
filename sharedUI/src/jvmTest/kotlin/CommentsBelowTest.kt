@@ -131,8 +131,8 @@ class CommentsBelowTest {
                 listOf(
                     Comment("a", "plain one", CreatorRef("UC1", "@alice")),
                     Comment("b", "loved one", CreatorRef("UC2", "@bob"), hearted = true),
-                )
-            )
+                ),
+            ),
         )
         setContent {
             TestHost(testLibrary()) {

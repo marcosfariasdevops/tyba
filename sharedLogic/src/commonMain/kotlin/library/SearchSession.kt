@@ -177,5 +177,4 @@ public class SearchSession internal constructor(
     }
 }
 
-public fun Library.searchSession(scope: CoroutineScope): SearchSession =
-    SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy, ::recordSearch)
+public fun Library.searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, distractions(), autoload(AutoloadList.SEARCH), ::sourceBusy, ::recordSearch)

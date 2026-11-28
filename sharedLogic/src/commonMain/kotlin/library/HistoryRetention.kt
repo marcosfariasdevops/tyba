@@ -19,8 +19,7 @@ public val HistoryKeepPref: Pref<Retention> = enumPref("history.keep", PrefScope
 public fun historyRecordPref(source: String): Pref<Boolean> = boolPref("history.source.$source.record", PrefScope.SYNCED, true)
 
 /** [source]'s own retention; null (the default) follows [HistoryKeepPref]. */
-public fun historyKeepPref(source: String): Pref<Retention?> =
-    Pref("history.source.$source.keep", PrefScope.SYNCED, null, { it?.name.orEmpty() }) { v -> Retention.entries.firstOrNull { it.name == v } }
+public fun historyKeepPref(source: String): Pref<Retention?> = Pref("history.source.$source.keep", PrefScope.SYNCED, null, { it?.name.orEmpty() }) { v -> Retention.entries.firstOrNull { it.name == v } }
 
 /** The source's own retention when it has one, else the global one. */
 public fun effectiveRetention(global: Retention, perSource: Retention?): Retention = perSource ?: global

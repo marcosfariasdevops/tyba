@@ -39,7 +39,7 @@ class StartupTest {
             listOf(
                 Subscription("youtube", "a", "A", category = "Gaming"),
                 Subscription(RSS_SOURCE, "https://h/bad", "Bad"),
-            )
+            ),
         )
         val edited = l.db.groups().insert(Group(name = "Mine", position = 0, autoCategory = "Gaming"))
         l.start(scope, backupFolder = MemoryBackupFolder())

@@ -13,13 +13,11 @@ public val SearchTriggerPref: Pref<String> =
 
 public fun searchKeyPref(source: String): Pref<String> = stringPref(SEARCH_KEY_PREFIX + source, PrefScope.SYNCED)
 
-public fun Library.searchKeyOverrides(): Flow<Map<String, String>> =
-    db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
-        rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
-    }
+public fun Library.searchKeyOverrides(): Flow<Map<String, String>> = db.settings().observePrefix(SEARCH_KEY_PREFIX).map { rows ->
+    rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
+}
 
-public fun normalizeSearchKey(raw: String): String =
-    raw.lowercase().filter { !it.isWhitespace() && it.toString() !in SEARCH_TRIGGERS }
+public fun normalizeSearchKey(raw: String): String = raw.lowercase().filter { !it.isWhitespace() && it.toString() !in SEARCH_TRIGGERS }
 
 private val BUILT_IN_KEYS = mapOf("youtube" to "yt", "twitch" to "tw")
 

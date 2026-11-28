@@ -128,8 +128,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             window(if (shown && s != null && !(system && mayWrite())) s.coerceAtLeast(MIN_WINDOW_BRIGHTNESS) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
         }
 
-        override fun systemVolume(): Float =
-            stepsToLevel(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+        override fun systemVolume(): Float = stepsToLevel(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
 
         override fun setSystemVolume(level: Float) {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, levelToSteps(level, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0)
@@ -177,8 +176,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     private inner class AndroidWindowMode : WindowMode {
         private val _fullscreen = MutableStateFlow(false)
         override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
-        private val _inPip = MutableStateFlow(false)
-        override val inPictureInPicture: StateFlow<Boolean> = _inPip.asStateFlow()
+        private val _inPictureInPicture = MutableStateFlow(false)
+        override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture.asStateFlow()
         var activity = WeakReference<ComponentActivity>(null)
             private set
 
@@ -195,7 +194,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
         fun attach(activity: ComponentActivity) {
             this.activity = WeakReference(activity)
-            activity.addOnPictureInPictureModeChangedListener { _inPip.value = it.isInPictureInPictureMode }
+            activity.addOnPictureInPictureModeChangedListener { _inPictureInPicture.value = it.isInPictureInPictureMode }
             if (Build.VERSION.SDK_INT < 31) {
                 activity.addOnUserLeaveHintListener {
                     val s = engine.state.value
@@ -230,9 +229,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         private const val MIN_WINDOW_BRIGHTNESS = 0.01f
 
         @Volatile private var instance: AndroidPlayerPlatform? = null
-        fun get(context: Context): AndroidPlayerPlatform =
-            instance ?: synchronized(this) {
-                instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
-            }
+        fun get(context: Context): AndroidPlayerPlatform = instance ?: synchronized(this) {
+            instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
+        }
     }
 }

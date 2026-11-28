@@ -32,7 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pickWorkLanguages
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_languages_default
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

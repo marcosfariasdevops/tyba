@@ -37,7 +37,14 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_no_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import org.jetbrains.compose.resources.stringResource
 
 /** A small dialog for a bookmark's note; saving with the note empty is allowed, so a bookmark is one tap. */

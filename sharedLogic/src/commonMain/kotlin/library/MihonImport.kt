@@ -86,8 +86,7 @@ public data class SourcePick(val extensionId: String, val match: SourceMatch)
 public data class ImportExtension(val id: String, val name: String)
 
 /** The installed extensions a source can go to, by name; local ones too. */
-public suspend fun Library.importExtensions(): List<ImportExtension> =
-    db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
+public suspend fun Library.importExtensions(): List<ImportExtension> = db.extensions().list().map { ImportExtension(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
 /** Each source's match: by the host of its base URL in [hosts], else by name, else null. */
 public suspend fun Library.matchMihonSources(preview: MihonPreview, hosts: SourceHosts?): Map<Long, SourcePick?> {
@@ -140,8 +139,7 @@ public data class MihonImportResult(val added: Int, val merged: Int, val followe
 
 private class ResolvedWork(val source: String, val seriesId: String, val link: String, val manga: MManga)
 
-private fun absoluteLink(base: String, url: String): String =
-    if (url.startsWith("http://") || url.startsWith("https://")) url else base.trimEnd('/') + "/" + url.trimStart('/')
+private fun absoluteLink(base: String, url: String): String = if (url.startsWith("http://") || url.startsWith("https://")) url else base.trimEnd('/') + "/" + url.trimStart('/')
 
 /** Merges the library of [preview] into the tracked works as [mapping] says, without loading any chapter list (ADR 0087). */
 public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapping): MihonImportResult {
@@ -240,7 +238,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                             t.status, t.score.takeIf { it.isFinite() }?.toDouble() ?: 0.0, t.lastChapterRead.toDouble(), t.totalChapters,
                             trackerDate(t.startedReadingDate, zone), trackerDate(t.finishedReadingDate, zone), now,
                         )
-                    }
+                    },
                 )
             }
             // why: one grouped count per source instead of a history scan per work
@@ -259,7 +257,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
         subscriptions.importAll(
             resolved.map { w ->
                 Subscription(w.source, w.seriesId, w.manga.displayTitle(), url = w.link, avatar = w.manga.thumbnailUrl, kind = SubscriptionKind.SERIES)
-            }
+            },
         ).added
     } else {
         0

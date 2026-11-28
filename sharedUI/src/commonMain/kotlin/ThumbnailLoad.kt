@@ -15,8 +15,7 @@ internal fun classify(httpCode: Int?, decodeFailed: Boolean): LoadFailure = when
 }
 
 // why: Coil reports an empty body or an unreadable image as an IllegalStateException (no decoder, no body), never as an HTTP code
-internal fun classify(t: Throwable?): LoadFailure =
-    if (t is HttpException) classify(t.response.code, false) else classify(null, t is IllegalStateException)
+internal fun classify(t: Throwable?): LoadFailure = if (t is HttpException) classify(t.response.code, false) else classify(null, t is IllegalStateException)
 
 internal val RETRY_DELAYS_MILLIS: List<Long> = listOf(2_000, 8_000, 30_000)
 

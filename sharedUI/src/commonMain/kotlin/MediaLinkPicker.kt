@@ -65,7 +65,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesTypeOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_member_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_already_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_found
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_found_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_new_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_new_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_new_with
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_none_match
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_picker_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -145,8 +165,7 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
 }
 
 /** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
-private suspend fun Library.typed(m: NewMember): NewMember =
-    if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
+private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
 
 // why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
 @OptIn(ExperimentalMaterial3Api::class)
@@ -296,7 +315,7 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
                 null,
                 Modifier.testTag("link-picker-sub"),
                 leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(s.name, s.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) }
+                icons = { MemberIcons(library, listOf(m.key to type), 14.dp) },
             ) { onPick(m) }
         }
         item(key = "found") { SectionHeader(stringResource(Res.string.media_link_found), inset = 0.dp) }
@@ -307,7 +326,7 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
                 null,
                 Modifier.testTag("link-picker-found"),
                 leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(m.name, m.avatar) } },
-                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) }
+                icons = { MemberIcons(library, listOf(m.key to m.type), 14.dp) },
             ) { onPick(m) }
         }
         if (found.isEmpty() && !st.loading && st.error == null && st.results != null) item(key = "found-none") { Note(stringResource(Res.string.media_link_found_none)) }

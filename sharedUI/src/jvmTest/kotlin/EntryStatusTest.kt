@@ -10,8 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlin.test.Test
 
 class EntryStatusTest {
-    private fun chapter(stats: ItemStats? = null, unavailable: String? = null) =
-        PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u", stats = stats, unavailable = unavailable)
+    private fun chapter(stats: ItemStats? = null, unavailable: String? = null) = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u", stats = stats, unavailable = unavailable)
 
     @OptIn(ExperimentalTestApi::class)
     @Test

@@ -60,7 +60,7 @@ class MihonImportScreenTest {
         val http = HttpClient(
             MockEngine { req ->
                 if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
-            }
+            },
         ) { expectSuccess = true }
         db = testDatabase()
         val l = testFixture(db) { d, clock -> coreTestLibrary(http = http, db = d, clock = clock) }.library

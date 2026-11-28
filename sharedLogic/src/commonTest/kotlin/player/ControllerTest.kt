@@ -435,7 +435,7 @@ class ControllerTest {
                     served.complete(Unit)
                 }
                 respond("")
-            }
+            },
         )
         val l = testLibrary(http = http)
         val fake = FakeEngine()
@@ -794,7 +794,7 @@ class ControllerTest {
                     gate.await()
                 }
                 HttpResponse(req.url, 200, emptyMap(), "")
-            }
+            },
         )
         val e = FakeEngine()
         val c = PlayerController(l, e, backgroundScope)
@@ -881,8 +881,7 @@ class ControllerTest {
         }
     }
 
-    private fun entry(id: String, section: Int) =
-        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
+    private fun entry(id: String, section: Int) = PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
     private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
         val l = testLibrary()

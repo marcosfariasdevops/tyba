@@ -68,8 +68,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
  * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
  * Per source the round decides heavy load and stores the source's stats; a source limit stops that source until its retry.
  */
-public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult =
-    refreshing.round(mode, trigger, onProgress)
+public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshing.round(mode, trigger, onProgress)
 
 /** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
 public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER): Job? = refreshing.later(mode, trigger)
@@ -198,15 +197,14 @@ internal class Refresh(private val lib: Library) {
                 } catch (e: Exception) {
                     // why: a failed retry waits for the next round
                 }
-            }
+            },
         )?.takeIf { it !== self }?.cancel()
     }
 }
 
 private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = fetchFeed(sub.creatorId).items
 
-private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> =
-    if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
+private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
@@ -251,8 +249,7 @@ private class Round(
         onProgress(p)
     }
 
-    private fun heavyProgress(): Map<String, RefreshProgress> =
-        heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
+    private fun heavyProgress(): Map<String, RefreshProgress> = heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
 
     private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
         writes.add(sub, items, null)

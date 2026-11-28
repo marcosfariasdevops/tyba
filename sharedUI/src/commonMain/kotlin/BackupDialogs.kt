@@ -47,7 +47,51 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestorePreview
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_sections_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password_mismatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password_repeat
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password_short
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_password_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_merge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_merge_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_password_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_password_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_password_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_replace
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_replace_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repo_changed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repo_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repo_same
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_extensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_extensions_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_history
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_history_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_network
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_network_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_personalization
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_personalization_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_playlists
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_playlists_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_secrets
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_secrets_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_settings_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_titles_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -216,7 +260,7 @@ internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onCon
                                             RepoRestore.NEW -> Res.string.data_restore_repo_new
                                             RepoRestore.SAME_KEY -> Res.string.data_restore_repo_same
                                             RepoRestore.OTHER_KEY -> Res.string.data_restore_repo_changed
-                                        }
+                                        },
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (r.status == RepoRestore.OTHER_KEY) MaterialTheme.colorScheme.error else Color.Unspecified,

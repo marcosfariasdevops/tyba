@@ -130,7 +130,7 @@ val proguardJdk = tasks.register("proguardJdk") {
     doLast {
         out.get().asFile.writeText(
             dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n"
+                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n",
         )
     }
 }
@@ -230,9 +230,9 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
                 listOf(
                     "--module-path", modulePath.get().asFile.path, "--add-modules", modules.joinToString(","),
                     // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
-                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path
+                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path,
                 )
-            }
+            },
         )
     }
 }

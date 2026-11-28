@@ -16,13 +16,12 @@ class PrepareSubtitlesTest {
     private val ass = "[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,Yo"
     private val requests = ArrayList<io.ktor.client.request.HttpRequestData>()
 
-    private fun client(status: HttpStatusCode = HttpStatusCode.OK, body: String = bcc) =
-        HttpClient(
-            MockEngine {
-                requests += it
-                respond(body, status)
-            }
-        )
+    private fun client(status: HttpStatusCode = HttpStatusCode.OK, body: String = bcc) = HttpClient(
+        MockEngine {
+            requests += it
+            respond(body, status)
+        },
+    )
 
     private fun dir() = File.createTempFile("subs", "").let {
         it.delete()

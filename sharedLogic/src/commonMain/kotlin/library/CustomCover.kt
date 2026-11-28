@@ -51,8 +51,7 @@ internal fun looksLikeImage(b: ByteArray): Boolean {
 public fun Library.customCover(source: String, refId: String): Flow<ByteArray?> = db.customCovers().observe(source, refId).map { it?.image }
 
 /** Every custom cover, by source and work id, for lists that show many works. */
-public fun Library.customCovers(): Flow<Map<Pair<String, String>, ByteArray>> =
-    db.customCovers().observeAll().map { l -> l.associate { (it.source to it.refId) to it.image } }
+public fun Library.customCovers(): Flow<Map<Pair<String, String>, ByteArray>> = db.customCovers().observeAll().map { l -> l.associate { (it.source to it.refId) to it.image } }
 
 /** Makes [image] the cover of work [refId] on [source]; throws [CoverRejected] for a file that is no image or is too large. */
 public suspend fun Library.setCustomCover(source: String, refId: String, image: ByteArray) {

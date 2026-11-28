@@ -88,7 +88,7 @@ class MediaLinkPageTest {
             extensionHttp = HttpFetcher {
                 calls.add(it.url)
                 HttpResponse(it.url, 200, emptyMap(), "{}")
-            }
+            },
         )
         l.db.extensions().insertRepos(listOf(Repo(REPO, Base64.encode(keys.public))))
         val code = bundle(data.joinToString(prefix = "{", postfix = "}"))
@@ -99,8 +99,7 @@ class MediaLinkPageTest {
         return l
     }
 
-    private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) =
-        FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://example.org/$id", durationSeconds = duration, publishedAtMillis = at)
+    private fun video(sub: Subscription, id: String, title: String, at: Long, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://example.org/$id", durationSeconds = duration, publishedAtMillis = at)
 
     private fun episodeItem(sub: Subscription, id: String, n: Double, at: Long) = FeedItem(
         sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, "Ep $n", "https://example.org/$id", durationSeconds = 1400, publishedAtMillis = at,
@@ -108,8 +107,7 @@ class MediaLinkPageTest {
     )
 
     /** A page whose unfollowed members are done loading (the fetch happens once per collection, so this waits for it). */
-    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage =
-        withTimeout(10_000) { mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
+    private suspend fun Library.settled(id: Long, until: (MediaLinkPage) -> Boolean = { true }): MediaLinkPage = withTimeout(10_000) { mediaLinkPage(id).filterNotNull().first { p -> p.members.none { it.loading } && until(p) } }
 
     private fun MediaLinkPage.ids() = recent.map { it.item.itemId }
 

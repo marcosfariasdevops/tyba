@@ -87,11 +87,9 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
     }
 
     val dao get() = lib.db.downloads()
-    suspend fun put(id: String, status: DownloadStatus) =
-        dao.upsert(DownloadEntry(SRC, id, ContentType.COMIC, "Chapter $id", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1))
+    suspend fun put(id: String, status: DownloadStatus) = dao.upsert(DownloadEntry(SRC, id, ContentType.COMIC, "Chapter $id", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1))
 
-    suspend fun finish(id: String, finished: Boolean = true) =
-        lib.db.history().upsert(HistoryEntry(SRC, id, ContentType.COMIC, "Chapter $id", "u", positionMillis = 0, durationMillis = null, lastWatchedAtMillis = 1, finished = finished))
+    suspend fun finish(id: String, finished: Boolean = true) = lib.db.history().upsert(HistoryEntry(SRC, id, ContentType.COMIC, "Chapter $id", "u", positionMillis = 0, durationMillis = null, lastWatchedAtMillis = 1, finished = finished))
 }
 
 class SeriesManagerTest {

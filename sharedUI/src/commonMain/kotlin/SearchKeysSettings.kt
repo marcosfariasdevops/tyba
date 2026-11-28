@@ -26,7 +26,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_search_key_reset
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_duplicate
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

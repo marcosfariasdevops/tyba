@@ -55,8 +55,7 @@ class PlayerPanesTest {
         waitForIdle()
     }
 
-    private fun SkikoComposeUiTest.panelButton(open: Boolean) =
-        onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
+    private fun SkikoComposeUiTest.panelButton(open: Boolean) = onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
 
     @Test fun onAOnePaneWindowThePanelIsASheetThatBackClosesBeforeThePlayer() = runDesktopComposeUiTest(400, 800) {
         player()

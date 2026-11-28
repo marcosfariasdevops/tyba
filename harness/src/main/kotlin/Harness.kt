@@ -132,8 +132,7 @@ private suspend fun recordChat(
     return Recording("chat", listOf(itemId), exchanges, output, grants, batches, outputs, sourceId = sourceId)
 }
 
-suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null): Recording =
-    recordChat(ext, itemId, live, grants, sourceId) { _, _, add -> batches.forEach { add(it) } }
+suspend fun recordChatFrames(ext: VerifiedExtension, itemId: String, batches: List<List<String>>, live: HttpFetcher, grants: List<String> = emptyList(), sourceId: String? = null): Recording = recordChat(ext, itemId, live, grants, sourceId) { _, _, add -> batches.forEach { add(it) } }
 
 suspend fun recordChatLive(
     ext: VerifiedExtension,
@@ -193,8 +192,7 @@ fun keygen(): Pair<ByteArray, ByteArray> {
     return secret to public
 }
 
-fun publicKeyOf(secret: ByteArray): ByteArray =
-    ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
+fun publicKeyOf(secret: ByteArray): ByteArray = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
 
 fun sign(secret: ByteArray, manifest: ByteArray, bundle: ByteArray): String {
     val msg = signedMessage(manifest, bundle)

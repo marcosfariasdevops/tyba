@@ -133,8 +133,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             return b.build()
         }
 
-        override fun isCommandAvailable(command: Int) =
-            if (command in nav) availableCommands.contains(command) else super.isCommandAvailable(command)
+        override fun isCommandAvailable(command: Int) = if (command in nav) availableCommands.contains(command) else super.isCommandAvailable(command)
 
         override fun addListener(listener: Player.Listener) {
             sessionListeners += listener
@@ -185,11 +184,11 @@ class Media3Engine(private val context: Context) : PlayerEngine {
                         .setLanguage(it.language)
                         .setLabel(it.label)
                         .build()
-                }
+                },
             )
             .setMediaMetadata(
                 MediaMetadata.Builder().setTitle(source.title).setArtist(source.artist)
-                    .setArtworkUri(source.artworkUrl?.toUri()).build()
+                    .setArtworkUri(source.artworkUrl?.toUri()).build(),
             )
             .apply { if (source.live) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()) }
             .build()

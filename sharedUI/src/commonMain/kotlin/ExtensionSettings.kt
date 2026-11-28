@@ -54,7 +54,41 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.extensionRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.grants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_key_mismatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -62,12 +96,10 @@ import org.jetbrains.compose.resources.stringResource
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
-internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> =
-    previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
-        previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
+    previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
 
-internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
-    if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
 // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
@@ -241,8 +273,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                                     repos.isEmpty() -> Res.string.ext_no_repos
                                     installed.isEmpty() -> Res.string.ext_none_offered
                                     else -> Res.string.ext_none_available
-                                }
-                            )
+                                },
+                            ),
                         )
                     }
                 }

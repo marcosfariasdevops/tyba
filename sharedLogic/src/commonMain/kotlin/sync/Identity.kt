@@ -58,12 +58,10 @@ public class DeviceIdentity(public val key: PrivateKey, public val certificate: 
     }
 }
 
-public fun certificateOf(base64: String): X509Certificate =
-    CertificateFactory.getInstance("X.509").generateCertificate(Base64.decode(base64).inputStream()) as X509Certificate
+public fun certificateOf(base64: String): X509Certificate = CertificateFactory.getInstance("X.509").generateCertificate(Base64.decode(base64).inputStream()) as X509Certificate
 
 /** 32 hex characters: the first half of the SHA-256 of the public key. */
-public fun deviceIdOf(cert: X509Certificate): String =
-    MessageDigest.getInstance("SHA-256").digest(cert.publicKey.encoded).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+public fun deviceIdOf(cert: X509Certificate): String = MessageDigest.getInstance("SHA-256").digest(cert.publicKey.encoded).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 /**
  * TLS that presents [identity] and takes any certificate from the other side: who may talk is decided after the handshake,
