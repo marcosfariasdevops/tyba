@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.runTrackerPush
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +98,14 @@ internal suspend fun Library.runDeviceSync() = coroutineScope {
             }
         }
     }
+}
+
+/**
+ * Runs a [refresh] round in [Library.scope], so it outlives the screen that asked for it: a cancelled screen would cancel
+ * the round without its finish, and its stats and retries would not be stored. Its notices go where the start-up ones go ([startupNotices]).
+ */
+public fun Library.refreshAndReport(mode: RefreshMode = RefreshMode.SMART): Job = scope.launch {
+    refresh(mode).notices().forEach { startupChannel.send(it) }
 }
 
 /** The notices [start] reports; they wait in a buffer until collected, each reaching one collector. */
