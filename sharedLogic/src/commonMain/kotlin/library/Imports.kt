@@ -14,6 +14,8 @@ import java.io.File
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.cancellation.CancellationException
 
+internal const val BOM: String = "\uFEFF"
+
 public data class ParsedImport(
     val subs: List<Subscription>,
     val groups: List<Pair<String, List<SubKey>>> = emptyList(),
@@ -67,13 +69,13 @@ private fun csvRows(text: String): List<List<String>> {
 }
 
 public fun parseTakeout(csv: String): ParsedImport {
-    val rows = csvRows(csv.removePrefix("")).filter { r -> r.any { it.isNotBlank() } }.drop(1)
+    val rows = csvRows(csv.removePrefix(BOM)).filter { r -> r.any { it.isNotBlank() } }.drop(1)
     val subs = rows.mapNotNull { r -> r.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { yt(it, r.getOrNull(2)?.trim()) } }
     return ParsedImport(subs, skipped = rows.size - subs.size)
 }
 
 public fun parseFreeTube(text: String): ParsedImport {
-    val lines = text.removePrefix("").lineSequence().filter { it.isNotBlank() }.mapNotNull {
+    val lines = text.removePrefix(BOM).lineSequence().filter { it.isNotBlank() }.mapNotNull {
         runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
     }.toList()
     require(lines.isNotEmpty()) { "not a FreeTube export" }
@@ -165,11 +167,18 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
                     subs.add(yt(id, if (st.isNull(3)) null else st.getText(3), if (st.isNull(4)) null else st.getText(4)))
                 }
             }
-            c.prepare("SELECT uid, name FROM feed_group ORDER BY sort_order").use { st ->
-                while (st.step()) groupRows.add(st.getLong(0) to st.getText(1))
+            var groupTables = 0
+            c.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('feed_group', 'feed_group_subscription_join')").use { st ->
+                while (st.step()) groupTables++
             }
-            c.prepare("SELECT group_id, subscription_id FROM feed_group_subscription_join").use { st ->
-                while (st.step()) members.add(st.getLong(0) to st.getLong(1))
+            // why: older NewPipe exports have no groups
+            if (groupTables == 2) {
+                c.prepare("SELECT uid, name FROM feed_group ORDER BY sort_order").use { st ->
+                    while (st.step()) groupRows.add(st.getLong(0) to st.getText(1))
+                }
+                c.prepare("SELECT group_id, subscription_id FROM feed_group_subscription_join").use { st ->
+                    while (st.step()) members.add(st.getLong(0) to st.getLong(1))
+                }
             }
         } finally {
             c.close()

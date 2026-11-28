@@ -38,7 +38,7 @@ public fun rankTranscripts(refs: List<TranscriptRef>): List<TranscriptRef> = ref
 
 /** Chapters from a Podcasting 2.0 chapters file, sorted by start; `toc: false` entries are left out. Empty when the text is not one. */
 public fun parseChaptersJson(text: String): List<Chapter> {
-    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix("")) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
+    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix(BOM)) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
     return list.mapNotNull { c ->
         val o = c as? JsonObject ?: return@mapNotNull null
         if ((o["toc"] as? JsonPrimitive)?.booleanOrNull == false) return@mapNotNull null
@@ -66,7 +66,7 @@ public fun parseVttCues(vtt: String): List<TranscriptCue> {
         cur = null
         buf.clear()
     }
-    for (line in vtt.removePrefix("").lines()) {
+    for (line in vtt.removePrefix(BOM).lines()) {
         val m = vttTime.find(line)
         when {
             m != null -> {
