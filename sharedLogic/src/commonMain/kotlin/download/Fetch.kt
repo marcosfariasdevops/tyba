@@ -9,6 +9,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -31,6 +32,7 @@ public suspend fun fetchTo(
     url: String,
     headers: Map<String, String>,
     part: File,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     onProgress: (done: Long, total: Long?) -> Unit = { _, _ -> },
 ): Long {
     val sidecar = totalFile(part)
@@ -68,7 +70,7 @@ public suspend fun fetchTo(
             }
             val total = if (append) known else resp.contentLength()
             val channel = resp.bodyAsChannel()
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher) {
                 FileOutputStream(part, append).use { out ->
                     var done = if (append) have else 0L
                     val buf = ByteArray(64 * 1024)

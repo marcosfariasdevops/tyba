@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +44,8 @@ public class Library(
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0092). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
+    internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** The WireGuard tunnel's state and route (ADR 0092). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
@@ -77,7 +80,7 @@ public class Library(
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {
         Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-            scope.launch(Dispatchers.IO) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
+            scope.launch(ioDispatcher) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
         }
     }
     internal val refreshing: Refresh by lazy { Refresh(this) }

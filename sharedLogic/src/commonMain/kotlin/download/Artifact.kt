@@ -9,6 +9,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 
 /** What a finished fetch wrote: the media file and the subtitles kept (urls are local paths). */
 internal data class Artifact(val file: File, val subtitles: List<Subtitle>)
@@ -28,7 +29,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         val part = File(dir, "$base.part")
         val ext = when (choice) {
             is DownloadChoice.Single -> {
-                fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress)
+                fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress = onProgress)
                 fileExtension(choice.stream)
             }
 
@@ -58,7 +59,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
             }
 
             is DownloadChoice.Manifest -> {
-                host.manifests!!.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, audioOnly, part) { onProgress(it, null) }
+                checkNotNull(host.manifests) { "manifest download needs a host that fetches manifests" }.fetch(choice.stream.url, streams.playerHeaders, choice.maxHeight, audioOnly, part) { onProgress(it, null) }
                 host.muxExtension
             }
 
@@ -132,6 +133,6 @@ private fun String.truncateUtf8(maxBytes: Int): String {
 
 internal fun fileBase(e: DownloadEntry): String {
     val title = e.title.replace(Regex("[^\\p{L}\\p{N} ._-]"), "_").trim().truncateUtf8(MAX_TITLE_BYTES)
-    val hash = MessageDigest.getInstance("SHA-1").digest(e.key.encodeToByteArray()).joinToString("") { "%02x".format(it) }.take(8)
+    val hash = MessageDigest.getInstance("SHA-1").digest(e.key.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }.take(8)
     return "$title [$hash]"
 }

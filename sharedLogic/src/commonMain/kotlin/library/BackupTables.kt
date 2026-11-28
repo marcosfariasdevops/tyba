@@ -158,7 +158,7 @@ internal fun <E, W, K> rowTable(
         write(entities)
     } else {
         val local = list().associateBy(key)
-        write(entities.filter { e -> local[key(e)].let { it == null || (rule == MergeRule.NEWER && time!!(e) > time(it)) } })
+        write(entities.filter { e -> local[key(e)].let { it == null || (rule == MergeRule.NEWER && checkNotNull(time)(e) > time(it)) } })
     }
 }
 

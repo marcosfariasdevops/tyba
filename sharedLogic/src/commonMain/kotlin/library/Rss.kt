@@ -59,7 +59,7 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
         val url = encUrl ?: itemLink ?: feedUrl
         if (itemTitle == null && encUrl == null && itemLink == null) return@mapNotNull null
         val group = e.kid("media:group")
-        val guid = e.txt(if (atom) "id" else "guid") ?: encUrl ?: itemLink ?: itemTitle!!
+        val guid = e.txt(if (atom) "id" else "guid") ?: encUrl ?: itemLink ?: itemTitle ?: return@mapNotNull null
         val video = enclosure?.at("type")?.startsWith("video/") == true || (atom && group != null)
         FeedItem(
             source = RSS_SOURCE,

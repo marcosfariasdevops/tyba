@@ -41,10 +41,10 @@ private fun keyOf(xmlUrl: String) = youtubeChannelFromFeedUrl(xmlUrl)?.let { Sub
 
 public suspend fun Library.importOpml(xml: String): ImportResult {
     val opml = parseOpml(xml)
-    val urls = opml.feeds.map { it.xmlUrl }.toSet().associateWith { runCatching { normalizeFeedUrl(it) }.getOrNull() }
-    val valid = opml.feeds.filter { urls[it.xmlUrl] != null }
+    val urls = opml.feeds.map { it.xmlUrl }.toSet().mapNotNull { u -> runCatching { normalizeFeedUrl(u) }.getOrNull()?.let { u to it } }.toMap()
+    val valid = opml.feeds.filter { it.xmlUrl in urls }
     val subs = valid.map { f ->
-        val k = keyOf(urls.getValue(f.xmlUrl)!!)
+        val k = keyOf(urls.getValue(f.xmlUrl))
         Subscription(k.source, k.creatorId, name = f.title, url = f.htmlUrl)
     }
     val groups = opml.folders.map { (name, xs) -> name to xs.mapNotNull { urls[it] }.map(::keyOf) }

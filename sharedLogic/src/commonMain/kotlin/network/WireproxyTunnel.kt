@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -29,6 +30,7 @@ public class WireproxyTunnel(
     private val binary: () -> File?,
     private val workDir: File,
     private val resolve: (String) -> List<InetAddress> = AppNetwork::lookup,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : Tunnel {
     private val lock = Mutex()
 
@@ -40,7 +42,7 @@ public class WireproxyTunnel(
 
     override val localPort: Int? get() = port?.takeIf { process?.isAlive == true }
 
-    override suspend fun start(server: WireGuardConfig): TunnelRoute = withContext(Dispatchers.IO) {
+    override suspend fun start(server: WireGuardConfig): TunnelRoute = withContext(ioDispatcher) {
         lock.withLock {
             destroy()
             launch(server)
@@ -48,7 +50,7 @@ public class WireproxyTunnel(
     }
 
     override suspend fun stop() {
-        withContext(Dispatchers.IO) { lock.withLock { destroy() } }
+        withContext(ioDispatcher) { lock.withLock { destroy() } }
     }
 
     private suspend fun launch(server: WireGuardConfig): TunnelRoute {

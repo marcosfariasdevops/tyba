@@ -29,15 +29,15 @@ private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)
 
 private fun csvRows(text: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
-    var row = mutableListOf<String>()
+    var row = emptyList<String>()
     val cell = StringBuilder()
     var quoted = false
     var i = 0
     fun endRow() {
-        row.add(cell.toString())
+        row += cell.toString()
         cell.clear()
         rows.add(row)
-        row = mutableListOf()
+        row = emptyList()
     }
     while (i < text.length) {
         val c = text[i]
@@ -52,7 +52,7 @@ private fun csvRows(text: String): List<List<String>> {
             quoted -> cell.append(c)
 
             c == ',' -> {
-                row.add(cell.toString())
+                row += cell.toString()
                 cell.clear()
             }
 
@@ -103,7 +103,7 @@ public fun parseFreeTube(text: String): ParsedImport {
 }
 
 public fun parseNewPipeJson(json: String): ParsedImport {
-    val arr = runCatching { Json.parseToJsonElement(json).jsonObject["subscriptions"]!!.jsonArray }
+    val arr = runCatching { Json.parseToJsonElement(json).jsonObject.getValue("subscriptions").jsonArray }
         .getOrElse { throw IllegalArgumentException("not a NewPipe export", it) }
     var skipped = 0
     val subs = arr.mapNotNull { e ->
