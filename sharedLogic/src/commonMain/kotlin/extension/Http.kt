@@ -1,15 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
-import io.ktor.client.request.request
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
+import io.ktor.http.charset
+import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
+import io.ktor.utils.io.readBuffer
+import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -51,21 +55,31 @@ public class AllowlistedHttp(private val domains: List<String>, private val inne
     }
 }
 
+// why: the QuickJS memory limit does not cover the host side, where the body is held before it reaches the script.
+internal const val MAX_EXTENSION_BODY_BYTES: Long = 20L * 1024 * 1024
+
 @OptIn(ExperimentalEncodingApi::class)
 public class KtorFetcher(
     private val client: HttpClient = appHttpClient {
+        // why: the dns reads AppNetwork's current resolver on every lookup, so a DoH change still applies
+        engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
         followRedirects = false
         expectSuccess = false
     },
 ) : HttpFetcher {
-    // shortcut: bodies are read whole (text, or base64 when binary), so huge responses are not supported; stream them if an extension needs that
     override suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse {
-        val res = client.request(request.url) {
+        val host = runCatching { Url(request.url).host }.getOrDefault(request.url)
+        return client.prepareRequest(request.url) {
             method = HttpMethod.parse(request.method.uppercase())
             request.headers.forEach { (k, v) -> headers.append(k, v) }
             request.body?.let { setBody(it) }
+        }.execute { res ->
+            val tooBig = ExtensionRejected("response over 20 MB from $host")
+            if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
+            val bytes = res.bodyAsChannel().readBuffer(MAX_EXTENSION_BODY_BYTES + 1).readByteArray()
+            if (bytes.size > MAX_EXTENSION_BODY_BYTES) throw tooBig
+            val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
+            HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(bytes) else bytes.toString(res.charset() ?: Charsets.UTF_8))
         }
-        val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
-        return HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(res.bodyAsBytes()) else res.bodyAsText())
     }
 }

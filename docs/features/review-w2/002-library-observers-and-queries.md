@@ -26,9 +26,9 @@ In scope: the four items, with the before/after stated as tests (grill.md). Not 
 - `sharedLogic/src/commonMain/kotlin/library/DownloadDao.kt`
 - `sharedLogic/src/commonMain/kotlin/library/Matches.kt`
 - `sharedLogic/src/commonMain/kotlin/download/DownloadManager.kt`
-- `sharedLogic/schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/40.json`
+- `new: sharedLogic/schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/40.json`
 - `sharedLogic/src/commonTest/kotlin/library/MigrationTest.kt`
-- `sharedLogic/src/commonTest/kotlin/library/FeedQueryPlanTest.kt`
+- `new: sharedLogic/src/commonTest/kotlin/library/FeedQueryPlanTest.kt`
 - `sharedLogic/src/commonTest/kotlin/library/ItemStatusTest.kt`
 - `sharedLogic/src/commonTest/kotlin/library/MatchesTest.kt`
 - `sharedLogic/src/commonTest/kotlin/download/ManagerTest.kt`

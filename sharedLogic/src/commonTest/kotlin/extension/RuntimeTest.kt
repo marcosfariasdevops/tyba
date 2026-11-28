@@ -74,6 +74,21 @@ class RuntimeTest {
         }
     }
 
+    @Test fun aTimedOutCallLeavesNothingForTheNextOne() = runTest {
+        val hang = HttpFetcher { awaitCancellation() }
+        val bundle = """
+            globalThis.extension = {
+              async search() { globalThis.leftover = "first call"; await http.get("https://example.org/hang"); globalThis.leftover = "after await"; return { items: [] }; },
+              async feed() { return { items: [], nextCursor: String(globalThis.leftover ?? "clean") }; },
+            };
+        """.trimIndent()
+        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+            assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(5_000) { rt.search("x") } } }
+            val page = withContext(threads.dispatcher) { withTimeout(5_000) { rt.feed() } }
+            assertEquals("clean", page.nextCursor)
+        }
+    }
+
     @Test fun busyLoopIsInterrupted() = runTest {
         val bundle = "globalThis.extension = { async search() { while (true) {} } };"
         ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300).use { rt ->
