@@ -1,0 +1,2070 @@
+#
+# A fatal error has been detected by the Java Runtime Environment:
+#
+#  SIGSEGV (0xb) at pc=0x00007f41bfc941eb, pid=1318175, tid=1318321
+#
+# JRE version: OpenJDK Runtime Environment Temurin-25.0.5.1+2 (25.0.5.1+2) (build 25.0.5.1+2-LTS)
+# Java VM: OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (25.0.5.1+2-LTS, mixed mode, sharing, tiered, compressed oops, compressed class ptrs, g1 gc, linux-amd64)
+# Problematic frame:
+# C  [androidx_sqliteJni8582583469577498367.tmp+0x581eb]  sqlite3_clear_bindings+0xb
+#
+# Core dump will be written. Default location: Determined by the following: "/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F %I" (alternatively, falling back to /home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/sharedLogic/core.1318175)
+#
+# If you would like to submit a bug report, please visit:
+#   https://github.com/adoptium/adoptium-support/issues
+# The crash happened outside the Java Virtual Machine in native code.
+# See problematic frame for where to report the bug.
+#
+
+---------------  S U M M A R Y ------------
+
+Command Line: -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en -Duser.variant -javaagent:/tmp/pitest-agent13963141425850602655.jar -Xmx768m -ea -Djava.awt.headless=true org.pitest.mutationtest.execute.MutationTestMinion 41739
+
+Host: 13th Gen Intel(R) Core(TM) i7-13620H, 10 cores, 11G, Fedora release 45 (Forty Five)
+Time: Sat Nov 28 12:16:14 2026 -03 elapsed time: 20.382504 seconds (0d 0h 0m 20s)
+
+---------------  T H R E A D  ---------------
+
+Current thread (0x0000557481c5c140):  JavaThread "DefaultDispatcher-worker-47 @coroutine#1878" daemon [_thread_in_native, id=1318321, stack(0x00007f41bd83b000,0x00007f41bd93b000) (1024K)]
+
+Stack: [0x00007f41bd83b000,0x00007f41bd93b000],  sp=0x00007f41bd9385b0,  free space=1013k
+Native frames: (J=compiled Java code, j=interpreted, Vv=VM code, C=native code)
+C  [androidx_sqliteJni8582583469577498367.tmp+0x581eb]  sqlite3_clear_bindings+0xb
+J 3194  androidx.sqlite.driver.bundled.BundledSQLiteStatementKt.nativeClearBindings(J)V (0 bytes) @ 0x00007f41f202177b [0x00007f41f2021700+0x000000000000007b]
+J 5801 c2 androidx.room.coroutines.ConnectionWithLock$CachedStatement.close()V (19 bytes) @ 0x00007f41f215440c [0x00007f41f2154380+0x000000000000008c]
+J 3462 c1 androidx.room.coroutines.PooledConnectionImpl$StatementWrapper.close()V (70 bytes) @ 0x00007f41ea910424 [0x00007f41ea910100+0x0000000000000324]
+J 3243 c1 androidx.room.coroutines.PooledConnectionImpl.usePrepared(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (420 bytes) @ 0x00007f41ea8b49a4 [0x00007f41ea8b2880+0x0000000000002124]
+J 3245 c1 androidx.room.coroutines.PooledConnectionImpl$TransactionImpl.usePrepared(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (11 bytes) @ 0x00007f41ea8b54fc [0x00007f41ea8b5400+0x00000000000000fc]
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+2486
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invoke(Landroidx/room/TransactionScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+12
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+9
+J 5391 c1 androidx.room.coroutines.PooledConnectionImpl.transaction(Landroidx/room/Transactor$SQLiteTransactionType;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (510 bytes) @ 0x00007f41eac80f3c [0x00007f41eac7fc00+0x000000000000133c]
+J 5620 c1 androidx.room.coroutines.PooledConnectionImpl.withTransaction(Landroidx/room/Transactor$SQLiteTransactionType;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (97 bytes) @ 0x00007f41eacf3b14 [0x00007f41eacf3680+0x0000000000000494]
+j  androidx.room.TransactorKt.immediateTransaction(Landroidx/room/Transactor;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+6
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+81
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invoke(Landroidx/room/Transactor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+12
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+9
+J 4590 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$4.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object; (81 bytes) @ 0x00007f41eab18104 [0x00007f41eab17d00+0x0000000000000404]
+J 4587 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$4.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; (13 bytes) @ 0x00007f41eab15bd4 [0x00007f41eab15700+0x00000000000004d4]
+J 5710 c2 kotlinx.coroutines.BuildersKt__Builders_commonKt.withContext(Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (203 bytes) @ 0x00007f41f214fcfc [0x00007f41f214eb00+0x00000000000011fc]
+J 6156 c2 androidx.room.coroutines.ConnectionPoolImpl.useConnection(ZLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (903 bytes) @ 0x00007f41f21900cc [0x00007f41f218f480+0x0000000000000c4c]
+J 4521 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object; (30 bytes) @ 0x00007f41eaaf02cc [0x00007f41eaaf0180+0x000000000000014c]
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c07f0 [0x00007f41f20c0780+0x0000000000000070]
+J 4888 c1 kotlinx.coroutines.internal.ScopeCoroutine.afterResume(Ljava/lang/Object;)V (18 bytes) @ 0x00007f41eab98544 [0x00007f41eab98400+0x0000000000000144]
+J 5792 c2 kotlinx.coroutines.AbstractCoroutine.resumeWith(Ljava/lang/Object;)V (23 bytes) @ 0x00007f41f2154a04 [0x00007f41f2154980+0x0000000000000084]
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c08f8 [0x00007f41f20c0780+0x0000000000000178]
+J 5684 c2 kotlinx.coroutines.DispatchedTask.run()V (400 bytes) @ 0x00007f41f21461c8 [0x00007f41f2145e00+0x00000000000003c8]
+J 5717 c2 kotlinx.coroutines.internal.DispatchedContinuationKt.resumeCancellableWithInternal(Lkotlin/coroutines/Continuation;Ljava/lang/Object;)V (478 bytes) @ 0x00007f41f214ac20 [0x00007f41f214a280+0x00000000000009a0]
+J 5710 c2 kotlinx.coroutines.BuildersKt__Builders_commonKt.withContext(Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (203 bytes) @ 0x00007f41f21506e4 [0x00007f41f214eb00+0x0000000000001be4]
+J 6372 c2 androidx.room.util.DBUtil.performSuspending(Landroidx/room/RoomDatabase;ZZLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (10 bytes) @ 0x00007f41f21bfd70 [0x00007f41f21bf980+0x00000000000003f0]
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao_Impl.device(Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+18
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords.change(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+240
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords.access$change(Lio/gitlab/marcosfariasdev/tyba/sharedlogic/sync/PeerRecords;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+4
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords$pulled$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+62
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c07f0 [0x00007f41f20c0780+0x0000000000000070]
+J 5684 c2 kotlinx.coroutines.DispatchedTask.run()V (400 bytes) @ 0x00007f41f21461c8 [0x00007f41f2145e00+0x00000000000003c8]
+J 6233 c2 kotlinx.coroutines.scheduling.TaskImpl.run()V (10 bytes) @ 0x00007f41f219f660 [0x00007f41f219f600+0x0000000000000060]
+J 5108 c2 kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(Lkotlinx/coroutines/scheduling/Task;)V (168 bytes) @ 0x00007f41f20ec938 [0x00007f41f20ec800+0x0000000000000138]
+J 5909% c1 kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker()V (118 bytes) @ 0x00007f41ead7e964 [0x00007f41ead7df80+0x00000000000009e4]
+j  kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run()V+1
+v  ~StubRoutines::call_stub 0x00007f41f1936fa6
+V  [libjvm.so+0xa40a80]  JavaCalls::call_helper(JavaValue*, methodHandle const&, JavaCallArguments*, JavaThread*)+0x2b0
+V  [libjvm.so+0xa423bf]  JavaCalls::call_virtual(JavaValue*, Handle, Klass*, Symbol*, Symbol*, JavaThread*)+0x1df
+V  [libjvm.so+0xb3428c]  thread_entry(JavaThread*, JavaThread*)+0x8c
+V  [libjvm.so+0xa5b2be]  JavaThread::thread_main_inner()+0x1de
+V  [libjvm.so+0x120a98f]  Thread::call_run()+0x9f
+V  [libjvm.so+0xe93e16]  thread_native_entry(Thread*)+0xd6
+C  [libc.so.6+0xedc42]  start_thread+0x3a2
+Java frames: (J=compiled Java code, j=interpreted, Vv=VM code)
+J 3194  androidx.sqlite.driver.bundled.BundledSQLiteStatementKt.nativeClearBindings(J)V (0 bytes) @ 0x00007f41f2021749 [0x00007f41f2021700+0x0000000000000049]
+J 5801 c2 androidx.room.coroutines.ConnectionWithLock$CachedStatement.close()V (19 bytes) @ 0x00007f41f215440c [0x00007f41f2154380+0x000000000000008c]
+J 3462 c1 androidx.room.coroutines.PooledConnectionImpl$StatementWrapper.close()V (70 bytes) @ 0x00007f41ea910424 [0x00007f41ea910100+0x0000000000000324]
+J 3243 c1 androidx.room.coroutines.PooledConnectionImpl.usePrepared(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (420 bytes) @ 0x00007f41ea8b49a4 [0x00007f41ea8b2880+0x0000000000002124]
+J 3245 c1 androidx.room.coroutines.PooledConnectionImpl$TransactionImpl.usePrepared(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (11 bytes) @ 0x00007f41ea8b54fc [0x00007f41ea8b5400+0x00000000000000fc]
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+2486
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invoke(Landroidx/room/TransactionScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+12
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2$1.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+9
+J 5391 c1 androidx.room.coroutines.PooledConnectionImpl.transaction(Landroidx/room/Transactor$SQLiteTransactionType;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (510 bytes) @ 0x00007f41eac80f3c [0x00007f41eac7fc00+0x000000000000133c]
+J 5620 c1 androidx.room.coroutines.PooledConnectionImpl.withTransaction(Landroidx/room/Transactor$SQLiteTransactionType;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (97 bytes) @ 0x00007f41eacf3b14 [0x00007f41eacf3680+0x0000000000000494]
+j  androidx.room.TransactorKt.immediateTransaction(Landroidx/room/Transactor;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+6
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+81
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invoke(Landroidx/room/Transactor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+12
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore$apply$2.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;+9
+J 4590 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$4.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object; (81 bytes) @ 0x00007f41eab18104 [0x00007f41eab17d00+0x0000000000000404]
+J 4587 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$4.invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; (13 bytes) @ 0x00007f41eab15bd4 [0x00007f41eab15700+0x00000000000004d4]
+J 5710 c2 kotlinx.coroutines.BuildersKt__Builders_commonKt.withContext(Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (203 bytes) @ 0x00007f41f214fcfc [0x00007f41f214eb00+0x00000000000011fc]
+J 6156 c2 androidx.room.coroutines.ConnectionPoolImpl.useConnection(ZLkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (903 bytes) @ 0x00007f41f21900cc [0x00007f41f218f480+0x0000000000000c4c]
+J 4521 c1 androidx.room.coroutines.ConnectionPoolImpl$useConnection$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object; (30 bytes) @ 0x00007f41eaaf02cc [0x00007f41eaaf0180+0x000000000000014c]
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c07f0 [0x00007f41f20c0780+0x0000000000000070]
+J 4888 c1 kotlinx.coroutines.internal.ScopeCoroutine.afterResume(Ljava/lang/Object;)V (18 bytes) @ 0x00007f41eab98544 [0x00007f41eab98400+0x0000000000000144]
+J 5792 c2 kotlinx.coroutines.AbstractCoroutine.resumeWith(Ljava/lang/Object;)V (23 bytes) @ 0x00007f41f2154a04 [0x00007f41f2154980+0x0000000000000084]
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c08f8 [0x00007f41f20c0780+0x0000000000000178]
+J 5684 c2 kotlinx.coroutines.DispatchedTask.run()V (400 bytes) @ 0x00007f41f21461c8 [0x00007f41f2145e00+0x00000000000003c8]
+J 5717 c2 kotlinx.coroutines.internal.DispatchedContinuationKt.resumeCancellableWithInternal(Lkotlin/coroutines/Continuation;Ljava/lang/Object;)V (478 bytes) @ 0x00007f41f214ac20 [0x00007f41f214a280+0x00000000000009a0]
+J 5710 c2 kotlinx.coroutines.BuildersKt__Builders_commonKt.withContext(Lkotlin/coroutines/CoroutineContext;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (203 bytes) @ 0x00007f41f21506e4 [0x00007f41f214eb00+0x0000000000001be4]
+J 6372 c2 androidx.room.util.DBUtil.performSuspending(Landroidx/room/RoomDatabase;ZZLkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object; (10 bytes) @ 0x00007f41f21bfd70 [0x00007f41f21bf980+0x00000000000003f0]
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao_Impl.device(Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+18
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords.change(Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+240
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords.access$change(Lio/gitlab/marcosfariasdev/tyba/sharedlogic/sync/PeerRecords;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;+4
+j  io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerRecords$pulled$1.invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;+62
+J 4721 c2 kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(Ljava/lang/Object;)V (124 bytes) @ 0x00007f41f20c07f0 [0x00007f41f20c0780+0x0000000000000070]
+J 5684 c2 kotlinx.coroutines.DispatchedTask.run()V (400 bytes) @ 0x00007f41f21461c8 [0x00007f41f2145e00+0x00000000000003c8]
+J 6233 c2 kotlinx.coroutines.scheduling.TaskImpl.run()V (10 bytes) @ 0x00007f41f219f660 [0x00007f41f219f600+0x0000000000000060]
+J 5108 c2 kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(Lkotlinx/coroutines/scheduling/Task;)V (168 bytes) @ 0x00007f41f20ec938 [0x00007f41f20ec800+0x0000000000000138]
+J 5909% c1 kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker()V (118 bytes) @ 0x00007f41ead7e964 [0x00007f41ead7df80+0x00000000000009e4]
+j  kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run()V+1
+v  ~StubRoutines::call_stub 0x00007f41f1936fa6
+
+siginfo: si_signo: 11 (SIGSEGV), si_code: 1 (SEGV_MAPERR), si_addr: 0x0000000000000000
+
+Registers:
+RAX=0x0000000000000000, RBX=0x00007f41c1444ea0, RCX=0x00007f41c805f270, RDX=0x0000000000000000
+RSP=0x00007f41bd9385b0, RBP=0x00007f41bd938610, RSI=0x00007f41bd938650, RDI=0x0000000000000000
+R8 =0x0000000001270668, R9 =0x00007f41f1a55600, R10=0x00007f41f2021749, R11=0x00007f41c8000038
+R12=0x0000000000000000, R13=0x00007f41c19e2ac8, R14=0x0000000000000000, R15=0x0000557481c5c140
+RIP=0x00007f41bfc941eb, EFLAGS=0x0000000000010202, CSGSFS=0x002b000000000033, ERR=0x0000000000000004
+  TRAPNO=0x000000000000000e
+
+XMM[0]=0x00007f41ea8b4872 0x00007f41bd938740
+XMM[1]=0x00007f41bd9382c0 0x00007f41bd938730
+XMM[2]=0x0000000000000000 0x00007f41f1a54c67
+XMM[3]=0x0000000000000000 0x00007f41bd938740
+XMM[4]=0x0000000000000000 0x00007f41ea8b4872
+XMM[5]=0x0000000000000000 0x0000150001000a00
+XMM[6]=0x0000000000000000 0x0000557481c5c140
+XMM[7]=0x0000000000000000 0x00007f41f193e438
+XMM[8]=0x0000000000000000 0x6b1e000111000e00
+XMM[9]=0x0000000000000000 0x2bdcbb9a21b7fe0a
+XMM[10]=0x0000000000000000 0x00000000f5db4270
+XMM[11]=0x0000000000000000 0xd06cb5d0f224b3da
+XMM[12]=0x0000000000000000 0x0000000021b7fe0a
+XMM[13]=0x0000000000000000 0xfffffffffc3fcf8e
+XMM[14]=0x0000000000000000 0x000084f5f2798d71
+XMM[15]=0x0000000000000000 0x0000000000000000
+  MXCSR=0x00001fa2
+
+
+Register to memory mapping:
+
+RAX=0x0 is null
+RBX=0x00007f41c1444ea0 is pointing into metadata
+RCX=0x00007f41c805f270 points into unknown readable memory: 0x00000000d0f71ca0 | a0 1c f7 d0 00 00 00 00
+RDX=0x0 is null
+RSP=0x00007f41bd9385b0 is pointing into the stack for thread: 0x0000557481c5c140
+RBP=0x00007f41bd938610 is pointing into the stack for thread: 0x0000557481c5c140
+RSI=0x00007f41bd938650 is pointing into the stack for thread: 0x0000557481c5c140
+RDI=0x0 is null
+R8 =19334760 is a compressed pointer to class: 0x000000001b270668
+androidx.sqlite.driver.bundled.BundledSQLiteStatement {0x000000001b270668}
+ - instance size:     4
+ - klass size:        102
+ - access:            public final synchronized 
+ - flags:             rewritten has_nonstatic_fields should_verify_class has_nonstatic_concrete_methods defined_by_app_loader has_localvariable_table has_miranda_methods has_final_method 
+ - state:             fully_initialized
+ - name:              'androidx/sqlite/driver/bundled/BundledSQLiteStatement'
+ - super:             'java/lang/Object'
+ - sub:               
+ - arrays:            null
+ - methods:           Array<T>(0x00007f41c10aa4e0)
+ - method ordering:   Array<T>(0x000000001a6fc778)
+ - default_methods:   Array<T>(0x00007f41c10ab620)
+ - default vtable indices:   Array<T>(0x00007f41c10ab660)
+ - local interfaces:  Array<T>(0x00007f41c10a8ee8)
+ - trans. interfaces: Array<T>(0x00007f41c10ab5a0)
+ - secondary supers: Array<T>(0x00007f41c10ab608)
+ - hash_slot:         63
+ - secondary bitmap: 0x0800000000000400
+ - constants:         constant pool [197] {0x00007f41c10a8818} for 'androidx/sqlite/driver/bundled/BundledSQLiteStatement' cache=0x00007f41c10aba08
+ - class loader data:  loader data: 0x00007f4210118280 for instance a 'jdk/internal/loader/ClassLoaders$AppClassLoader'{0x00000000d03ec308}
+ - source file:       'BundledSQLiteStatement.jvmAndAndroid.kt'
+ - class annotations:       Array<T>(0x00007f41c10ab4c0)
+ - inner classes:     Array<T>(0x00007f41c10ab560)
+ - nest members:     Array<T>(0x000000001a67b660)
+ - permitted subclasses:     Array<T>(0x000000001a67b660)
+ - java mirror:       a 'java/lang/Class'{0x00000000d0eb2170} = 'androidx/sqlite/driver/bundled/BundledSQLiteStatement'
+ - vtable length      12  (start addr: 0x000000001b270840)
+ - itable length      31 (start addr: 0x000000001b2708a0)
+ - ---- static fields (3 words):
+ - private static final 'Companion' 'Landroidx/sqlite/driver/bundled/BundledSQLiteStatement$Companion;' @120 
+ - private static final 'COLUMN_TYPE_INTEGER' 'I' @124 
+ - private static final 'COLUMN_TYPE_FLOAT' 'I' @128 
+ - private static final 'COLUMN_TYPE_TEXT' 'I' @132 
+ - private static final 'COLUMN_TYPE_BLOB' 'I' @136 
+ - private static final 'COLUMN_TYPE_NULL' 'I' @140 
+ - ---- non-static fields (5 words):
+ - private volatile 'isClosed' 'Z' @12 
+ - private final 'connectionPointer' 'J' @16 
+ - private final 'statementPointer' 'J' @24 
+ - non-static oop maps (0 entries): 
+R9 =0x00007f41f1a55600 points into unknown readable memory: 0x0000000100000006 | 06 00 00 00 01 00 00 00
+R10=0x00007f41f2021749 is at entry_point+73 in (nmethod*)0x00007f41f2021608
+Compiled method (n/a) 20386 3194     n 0       androidx.sqlite.driver.bundled.BundledSQLiteStatementKt::nativeClearBindings (native)
+ total in heap  [0x00007f41f2021608,0x00007f41f2021858] = 592
+ main code      [0x00007f41f2021700,0x00007f41f2021850] = 336
+ oops           [0x00007f41f2021850,0x00007f41f2021858] = 8
+ mutable data [0x00007f41e44be630,0x00007f41e44be650] = 32
+ relocation     [0x00007f41e44be630,0x00007f41e44be650] = 32
+0x00007f41f202172f:   48 8b d6 49 be 60 20 eb d0 00 00 00 00 4c 89 74
+0x00007f41f202173f:   24 30 4c 8d 74 24 30 49 8b f6 c5 f8 77 
+R11=0x00007f41c8000038 points into unknown readable memory: 0x00007f41c85e5fe0 | e0 5f 5e c8 41 7f 00 00
+R12=0x0 is null
+R13=0x00007f41c19e2ac8 is pointing into metadata
+R14=0x0 is null
+R15=0x0000557481c5c140 is a thread
+
+Top of Stack: (sp=0x00007f41bd9385b0)
+0x00007f41bd9385b0:   0000000000000000 00007f41c1444ea0   .........ND.A...
+0x00007f41bd9385c0:   0000000000000000 00007f41bd938650   ........P...A...
+0x00007f41bd9385d0:   0000557481c5c140 00007f41bfc84fb5   @...tU...O..A...
+0x00007f41bd9385e0:   00007f0000000000 00000000bd938720   ........ .......
+0x00007f41bd9385f0:   0000000000000000 0000000000000000   ................
+0x00007f41bd938600:   00007f41bd938650 0000557481c5c5e0   P...A.......tU..
+0x00007f41bd938610:   00007f41bd938660 00007f41f202177b   `...A...{...A...
+0x00007f41bd938620:   0000000000000000 00007f41f1940920   ........ ...A...
+0x00007f41bd938630:   0000000000000000 00007f41c19c4a36   ........6J..A...
+0x00007f41bd938640:   00007f41bd9386d0 0000557481c5c140   ....A...@...tU..
+0x00007f41bd938650:   00000000d0eb2060 00007f41f1940986   ` ..........A...
+0x00007f41bd938660:   0000000000000000 00007f41f215440c   .........D..A...
+0x00007f41bd938670:   00000000d3cf1508 00007f421556e61b   ..........V.B...
+0x00007f41bd938680:   0000000000000003 65ed0de5f47f3300   .........3.....e
+0x00007f41bd938690:   00007f41bd938950 00007f41ea910424   P...A...$...A...
+0x00007f41bd9386a0:   0000557481c5c140 00007f41bd938738   @...tU..8...A...
+0x00007f41bd9386b0:   00007f41c19e2ac8 0000000000000000   .*..A...........
+0x00007f41bd9386c0:   00007f41c8000038 000000001b276f38   8...A...8o'.....
+0x00007f41bd9386d0:   00007f41f1a55600 00007f41f1a55608   .V..A....V..A...
+0x00007f41bd9386e0:   00000000d3cf15b0 00000000d3cf14e8   ................
+0x00007f41bd9386f0:   00007f41bd938730 00000000d3cf15b0   0...A...........
+0x00007f41bd938700:   00007f41c10ce2b8 0000000000000059   ....A...Y.......
+0x00007f41bd938710:   00007f41ea8b4851 00007f41ea910120   QH..A... ...A...
+0x00007f41bd938720:   00007f41ea8b4851 0000000000000206   QH..A...........
+0x00007f41bd938730:   00007f41bd938950 00007f41ea8b49a4   P...A....I..A...
+0x00007f41bd938740:   00000000d3cf14b8 00007f421503708b   .........p..B...
+0x00007f41bd938750:   00007f41c1cf5ba0 0000557481c5c140   .[..A...@...tU..
+0x00007f41bd938760:   00007f41bd938850 00007f41f1950498   P...A.......A...
+0x00007f41bd938770:   00007f41f193dd08 0000000000000000   ....A...........
+0x00007f41bd938780:   00007f41bd9388c0 00007f41eaad5f14   ....A...._..A...
+0x00007f41bd938790:   00000000d3ce5860 000000001a20a308   `X........ .....
+0x00007f41bd9387a0:   000000001a1eedd8 000000001a209f98   .......... .....
+
+Instructions: (pc=0x00007f41bfc941eb)
+  0x00007f41bfc940eb:   00 00 4d 39 be d0 01 00 00 0f 86 a6 00 00 00 49
+  0x00007f41bfc940fb:   83 be e0 02 00 00 00 74 10 4c 89 f7 4c 89 fe e8
+  0x00007f41bfc9410b:   f1 49 01 00 e9 9d 00 00 00 83 3d a5 67 16 00 00
+  0x00007f41bfc9411b:   74 49 48 8b 3d 14 a7 16 00 48 85 ff 74 06 ff 15
+  0x00007f41bfc9412b:   11 68 16 00 4c 89 ff ff 15 c0 67 16 00 48 98 48
+  0x00007f41bfc9413b:   29 05 4f a6 16 00 48 ff 0d 90 a6 16 00 4c 89 ff
+  0x00007f41bfc9414b:   ff 15 97 67 16 00 4c 8b 3d e0 a6 16 00 4d 85 ff
+  0x00007f41bfc9415b:   74 54 48 8d 05 ec 67 16 00 eb 07 48 8d 05 7b 67
+  0x00007f41bfc9416b:   16 00 4c 89 ff ff 10 eb 3d 49 8b 86 c0 01 00 00
+  0x00007f41bfc9417b:   49 89 07 4d 89 be c0 01 00 00 eb 2a 8b 43 34 41
+  0x00007f41bfc9418b:   89 46 50 4c 8b bb a8 00 00 00 4d 85 ff 0f 85 34
+  0x00007f41bfc9419b:   ff ff ff eb 1c 49 8b 86 b0 01 00 00 49 89 07 4d
+  0x00007f41bfc941ab:   89 be b0 01 00 00 48 c7 83 a8 00 00 00 00 00 00
+  0x00007f41bfc941bb:   00 48 c7 83 a0 00 00 00 00 00 00 00 41 8b 46 58
+  0x00007f41bfc941cb:   23 43 34 5b 41 5e 41 5f c3 66 66 66 2e 0f 1f 84
+  0x00007f41bfc941db:   00 00 00 00 00 41 57 41 56 41 54 53 50 49 89 fe
+=>0x00007f41bfc941eb:   48 8b 07 48 8b 58 18 48 85 db 74 09 48 89 df ff
+  0x00007f41bfc941fb:   15 40 67 16 00 41 0f b7 46 20 66 85 c0 7e 54 49
+  0x00007f41bfc9420b:   8b be 80 00 00 00 45 31 ff 45 31 e4 eb 33 0f 1f
+  0x00007f41bfc9421b:   80 00 00 00 00 4c 01 ff e8 88 b6 02 00 49 8b be
+  0x00007f41bfc9422b:   80 00 00 00 41 0f b7 46 20 66 42 c7 44 3f 14 01
+  0x00007f41bfc9423b:   00 49 ff c4 48 0f bf c8 49 83 c7 38 49 39 cc 7d
+  0x00007f41bfc9424b:   12 42 f6 44 3f 15 90 75 cc 42 83 7c 3f 20 00 75
+  0x00007f41bfc9425b:   c4 eb d6 41 83 be 2c 01 00 00 00 74 14 41 8b 86
+  0x00007f41bfc9426b:   c8 00 00 00 83 e0 fc ff c0 66 41 89 86 c8 00 00
+  0x00007f41bfc9427b:   00 48 85 db 74 09 48 89 df ff 15 c6 66 16 00 31
+  0x00007f41bfc9428b:   c0 48 83 c4 08 5b 41 5c 41 5e 41 5f c3 0f 1f 84
+  0x00007f41bfc9429b:   00 00 00 00 00 53 0f b7 47 14 0f b7 d0 f6 c2 12
+  0x00007f41bfc942ab:   74 5e 8b 4f 10 f7 c2 00 04 00 00 74 46 8b 37 01
+  0x00007f41bfc942bb:   ce 7f 09 be 01 00 00 00 a8 10 74 37 48 89 fb ba
+  0x00007f41bfc942cb:   01 00 00 00 e8 fc b6 02 00 85 c0 75 5a 48 63 7b
+  0x00007f41bfc942db:   10 48 03 7b 08 48 63 13 31 f6 e8 66 16 16 00 48
+
+
+Stack slot to memory mapping:
+
+stack at sp + 0 slots: 0x0 is null
+stack at sp + 1 slots: 0x00007f41c1444ea0 is pointing into metadata
+stack at sp + 2 slots: 0x0 is null
+stack at sp + 3 slots: 0x00007f41bd938650 is pointing into the stack for thread: 0x0000557481c5c140
+stack at sp + 4 slots: 0x0000557481c5c140 is a thread
+stack at sp + 5 slots: 0x00007f41bfc84fb5: <offset 0x0000000000048fb5> in /tmp/androidx_sqliteJni8582583469577498367.tmp at 0x00007f41bfc3c000
+stack at sp + 6 slots: 0x00007f0000000000 is an unknown value
+stack at sp + 7 slots: 0x00000000bd938720 is an unknown value
+
+Lock stack of current Java thread (top to bottom):
+
+
+Compiled method (n/a) 20388 3194     n 0       androidx.sqlite.driver.bundled.BundledSQLiteStatementKt::nativeClearBindings (native)
+ total in heap  [0x00007f41f2021608,0x00007f41f2021858] = 592
+ main code      [0x00007f41f2021700,0x00007f41f2021850] = 336
+ oops           [0x00007f41f2021850,0x00007f41f2021858] = 8
+ mutable data [0x00007f41e44be630,0x00007f41e44be650] = 32
+ relocation     [0x00007f41e44be630,0x00007f41e44be650] = 32
+
+[Constant Pool (empty)]
+
+[MachCode]
+[Entry Point]
+  # {method} {0x00007f41c10a6a10} 'nativeClearBindings' '(J)V' in 'androidx/sqlite/driver/bundled/BundledSQLiteStatementKt'
+  # parm0:    rsi:rsi   = long
+  #           [sp+0x50]  (sp of caller)
+  0x00007f41f2021700: 6690 448b | 5608 443b 
+
+  0x00007f41f2021708: ;   {runtime_call Shared Runtime ic_miss_blob}
+  0x00007f41f2021708: 5008 0f85 | d02c 96ff 
+[Verified Entry Point]
+  0x00007f41f2021710: 8984 2400 | c0fe ff55 | 488b ec48 | 83ec 4090 | 4181 7f20 | 0300 0000 
+
+  0x00007f41f2021728: ;   {runtime_call Stub::method_entry_barrier}
+  0x00007f41f2021728: 7405 e831 | a894 ff48 
+
+  0x00007f41f2021730: ;   {oop(a 'java/lang/Class'{0x00000000d0eb2060} = 'androidx/sqlite/driver/bundled/BundledSQLiteStatementKt')}
+  0x00007f41f2021730: 8bd6 49be | 6020 ebd0 | 0000 0000 | 4c89 7424 | 304c 8d74 | 2430 498b | f6c5 f877 
+
+  0x00007f41f202174c: ;   {internal_word}
+  0x00007f41f202174c: 49ba 4917 | 02f2 417f | 0000 4d89 | 9788 0400 | 0049 89a7 | 8004 0000 | 498d bfa0 | 0400 0041 
+  0x00007f41f202176c: c787 2c05 | 0000 0400 
+
+  0x00007f41f2021774: ;   {runtime_call nativeClearBindings(JNIEnv_*, _jclass*, long)}
+  0x00007f41f2021774: 0000 e815 | 38c6 cdc5 | f877 41c7 | 872c 0500 | 0005 0000 | 00f0 8344 | 24c0 0049 | 3b6f 280f 
+  0x00007f41f2021794: 870e 0000 | 0041 83bf | 2805 0000 | 000f 841c | 0000 00c5 | f877 498b | ff4c 8be4 | 4883 ec00 
+  0x00007f41f20217b4: 4883 e4f0 
+
+  0x00007f41f20217b8: ;   {runtime_call JavaThread::check_special_condition_for_native_trans(JavaThread*)}
+  0x00007f41f20217b8: e893 a903 | 2349 8be4 | 4d33 e441 | c787 2c05 | 0000 0800 | 0000 4183 | bfa8 0500 | 0002 0f84 
+  0x00007f41f20217d8: 5900 0000 | 49c7 8780 | 0400 0000 | 0000 0049 | c787 8804 | 0000 0000 | 0000 c5f8 | 7749 8b8f 
+  0x00007f41f20217f8: 1005 0000 | c781 0001 | 0000 0000 
+
+  0x00007f41f2021804: ;   {poll_return}
+  0x00007f41f2021804: 0000 c941 | f647 2801 
+
+  0x00007f41f202180c: ;   {internal_word}
+  0x00007f41f202180c: 7416 49ba | 0718 02f2 | 417f 0000 | 4d89 9738 
+
+  0x00007f41f202181c: ;   {runtime_call SafepointBlob}
+  0x00007f41f202181c: 0500 00e9 | 3c50 96ff | 4983 7f08 | 000f 8501 | 0000 00c3 
+
+  0x00007f41f2021830: ;   {runtime_call Stub::forward_exception}
+  0x00007f41f2021830: e9ab 5691 | ffc5 f877 | 4c8b e448 | 83ec 0048 
+
+  0x00007f41f2021840: ;   {runtime_call SharedRuntime::reguard_yellow_pages()}
+  0x00007f41f2021840: 83e4 f0e8 | c8ed 5423 | 498b e44d | 33e4 eb8c 
+[/MachCode]
+
+
+Compiled method (c2) 20390 5801       4       androidx.room.coroutines.ConnectionWithLock$CachedStatement::close (19 bytes)
+ total in heap  [0x00007f41f2154288,0x00007f41f2154520] = 664
+ main code      [0x00007f41f2154380,0x00007f41f21544e0] = 352
+ stub code      [0x00007f41f21544e0,0x00007f41f2154518] = 56
+ oops           [0x00007f41f2154518,0x00007f41f2154520] = 8
+ mutable data [0x00007f41cc4c3c60,0x00007f41cc4c3ce8] = 136
+ relocation     [0x00007f41cc4c3c60,0x00007f41cc4c3cb0] = 80
+ metadata       [0x00007f41cc4c3cb0,0x00007f41cc4c3ce8] = 56
+ immutable data [0x00007f41cc43fd70,0x00007f41cc43fee0] = 368
+ dependencies   [0x00007f41cc43fd70,0x00007f41cc43fd80] = 16
+ nul chk table  [0x00007f41cc43fd80,0x00007f41cc43fd98] = 24
+ handler table  [0x00007f41cc43fd98,0x00007f41cc43fdc8] = 48
+ scopes pcs     [0x00007f41cc43fdc8,0x00007f41cc43fe68] = 160
+ scopes data    [0x00007f41cc43fe68,0x00007f41cc43fee0] = 120
+
+[Constant Pool (empty)]
+
+[MachCode]
+[Instructions begin]
+  0x00007f41f2154380: 6690 448b | 5608 443b 
+
+  0x00007f41f2154388: ;   {runtime_call Shared Runtime ic_miss_blob}
+  0x00007f41f2154388: 5008 0f85 | 5000 83ff 
+[Verified Entry Point]
+  0x00007f41f2154390: 8984 2400 | c0fe ff55 | 4883 ec20 | 4181 7f20 | 0300 0000 | 0f85 2801 | 0000 4889 | 3424 448b 
+  0x00007f41f21543b0: 560c 458b 
+
+  0x00007f41f21543b4: ;   {metadata('androidx/sqlite/driver/bundled/BundledSQLiteStatement')}
+  0x00007f41f21543b4: 4208 4181 | f868 0627 | 0175 6541 | 0fb6 6a0c | 85ed 0f85 | 8800 0000 | 498b 7218 
+
+  0x00007f41f21543d0: ;   {static_call}
+  0x00007f41f21543d0: 6666 90e8 
+
+  0x00007f41f21543d4: ; ImmutableOopMap {[0]=Oop }
+                      ;*invokestatic nativeReset {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatementKt::access$nativeReset@1 (line 1)
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatement::reset@8 (line 107)
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@4 (line 401)
+  0x00007f41f21543d4: 38d0 ecff 
+
+  0x00007f41f21543d8: ;   {post_call_nop}
+  0x00007f41f21543d8: 0f1f 8400 | 5001 0000 | 4c8b 1424 | 418b 6a0c 
+
+  0x00007f41f21543e8: ; implicit exception: dispatches to 0x00007f41f21544a8
+  0x00007f41f21543e8: 448b 5508 
+
+  0x00007f41f21543ec: ;   {metadata('androidx/sqlite/driver/bundled/BundledSQLiteStatement')}
+  0x00007f41f21543ec: 4181 fa68 | 0627 0175 | 4b4c 8bd5 | 410f b66a | 0c85 ed75 | 6b49 8b72 
+
+  0x00007f41f2154404: ;   {static_call}
+  0x00007f41f2154404: 1866 90e8 
+
+  0x00007f41f2154408: ; ImmutableOopMap {}
+                      ;*invokestatic nativeClearBindings {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatementKt::access$nativeClearBindings@1 (line 1)
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatement::clearBindings@8 (line 112)
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@13 (line 402)
+  0x00007f41f2154408: 04d3 ecff 
+
+  0x00007f41f215440c: ;   {post_call_nop}
+  0x00007f41f215440c: 0f1f 8400 | 8401 0001 | 4883 c420 
+
+  0x00007f41f2154418: ;   {poll_return}
+  0x00007f41f2154418: 5d49 3b67 | 280f 8799 | 0000 00c3 | bede ffff | ff48 8b2c | 2444 8914 
+
+  0x00007f41f2154430: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f2154430: 2466 90e8 
+
+  0x00007f41f2154434: ; ImmutableOopMap {rbp=Oop [0]=NarrowOop }
+                      ;*invokeinterface reset {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@4 (line 401)
+  0x00007f41f2154434: 287f 90ff 
+
+  0x00007f41f2154438: ;   {post_call_nop}
+  0x00007f41f2154438: 0f1f 8400 | b001 0002 | bede ffff 
+
+  0x00007f41f2154444: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f2154444: ff66 90e8 
+
+  0x00007f41f2154448: ; ImmutableOopMap {rbp=NarrowOop }
+                      ;*invokeinterface clearBindings {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@13 (line 402)
+  0x00007f41f2154448: 147f 90ff 
+
+  0x00007f41f215444c: ;   {post_call_nop}
+  0x00007f41f215444c: 0f1f 8400 | c401 0003 | be45 ffff | ff4c 8954 
+
+  0x00007f41f215445c: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f215445c: 2408 90e8 
+
+  0x00007f41f2154460: ; ImmutableOopMap {[0]=Oop [8]=Oop }
+                      ;*ifeq {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) androidx.sqlite.driver.bundled.BundledSQLiteStatement::throwIfClosed@4 (line 123)
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatement::reset@1 (line 106)
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@4 (line 401)
+  0x00007f41f2154460: fc7e 90ff 
+
+  0x00007f41f2154464: ;   {post_call_nop}
+  0x00007f41f2154464: 0f1f 8400 | dc01 0004 | be45 ffff | ff4c 8914 
+
+  0x00007f41f2154474: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f2154474: 2466 90e8 
+
+  0x00007f41f2154478: ; ImmutableOopMap {[0]=Oop }
+                      ;*ifeq {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) androidx.sqlite.driver.bundled.BundledSQLiteStatement::throwIfClosed@4 (line 123)
+                      ; - androidx.sqlite.driver.bundled.BundledSQLiteStatement::clearBindings@1 (line 111)
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@13 (line 402)
+  0x00007f41f2154478: e47e 90ff 
+
+  0x00007f41f215447c: ;   {post_call_nop}
+  0x00007f41f215447c: 0f1f 8400 | f401 0005 | 488b f0eb | 0348 8bf0 | 4883 c420 
+
+  0x00007f41f2154490: ;   {runtime_call C2 Runtime rethrow}
+  0x00007f41f2154490: 5de9 4ac6 | 90ff bef6 
+
+  0x00007f41f2154498: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f2154498: ffff ffe8 
+
+  0x00007f41f215449c: ; ImmutableOopMap {}
+                      ;*invokeinterface reset {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@4 (line 401)
+  0x00007f41f215449c: c07e 90ff 
+
+  0x00007f41f21544a0: ;   {post_call_nop}
+  0x00007f41f21544a0: 0f1f 8400 | 1802 0006 | bef6 ffff 
+
+  0x00007f41f21544ac: ;   {runtime_call UncommonTrapBlob}
+  0x00007f41f21544ac: ff66 90e8 
+
+  0x00007f41f21544b0: ; ImmutableOopMap {}
+                      ;*invokeinterface clearBindings {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.ConnectionWithLock$CachedStatement::close@13 (line 402)
+  0x00007f41f21544b0: ac7e 90ff 
+
+  0x00007f41f21544b4: ;   {post_call_nop}
+  0x00007f41f21544b4: 0f1f 8400 | 2c02 0007 
+
+  0x00007f41f21544bc: ;   {internal_word}
+  0x00007f41f21544bc: 49ba 1944 | 15f2 417f | 0000 4d89 | 9738 0500 
+
+  0x00007f41f21544cc: ;   {runtime_call SafepointBlob}
+  0x00007f41f21544cc: 00e9 8e23 
+
+  0x00007f41f21544d0: ;   {runtime_call Stub::method_entry_barrier}
+  0x00007f41f21544d0: 83ff e889 | 7a81 ffe9 | cefe ffff | f4f4 f4f4 
+[Stub Code]
+  0x00007f41f21544e0: ;   {static_stub}
+  0x00007f41f21544e0: 48bb 0000 | 0000 0000 
+
+  0x00007f41f21544e8: ;   {runtime_call nmethod}
+  0x00007f41f21544e8: 0000 e9fb 
+
+  0x00007f41f21544ec: ;   {static_stub}
+  0x00007f41f21544ec: ffff ff48 | bb00 0000 | 0000 0000 
+
+  0x00007f41f21544f8: ;   {runtime_call nmethod}
+  0x00007f41f21544f8: 00e9 fbff 
+
+  0x00007f41f21544fc: ;   {runtime_call ExceptionBlob}
+  0x00007f41f21544fc: ffff e95d | 8190 ffe8 | 0000 0000 | 4883 2c24 
+
+  0x00007f41f215450c: ;   {runtime_call DeoptimizationBlob}
+  0x00007f41f215450c: 05e9 4e26 | 83ff f4f4 | f4f4 f4f4 
+[/MachCode]
+
+
+Compiled method (c1) 20392 3462       3       androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close (70 bytes)
+ total in heap  [0x00007f41ea910008,0x00007f41ea910800] = 2040
+ main code      [0x00007f41ea910100,0x00007f41ea910768] = 1640
+ stub code      [0x00007f41ea910768,0x00007f41ea9107e8] = 128
+ oops           [0x00007f41ea9107e8,0x00007f41ea910800] = 24
+ mutable data [0x00007f41d485e5f0,0x00007f41d485e6f0] = 256
+ relocation     [0x00007f41d485e5f0,0x00007f41d485e6b0] = 192
+ metadata       [0x00007f41d485e6b0,0x00007f41d485e6f0] = 64
+ immutable data [0x00007f41d485e380,0x00007f41d485e5c8] = 584
+ dependencies   [0x00007f41d485e380,0x00007f41d485e398] = 24
+ nul chk table  [0x00007f41d485e398,0x00007f41d485e3c8] = 48
+ scopes pcs     [0x00007f41d485e3c8,0x00007f41d485e518] = 336
+ scopes data    [0x00007f41d485e518,0x00007f41d485e5c8] = 176
+
+[Constant Pool (empty)]
+
+[MachCode]
+[Instructions begin]
+  0x00007f41ea910100: 6666 660f | 1f84 0000 | 0000 0066 | 6666 9066 | 6690 448b | 5608 443b 
+
+  0x00007f41ea910118: ;   {runtime_call Shared Runtime ic_miss_blob}
+  0x00007f41ea910118: 5008 0f85 | c042 0707 
+[Verified Entry Point]
+  0x00007f41ea910120: 8984 2400 | c0fe ff55 | 4881 ec90 | 0000 0090 | 4181 7f20 | 0300 0000 
+
+  0x00007f41ea910138: ;   {runtime_call Stub::method_entry_barrier}
+  0x00007f41ea910138: 7405 e821 
+
+  0x00007f41ea91013c: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea91013c: be05 0748 | bfa0 4e44 | c141 7f00 | 008b 9f90 | 0000 0083 | c302 899f | 9000 0000 | 81e3 fe07 
+  0x00007f41ea91015c: 0000 85db | 0f84 b804 | 0000 8b7e 
+
+  0x00007f41ea910168: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea910168: 1848 bba0 | 4e44 c141 | 7f00 0048 | 8383 d800 | 0000 010f | be7f 0d83 | e701 85ff 
+
+  0x00007f41ea910184: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea910184: 48bf a04e | 44c1 417f | 0000 bbf8 | 0000 0075 | 05bb e800 | 0000 488b | 041f 488d | 4001 4889 
+  0x00007f41ea9101a4: 041f 0f85 | 8203 0000 | 488b 7e10 
+
+  0x00007f41ea9101b0: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea9101b0: 48bb a04e | 44c1 417f | 0000 4883 | 8328 0100 
+
+  0x00007f41ea9101c0: ;   {metadata(method data for {method} {0x00007f41c10ba3f0} 'currentThreadId' '()J' in 'androidx/room/concurrent/ThreadLocal_jvmAndroidKt')}
+  0x00007f41ea9101c0: 0001 48bb | d83c 43c1 | 417f 0000 | 8b83 9000 | 0000 83c0 | 0289 8390 | 0000 0025 | feff 1f00 
+  0x00007f41ea9101e0: 85c0 0f84 | 5c04 0000 
+
+  0x00007f41ea9101e8: ;   {metadata(method data for {method} {0x00007f41c10ba3f0} 'currentThreadId' '()J' in 'androidx/room/concurrent/ThreadLocal_jvmAndroidKt')}
+  0x00007f41ea9101e8: 48bb d83c | 43c1 417f | 0000 4883 | 83d8 0000 | 0001 498b | 9f68 0400 | 0048 8b1b 
+
+  0x00007f41ea910204: ; implicit exception: dispatches to 0x00007f41ea910665
+  0x00007f41ea910204: 483b 0348 
+
+  0x00007f41ea910208: ;   {metadata(method data for {method} {0x00007f41c10ba3f0} 'currentThreadId' '()J' in 'androidx/room/concurrent/ThreadLocal_jvmAndroidKt')}
+  0x00007f41ea910208: 8bc3 48ba | d83c 43c1 | 417f 0000 | 8b40 0841 | ba00 0000 | 1a49 03c2 | 483b 82f0 | 0000 0075 
+  0x00007f41ea910228: 0d48 8382 | f800 0000 | 01e9 6000 | 0000 483b | 8200 0100 | 0075 0d48 | 8382 0801 | 0000 01e9 
+  0x00007f41ea910248: 4a00 0000 | 4883 baf0 | 0000 0000 | 7517 4889 | 82f0 0000 | 0048 c782 | f800 0000 | 0100 0000 
+  0x00007f41ea910268: e929 0000 | 0048 83ba | 0001 0000 | 0075 1748 | 8982 0001 | 0000 48c7 | 8208 0100 | 0001 0000 
+  0x00007f41ea910288: 00e9 0800 | 0000 4883 | 82e8 0000 
+
+  0x00007f41ea910294: ;   {metadata(method data for {method} {0x000000001a17fd98} 'getId' '()J' in 'java/lang/Thread')}
+  0x00007f41ea910294: 0001 48b8 | 58ec 3cc1 | 417f 0000 | 8b90 9000 | 0000 83c2 | 0289 9090 | 0000 0081 | e2fe ff1f 
+  0x00007f41ea9102b4: 0085 d20f | 84ad 0300 | 0048 8bc3 
+
+  0x00007f41ea9102c0: ;   {metadata(method data for {method} {0x000000001a17fd98} 'getId' '()J' in 'java/lang/Thread')}
+  0x00007f41ea9102c0: 48ba 58ec | 3cc1 417f | 0000 8b40 | 0841 ba00 | 0000 1a49 | 03c2 483b | 82e0 0000 | 0075 0d48 
+  0x00007f41ea9102e0: 8382 e800 | 0000 01e9 | 6000 0000 | 483b 82f0 | 0000 0075 | 0d48 8382 | f800 0000 | 01e9 4a00 
+  0x00007f41ea910300: 0000 4883 | bae0 0000 | 0000 7517 | 4889 82e0 | 0000 0048 | c782 e800 | 0000 0100 | 0000 e929 
+  0x00007f41ea910320: 0000 0048 | 83ba f000 | 0000 0075 | 1748 8982 | f000 0000 | 48c7 82f8 | 0000 0001 | 0000 00e9 
+  0x00007f41ea910340: 0800 0000 | 4883 82d8 | 0000 0001 | 488b 4318 
+
+  0x00007f41ea910350: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea910350: 483b f848 | bfa0 4e44 | c141 7f00 | 00bb 4801 | 0000 7505 | bb38 0100 | 0048 8b04 | 1f48 8d40 
+  0x00007f41ea910370: 0148 8904 | 1f0f 85c4 | 0000 008b | 760c 483b | 0648 8bfe 
+
+  0x00007f41ea910384: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea910384: 48bb a04e | 44c1 417f | 0000 8b7f | 0841 ba00 | 0000 1a49 | 03fa 483b | bb80 0100 | 0075 0d48 
+  0x00007f41ea9103a4: 8383 8801 | 0000 01e9 | 6000 0000 | 483b bb90 | 0100 0075 | 0d48 8383 | 9801 0000 | 01e9 4a00 
+  0x00007f41ea9103c4: 0000 4883 | bb80 0100 | 0000 7517 | 4889 bb80 | 0100 0048 | c783 8801 | 0000 0100 | 0000 e929 
+  0x00007f41ea9103e4: 0000 0048 | 83bb 9001 | 0000 0075 | 1748 89bb | 9001 0000 | 48c7 8398 | 0100 0001 | 0000 00e9 
+  0x00007f41ea910404: 0800 0000 | 4883 8378 | 0100 0001 | 0f1f 4400 | 0048 b840 | e885 d441 
+
+  0x00007f41ea91041c: ;   {virtual_call}
+  0x00007f41ea91041c: 7f00 00e8 
+
+  0x00007f41ea910420: ; ImmutableOopMap {}
+                      ;*invokeinterface close {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@63 (line 608)
+  0x00007f41ea910420: 5e3f 8407 
+
+  0x00007f41ea910424: ;   {post_call_nop}
+  0x00007f41ea910424: 0f1f 8400 | 1c04 0000 | 4881 c490 | 0000 005d 
+
+  0x00007f41ea910434: ;   {poll_return}
+  0x00007f41ea910434: 493b 6728 | 0f87 5202 
+
+  0x00007f41ea91043c: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea91043c: 0000 c348 | bea0 4e44 | c141 7f00 | 0048 8386 | 5801 0000 
+
+  0x00007f41ea910450: ;   {metadata(method data for {method} {0x00007f41c10acff0} 'throwSQLiteException' '(ILjava/lang/String;)Ljava/lang/Void;' in 'androidx/sqlite/SQLite')}
+  0x00007f41ea910450: 0148 bea8 | 490e c141 | 7f00 008b | 9690 0000 | 0083 c202 | 8996 9000 | 0000 81e2 | feff 1f00 
+  0x00007f41ea910470: 85d2 0f84 | 2e02 0000 | be15 0000 
+
+  0x00007f41ea91047c: ;   {oop("Attempted to use statement on a different thread"{0x00000000d0d635a8})}
+  0x00007f41ea91047c: 0048 baa8 | 35d6 d000 
+
+  0x00007f41ea910484: ;   {static_call}
+  0x00007f41ea910484: 0000 00e8 
+
+  0x00007f41ea910488: ; ImmutableOopMap {}
+                      ;*invokestatic throwSQLiteException {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.sqlite.SQLite::throwSQLiteException@2 (line 1)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@45 (line 789)
+  0x00007f41ea910488: 5448 0707 
+
+  0x00007f41ea91048c: ;   {post_call_nop}
+  0x00007f41ea91048c: 0f1f 8400 | 8404 0001 | 0f1f 4000 
+
+  0x00007f41ea910498: ;   {other}
+  0x00007f41ea910498: e939 0200 | 0000 0000 | 0000 80ba | 3001 0000 | 040f 8536 | 0200 0049 | 8b87 c801 | 0000 488d 
+  0x00007f41ea9104b8: 7828 493b | bfd8 0100 | 000f 871e | 0200 0049 | 89bf c801 | 0000 48c7 | 0001 0000 | 0048 8bca 
+  0x00007f41ea9104d8: 41ba 0000 | 001a 492b | ca89 4808 | 4833 c989 | 480c 4833 | c948 8948 | 1048 8948 | 1848 8948 
+  0x00007f41ea9104f8: 2048 8bf0 
+
+  0x00007f41ea9104fc: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea9104fc: 48bf a04e | 44c1 417f | 0000 4883 | 8768 0100 | 0001 488b | f048 8944 
+
+  0x00007f41ea910514: ;   {optimized virtual_call}
+  0x00007f41ea910514: 2470 90e8 
+
+  0x00007f41ea910518: ; ImmutableOopMap {[112]=Oop }
+                      ;*invokespecial <init> {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@53 (line 789)
+  0x00007f41ea910518: c441 0707 
+
+  0x00007f41ea91051c: ;   {post_call_nop}
+  0x00007f41ea91051c: 0f1f 8400 | 1405 0002 | 488b 4424 | 70e9 2d02 
+
+  0x00007f41ea91052c: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea91052c: 0000 48be | a04e 44c1 | 417f 0000 | 4883 8608 | 0100 0001 
+
+  0x00007f41ea910540: ;   {metadata(method data for {method} {0x00007f41c10acff0} 'throwSQLiteException' '(ILjava/lang/String;)Ljava/lang/Void;' in 'androidx/sqlite/SQLite')}
+  0x00007f41ea910540: 48be a849 | 0ec1 417f | 0000 8b96 | 9000 0000 | 83c2 0289 | 9690 0000 | 0081 e2fe | ff1f 0085 
+  0x00007f41ea910560: d20f 848b | 0100 00be | 1500 0000 
+
+  0x00007f41ea91056c: ;   {oop("Statement is recycled"{0x00000000d0d63600})}
+  0x00007f41ea91056c: 48ba 0036 | d6d0 0000 
+
+  0x00007f41ea910574: ;   {static_call}
+  0x00007f41ea910574: 0000 90e8 
+
+  0x00007f41ea910578: ; ImmutableOopMap {}
+                      ;*invokestatic throwSQLiteException {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.sqlite.SQLite::throwSQLiteException@2 (line 1)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@18 (line 786)
+  0x00007f41ea910578: 6447 0707 
+
+  0x00007f41ea91057c: ;   {post_call_nop}
+  0x00007f41ea91057c: 0f1f 8400 | 7405 0003 | 0f1f 4000 
+
+  0x00007f41ea910588: ;   {other}
+  0x00007f41ea910588: e995 0100 | 0000 0000 | 0000 80ba | 3001 0000 | 040f 8592 | 0100 0049 | 8b87 c801 | 0000 488d 
+  0x00007f41ea9105a8: 7828 493b | bfd8 0100 | 000f 877a | 0100 0049 | 89bf c801 | 0000 48c7 | 0001 0000 | 0048 8bca 
+  0x00007f41ea9105c8: 41ba 0000 | 001a 492b | ca89 4808 | 4833 c989 | 480c 4833 | c948 8948 | 1048 8948 | 1848 8948 
+  0x00007f41ea9105e8: 2048 8bf0 
+
+  0x00007f41ea9105ec: ;   {metadata(method data for {method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea9105ec: 48bf a04e | 44c1 417f | 0000 4883 | 8718 0100 | 0001 488b | f048 8944 
+
+  0x00007f41ea910604: ;   {optimized virtual_call}
+  0x00007f41ea910604: 2478 90e8 
+
+  0x00007f41ea910608: ; ImmutableOopMap {[120]=Oop }
+                      ;*invokespecial <init> {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@26 (line 786)
+  0x00007f41ea910608: d440 0707 
+
+  0x00007f41ea91060c: ;   {post_call_nop}
+  0x00007f41ea91060c: 0f1f 8400 | 0406 0004 | 488b 4424 | 78e9 3d01 
+
+  0x00007f41ea91061c: ;   {metadata({method} {0x00007f41c10ce2b8} 'close' '()V' in 'androidx/room/coroutines/PooledConnectionImpl$StatementWrapper')}
+  0x00007f41ea91061c: 0000 49ba | b8e2 0cc1 | 417f 0000 | 4c89 5424 | 0848 c704 | 24ff ffff 
+
+  0x00007f41ea910634: ;   {runtime_call C1 Runtime counter_overflow_blob}
+  0x00007f41ea910634: ffe8 2684 
+
+  0x00007f41ea910638: ; ImmutableOopMap {rsi=Oop }
+                      ;*synchronization entry
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@-1 (line 608)
+  0x00007f41ea910638: 1407 e927 
+
+  0x00007f41ea91063c: ;   {runtime_call C1 Runtime throw_null_pointer_exception_blob}
+  0x00007f41ea91063c: fbff ffe8 
+
+  0x00007f41ea910640: ; ImmutableOopMap {rsi=Oop }
+                      ;*getfield isRecycled {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) androidx.room.coroutines.PooledConnectionImpl::access$isRecycled$p@1 (line 421)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@8 (line 785)
+  0x00007f41ea910640: 9c24 1407 
+
+  0x00007f41ea910644: ;   {metadata({method} {0x00007f41c10ba3f0} 'currentThreadId' '()J' in 'androidx/room/concurrent/ThreadLocal_jvmAndroidKt')}
+  0x00007f41ea910644: 49ba f0a3 | 0bc1 417f | 0000 4c89 | 5424 0848 | c704 24ff 
+
+  0x00007f41ea910658: ;   {runtime_call C1 Runtime counter_overflow_blob}
+  0x00007f41ea910658: ffff ffe8 
+
+  0x00007f41ea91065c: ; ImmutableOopMap {rsi=Oop }
+                      ;*synchronization entry
+                      ; - androidx.room.concurrent.ThreadLocal_jvmAndroidKt::currentThreadId@-1 (line 35)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@34 (line 788)
+  0x00007f41ea91065c: 0084 1407 | e983 fbff 
+
+  0x00007f41ea910664: ;   {runtime_call C1 Runtime throw_null_pointer_exception_blob}
+  0x00007f41ea910664: ffe8 7624 
+
+  0x00007f41ea910668: ; ImmutableOopMap {rsi=Oop rbx=Oop }
+                      ;*invokevirtual getId {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.concurrent.ThreadLocal_jvmAndroidKt::currentThreadId@3 (line 35)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@34 (line 788)
+                      ;   {metadata({method} {0x000000001a17fd98} 'getId' '()J' in 'java/lang/Thread')}
+  0x00007f41ea910668: 1407 49ba | 98fd 171a | 0000 0000 | 4c89 5424 | 0848 c704 | 24ff ffff 
+
+  0x00007f41ea910680: ;   {runtime_call C1 Runtime counter_overflow_blob}
+  0x00007f41ea910680: ffe8 da83 
+
+  0x00007f41ea910684: ; ImmutableOopMap {rsi=Oop rbx=Oop }
+                      ;*synchronization entry
+                      ; - java.lang.Thread::getId@-1 (line 2282)
+                      ; - androidx.room.concurrent.ThreadLocal_jvmAndroidKt::currentThreadId@3 (line 35)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@34 (line 788)
+  0x00007f41ea910684: 1407 e932 
+
+  0x00007f41ea910688: ;   {runtime_call C1 Runtime throw_null_pointer_exception_blob}
+  0x00007f41ea910688: fcff ffe8 
+
+  0x00007f41ea91068c: ; ImmutableOopMap {rsi=Oop }
+                      ;*invokeinterface close {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@63 (line 608)
+  0x00007f41ea91068c: 5024 1407 
+
+  0x00007f41ea910690: ;   {internal_word}
+  0x00007f41ea910690: 49ba 3404 | 91ea 417f | 0000 4d89 | 9738 0500 
+
+  0x00007f41ea9106a0: ;   {runtime_call SafepointBlob}
+  0x00007f41ea9106a0: 00e9 ba61 
+
+  0x00007f41ea9106a4: ;   {metadata({method} {0x00007f41c10acff0} 'throwSQLiteException' '(ILjava/lang/String;)Ljava/lang/Void;' in 'androidx/sqlite/SQLite')}
+  0x00007f41ea9106a4: 0707 49ba | f0cf 0ac1 | 417f 0000 | 4c89 5424 | 0848 c704 | 24ff ffff 
+
+  0x00007f41ea9106bc: ;   {runtime_call C1 Runtime counter_overflow_blob}
+  0x00007f41ea9106bc: ffe8 9e83 
+
+  0x00007f41ea9106c0: ; ImmutableOopMap {}
+                      ;*synchronization entry
+                      ; - androidx.sqlite.SQLite::throwSQLiteException@-1 (line 1)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@45 (line 789)
+  0x00007f41ea9106c0: 1407 e9b1 
+
+  0x00007f41ea9106c4: ;   {metadata(nullptr)}
+  0x00007f41ea9106c4: fdff ff48 | ba00 0000 | 0000 0000 | 00b8 000f 
+
+  0x00007f41ea9106d4: ;   {runtime_call C1 Runtime load_klass_patching_blob}
+  0x00007f41ea9106d4: 050a e885 
+
+  0x00007f41ea9106d8: ; ImmutableOopMap {}
+                      ;*new {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@49 (line 789)
+  0x00007f41ea9106d8: 7414 07e9 | b8fd ffff 
+
+  0x00007f41ea9106e0: ;   {runtime_call C1 Runtime throw_null_pointer_exception_blob}
+  0x00007f41ea9106e0: e8fb 2314 
+
+  0x00007f41ea9106e4: ; ImmutableOopMap {}
+                      ;*new {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@49 (line 789)
+  0x00007f41ea9106e4: 0748 8bd2 
+
+  0x00007f41ea9106e8: ;   {runtime_call C1 Runtime fast_new_instance_init_check_blob}
+  0x00007f41ea9106e8: e873 3414 
+
+  0x00007f41ea9106ec: ; ImmutableOopMap {}
+                      ;*new {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@49 (line 789)
+  0x00007f41ea9106ec: 07e9 07fe 
+
+  0x00007f41ea9106f0: ;   {metadata({method} {0x00007f41c10acff0} 'throwSQLiteException' '(ILjava/lang/String;)Ljava/lang/Void;' in 'androidx/sqlite/SQLite')}
+  0x00007f41ea9106f0: ffff 49ba | f0cf 0ac1 | 417f 0000 | 4c89 5424 | 0848 c704 | 24ff ffff 
+
+  0x00007f41ea910708: ;   {runtime_call C1 Runtime counter_overflow_blob}
+  0x00007f41ea910708: ffe8 5283 
+
+  0x00007f41ea91070c: ; ImmutableOopMap {}
+                      ;*synchronization entry
+                      ; - androidx.sqlite.SQLite::throwSQLiteException@-1 (line 1)
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@18 (line 786)
+  0x00007f41ea91070c: 1407 e954 
+
+  0x00007f41ea910710: ;   {metadata(nullptr)}
+  0x00007f41ea910710: feff ff48 | ba00 0000 | 0000 0000 | 00b8 000f 
+
+  0x00007f41ea910720: ;   {runtime_call C1 Runtime load_klass_patching_blob}
+  0x00007f41ea910720: 050a e839 
+
+  0x00007f41ea910724: ; ImmutableOopMap {}
+                      ;*new {reexecute=1 rethrow=0 return_oop=0}
+                      ; - (reexecute) androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@22 (line 786)
+  0x00007f41ea910724: 7414 07e9 | 5cfe ffff 
+
+  0x00007f41ea91072c: ;   {runtime_call C1 Runtime throw_null_pointer_exception_blob}
+  0x00007f41ea91072c: e8af 2314 
+
+  0x00007f41ea910730: ; ImmutableOopMap {}
+                      ;*new {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@22 (line 786)
+  0x00007f41ea910730: 0748 8bd2 
+
+  0x00007f41ea910734: ;   {runtime_call C1 Runtime fast_new_instance_init_check_blob}
+  0x00007f41ea910734: e827 3414 
+
+  0x00007f41ea910738: ; ImmutableOopMap {}
+                      ;*new {reexecute=0 rethrow=0 return_oop=0}
+                      ; - androidx.room.coroutines.PooledConnectionImpl$StatementWrapper::close@22 (line 786)
+  0x00007f41ea910738: 07e9 abfe | ffff 498b | 87e0 0500 | 0049 c787 | e005 0000 | 0000 0000 | 49c7 87e8 | 0500 0000 
+  0x00007f41ea910758: 0000 0048 | 81c4 9000 
+
+  0x00007f41ea910760: ;   {runtime_call C1 Runtime unwind_exception_blob}
+  0x00007f41ea910760: 0000 5de9 | 780f 1407 
+[Stub Code]
+  0x00007f41ea910768: ;   {other}
+  0x00007f41ea910768: 0f1f 4400 
+
+  0x00007f41ea91076c: ;   {static_stub}
+  0x00007f41ea91076c: 0048 bb00 | 0000 0000 
+
+  0x00007f41ea910774: ;   {runtime_call nmethod}
+  0x00007f41ea910774: 0000 00e9 | fbff ffff 
+
+  0x00007f41ea91077c: ;   {static_stub}
+  0x00007f41ea91077c: 9048 bb00 | 0000 0000 
+
+  0x00007f41ea910784: ;   {runtime_call nmethod}
+  0x00007f41ea910784: 0000 00e9 | fbff ffff 
+
+  0x00007f41ea91078c: ;   {static_stub}
+  0x00007f41ea91078c: 9048 bb00 | 0000 0000 
+
+  0x00007f41ea910794: ;   {runtime_call nmethod}
+  0x00007f41ea910794: 0000 00e9 | fbff ffff 
+
+  0x00007f41ea91079c: ;   {static_stub}
+  0x00007f41ea91079c: 9048 bb00 | 0000 0000 
+
+  0x00007f41ea9107a4: ;   {runtime_call nmethod}
+  0x00007f41ea9107a4: 0000 00e9 | fbff ffff 
+
+  0x00007f41ea9107ac: ;   {static_stub}
+  0x00007f41ea9107ac: 9048 bb00 | 0000 0000 
+
+  0x00007f41ea9107b4: ;   {runtime_call nmethod}
+  0x00007f41ea9107b4: 0000 00e9 | fbff ffff 
+[Exception Handler]
+  0x00007f41ea9107bc: ;   {runtime_call C1 Runtime handle_exception_from_callee_blob}
+  0x00007f41ea9107bc: e89f 4e14 
+
+  0x00007f41ea9107c0: ;   {external_word}
+  0x00007f41ea9107c0: 0748 bf82 | da98 1542 | 7f00 0048 
+
+  0x00007f41ea9107cc: ;   {runtime_call MacroAssembler::debug64(char*, long, long*)}
+  0x00007f41ea9107cc: 83e4 f0e8 | 0c95 a52a 
+
+  0x00007f41ea9107d4: ;   {section_word}
+  0x00007f41ea9107d4: f449 bad5 | 0791 ea41 | 7f00 0041 
+
+  0x00007f41ea9107e0: ;   {runtime_call DeoptimizationBlob}
+  0x00007f41ea9107e0: 52e9 7a63 | 0707 f4f4 
+[/MachCode]
+
+
+---------------  P R O C E S S  ---------------
+
+Threads class SMR info:
+_java_thread_list=0x00007f41d4030e50, length=66, elements={
+0x00007f4210032700, 0x00007f42100f8120, 0x00007f42100f9160, 0x00007f42100facd0,
+0x00007f42100fc5f0, 0x00007f42100fde70, 0x00007f42100ffc70, 0x00007f4210101660,
+0x00007f4210150d20, 0x00007f42101530d0, 0x00007f4211267060, 0x00007f42111b6b30,
+0x00007f41cc309530, 0x00007f41e00034a0, 0x00007f41d475d200, 0x00007f41e0008e80,
+0x00007f42112c1720, 0x00007f41e000a1c0, 0x00007f41dc001b30, 0x00007f42112c5290,
+0x00007f42112e5130, 0x00007f42113ebcc0, 0x00007f41e43419b0, 0x00007f41c8010db0,
+0x0000557481463400, 0x00007f42115ce910, 0x00007f41c8011f90, 0x00007f41d0020700,
+0x0000557481465070, 0x00007f42113ed5a0, 0x00007f41d0021bc0, 0x00007f41e4342260,
+0x00007f41c40e9a90, 0x00007f41d4848340, 0x00007f41dc007c70, 0x00007f41d00243b0,
+0x00007f42114c7e00, 0x00007f41d00285f0, 0x00007f41cc591ab0, 0x00007f41d0029bf0,
+0x00007f41cc592fe0, 0x00007f41c801b650, 0x00007f41cc594260, 0x00007f41e4851080,
+0x00007f41c40f0400, 0x00007f41c40f5140, 0x00007f41e42e89d0, 0x0000557481467a90,
+0x0000557481468340, 0x00007f42113eabd0, 0x00007f41cc5a7b30, 0x00007f41c80310a0,
+0x00007f42114ab030, 0x00007f41c8031950, 0x00007f41e02147f0, 0x000055748147ed20,
+0x00007f41d4a99640, 0x0000557481c5c140, 0x00007f41dc0e2670, 0x00007f41c416b960,
+0x00007f41e472f8b0, 0x00005574817fa100, 0x00007f41e4649450, 0x00007f4210f31950,
+0x00007f42119e77d0, 0x00007f41d440dac0
+}
+
+Java Threads: ( => current thread )
+  0x00007f4210032700 JavaThread "main"                              [_thread_blocked, id=1318178, stack(0x00007f42143e4000,0x00007f42144e4000) (1024K)]
+  0x00007f42100f8120 JavaThread "Reference Handler"          daemon [_thread_blocked, id=1318190, stack(0x00007f41d9bfc000,0x00007f41d9cfd000) (1028K)]
+  0x00007f42100f9160 JavaThread "Finalizer"                  daemon [_thread_blocked, id=1318191, stack(0x00007f41d9afc000,0x00007f41d9bfc000) (1024K)]
+  0x00007f42100facd0 JavaThread "Signal Dispatcher"          daemon [_thread_blocked, id=1318192, stack(0x00007f41d99fc000,0x00007f41d9afc000) (1024K)]
+  0x00007f42100fc5f0 JavaThread "Service Thread"             daemon [_thread_blocked, id=1318193, stack(0x00007f41d98fc000,0x00007f41d99fc000) (1024K)]
+  0x00007f42100fde70 JavaThread "Monitor Deflation Thread"   daemon [_thread_blocked, id=1318194, stack(0x00007f41d97fc000,0x00007f41d98fc000) (1024K)]
+  0x00007f42100ffc70 JavaThread "C2 CompilerThread0"         daemon [_thread_blocked, id=1318195, stack(0x00007f41d96fc000,0x00007f41d97fc000) (1024K)]
+  0x00007f4210101660 JavaThread "C1 CompilerThread0"         daemon [_thread_blocked, id=1318196, stack(0x00007f41d95fc000,0x00007f41d96fc000) (1024K)]
+  0x00007f4210150d20 JavaThread "Notification Thread"        daemon [_thread_blocked, id=1318198, stack(0x00007f41d94fc000,0x00007f41d95fc000) (1024K)]
+  0x00007f42101530d0 JavaThread "Common-Cleaner"             daemon [_thread_blocked, id=1318199, stack(0x00007f41d93fc000,0x00007f41d94fc000) (1024K)]
+  0x00007f4211267060 JavaThread "DefaultDispatcher-worker-1" daemon [_thread_blocked, id=1318207, stack(0x00007f41d8cf8000,0x00007f41d8df8000) (1024K)]
+  0x00007f42111b6b30 JavaThread "DefaultDispatcher-worker-2" daemon [_thread_blocked, id=1318208, stack(0x00007f41d8bf8000,0x00007f41d8cf8000) (1024K)]
+  0x00007f41cc309530 JavaThread "DefaultDispatcher-worker-3" daemon [_thread_blocked, id=1318209, stack(0x00007f41d8af8000,0x00007f41d8bf8000) (1024K)]
+  0x00007f41e00034a0 JavaThread "DefaultDispatcher-worker-4" daemon [_thread_blocked, id=1318210, stack(0x00007f41d89f8000,0x00007f41d8af8000) (1024K)]
+  0x00007f41d475d200 JavaThread "DefaultDispatcher-worker-5" daemon [_thread_blocked, id=1318211, stack(0x00007f41d88f8000,0x00007f41d89f8000) (1024K)]
+  0x00007f41e0008e80 JavaThread "DefaultDispatcher-worker-6" daemon [_thread_blocked, id=1318212, stack(0x00007f41d87f8000,0x00007f41d88f8000) (1024K)]
+  0x00007f42112c1720 JavaThread "DefaultDispatcher-worker-7" daemon [_thread_blocked, id=1318213, stack(0x00007f41d86f8000,0x00007f41d87f8000) (1024K)]
+  0x00007f41e000a1c0 JavaThread "DefaultDispatcher-worker-8" daemon [_thread_blocked, id=1318214, stack(0x00007f41d85f8000,0x00007f41d86f8000) (1024K)]
+  0x00007f41dc001b30 JavaThread "DefaultDispatcher-worker-9" daemon [_thread_blocked, id=1318215, stack(0x00007f41d84f8000,0x00007f41d85f8000) (1024K)]
+  0x00007f42112c5290 JavaThread "DefaultDispatcher-worker-10" daemon [_thread_blocked, id=1318216, stack(0x00007f41d83f8000,0x00007f41d84f8000) (1024K)]
+  0x00007f42112e5130 JavaThread "kotlinx.coroutines.DefaultExecutor" daemon [_thread_blocked, id=1318221, stack(0x00007f41bfdff000,0x00007f41bfeff000) (1024K)]
+  0x00007f42113ebcc0 JavaThread "DefaultDispatcher-worker-11" daemon [_thread_blocked, id=1318225, stack(0x00007f41bfa3b000,0x00007f41bfb3b000) (1024K)]
+  0x00007f41e43419b0 JavaThread "DefaultDispatcher-worker-12" daemon [_thread_blocked, id=1318226, stack(0x00007f41bf93b000,0x00007f41bfa3b000) (1024K)]
+  0x00007f41c8010db0 JavaThread "DefaultDispatcher-worker-14" daemon [_thread_blocked, id=1318227, stack(0x00007f41bf83b000,0x00007f41bf93b000) (1024K)]
+  0x0000557481463400 JavaThread "DefaultDispatcher-worker-13" daemon [_thread_blocked, id=1318228, stack(0x00007f41bf73b000,0x00007f41bf83b000) (1024K)]
+  0x00007f42115ce910 JavaThread "DefaultDispatcher-worker-15" daemon [_thread_blocked, id=1318229, stack(0x00007f41bf63b000,0x00007f41bf73b000) (1024K)]
+  0x00007f41c8011f90 JavaThread "DefaultDispatcher-worker-16" daemon [_thread_blocked, id=1318230, stack(0x00007f41bf53b000,0x00007f41bf63b000) (1024K)]
+  0x00007f41d0020700 JavaThread "DefaultDispatcher-worker-17 @coroutine#1829" daemon [_thread_in_native, id=1318231, stack(0x00007f41bf43b000,0x00007f41bf53b000) (1024K)]
+  0x0000557481465070 JavaThread "DefaultDispatcher-worker-18" daemon [_thread_blocked, id=1318232, stack(0x00007f41bf33b000,0x00007f41bf43b000) (1024K)]
+  0x00007f42113ed5a0 JavaThread "DefaultDispatcher-worker-21" daemon [_thread_blocked, id=1318233, stack(0x00007f41bf23b000,0x00007f41bf33b000) (1024K)]
+  0x00007f41d0021bc0 JavaThread "DefaultDispatcher-worker-20" daemon [_thread_blocked, id=1318234, stack(0x00007f41bf13b000,0x00007f41bf23b000) (1024K)]
+  0x00007f41e4342260 JavaThread "DefaultDispatcher-worker-22 @coroutine#1797" daemon [_thread_in_native, id=1318235, stack(0x00007f41bf03b000,0x00007f41bf13b000) (1024K)]
+  0x00007f41c40e9a90 JavaThread "DefaultDispatcher-worker-24" daemon [_thread_blocked, id=1318236, stack(0x00007f41bef3b000,0x00007f41bf03b000) (1024K)]
+  0x00007f41d4848340 JavaThread "DefaultDispatcher-worker-23" daemon [_thread_blocked, id=1318237, stack(0x00007f41bee3b000,0x00007f41bef3b000) (1024K)]
+  0x00007f41dc007c70 JavaThread "DefaultDispatcher-worker-19" daemon [_thread_blocked, id=1318238, stack(0x00007f41bed3b000,0x00007f41bee3b000) (1024K)]
+  0x00007f41d00243b0 JavaThread "DefaultDispatcher-worker-25" daemon [_thread_blocked, id=1318239, stack(0x00007f41bec3b000,0x00007f41bed3b000) (1024K)]
+  0x00007f42114c7e00 JavaThread "DefaultDispatcher-worker-26" daemon [_thread_blocked, id=1318240, stack(0x00007f41beb3b000,0x00007f41bec3b000) (1024K)]
+  0x00007f41d00285f0 JavaThread "DefaultDispatcher-worker-31" daemon [_thread_blocked, id=1318241, stack(0x00007f41bea3b000,0x00007f41beb3b000) (1024K)]
+  0x00007f41cc591ab0 JavaThread "DefaultDispatcher-worker-28" daemon [_thread_blocked, id=1318242, stack(0x00007f41be93b000,0x00007f41bea3b000) (1024K)]
+  0x00007f41d0029bf0 JavaThread "DefaultDispatcher-worker-29" daemon [_thread_blocked, id=1318243, stack(0x00007f41be83b000,0x00007f41be93b000) (1024K)]
+  0x00007f41cc592fe0 JavaThread "DefaultDispatcher-worker-30" daemon [_thread_blocked, id=1318244, stack(0x00007f41be73b000,0x00007f41be83b000) (1024K)]
+  0x00007f41c801b650 JavaThread "DefaultDispatcher-worker-32" daemon [_thread_blocked, id=1318245, stack(0x00007f41be63b000,0x00007f41be73b000) (1024K)]
+  0x00007f41cc594260 JavaThread "DefaultDispatcher-worker-27" daemon [_thread_blocked, id=1318246, stack(0x00007f41be53b000,0x00007f41be63b000) (1024K)]
+  0x00007f41e4851080 JavaThread "DefaultDispatcher-worker-33" daemon [_thread_blocked, id=1318247, stack(0x00007f41be43b000,0x00007f41be53b000) (1024K)]
+  0x00007f41c40f0400 JavaThread "DefaultDispatcher-worker-34" daemon [_thread_blocked, id=1318248, stack(0x00007f41be33b000,0x00007f41be43b000) (1024K)]
+  0x00007f41c40f5140 JavaThread "DefaultDispatcher-worker-35" daemon [_thread_blocked, id=1318249, stack(0x00007f41be23b000,0x00007f41be33b000) (1024K)]
+  0x00007f41e42e89d0 JavaThread "DefaultDispatcher-worker-36" daemon [_thread_blocked, id=1318250, stack(0x00007f41be13b000,0x00007f41be23b000) (1024K)]
+  0x0000557481467a90 JavaThread "DefaultDispatcher-worker-37" daemon [_thread_blocked, id=1318251, stack(0x00007f41be03b000,0x00007f41be13b000) (1024K)]
+  0x0000557481468340 JavaThread "DefaultDispatcher-worker-38" daemon [_thread_blocked, id=1318252, stack(0x00007f41bdf3b000,0x00007f41be03b000) (1024K)]
+  0x00007f42113eabd0 JavaThread "DefaultDispatcher-worker-39" daemon [_thread_blocked, id=1318264, stack(0x00007f41d92fc000,0x00007f41d93fc000) (1024K)]
+  0x00007f41cc5a7b30 JavaThread "DefaultDispatcher-worker-40" daemon [_thread_blocked, id=1318265, stack(0x00007f41d91fc000,0x00007f41d92fc000) (1024K)]
+  0x00007f41c80310a0 JavaThread "DefaultDispatcher-worker-41" daemon [_thread_blocked, id=1318267, stack(0x00007f41bdd3b000,0x00007f41bde3b000) (1024K)]
+  0x00007f42114ab030 JavaThread "DefaultDispatcher-worker-42" daemon [_thread_blocked, id=1318268, stack(0x00007f41bdc3b000,0x00007f41bdd3b000) (1024K)]
+  0x00007f41c8031950 JavaThread "DefaultDispatcher-worker-43" daemon [_thread_blocked, id=1318269, stack(0x00007f41bdb3b000,0x00007f41bdc3b000) (1024K)]
+  0x00007f41e02147f0 JavaThread "DefaultDispatcher-worker-44" daemon [_thread_blocked, id=1318270, stack(0x00007f41bda3b000,0x00007f41bdb3b000) (1024K)]
+  0x000055748147ed20 JavaThread "DefaultDispatcher-worker-45" daemon [_thread_blocked, id=1318271, stack(0x00007f41bd93b000,0x00007f41bda3b000) (1024K)]
+  0x00007f41d4a99640 JavaThread "DefaultDispatcher-worker-46" daemon [_thread_blocked, id=1318273, stack(0x00007f41bd73b000,0x00007f41bd83b000) (1024K)]
+=>0x0000557481c5c140 JavaThread "DefaultDispatcher-worker-47 @coroutine#1878" daemon [_thread_in_native, id=1318321, stack(0x00007f41bd83b000,0x00007f41bd93b000) (1024K)]
+  0x00007f41dc0e2670 JavaThread "DefaultDispatcher-worker-48" daemon [_thread_blocked, id=1318322, stack(0x00007f41bd63b000,0x00007f41bd73b000) (1024K)]
+  0x00007f41c416b960 JavaThread "DefaultDispatcher-worker-49" daemon [_thread_blocked, id=1318323, stack(0x00007f41bd53b000,0x00007f41bd63b000) (1024K)]
+  0x00007f41e472f8b0 JavaThread "DefaultDispatcher-worker-50 @coroutine#1872" daemon [_thread_in_native, id=1318324, stack(0x00007f41bd43b000,0x00007f41bd53b000) (1024K)]
+  0x00005574817fa100 JavaThread "DefaultDispatcher-worker-51" daemon [_thread_blocked, id=1318325, stack(0x00007f41bd33b000,0x00007f41bd43b000) (1024K)]
+  0x00007f41e4649450 JavaThread "DefaultDispatcher-worker-52" daemon [_thread_blocked, id=1318326, stack(0x00007f41bd23b000,0x00007f41bd33b000) (1024K)]
+  0x00007f4210f31950 JavaThread "pool-1-thread-1"                   [_thread_blocked, id=1318329, stack(0x00007f41bd13b000,0x00007f41bd23b000) (1024K)]
+  0x00007f42119e77d0 JavaThread "DefaultDispatcher-worker-53" daemon [_thread_blocked, id=1318353, stack(0x00007f41bd03b000,0x00007f41bd13b000) (1024K)]
+  0x00007f41d440dac0 JavaThread "C2 CompilerThread1"         daemon [_thread_blocked, id=1318355, stack(0x00007f41bde3b000,0x00007f41bdf3b000) (1024K)]
+Total: 66
+
+Other Threads:
+  0x00007f42100ef2c0 VMThread "VM Thread"                           [id=1318189, stack(0x00007f41d9dff000,0x00007f41d9eff000) (1024K)]
+  0x00007f42100de9e0 WatcherThread "VM Periodic Task Thread"        [id=1318188, stack(0x00007f41d9cfe000,0x00007f41d9dfe000) (1024K)]
+  0x00007f421006d800 WorkerThread "GC Thread#0"                     [id=1318180, stack(0x00007f41e8d00000,0x00007f41e8e00000) (1024K)]
+  0x00007f41d00092d0 WorkerThread "GC Thread#1"                     [id=1318203, stack(0x00007f41d90fc000,0x00007f41d91fc000) (1024K)]
+  0x00007f41d0009fd0 WorkerThread "GC Thread#2"                     [id=1318204, stack(0x00007f41d8ffb000,0x00007f41d90fb000) (1024K)]
+  0x00007f41d000ad10 WorkerThread "GC Thread#3"                     [id=1318205, stack(0x00007f41d8efa000,0x00007f41d8ffa000) (1024K)]
+  0x00007f41d00109e0 WorkerThread "GC Thread#4"                     [id=1318206, stack(0x00007f41d8df9000,0x00007f41d8ef9000) (1024K)]
+  0x00007f41d0016c20 WorkerThread "GC Thread#5"                     [id=1318217, stack(0x00007f41d82f8000,0x00007f41d83f8000) (1024K)]
+  0x00007f41d00184b0 WorkerThread "GC Thread#6"                     [id=1318218, stack(0x00007f41d81f7000,0x00007f41d82f7000) (1024K)]
+  0x00007f41d0019590 WorkerThread "GC Thread#7"                     [id=1318219, stack(0x00007f41d80f6000,0x00007f41d81f6000) (1024K)]
+  0x00007f41d001a6d0 WorkerThread "GC Thread#8"                     [id=1318220, stack(0x00007f41bff00000,0x00007f41c0000000) (1024K)]
+  0x00007f42100780a0 ConcurrentGCThread "G1 Main Marker"            [id=1318181, stack(0x00007f41e8bff000,0x00007f41e8cff000) (1024K)]
+  0x00007f4210079270 WorkerThread "G1 Conc#0"                       [id=1318182, stack(0x00007f41e8afe000,0x00007f41e8bfe000) (1024K)]
+  0x00007f41dc00a020 WorkerThread "G1 Conc#1"                       [id=1318222, stack(0x00007f41bfb3c000,0x00007f41bfc3c000) (1024K)]
+  0x00007f42100d0400 ConcurrentGCThread "G1 Refine#0"               [id=1318183, stack(0x00007f41e80f4000,0x00007f41e81f4000) (1024K)]
+  0x00007f42100d15f0 ConcurrentGCThread "G1 Service"                [id=1318184, stack(0x00007f41d9f00000,0x00007f41da000000) (1024K)]
+Total: 16
+
+Threads with active compile tasks:
+Total: 0
+
+VM state: not at safepoint (normal execution)
+
+VM Mutex/Monitor currently owned by a thread: None
+
+Heap address: 0x00000000d0000000, size: 768 MB, Compressed Oops mode: 32-bit
+
+CDS archive(s) mapped at: [0x000000001a000000-0x000000001ad9a000-0x000000001ad9a000), size 14262272, SharedBaseAddress: 0x000000001a000000, ArchiveRelocationMode: 1.
+Compressed class space mapped at: 0x000000001b000000-0x000000005b000000, reserved size: 1073741824
+UseCompressedClassPointers 1, UseCompactObjectHeaders 0
+Narrow klass pointer bits 32, Max shift 3
+Narrow klass base: 0x000000001a000000, Narrow klass shift: 0
+Encoding Range: [0x000000001a000000 - 0x000000011a000000), (4294967296 bytes)
+Klass Range:    [0x000000001a001000 - 0x000000005b000000), (1090514944 bytes)
+Klass ID Range:  [4096 - 1090519033) (1090514937)
+Protection zone: [0x000000001a000000 - 0x000000001a001000), (4096 bytes)
+
+GC Precious Log:
+ CardTable entry size: 512
+ Card Set container configuration: InlinePtr #cards 5 size 8 Array Of Cards #cards 10 size 36 Howl #buckets 4 coarsen threshold 1843 Howl Bitmap #cards 512 size 80 coarsen threshold 460 Card regions per heap region 1 cards per card region 2048
+ CPUs: 10 total, 10 available
+ Memory: 11942M
+ Large Page Support: Disabled
+ NUMA Support: Disabled
+ Compressed Oops: Enabled (32-bit)
+ Heap Region Size: 1M
+ Heap Min Capacity: 8M
+ Heap Initial Capacity: 188M
+ Heap Max Capacity: 768M
+ Pre-touch: Disabled
+ Parallel Workers: 9
+ Concurrent Workers: 2
+ Concurrent Refinement Workers: 9
+ Periodic GC: Disabled
+
+Heap:
+ garbage-first heap   total reserved 786432K, committed 78848K, used 38690K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 19 young (19456K), 3 survivors (3072K)
+
+Heap Regions: E=young(eden), S=young(survivor), O=old, HS=humongous(starts), HC=humongous(continues), CS=collection set, F=free, TAMS=top-at-mark-start, PB=parsable bottom
+|   0|0x00000000d0000000, 0x00000000d0100000, 0x00000000d0100000|100%|HS|  |TAMS 0x00000000d0000000| PB 0x00000000d0000000| Complete |  0
+|   1|0x00000000d0100000, 0x00000000d0200000, 0x00000000d0200000|100%| O|  |TAMS 0x00000000d0100000| PB 0x00000000d0100000| Untracked |  0
+|   2|0x00000000d0200000, 0x00000000d0300000, 0x00000000d0300000|100%|HS|  |TAMS 0x00000000d0200000| PB 0x00000000d0200000| Complete |  0
+|   3|0x00000000d0300000, 0x00000000d0400000, 0x00000000d0400000|100%| O|  |TAMS 0x00000000d0300000| PB 0x00000000d0300000| Untracked |  0
+|   4|0x00000000d0400000, 0x00000000d0500000, 0x00000000d0500000|100%| O|  |TAMS 0x00000000d0400000| PB 0x00000000d0400000| Untracked |  0
+|   5|0x00000000d0500000, 0x00000000d0600000, 0x00000000d0600000|100%| O|  |TAMS 0x00000000d0500000| PB 0x00000000d0500000| Untracked |  0
+|   6|0x00000000d0600000, 0x00000000d0700000, 0x00000000d0700000|100%| O|  |TAMS 0x00000000d0600000| PB 0x00000000d0600000| Untracked |  0
+|   7|0x00000000d0700000, 0x00000000d0800000, 0x00000000d0800000|100%| O|  |TAMS 0x00000000d0700000| PB 0x00000000d0700000| Untracked |  0
+|   8|0x00000000d0800000, 0x00000000d0900000, 0x00000000d0900000|100%| O|  |TAMS 0x00000000d0800000| PB 0x00000000d0800000| Untracked |  0
+|   9|0x00000000d0900000, 0x00000000d0a00000, 0x00000000d0a00000|100%| O|  |TAMS 0x00000000d0900000| PB 0x00000000d0900000| Untracked |  0
+|  10|0x00000000d0a00000, 0x00000000d0b00000, 0x00000000d0b00000|100%| O|  |TAMS 0x00000000d0a00000| PB 0x00000000d0a00000| Untracked |  0
+|  11|0x00000000d0b00000, 0x00000000d0b5bab8, 0x00000000d0c00000| 35%| O|  |TAMS 0x00000000d0b00000| PB 0x00000000d0b00000| Untracked |  0
+|  12|0x00000000d0c00000, 0x00000000d0d00000, 0x00000000d0d00000|100%| O|  |TAMS 0x00000000d0c00000| PB 0x00000000d0c00000| Untracked |  0
+|  13|0x00000000d0d00000, 0x00000000d0d6ce88, 0x00000000d0e00000| 42%| O|  |TAMS 0x00000000d0d00000| PB 0x00000000d0d00000| Untracked |  0
+|  14|0x00000000d0e00000, 0x00000000d0f00000, 0x00000000d0f00000|100%| O|  |TAMS 0x00000000d0e00000| PB 0x00000000d0e00000| Untracked |  0
+|  15|0x00000000d0f00000, 0x00000000d1000000, 0x00000000d1000000|100%| O|  |TAMS 0x00000000d0f00000| PB 0x00000000d0f00000| Untracked |  0
+|  16|0x00000000d1000000, 0x00000000d1100000, 0x00000000d1100000|100%| O|  |TAMS 0x00000000d1000000| PB 0x00000000d1000000| Untracked |  0
+|  17|0x00000000d1100000, 0x00000000d1200000, 0x00000000d1200000|100%| O|  |TAMS 0x00000000d1100000| PB 0x00000000d1100000| Untracked |  0
+|  18|0x00000000d1200000, 0x00000000d1300000, 0x00000000d1300000|100%| O|  |TAMS 0x00000000d1200000| PB 0x00000000d1200000| Untracked |  0
+|  19|0x00000000d1300000, 0x00000000d1400000, 0x00000000d1400000|100%| O|  |TAMS 0x00000000d1300000| PB 0x00000000d1300000| Untracked |  0
+|  20|0x00000000d1400000, 0x00000000d1400000, 0x00000000d1500000|  0%| F|  |TAMS 0x00000000d1400000| PB 0x00000000d1400000| Untracked |  0
+|  21|0x00000000d1500000, 0x00000000d1500000, 0x00000000d1600000|  0%| F|  |TAMS 0x00000000d1500000| PB 0x00000000d1500000| Untracked |  0
+|  22|0x00000000d1600000, 0x00000000d1600000, 0x00000000d1700000|  0%| F|  |TAMS 0x00000000d1600000| PB 0x00000000d1600000| Untracked |  0
+|  23|0x00000000d1700000, 0x00000000d1700000, 0x00000000d1800000|  0%| F|  |TAMS 0x00000000d1700000| PB 0x00000000d1700000| Untracked |  0
+|  24|0x00000000d1800000, 0x00000000d1800000, 0x00000000d1900000|  0%| F|  |TAMS 0x00000000d1800000| PB 0x00000000d1800000| Untracked |  0
+|  25|0x00000000d1900000, 0x00000000d1900000, 0x00000000d1a00000|  0%| F|  |TAMS 0x00000000d1900000| PB 0x00000000d1900000| Untracked |  0
+|  26|0x00000000d1a00000, 0x00000000d1a00000, 0x00000000d1b00000|  0%| F|  |TAMS 0x00000000d1a00000| PB 0x00000000d1a00000| Untracked |  0
+|  27|0x00000000d1b00000, 0x00000000d1b00000, 0x00000000d1c00000|  0%| F|  |TAMS 0x00000000d1b00000| PB 0x00000000d1b00000| Untracked |  0
+|  28|0x00000000d1c00000, 0x00000000d1c00000, 0x00000000d1d00000|  0%| F|  |TAMS 0x00000000d1c00000| PB 0x00000000d1c00000| Untracked |  0
+|  29|0x00000000d1d00000, 0x00000000d1d00000, 0x00000000d1e00000|  0%| F|  |TAMS 0x00000000d1d00000| PB 0x00000000d1d00000| Untracked |  0
+|  30|0x00000000d1e00000, 0x00000000d1e00000, 0x00000000d1f00000|  0%| F|  |TAMS 0x00000000d1e00000| PB 0x00000000d1e00000| Untracked |  0
+|  31|0x00000000d1f00000, 0x00000000d1f00000, 0x00000000d2000000|  0%| F|  |TAMS 0x00000000d1f00000| PB 0x00000000d1f00000| Untracked |  0
+|  32|0x00000000d2000000, 0x00000000d2100000, 0x00000000d2100000|100%| S|CS|TAMS 0x00000000d2000000| PB 0x00000000d2000000| Complete |  0
+|  33|0x00000000d2100000, 0x00000000d2200000, 0x00000000d2200000|100%| S|CS|TAMS 0x00000000d2100000| PB 0x00000000d2100000| Complete |  0
+|  34|0x00000000d2200000, 0x00000000d2200000, 0x00000000d2300000|  0%| F|  |TAMS 0x00000000d2200000| PB 0x00000000d2200000| Untracked |  0
+|  35|0x00000000d2300000, 0x00000000d2300000, 0x00000000d2400000|  0%| F|  |TAMS 0x00000000d2300000| PB 0x00000000d2300000| Untracked |  0
+|  36|0x00000000d2400000, 0x00000000d2400000, 0x00000000d2500000|  0%| F|  |TAMS 0x00000000d2400000| PB 0x00000000d2400000| Untracked |  0
+|  37|0x00000000d2500000, 0x00000000d2600000, 0x00000000d2600000|100%| S|CS|TAMS 0x00000000d2500000| PB 0x00000000d2500000| Complete |  0
+|  38|0x00000000d2600000, 0x00000000d2600000, 0x00000000d2700000|  0%| F|  |TAMS 0x00000000d2600000| PB 0x00000000d2600000| Untracked |  0
+|  39|0x00000000d2700000, 0x00000000d2700000, 0x00000000d2800000|  0%| F|  |TAMS 0x00000000d2700000| PB 0x00000000d2700000| Untracked |  0
+|  40|0x00000000d2800000, 0x00000000d2800000, 0x00000000d2900000|  0%| F|  |TAMS 0x00000000d2800000| PB 0x00000000d2800000| Untracked |  0
+|  41|0x00000000d2900000, 0x00000000d2900000, 0x00000000d2a00000|  0%| F|  |TAMS 0x00000000d2900000| PB 0x00000000d2900000| Untracked |  0
+|  42|0x00000000d2a00000, 0x00000000d2a00000, 0x00000000d2b00000|  0%| F|  |TAMS 0x00000000d2a00000| PB 0x00000000d2a00000| Untracked |  0
+|  43|0x00000000d2b00000, 0x00000000d2b00000, 0x00000000d2c00000|  0%| F|  |TAMS 0x00000000d2b00000| PB 0x00000000d2b00000| Untracked |  0
+|  44|0x00000000d2c00000, 0x00000000d2c00000, 0x00000000d2d00000|  0%| F|  |TAMS 0x00000000d2c00000| PB 0x00000000d2c00000| Untracked |  0
+|  45|0x00000000d2d00000, 0x00000000d2d00000, 0x00000000d2e00000|  0%| F|  |TAMS 0x00000000d2d00000| PB 0x00000000d2d00000| Untracked |  0
+|  46|0x00000000d2e00000, 0x00000000d2e00000, 0x00000000d2f00000|  0%| F|  |TAMS 0x00000000d2e00000| PB 0x00000000d2e00000| Untracked |  0
+|  47|0x00000000d2f00000, 0x00000000d2f00000, 0x00000000d3000000|  0%| F|  |TAMS 0x00000000d2f00000| PB 0x00000000d2f00000| Untracked |  0
+|  48|0x00000000d3000000, 0x00000000d3000000, 0x00000000d3100000|  0%| F|  |TAMS 0x00000000d3000000| PB 0x00000000d3000000| Untracked |  0
+|  49|0x00000000d3100000, 0x00000000d3100000, 0x00000000d3200000|  0%| F|  |TAMS 0x00000000d3100000| PB 0x00000000d3100000| Untracked |  0
+|  50|0x00000000d3200000, 0x00000000d3200000, 0x00000000d3300000|  0%| F|  |TAMS 0x00000000d3200000| PB 0x00000000d3200000| Untracked |  0
+|  51|0x00000000d3300000, 0x00000000d3300000, 0x00000000d3400000|  0%| F|  |TAMS 0x00000000d3300000| PB 0x00000000d3300000| Untracked |  0
+|  52|0x00000000d3400000, 0x00000000d3400000, 0x00000000d3500000|  0%| F|  |TAMS 0x00000000d3400000| PB 0x00000000d3400000| Untracked |  0
+|  53|0x00000000d3500000, 0x00000000d3500000, 0x00000000d3600000|  0%| F|  |TAMS 0x00000000d3500000| PB 0x00000000d3500000| Untracked |  0
+|  54|0x00000000d3600000, 0x00000000d3600000, 0x00000000d3700000|  0%| F|  |TAMS 0x00000000d3600000| PB 0x00000000d3600000| Untracked |  0
+|  55|0x00000000d3700000, 0x00000000d3700000, 0x00000000d3800000|  0%| F|  |TAMS 0x00000000d3700000| PB 0x00000000d3700000| Untracked |  0
+|  56|0x00000000d3800000, 0x00000000d3800000, 0x00000000d3900000|  0%| F|  |TAMS 0x00000000d3800000| PB 0x00000000d3800000| Untracked |  0
+|  57|0x00000000d3900000, 0x00000000d3900000, 0x00000000d3a00000|  0%| F|  |TAMS 0x00000000d3900000| PB 0x00000000d3900000| Untracked |  0
+|  58|0x00000000d3a00000, 0x00000000d3a00000, 0x00000000d3b00000|  0%| F|  |TAMS 0x00000000d3a00000| PB 0x00000000d3a00000| Untracked |  0
+|  59|0x00000000d3b00000, 0x00000000d3b00000, 0x00000000d3c00000|  0%| F|  |TAMS 0x00000000d3b00000| PB 0x00000000d3b00000| Untracked |  0
+|  60|0x00000000d3c00000, 0x00000000d3cf5220, 0x00000000d3d00000| 95%| E|  |TAMS 0x00000000d3c00000| PB 0x00000000d3c00000| Complete |  0
+|  61|0x00000000d3d00000, 0x00000000d3e00000, 0x00000000d3e00000|100%| E|CS|TAMS 0x00000000d3d00000| PB 0x00000000d3d00000| Complete |  0
+|  62|0x00000000d3e00000, 0x00000000d3f00000, 0x00000000d3f00000|100%| E|CS|TAMS 0x00000000d3e00000| PB 0x00000000d3e00000| Complete |  0
+|  63|0x00000000d3f00000, 0x00000000d4000000, 0x00000000d4000000|100%| E|CS|TAMS 0x00000000d3f00000| PB 0x00000000d3f00000| Complete |  0
+|  64|0x00000000d4000000, 0x00000000d4100000, 0x00000000d4100000|100%| E|CS|TAMS 0x00000000d4000000| PB 0x00000000d4000000| Complete |  0
+| 157|0x00000000d9d00000, 0x00000000d9e00000, 0x00000000d9e00000|100%| E|CS|TAMS 0x00000000d9d00000| PB 0x00000000d9d00000| Complete |  0
+| 158|0x00000000d9e00000, 0x00000000d9f00000, 0x00000000d9f00000|100%| E|CS|TAMS 0x00000000d9e00000| PB 0x00000000d9e00000| Complete |  0
+| 159|0x00000000d9f00000, 0x00000000da000000, 0x00000000da000000|100%| E|CS|TAMS 0x00000000d9f00000| PB 0x00000000d9f00000| Complete |  0
+| 160|0x00000000da000000, 0x00000000da100000, 0x00000000da100000|100%| E|CS|TAMS 0x00000000da000000| PB 0x00000000da000000| Complete |  0
+| 161|0x00000000da100000, 0x00000000da200000, 0x00000000da200000|100%| E|CS|TAMS 0x00000000da100000| PB 0x00000000da100000| Complete |  0
+| 162|0x00000000da200000, 0x00000000da300000, 0x00000000da300000|100%| E|CS|TAMS 0x00000000da200000| PB 0x00000000da200000| Complete |  0
+| 163|0x00000000da300000, 0x00000000da400000, 0x00000000da400000|100%| E|CS|TAMS 0x00000000da300000| PB 0x00000000da300000| Complete |  0
+| 164|0x00000000da400000, 0x00000000da500000, 0x00000000da500000|100%| E|CS|TAMS 0x00000000da400000| PB 0x00000000da400000| Complete |  0
+| 186|0x00000000dba00000, 0x00000000dbb00000, 0x00000000dbb00000|100%| E|CS|TAMS 0x00000000dba00000| PB 0x00000000dba00000| Complete |  0
+| 187|0x00000000dbb00000, 0x00000000dbc00000, 0x00000000dbc00000|100%| E|CS|TAMS 0x00000000dbb00000| PB 0x00000000dbb00000| Complete |  0
+| 766|0x00000000ffe00000, 0x00000000fff00000, 0x00000000fff00000|100%| O|  |TAMS 0x00000000ffe00000| PB 0x00000000ffe00000| Untracked |  0
+| 767|0x00000000fff00000, 0x0000000100000000, 0x0000000100000000|100%| E|CS|TAMS 0x00000000fff00000| PB 0x00000000fff00000| Complete |  0
+
+Card table byte_map: [0x00007f41e9af8000,0x00007f41e9c78000] _byte_map_base: 0x00007f41e9478000
+
+Marking Bits: (CMBitMap*) 0x00007f421006e550
+ Bits: [0x00007f41e8e00000, 0x00007f41e9a00000)
+
+Polling page: 0x00007f4215ee0000
+
+Metaspace:
+Metaspace        used 33272K, committed 33536K, reserved 1114112K
+ class space     used 3967K, committed 4096K, reserved 1048576K
+
+Usage:
+  Non-class:     28.62 MB used.
+      Class:      3.87 MB used.
+       Both:     32.49 MB used.
+
+Virtual space:
+  Non-class space:       64.00 MB reserved,      28.75 MB ( 45%) committed,  1 nodes.
+      Class space:        1.00 GB reserved,       4.00 MB ( <1%) committed,  1 nodes.
+             Both:        1.06 GB reserved,      32.75 MB (  3%) committed. 
+
+Chunk freelists:
+   Non-Class:  2.94 MB
+       Class:  12.02 MB
+        Both:  14.95 MB
+
+MaxMetaspaceSize: unlimited
+CompressedClassSpaceSize: 1.00 GB
+Initial GC threshold: 21.00 MB
+Current GC threshold: 35.31 MB
+CDS: on
+ - commit_granule_bytes: 65536.
+ - commit_granule_words: 8192.
+ - virtual_space_node_default_size: 8388608.
+ - enlarge_chunks_in_place: 1.
+UseCompressedClassPointers 1, UseCompactObjectHeaders 0
+Narrow klass pointer bits 32, Max shift 3
+Narrow klass base: 0x000000001a000000, Narrow klass shift: 0
+Encoding Range: [0x000000001a000000 - 0x000000011a000000), (4294967296 bytes)
+Klass Range:    [0x000000001a001000 - 0x000000005b000000), (1090514944 bytes)
+Klass ID Range:  [4096 - 1090519033) (1090514937)
+Protection zone: [0x000000001a000000 - 0x000000001a001000), (4096 bytes)
+
+
+Internal statistics:
+
+num_allocs_failed_limit: 3.
+num_arena_births: 368.
+num_arena_deaths: 0.
+num_vsnodes_births: 2.
+num_vsnodes_deaths: 0.
+num_space_committed: 524.
+num_space_uncommitted: 0.
+num_chunks_returned_to_freelist: 3.
+num_chunks_taken_from_freelist: 1353.
+num_chunk_merges: 0.
+num_chunk_splits: 937.
+num_chunks_enlarged: 717.
+num_inconsistent_stats: 0.
+
+CodeHeap 'non-profiled nmethods': size=120032Kb used=3045Kb max_used=3045Kb free=116986Kb
+ bounds [0x00007f41f1ec8000, 0x00007f41f21c8000, 0x00007f41f9400000]
+CodeHeap 'profiled nmethods': size=120032Kb used=10574Kb max_used=10574Kb free=109457Kb
+ bounds [0x00007f41ea3fe000, 0x00007f41eae5e000, 0x00007f41f1936000]
+CodeHeap 'non-nmethods': size=5704Kb used=1727Kb max_used=1858Kb free=3976Kb
+ bounds [0x00007f41f1936000, 0x00007f41f1ba6000, 0x00007f41f1ec8000]
+CodeCache: size=245768Kb, used=15346Kb, max_used=15477Kb, free=230419Kb
+ total_blobs=7127, nmethods=6386, adapters=645, full_count=0
+Compilation: enabled, stopped_count=0, restarted_count=0
+
+Compilation events (20 events):
+Event: 20.347 Thread 0x00007f4210101660 6382       1       io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState::getPlaying (5 bytes)
+Event: 20.347 Thread 0x00007f4210101660 nmethod 6382 0x00007f41f21bb588 code [0x00007f41f21bb680, 0x00007f41f21bb740]
+Event: 20.347 Thread 0x00007f4210101660 6385       1       io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem::getType (5 bytes)
+Event: 20.347 Thread 0x00007f4210101660 nmethod 6385 0x00007f41f21bb888 code [0x00007f41f21bb980, 0x00007f41f21bba40]
+Event: 20.354 Thread 0x00007f42100ffc70 nmethod 6369 0x00007f41f21bbb88 code [0x00007f41f21bbc80, 0x00007f41f21bd2b0]
+Event: 20.354 Thread 0x00007f42100ffc70 6384       4       java.util.concurrent.locks.ReentrantLock$Sync::tryRelease (51 bytes)
+Event: 20.354 Thread 0x00007f41d440dac0 nmethod 6371 0x00007f41f21bd308 code [0x00007f41f21bd400, 0x00007f41f21be928]
+Event: 20.354 Thread 0x00007f41d440dac0 6372       4       androidx.room.util.DBUtil::performSuspending (10 bytes)
+Event: 20.354 Thread 0x00007f42100ffc70 nmethod 6384 0x00007f41f21be988 code [0x00007f41f21bea80, 0x00007f41f21bec28]
+Event: 20.354 Thread 0x00007f42100ffc70 6383       4       kotlinx.coroutines.internal.ThreadSafeHeap::swap (54 bytes)
+Event: 20.356 Thread 0x00007f42100ffc70 nmethod 6383 0x00007f41f21bec88 code [0x00007f41f21bed80, 0x00007f41f21bf570]
+Event: 20.356 Thread 0x00007f42100ffc70 6375       4       java.util.concurrent.atomic.AtomicInteger::decrementAndGet (14 bytes)
+Event: 20.356 Thread 0x00007f42100ffc70 nmethod 6375 0x00007f41f21bf588 code [0x00007f41f21bf680, 0x00007f41f21bf700]
+Event: 20.357 Thread 0x00007f41d440dac0 nmethod 6372 0x00007f41f21bf888 code [0x00007f41f21bf980, 0x00007f41f21c0380]
+Event: 20.381 Thread 0x00007f4210101660 6388       3       kotlinx.coroutines.flow.internal.ChannelFlowOperator::collectTo (7 bytes)
+Event: 20.381 Thread 0x00007f41d440dac0 6389       4       kotlin.reflect.jvm.internal.ClassValueCache::get (71 bytes)
+Event: 20.381 Thread 0x00007f4210101660 nmethod 6388 0x00007f41eae50f88 code [0x00007f41eae51080, 0x00007f41eae51590]
+Event: 20.381 Thread 0x00007f42100ffc70 6391       4       kotlinx.coroutines.sync.MutexImpl::lock (7 bytes)
+Event: 20.381 Thread 0x00007f4210101660 6390       3       java.lang.StringBuilder::setLength (6 bytes)
+Event: 20.381 Thread 0x00007f4210101660 nmethod 6390 0x00007f41eae51608 code [0x00007f41eae51700, 0x00007f41eae51830]
+
+GC Heap Usage History (14 events):
+Event: 0.445 {heap Before GC invocations=0 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 51343K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 47 young (48128K), 0 survivors (0K)
+}
+Event: 0.450 {heap After GC invocations=1 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 10263K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 6 young (6144K), 6 survivors (6144K)
+}
+Event: 0.812 {heap Before GC invocations=1 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 91159K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 84 young (86016K), 6 survivors (6144K)
+}
+Event: 0.818 {heap After GC invocations=2 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 13822K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 3 young (3072K), 3 survivors (3072K)
+}
+Event: 0.941 {heap Before GC invocations=2 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 40446K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 26 young (26624K), 3 survivors (3072K)
+}
+Event: 0.945 {heap After GC invocations=3 (full 0):
+ garbage-first heap   total reserved 786432K, committed 194560K, used 21763K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 8 young (8192K), 8 survivors (8192K)
+}
+Event: 1.270 {heap Before GC invocations=4 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 61699K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 46 young (47104K), 8 survivors (8192K)
+}
+Event: 1.276 {heap After GC invocations=5 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 20546K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 4 young (4096K), 4 survivors (4096K)
+}
+Event: 2.418 {heap Before GC invocations=5 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 55362K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 39 young (39936K), 4 survivors (4096K)
+}
+Event: 2.424 {heap After GC invocations=6 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 21691K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 2 young (2048K), 2 survivors (2048K)
+}
+Event: 18.617 {heap Before GC invocations=6 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 59579K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 39 young (39936K), 2 survivors (2048K)
+}
+Event: 18.620 {heap After GC invocations=7 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 22880K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 3 young (3072K), 3 survivors (3072K)
+}
+Event: 19.880 {heap Before GC invocations=7 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 61792K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 41 young (41984K), 3 survivors (3072K)
+}
+Event: 19.882 {heap After GC invocations=8 (full 0):
+ garbage-first heap   total reserved 786432K, committed 78848K, used 23330K [0x00000000d0000000, 0x0000000100000000)
+  region size 1024K, 3 young (3072K), 3 survivors (3072K)
+}
+
+Metaspace Usage History (14 events):
+Event: 0.445 {metaspace Before GC invocations=0 (full 0):
+ Metaspace       used 7823K, committed 8000K, reserved 1114112K
+  class space    used 1005K, committed 1088K, reserved 1048576K
+}
+Event: 0.450 {metaspace After GC invocations=1 (full 0):
+ Metaspace       used 7823K, committed 8000K, reserved 1114112K
+  class space    used 1005K, committed 1088K, reserved 1048576K
+}
+Event: 0.812 {metaspace Before GC invocations=1 (full 0):
+ Metaspace       used 18444K, committed 18688K, reserved 1114112K
+  class space    used 2258K, committed 2368K, reserved 1048576K
+}
+Event: 0.818 {metaspace After GC invocations=2 (full 0):
+ Metaspace       used 18444K, committed 18688K, reserved 1114112K
+  class space    used 2258K, committed 2368K, reserved 1048576K
+}
+Event: 0.941 {metaspace Before GC invocations=2 (full 0):
+ Metaspace       used 21214K, committed 21504K, reserved 1114112K
+  class space    used 2579K, committed 2688K, reserved 1048576K
+}
+Event: 0.945 {metaspace After GC invocations=3 (full 0):
+ Metaspace       used 21214K, committed 21504K, reserved 1114112K
+  class space    used 2579K, committed 2688K, reserved 1048576K
+}
+Event: 1.270 {metaspace Before GC invocations=4 (full 0):
+ Metaspace       used 26356K, committed 26624K, reserved 1114112K
+  class space    used 3206K, committed 3328K, reserved 1048576K
+}
+Event: 1.276 {metaspace After GC invocations=5 (full 0):
+ Metaspace       used 26356K, committed 26624K, reserved 1114112K
+  class space    used 3206K, committed 3328K, reserved 1048576K
+}
+Event: 2.418 {metaspace Before GC invocations=5 (full 0):
+ Metaspace       used 30908K, committed 31232K, reserved 1114112K
+  class space    used 3761K, committed 3904K, reserved 1048576K
+}
+Event: 2.424 {metaspace After GC invocations=6 (full 0):
+ Metaspace       used 30908K, committed 31232K, reserved 1114112K
+  class space    used 3761K, committed 3904K, reserved 1048576K
+}
+Event: 18.617 {metaspace Before GC invocations=6 (full 0):
+ Metaspace       used 32261K, committed 32576K, reserved 1114112K
+  class space    used 3865K, committed 4032K, reserved 1048576K
+}
+Event: 18.620 {metaspace After GC invocations=7 (full 0):
+ Metaspace       used 32261K, committed 32576K, reserved 1114112K
+  class space    used 3865K, committed 4032K, reserved 1048576K
+}
+Event: 19.880 {metaspace Before GC invocations=7 (full 0):
+ Metaspace       used 33172K, committed 33472K, reserved 1114112K
+  class space    used 3963K, committed 4096K, reserved 1048576K
+}
+Event: 19.882 {metaspace After GC invocations=8 (full 0):
+ Metaspace       used 33172K, committed 33472K, reserved 1114112K
+  class space    used 3963K, committed 4096K, reserved 1048576K
+}
+
+Dll operation events (20 events):
+Event: 0.046 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+Event: 0.046 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+Event: 0.058 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libnio.so
+Event: 0.058 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libnio.so
+Event: 0.061 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libzip.so
+Event: 0.061 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libzip.so
+Event: 0.069 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libjimage.so
+Event: 0.069 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libjimage.so
+Event: 0.130 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libverify.so
+Event: 0.130 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libverify.so
+Event: 0.142 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libnet.so
+Event: 0.142 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libnet.so
+Event: 0.157 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libextnet.so
+Event: 0.157 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libextnet.so
+Event: 0.162 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+Event: 0.162 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+Event: 0.162 Attempting to load shared library /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+Event: 0.162 Loaded shared library /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+Event: 0.849 Attempting to load shared library /tmp/androidx_sqliteJni8582583469577498367.tmp
+Event: 0.849 Loaded shared library /tmp/androidx_sqliteJni8582583469577498367.tmp
+
+Deoptimization events (20 events):
+Event: 19.933 Thread 0x0000557481c5c140 DEOPT PACKING pc=0x00007f41f218cf68 sp=0x00007f41bd938610
+Event: 19.933 Thread 0x0000557481c5c140 DEOPT UNPACKING pc=0x00007f41f1a5c3f9 sp=0x00007f41bd9385a8 mode 2
+Event: 19.933 Thread 0x0000557481c5c140 Uncommon trap: trap_request=0xffffffbe fr.pc=0x00007f41f218cf68 relative=0x0000000000000668
+Event: 19.933 Thread 0x0000557481c5c140 Uncommon trap: reason=profile_predicate action=maybe_recompile pc=0x00007f41f218cf68 method=com.sun.crypto.provider.HmacCore.engineInit(Ljava/security/Key;Ljava/security/spec/AlgorithmParameterSpec;)V @ 88 c2
+Event: 19.933 Thread 0x0000557481c5c140 DEOPT PACKING pc=0x00007f41f218cf68 sp=0x00007f41bd938720
+Event: 19.933 Thread 0x0000557481c5c140 DEOPT UNPACKING pc=0x00007f41f1a5c3f9 sp=0x00007f41bd9386b8 mode 2
+Event: 20.030 Thread 0x00007f4210f31950 Uncommon trap: trap_request=0xffffff45 fr.pc=0x00007f41f20d07d4 relative=0x0000000000000054
+Event: 20.030 Thread 0x00007f4210f31950 Uncommon trap: reason=unstable_if action=reinterpret pc=0x00007f41f20d07d4 method=java.lang.Thread.getAndClearInterrupt()Z @ 6 c2
+Event: 20.030 Thread 0x00007f4210f31950 DEOPT PACKING pc=0x00007f41f20d07d4 sp=0x00007f41bd2395f0
+Event: 20.030 Thread 0x00007f4210f31950 DEOPT UNPACKING pc=0x00007f41f1a5c3f9 sp=0x00007f41bd239548 mode 2
+Event: 20.032 Thread 0x00007f4210032700 DEOPT PACKING pc=0x00007f41ea43e1e0 sp=0x00007f42144e13a0
+Event: 20.032 Thread 0x00007f4210032700 DEOPT UNPACKING pc=0x00007f41f1986fef sp=0x00007f42144e0830 mode 0
+Event: 20.100 Thread 0x00007f41e42e89d0 DEOPT PACKING pc=0x00007f41eab20e55 sp=0x00007f41be237de0
+Event: 20.100 Thread 0x00007f41e42e89d0 DEOPT UNPACKING pc=0x00007f41f1986fef sp=0x00007f41be237298 mode 0
+Event: 20.250 Thread 0x00007f41d4a99640 DEOPT PACKING pc=0x00007f41eacea9ce sp=0x00007f41bd838510
+Event: 20.250 Thread 0x00007f41d4a99640 DEOPT UNPACKING pc=0x00007f41f1986fef sp=0x00007f41bd8379d8 mode 0
+Event: 20.345 Thread 0x00007f41cc594260 Uncommon trap: trap_request=0xffffff45 fr.pc=0x00007f41f214c6b8 relative=0x0000000000000438
+Event: 20.345 Thread 0x00007f41cc594260 Uncommon trap: reason=unstable_if action=reinterpret pc=0x00007f41f214c6b8 method=kotlinx.coroutines.JobSupport.nextChild(Lkotlinx/coroutines/internal/LockFreeLinkedListNode;)Lkotlinx/coroutines/ChildHandleNode; @ 27 c2
+Event: 20.345 Thread 0x00007f41cc594260 DEOPT PACKING pc=0x00007f41f214c6b8 sp=0x00007f41be639520
+Event: 20.345 Thread 0x00007f41cc594260 DEOPT UNPACKING pc=0x00007f41f1a5c3f9 sp=0x00007f41be6394f8 mode 2
+
+Classes loaded (20 events):
+Event: 19.719 Loading class org/junit/platform/engine/TestDescriptor
+Event: 19.719 Loading class org/junit/platform/engine/TestDescriptor done
+Event: 19.720 Loading class org/pitest/testapi/TestResult
+Event: 19.720 Loading class org/pitest/testapi/TestResult done
+Event: 19.721 Loading class org/pitest/testapi/TestUnitState
+Event: 19.721 Loading class org/pitest/testapi/TestUnitState done
+Event: 19.729 Loading class kotlin/jvm/functions/Function1
+Event: 19.729 Loading class kotlin/jvm/functions/Function1 done
+Event: 19.729 Loading class kotlin/jvm/functions/Function1
+Event: 19.729 Loading class kotlin/jvm/functions/Function1 done
+Event: 20.023 Loading class javax/net/ssl/SSLHandshakeException
+Event: 20.023 Loading class javax/net/ssl/SSLHandshakeException done
+Event: 20.381 Loading class kotlin/jvm/functions/Function1
+Event: 20.381 Loading class kotlin/jvm/functions/Function1 done
+Event: 20.382 Loading class kotlin/jvm/functions/Function1
+Event: 20.382 Loading class kotlin/jvm/functions/Function1 done
+Event: 20.382 Loading class kotlin/jvm/functions/Function1
+Event: 20.382 Loading class kotlin/jvm/functions/Function1 done
+Event: 20.382 Loading class kotlin/jvm/functions/Function1
+Event: 20.382 Loading class kotlin/jvm/functions/Function1 done
+
+Classes unloaded (0 events):
+No events
+
+Classes redefined (1 events):
+Event: 19.699 Thread 0x00007f42100ef2c0 redefined class name=io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSchemaKt, count=1
+
+Internal exceptions (20 events):
+Event: 20.026 Thread 0x00007f41d00285f0 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da4d4e20}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da4d4e20) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.026 Thread 0x00007f41d00285f0 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da4dedd8}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da4dedd8) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3a2fe8}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3a2fe8) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3a35e0}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3a35e0) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f4210f31950 Exception <a 'java/lang/InterruptedException'{0x00000000da3a7598}: sleep interrupted> (0x00000000da3a7598) 
+thrown [src/hotspot/share/prims/jvm.cpp, line 2917]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3ada48}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3ada48) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3ae040}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3ae040) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3b2c70}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3b2c70) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.030 Thread 0x00007f41cc594260 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000da3b34b0}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000da3b34b0) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.063 Thread 0x00007f4210032700 Exception <a 'java/net/BindException'{0x00000000da043260}> (0x00000000da043260) 
+thrown [src/hotspot/share/prims/jni.cpp, line 516]
+Event: 20.091 Thread 0x00007f4210032700 Exception <a 'java/net/BindException'{0x00000000d9e59628}> (0x00000000d9e59628) 
+thrown [src/hotspot/share/prims/jni.cpp, line 516]
+Event: 20.297 Thread 0x00007f41e472f8b0 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3ee9708}: Error code: 1555, message: UNIQUE constraint failed: sync_peers.deviceId> (0x00000000d3ee9708) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.298 Thread 0x00007f41e472f8b0 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3ee9d00}: Error code: 1555, message: UNIQUE constraint failed: sync_peers.deviceId> (0x00000000d3ee9d00) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.338 Thread 0x00007f41d4a99640 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3d6b430}: Error code: 1555, message: UNIQUE constraint failed: sync_peers.deviceId> (0x00000000d3d6b430) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.338 Thread 0x00007f41d4a99640 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3d6ba28}: Error code: 1555, message: UNIQUE constraint failed: sync_peers.deviceId> (0x00000000d3d6ba28) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.341 Thread 0x00005574817fa100 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3deaf10}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000d3deaf10) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.341 Thread 0x00005574817fa100 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3deb508}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000d3deb508) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.342 Thread 0x00007f41c40e9a90 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3c27758}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000d3c27758) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.342 Thread 0x00007f41c40e9a90 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3c27d50}: Error code: 1555, message: UNIQUE constraint failed: settings.key> (0x00000000d3c27d50) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+Event: 20.382 Thread 0x0000557481c5c140 Exception <a 'androidx/sqlite/SQLiteException'{0x00000000d3cf15b0}: Error code: 21, message: out of memory> (0x00000000d3cf15b0) 
+thrown [src/hotspot/share/prims/jni.cpp, line 534]
+
+VM Operations (20 events):
+Event: 2.388 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 2.389 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 2.418 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause)
+Event: 2.424 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause) done
+Event: 18.617 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause)
+Event: 18.623 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause) done
+Event: 19.678 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 19.678 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 19.681 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 19.681 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 19.684 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 19.684 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 19.692 Executing safepoint VM operation: RedefineClasses
+Event: 19.710 Executing safepoint VM operation: RedefineClasses done
+Event: 19.713 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 19.713 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 19.713 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize)
+Event: 19.713 Executing non-safepoint VM operation: HandshakeAllThreads (Deoptimize) done
+Event: 19.880 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause)
+Event: 19.882 Executing safepoint VM operation: G1CollectForAllocation (G1 Evacuation Pause) done
+
+Memory protections (20 events):
+Event: 2.400 Protecting memory [0x00007f41d91fc000,0x00007f41d9200000] with protection modes 0
+Event: 2.400 Protecting memory [0x00007f41bdd3b000,0x00007f41bdd3f000] with protection modes 0
+Event: 2.400 Protecting memory [0x00007f41bdb3b000,0x00007f41bdb3f000] with protection modes 0
+Event: 2.400 Protecting memory [0x00007f41bdc3b000,0x00007f41bdc3f000] with protection modes 0
+Event: 2.400 Protecting memory [0x00007f41bde3b000,0x00007f41bde3f000] with protection modes 0
+Event: 2.400 Protecting memory [0x00007f41bda3b000,0x00007f41bda3f000] with protection modes 0
+Event: 2.401 Protecting memory [0x00007f41bd93b000,0x00007f41bd93f000] with protection modes 0
+Event: 2.406 Protecting memory [0x00007f41bd83b000,0x00007f41bd83f000] with protection modes 0
+Event: 2.876 Protecting memory [0x00007f41bd73b000,0x00007f41bd73f000] with protection modes 0
+Event: 18.247 Protecting memory [0x00007f41bde3b000,0x00007f41bde3f000] with protection modes 0
+Event: 18.607 Protecting memory [0x00007f41bd83b000,0x00007f41bd83f000] with protection modes 0
+Event: 18.608 Protecting memory [0x00007f41bd63b000,0x00007f41bd63f000] with protection modes 0
+Event: 18.608 Protecting memory [0x00007f41bd53b000,0x00007f41bd53f000] with protection modes 0
+Event: 18.608 Protecting memory [0x00007f41bd43b000,0x00007f41bd43f000] with protection modes 0
+Event: 18.608 Protecting memory [0x00007f41bd33b000,0x00007f41bd33f000] with protection modes 0
+Event: 18.608 Protecting memory [0x00007f41bd23b000,0x00007f41bd23f000] with protection modes 0
+Event: 19.665 Protecting memory [0x00007f41bde3b000,0x00007f41bde3f000] with protection modes 0
+Event: 19.714 Protecting memory [0x00007f41bd13b000,0x00007f41bd13f000] with protection modes 0
+Event: 20.023 Protecting memory [0x00007f41bd03b000,0x00007f41bd03f000] with protection modes 0
+Event: 20.250 Protecting memory [0x00007f41bde3b000,0x00007f41bde3f000] with protection modes 0
+
+Nmethod flushes (0 events):
+No events
+
+Events (20 events):
+Event: 2.400 Thread 0x00007f41d00285f0 Thread added: 0x00007f41e02147f0
+Event: 2.400 Thread 0x00007f4210101660 Thread added: 0x00007f41d49b0b10
+Event: 2.400 Thread 0x00007f41e4342260 Thread added: 0x000055748147ed20
+Event: 2.406 Thread 0x00007f4210101660 Thread added: 0x00007f41d49b80f0
+Event: 2.876 Thread 0x00007f42111b6b30 Thread added: 0x00007f41d4a99640
+Event: 3.080 Thread 0x00007f41d49b80f0 Thread exited: 0x00007f41d49b80f0
+Event: 3.495 Thread 0x00007f41d49b0b10 Thread exited: 0x00007f41d49b0b10
+Event: 18.247 Thread 0x00007f4210101660 Thread added: 0x00007f41d459c160
+Event: 18.607 Thread 0x00007f41c801b650 Thread added: 0x0000557481c5c140
+Event: 18.607 Thread 0x0000557481465070 Thread added: 0x00007f41dc0e2670
+Event: 18.608 Thread 0x00007f41c8010db0 Thread added: 0x00007f41c416b960
+Event: 18.608 Thread 0x00007f42113ed5a0 Thread added: 0x00007f41e472f8b0
+Event: 18.608 Thread 0x00007f41c801b650 Thread added: 0x00005574817fa100
+Event: 18.608 Thread 0x00007f41d475d200 Thread added: 0x00007f41e4649450
+Event: 19.661 Thread 0x00007f41d459c160 Thread exited: 0x00007f41d459c160
+Event: 19.665 Thread 0x00007f4210101660 Thread added: 0x00007f41d459c0b0
+Event: 19.714 Thread 0x00007f4210032700 Thread added: 0x00007f4210f31950
+Event: 20.023 Thread 0x00007f4210032700 Thread added: 0x00007f42119e77d0
+Event: 20.228 Thread 0x00007f41d459c0b0 Thread exited: 0x00007f41d459c0b0
+Event: 20.250 Thread 0x00007f4210101660 Thread added: 0x00007f41d440dac0
+
+
+Dynamic libraries:
+1a000000-1a001000 ---p 00000000 00:00 0 
+1a001000-1ad9a000 rw-p 00001000 00:24 7977679                            /home/fedora/.local/opt/jdk25/lib/server/classes.jsa
+1ad9a000-1b000000 ---p 00000000 00:00 0 
+1b000000-1b040000 rw-p 00000000 00:00 0 
+1b040000-1b0c0000 rw-p 00000000 00:00 0 
+1b0c0000-1b100000 rw-p 00000000 00:00 0 
+1b100000-1b2c0000 rw-p 00000000 00:00 0 
+1b2c0000-1b320000 rw-p 00000000 00:00 0 
+1b320000-1b340000 rw-p 00000000 00:00 0 
+1b340000-1b400000 rw-p 00000000 00:00 0 
+1b400000-5b000000 ---p 00000000 00:00 0 
+d0000000-d4100000 rw-p 00000000 00:00 0 
+d4100000-d9d00000 ---p 00000000 00:00 0 
+d9d00000-da500000 rw-p 00000000 00:00 0 
+da500000-dba00000 ---p 00000000 00:00 0 
+dba00000-dbc00000 rw-p 00000000 00:00 0 
+dbc00000-ffe00000 ---p 00000000 00:00 0 
+ffe00000-fff24000 rw-p 00dce000 00:24 7977679                            /home/fedora/.local/opt/jdk25/lib/server/classes.jsa
+fff24000-100000000 rw-p 00000000 00:00 0 
+5574498b7000-5574498b8000 r--p 00000000 00:24 7977805                    /home/fedora/.local/opt/jdk25/bin/java
+5574498b8000-5574498b9000 r-xp 00001000 00:24 7977805                    /home/fedora/.local/opt/jdk25/bin/java
+5574498b9000-5574498ba000 r--p 00002000 00:24 7977805                    /home/fedora/.local/opt/jdk25/bin/java
+5574498ba000-5574498bb000 r--p 00002000 00:24 7977805                    /home/fedora/.local/opt/jdk25/bin/java
+5574498bb000-5574498bc000 rw-p 00003000 00:24 7977805                    /home/fedora/.local/opt/jdk25/bin/java
+557481387000-557482c9b000 rw-p 00000000 00:00 0                          [heap]
+7f41bd03b000-7f41bd03f000 ---p 00000000 00:00 0 
+7f41bd03f000-7f41bd13b000 rw-p 00000000 00:00 0 
+7f41bd13b000-7f41bd13f000 ---p 00000000 00:00 0 
+7f41bd13f000-7f41bd23b000 rw-p 00000000 00:00 0 
+7f41bd23b000-7f41bd23f000 ---p 00000000 00:00 0 
+7f41bd23f000-7f41bd33b000 rw-p 00000000 00:00 0 
+7f41bd33b000-7f41bd33f000 ---p 00000000 00:00 0 
+7f41bd33f000-7f41bd43b000 rw-p 00000000 00:00 0 
+7f41bd43b000-7f41bd43f000 ---p 00000000 00:00 0 
+7f41bd43f000-7f41bd53b000 rw-p 00000000 00:00 0 
+7f41bd53b000-7f41bd53f000 ---p 00000000 00:00 0 
+7f41bd53f000-7f41bd63b000 rw-p 00000000 00:00 0 
+7f41bd63b000-7f41bd63f000 ---p 00000000 00:00 0 
+7f41bd63f000-7f41bd73b000 rw-p 00000000 00:00 0 
+7f41bd73b000-7f41bd73f000 ---p 00000000 00:00 0 
+7f41bd73f000-7f41bd83b000 rw-p 00000000 00:00 0 
+7f41bd83b000-7f41bd83f000 ---p 00000000 00:00 0 
+7f41bd83f000-7f41bd93b000 rw-p 00000000 00:00 0 
+7f41bd93b000-7f41bd93f000 ---p 00000000 00:00 0 
+7f41bd93f000-7f41bda3b000 rw-p 00000000 00:00 0 
+7f41bda3b000-7f41bda3f000 ---p 00000000 00:00 0 
+7f41bda3f000-7f41bdb3b000 rw-p 00000000 00:00 0 
+7f41bdb3b000-7f41bdb3f000 ---p 00000000 00:00 0 
+7f41bdb3f000-7f41bdc3b000 rw-p 00000000 00:00 0 
+7f41bdc3b000-7f41bdc3f000 ---p 00000000 00:00 0 
+7f41bdc3f000-7f41bdd3b000 rw-p 00000000 00:00 0 
+7f41bdd3b000-7f41bdd3f000 ---p 00000000 00:00 0 
+7f41bdd3f000-7f41bde3b000 rw-p 00000000 00:00 0 
+7f41bde3b000-7f41bde3f000 ---p 00000000 00:00 0 
+7f41bde3f000-7f41bdf3b000 rw-p 00000000 00:00 0 
+7f41bdf3b000-7f41bdf3f000 ---p 00000000 00:00 0 
+7f41bdf3f000-7f41be03b000 rw-p 00000000 00:00 0 
+7f41be03b000-7f41be03f000 ---p 00000000 00:00 0 
+7f41be03f000-7f41be13b000 rw-p 00000000 00:00 0 
+7f41be13b000-7f41be13f000 ---p 00000000 00:00 0 
+7f41be13f000-7f41be23b000 rw-p 00000000 00:00 0 
+7f41be23b000-7f41be23f000 ---p 00000000 00:00 0 
+7f41be23f000-7f41be33b000 rw-p 00000000 00:00 0 
+7f41be33b000-7f41be33f000 ---p 00000000 00:00 0 
+7f41be33f000-7f41be43b000 rw-p 00000000 00:00 0 
+7f41be43b000-7f41be43f000 ---p 00000000 00:00 0 
+7f41be43f000-7f41be53b000 rw-p 00000000 00:00 0 
+7f41be53b000-7f41be53f000 ---p 00000000 00:00 0 
+7f41be53f000-7f41be63b000 rw-p 00000000 00:00 0 
+7f41be63b000-7f41be63f000 ---p 00000000 00:00 0 
+7f41be63f000-7f41be73b000 rw-p 00000000 00:00 0 
+7f41be73b000-7f41be73f000 ---p 00000000 00:00 0 
+7f41be73f000-7f41be83b000 rw-p 00000000 00:00 0 
+7f41be83b000-7f41be83f000 ---p 00000000 00:00 0 
+7f41be83f000-7f41be93b000 rw-p 00000000 00:00 0 
+7f41be93b000-7f41be93f000 ---p 00000000 00:00 0 
+7f41be93f000-7f41bea3b000 rw-p 00000000 00:00 0 
+7f41bea3b000-7f41bea3f000 ---p 00000000 00:00 0 
+7f41bea3f000-7f41beb3b000 rw-p 00000000 00:00 0 
+7f41beb3b000-7f41beb3f000 ---p 00000000 00:00 0 
+7f41beb3f000-7f41bec3b000 rw-p 00000000 00:00 0 
+7f41bec3b000-7f41bec3f000 ---p 00000000 00:00 0 
+7f41bec3f000-7f41bed3b000 rw-p 00000000 00:00 0 
+7f41bed3b000-7f41bed3f000 ---p 00000000 00:00 0 
+7f41bed3f000-7f41bee3b000 rw-p 00000000 00:00 0 
+7f41bee3b000-7f41bee3f000 ---p 00000000 00:00 0 
+7f41bee3f000-7f41bef3b000 rw-p 00000000 00:00 0 
+7f41bef3b000-7f41bef3f000 ---p 00000000 00:00 0 
+7f41bef3f000-7f41bf03b000 rw-p 00000000 00:00 0 
+7f41bf03b000-7f41bf03f000 ---p 00000000 00:00 0 
+7f41bf03f000-7f41bf13b000 rw-p 00000000 00:00 0 
+7f41bf13b000-7f41bf13f000 ---p 00000000 00:00 0 
+7f41bf13f000-7f41bf23b000 rw-p 00000000 00:00 0 
+7f41bf23b000-7f41bf23f000 ---p 00000000 00:00 0 
+7f41bf23f000-7f41bf33b000 rw-p 00000000 00:00 0 
+7f41bf33b000-7f41bf33f000 ---p 00000000 00:00 0 
+7f41bf33f000-7f41bf43b000 rw-p 00000000 00:00 0 
+7f41bf43b000-7f41bf43f000 ---p 00000000 00:00 0 
+7f41bf43f000-7f41bf53b000 rw-p 00000000 00:00 0 
+7f41bf53b000-7f41bf53f000 ---p 00000000 00:00 0 
+7f41bf53f000-7f41bf63b000 rw-p 00000000 00:00 0 
+7f41bf63b000-7f41bf63f000 ---p 00000000 00:00 0 
+7f41bf63f000-7f41bf73b000 rw-p 00000000 00:00 0 
+7f41bf73b000-7f41bf73f000 ---p 00000000 00:00 0 
+7f41bf73f000-7f41bf83b000 rw-p 00000000 00:00 0 
+7f41bf83b000-7f41bf83f000 ---p 00000000 00:00 0 
+7f41bf83f000-7f41bf93b000 rw-p 00000000 00:00 0 
+7f41bf93b000-7f41bf93f000 ---p 00000000 00:00 0 
+7f41bf93f000-7f41bfa3b000 rw-p 00000000 00:00 0 
+7f41bfa3b000-7f41bfa3f000 ---p 00000000 00:00 0 
+7f41bfa3f000-7f41bfc3c000 rw-p 00000000 00:00 0 
+7f41bfc3c000-7f41bfc84000 r--p 00000000 00:35 6219832                    /tmp/androidx_sqliteJni8582583469577498367.tmp
+7f41bfc84000-7f41bfdf6000 r-xp 00047000 00:35 6219832                    /tmp/androidx_sqliteJni8582583469577498367.tmp
+7f41bfdf6000-7f41bfdfa000 r--p 001b8000 00:35 6219832                    /tmp/androidx_sqliteJni8582583469577498367.tmp
+7f41bfdfa000-7f41bfdff000 rw-p 001bb000 00:35 6219832                    /tmp/androidx_sqliteJni8582583469577498367.tmp
+7f41bfdff000-7f41bfe03000 ---p 00000000 00:00 0 
+7f41bfe03000-7f41c0000000 rw-p 00000000 00:00 0 
+7f41c0000000-7f41c0400000 rw-p 00000000 00:00 0 
+7f41c0400000-7f41c1100000 rw-p 00000000 00:00 0 
+7f41c1100000-7f41c1300000 rw-p 00000000 00:00 0 
+7f41c1300000-7f41c1400000 rw-p 00000000 00:00 0 
+7f41c1400000-7f41c1480000 rw-p 00000000 00:00 0 
+7f41c1480000-7f41c1500000 rw-p 00000000 00:00 0 
+7f41c1500000-7f41c1680000 rw-p 00000000 00:00 0 
+7f41c1680000-7f41c1700000 rw-p 00000000 00:00 0 
+7f41c1700000-7f41c1b00000 rw-p 00000000 00:00 0 
+7f41c1b00000-7f41c1bb0000 rw-p 00000000 00:00 0 
+7f41c1bb0000-7f41c1c00000 ---p 00000000 00:00 0 
+7f41c1c00000-7f41c1d10000 rw-p 00000000 00:00 0 
+7f41c1d10000-7f41c4000000 ---p 00000000 00:00 0 
+7f41c4000000-7f41c48c4000 rw-p 00000000 00:00 0 
+7f41c48c4000-7f41c8000000 ---p 00000000 00:00 0 
+7f41c8000000-7f41c85e7000 rw-p 00000000 00:00 0 
+7f41c85e7000-7f41cc000000 ---p 00000000 00:00 0 
+7f41cc000000-7f41cdbb8000 rw-p 00000000 00:00 0 
+7f41cdbb8000-7f41d0000000 ---p 00000000 00:00 0 
+7f41d0000000-7f41d0348000 rw-p 00000000 00:00 0 
+7f41d0348000-7f41d4000000 ---p 00000000 00:00 0 
+7f41d4000000-7f41d4c31000 rw-p 00000000 00:00 0 
+7f41d4c31000-7f41d8000000 ---p 00000000 00:00 0 
+7f41d80f5000-7f41d83f8000 rw-p 00000000 00:00 0 
+7f41d83f8000-7f41d83fc000 ---p 00000000 00:00 0 
+7f41d83fc000-7f41d84f8000 rw-p 00000000 00:00 0 
+7f41d84f8000-7f41d84fc000 ---p 00000000 00:00 0 
+7f41d84fc000-7f41d85f8000 rw-p 00000000 00:00 0 
+7f41d85f8000-7f41d85fc000 ---p 00000000 00:00 0 
+7f41d85fc000-7f41d86f8000 rw-p 00000000 00:00 0 
+7f41d86f8000-7f41d86fc000 ---p 00000000 00:00 0 
+7f41d86fc000-7f41d87f8000 rw-p 00000000 00:00 0 
+7f41d87f8000-7f41d87fc000 ---p 00000000 00:00 0 
+7f41d87fc000-7f41d88f8000 rw-p 00000000 00:00 0 
+7f41d88f8000-7f41d88fc000 ---p 00000000 00:00 0 
+7f41d88fc000-7f41d89f8000 rw-p 00000000 00:00 0 
+7f41d89f8000-7f41d89fc000 ---p 00000000 00:00 0 
+7f41d89fc000-7f41d8af8000 rw-p 00000000 00:00 0 
+7f41d8af8000-7f41d8afc000 ---p 00000000 00:00 0 
+7f41d8afc000-7f41d8bf8000 rw-p 00000000 00:00 0 
+7f41d8bf8000-7f41d8bfc000 ---p 00000000 00:00 0 
+7f41d8bfc000-7f41d8cf8000 rw-p 00000000 00:00 0 
+7f41d8cf8000-7f41d8cfc000 ---p 00000000 00:00 0 
+7f41d8cfc000-7f41d91fc000 rw-p 00000000 00:00 0 
+7f41d91fc000-7f41d9200000 ---p 00000000 00:00 0 
+7f41d9200000-7f41d92fc000 rw-p 00000000 00:00 0 
+7f41d92fc000-7f41d9300000 ---p 00000000 00:00 0 
+7f41d9300000-7f41d93fc000 rw-p 00000000 00:00 0 
+7f41d93fc000-7f41d9400000 ---p 00000000 00:00 0 
+7f41d9400000-7f41d94fc000 rw-p 00000000 00:00 0 
+7f41d94fc000-7f41d9500000 ---p 00000000 00:00 0 
+7f41d9500000-7f41d95fc000 rw-p 00000000 00:00 0 
+7f41d95fc000-7f41d9600000 ---p 00000000 00:00 0 
+7f41d9600000-7f41d96fc000 rw-p 00000000 00:00 0 
+7f41d96fc000-7f41d9700000 ---p 00000000 00:00 0 
+7f41d9700000-7f41d97fc000 rw-p 00000000 00:00 0 
+7f41d97fc000-7f41d9800000 ---p 00000000 00:00 0 
+7f41d9800000-7f41d98fc000 rw-p 00000000 00:00 0 
+7f41d98fc000-7f41d9900000 ---p 00000000 00:00 0 
+7f41d9900000-7f41d99fc000 rw-p 00000000 00:00 0 
+7f41d99fc000-7f41d9a00000 ---p 00000000 00:00 0 
+7f41d9a00000-7f41d9afc000 rw-p 00000000 00:00 0 
+7f41d9afc000-7f41d9b00000 ---p 00000000 00:00 0 
+7f41d9b00000-7f41d9bfc000 rw-p 00000000 00:00 0 
+7f41d9bfc000-7f41d9c00000 ---p 00000000 00:00 0 
+7f41d9c00000-7f41da000000 rw-p 00000000 00:00 0 
+7f41da000000-7f41dcdc5000 rw-p 00000000 00:00 0 
+7f41dcdc5000-7f41e0000000 ---p 00000000 00:00 0 
+7f41e0000000-7f41e06db000 rw-p 00000000 00:00 0 
+7f41e06db000-7f41e4000000 ---p 00000000 00:00 0 
+7f41e4000000-7f41e5dad000 rw-p 00000000 00:00 0 
+7f41e5dad000-7f41e8000000 ---p 00000000 00:00 0 
+7f41e80f3000-7f41e81f4000 rw-p 00000000 00:00 0 
+7f41e81f4000-7f41e8afd000 rw-p 00000000 00:00 0 
+7f41e8afd000-7f41e8e00000 rw-p 00000000 00:00 0 
+7f41e8e00000-7f41e8f04000 rw-p 00000000 00:00 0 
+7f41e8f04000-7f41e9074000 ---p 00000000 00:00 0 
+7f41e9074000-7f41e9094000 rw-p 00000000 00:00 0 
+7f41e9094000-7f41e90e8000 ---p 00000000 00:00 0 
+7f41e90e8000-7f41e90f0000 rw-p 00000000 00:00 0 
+7f41e90f0000-7f41e99f8000 ---p 00000000 00:00 0 
+7f41e99f8000-7f41e9a00000 rw-p 00000000 00:00 0 
+7f41e9a70000-7f41e9a77000 r--s 00000000 00:24 334811                     /usr/lib64/gconv/gconv-modules.cache
+7f41e9a77000-7f41e9b19000 rw-p 00000000 00:00 0 
+7f41e9b19000-7f41e9b46000 ---p 00000000 00:00 0 
+7f41e9b46000-7f41e9b4b000 rw-p 00000000 00:00 0 
+7f41e9b4b000-7f41e9b55000 ---p 00000000 00:00 0 
+7f41e9b55000-7f41e9b56000 rw-p 00000000 00:00 0 
+7f41e9b56000-7f41e9c77000 ---p 00000000 00:00 0 
+7f41e9c77000-7f41e9c99000 rw-p 00000000 00:00 0 
+7f41e9c99000-7f41e9cc6000 ---p 00000000 00:00 0 
+7f41e9cc6000-7f41e9ccb000 rw-p 00000000 00:00 0 
+7f41e9ccb000-7f41e9cd5000 ---p 00000000 00:00 0 
+7f41e9cd5000-7f41e9cd6000 rw-p 00000000 00:00 0 
+7f41e9cd6000-7f41e9df7000 ---p 00000000 00:00 0 
+7f41e9df7000-7f41ea3fe000 rw-p 00000000 00:00 0 
+7f41ea3fe000-7f41eae5e000 rwxp 00000000 00:00 0 
+7f41eae5e000-7f41f1936000 ---p 00000000 00:00 0 
+7f41f1936000-7f41f1ba6000 rwxp 00000000 00:00 0 
+7f41f1ba6000-7f41f1ec8000 ---p 00000000 00:00 0 
+7f41f1ec8000-7f41f21c8000 rwxp 00000000 00:00 0 
+7f41f21c8000-7f41f9400000 ---p 00000000 00:00 0 
+7f41f9400000-7f4207293000 r--p 00000000 00:24 239687                     /usr/lib/locale/locale-archive
+7f4207294000-7f4207296000 r--p 00000000 00:24 7977698                    /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+7f4207296000-7f4207299000 r-xp 00002000 00:24 7977698                    /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+7f4207299000-7f420729a000 r--p 00005000 00:24 7977698                    /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+7f420729a000-7f420729b000 r--p 00006000 00:24 7977698                    /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+7f420729b000-7f420729c000 rw-p 00007000 00:24 7977698                    /home/fedora/.local/opt/jdk25/lib/libmanagement_ext.so
+7f420729c000-7f42072a0000 r--p 00000000 00:24 7977689                    /home/fedora/.local/opt/jdk25/lib/libverify.so
+7f42072a0000-7f42072a9000 r-xp 00004000 00:24 7977689                    /home/fedora/.local/opt/jdk25/lib/libverify.so
+7f42072a9000-7f42072ab000 r--p 0000d000 00:24 7977689                    /home/fedora/.local/opt/jdk25/lib/libverify.so
+7f42072ab000-7f42072ad000 r--p 0000e000 00:24 7977689                    /home/fedora/.local/opt/jdk25/lib/libverify.so
+7f42072ad000-7f42072ae000 rw-p 00010000 00:24 7977689                    /home/fedora/.local/opt/jdk25/lib/libverify.so
+7f42072ae000-7f42072b1000 r--p 00000000 00:24 7977683                    /home/fedora/.local/opt/jdk25/lib/libnet.so
+7f42072b1000-7f42072b9000 r-xp 00003000 00:24 7977683                    /home/fedora/.local/opt/jdk25/lib/libnet.so
+7f42072b9000-7f42072bb000 r--p 0000b000 00:24 7977683                    /home/fedora/.local/opt/jdk25/lib/libnet.so
+7f42072bb000-7f42072bc000 r--p 0000c000 00:24 7977683                    /home/fedora/.local/opt/jdk25/lib/libnet.so
+7f42072bc000-7f42072bd000 rw-p 0000d000 00:24 7977683                    /home/fedora/.local/opt/jdk25/lib/libnet.so
+7f42072bd000-7f42072be000 r--p 00000000 00:24 7977700                    /home/fedora/.local/opt/jdk25/lib/libsimdsort.so
+7f42072be000-7f42072f7000 r-xp 00001000 00:24 7977700                    /home/fedora/.local/opt/jdk25/lib/libsimdsort.so
+7f42072f7000-7f42072fd000 r--p 0003a000 00:24 7977700                    /home/fedora/.local/opt/jdk25/lib/libsimdsort.so
+7f42072fd000-7f42072fe000 r--p 0003f000 00:24 7977700                    /home/fedora/.local/opt/jdk25/lib/libsimdsort.so
+7f42072fe000-7f42072ff000 rw-p 00040000 00:24 7977700                    /home/fedora/.local/opt/jdk25/lib/libsimdsort.so
+7f42072ff000-7f4207400000 rw-p 00000000 00:00 0 
+7f4207400000-7f420ff61000 r--s 00000000 00:24 7977710                    /home/fedora/.local/opt/jdk25/lib/modules
+7f420ff64000-7f421283e000 rw-p 00000000 00:00 0 
+7f421283e000-7f4214000000 ---p 00000000 00:00 0 
+7f4214005000-7f4214008000 r--p 00000000 00:24 7977699                    /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+7f4214008000-7f4214009000 r-xp 00003000 00:24 7977699                    /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+7f4214009000-7f421400a000 r--p 00004000 00:24 7977699                    /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+7f421400a000-7f421400b000 r--p 00004000 00:24 7977699                    /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+7f421400b000-7f421400c000 rw-p 00005000 00:24 7977699                    /home/fedora/.local/opt/jdk25/lib/libmanagement.so
+7f421400c000-7f4214214000 rw-p 00000000 00:00 0 
+7f4214214000-7f42142f9000 ---p 00000000 00:00 0 
+7f42142f9000-7f421430e000 rw-p 00000000 00:00 0 
+7f421430e000-7f42143e4000 ---p 00000000 00:00 0 
+7f42143e4000-7f42143e8000 ---p 00000000 00:00 0 
+7f42143e8000-7f42144e4000 rw-p 00000000 00:00 0 
+7f42144e4000-7f421456b000 r--p 00000000 00:24 239082                     /usr/lib64/libm.so.6
+7f421456b000-7f42145fe000 r-xp 00087000 00:24 239082                     /usr/lib64/libm.so.6
+7f42145fe000-7f42145ff000 r--p 00119000 00:24 239082                     /usr/lib64/libm.so.6
+7f42145ff000-7f4214600000 rw-p 0011a000 00:24 239082                     /usr/lib64/libm.so.6
+7f4214600000-7f42148ec000 r--p 00000000 00:24 7977678                    /home/fedora/.local/opt/jdk25/lib/server/libjvm.so
+7f42148ec000-7f4215983000 r-xp 002ec000 00:24 7977678                    /home/fedora/.local/opt/jdk25/lib/server/libjvm.so
+7f4215983000-7f4215c97000 r--p 01383000 00:24 7977678                    /home/fedora/.local/opt/jdk25/lib/server/libjvm.so
+7f4215c97000-7f4215d85000 r--p 01697000 00:24 7977678                    /home/fedora/.local/opt/jdk25/lib/server/libjvm.so
+7f4215d85000-7f4215db1000 rw-p 01785000 00:24 7977678                    /home/fedora/.local/opt/jdk25/lib/server/libjvm.so
+7f4215db1000-7f4215e2c000 rw-p 00000000 00:00 0 
+7f4215e2e000-7f4215e2f000 r--p 00000000 00:24 7977664                    /home/fedora/.local/opt/jdk25/lib/libextnet.so
+7f4215e2f000-7f4215e30000 r-xp 00001000 00:24 7977664                    /home/fedora/.local/opt/jdk25/lib/libextnet.so
+7f4215e30000-7f4215e31000 r--p 00002000 00:24 7977664                    /home/fedora/.local/opt/jdk25/lib/libextnet.so
+7f4215e31000-7f4215e32000 r--p 00002000 00:24 7977664                    /home/fedora/.local/opt/jdk25/lib/libextnet.so
+7f4215e32000-7f4215e33000 rw-p 00003000 00:24 7977664                    /home/fedora/.local/opt/jdk25/lib/libextnet.so
+7f4215e33000-7f4215e3b000 r--p 00000000 00:24 7977659                    /home/fedora/.local/opt/jdk25/lib/libnio.so
+7f4215e3b000-7f4215e44000 r-xp 00008000 00:24 7977659                    /home/fedora/.local/opt/jdk25/lib/libnio.so
+7f4215e44000-7f4215e48000 r--p 00011000 00:24 7977659                    /home/fedora/.local/opt/jdk25/lib/libnio.so
+7f4215e48000-7f4215e49000 r--p 00015000 00:24 7977659                    /home/fedora/.local/opt/jdk25/lib/libnio.so
+7f4215e49000-7f4215e4a000 rw-p 00016000 00:24 7977659                    /home/fedora/.local/opt/jdk25/lib/libnio.so
+7f4215e4a000-7f4215e81000 rw-p 00000000 00:00 0 
+7f4215e81000-7f4215e88000 ---p 00000000 00:00 0 
+7f4215e88000-7f4215e89000 r--s 00000000 00:35 6217983                    /tmp/pitest-agent13963141425850602655.jar
+7f4215e89000-7f4215e8b000 r--p 00000000 00:24 7977691                    /home/fedora/.local/opt/jdk25/lib/libzip.so
+7f4215e8b000-7f4215e9e000 r-xp 00002000 00:24 7977691                    /home/fedora/.local/opt/jdk25/lib/libzip.so
+7f4215e9e000-7f4215ea5000 r--p 00015000 00:24 7977691                    /home/fedora/.local/opt/jdk25/lib/libzip.so
+7f4215ea5000-7f4215ea6000 r--p 0001c000 00:24 7977691                    /home/fedora/.local/opt/jdk25/lib/libzip.so
+7f4215ea6000-7f4215ea7000 rw-p 0001d000 00:24 7977691                    /home/fedora/.local/opt/jdk25/lib/libzip.so
+7f4215ea7000-7f4215eaf000 rw-s 00000000 00:35 6219830                    /tmp/hsperfdata_fedora/1318175
+7f4215eaf000-7f4215ebd000 r--p 00000000 00:24 7977709                    /home/fedora/.local/opt/jdk25/lib/libjava.so
+7f4215ebd000-7f4215ecb000 r-xp 0000e000 00:24 7977709                    /home/fedora/.local/opt/jdk25/lib/libjava.so
+7f4215ecb000-7f4215ed0000 r--p 0001c000 00:24 7977709                    /home/fedora/.local/opt/jdk25/lib/libjava.so
+7f4215ed0000-7f4215ed1000 r--p 00021000 00:24 7977709                    /home/fedora/.local/opt/jdk25/lib/libjava.so
+7f4215ed1000-7f4215ed2000 rw-p 00022000 00:24 7977709                    /home/fedora/.local/opt/jdk25/lib/libjava.so
+7f4215ed2000-7f4215ed3000 rw-p 00000000 00:00 0 
+7f4215ed3000-7f4215ed5000 r--p 00000000 00:24 7977666                    /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+7f4215ed5000-7f4215edb000 r-xp 00002000 00:24 7977666                    /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+7f4215edb000-7f4215ede000 r--p 00008000 00:24 7977666                    /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+7f4215ede000-7f4215edf000 r--p 0000a000 00:24 7977666                    /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+7f4215edf000-7f4215ee0000 rw-p 0000b000 00:24 7977666                    /home/fedora/.local/opt/jdk25/lib/libinstrument.so
+7f4215ee0000-7f4215ee1000 ---p 00000000 00:00 0 
+7f4215ee1000-7f4215ee2000 r--p 00000000 00:00 0 
+7f4215ee2000-7f4215ee3000 ---p 00000000 00:00 0 
+7f4215ee3000-7f4215ee7000 r--p 00000000 00:24 7977694                    /home/fedora/.local/opt/jdk25/lib/libjimage.so
+7f4215ee7000-7f4215eff000 r-xp 00004000 00:24 7977694                    /home/fedora/.local/opt/jdk25/lib/libjimage.so
+7f4215eff000-7f4215f05000 r--p 0001c000 00:24 7977694                    /home/fedora/.local/opt/jdk25/lib/libjimage.so
+7f4215f05000-7f4215f07000 r--p 00021000 00:24 7977694                    /home/fedora/.local/opt/jdk25/lib/libjimage.so
+7f4215f07000-7f4215f08000 rw-p 00023000 00:24 7977694                    /home/fedora/.local/opt/jdk25/lib/libjimage.so
+7f4215f08000-7f4215f09000 r--p 00000000 00:24 239090                     /usr/lib64/librt.so.1
+7f4215f09000-7f4215f0a000 r-xp 00001000 00:24 239090                     /usr/lib64/librt.so.1
+7f4215f0a000-7f4215f0b000 r--p 00001000 00:24 239090                     /usr/lib64/librt.so.1
+7f4215f0b000-7f4215f0e000 rw-p 00000000 00:00 0 
+7f4215f0e000-7f4215f0f000 r--p 00000000 00:24 239088                     /usr/lib64/libpthread.so.0
+7f4215f0f000-7f4215f10000 r-xp 00001000 00:24 239088                     /usr/lib64/libpthread.so.0
+7f4215f10000-7f4215f11000 r--p 00001000 00:24 239088                     /usr/lib64/libpthread.so.0
+7f4215f11000-7f4215f12000 rw-p 00000000 00:00 0 
+7f4215f12000-7f4215f13000 r--p 00000000 00:24 239081                     /usr/lib64/libdl.so.2
+7f4215f13000-7f4215f14000 r-xp 00001000 00:24 239081                     /usr/lib64/libdl.so.2
+7f4215f14000-7f4215f15000 r--p 00001000 00:24 239081                     /usr/lib64/libdl.so.2
+7f4215f15000-7f4215f16000 rw-p 00000000 00:00 0 
+7f4215f16000-7f4215f90000 r--p 00000000 00:24 239080                     /usr/lib64/libc.so.6
+7f4215f90000-7f4216106000 r-xp 0007a000 00:24 239080                     /usr/lib64/libc.so.6
+7f4216106000-7f421610a000 r--p 001ef000 00:24 239080                     /usr/lib64/libc.so.6
+7f421610a000-7f421610c000 rw-p 001f3000 00:24 239080                     /usr/lib64/libc.so.6
+7f421610c000-7f4216114000 rw-p 00000000 00:00 0 
+7f4216114000-7f4216117000 r--p 00000000 00:24 7977652                    /home/fedora/.local/opt/jdk25/lib/libjli.so
+7f4216117000-7f4216128000 r-xp 00003000 00:24 7977652                    /home/fedora/.local/opt/jdk25/lib/libjli.so
+7f4216128000-7f421612f000 r--p 00014000 00:24 7977652                    /home/fedora/.local/opt/jdk25/lib/libjli.so
+7f421612f000-7f4216130000 r--p 0001a000 00:24 7977652                    /home/fedora/.local/opt/jdk25/lib/libjli.so
+7f4216130000-7f4216131000 rw-p 0001b000 00:24 7977652                    /home/fedora/.local/opt/jdk25/lib/libjli.so
+7f4216131000-7f4216133000 rw-p 00000000 00:00 0 
+7f4216133000-7f4216148000 r--p 00000000 00:24 613189                     /etc/ld.so.cache
+7f4216148000-7f421614c000 r--p 00000000 00:00 0                          [vvar]
+7f421614c000-7f421614e000 r--p 00000000 00:00 0                          [vvar_vclock]
+7f421614e000-7f4216150000 r-xp 00000000 00:00 0                          [vdso]
+7f4216150000-7f421615d000 r--p 00000000 00:24 239077                     /usr/lib64/ld-linux-x86-64.so.2
+7f421615d000-7f421618a000 r-xp 0000d000 00:24 239077                     /usr/lib64/ld-linux-x86-64.so.2
+7f421618a000-7f421618c000 r--p 00039000 00:24 239077                     /usr/lib64/ld-linux-x86-64.so.2
+7f421618c000-7f421618d000 rw-p 0003b000 00:24 239077                     /usr/lib64/ld-linux-x86-64.so.2
+7f421618d000-7f421618e000 rw-p 00000000 00:00 0 
+7ffe48a52000-7ffe48a74000 rw-p 00000000 00:00 0                          [stack]
+ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0                  [vsyscall]
+Total number of mappings: 337
+
+JVMTI agents:
+/tmp/pitest-agent13963141425850602655.jar path:none, loaded, initialized, instrumentlib options:none
+
+
+VM Arguments:
+jvm_args: -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en -Duser.variant -javaagent:/tmp/pitest-agent13963141425850602655.jar -Xmx768m -ea -Djava.awt.headless=true 
+java_command: org.pitest.mutationtest.execute.MutationTestMinion 41739
+java_class_path (initial): /home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-command-line/1.30.2/8eb6d006b9992a880c5f719aeb092e5e4600f030/pitest-command-line-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-junit5-plugin/1.2.3/525abdb471bd08a2e82d6932ea390e8e58201362/pitest-junit5-plugin-1.2.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-launcher/6.1.3/dad54f7f53b702e6e6f873bc19903dfec870bf1b/junit-platform-launcher-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-engine/6.1.3/e48a6061b576ebe36eac3b518dc917c23d119a91/junit-platform-engine-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-api/6.1.3/6a57f0ce4d6bfe9784d103077055ba39f3e6f638/junit-jupiter-api-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-commons/6.1.3/acb99d3482ea51fcbcc4f6ea8672761e2b3d5bb7/junit-platform-commons-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-engine/6.1.3/3778a548f15693db463c3d090b419c64b486b848/junit-jupiter-engine-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-html-report/1.30.2/ae3ee83f57d42ce08930665b463dbad936995adb/pitest-html-report-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-entry/1.30.2/a31e5d001e83901e360c9c509096237dad3f064/pitest-entry-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.sf.jopt-simple/jopt-simple/4.9/ee9e9eaa0a35360dcfeac129ff4923215fd65904/jopt-simple-4.9.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest/1.30.2/b92db832a2a763ec99ae3e1a26c6710322e1f0b/pitest-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.11/1d4e8839681014f2530b85a1969eb5b0d8af3dd7/asm-util-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.11/7ddfa7d6cee28f627af0bd246ef046e24e1b02a/asm-commons-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.11/f35f7706e93e0de19c256b3e7e7f43e792a8d571/asm-analysis-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.11/2e0298e7c0986f94e161de26d108c78d20547935/asm-tree-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.11/2a2c870691d2220eb93492c88fdcd3711ab0fadb/asm-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-text/1.14.0/adcb0d4c67eabc79682604b47eb852aaff21138a/commons-text-1.14.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.antlr/stringtemplate/3.2.1/59ec8083721eae215c6f3caee944c410d2be34de/stringtemplate-3.2.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.opentest4j/opentest4j/1.3.0/152ea56b3a72f655d4fd677fc0ef2596c3dd5e6e/opentest4j-1.3.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-lang3/3.18.0/fb14946f0e39748a6571de0635acbe44e7885491/commons-lang3-3.18.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/antlr/antlr/2.7.7/83cd2cd674a217ade95a4bb83a8a14f351f48bd0/antlr-2.7.7.jar:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/sharedLogic/build/classes/kotlin/jvm/test:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/sharedLogic/build/processedResources/jvm/test:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/sharedLogic/build/classes/kotlin/jvm/main:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/testing/build/libs/testing-jvm-0.10.0-alpha.19.jar:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/sharedLogic/build/libs/sharedLogic-jvm-0.10.0-alpha.19.jar:/home/fedora/Projects/tyba.worktrees/fix-339-pit-excluded-tests-shared-state/extension-api/build/libs/extension-api-jvm-0.10.0-alpha.19.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp-dnsoverhttps/5.5.1/62403834d2eefbc2d668d306992854060cc6bb91/okhttp-dnsoverhttps-5.5.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-client-okhttp-jvm/3.6.1/89ef953f22a22910fa7838777d878e586e971078/ktor-client-okhttp-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-test-junit5/2.4.21/7c7e3f31446ba8462149318c282ca91378f1aa94/kotlin-test-junit5-2.4.21.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-test/2.4.21/a7c19fa95e7d3433cef81f4d2c9d46af9e355e1d/kotlin-test-2.4.21.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.squareup.okhttp3/okhttp-jvm/5.5.1/1df922f9db18f897722b7e566c21bcaf0a73d484/okhttp-jvm-5.5.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.github.dokar3/quickjs-kt-jvm/1.0.18/b141244dfb8a389d62dec3ffba631fd9801571a0/quickjs-jvm.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-client-mock-jvm/3.6.1/7a30bde7cf89ebc33bc079157fa5d13b5c2259e/ktor-client-mock-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-client-core-jvm/3.6.1/4967a1faab4e5d24c2dc01c7da749c5ed4183cb9/ktor-client-core-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.fleeksoft.ksoup/ksoup-jvm/0.2.6/61a4f799ea43b8eb31856729500be73975e41a42/ksoup-jvm-0.2.6.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-serialization-json-jvm/1.13.0/a7ce65c3e758a382e0b7e0394521746a18a81123/kotlinx-serialization-json-jvm-1.13.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-http-cio-jvm/3.6.1/b1fa880b968a3f9bc3c76355fc3148f6e3322b0/ktor-http-cio-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-websocket-serialization-jvm/3.6.1/869ba465db7bd7000c79f84121958d002ced447f/ktor-websocket-serialization-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-serialization-jvm/3.6.1/9ec30e0f7cd6fa63f20d1a223ba92fd756c0d547/ktor-serialization-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-websockets-jvm/3.6.1/6d4ec975dac1873e56209bd8215ae1dbcb8e631/ktor-websockets-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-http-jvm/3.6.1/e00685e95c959fd5bbdf77089d3a61e8a5057217/ktor-http-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-events-jvm/3.6.1/1925c317023d83139e53ad1786aa32e46be6d78b/ktor-events-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-sse-jvm/3.6.1/a43ad7e48d7e66ff8d59a9f3a2a53084ab60b23/ktor-sse-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-network-jvm/3.6.1/550b034ff9a43fbec2243cfc98f17fa9cad5923c/ktor-network-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-utils-jvm/3.6.1/9630d7cf3d4f4cca8965c95e190197ec3255420f/ktor-utils-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.kotest/kotest-property-jvm/6.2.7/4b9c5784e22e7d84de69272577ecbcf25be8326a/kotest-property-jvm-6.2.7.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.kotest/kotest-framework-engine-jvm/6.2.7/f9d4184e220d44eed002617f26a9ec2dbebacc2c/kotest-framework-engine-jvm-6.2.7.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.github.pdvrieze.xmlutil/serialization-jvm/0.91.3/816d18866918d5e20376070d188d0e0dc3cceb1b/serialization-jvm-0.91.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.github.pdvrieze.xmlutil/core-jvmcommon/0.91.3/6a8cb6cb9d461934eccbeecfb8f980bd86441540/core-jvmcommon-0.91.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-serialization-core-jvm/1.13.0/cc5dbade7ca684dbd2cf8d19926ea054bd36b429/kotlinx-serialization-core-jvm-1.13.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-serialization-protobuf-jvm/1.13.0/8fef46bd40a6ac25cca9b14c9da73e5f289a05c6/kotlinx-serialization-protobuf-jvm-1.13.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.room/room-common-jvm/2.8.5/3aeefef6615720bec8c860dd0786b48552ef3300/room-common-jvm-2.8.5.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.room/room-runtime-jvm/2.8.5/2575b5e0c129353ebec73cf5b5ed3f0a9182bb38/room-runtime-jvm-2.8.5.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.sqlite/sqlite-jvm/2.7.1/cd20707af0a21ac0e5d3150218ac0f23771dc56b/sqlite-jvm-2.7.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.sqlite/sqlite-bundled-jvm/2.7.1/ab882d5991b28bcbe4a02f480284f4c3c3a84bb9/sqlite-bundled-jvm-2.7.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/app.cash.turbine/turbine-jvm/1.2.1/80767e0dc7df24e2ef980ae47a565d7726290fa3/Turbine-jvm.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-slf4j/1.11.0/556153d93573d016dd4e5df37e3d03d07d8d303/kotlinx-coroutines-slf4j-1.11.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.kotest/kotest-assertions-core-jvm/6.2.7/5f02d8b03f9fb09c0080184acaed5ad08ebc8079/kotest-assertions-core-jvm-6.2.7.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.kotest/kotest-assertions-shared-jvm/6.2.7/dcc866a04bc58795c50602a2ee32d9f837f3f7a1/kotest-assertions-shared-jvm-6.2.7.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.kotest/kotest-common-jvm/6.2.7/c9be441ea05df273378a69006d7fca1a0a52f497/kotest-common-jvm-6.2.7.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-jdk8/1.11.0/e470357f495c20ec5bccc6b97d90f8291f7969f8/kotlinx-coroutines-jdk8-1.11.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-debug/1.11.0/b814042080198a5af5b31818b6eab1dcaad64084/kotlinx-coroutines-debug-1.11.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.ktor/ktor-io-jvm/3.6.1/fecdf03d33519e69ef7495b487c9e460940876dc/ktor-io-jvm-3.6.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-core-jvm/1.11.0/3d57dc678bd8d72a60e7adf0eca5c54e3f4f4b79/kotlinx-coroutines-core-jvm-1.11.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-coroutines-test-jvm/1.11.0/1dfe8ce2b805d913922f283b386895bd0979dfcb/kotlinx-coroutines-test-jvm-1.11.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-reflect/2.2.21/17bc47f5dfe27c2351538e711f0afe377b0de6b2/kotlin-reflect-2.2.21.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.fleeksoft.charset/charset-jvm/0.0.8/b6fcd5cc804844347929a83c56f1fdd854c9ce66/charset-jvm-0.0.8.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.fleeksoft.io/io-core-jvm/0.0.8/78517ce1ff4c2ccbb8b91b9f1549c6e7a0ae1044/io-core-jvm-0.0.8.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/co.touchlab/stately-concurrency-jvm/2.1.0/6285428408c4d7e4a6d9a09511de877103effd81/stately-concurrency-jvm-2.1.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.collection/collection-jvm/1.5.0/7ba2c69414d46ebc2dd76598bdd0a75c54281a57/collection-jvm-1.5.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/androidx.annotation/annotation-jvm/1.9.1/b17951747e38bf3986a24431b9ba0d039958aa5f/annotation-jvm-1.9.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.squareup.okio/okio-jvm/3.18.2/4cd37b59c55955e8706a9fd09e22a903efb47641/okio-jvm-3.18.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/community.flock.kotlinx.rgxgen/kotlin-rgxgen-jvm/0.0.6/7f59a6db6ecc4d85456ed93fd148a5cf66db90d4/kotlin-rgxgen-jvm-0.0.6.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/co.touchlab/stately-strict-jvm/2.1.0/3ae8369209065455f4630793bf6aca0fb88c8b6b/stately-strict-jvm-2.1.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-io-core-jvm/0.9.1/8c926478f17f8109e01e68adee93795c68dcad3c/kotlinx-io-core-jvm-0.9.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlinx/kotlinx-io-bytestring-jvm/0.9.1/7a28d93fce9fc8b663a6fe19cb2ae14a6ade7e8a/kotlinx-io-bytestring-jvm-0.9.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains.kotlin/kotlin-stdlib/2.4.21/c343e135bd1e7dd94b7ed76b4159068d888d09db/kotlin-stdlib-2.4.21.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.bouncycastle/bcpkix-jdk18on/1.87/ce798f0dafb058963024bbe1096f77192cf3edd7/bcpkix-jdk18on-1.87.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.bouncycastle/bcutil-jdk18on/1.87/90400832bd1c3395f354775c0a3f18bd552fccff/bcutil-jdk18on-1.87.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.bouncycastle/bcprov-jdk18on/1.87/3cf2bbc1280a743fd3d4d7d556883c13e5d28be5/bcprov-jdk18on-1.87.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jmdns/jmdns/3.6.5/cebb8f2f64f299cb6df2d393e2410deabdfbfe3c/jmdns-3.6.5.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.code-intelligence/jazzer-junit/0.30.0/1f7a423f5c9951dc75f82fffd8756b4819e7d8a2/jazzer-junit-0.30.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-launcher/6.1.3/dad54f7f53b702e6e6f873bc19903dfec870bf1b/junit-platform-launcher-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-params/6.1.3/435fa4ec654c11fb82e666a47d9baefcee3f8df6/junit-jupiter-params-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-engine/6.1.3/3778a548f15693db463c3d090b419c64b486b848/junit-jupiter-engine-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter-api/6.1.3/6a57f0ce4d6bfe9784d103077055ba39f3e6f638/junit-jupiter-api-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-engine/6.1.3/e48a6061b576ebe36eac3b518dc917c23d119a91/junit-platform-engine-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.platform/junit-platform-commons/6.1.3/acb99d3482ea51fcbcc4f6ea8672761e2b3d5bb7/junit-platform-commons-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.junit.jupiter/junit-jupiter/6.1.3/cd72619e9eb4cf64e30a87615a4f9b50a80ce103/junit-jupiter-6.1.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.jetbrains/annotations/23.0.0/8cc20c07506ec18e0834947b84a864bfc094484e/annotations-23.0.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.slf4j/slf4j-api/2.0.19/efad9817997b3a6ce9e058f92e612917a744c290/slf4j-api-2.0.19.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.code-intelligence/jazzer/0.30.0/cf4468ba7c1820a6ed4f5185676906211257c3d3/jazzer-0.30.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.code-intelligence/jazzer-api/0.30.0/8680261b9ef365ee59ed92c477e84a938cb9adee/jazzer-api-0.30.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/com.github.curious-odd-man/rgxgen/2.0/43d0a91c7c90a3427dc88c42853649b3eb1207e2/rgxgen-2.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.github.java-diff-utils/java-diff-utils/4.16/cca1e7dc2460d0afeebc3fc4a3386eadede08c5a/java-diff-utils-4.16.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.opentest4j/opentest4j/1.3.0/152ea56b3a72f655d4fd677fc0ef2596c3dd5e6e/opentest4j-1.3.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/io.github.classgraph/classgraph/4.8.186/5408fedf8fd8f02f87e913b6341f627a7dd7f045/classgraph-4.8.186.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy/1.17.6/8c70cbc6950b2ae5291a98d5003e06406d633803/byte-buddy-1.17.6.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy-agent/1.17.6/17b32fd9f57deef02842f7f05abc4ad8127fe34e/byte-buddy-agent-1.17.6.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna-platform/5.9.0/c535a5bda553d7d7690356c825010da74b2671b5/jna-platform-5.9.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.9.0/8f503e6d9b500ceff299052d6be75b38c7257758/jna-5.9.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-command-line/1.30.2/8eb6d006b9992a880c5f719aeb092e5e4600f030/pitest-command-line-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-junit5-plugin/1.2.3/525abdb471bd08a2e82d6932ea390e8e58201362/pitest-junit5-plugin-1.2.3.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-html-report/1.30.2/ae3ee83f57d42ce08930665b463dbad936995adb/pitest-html-report-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest-entry/1.30.2/a31e5d001e83901e360c9c509096237dad3f064/pitest-entry-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/net.sf.jopt-simple/jopt-simple/4.9/ee9e9eaa0a35360dcfeac129ff4923215fd65904/jopt-simple-4.9.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.pitest/pitest/1.30.2/b92db832a2a763ec99ae3e1a26c6710322e1f0b/pitest-1.30.2.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-util/9.11/1d4e8839681014f2530b85a1969eb5b0d8af3dd7/asm-util-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-commons/9.11/7ddfa7d6cee28f627af0bd246ef046e24e1b02a/asm-commons-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-analysis/9.11/f35f7706e93e0de19c256b3e7e7f43e792a8d571/asm-analysis-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm-tree/9.11/2e0298e7c0986f94e161de26d108c78d20547935/asm-tree-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.ow2.asm/asm/9.11/2a2c870691d2220eb93492c88fdcd3711ab0fadb/asm-9.11.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-text/1.14.0/adcb0d4c67eabc79682604b47eb852aaff21138a/commons-text-1.14.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.antlr/stringtemplate/3.2.1/59ec8083721eae215c6f3caee944c410d2be34de/stringtemplate-3.2.1.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/org.apache.commons/commons-lang3/3.18.0/fb14946f0e39748a6571de0635acbe44e7885491/commons-lang3-3.18.0.jar:/home/fedora/.gradle/caches/modules-2/files-2.1/antlr/antlr/2.7.7/83cd2cd674a217ade95a4bb83a8a14f351f48bd0/antlr-2.7.7.jar
+Launcher Type: SUN_STANDARD
+
+[Global flags]
+     intx CICompilerCount                          = 4                                         {product} {ergonomic}
+     uint ConcGCThreads                            = 2                                         {product} {ergonomic}
+     uint G1ConcRefinementThreads                  = 9                                         {product} {ergonomic}
+   size_t G1HeapRegionSize                         = 1048576                                   {product} {ergonomic}
+   size_t InitialHeapSize                          = 197132288                                 {product} {ergonomic}
+   size_t MarkStackSize                            = 4194304                                   {product} {ergonomic}
+   size_t MarkStackSizeMax                         = 536870912                                 {product} {ergonomic}
+   size_t MaxHeapSize                              = 805306368                                 {product} {command line}
+   size_t MaxNewSize                               = 482344960                                 {product} {ergonomic}
+   size_t MinHeapDeltaBytes                        = 1048576                                   {product} {ergonomic}
+   size_t MinHeapSize                              = 8388608                                   {product} {ergonomic}
+    uintx NonNMethodCodeHeapSize                   = 5840896                                {pd product} {ergonomic}
+    uintx NonProfiledCodeHeapSize                  = 122912768                              {pd product} {ergonomic}
+    uintx ProfiledCodeHeapSize                     = 122912768                              {pd product} {ergonomic}
+    uintx ReservedCodeCacheSize                    = 251666432                              {pd product} {ergonomic}
+     bool SegmentedCodeCache                       = true                                      {product} {ergonomic}
+   size_t SoftMaxHeapSize                          = 805306368                              {manageable} {ergonomic}
+     bool UseCompressedOops                        = true                           {product lp64_product} {ergonomic}
+     bool UseG1GC                                  = true                                      {product} {ergonomic}
+
+Logging:
+Log output configuration:
+ #0: stdout all=warning uptime,level,tags foldmultilines=false
+ #1: stderr all=off uptime,level,tags foldmultilines=false
+
+Release file:
+IMPLEMENTOR="Eclipse Adoptium"
+IMPLEMENTOR_VERSION="Temurin-25.0.5.1+2"
+JAVA_RUNTIME_VERSION="25.0.5.1+2-LTS"
+JAVA_VERSION="25.0.5.1"
+JAVA_VERSION_DATE="2026-11-17"
+LIBC="gnu"
+MODULES="java.base java.compiler java.datatransfer java.xml java.prefs java.desktop java.instrument java.logging java.management java.security.sasl java.naming java.rmi java.management.rmi java.net.http java.scripting java.security.jgss java.transaction.xa java.sql java.sql.rowset java.xml.crypto java.se java.smartcardio jdk.accessibility jdk.internal.jvmstat jdk.attach jdk.charsets jdk.internal.opt jdk.zipfs jdk.compiler jdk.crypto.cryptoki jdk.crypto.ec jdk.dynalink jdk.internal.ed jdk.editpad jdk.internal.vm.ci jdk.graal.compiler jdk.graal.compiler.management jdk.hotspot.agent jdk.httpserver jdk.incubator.vector jdk.internal.le jdk.internal.md jdk.jartool jdk.javadoc jdk.jcmd jdk.management jdk.management.agent jdk.jconsole jdk.jdeps jdk.jdwp.agent jdk.jdi jdk.jfr jdk.jlink jdk.jpackage jdk.jshell jdk.jsobject jdk.jstatd jdk.localedata jdk.management.jfr jdk.naming.dns jdk.naming.rmi jdk.net jdk.nio.mapmode jdk.sctp jdk.security.auth jdk.security.jgss jdk.unsupported jdk.unsupported.desktop jdk.xml.dom"
+OS_ARCH="x86_64"
+OS_NAME="Linux"
+SOURCE=".:git:1513e3f76ff3"
+BUILD_SOURCE="git:8d9fd6fa96e5066571a13823b07c2934e5958d8b"
+BUILD_SOURCE_REPO="https://github.com/adoptium/temurin-build.git"
+SOURCE_REPO="https://github.com/adoptium/jdk25u.git"
+FULL_VERSION="25.0.5.1+2-LTS"
+SEMANTIC_VERSION="25.0.5.1+2"
+BUILD_INFO="OS: Linux Version: 6.8.0-1070-azure"
+JVM_VARIANT="Hotspot"
+JVM_VERSION="25.0.5.1+2-LTS"
+IMAGE_TYPE="JDK"
+
+Environment Variables:
+PATH=/home/fedora/.cargo/bin:/home/fedora/.cargo/bin:/home/fedora/.local/bin:/home/fedora/bin:/usr/local/bin:/usr/bin:/bin
+SHELL=/bin/bash
+DISPLAY=:0
+WAYLAND_DISPLAY=wayland-1
+LANG=en_US.UTF-8
+LC_NUMERIC=en_US.UTF-8
+LC_TIME=en_US.UTF-8
+TERM=xterm-256color
+
+Active Locale:
+LC_ALL=en_US.UTF-8
+LC_COLLATE=en_US.UTF-8
+LC_CTYPE=en_US.UTF-8
+LC_MESSAGES=en_US.UTF-8
+LC_MONETARY=en_US.UTF-8
+LC_NUMERIC=en_US.UTF-8
+LC_TIME=en_US.UTF-8
+
+Signal Handlers:
+   SIGSEGV: crash_handler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGBUS: crash_handler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+    SIGFPE: crash_handler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGPIPE: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGXFSZ: javaSignalHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+    SIGILL: crash_handler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+   SIGUSR2: SR_handler in libjvm.so, mask=00000000000000000000000000000000, flags=SA_RESTART|SA_SIGINFO, blocked
+    SIGHUP: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+    SIGINT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTERM: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGQUIT: UserHandler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, blocked
+   SIGTRAP: crash_handler in libjvm.so, mask=11100100010111111101111111111110, flags=SA_RESTART|SA_SIGINFO, unblocked
+
+
+Compilation memory statistics disabled.
+
+Periodic native trim disabled
+
+---------------  S Y S T E M  ---------------
+
+OS:
+Fedora release 45 (Forty Five)
+uname: Linux 7.3.6-300.fc45.x86_64 #1 SMP PREEMPT_DYNAMIC Mon Nov 23 18:24:22 UTC 2026 x86_64
+OS uptime: 0 days 19:31 hours
+libc: glibc 2.44 NPTL 2.44 
+rlimit (soft/hard): STACK 8192k/infinity , CORE infinity/infinity , NPROC 47506/47506 , NOFILE 524288/524288 , AS infinity/infinity , CPU infinity/infinity , DATA infinity/infinity , FSIZE infinity/infinity , MEMLOCK 8192k/8192k
+load average: 2.43 2.92 3.23
+
+/proc/meminfo:
+MemTotal:       12229200 kB
+MemFree:          550752 kB
+MemAvailable:    3622860 kB
+Buffers:             544 kB
+Cached:          3900560 kB
+SwapCached:          300 kB
+Active:          3746052 kB
+Inactive:        3642732 kB
+Active(anon):    3043160 kB
+Inactive(anon):  1557256 kB
+Active(file):     702892 kB
+Inactive(file):  2085476 kB
+Unevictable:       28596 kB
+Mlocked:             116 kB
+SwapTotal:       8388604 kB
+SwapFree:        3434192 kB
+Zswap:                 0 kB
+Zswapped:              0 kB
+Dirty:               472 kB
+Writeback:             0 kB
+AnonPages:       3507488 kB
+Mapped:           455548 kB
+Shmem:           1112812 kB
+KReclaimable:     864108 kB
+Slab:            1329768 kB
+SReclaimable:     864108 kB
+SUnreclaim:       465660 kB
+KernelStack:       21680 kB
+PageTables:        44384 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:    14503204 kB
+Committed_AS:   17839284 kB
+VmallocTotal:   34359738367 kB
+VmallocUsed:       81248 kB
+VmallocChunk:          0 kB
+Percpu:            16368 kB
+HardwareCorrupted:     0 kB
+AnonHugePages:      4096 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+CmaTotal:              0 kB
+CmaFree:               0 kB
+Unaccepted:            0 kB
+Balloon:               0 kB
+GPUActive:             0 kB
+GPUReclaim:            0 kB
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+HugePages_Surp:        0
+Hugepagesize:       2048 kB
+Hugetlb:               0 kB
+DirectMap4k:      167788 kB
+DirectMap2M:     6123520 kB
+DirectMap1G:     8388608 kB
+
+/sys/kernel/mm/transparent_hugepage/enabled: always [madvise] never
+/sys/kernel/mm/transparent_hugepage/hpage_pmd_size: 2097152
+/sys/kernel/mm/transparent_hugepage/shmem_enabled: always within_size advise [never] deny force
+/sys/kernel/mm/transparent_hugepage/defrag (defrag/compaction efforts parameter): always defer defer+madvise [madvise] never
+
+Process Memory:
+Virtual Size: 3334316K (peak: 3334316K)
+Resident Set Size: 293448K (peak: 293448K) (anon: 263816K, file: 28164K, shmem: 1468K)
+Swapped out: 0K
+C-Heap outstanding allocations: 98875K, retained: 98412K
+glibc malloc tunables: (default)
+
+/proc/sys/kernel/threads-max (system-wide limit on the number of threads): 95012
+/proc/sys/vm/max_map_count (maximum number of memory map areas a process may have): 1048576
+/proc/sys/vm/swappiness (control to define how aggressively the kernel swaps out anonymous memory): 10
+/proc/sys/kernel/pid_max (system-wide limit on number of process identifiers): 4194304
+
+container information not found.
+KVM virtualization detected
+Steal ticks since vm start: 6
+Steal ticks percentage since vm start:  0.000
+
+CPU: total 10 (initial active 10) (1 cores per cpu, 1 threads per core) family 6 model 186 stepping 2 microcode 0x6136, cx8, cmov, fxsr, mmx, 3dnowpref, sse, sse2, sse3, ssse3, sse4.1, sse4.2, popcnt, lzcnt, tsc, avx, avx2, aes, erms, clmul, bmi1, bmi2, adx, sha, fma, vzeroupper, clflush, clflushopt, clwb, hv, serialize, rdtscp, rdpid, fsrm, gfni, f16c, pku, ospke, cet_ibt, cet_ss
+CPU Model and flags from /proc/cpuinfo:
+model name	: 13th Gen Intel(R) Core(TM) i7-13620H
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ss syscall nx pdpe1gb rdtscp lm rep_good nopl xtopology cpuid tsc_known_freq pni pclmulqdq vmx ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand hypervisor lahf_lm abm 3dnowprefetch cpuid_fault ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves user_shstk avx_vnni arat vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize ibt flush_l1d arch_capabilities
+
+Online cpus: 0-9
+Offline cpus: 
+BIOS frequency limitation: <Not Available>
+Frequency switch latency (ns): <Not Available>
+Available cpu frequencies: <Not Available>
+Current governor: <Not Available>
+Core performance/turbo boost: <Not Available>
+
+Memory: 4k page, physical 12229200k(3622860k free), swap 8388604k(3434192k free)
+Page Sizes: 4k
+
+vm_info: OpenJDK 64-Bit Server VM (25.0.5.1+2-LTS) for linux-amd64 JRE (25.0.5.1+2-LTS), built on 2026-11-17T00:00:00Z with gcc 14.2.0
+
+END.
