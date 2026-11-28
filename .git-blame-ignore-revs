@@ -1,0 +1,9 @@
+# Tree-wide formatting commits that git blame skips (#340).
+# Turn it on once per clone: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: format the renamed shared modules with spotless
+ff402c4d0d102c0a1e4f3c6865a089e66161cfbd
+# style: apply ktlint autocorrect with every standard rule
+99d0d0e3359346862478816fd0daebb316020662
+# refactor: fix the ktlint findings spotlessApply cannot autocorrect (line wrapping and renames)
+094a94137123472705b9731388b3be4202a3155c
