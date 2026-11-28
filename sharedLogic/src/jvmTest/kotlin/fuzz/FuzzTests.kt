@@ -1,0 +1,94 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
+
+import com.code_intelligence.jazzer.api.FuzzedDataProvider
+import com.code_intelligence.jazzer.junit.FuzzTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackupRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.decode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseFeed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseNewPipeZip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseOpml
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleConversionFailed
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
+import kotlinx.serialization.SerializationException
+
+private val selectors = listOf("*", "a[href]", "div > p:nth-child(2)", "img[src], source[srcset]", "ul li:not(.x)")
+
+class HtmlFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun htmlSelect(data: FuzzedDataProvider) {
+        val css = selectors[data.consumeInt(0, selectors.lastIndex)]
+        htmlSelect(data.consumeRemainingAsString(), css)
+    }
+}
+
+class FeedFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseFeed(data: FuzzedDataProvider) {
+        rejecting(IllegalArgumentException::class) { parseFeed("https://example.com/feed", data.consumeRemainingAsString(), 1_700_000_000_000) }
+    }
+
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseOpml(data: FuzzedDataProvider) {
+        rejecting(IllegalArgumentException::class) { parseOpml(data.consumeRemainingAsString()) }
+    }
+}
+
+class BackupFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun decode(data: FuzzedDataProvider) {
+        rejecting(BackupRejected::class) { decode(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) }
+    }
+}
+
+class ArchiveFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun readExtensionArchive(data: FuzzedDataProvider) {
+        rejecting(ExtensionRejected::class) { readExtensionArchive(data.consumeRemainingAsBytes()) }
+    }
+
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseNewPipeZip(data: FuzzedDataProvider) {
+        rejecting(IllegalArgumentException::class, BackupRejected::class) { parseNewPipeZip(data.consumeRemainingAsBytes()) }
+    }
+}
+
+class ExtensionJsonFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseIndex(data: FuzzedDataProvider) {
+        rejecting(SerializationException::class, IllegalArgumentException::class) { parseIndex(data.consumeRemainingAsString()) }
+    }
+
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseUnsignedExtension(data: FuzzedDataProvider) {
+        val manifest = data.consumeBytes(data.consumeInt(0, 4096))
+        rejecting(ExtensionRejected::class) { parseUnsignedExtension(manifest, data.consumeRemainingAsBytes()) }
+    }
+}
+
+class ImportFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun parseNewPipeJson(data: FuzzedDataProvider) {
+        rejecting(IllegalArgumentException::class) { parseNewPipeJson(data.consumeRemainingAsString()) }
+    }
+}
+
+class SubtitleFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun toWebVtt(data: FuzzedDataProvider) {
+        val format = SubtitleFormat.entries[data.consumeInt(0, SubtitleFormat.entries.lastIndex)]
+        rejecting(SubtitleConversionFailed::class) { toWebVtt(data.consumeRemainingAsString(), format) }
+    }
+
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun transcriptJsonToWebVtt(data: FuzzedDataProvider) {
+        rejecting(SubtitleConversionFailed::class) { transcriptJsonToWebVtt(data.consumeRemainingAsString()) }
+    }
+}
