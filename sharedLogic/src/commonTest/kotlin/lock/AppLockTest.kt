@@ -2,11 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -98,13 +101,14 @@ class AppLockTest {
         val lib = testLibrary()
         lib.set(AppLockPref, true)
         val android = lib.appLock(backgroundScope, needsSecret = false)
-        runCurrent()
-        assertEquals(LockState.LOCKED, android.state.first { it != LockState.CHECKING })
+        assertEquals(LockState.LOCKED, android.state.settled { it != LockState.CHECKING })
         val desktop = lib.appLock(backgroundScope, needsSecret = true)
-        runCurrent()
-        assertEquals(LockState.OPEN, desktop.state.first { it != LockState.CHECKING })
+        assertEquals(LockState.OPEN, desktop.state.settled { it != LockState.CHECKING })
         lib.setLockSecret(SecretKind.PIN, "1234", iterations = 1)
-        runCurrent()
-        assertEquals(true, desktop.enabled.value)
+        assertEquals(true, desktop.enabled.settled { it })
     }
+
+    // why: the prefs come from the database on a real dispatcher, so the test scheduler cannot drive them.
+    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T =
+        withContext(Dispatchers.Default) { withTimeout(5_000) { first(until) } }
 }
