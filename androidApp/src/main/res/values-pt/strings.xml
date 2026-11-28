@@ -20,4 +20,5 @@
         <item quantity="many">%1$d de novos envios</item>
         <item quantity="other">%1$d novos envios</item>
     </plurals>
+    <string name="scan_preview_description">Visualização da câmera para escanear um QR code</string>
 </resources>
