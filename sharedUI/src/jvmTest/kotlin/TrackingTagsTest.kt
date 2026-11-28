@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
@@ -34,15 +35,14 @@ class TrackingTagsTest {
                 .forEach { library.saveTracked(it) }
         }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(library, onPlay = {}) } }
-        waitForIdle()
+        // why: the tracked works arrive from Room's IO dispatcher, which waitForIdle does not track
+        waitUntilAtLeastOneExists(hasText("Cozy") and hasClickAction(), 15_000)
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
-        waitForIdle()
-        onNode(hasContentDescription("Alpha")).assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Alpha"), 15_000)
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
         onNode(hasText("Watched") and hasClickAction() and isNotNavItem()).performClick()
-        waitForIdle()
-        onNode(hasContentDescription("Alpha")).assertDoesNotExist()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Alpha")).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Beta")).assertExists()
     }
 
