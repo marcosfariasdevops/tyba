@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
@@ -125,11 +127,19 @@ internal class Refresh(private val lib: Library) {
                     if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncType.FEED.onPref)) {
                         val id = lib.deviceSync.identity().id
                         val now = lib.clock()
-                        val held = lib.db.refreshLease().get()
-                        if (!leaseAllows(held, id, now, trigger, lib.onBattery.value, lib.prefValue(BackgroundCheckPref).minutes * 60_000)) {
-                            return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
-                        }
-                        claim = RefreshLease(0, id, now, now + LEASE_MILLIS, held?.finishedAtMillis).also { lib.db.refreshLease().put(it) }
+                        val onBattery = lib.onBattery.value
+                        val intervalMillis = lib.prefValue(BackgroundCheckPref).minutes * 60_000
+                        // why: read, check and put in one write transaction, so two rounds on this device cannot both see a free lease and claim it
+                        claim = lib.db.useWriterConnection { tx ->
+                            tx.immediateTransaction {
+                                val held = lib.db.refreshLease().get()
+                                if (leaseAllows(held, id, now, trigger, onBattery, intervalMillis)) {
+                                    RefreshLease(0, id, now, now + LEASE_MILLIS, held?.finishedAtMillis).also { lib.db.refreshLease().put(it) }
+                                } else {
+                                    null
+                                }
+                            }
+                        } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = lib.db.subscriptions().list()
                     val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
