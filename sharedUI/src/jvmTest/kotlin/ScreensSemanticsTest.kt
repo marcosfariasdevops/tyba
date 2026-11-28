@@ -45,7 +45,8 @@ class ScreensSemanticsTest {
                     library.setDensity(LayoutScreen.SUBSCRIPTIONS, density)
                 }
                 setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
-                waitForIdle()
+                // why: the subscription row loads from Room on another dispatcher, which waitForIdle does not wait for (#327)
+                waitUntilAtLeastOneExists(hasText("Alpha"), 15_000)
                 val alpha = onAllNodes(hasText("Alpha"))
                 alpha.assertCountEquals(1)
                 assertEquals(s(Res.string.channel_open), alpha[0].fetchSemanticsNode().config[SemanticsActions.OnClick].label)
