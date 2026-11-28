@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -19,7 +20,7 @@ import kotlin.test.assertTrue
 
 class StoreTest {
     private val dir = Files.createTempDirectory("store").toFile().also { it.deleteOnExit() }
-    private val host = FakeHost(dir)
+    private val host = FakeDownloadHost(dir)
     private val a = File(dir, "a").apply { mkdirs() }
     private val b = File(dir, "b").apply { mkdirs() }
     private val outside = File(dir, "elsewhere").apply { mkdirs() }

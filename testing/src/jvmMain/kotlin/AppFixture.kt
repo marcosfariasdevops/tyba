@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.testing
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
@@ -15,8 +13,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import java.io.File
-import java.nio.file.Files
 
 /**
  * The app's graph below the UI, built once for a test or a shot: [library] over [db], a [controller] on a [FakeEngine]
@@ -26,7 +22,7 @@ import java.nio.file.Files
 public class AppFixture(
     public val db: TybaDatabase = testDatabase(),
     public val engine: PlayerEngine = FakeEngine(),
-    downloadHost: DownloadHost = FakeDownloadHost(),
+    downloadHost: DownloadHost = FakeDownloadHost(manifestsOn = true),
     playerScope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
     newLibrary: (db: TybaDatabase, clock: () -> Long) -> Library = { d, clock -> testLibrary(db = d, clock = clock) },
 ) {
@@ -69,15 +65,4 @@ public fun interface Scenario {
 public operator fun Scenario.plus(next: Scenario): Scenario = Scenario {
     seed(it)
     next.seed(it)
-}
-
-/** A download host with fixed [locations] that never muxes or fetches. */
-public class FakeDownloadHost(
-    private val locations: List<DownloadLocation> = listOf(DownloadLocation(Files.createTempDirectory("tyba-test-dl").toString())),
-) : DownloadHost {
-    override fun locations(): List<DownloadLocation> = locations
-    override fun unmetered(): Boolean = true
-    override val muxExtension: String = "mkv"
-    override val manifests: ManifestFetcher = ManifestFetcher { _, _, _, _, _, _ -> }
-    override suspend fun mux(video: File, audio: File, out: File) {}
 }
