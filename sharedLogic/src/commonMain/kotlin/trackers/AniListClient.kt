@@ -85,8 +85,8 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
                 setBody(body.toString())
             }.bodyAsText()
         } catch (e: ResponseException) {
-            if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("AniList refused the token")
-            throw TrackerApiException(e.message.orEmpty(), e.response.status.value)
+            if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("AniList refused the token", e)
+            throw TrackerApiException(e.message.orEmpty(), e.response.status.value, e)
         }
         val root = Json.parseToJsonElement(text).jsonObject
         val errors = root["errors"] as? JsonArray
