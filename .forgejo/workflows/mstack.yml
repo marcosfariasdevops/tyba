@@ -2,8 +2,9 @@ name: mstack
 
 on:
   pull_request:
+  # why: dev only merges branches that are up to date with it, so the pull request run already tested the merged tree (#344)
   push:
-    branches: [master, dev]
+    branches: [master]
 
 jobs:
   check:

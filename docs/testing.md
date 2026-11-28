@@ -4,11 +4,10 @@ How Tyba finds bugs, and which tool to reach for. Why: [ADR 0099](adr/0099-zero-
 
 ## Before you commit
 ```sh
-./gradlew spotlessApply                 # ktlint, every standard rule
-./gradlew :<module>:jvmTest             # the tests of the module you changed
-mstack check
+./gradlew spotlessApply                                # ktlint, every standard rule
+./gradlew :<module>:jvmTest --tests '*FooTest'         # only the tests you changed or wrote
 ```
-CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on every pull request.
+CI is the only gate: it runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) once, on every pull request. The hooks run only the checks that take seconds, so don't run the gate, a whole module's tests or `mstack check` locally.
 
 ## Static checks
 | Check | Run | Fix |
