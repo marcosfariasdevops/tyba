@@ -1,9 +1,7 @@
 <resources>
     <string name="download_channel">Downloads</string>
-    <string name="download_notification_title">Baixando %1$d item(ns)</string>
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
-    <string name="uploads_summary">%1$d novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>
     <string name="scan_hint_wireguard">Aponte a câmera para o QR code da configuração WireGuard</string>
     <string name="scan_permission_denied">A permissão da câmera é necessária para escanear um QR code</string>
@@ -12,4 +10,14 @@
     <string name="reachable_text">O tyba continua sincronizado com seus outros dispositivos</string>
     <string name="reachable_paused">Pausado: fora de uma rede permitida ou com a economia de bateria ligada</string>
     <string name="reachable_stop">Parar</string>
+    <plurals name="download_notification_title">
+        <item quantity="one">Baixando %1$d item</item>
+        <item quantity="many">Baixando %1$d de itens</item>
+        <item quantity="other">Baixando %1$d itens</item>
+    </plurals>
+    <plurals name="uploads_summary">
+        <item quantity="one">%1$d novo envio</item>
+        <item quantity="many">%1$d de novos envios</item>
+        <item quantity="other">%1$d novos envios</item>
+    </plurals>
 </resources>
