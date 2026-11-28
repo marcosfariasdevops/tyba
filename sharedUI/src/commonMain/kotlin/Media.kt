@@ -524,7 +524,7 @@ internal fun rememberPerform(
         when (val f = actions.perform(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
-            is ItemFeedback.Open -> runCatching { uriHandler.openUri(f.url) }
+            is ItemFeedback.Open -> uriHandler.openWeb(f.url)
             else -> notices.tell(f, { perform(it) }, onQueue)
         }
     }

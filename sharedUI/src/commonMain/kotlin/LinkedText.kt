@@ -161,7 +161,7 @@ internal fun LinkedText(
     val browser = stringResource(Res.string.feed_open_in_browser)
     val playlistFallback = stringResource(Res.string.link_playlist)
 
-    fun openOutside(url: String) = runCatching { uri.openUri(url) }
+    fun openOutside(url: String) = uri.openWeb(url)
 
     suspend fun openClaim(claim: LinkClaim, url: String) {
         val t = claim.target

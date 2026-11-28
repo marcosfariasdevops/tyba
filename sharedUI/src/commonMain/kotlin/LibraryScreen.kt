@@ -249,9 +249,10 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                 val pointerIsCurrent = current != null && entries.getOrNull(pointer)?.let { it.source == current.source && it.itemId == current.itemId } == true
                 val playedRows = entries.take(if (pointerIsCurrent) pointer else pointer + 1)
                 val upNextRows = entries.upNext()
+                val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
-                        val i = entries.indexOf(e)
+                        val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(

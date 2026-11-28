@@ -95,7 +95,7 @@ public class ChannelTabs(
     private fun publish(tab: CreatorTab) {
         val raw = loadedStates.getValue(tab).value
         val page = raw.page
-        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot { hidden.hides(Surface.CHANNEL_PAGE, it.candidate("")) }, posts = page.posts.filterNot { hidden.hidesPost(it) }), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
+        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.distinctBy { it.id }.filterNot { hidden.hides(Surface.CHANNEL_PAGE, it.candidate("")) }, playlists = page.playlists.distinctBy { it.id }, posts = page.posts.distinctBy { it.id }.filterNot { hidden.hidesPost(it) }), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
         syncPuller()
     }
 

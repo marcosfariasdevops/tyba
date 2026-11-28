@@ -17,11 +17,7 @@ public data class HiddenWord(val text: String, val regex: Boolean = false, val i
     public fun validate() {
         require(text.isNotBlank()) { "The hidden word is empty" }
         if (regex) {
-            try {
-                Regex(text)
-            } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException("Invalid regex: $text", e)
-            }
+            regexProblem(text)?.let { throw IllegalArgumentException("Invalid regex: $text: $it") }
         }
     }
 }
@@ -56,8 +52,8 @@ public class HiddenMatcher(words: List<HiddenWord>) {
     private val compiled = words.mapNotNull { w ->
         if (w.text.isBlank()) return@mapNotNull null
         if (w.regex) {
-            val r = runCatching { Regex(w.text, RegexOption.IGNORE_CASE) }.getOrNull() ?: return@mapNotNull null
-            Compiled(w.inChannel) { r.containsMatchIn(it) }
+            val r = userRegexOrNull(w.text) ?: return@mapNotNull null
+            Compiled(w.inChannel) { r.foundIn(it) }
         } else {
             val needle = fold(w.text.trim())
             Compiled(w.inChannel) { containsWord(fold(it), needle) }

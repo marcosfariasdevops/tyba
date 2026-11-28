@@ -18,3 +18,9 @@ Tracking lists (ADR 0070) were built to sync with AniList and MyAnimeList later.
 ## Consequences
 - A build without client ids simply has no tracker login.
 - Nothing a tracker holds is ever read back into tyba.
+
+## Update (2026-11-28): errors and state
+- AniList's authorize URL carries a `state` that the redirect must echo; a redirect without it, or with another, is refused and the sign-in keeps waiting.
+- Only a 401 or an "Invalid token" error signs the user out. Every other tracker error leaves the account alone.
+- A work the tracker refuses (a removed media id, a 400) is skipped and tried again on the next change; the rest of the pass goes on.
+- A 429, a 5xx or a network error stops the pass, which the runner retries with backoff (#371).

@@ -12,7 +12,7 @@ jobs:
     runs-on: docker
     timeout-minutes: 60
     container:
-      image: localhost/tyba-ci:1
+      image: localhost/tyba-ci:2
     env:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: >-
@@ -20,6 +20,7 @@ jobs:
         -Dorg.gradle.workers.max=2
         -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
+      # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
       - name: checkout
         run: |
           server='${{ github.server_url }}'
@@ -27,6 +28,7 @@ jobs:
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
           git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach "$ref"
           git log --oneline -1
       - name: android-sdk
@@ -45,7 +47,7 @@ jobs:
     runs-on: docker
     timeout-minutes: 120
     container:
-      image: localhost/tyba-ci:1
+      image: localhost/tyba-ci:2
     env:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: >-
@@ -83,6 +85,7 @@ jobs:
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
           git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach "$ref"
           git log --oneline -1
       - name: android-sdk

@@ -33,11 +33,7 @@ public data class SmartRules(
         for (c in title) {
             require(c.text.isNotBlank()) { "A title condition is empty" }
             if (c.op == TitleOp.REGEX) {
-                try {
-                    Regex(c.text)
-                } catch (e: IllegalArgumentException) {
-                    throw IllegalArgumentException("Invalid regex: ${c.text}", e)
-                }
+                regexProblem(c.text)?.let { throw IllegalArgumentException("Invalid regex: ${c.text}: $it") }
             }
         }
         minDurationSeconds?.let { require(it >= 0) { "Minimum duration is negative" } }
@@ -47,7 +43,7 @@ public data class SmartRules(
     public fun matcher(): SmartMatcher = SmartMatcher(this)
 }
 
-/** [SmartRules] with its regexes compiled once. An invalid regex (a stored rule can come from restore or sync unvalidated) matches nothing, negated or not. */
+/** [SmartRules] with its regexes compiled once. An invalid regex (a stored rule can come from restore or sync unvalidated) matches nothing, negated or not; a regex that runs out of time counts as no match, so a negated condition keeps the title. */
 public class SmartMatcher internal constructor(private val rules: SmartRules) {
     // why: a stored rule can arrive by restore or sync without validate(); an invalid regex matches nothing, like GroupRule, so one bad playlist never fails a store
     private val title = rules.title.map { c ->
@@ -59,12 +55,9 @@ public class SmartMatcher internal constructor(private val rules: SmartRules) {
             TitleOp.ENDS_WITH -> { t -> t.endsWith(c.text, ignoreCase = true) }
 
             TitleOp.REGEX -> {
-                val r = try {
-                    Regex(c.text, RegexOption.IGNORE_CASE)
-                } catch (ignored: IllegalArgumentException) {
-                    null
-                }
-                return@map { t: String -> r?.containsMatchIn(t) == true }
+                val r = userRegexOrNull(c.text) ?: return@map { _: String -> false }
+                val found: (String) -> Boolean = { t -> r.foundIn(t) }
+                found
             }
         }
         if (c.negate) { t: String -> !test(t) } else test

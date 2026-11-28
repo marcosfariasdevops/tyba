@@ -79,6 +79,11 @@ class DistractionsTest {
         assertFalse(Distractions().upNext(null).hidden)
     }
 
+    @Test fun upNextListsARepeatedRelatedIdOnce() {
+        val twice = related.copy(related = related.related + related.related.first())
+        assertEquals(listOf("v", "s", "l"), Distractions().upNext(twice).items.map { it.id })
+    }
+
     @Test fun upNextFollowsThePref() = runBlocking {
         val l = testLibrary()
         assertEquals(3, l.upNext(related).first().items.size)

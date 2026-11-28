@@ -81,7 +81,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
         SettingRow(Setting.diagnostics, onClick = { page = AboutPage.DIAGNOSTICS }) { chevron() }
-        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
+        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openWeb(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -100,10 +100,10 @@ internal fun AboutSettings(shown: SettingsSection?) {
             LibrariesContainer(libraries, Modifier.fillMaxSize(), header = {
                 item { SectionHeader(stringResource(Res.string.about_native)) }
                 NativeProjects.forEach { (name, license, url) ->
-                    item { SettingRow(name, license, onClick = { uri.openUri(url) }) }
+                    item { SettingRow(name, license, onClick = { uri.openWeb(url) }) }
                 }
                 item { SectionHeader(stringResource(Res.string.about_assets)) }
-                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openUri("https://github.com/catamphetamine/country-flag-icons") }) }
+                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openWeb("https://github.com/catamphetamine/country-flag-icons") }) }
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }

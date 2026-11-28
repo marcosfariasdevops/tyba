@@ -23,3 +23,6 @@ The app is a public release, and its legal survival depends on not shipping or p
 
 ## Update (2026-11-26): image URLs
 The image loader accepts only http(s) URLs, and local files only under the download folders and the app cache. One Coil interceptor checks every request; anything else shows as a broken image (#199).
+
+## Update (2026-11-28): links opened outside the app
+A link from an extension, a peer or a backup opens in the system only when it is an http(s) address with a host (`openWeb`). An HLS variant or audio URI from a master playlist must be one too, or mpv opens the master URL instead (#366).

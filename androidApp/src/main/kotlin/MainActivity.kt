@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -50,9 +51,12 @@ private val pairLink = MutableStateFlow<String?>(null)
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0017)
 private var lock: AppLock? = null
 
-// why: BiometricPrompt needs a FragmentActivity
+// why: per process, so the Activity that comes back cancels the grace job an earlier one started
+private var syncOff: Job? = null
+
 private const val SYNC_GRACE_MILLIS = 60_000L
 
+// why: BiometricPrompt needs a FragmentActivity
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -70,6 +74,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val lib = AndroidDownloads.library(applicationContext)
         val platform = AndroidPlayerPlatform.get(applicationContext)
         val p = player ?: run {
@@ -160,13 +165,13 @@ class MainActivity : FragmentActivity() {
         val lib = AndroidDownloads.library(applicationContext)
         lib.syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
+        syncOff?.cancel()
         syncOff = MainScope().launch {
             delay(SYNC_GRACE_MILLIS)
             lib.syncHost.deviceSyncAllowed.value = false
         }
     }
 
-    private var syncOff: Job? = null
     private var backgroundReach: AndroidBackgroundReach? = null
 
     // why: Media3's network wake mode already keeps the CPU up for audio; only video needs the screen

@@ -43,6 +43,13 @@ class ArchitectureTest {
         assertNone("use pref/set/rememberPref on the Pref instead of these pass-throughs", found)
     }
 
+    // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0003); tests override openUri in fakes
+    @Test fun onlyOpenWebOpensAUri() {
+        val dirs = listOf("/src/commonMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        val found = project.files.filter { f -> dirs.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
+        assertNone("open links with openWeb, which accepts only web addresses", found)
+    }
+
     private fun importsOf(module: String, prefix: String): List<String> {
         val files = project.files.filter { it.path.contains("/$module/src/") }
         assertTrue(files.isNotEmpty(), "no files found for $module: is the project root right?")

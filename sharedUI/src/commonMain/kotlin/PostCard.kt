@@ -55,7 +55,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
     val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    OutlinedCard({ runCatching { uri.openUri(post.url) } }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
+    OutlinedCard({ uri.openWeb(post.url) }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()

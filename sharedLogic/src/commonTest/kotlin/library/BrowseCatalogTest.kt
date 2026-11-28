@@ -197,6 +197,16 @@ class BrowseCatalogTest {
         assertEquals(listOf(null, "p2", "p3"), f.loads.map { it.third })
     }
 
+    @Test fun aFirstPageWithARepeatedIdPublishesItOnce() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s", ContentType.VIDEO))
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("1"), catItem("1"), catItem("2")), null)
+        f.catalog.show(listOf(catSource("a")))
+        val feed = f.catalog.section("a", "s")
+        runCurrent()
+        assertEquals(listOf("1", "2"), feed.state.value.items.map { it.item.id })
+    }
+
     @Test fun aBusySourcePausesNearEnd() = runTest {
         val f = CatalogFx(this)
         f.busy = setOf("a")

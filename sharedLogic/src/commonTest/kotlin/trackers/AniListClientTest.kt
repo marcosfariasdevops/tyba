@@ -63,6 +63,28 @@ class AniListClientTest {
         assertFalse("scoreRaw" in variables(requests.single().second))
     }
 
+    private val entry = TrackerEntry(TrackStatus.CURRENT, null, 1, 0, null, null)
+
+    @Test fun aGraphqlErrorAboutTheMediaIsNotAnAuthError() {
+        val api = client { respond("""{"errors":[{"message":"Not Found.","status":404}],"data":null}""", HttpStatusCode.OK, json) }
+        val e = assertFailsWith<TrackerApiException> { runBlocking { api.save("tok", "21", entry) } }
+        assertEquals(404, e.status)
+    }
+
+    @Test fun aGraphqlAuthErrorSignsOut() {
+        for (error in listOf("""{"message":"Invalid token","status":400}""", """{"message":"x","status":401}""")) {
+            val api = client { respond("""{"errors":[$error],"data":null}""", HttpStatusCode.OK, json) }
+            assertFailsWith<TrackerAuthException> { runBlocking { api.save("tok", "21", entry) } }
+        }
+    }
+
+    @Test fun anHttpErrorThatIsNotAuthIsAnApiError() {
+        val api = client { respond("{}", HttpStatusCode.TooManyRequests, json) }
+        assertEquals(429, assertFailsWith<TrackerApiException> { runBlocking { api.save("tok", "21", entry) } }.status)
+        val denied = client { respond("{}", HttpStatusCode.Unauthorized, json) }
+        assertFailsWith<TrackerAuthException> { runBlocking { denied.save("tok", "21", entry) } }
+    }
+
     @Test fun nonNumericIdIsRefused() {
         val api = client { respond("{}", HttpStatusCode.OK, json) }
         assertFailsWith<IllegalArgumentException> {

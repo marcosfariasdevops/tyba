@@ -582,6 +582,13 @@ public class PlayerController internal constructor(
     internal suspend fun onState(es: EngineState) {
         val np = _nowPlaying.value ?: return
         if (np.loading || np.error != null) return
+        val failure = es.error
+        if (failure != null && es.loaded) {
+            if (es.started) record(np, es.positionMillis, es.durationMillis)
+            _nowPlaying.value = np.copy(error = failure)
+            _notices.emit(PlayerNotice.Failed(failure))
+            return
+        }
         val s = session ?: return
         val t = s.tick(es, library.clock(), np.live, np.segments, actions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
@@ -604,6 +611,17 @@ public class PlayerController internal constructor(
         when (e) {
             EngineEvent.Ended -> {
                 val np = _nowPlaying.value ?: return
+                val cur = engine.state.value
+                val total = cur.durationMillis
+                // why: a VBR file without a seek header reports an estimated duration, so a real end can fall short of it by a few percent, capped so a long film's dropped last minutes still count as a failure
+                val margin = maxOf(PREMATURE_END_MILLIS, minOf(total?.div(PREMATURE_END_FRACTION) ?: 0, PREMATURE_END_CAP_MILLIS))
+                if (!np.live && total != null && total - cur.positionMillis > margin) {
+                    record(np, cur.positionMillis, total)
+                    val message = "The stream stopped before the end"
+                    _nowPlaying.value = np.copy(error = message)
+                    _notices.emit(PlayerNotice.Failed(message))
+                    return
+                }
                 if (sleepTimer.itemEnded()) {
                     saveSession()
                     return
@@ -627,5 +645,10 @@ public class PlayerController internal constructor(
         }
     }
 }
+
+// why: a dropped connection makes the engine report EOF before the real end; a real end can also come a little early (duration rounding)
+private const val PREMATURE_END_MILLIS = 2_000L
+private const val PREMATURE_END_FRACTION = 20
+private const val PREMATURE_END_CAP_MILLIS = 60_000L
 
 public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> = if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()

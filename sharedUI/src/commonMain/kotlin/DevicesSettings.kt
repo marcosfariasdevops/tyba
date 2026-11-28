@@ -304,7 +304,7 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
         ) {
             if (!exempt) TextButton({ reach.requestBatteryExemption() }, Modifier.testTag("battery-ask")) { Text(stringResource(Res.string.devices_battery_ask)) }
         }
-        SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openUri(DONT_KILL_MY_APP) })
+        SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openWeb(DONT_KILL_MY_APP) })
     }
 }
 

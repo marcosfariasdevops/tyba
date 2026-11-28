@@ -20,3 +20,6 @@ ADR 0029 gave a user group three ways to choose channels: all channels, a chosen
 
 ## Consequences
 A group can follow a topic and still be corrected by hand. A description or tags fetched after subscribing can bring a channel into a group the user did not tick; a ban takes it out for good. The first start after updating asks each source for every subscription's channel once, paced like the avatar sweep. Terms are separated by commas, so a term cannot hold a comma; a regex can.
+
+## Update (2026-11-28): regex time budget
+A regex with a quantified group that holds a quantifier is refused when saved; a stored regex is matched within about 50 ms per title and counts as no match when it runs out (#370).

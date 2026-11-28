@@ -46,6 +46,12 @@ class SmartPlaylistsTest {
         assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
     }
 
+    @Test fun aNegatedRegexKeepsWhatDoesNotMatch() {
+        val m = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "^ep", negate = true))).matcher()
+        assertTrue(m.matches("rss", "a", ContentType.VIDEO, "Trailer", 1))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "EP 3", 1))
+    }
+
     @Test fun aStoredInvalidRegexMatchesNothingAndNeverBreaksAStore() = runTest {
         val lib = testLibrary()
         lib.subscribed("a")

@@ -86,7 +86,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         val ok = try {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
                             val receiver = LoopbackRedirect()
-                            uri.openUri(url)
+                            uri.openWeb(url)
                             receiver.await()?.let { library.trackerLogin.complete(it) } is TrackerLoginResult.SignedIn
                         } catch (e: CancellationException) {
                             throw e
@@ -97,7 +97,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         waiting = null
                     }
                 } else {
-                    uri.openUri(url)
+                    uri.openWeb(url)
                 }
             }, Modifier.testTag("tracker-connect-${service.scheme}")) { Text(stringResource(Res.string.trackers_connect)) }
 

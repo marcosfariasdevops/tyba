@@ -65,6 +65,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -245,6 +246,52 @@ class ControllerTest {
         c.previous() // b is at ~0 s
         assertEquals("a", c.nowPlaying.value!!.item.itemId)
         assertEquals(listOf("b"), l.queue().first().map { it.itemId })
+    }
+
+    @Test fun anEngineErrorShowsOnNowPlayingAndAsANotice() = runTest {
+        val (_, e, c) = setup()
+        val notices = mutableListOf<PlayerNotice>()
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { c.notices.collect { notices += it } }
+        c.play(rss("a"))
+        e.state.update { it.copy(started = true, error = "HTTP 403") }
+        c.onState(e.state.value)
+        assertEquals("HTTP 403", c.nowPlaying.value!!.error)
+        assertEquals(PlayerNotice.Failed("HTTP 403"), notices.last())
+    }
+
+    @Test fun aPrematureEndIsNotFinished() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 100_000, durationMillis = 600_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertNotEquals(true, l.row("a")?.finished)
+        assertNotNull(c.nowPlaying.value!!.error)
+    }
+
+    @Test fun anEndWithinAnEstimatedDurationsMarginIsTheEnd() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 570_000, durationMillis = 600_000)
+        c.onEvent(EngineEvent.Ended)
+        assertNull(c.nowPlaying.value?.error)
+        assertEquals(true, l.row("a")?.finished)
+    }
+
+    @Test fun aLongItemDroppedMinutesBeforeItsEndIsNotFinished() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 6_600_000, durationMillis = 7_200_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertNotEquals(true, l.row("a")?.finished)
+        assertNotNull(c.nowPlaying.value!!.error)
     }
 
     @Test fun theQueueStopsBeforeAComicAndHandsItToTheSink() = runTest {

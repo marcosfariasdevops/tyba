@@ -120,6 +120,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
@@ -128,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -630,7 +632,7 @@ internal fun PageError(error: Throwable, url: String?, retry: () -> Unit) {
         Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (!unsupported) Button(retry) { Text(stringResource(Res.string.reader_retry)) }
             // why: a downloaded page is a file URI, which a browser would not show any better than the reader
-            if (url != null && url.startsWith("http")) OutlinedButton({ runCatching { uri.openUri(url) } }) { Text(stringResource(Res.string.reader_open_browser)) }
+            if (url != null && isWebUrl(url)) OutlinedButton({ uri.openWeb(url) }) { Text(stringResource(Res.string.reader_open_browser)) }
         }
     }
 }
