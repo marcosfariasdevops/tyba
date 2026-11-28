@@ -141,7 +141,6 @@ class PitestArguments(
         "--timestampedReports", "false",
         "--threads", "2",
         "--jvmArgs", "-Xmx768m",
-        "--excludedTestClasses", "*HandoffTest,*LoopbackRedirectTest,*player.ControllerTest",
     )
 }
 
