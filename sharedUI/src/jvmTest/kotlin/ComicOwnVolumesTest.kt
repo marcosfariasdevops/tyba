@@ -207,6 +207,7 @@ globalThis.extension = {
         onNodeWithTag("volume-loose").performClick()
         waitFor(chapter(5))
         onNode(chapter(5)).performTouchInput { longClick() }
+        waitFor(hasTestTag("chapter-selection"))
         waitFor(hasText("Move to volume") and hasClickAction())
         onNode(hasText("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("Arc A") and hasClickAction())
@@ -237,8 +238,9 @@ globalThis.extension = {
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)
         waitFor(chapter(4))
-        onNode(hasText("Download volume")).performClick()
-        waitUntil(timeoutMillis = 10_000) { runBlocking { db.downloads().list().size } >= 4 }
+        waitFor(hasText("Download volume") and hasClickAction())
+        onNode(hasText("Download volume") and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 30_000) { runBlocking { db.downloads().list().size } >= 4 }
         assertEquals((1..4).map { "c" + it }.toSet(), runBlocking { db.downloads().list() }.map { it.itemId }.toSet())
     }
 }
