@@ -78,6 +78,9 @@ public enum class PeerProblem {
 
     /** The peer does not have this device in its group. */
     NOT_PAIRED_THERE,
+
+    // why: the peer's clock is more than a day ahead; its newer changes wait until the clocks agree
+    CLOCK_DIFFERS,
 }
 
 /**

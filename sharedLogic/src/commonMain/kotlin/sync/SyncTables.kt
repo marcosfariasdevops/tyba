@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -30,6 +31,8 @@ public data class SyncState(
     val device: String,
     val clock: Long = 0,
     val applying: Boolean = false,
+    // why: the highest seq ever given on this device; it never goes back, so a pruned entry's number is not reused
+    @ColumnInfo(defaultValue = "0") val lastSeq: Long = 0,
 )
 
 /** A member of the sync group; synced, so every member learns of a new one. [certificate]: base64 DER, its key is the device's identity. */

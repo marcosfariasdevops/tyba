@@ -16,6 +16,7 @@
     <string name="devices_update_this">Update tyba on this device to sync with it</string>
     <string name="devices_update_peer">Update tyba on that device to sync with it</string>
     <string name="devices_not_paired_there">That device removed this one; pair them again</string>
+    <string name="devices_clock_differs">Clock differs from this device; check the date and time</string>
     <string name="devices_vpn_address">VPN or manual address</string>
     <string name="devices_vpn_address_hint">For devices on another network: a Tailscale, ZeroTier or WireGuard name or IP, optionally with :port. On the same Wi-Fi they find each other.</string>
     <string name="devices_save">Save</string>

@@ -16,6 +16,7 @@
     <string name="devices_update_this">请在本设备上更新 tyba 后再与其同步</string>
     <string name="devices_update_peer">请在那台设备上更新 tyba 后再与其同步</string>
     <string name="devices_not_paired_there">那台设备已移除本设备；请重新配对</string>
+    <string name="devices_clock_differs">时钟与本设备不一致；请检查日期和时间</string>
     <string name="devices_vpn_address">VPN 或手动地址</string>
     <string name="devices_vpn_address_hint">用于其他网络上的设备：Tailscale、ZeroTier 或 WireGuard 的名称或 IP，可加 :端口。在同一 Wi-Fi 下会自动找到。</string>
     <string name="devices_save">保存</string>

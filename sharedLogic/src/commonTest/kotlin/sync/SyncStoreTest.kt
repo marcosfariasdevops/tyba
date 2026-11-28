@@ -354,4 +354,61 @@ class SyncStoreTest {
         assertEquals(listOf("v1", "v2"), b.entries(p1))
         assertNull(b.library.db.playlists().get(p2))
     }
+
+    @Test fun applyReportsTheLowestSeqOfAChangeDatedMoreThanADayAhead() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        b.library.db.subscriptions().upsert(sub("c1"))
+        b.library.db.subscriptions().upsert(sub("c2"))
+        b.library.db.subscriptions().upsert(sub("c3"))
+        val changes = b.store.after(0, "a")
+        val ahead = System.currentTimeMillis() + 2 * MAX_FUTURE_MILLIS
+        val skewed = changes.map { if (it.pk.contains("c2") || it.pk.contains("c3")) it.copy(ts = ahead) else it }
+        val result = a.store.apply(skewed)
+        assertEquals(2, result.rejected)
+        assertEquals(changes.first { it.pk.contains("c2") }.seq, result.clockAheadSeq)
+        assertNull(a.library.db.subscriptions().get("yt", "c2"))
+        assertEquals("c1", a.library.db.subscriptions().get("yt", "c1")?.name)
+        assertNull(a.store.apply(emptyList()).clockAheadSeq)
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgain() = runBlocking<Unit> {
+        val a = device("a")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.subscriptions().upsert(sub("c2"))
+        a.library.db.subscriptions().delete("yt", "c2")
+        val top = a.store.lastSeq()
+        late.prune()
+        assertTrue(a.store.lastSeq() < top)
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterRenumber() = runBlocking<Unit> {
+        val a = device("a")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.subscriptions().upsert(sub("c2"))
+        a.library.db.subscriptions().delete("yt", "c2")
+        a.store.renumber(setOf("subscriptions"))
+        val top = a.store.lastSeq()
+        late.prune()
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterApply() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        b.library.db.subscriptions().upsert(sub("c1"))
+        b.library.db.subscriptions().upsert(sub("c2"))
+        b.library.db.subscriptions().delete("yt", "c2")
+        pull(a, b)
+        val top = a.store.lastSeq()
+        late.prune()
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
 }
