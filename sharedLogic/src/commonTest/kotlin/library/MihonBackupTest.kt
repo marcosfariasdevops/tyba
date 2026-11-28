@@ -11,8 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MihonBackupTest {
-    private fun ext(id: String, name: String = id, domains: List<String> = emptyList(), sources: List<String> = emptyList()) =
-        ExtensionDomains(id, name, domains, sources)
+    private fun ext(id: String, name: String = id, domains: List<String> = emptyList(), sources: List<String> = emptyList()) = ExtensionDomains(id, name, domains, sources)
 
     @Test fun readsTheFieldsTheImportNeeds() {
         val b = decodeMihonBackup(sampleMihonBackup())

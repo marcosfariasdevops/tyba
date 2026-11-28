@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -41,7 +40,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_chart
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_copied
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_environment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_heap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_legend_total
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_mark
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_markers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_restart
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_peak
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_threads
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -96,7 +121,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
     val samples = remember(session) { session.filterIsInstance<HistoryEntry.Sample>() }
     val markers = remember(session) { session.filterIsInstance<HistoryEntry.Event>() }
     val environment = remember(changes) { Diagnostics.environment() }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     val export = rememberExporter()
@@ -106,7 +131,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
     FullWindowPage(stringResource(Res.string.memory_title), onClose) {
         Row(Modifier.padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             TextButton({
-                clipboard.setText(AnnotatedString(Diagnostics.report()))
+                copyText(Diagnostics.report())
                 scope.launch { notices.show(getString(Res.string.memory_copied)) }
             }) { Text(stringResource(Res.string.memory_copy)) }
             TextButton({ export(Export("tyba-memory", "txt", "text/plain", Diagnostics.export().encodeToByteArray())) }) {

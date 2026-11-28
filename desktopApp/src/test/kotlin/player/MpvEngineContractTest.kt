@@ -6,7 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
 /** A libmpv stand-in: properties in a map; mute and volume persist across loads like the real one. */
-private class FakeMpv : MpvPort {
+private class TestMpv : MpvPort {
     val props = mutableMapOf("mute" to "no", "volume" to "100", "pause" to "yes", "speed" to "1")
     override fun get(name: String) = props[name]
     override fun set(name: String, value: String) {
@@ -27,7 +27,7 @@ private class FakeMpv : MpvPort {
 }
 
 class MpvEngineContractTest : EngineContract() {
-    private val mpv = FakeMpv()
+    private val mpv = TestMpv()
     override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
     override suspend fun startPlayback(e: PlayerEngine) {
         mpv.props["time-pos"] = "1.0"

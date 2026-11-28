@@ -16,8 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.OsAuth
 import kotlinx.coroutines.CompletableDeferred
 
 // why: androidx.biometric refuses BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 28-29 (AuthenticatorUtils.isSupportedCombination)
-internal fun authenticators(sdk: Int): Int =
-    if (sdk == Build.VERSION_CODES.P || sdk == Build.VERSION_CODES.Q) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+internal fun authenticators(sdk: Int): Int = if (sdk == Build.VERSION_CODES.P || sdk == Build.VERSION_CODES.Q) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
 // why: created in onCreate, since it registers an activity result (ADR 0017: the device credential)
 internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
@@ -47,6 +46,8 @@ internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
         val title = activity.getString(R.string.app_name)
         // why: below API 28 the library draws its fingerprint dialog with AppCompat, which this Activity's theme is not, so the system's confirm screen is used
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            // why: createConfirmDeviceCredentialIntent is only deprecated from API 29, and this branch runs only below API 28
+            @Suppress("DEPRECATION")
             val intent = keyguard.createConfirmDeviceCredentialIntent(title, reason) ?: return run { result.complete(false) }
             confirm.launch(intent)
             return

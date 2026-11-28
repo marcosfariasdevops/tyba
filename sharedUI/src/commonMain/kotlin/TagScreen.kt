@@ -41,7 +41,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 

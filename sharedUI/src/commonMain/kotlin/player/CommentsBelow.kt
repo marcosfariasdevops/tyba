@@ -50,7 +50,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -76,7 +75,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_busy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_chapter_numbered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_chapters_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_copy_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_hearted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_hide_replies
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_jump_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_more_replies
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_order_hearted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_order_hearted_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_order_liked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_order_recent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_pinned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_read_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_replies
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_stop_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_chapters_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_use_n_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -270,7 +295,7 @@ private fun ChaptersBanner(using: CommentChapters, onStop: () -> Unit) {
 private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean, use: ChaptersUse, onSeek: (Long) -> Unit, content: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var at by remember { mutableStateOf(Offset.Zero) }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val times = remember(c.text) { commentTimes(c.text).take(MENU_TIMES) }
     Box(
         Modifier
@@ -319,7 +344,7 @@ private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean
                 }
                 DropdownMenuItem({ Text(stringResource(Res.string.comments_copy_text)) }, {
                     open = false
-                    clipboard.setText(AnnotatedString(c.text))
+                    copyText(c.text)
                 }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
             }
         }

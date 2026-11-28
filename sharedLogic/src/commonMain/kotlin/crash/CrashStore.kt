@@ -81,8 +81,7 @@ public class CrashStore(private val dir: File, private val environment: () -> Cr
         return out.toByteArray()
     }
 
-    private fun files(): List<File> =
-        dir.listFiles { f -> f.isFile && f.name.startsWith("crash-") && f.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
+    private fun files(): List<File> = dir.listFiles { f -> f.isFile && f.name.startsWith("crash-") && f.name.endsWith(".txt") }.orEmpty().sortedByDescending { it.name }
 
     private fun prune() = files().drop(CRASH_REPORTS_KEPT).forEach { it.delete() }
 }

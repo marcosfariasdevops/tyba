@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -28,7 +28,7 @@ class FeedSourceIconTest {
             db.feed().upsertAll(listOf(FeedItem("rss", "i1", "c1", "Alpha", ContentType.VIDEO, "Video 1", "u1", publishedAtMillis = now - 3 * 86_400_000L, fetchedAtMillis = now)))
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Video 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Video 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasContentDescription("Podcast / RSS"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

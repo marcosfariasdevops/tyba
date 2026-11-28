@@ -17,15 +17,13 @@ internal fun semver(v: String): Triple<Int, Int, Int> {
     return Triple(parts[0]!!, parts[1]!!, parts[2]!!)
 }
 
-internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int =
-    compareValuesBy(this, o, { it.first }, { it.second }, { it.third })
+internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int = compareValuesBy(this, o, { it.first }, { it.second }, { it.third })
 
-public fun isNewerVersion(candidate: String, installed: String): Boolean =
-    try {
-        semver(candidate) > semver(installed)
-    } catch (_: ExtensionRejected) {
-        false
-    }
+public fun isNewerVersion(candidate: String, installed: String): Boolean = try {
+    semver(candidate) > semver(installed)
+} catch (_: ExtensionRejected) {
+    false
+}
 
 public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if (!ID.matches(m.id)) throw ExtensionRejected("bad id: ${m.id}")
@@ -59,12 +57,10 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
 private val SOURCE_ID = Regex("[a-z][a-z0-9-]{0,31}")
 
 /** The capabilities of source [sourceId]: its own set, or the manifest's when it has none, is unknown or [sourceId] is null. */
-public fun Manifest.capabilitiesOf(sourceId: String?): Set<Capability> =
-    sources.firstOrNull { it.id == sourceId }?.capabilities?.takeIf { it.isNotEmpty() } ?: capabilities
+public fun Manifest.capabilitiesOf(sourceId: String?): Set<Capability> = sources.firstOrNull { it.id == sourceId }?.capabilities?.takeIf { it.isNotEmpty() } ?: capabilities
 
 /** The comment orders of source [sourceId] (API 1.21.0): its own list, or the manifest's; the default first, unknown ids dropped. Empty: no switch. */
-public fun Manifest.commentSortsOf(sourceId: String?): List<CommentSort> =
-    (sources.firstOrNull { it.id == sourceId }?.commentSorts ?: commentSorts).mapNotNull(CommentSort::of).distinct()
+public fun Manifest.commentSortsOf(sourceId: String?): List<CommentSort> = (sources.firstOrNull { it.id == sourceId }?.commentSorts ?: commentSorts).mapNotNull(CommentSort::of).distinct()
 
 public fun Manifest.defaultSource(): String? = sources.firstOrNull()?.id
 

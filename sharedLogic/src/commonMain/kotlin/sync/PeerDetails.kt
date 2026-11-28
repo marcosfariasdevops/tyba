@@ -32,8 +32,7 @@ public data class PeerDetails(
 }
 
 /** The types whose tables are all in [tables]: what a pull that names them takes. */
-internal fun typesOf(tables: Collection<String>): List<String> =
-    SyncType.entries.filter { it.tables.isNotEmpty() && tables.containsAll(it.tables) }.map { it.name }
+internal fun typesOf(tables: Collection<String>): List<String> = SyncType.entries.filter { it.tables.isNotEmpty() && tables.containsAll(it.tables) }.map { it.name }
 
 private val detailsJson = Json { ignoreUnknownKeys = true }
 private val detailsByPeer = MapSerializer(String.serializer(), PeerDetails.serializer())

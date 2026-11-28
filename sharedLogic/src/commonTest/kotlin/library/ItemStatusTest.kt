@@ -1,9 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,14 +55,13 @@ class ItemStatusTest {
 
     @Test fun updatesOnChange() = runTest {
         val lib = testLibrary()
-        val seen = Channel<ItemStatus>(Channel.UNLIMITED)
-        backgroundScope.launch { lib.itemStatus("s", "i").collect { seen.send(it) } }
-        // why: the lookup is a StateFlow, which skips values a slow collector missed, so the first write waits until NONE was seen
-        assertEquals(ItemStatus.NONE, seen.receive())
-        lib.db.history().upsert(history(30_000, 60_000))
-        assertEquals(ItemStatus(false, 0.5f), seen.receive())
-        lib.db.history().upsert(history(30_000, 60_000).copy(lastWatchedAtMillis = 2))
-        lib.db.history().delete("s", "i")
-        assertEquals(ItemStatus.NONE, seen.receive())
+        lib.itemStatus("s", "i").test {
+            assertEquals(ItemStatus.NONE, awaitItem())
+            lib.db.history().upsert(history(30_000, 60_000))
+            assertEquals(ItemStatus(false, 0.5f), awaitItem())
+            lib.db.history().upsert(history(30_000, 60_000).copy(lastWatchedAtMillis = 2))
+            lib.db.history().delete("s", "i")
+            assertEquals(ItemStatus.NONE, awaitItem())
+        }
     }
 }

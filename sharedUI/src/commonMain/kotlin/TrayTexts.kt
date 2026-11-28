@@ -1,7 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.out_of_memory_notice
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_connect_device
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_quit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_refresh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_still_running
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_still_running_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_sync_now
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource

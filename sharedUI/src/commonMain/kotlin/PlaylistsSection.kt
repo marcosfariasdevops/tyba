@@ -75,7 +75,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -122,7 +121,51 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.syncPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_create
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_disliked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_liked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_sync_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_unmatched_remove
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -322,7 +365,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                                             listOf(
                                                 ItemAction(stringResource(Res.string.playlists_remove), Icons.Default.Close) {
                                                     scope.launch { library.removeFromPlaylist(id, e.source, e.itemId) }
-                                                }
+                                                },
                                             )
                                         },
                                     )
@@ -502,11 +545,10 @@ internal fun CollectionRow(
     }
 }
 
-private fun Modifier.collectionSemantics(description: String): Modifier =
-    semantics(mergeDescendants = true) {
-        contentDescription = description
-        role = Role.Button
-    }
+private fun Modifier.collectionSemantics(description: String): Modifier = semantics(mergeDescendants = true) {
+    contentDescription = description
+    role = Role.Button
+}
 
 @Composable
 private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
@@ -680,11 +722,10 @@ private fun PlaylistMosaic(s: PlaylistSummary) = Mosaic(
 )
 
 @Composable
-private fun MosaicTile(thumbnail: String?, modifier: Modifier) =
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-        if (thumbnail != null) {
-            AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-        } else {
-            Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
-        }
+private fun MosaicTile(thumbnail: String?, modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+    if (thumbnail != null) {
+        AsyncImage(thumbnail, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+    } else {
+        Icon(Icons.Default.PlayArrow, null, Modifier.fillMaxHeight(0.35f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
     }
+}

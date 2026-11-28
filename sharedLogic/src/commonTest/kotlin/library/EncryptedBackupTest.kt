@@ -107,7 +107,7 @@ class EncryptedBackupTest {
         val preview = lib.previewRestore(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["SECRETS"],"tables":{"secrets":{"lock":{"device.lock.secret":"x","device.lock.enabled":"true"}}}}""",
-            )
+            ),
         )
         assertEquals(emptySet(), preview.sections)
         lib.restoreBackup(preview, sections = all)

@@ -28,7 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -218,8 +218,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 
     private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
-    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) =
-        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
+    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) = PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e ->
         runBlocking { e.library.setDensity(screen, d) }
@@ -440,7 +439,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // ADR 0080: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // ADR 0100: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")

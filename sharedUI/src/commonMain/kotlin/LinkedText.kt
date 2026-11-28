@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -69,7 +68,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_copied
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_playlist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -233,7 +244,7 @@ internal fun LinkedText(
         mapOf(
             SPINNER to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
                 CircularProgressIndicator(Modifier.fillMaxSize().padding(start = 4.dp), strokeWidth = 2.dp)
-            }
+            },
         )
     }
     Box {
@@ -279,7 +290,7 @@ internal fun LinkedText(
 private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trust: Boolean) -> Unit) {
     val domain = linkDomain(url)
     var trust by remember(url) { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val copied = stringResource(Res.string.link_copied)
     AlertDialog(
@@ -304,7 +315,7 @@ private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trus
         dismissButton = {
             Row {
                 TextButton({
-                    clipboard.setText(AnnotatedString(url))
+                    copyText(url)
                     onDismiss()
                     notices.show(copied)
                 }) { Text(stringResource(Res.string.link_copy)) }

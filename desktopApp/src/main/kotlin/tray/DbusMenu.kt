@@ -3,10 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.desktop.tray
 import org.freedesktop.dbus.Struct
 import org.freedesktop.dbus.Tuple
 import org.freedesktop.dbus.annotations.DBusInterfaceName
+import org.freedesktop.dbus.annotations.DBusMemberName
 import org.freedesktop.dbus.annotations.Position
-import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.interfaces.DBusInterface
 import org.freedesktop.dbus.interfaces.Properties
+import org.freedesktop.dbus.messages.DBusSignal
 import org.freedesktop.dbus.types.UInt32
 import org.freedesktop.dbus.types.Variant
 
@@ -41,14 +42,27 @@ class MenuEvent(
 @JvmSuppressWildcards
 interface DbusMenuInterface : DBusInterface {
     /** The layout revision and the node [parentId] with its children. */
-    fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode>
-    fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties>
-    fun GetProperty(id: Int, name: String): Variant<*>
-    fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32)
-    fun EventGroup(events: List<MenuEvent>): List<Int>
-    fun AboutToShow(id: Int): Boolean
+    @DBusMemberName("GetLayout")
+    fun getLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode>
+
+    @DBusMemberName("GetGroupProperties")
+    fun getGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties>
+
+    @DBusMemberName("GetProperty")
+    fun getProperty(id: Int, name: String): Variant<*>
+
+    @DBusMemberName("Event")
+    fun event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32)
+
+    @DBusMemberName("EventGroup")
+    fun eventGroup(events: List<MenuEvent>): List<Int>
+
+    @DBusMemberName("AboutToShow")
+    fun aboutToShow(id: Int): Boolean
+
     /** The ids to update and the ids not found. */
-    fun AboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>>
+    @DBusMemberName("AboutToShowGroup")
+    fun aboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>>
 
     /** Sent when the layout changed: the host asks for [parent]'s children again. */
     class LayoutUpdated(path: String, val revision: UInt32, val parent: Int) : DBusSignal(path, revision, parent)
@@ -65,11 +79,12 @@ internal fun menuProperties(entry: MenuEntry): Map<String, Variant<*>> = when (e
 }
 
 /** The whole menu as one dbusmenu tree: root 0 with [entries] as its children. */
-internal fun menuLayout(entries: List<MenuEntry>): MenuNode =
-    MenuNode(0, mapOf("children-display" to Variant("submenu")), entries.map { Variant(MenuNode(it.id, menuProperties(it), emptyList()), NODE_SIGNATURE) })
+internal fun menuLayout(entries: List<MenuEntry>): MenuNode = MenuNode(0, mapOf("children-display" to Variant("submenu")), entries.map { Variant(MenuNode(it.id, menuProperties(it), emptyList()), NODE_SIGNATURE) })
 
 /** The tray menu over D-Bus: [entries] and a layout revision that [update] bumps whenever the rows change. */
-internal class DbusMenu(entries: List<MenuEntry>) : DbusMenuInterface, Properties {
+internal class DbusMenu(entries: List<MenuEntry>) :
+    DbusMenuInterface,
+    Properties {
     private class Layout(val entries: List<MenuEntry>, val revision: Int)
 
     @Volatile private var layout = Layout(entries, 1)
@@ -89,31 +104,29 @@ internal class DbusMenu(entries: List<MenuEntry>) : DbusMenuInterface, Propertie
         return UInt32(now.revision + 1L)
     }
 
-    override fun GetLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode> {
+    override fun getLayout(parentId: Int, recursionDepth: Int, propertyNames: List<String>): Reply<UInt32, MenuNode> {
         val current = layout
         val root = menuLayout(current.entries)
         val node = if (parentId == 0) root else current.entries.firstOrNull { it.id == parentId }?.let { MenuNode(it.id, menuProperties(it), emptyList()) } ?: root
         return Reply(UInt32(current.revision.toLong()), node)
     }
 
-    override fun GetGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties> =
-        entries.filter { ids.isEmpty() || it.id in ids }.map { ItemProperties(it.id, menuProperties(it)) }
+    override fun getGroupProperties(ids: List<Int>, propertyNames: List<String>): List<ItemProperties> = entries.filter { ids.isEmpty() || it.id in ids }.map { ItemProperties(it.id, menuProperties(it)) }
 
-    override fun GetProperty(id: Int, name: String): Variant<*> =
-        entries.firstOrNull { it.id == id }?.let { menuProperties(it)[name] } ?: Variant("")
+    override fun getProperty(id: Int, name: String): Variant<*> = entries.firstOrNull { it.id == id }?.let { menuProperties(it)[name] } ?: Variant("")
 
-    override fun Event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
+    override fun event(id: Int, eventId: String, data: Variant<*>, timestamp: UInt32) {
         if (eventId == "clicked") entries.firstOrNull { it.id == id }?.takeIf { it.enabled }?.onClick?.invoke()
     }
 
-    override fun EventGroup(events: List<MenuEvent>): List<Int> {
-        events.forEach { Event(it.id, it.eventId, it.data, it.timestamp) }
+    override fun eventGroup(events: List<MenuEvent>): List<Int> {
+        events.forEach { event(it.id, it.eventId, it.data, it.timestamp) }
         return events.map { it.id }.filter { id -> entries.none { it.id == id } }
     }
 
-    override fun AboutToShow(id: Int) = false
+    override fun aboutToShow(id: Int) = false
 
-    override fun AboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>> = Reply(emptyList(), emptyList())
+    override fun aboutToShowGroup(ids: List<Int>): Reply<List<Int>, List<Int>> = Reply(emptyList(), emptyList())
 
     private fun all(): Map<String, Variant<*>> = mapOf(
         "Version" to Variant(UInt32(3)),

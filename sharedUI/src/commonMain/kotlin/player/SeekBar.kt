@@ -54,7 +54,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_moment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_filler
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_interaction
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_intro
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_outro
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_preview
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_selfpromo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_sponsor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -70,8 +80,7 @@ private const val HEAT_PLAYED_ALPHA = 0.55f
 private val CARD_MAX_WIDTH = 320.dp
 
 /** The moment whose place on the bar (of [widthPx]) is within [reachPx] of [fraction], the closest one; [frac] gives a time's fraction of the bar. */
-internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? =
-    moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
+internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? = moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
 
 /** What [moment]'s comments say, above the bar in place of the time label: its time and count, then up to 3 comments. */
 @Composable
@@ -125,8 +134,7 @@ internal fun formatTime(ms: Long): String {
 }
 
 /** [chapters] must be sorted by start. */
-internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? =
-    chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
+internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? = chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
 
 /** The chapters' [starts] (fractions of the bar, any order) as contiguous (from, to) spans covering 0..1; starts at or past an end are dropped. */
 internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
@@ -134,8 +142,7 @@ internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
     return cuts.zipWithNext()
 }
 
-internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? =
-    segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
+internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? = segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
 
 internal fun segmentColor(c: SegmentCategory): Color = when (c) {
     SegmentCategory.SPONSOR -> Color(0xFF00D400)

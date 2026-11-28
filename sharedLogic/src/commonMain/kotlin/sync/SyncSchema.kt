@@ -15,8 +15,7 @@ internal fun rowJson(alias: String, c: Columns): String = "json_object(" + c.all
 internal fun pkJson(alias: String, c: Columns): String = "json_array(" + c.pk.joinToString { "$alias.${quoted(it)}" } + ")"
 
 /** Matches the row whose key is the JSON array bound to ?1; [prefix] is the table alias with its dot, or empty. */
-internal fun pkMatch(c: Columns, prefix: String = "R."): String =
-    c.pk.withIndex().joinToString(" AND ") { (i, k) -> "$prefix${quoted(k)} = json_extract(?1, '$[$i]')" }
+internal fun pkMatch(c: Columns, prefix: String = "R."): String = c.pk.withIndex().joinToString(" AND ") { (i, k) -> "$prefix${quoted(k)} = json_extract(?1, '$[$i]')" }
 
 /** Names carry a hash of the columns, so a schema change replaces the triggers instead of keeping ones that miss a column. */
 internal fun triggerPrefix(table: String): String = "sync_${table}_"
@@ -26,11 +25,10 @@ internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table
 private const val ACTIVE = "(SELECT applying FROM sync_state WHERE id = 0) = 0"
 private const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) WHERE id = 0;"
 
-private fun logRow(table: String, alias: String, c: Columns, deleted: Boolean): String =
-    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('$table', ${pkJson(alias, c)}, " +
-        "(SELECT clock FROM sync_state WHERE id = 0), (SELECT device FROM sync_state WHERE id = 0), ${if (deleted) 1 else 0}, " +
-        "(SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ${if (deleted) "NULL" else rowJson(alias, c)}) " +
-        "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row;"
+private fun logRow(table: String, alias: String, c: Columns, deleted: Boolean): String = "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('$table', ${pkJson(alias, c)}, " +
+    "(SELECT clock FROM sync_state WHERE id = 0), (SELECT device FROM sync_state WHERE id = 0), ${if (deleted) 1 else 0}, " +
+    "(SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ${if (deleted) "NULL" else rowJson(alias, c)}) " +
+    "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row;"
 
 /**
  * Insert and update log the row only when its content differs from the logged one, so a refresh that rewrites the same rows sends nothing.
@@ -50,10 +48,9 @@ internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {
 }
 
 /** Logs rows that have no entry yet (the first start of sync, or rows a table rebuild copied without triggers) at timestamp 1, so any real edit wins over them. */
-internal fun seedSql(t: SyncedTable, c: Columns): String =
-    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) " +
-        "SELECT '${t.name}', ${pkJson("R", c)}, 1, (SELECT device FROM sync_state WHERE id = 0), 0, ?1 + ROW_NUMBER() OVER (), ${rowJson("R", c)} " +
-        "FROM ${quoted(t.name)} R WHERE NOT EXISTS (SELECT 1 FROM sync_log L WHERE L.tbl = '${t.name}' AND L.pk = ${pkJson("R", c)})${t.keepFor("R")}"
+internal fun seedSql(t: SyncedTable, c: Columns): String = "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) " +
+    "SELECT '${t.name}', ${pkJson("R", c)}, 1, (SELECT device FROM sync_state WHERE id = 0), 0, ?1 + ROW_NUMBER() OVER (), ${rowJson("R", c)} " +
+    "FROM ${quoted(t.name)} R WHERE NOT EXISTS (SELECT 1 FROM sync_log L WHERE L.tbl = '${t.name}' AND L.pk = ${pkJson("R", c)})${t.keepFor("R")}"
 
 internal fun upsertSql(table: String, c: Columns): String {
     val cols = c.all.joinToString { quoted(it) }

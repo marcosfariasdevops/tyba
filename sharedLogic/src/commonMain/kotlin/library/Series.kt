@@ -43,8 +43,7 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
 }
 
 /** The cached first page of a section's entries, or null. */
-public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? =
-    read(CacheEntry.section(source, seriesId, sectionId))?.value
+public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = read(CacheEntry.section(source, seriesId, sectionId))?.value
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
@@ -126,10 +125,9 @@ public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
  * or when the source fails: the page then offers to play the first entry. Emits again when the series' history changes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-public fun Library.seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> =
-    db.history().observeLastOfSeries(source, seriesId)
-        .distinctUntilChanged { a, b -> a?.itemId == b?.itemId && a?.finished == b?.finished }
-        .mapLatest { last -> last?.let { continueAfter(it) } }
+public fun Library.seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = db.history().observeLastOfSeries(source, seriesId)
+    .distinctUntilChanged { a, b -> a?.itemId == b?.itemId && a?.finished == b?.finished }
+    .mapLatest { last -> last?.let { continueAfter(it) } }
 
 private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
     if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
@@ -149,15 +147,13 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
 public data class SectionReads(val finished: Int, val started: Boolean)
 
 /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
-public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> =
-    db.history().observeOfSeries(source, seriesId).map { rows ->
-        rows.filter { it.entry?.sectionId != null }.groupBy { it.entry!!.sectionId!! }
-            .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
-    }
+public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
+    rows.filter { it.entry?.sectionId != null }.groupBy { it.entry!!.sectionId!! }
+        .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
+}
 
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
-public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
-    db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
 
 /** Whether [source] lists works by tag (API 1.30.0), so a series' tags can open them. */
 public suspend fun Library.browsesTags(source: String): Boolean = callSourceOrNull(source) { it.hasTagged() } ?: false

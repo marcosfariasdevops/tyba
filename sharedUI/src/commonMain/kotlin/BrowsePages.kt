@@ -35,14 +35,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pair
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** One source's page over Browse (ADR 0080): its pinned sections as shelves, the rest as chips. [source] is the source key. */
+/** One source's page over Browse (ADR 0100): its pinned sections as shelves, the rest as chips. [source] is the source key. */
 @Serializable
 internal data class BrowseSourceRoute(val source: String) : PushedRoute
 

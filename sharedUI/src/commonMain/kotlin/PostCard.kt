@@ -40,7 +40,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_image
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
 import org.jetbrains.compose.resources.stringResource
 
 /** A read-only community post; the card opens the post's page in the browser. */

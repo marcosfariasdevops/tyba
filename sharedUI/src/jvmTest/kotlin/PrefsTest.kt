@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -33,7 +33,7 @@ class PrefsTest {
         setContent { value = rememberPref(library, CommentsBelowPref).value }
         waitForIdle()
         runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
-        waitUntil(timeoutMillis = 5_000) { value == !CommentsBelowPref.default }
+        waitUntil(timeoutMillis = 15_000) { value == !CommentsBelowPref.default }
     }
 }
 

@@ -115,8 +115,7 @@ internal class Navigator(
     fun openSeries(r: SeriesRoute) = open(r)
 
     /** A followed channel's page, or a followed series' (ADR 0066). */
-    fun openSubscription(sub: Subscription) =
-        if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
+    fun openSubscription(sub: Subscription) = if (sub.kind == SubscriptionKind.SERIES) openSeries(SeriesRoute(sub.source, sub.creatorId, sub.name, sub.avatar)) else openChannel(ChannelRoute(sub.source, sub.creatorId, sub.name, sub.avatar))
     fun openMediaLink(r: MediaLinkRoute) = open(r)
     fun openPlaylist(r: RemotePlaylistRoute) = open(r)
     fun openTag(r: TagRoute) = open(r)

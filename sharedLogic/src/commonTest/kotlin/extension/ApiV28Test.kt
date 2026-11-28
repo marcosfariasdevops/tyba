@@ -21,8 +21,7 @@ class ApiV28Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
     }
 
-    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest(minApi = "1.28.0")) =
-        ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
+    private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest(minApi = "1.28.0")) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)
 
     private fun item(id: String, extra: String = "") = "{ id: \"$id\", type: \"comic\", title: \"$id\", url: \"https://example.org/$id\"$extra }"
 

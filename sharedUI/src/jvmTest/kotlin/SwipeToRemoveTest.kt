@@ -10,7 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import kotlin.test.Test
@@ -28,7 +28,7 @@ class SwipeToRemoveTest {
                 }
             }
         }
-        val image = onNodeWithTag("row").captureToImage().toAwtImage() as java.awt.image.BufferedImage
+        val image = onNodeWithTag("row").captureToImage().toAwtImage()
         val pixels = (0 until image.width step 10).flatMap { x -> (0 until image.height step 10).map { y -> image.getRGB(x, y) } }
         assertTrue(pixels.none { it == red }, "the remove background shows under a row that is not being swiped")
     }

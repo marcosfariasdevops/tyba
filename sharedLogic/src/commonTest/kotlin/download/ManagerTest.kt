@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -67,7 +68,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
-    val host = FakeHost(dir, manifests)
+    val host = FakeDownloadHost(dir, manifests)
     val requests = mutableListOf<Pair<String, String?>>()
     var status = HttpStatusCode.OK
     val bodies = mutableMapOf<String, ByteArray>()
@@ -83,7 +84,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
                 val b = bodies[u] ?: u.encodeToByteArray()
                 respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
             }
-        }
+        },
     )
     val m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
     val dao get() = lib.db.downloads()
@@ -99,8 +100,8 @@ class ManagerTest {
         assertTrue(t.m.runNext())
         val r = t.row("1")
         assertEquals(DownloadStatus.DONE, r.status)
-        assertTrue(r.path!!.endsWith(".mp4") && File(r.path!!).parentFile.path == File(t.dir, "a").path)
-        assertContentEquals(t.bodies["https://m/v.mp4"], File(r.path!!).readBytes())
+        assertTrue(r.path!!.endsWith(".mp4") && File(r.path).parentFile.path == File(t.dir, "a").path)
+        assertContentEquals(t.bodies["https://m/v.mp4"], File(r.path).readBytes())
         assertEquals(1000, r.sizeBytes)
         assertEquals(t.detail, decodeDetail(r.detailJson))
         assertEquals("r", t.requests.single().second)

@@ -17,7 +17,7 @@ import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,7 +68,8 @@ public enum class DohService(public val brand: String?) {
     ADGUARD("AdGuard"),
     CLEANBROWSING("CleanBrowsing"),
     OPENDNS("OpenDNS"),
-    CUSTOM(null);
+    CUSTOM(null),
+    ;
 
     /** The presets of this service, its default first; one entry for services with no variants. */
     public val variants: List<DohProvider> get() = DohProvider.entries.filter { it.service == this }
@@ -123,8 +124,7 @@ public fun IOException.isProxyAuthFailure(): Boolean = this is ProxyAuthExceptio
     message?.let { (it.contains("SOCKS", true) && it.contains("authentication failed", true)) || it.contains("Failed to authenticate with proxy", true) || it.contains("No acceptable methods", true) } == true
 
 /** An https URL a custom resolver may use; null when it is not one. */
-public fun parseDohUrl(text: String): String? =
-    text.trim().toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()
+public fun parseDohUrl(text: String): String? = text.trim().toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()
 
 public data class NetworkSettings(
     val proxy: ProxySetting? = null,
@@ -222,7 +222,7 @@ public object AppNetwork {
                     tunnelHooks?.switchAfterBlock()
                     ensureTunnel()
                 },
-            )
+            ),
         )
         .addInterceptor(proxyAuthGuard)
         .dns { host -> lookup(host) }
@@ -312,8 +312,7 @@ private val IPV4 = Regex("""(\d{1,3})(\.\d{1,3}){3}""")
 private val IPV6 = Regex("""\[?[0-9a-fA-F:.]*:[0-9a-fA-F:.]*]?""")
 
 // why: only a literal is parsed here, so `InetAddress.getByName` never falls back to a DNS query
-internal fun isIpLiteral(host: String): Boolean =
-    IPV4.matches(host) && host.split('.').all { it.toInt() <= 255 } || IPV6.matches(host)
+internal fun isIpLiteral(host: String): Boolean = (IPV4.matches(host) && host.split('.').all { it.toInt() <= 255 }) || IPV6.matches(host)
 
 private val LOCAL_SUFFIXES = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa")
 
@@ -340,7 +339,7 @@ public val outsideTunnelHttp: HttpClient by lazy {
 internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = prepareGet(url).execute { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@execute null
-    res.bodyAsChannel().readRemaining(max + 1).readByteArray().takeIf { it.size <= max }
+    res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
 }
 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */
@@ -371,6 +370,6 @@ public fun Library.watchNetwork(): Job = scope.launch {
         combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
             NetworkSettings(proxy?.withLogin(user, password), doh, url)
         },
-        tunnel
+        tunnel,
     ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }

@@ -23,8 +23,7 @@ class CopiesTest {
     private val mangaB = Subscription("manga.b", "mb", "Show", kind = SubscriptionKind.SERIES)
     private val mangaB2 = Subscription("manga.b", "mb2", "Show again", kind = SubscriptionKind.SERIES)
 
-    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) =
-        FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
+    private fun video(sub: Subscription, id: String, title: String = "Rockets explained", at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
 
     private fun entry(
         sub: Subscription,

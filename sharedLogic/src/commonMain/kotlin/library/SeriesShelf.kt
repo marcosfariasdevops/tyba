@@ -103,7 +103,7 @@ private data class Raw(
 )
 
 /**
- * A series' shelf (ADR 0080, 0088, 0093), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
+ * A series' shelf (ADR 0080, 0088, 0103), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
  * title inputs and reads, and the chapters Download volume queues. Not thread-safe: call from one dispatcher (the UI's).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -202,8 +202,7 @@ public class SeriesShelf internal constructor(
     // why: ADR 0088, a source's sections are used as they are; a single section or the user's own volumes need every chapter
     private fun needsWalk(r: Raw): Boolean = series.sections.size <= 1 || r.custom.isNotEmpty()
 
-    private fun knownIds(r: Raw): List<String> =
-        (series.sections.flatMap { s -> r.pages[s.id]?.walk?.items.orEmpty() } + r.walked.orEmpty()).map { it.id }.distinct()
+    private fun knownIds(r: Raw): List<String> = (series.sections.flatMap { s -> r.pages[s.id]?.walk?.items.orEmpty() } + r.walked.orEmpty()).map { it.id }.distinct()
 
     private fun setPage(id: String, page: ShelfPage) {
         raw.update { it.copy(pages = it.pages + (id to page)) }
@@ -317,5 +316,4 @@ public class SeriesShelf internal constructor(
  * The shelf of [series] (a comic or a video series) on [source], living in [scope]. [chosen]: a volume the user picked before (a saved id); [selectable]: the page
  * can act on picked chapters (the series page can, a media link's tab cannot).
  */
-public fun Library.seriesShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf =
-    SeriesShelf(scope, this, source, series, chosen, selectable)
+public fun Library.seriesShelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf = SeriesShelf(scope, this, source, series, chosen, selectable)

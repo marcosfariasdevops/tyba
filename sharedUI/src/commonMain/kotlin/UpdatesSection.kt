@@ -22,7 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markAllUpdatesRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markUpdateRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateRounds
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_mark_all_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_new
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import java.time.Instant

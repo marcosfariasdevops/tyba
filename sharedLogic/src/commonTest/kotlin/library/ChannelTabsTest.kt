@@ -117,8 +117,8 @@ class ChannelTabsTest {
         runCurrent()
         val s = f.tabs.state(VIDEOS).value
         assertEquals(listOf("1", "2", "3"), s.page!!.items.map { it.id })
-        assertEquals(listOf("p"), s.page!!.playlists.map { it.id })
-        assertEquals(listOf("q"), s.page!!.posts.map { it.id })
+        assertEquals(listOf("p"), s.page.playlists.map { it.id })
+        assertEquals(listOf("q"), s.page.posts.map { it.id })
         assertNull(s.cursor)
         assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to null, VIDEOS to "p2"), f.calls)
         f.tabs.loadMore()

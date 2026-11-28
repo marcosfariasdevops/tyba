@@ -32,8 +32,7 @@ public data class RestoreResult(val droppedGrants: Int, val extensions: List<Ext
  * Reads and checks [bytes], decrypting them with [password] when [isEncryptedBackup], and compares its repos with the pinned ones. Writes nothing.
  * Throws [BackupRejected], for a wrong or missing password too.
  */
-public suspend fun Library.previewRestore(bytes: ByteArray, password: String? = null): RestorePreview =
-    withContext(Dispatchers.Default) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(it.repos)) }
+public suspend fun Library.previewRestore(bytes: ByteArray, password: String? = null): RestorePreview = withContext(Dispatchers.Default) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(it.repos)) }
 
 /** [previewRestore] then [restoreBackup] with the default picks (tests, scripts). */
 public suspend fun Library.restoreBackup(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = restoreBackup(previewRestore(bytes), mode = mode)

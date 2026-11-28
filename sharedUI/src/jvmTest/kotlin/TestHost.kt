@@ -44,33 +44,33 @@ internal fun testFixture(
 
 internal fun testLibrary(db: TybaDatabase = testDatabase()): Library = testFixture(db).library
 
-private class FakePlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
+private class TestPlatform(override val engine: PlayerEngine, override val levels: Levels) : PlayerPlatform {
     @Composable override fun VideoSurface(modifier: Modifier) {
         Box(modifier.background(Color(0xFF101014)))
     }
-    override val windowMode: WindowMode = FakeWindowMode()
+    override val windowMode: WindowMode = TestWindowMode()
     override val screenshots = Screenshots { null }
 }
 
-internal class FakeWindowMode : WindowMode {
+internal class TestWindowMode : WindowMode {
     private val _fullscreen = MutableStateFlow(false)
     override val fullscreen: StateFlow<Boolean> = _fullscreen
     override fun setFullscreen(on: Boolean) {
         _fullscreen.value = on
     }
-    private val _pip = MutableStateFlow(false)
-    override val inPictureInPicture: StateFlow<Boolean> = _pip
+    private val _inPictureInPicture = MutableStateFlow(false)
+    override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture
     override fun enterPictureInPicture() {
-        _pip.value = true
+        _inPictureInPicture.value = true
     }
     override fun exitPictureInPicture() {
-        _pip.value = false
+        _inPictureInPicture.value = false
     }
 }
 
 internal fun testPlayerUi(library: Library, levels: Levels = VideoDim()): PlayerUi {
     val f = checkNotNull(fixtures[library]) { "make the library with testLibrary()" }
-    return PlayerUi(library, f.controller, FakePlatform(f.engine, levels), f.downloads)
+    return PlayerUi(library, f.controller, TestPlatform(f.engine, levels), f.downloads)
 }
 
 /** A shell for one screen under test: the bottom bar on a compact window, or with [rail] the collapsed rail on an expanded one ([large] for the large class; [expanded] takes the expanded window with the bottom bar, for two-pane Settings). */

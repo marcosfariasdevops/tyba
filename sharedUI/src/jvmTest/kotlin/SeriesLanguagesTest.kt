@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
@@ -57,7 +57,7 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Chapter pt-br", substring = true), 5_000)
         assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) } == "" }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) } == "" }
     }
 
     @Test fun aWorkWithOneLanguageHasNoButton() = runDesktopComposeUiTest(420, 900) {

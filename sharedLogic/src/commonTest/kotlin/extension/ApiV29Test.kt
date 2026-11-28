@@ -23,8 +23,7 @@ class ApiV29Test {
     ] }) };
     """
 
-    private suspend fun rt(c: String = code) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.29.0"), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.29.0"), c), { error("no http") }, MemoryStore())
 
     @Test fun chapterStatsAndUnavailableReasonsAreRead() = runTest {
         rt().use { r ->

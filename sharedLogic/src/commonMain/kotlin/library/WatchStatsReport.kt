@@ -53,7 +53,7 @@ public fun statsReport(stats: WatchStats, period: StatsPeriod, today: LocalDate)
     val slices = if (rest > 0) named + StatsSlice(null, rest, channelPercents.drop(NAMED_SLICES).sum(), true) else named
     val count = period.days
     val daily = count != null && count <= MAX_DAILY_BUCKETS
-    return StatsReport(daily, if (daily) dayBuckets(stats, count!!, today) else monthBuckets(stats, count, today), spanDays, stats.watchedMillis / spanDays, slices, channelPercents)
+    return StatsReport(daily, if (daily) dayBuckets(stats, count, today) else monthBuckets(stats, count, today), spanDays, stats.watchedMillis / spanDays, slices, channelPercents)
 }
 
 private fun dayBuckets(stats: WatchStats, count: Long, today: LocalDate): List<StatsBucket> {

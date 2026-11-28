@@ -32,8 +32,7 @@ public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pa
 }
 
 /** The page to open [item] on: the last one seen, or 0 for a chapter never opened or already finished. */
-public suspend fun Library.resumePage(item: PlayItem): Int =
-    db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
+public suspend fun Library.resumePage(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
 
 private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
     if (!recordsHistory(item.source)) return
@@ -71,11 +70,9 @@ public suspend fun Library.recordPartProgress(item: PlayItem, part: PartRef, pos
 }
 
 /** partId -> progress for one item. */
-public suspend fun Library.partProgress(source: String, itemId: String): Map<String, PartProgress> =
-    db.partProgress().forItem(source, itemId).associateBy { it.partId }
+public suspend fun Library.partProgress(source: String, itemId: String): Map<String, PartProgress> = db.partProgress().forItem(source, itemId).associateBy { it.partId }
 
-public fun Library.observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> =
-    db.partProgress().observeForItem(source, itemId).map { rows -> rows.associateBy { it.partId } }
+public fun Library.observePartProgress(source: String, itemId: String): Flow<Map<String, PartProgress>> = db.partProgress().observeForItem(source, itemId).map { rows -> rows.associateBy { it.partId } }
 
 /** The part to resume: the history row's partId; if that part is finished, the next id in [partIds]; null when there is no row or the id is gone. */
 public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): String? {
@@ -88,8 +85,7 @@ public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): St
 /** Like resumePositionOf, for one part (0 when finished or under RESUME_MIN_MILLIS). */
 public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long = db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
 
-public suspend fun Library.resumePosition(item: PlayItem): Long =
-    (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
+public suspend fun Library.resumePosition(item: PlayItem): Long = (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
 
@@ -106,15 +102,14 @@ public sealed interface HistoryDay {
     public data class On(val date: LocalDate) : HistoryDay
 }
 
-public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, millis: (T) -> Long): List<Pair<HistoryDay, List<T>>> =
-    entries.groupBy { e ->
-        val d = Instant.ofEpochMilli(millis(e)).atZone(zone).toLocalDate()
-        when (d) {
-            today -> HistoryDay.Today
-            today.minusDays(1) -> HistoryDay.Yesterday
-            else -> HistoryDay.On(d)
-        }
-    }.toList()
+public fun <T> groupByDay(entries: List<T>, today: LocalDate, zone: ZoneId, millis: (T) -> Long): List<Pair<HistoryDay, List<T>>> = entries.groupBy { e ->
+    val d = Instant.ofEpochMilli(millis(e)).atZone(zone).toLocalDate()
+    when (d) {
+        today -> HistoryDay.Today
+        today.minusDays(1) -> HistoryDay.Yesterday
+        else -> HistoryDay.On(d)
+    }
+}.toList()
 
 /** One row of History (#252): one entry, or a run of chapters of one comic read one after another. */
 public sealed interface HistoryRow {
@@ -159,8 +154,7 @@ public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
 }
 
 /** "source/itemId" -> entry, for the feed's watched marks. */
-public fun Library.watched(): Flow<Map<String, HistoryEntry>> =
-    db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
+public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
 
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {

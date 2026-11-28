@@ -240,5 +240,4 @@ internal fun trackerScore(syncId: Int, score: Float): Int? {
 }
 
 /** The ISO date of a Mihon timestamp in [zone]; null for 0 or less. */
-internal fun trackerDate(millis: Long, zone: ZoneId): String? =
-    if (millis <= 0) null else Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
+internal fun trackerDate(millis: Long, zone: ZoneId): String? = if (millis <= 0) null else Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()

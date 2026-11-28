@@ -11,11 +11,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HistoryTest {
-    private fun item(id: String = "a", title: String = "Title", type: ContentType = ContentType.VIDEO) =
-        PlayItem("rss", id, type, title, "http://$id", "c", "Chan")
+    private fun item(id: String = "a", title: String = "Title", type: ContentType = ContentType.VIDEO) = PlayItem("rss", id, type, title, "http://$id", "c", "Chan")
 
-    private fun entry(pos: Long, dur: Long?, finished: Boolean = false) =
-        HistoryEntry("rss", "a", ContentType.VIDEO, "t", "u", positionMillis = pos, durationMillis = dur, lastWatchedAtMillis = 0, finished = finished)
+    private fun entry(pos: Long, dur: Long?, finished: Boolean = false) = HistoryEntry("rss", "a", ContentType.VIDEO, "t", "u", positionMillis = pos, durationMillis = dur, lastWatchedAtMillis = 0, finished = finished)
 
     @Test fun resumeBoundaries() {
         assertEquals(0, resumePositionOf(null))

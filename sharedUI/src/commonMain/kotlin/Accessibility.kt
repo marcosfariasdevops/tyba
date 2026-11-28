@@ -62,13 +62,10 @@ internal fun LazyGridItemScope.itemMotion(): Modifier = if (reduceMotion()) Modi
 internal fun LazyItemScope.itemMotion(): Modifier = if (reduceMotion()) Modifier else Modifier.animateItem()
 
 // why: M3 motion keeps a screen change near 300 ms; 700 ms kept both screens composed and drawn on slow tablet GPUs.
-internal fun navEnter(reduce: Boolean): EnterTransition =
-    if (reduce) EnterTransition.None else fadeIn(tween(300, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)))
+internal fun navEnter(reduce: Boolean): EnterTransition = if (reduce) EnterTransition.None else fadeIn(tween(300, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)))
 
-internal fun navExit(reduce: Boolean): ExitTransition =
-    if (reduce) ExitTransition.None else fadeOut(tween(200, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
+internal fun navExit(reduce: Boolean): ExitTransition = if (reduce) ExitTransition.None else fadeOut(tween(200, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
 
 /** A visible outline on a card in high contrast; nothing otherwise. */
 @Composable
-internal fun Modifier.contrastOutline(shape: Shape): Modifier =
-    if (LocalAccessibility.current.highContrast) border(2.dp, MaterialTheme.colorScheme.outline, shape) else this
+internal fun Modifier.contrastOutline(shape: Shape): Modifier = if (LocalAccessibility.current.highContrast) border(2.dp, MaterialTheme.colorScheme.outline, shape) else this

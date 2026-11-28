@@ -93,16 +93,14 @@ public class MatchIndex(rows: List<MatchedItem>) {
     private val byGroup: Map<String, List<MatchedItem>> = rows.groupBy { it.groupKey }
 
     /** The other copies of [key] over all its groups, distinct, the shown ones first; empty for an item that has none. */
-    public fun otherCopies(key: ItemKey): List<FeedItem> =
-        byKey[key].orEmpty().flatMap { m -> byGroup[m.groupKey].orEmpty().filter { it !== m } }
-            .sortedByDescending { it.preferred }.map { it.item }
-            .filter { ItemKey(it.source, it.itemId) != key }.distinctBy { ItemKey(it.source, it.itemId) }
+    public fun otherCopies(key: ItemKey): List<FeedItem> = byKey[key].orEmpty().flatMap { m -> byGroup[m.groupKey].orEmpty().filter { it !== m } }
+        .sortedByDescending { it.preferred }.map { it.item }
+        .filter { ItemKey(it.source, it.itemId) != key }.distinctBy { ItemKey(it.source, it.itemId) }
 
     /** Whether [key] steps aside for a group's shown copy in a list that keeps [sources] (empty: every source); any of its groups decides. */
-    public fun yields(key: ItemKey, sources: Set<String> = emptySet()): Boolean =
-        byKey[key].orEmpty().any { m ->
-            !m.preferred && (sources.isEmpty() || m.preferredSource in sources) && byGroup[m.groupKey].orEmpty().any { it.preferred }
-        }
+    public fun yields(key: ItemKey, sources: Set<String> = emptySet()): Boolean = byKey[key].orEmpty().any { m ->
+        !m.preferred && (sources.isEmpty() || m.preferredSource in sources) && byGroup[m.groupKey].orEmpty().any { it.preferred }
+    }
 
     public fun isEmpty(): Boolean = byKey.isEmpty()
 
@@ -112,8 +110,7 @@ public class MatchIndex(rows: List<MatchedItem>) {
 }
 
 /** [items] with one copy per matched video: a copy that [MatchIndex.yields] to its shown copy is left out. */
-public fun oneCopyEach(items: List<FeedItem>, index: MatchIndex, sources: Set<String> = emptySet()): List<FeedItem> =
-    if (index.isEmpty()) items else items.filterNot { index.yields(ItemKey(it.source, it.itemId), sources) }
+public fun oneCopyEach(items: List<FeedItem>, index: MatchIndex, sources: Set<String> = emptySet()): List<FeedItem> = if (index.isEmpty()) items else items.filterNot { index.yields(ItemKey(it.source, it.itemId), sources) }
 
 /** Every media link's matches, as the Feed applies them. */
 public fun Library.matchIndex(): Flow<MatchIndex> = db.matches().observe().map(::MatchIndex)
@@ -143,12 +140,10 @@ public val DismissedLinksPref: Pref<Set<String>> = Pref(
     { s -> runCatching { prefJson.decodeFromString(stringSet, s) }.getOrNull() },
 )
 
-private fun installOrder(extensions: List<InstalledExtension>): List<String> =
-    extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
+private fun installOrder(extensions: List<InstalledExtension>): List<String> = extensions.sortedWith(compareBy<InstalledExtension>({ it.installedAtMillis }, { it.id })).map { it.id }
 
 /** Every source in the order copies are picked in: the stored order, then RSS and the extensions in install order. */
-public fun Library.sourceOrder(): Flow<List<String>> =
-    combine(pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
+public fun Library.sourceOrder(): Flow<List<String>> = combine(pref(SourceOrderPref), db.extensions().observeInstalled()) { stored, exts -> sourceOrder(stored, installOrder(exts)) }.distinctUntilChanged()
 
 internal suspend fun Library.sourceOrderNow(): List<String> = sourceOrder(prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
@@ -220,8 +215,7 @@ internal suspend fun Library.rematchMediaLinks(ids: Collection<Long>) {
 }
 
 /** The ones of [members] that are followed: a subscription of their source, id and kind exists. */
-private suspend fun Library.followedMembers(members: List<MediaLinkMember>): List<MediaLinkMember> =
-    members.filter { !it.key.isReference && db.subscriptions().get(it.source, it.refId)?.kind == it.kind }
+private suspend fun Library.followedMembers(members: List<MediaLinkMember>): List<MediaLinkMember> = members.filter { !it.key.isReference && db.subscriptions().get(it.source, it.refId)?.kind == it.kind }
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0071): a video copy gets its position and finished mark; an entry copy (matched by
@@ -281,24 +275,24 @@ private const val SUGGEST_ITEMS = 200
  * with similar titles, the most evidence first, then by the first one's name.
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
-    combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
-        Triple(subs, mediaLinks(c, m, subs), dismissed)
-    }.mapLatest { (subs, links, dismissed) ->
-        val cache = HashMap<SubKey, List<FeedItem>>()
-        suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }
-        val channels = nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
-        val types = HashMap<SubKey, ContentType?>()
-        suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), links) }
-        val series = seriesCandidates(subs, links, dismissed).mapNotNull { p ->
-            seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
-        }
-        (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
-    }.flowOn(Dispatchers.Default)
+public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.subscriptions().observe(), linkRows(), pref(DismissedLinksPref), feedChanges()) { subs, (c, m), dismissed, _ ->
+    Triple(subs, mediaLinks(c, m, subs), dismissed)
+}.mapLatest { (subs, links, dismissed) ->
+    val cache = HashMap<SubKey, List<FeedItem>>()
+    suspend fun items(s: Subscription) = cache.getOrPut(s.key) { db.feed().recent(s.source, s.creatorId, SUGGEST_ITEMS) }
+    val channels = nameCandidates(subs, links, dismissed).mapNotNull { p -> suggestion(p, items(p.first), items(p.second)) }
+    val types = HashMap<SubKey, ContentType?>()
+    suspend fun type(s: Subscription) = types.getOrPut(s.key) { seriesType(s, items(s), links) }
+    val series = seriesCandidates(subs, links, dismissed).mapNotNull { p ->
+        seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
+    }
+    (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
+}.flowOn(Dispatchers.Default)
 
 // why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
 private const val FEED_DEBOUNCE_MILLIS = 3_000L
 
+@OptIn(FlowPreview::class)
 private fun Library.feedChanges(): Flow<Int> = flow {
     var first = true
     emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })

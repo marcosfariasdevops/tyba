@@ -9,8 +9,7 @@ class SystemColorCorrectionTest {
         if (mode != null) append("[ColorBlindnessCorrection]\nMode=$mode\n")
     }
 
-    private fun reg(vararg values: Pair<String, String>): String =
-        "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\ColorFiltering\r\n" + values.joinToString("") { "    ${it.first}    REG_DWORD    ${it.second}\r\n" }
+    private fun reg(vararg values: Pair<String, String>): String = "\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\ColorFiltering\r\n" + values.joinToString("") { "    ${it.first}    REG_DWORD    ${it.second}\r\n" }
 
     @Test fun kwinrcOnWithEachMode() {
         assertEquals(OsCorrection.Known(true, OsCorrectionType.PROTANOPIA, true), parseKwinrc(kwin("true", "0")))

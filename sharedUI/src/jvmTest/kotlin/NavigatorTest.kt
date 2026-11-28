@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
@@ -24,7 +25,7 @@ internal class PlayerSheet(var expanded: Boolean = false) : Overlay {
 }
 
 /** A full-screen overlay that cannot be brought back, like the comic reader. */
-internal class FakeReader(var open: Boolean = false) : Overlay {
+internal class TestReader(var open: Boolean = false) : Overlay {
     override val isOpen get() = open
     override fun close() {
         open = false
@@ -75,12 +76,13 @@ internal class ListStack(start: String = Routes.FEED) : NavStack {
 class NavigatorTest {
     private val stack = ListStack()
     private val player = PlayerSheet()
-    private val reader = FakeReader()
+    private val reader = TestReader()
     private val nav = Navigator(stack, Overlays(player, reader))
     private val channel = ChannelRoute("src", "c1", "Channel")
 
     private val listeners = mutableListOf<Job>()
 
+    @OptIn(DelicateCoroutinesApi::class)
     private fun reselections() = mutableListOf<String>().also { heard ->
         listeners += GlobalScope.launch(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
     }

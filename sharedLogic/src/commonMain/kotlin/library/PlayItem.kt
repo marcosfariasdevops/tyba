@@ -32,11 +32,9 @@ public data class PlayItem(
     override val thumbnails: List<SizedImage> = emptyList(),
 ) : ItemRow
 
-public fun PlayItem.toQueueEntry(position: Int): QueueEntry =
-    QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
+public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
 
-public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry =
-    DownloadEntry(
-        source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
-        kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails,
-    )
+public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry = DownloadEntry(
+    source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds,
+    kind = kind, audioOnly = audioOnly, height = height, createdAtMillis = nowMillis, entry = entry, thumbnails = thumbnails,
+)

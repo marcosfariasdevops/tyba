@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -25,7 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class)
+@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
 class ThumbnailRetryUiTest {
     private val requested = CopyOnWriteArrayList<String>()
 
@@ -45,7 +45,7 @@ class ThumbnailRetryUiTest {
                     } else {
                         ErrorResult(null, chain.request, HttpException(NetworkResponse(code = code)))
                     }
-                }
+                },
             )
         }.build()
     }

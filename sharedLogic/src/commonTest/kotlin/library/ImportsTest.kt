@@ -92,7 +92,7 @@ class ImportsTest {
                         z.putNextEntry(ZipEntry("x"))
                         z.closeEntry()
                     }
-                }.toByteArray()
+                }.toByteArray(),
             )
         }
     }

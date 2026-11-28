@@ -33,7 +33,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chips_more_filter_one
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chips_more_filters
 import org.jetbrains.compose.resources.stringResource
 
 /** One chip of an [OverflowChipRow]. A [pinned] chip never moves into the popup; neither does a [selected] one. */

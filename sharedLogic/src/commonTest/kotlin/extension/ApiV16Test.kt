@@ -43,8 +43,7 @@ class ApiV16Test {
     };
     """
 
-    private suspend fun rt(p: ImagePrefs = ImagePrefs()) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.16.0"), code), { error("no http") }, MemoryStore(), images = p)
+    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.16.0"), code), { error("no http") }, MemoryStore(), images = p)
 
     @Test fun runtimePicks() = runTest {
         rt().use { r ->

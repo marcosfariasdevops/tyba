@@ -27,8 +27,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ChatTest {
-    private fun chatManifest(minApi: String = "1.9.0", domains: List<String> = listOf("chat.example.org"), userDomains: Boolean = false): Manifest =
-        manifest(domains = domains, minApi = minApi, userDomains = userDomains).copy(capabilities = setOf(Capability.CHAT))
+    private fun chatManifest(minApi: String = "1.9.0", domains: List<String> = listOf("chat.example.org"), userDomains: Boolean = false): Manifest = manifest(domains = domains, minApi = minApi, userDomains = userDomains).copy(capabilities = setOf(Capability.CHAT))
 
     private val code = """
     globalThis.extension = {
@@ -53,8 +52,7 @@ class ChatTest {
     };
     """
 
-    private suspend fun runtime(m: Manifest = chatManifest(), grants: List<String> = emptyList()) =
-        ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), grants)
+    private suspend fun runtime(m: Manifest = chatManifest(), grants: List<String> = emptyList()) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), grants)
 
     private fun msg(id: String) = ChatMessage(
         id,

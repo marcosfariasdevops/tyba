@@ -53,38 +53,31 @@ internal class CacheEntry<T> private constructor(
 ) {
     companion object {
         /** A channel page's header (the source's Creator), reused for [ReuseHeadersPref]. */
-        fun channelHeader(source: String, creatorId: String): CacheEntry<Creator> =
-            CacheEntry(source, creatorId, "creator", CacheWindow.HEADERS, Creator.serializer())
+        fun channelHeader(source: String, creatorId: String): CacheEntry<Creator> = CacheEntry(source, creatorId, "creator", CacheWindow.HEADERS, Creator.serializer())
 
         /** The first page of one channel tab, reused for [ReusePagesPref]. */
-        fun channelTab(source: String, creatorId: String, tab: CreatorTab): CacheEntry<TabPage> =
-            CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
+        fun channelTab(source: String, creatorId: String, tab: CreatorTab): CacheEntry<TabPage> = CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
 
         // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too
 
         /** A series' header with its sections, reused for [ReuseHeadersPref]. */
-        fun series(source: String, seriesId: String): CacheEntry<Series> =
-            CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())
+        fun series(source: String, seriesId: String): CacheEntry<Series> = CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())
 
         /** The first page of one section's entries, reused for [ReusePagesPref]. */
-        fun section(source: String, seriesId: String, sectionId: String): CacheEntry<Page<Item>> =
-            CacheEntry(source, seriesId, "season:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
+        fun section(source: String, seriesId: String, sectionId: String): CacheEntry<Page<Item>> = CacheEntry(source, seriesId, "season:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
 
         // why: the item id is the owner like a series' rows are; page URLs of some sources expire, so the short [ReusePagesPref] window governs them
 
         /** A comic chapter's page images (API 1.26.0), reused for [ReusePagesPref]. */
-        fun pages(source: String, itemId: String): CacheEntry<Pages> =
-            CacheEntry(source, itemId, "pages", CacheWindow.PAGES, Pages.serializer())
+        fun pages(source: String, itemId: String): CacheEntry<Pages> = CacheEntry(source, itemId, "pages", CacheWindow.PAGES, Pages.serializer())
 
         // why: Explore pages belong to the source, not to a channel; they share channel_cache, and with it the feed cache's sync, under the owner ""
 
         /** A source's Explore sections, reused for [ReuseHeadersPref]. */
-        fun exploreSections(sourceKey: String): CacheEntry<List<FeedSection>> =
-            CacheEntry(sourceKey, "", "explore:sections", CacheWindow.HEADERS, ListSerializer(FeedSection.serializer()))
+        fun exploreSections(sourceKey: String): CacheEntry<List<FeedSection>> = CacheEntry(sourceKey, "", "explore:sections", CacheWindow.HEADERS, ListSerializer(FeedSection.serializer()))
 
         /** The first page of one Explore section, reused for [ReusePagesPref]. */
-        fun explorePage(sourceKey: String, sectionId: String): CacheEntry<Page<Item>> =
-            CacheEntry(sourceKey, "", "explore:feed:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
+        fun explorePage(sourceKey: String, sectionId: String): CacheEntry<Page<Item>> = CacheEntry(sourceKey, "", "explore:feed:$sectionId", CacheWindow.PAGES, Page.serializer(Item.serializer()))
 
         private fun tabKey(tab: CreatorTab) = "tab:" + when (tab) {
             CreatorTab.VIDEOS -> "videos"
@@ -115,8 +108,7 @@ internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
 }
 
 /** Stores [value] for [entry], stamped with [Library.clock]. */
-internal suspend fun <T> Library.write(entry: CacheEntry<T>, value: T) =
-    db.channelCache().put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
+internal suspend fun <T> Library.write(entry: CacheEntry<T>, value: T) = db.channelCache().put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
 
 /** The cached value while it is fresh, else [fetch]'s answer, stored. A failed fetch stores nothing. One read. */
 internal suspend fun <T> Library.cachedOrFetch(entry: CacheEntry<T>, fetch: suspend () -> T): T {

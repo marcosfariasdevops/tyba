@@ -24,7 +24,7 @@ class FetchTest {
             MockEngine { req ->
                 seen = mapOf("Referer" to req.headers["Referer"], "User-Agent" to req.headers["User-Agent"])
                 respond(data, HttpStatusCode.OK, len(data.size))
-            }
+            },
         )
         val f = part()
         var last: Pair<Long, Long?>? = null
@@ -41,9 +41,9 @@ class FetchTest {
                 respond(
                     data.copyOfRange(10, 60),
                     HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentLength to listOf("50"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000"))
+                    headersOf(HttpHeaders.ContentLength to listOf("50"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000")),
                 )
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data.copyOfRange(0, 10))
@@ -62,9 +62,9 @@ class FetchTest {
                 respond(
                     data.copyOfRange(10, data.size),
                     HttpStatusCode.PartialContent,
-                    headersOf(HttpHeaders.ContentLength to listOf("${data.size - 10}"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000"))
+                    headersOf(HttpHeaders.ContentLength to listOf("${data.size - 10}"), HttpHeaders.ContentRange to listOf("bytes 10-99999/100000")),
                 )
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data.copyOfRange(0, 10))
@@ -88,7 +88,7 @@ class FetchTest {
             MockEngine {
                 calls++
                 respond("", HttpStatusCode.RequestedRangeNotSatisfiable)
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data)
@@ -112,12 +112,12 @@ class FetchTest {
                     respond(
                         other.copyOfRange(10, other.size),
                         HttpStatusCode.PartialContent,
-                        headersOf(HttpHeaders.ContentRange to listOf("bytes 10-49999/50000"))
+                        headersOf(HttpHeaders.ContentRange to listOf("bytes 10-49999/50000")),
                     )
                 } else {
                     respond(other, HttpStatusCode.OK, len(other.size))
                 }
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data.copyOfRange(0, 10))
@@ -135,7 +135,7 @@ class FetchTest {
                 } else {
                     respond(data, HttpStatusCode.OK, len(data.size))
                 }
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data.copyOfRange(0, 10))
@@ -151,7 +151,7 @@ class FetchTest {
             MockEngine { req ->
                 range = req.headers[HttpHeaders.Range]
                 respond(data, HttpStatusCode.OK, len(data.size))
-            }
+            },
         )
         val f = part().also {
             it.writeBytes(data.copyOfRange(0, 10))

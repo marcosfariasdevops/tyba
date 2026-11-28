@@ -13,8 +13,7 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
     private val entries = lruMap<Pair<String, String>, SearchEntry>(SEARCH_CACHE_ENTRIES)
     private val merged = lruMap<Pair<String, List<String>>, List<SourcedItem>>(SEARCH_CACHE_MERGES)
 
-    public fun isFresh(query: String, source: String): Boolean =
-        entries[query to source]?.let { isFresh(it.fetchedAtMillis, now(), ttlMillis) } == true
+    public fun isFresh(query: String, source: String): Boolean = entries[query to source]?.let { isFresh(it.fetchedAtMillis, now(), ttlMillis) } == true
 
     public fun clear() {
         entries.clear()
@@ -40,8 +39,7 @@ public class SearchCache(private val now: () -> Long, private val ttlMillis: Lon
  * [more] true: fetches the next page of each source in [sources] whose entry has a cursor, appends it to that entry (its time stays), and returns
  * the last merge with the new items after it, so the results already on screen keep their places.
  */
-public suspend fun Library.searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage =
-    searchScopedWith(::fetchSearch, cache, query, sources, more)
+public suspend fun Library.searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage = searchScopedWith(::fetchSearch, cache, query, sources, more)
 
 internal suspend fun Library.searchScopedWith(
     fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,

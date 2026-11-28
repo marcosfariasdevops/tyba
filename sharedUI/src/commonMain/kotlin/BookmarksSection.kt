@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
@@ -42,7 +41,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_by_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_empty
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

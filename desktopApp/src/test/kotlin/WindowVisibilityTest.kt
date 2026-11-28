@@ -12,8 +12,7 @@ class WindowVisibilityTest {
     private var announcedBefore = false
     private val sent = mutableListOf<Pair<String, String>>()
 
-    private fun visibility(native: Boolean = true, awt: Boolean = false) =
-        WindowVisibility(native, awt, minimizes, { announcedBefore }, { announcedBefore = true }, { "title" to "body" })
+    private fun visibility(native: Boolean = true, awt: Boolean = false) = WindowVisibility(native, awt, minimizes, { announcedBefore }, { announcedBefore = true }, { "title" to "body" })
 
     private suspend fun WindowVisibility.announce() = announceOnce { t, b -> sent += t to b }
 

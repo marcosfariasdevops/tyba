@@ -6,8 +6,7 @@ import kotlin.test.assertEquals
 class RefreshLeaseTest {
     private val now = 10_000_000L
     private val interval = 3_600_000L
-    private fun allows(lease: RefreshLease?, trigger: RefreshTrigger = RefreshTrigger.BACKGROUND, onBattery: Boolean = false) =
-        leaseAllows(lease, "me", now, trigger, onBattery, interval)
+    private fun allows(lease: RefreshLease?, trigger: RefreshTrigger = RefreshTrigger.BACKGROUND, onBattery: Boolean = false) = leaseAllows(lease, "me", now, trigger, onBattery, interval)
     private fun lease(device: String = "other", until: Long = now + 60_000, finished: Long? = null) = RefreshLease(0, device, now - 1_000, until, finished)
 
     @Test fun aUserRoundAlwaysRuns() {

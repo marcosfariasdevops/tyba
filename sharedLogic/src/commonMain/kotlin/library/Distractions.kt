@@ -37,11 +37,10 @@ public data class Distractions(
      * Whether [item] is hidden on [surface] (ADR 0022, 0026): the Shorts and lives switches apply on every surface but smart playlist
      * collection, hidden words on every surface but a channel or media link page, hidden channels only where [Surface.hidesChannels].
      */
-    public fun hides(surface: Surface, item: Candidate): Boolean =
-        (hideMembersOnly && item.membersOnly) ||
-            (surface.hidesSwitches && ((hideShorts && item.short) || (hideLives && item.type == ContentType.LIVE))) ||
-            (surface.hidesWords && matcher.matches(item.title, item.creatorName)) ||
-            (surface.hidesChannels && item.creatorId != null && SubKey(item.source, item.creatorId) in channels)
+    public fun hides(surface: Surface, item: Candidate): Boolean = (hideMembersOnly && item.membersOnly) ||
+        (surface.hidesSwitches && ((hideShorts && item.short) || (hideLives && item.type == ContentType.LIVE))) ||
+        (surface.hidesWords && matcher.matches(item.title, item.creatorName)) ||
+        (surface.hidesChannels && item.creatorId != null && SubKey(item.source, item.creatorId) in channels)
 
     public fun hidesPost(post: Post): Boolean = hideMembersOnly && post.membersOnly
 
@@ -50,8 +49,7 @@ public data class Distractions(
 
     public fun hidesTab(tab: CreatorTab): Boolean = (hideShorts && tab == CreatorTab.SHORTS) || (hideLives && tab == CreatorTab.LIVE)
 
-    public fun upNext(detail: Detail?, sourceKey: String = ""): UpNext =
-        UpNext(if (hideUpNext) emptyList() else detail?.related.orEmpty().filterNot { hides(Surface.UP_NEXT, it.candidate(sourceKey)) }, hideUpNext)
+    public fun upNext(detail: Detail?, sourceKey: String = ""): UpNext = UpNext(if (hideUpNext) emptyList() else detail?.related.orEmpty().filterNot { hides(Surface.UP_NEXT, it.candidate(sourceKey)) }, hideUpNext)
 }
 
 /** Where an item is listed; decides which of the Distractions rules apply to it (ADR 0026). */
@@ -86,22 +84,19 @@ public data class UpNext(val items: List<Item>, val hidden: Boolean)
 public fun Library.upNext(detail: Detail?, sourceKey: String = ""): Flow<UpNext> = distractions().map { it.upNext(detail, sourceKey) }
 
 /** A channel's own items from the subscriptions' feed, without the Shorts and lives the user hid. */
-public fun Library.visibleLocalChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> =
-    combine(localChannelItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
+public fun Library.visibleLocalChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = combine(localChannelItems(source, creatorId), distractions()) { items, d -> items.filterNot { d.hides(Surface.CHANNEL_PAGE, it.candidate()) } }
 
-public fun Library.distractions(): Flow<Distractions> =
-    combine(
-        combine(pref(HideShortsPref), pref(HideLivesPref), pref(HideUpNextPref), pref(HideExploreFeedsPref), pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
-        pref(HiddenWordsPref),
-        pref(HiddenChannelsPref),
-        db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
-    ) { b, words, hiddenChannels, subscribed ->
-        Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
-    }.distinctUntilChanged()
+public fun Library.distractions(): Flow<Distractions> = combine(
+    combine(pref(HideShortsPref), pref(HideLivesPref), pref(HideUpNextPref), pref(HideExploreFeedsPref), pref(HideMembersOnlyPref)) { s, l, u, e, m -> listOf(s, l, u, e, m) },
+    pref(HiddenWordsPref),
+    pref(HiddenChannelsPref),
+    db.subscriptions().observe().map { subs -> subs.mapTo(HashSet()) { it.key } }.distinctUntilChanged(),
+) { b, words, hiddenChannels, subscribed ->
+    Distractions(b[0], b[1], b[2], b[3], b[4], words, hiddenChannels.map { it.key }.filterNot { it in subscribed }.toSet())
+}.distinctUntilChanged()
 
 /**
  * The switches and words as they are now, for the surfaces that never hide a channel (feed, notifications, smart playlists): safe inside a
  * transaction, since it reads prefs only.
  */
-internal suspend fun Library.distractionsNow(): Distractions =
-    Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HideMembersOnlyPref), prefValue(HiddenWordsPref))
+internal suspend fun Library.distractionsNow(): Distractions = Distractions(prefValue(HideShortsPref), prefValue(HideLivesPref), prefValue(HideUpNextPref), prefValue(HideExploreFeedsPref), prefValue(HideMembersOnlyPref), prefValue(HiddenWordsPref))

@@ -2,12 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -41,8 +43,8 @@ class LayoutSectionsTest {
             runComposeUiTest {
                 val lib = seeded(screen, density)
                 setContent { TestHost(lib) { content(lib) } }
-                waitForIdle()
-                assert(onAllNodesWithTag(shown).fetchSemanticsNodes().isNotEmpty())
+                // why: the density and the rows come from Room on another dispatcher, which waitForIdle does not wait for (#316)
+                waitUntilAtLeastOneExists(hasTestTag(shown), 5_000)
                 onNodeWithTag(hidden).assertDoesNotExist()
             }
         }
@@ -58,7 +60,7 @@ class LayoutSectionsTest {
         val lib = seeded(LayoutScreen.PLAYLISTS, FeedDensity.AUTO)
         val title = runBlocking { getString(Res.string.feed_view) }
         setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
-        waitForIdle()
+        waitUntilAtLeastOneExists(hasContentDescription("Road trip", substring = true), 10_000)
         onNode(hasContentDescription("Road trip", substring = true)).performClick()
         waitForIdle()
         onNodeWithContentDescription(title).assertExists()

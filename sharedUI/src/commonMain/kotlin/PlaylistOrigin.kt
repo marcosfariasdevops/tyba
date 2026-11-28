@@ -34,7 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_open_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_remote
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,7 +78,7 @@ internal fun OriginChips(library: Library, origin: PlaylistOrigin) {
                 ext,
                 icons[ext],
                 extName,
-                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.time_now))
+                stringResource(Res.string.origin_synced, extName, origin.syncedAtMillis?.let { relativeTime(it) } ?: stringResource(Res.string.time_now)),
             )
 
             OriginKind.REMOTE -> StatusChip(scheme.secondaryContainer, null, null, ext, icons[ext], extName, stringResource(Res.string.origin_remote, extName))

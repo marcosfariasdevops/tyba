@@ -65,7 +65,7 @@ class ScanActivity : ComponentActivity() {
             FrameLayout(this).apply {
                 addView(preview, FrameLayout.LayoutParams(-1, -1))
                 addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            }
+            },
         )
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera() else permission.launch(Manifest.permission.CAMERA)
     }

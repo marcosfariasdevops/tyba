@@ -19,18 +19,15 @@ public val MaxContentRatingPref: Pref<ContentRating> = enumPref("content.maxRati
 public val ReadingLanguagesPref: Pref<String> = stringPref("content.readingLanguages", PrefScope.SYNCED)
 
 /** The reading languages extensions read as `readingLanguages`: the picked tags, or the app's primary language and English when none is picked. */
-public fun readingLanguagesFor(pick: String, appTag: String): List<String> =
-    pick.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        .ifEmpty { listOf(appTag.substringBefore('-').substringBefore('_').lowercase(), "en") }
-        .distinct()
+public fun readingLanguagesFor(pick: String, appTag: String): List<String> = pick.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    .ifEmpty { listOf(appTag.substringBefore('-').substringBefore('_').lowercase(), "en") }
+    .distinct()
 
 /** Whether a source shows content tagged [tag] to someone who reads [pick]: the same tag, or [pick] without a region covers its regions (pt covers pt-BR). */
-public fun languageCovers(pick: String, tag: String): Boolean =
-    tag.equals(pick, ignoreCase = true) || tag.replace('_', '-').lowercase().startsWith(pick.lowercase() + "-")
+public fun languageCovers(pick: String, tag: String): Boolean = tag.equals(pick, ignoreCase = true) || tag.replace('_', '-').lowercase().startsWith(pick.lowercase() + "-")
 
 /** The languages picked for one work (ADR 0089): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
-public fun workLanguagesPref(source: String, seriesId: String): Pref<String> =
-    stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)
+public fun workLanguagesPref(source: String, seriesId: String): Pref<String> = stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)
 
 /**
  * The languages to ask for a work in (ADR 0089). [pick] (the stored value) when it names tags the work lists (all of it when the work

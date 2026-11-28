@@ -78,7 +78,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_expand
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_pinned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_more_sections_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_comic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_podcast
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_unpin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -170,8 +197,8 @@ internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPic
                             leadingIcon = { Icon(typeIcon(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
                         )
                     }
-                }
-            )
+                },
+            ),
         ),
         modifier.padding(vertical = Spacing.xs),
     )
@@ -421,8 +448,8 @@ internal fun SourcePageBody(
                         }
                     },
                     collapseRank = 0,
-                    title = stringResource(Res.string.browse_more_sections_title)
-                )
+                    title = stringResource(Res.string.browse_more_sections_title),
+                ),
             ),
             Modifier.padding(bottom = Spacing.xs),
         )
@@ -451,27 +478,26 @@ internal fun SourcePageBody(
  * source under a header that folds them away. A dialog from medium width, a bottom sheet on compact.
  */
 @Composable
-internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) =
-    PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
-        Column(modifier) {
-            Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
-            var picked by remember { mutableStateOf(initial) }
-            val type = pickedType(types, picked)
-            // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
-            if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
-                if (type == null) {
-                    Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    ManageType(view, type, names, icons)
-                }
+internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) = PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
+    Column(modifier) {
+        Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
+        var picked by remember { mutableStateOf(initial) }
+        val type = pickedType(types, picked)
+        // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
+        if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
+            if (type == null) {
+                Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                ManageType(view, type, names, icons)
             }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
         }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
     }
+}
 
 @Composable
 private fun ManageType(view: CatalogView, type: ContentType, names: Map<String, String>, icons: Map<String, ByteArray>) {

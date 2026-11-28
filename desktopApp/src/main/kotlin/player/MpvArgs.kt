@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
-internal fun edlOf(vararg urls: String) =
-    "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
+internal fun edlOf(vararg urls: String) = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
 
 /** The User-Agent value (key matched ignoring case) and the other headers as "Key: Value". */
 internal fun headerArgs(headers: Map<String, String>): Pair<String?, List<String>> {
@@ -27,7 +26,12 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
         val p = "track-list/$i/"
         val id = get(p + "id") ?: return@mapNotNull null
         MpvTrack(
-            id, get(p + "type") ?: "", get(p + "lang"), get(p + "title"), get(p + "demux-h")?.toIntOrNull(), get(p + "external-filename"),
+            id,
+            get(p + "type") ?: "",
+            get(p + "lang"),
+            get(p + "title"),
+            get(p + "demux-h")?.toIntOrNull(),
+            get(p + "external-filename"),
             (get(p + "demux-bitrate") ?: get(p + "hls-bitrate"))?.toLongOrNull(),
         )
     }
@@ -65,8 +69,7 @@ internal fun hlsVariantsOf(master: String): List<HlsVariant> = master.lineSequen
 
 private val HLS_ATTR = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,]*)")
 
-private fun hlsAttrs(line: String): Map<String, String> =
-    HLS_ATTR.findAll(line.substringAfter(':')).associate { it.groupValues[1] to it.groupValues[2].removeSurrounding("\"") }
+private fun hlsAttrs(line: String): Map<String, String> = HLS_ATTR.findAll(line.substringAfter(':')).associate { it.groupValues[1] to it.groupValues[2].removeSurrounding("\"") }
 
 /**
  * The path that plays an HLS master without opening it: the media playlist of the variant mpv would open at [rate] (an `hls-bitrate` value),

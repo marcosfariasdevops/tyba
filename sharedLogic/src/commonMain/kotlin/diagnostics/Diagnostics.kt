@@ -10,6 +10,7 @@ import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executor
 
 public const val SAMPLE_EVERY_MILLIS: Long = 10_000
 
@@ -26,11 +27,11 @@ public object Diagnostics {
 
     @Volatile private var dir: File? = null
 
-    /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. */
-    public fun open(dir: File, environment: () -> Map<String, String>): MemoryHistory {
+    /** Opens the history in [dir] and marks the start of this run. [environment] is read at each report, after [facts]'s keys are known. File writes go through [writer]. */
+    public fun open(dir: File, writer: Executor = Executor { it.run() }, environment: () -> Map<String, String>): MemoryHistory {
         this.dir = dir
         setup = environment
-        return MemoryHistory(File(dir, "memory.log")).also {
+        return MemoryHistory(File(dir, "memory.log"), writer = writer).also {
             memory = it
             it.mark(APP_START)
         }

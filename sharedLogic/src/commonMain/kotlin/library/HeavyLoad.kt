@@ -17,8 +17,7 @@ public const val HEAVY_SUBSCRIPTIONS: Int = 300
 public const val HEAVY_REFUSALS: Int = 3
 
 /** Heavy load: more than [HEAVY_SUBSCRIPTIONS] subscriptions, [HEAVY_REFUSALS] or more refusals in the round, or more than 10% of its calls failed. */
-public fun heavyLoad(subscriptions: Int, refusals: Int, attempted: Int, failed: Int): Boolean =
-    subscriptions > HEAVY_SUBSCRIPTIONS || refusals >= HEAVY_REFUSALS || (attempted > 0 && failed * 10 > attempted)
+public fun heavyLoad(subscriptions: Int, refusals: Int, attempted: Int, failed: Int): Boolean = subscriptions > HEAVY_SUBSCRIPTIONS || refusals >= HEAVY_REFUSALS || (attempted > 0 && failed * 10 > attempted)
 
 /** One quality lower, never below the lowest. */
 public fun ImageQuality.stepDown(): ImageQuality = ImageQuality.entries[(ordinal - 1).coerceAtLeast(0)]
@@ -57,8 +56,7 @@ public fun SourceStats.withCalls(count: CallCount, now: Long): SourceStats {
 }
 
 /** Calls and refusals in the 24 h before [now]. */
-public fun SourceStats.last24h(now: Long): CallCount =
-    hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + CallCount(h.calls, h.refusals) }
+public fun SourceStats.last24h(now: Long): CallCount = hours.filter { it.hour > now - DAY_MILLIS }.fold(CallCount()) { acc, h -> acc + CallCount(h.calls, h.refusals) }
 
 // why: stats describe this device's traffic, so they carry the device prefix and backups leave them out
 public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
@@ -71,22 +69,18 @@ public fun sourceStatsPref(source: String): Pref<SourceStats> = Pref(
 public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceStatsPref(source))
 
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
-public suspend fun Library.isHeavyLoad(source: String): Boolean =
-    heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
+public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
 
 /** The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load (as the fetch does). */
-public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> =
-    combine(imagePrefs(), meteredImageQuality(), metered, sourceStats(source)) { base, saver, m, stats ->
-        val q = (if (m) saver[ImageKind.THUMBNAIL] else null) ?: base[ImageKind.THUMBNAIL]
-        if (heavyNow(source, { stats }, { 0 })) q.stepDown() else q
-    }
+public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(imagePrefs(), meteredImageQuality(), metered, sourceStats(source)) { base, saver, m, stats ->
+    val q = (if (m) saver[ImageKind.THUMBNAIL] else null) ?: base[ImageKind.THUMBNAIL]
+    if (heavyNow(source, { stats }, { 0 })) q.stepDown() else q
+}
 
 /** Automatic image retries wait while [source] is under heavy load or a source limit has not lifted yet (grill #213 Q2); a tap always retries. */
-public suspend fun Library.sparesImages(source: String): Boolean =
-    isHeavyLoad(source) || db.subscriptions().sourceLimitErrors(source).any {
-        (it.removePrefix(SOURCE_LIMIT_PREFIX).toLongOrNull() ?: return@any false) > clock()
-    }
+public suspend fun Library.sparesImages(source: String): Boolean = isHeavyLoad(source) || db.subscriptions().sourceLimitErrors(source).any {
+    (it.removePrefix(SOURCE_LIMIT_PREFIX).toLongOrNull() ?: return@any false) > clock()
+}
 
 // why: the one heavy-load rule between rounds; the lambdas keep RSS and a stored heavy flag from costing a read
-internal inline fun heavyNow(source: String, stats: () -> SourceStats, subscriptions: () -> Int): Boolean =
-    source != RSS_SOURCE && (stats().heavy || subscriptions() > HEAVY_SUBSCRIPTIONS)
+internal inline fun heavyNow(source: String, stats: () -> SourceStats, subscriptions: () -> Int): Boolean = source != RSS_SOURCE && (stats().heavy || subscriptions() > HEAVY_SUBSCRIPTIONS)

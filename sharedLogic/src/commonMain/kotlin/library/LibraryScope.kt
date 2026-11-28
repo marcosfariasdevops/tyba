@@ -12,8 +12,7 @@ public data class ScopeChoices(
 )
 
 /** The Feed's and the Subscriptions list's [ScopeChoices], updated as groups, categories or the category mode change. */
-public fun Library.scopeChoices(): Flow<ScopeChoices> =
-    combine(groups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
+public fun Library.scopeChoices(): Flow<ScopeChoices> = combine(groups(), filterCategoriesMostUsedFirst()) { groups, (mode, categories) -> ScopeChoices(groups, mode, categories) }
 
 /**
  * A library scope: the [selection] that narrows the Feed or the Subscriptions list, with every pick the [ScopeChoices]
@@ -63,8 +62,7 @@ public fun FeedFilter.within(choices: ScopeChoices?): LibraryScope {
 }
 
 /** This selection as plain lists and strings, for a saved instance state; [feedFilterOf] reads it back. */
-public fun FeedFilter.saved(): List<Any?> =
-    listOf(groupId, types.map { it.name }, sources.toList(), categories.toList(), frequencies.map { it.name })
+public fun FeedFilter.saved(): List<Any?> = listOf(groupId, types.map { it.name }, sources.toList(), categories.toList(), frequencies.map { it.name })
 
 /** The selection [saved] wrote. */
 @Suppress("UNCHECKED_CAST")

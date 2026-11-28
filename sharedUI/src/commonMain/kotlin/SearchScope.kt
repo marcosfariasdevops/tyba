@@ -35,7 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchSuggestions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeyOverrides
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchKeys
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_history_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_suggestion_search
 import org.jetbrains.compose.resources.stringResource
 
 /** What the search fields need about the searchable sources; [keys] maps source key -> search key. */

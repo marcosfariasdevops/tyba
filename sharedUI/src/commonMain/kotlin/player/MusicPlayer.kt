@@ -109,17 +109,39 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_about
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_close_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_more_like_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_more_queued
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_open_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_play_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_playing_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_queue_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_collapse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_loop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_mute
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_speed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White
 private val ArtPlaceholder = Color(0xFF222428)
 private val SheetPeek = 76.dp
-private const val SheetFullFraction = 0.9f
+private const val SHEET_FULL_FRACTION = 0.9f
 
 // why: below this drag (px) a release snaps the sheet back, so a tap or jitter never toggles it
-private const val SheetDragThreshold = 40f
+private const val SHEET_DRAG_THRESHOLD = 40f
 
 @Composable
 internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCollapse: () -> Unit) {
@@ -130,7 +152,7 @@ internal fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, onCol
         Backdrop(n)
         CompositionLocalProvider(LocalContentColor provides OnArt) {
             if (!window.atLeastExpanded) {
-                PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SheetFullFraction)
+                PhoneMusicPlayer(n, es, c, onCollapse, maxHeight * SHEET_FULL_FRACTION)
             } else {
                 WideMusicPlayer(player, n, es, c, onCollapse, roomy = window.atLeastLarge)
             }
@@ -306,8 +328,7 @@ private fun QueueList(modifier: Modifier) {
 }
 
 @Composable
-private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> =
-    rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
+private fun relatedOf(n: NowPlaying): Pair<List<PlayItem>, Boolean> = rememberUpNext(n.detail, n.item.source).let { up -> remember(up, n.item.source) { up.items.map { it.toPlayItem(n.item.source) } } to up.hidden }
 
 @Composable
 private fun About(n: NowPlaying) {
@@ -369,9 +390,9 @@ private fun BoxScope.QueueSheet(open: Boolean, setOpen: (Boolean) -> Unit, full:
             rememberDraggableState { drag += it },
             Orientation.Vertical,
             onDragStopped = {
-                if (drag < -SheetDragThreshold) {
+                if (drag < -SHEET_DRAG_THRESHOLD) {
                     setOpen(true)
-                } else if (drag > SheetDragThreshold) {
+                } else if (drag > SHEET_DRAG_THRESHOLD) {
                     setOpen(false)
                 }
                 drag = 0f

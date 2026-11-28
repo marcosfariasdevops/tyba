@@ -92,7 +92,7 @@ internal fun <T : Any> ReorderableItems(items: List<T>, onCommit: (List<T>) -> U
                             swap(index, to)
                             onCommit(order)
                         }
-                    }
+                    },
                 )
             }
         }

@@ -23,16 +23,14 @@ public fun sectionType(declared: ContentType?, sourceTypes: Set<ContentType>, fi
 }
 
 /** The types of a source: the ones it [declared] when it declared any, else the types of its sections ([sectionTypes]). */
-public fun sourceTypes(declared: Set<ContentType>, sectionTypes: Collection<ContentType?>): Set<ContentType> =
-    declared.ifEmpty { sectionTypes.filterNotNull().toSet() }
+public fun sourceTypes(declared: Set<ContentType>, sectionTypes: Collection<ContentType?>): Set<ContentType> = declared.ifEmpty { sectionTypes.filterNotNull().toSet() }
 
 /** One pinned section: it shows as a shelf on its type's home and inside its source. */
 @Serializable
 public data class ShelfPin(val sourceKey: String, val sectionId: String)
 
 /** The pins nobody has edited: the first section of each source, in source order. A source without sections has none. */
-public fun defaultPins(sections: List<Pair<String, List<FeedSection>>>): List<ShelfPin> =
-    sections.mapNotNull { (source, list) -> list.firstOrNull()?.let { ShelfPin(source, it.id) } }
+public fun defaultPins(sections: List<Pair<String, List<FeedSection>>>): List<ShelfPin> = sections.mapNotNull { (source, list) -> list.firstOrNull()?.let { ShelfPin(source, it.id) } }
 
 /** Adds [pin] at the end, or removes it when it is already there. */
 public fun List<ShelfPin>.togglePin(pin: ShelfPin): List<ShelfPin> = if (pin in this) this - pin else this + pin
@@ -52,8 +50,7 @@ public fun List<ShelfPin>.movePin(pin: ShelfPin, by: Int): List<ShelfPin> {
  * The source keys a search under [type] goes to: those whose types contain it. A source with no declared types ([sources]'s empty set) is in every type.
  * A null [type] is every source. Order is kept.
  */
-public fun searchScope(type: ContentType?, sources: List<Pair<String, Set<ContentType>>>): List<String> =
-    sources.filter { (_, types) -> type == null || types.isEmpty() || type in types }.map { it.first }
+public fun searchScope(type: ContentType?, sources: List<Pair<String, Set<ContentType>>>): List<String> = sources.filter { (_, types) -> type == null || types.isEmpty() || type in types }.map { it.first }
 
 /** [results] grouped by source: the groups of [order] first, then any other source in the order it first appears; items keep their order. */
 public fun groupBySource(results: List<SourcedItem>, order: List<String>): List<Pair<String, List<SourcedItem>>> {

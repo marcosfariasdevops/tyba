@@ -1,7 +1,20 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test

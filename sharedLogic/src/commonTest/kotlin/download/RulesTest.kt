@@ -4,7 +4,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.DONE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.FAILED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.MISSING
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.PAUSED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.QUEUED
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus.RUNNING
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import kotlin.test.Test
@@ -76,8 +81,7 @@ class RulesTest {
         assertTrue(t.onState(true, 1000))
     }
 
-    private fun dl(id: String, kind: DownloadKind = DownloadKind.ARCHIVE, status: DownloadStatus = DONE, pinned: Boolean = false, size: Long = 0, completed: Long? = null) =
-        DownloadEntry("s", id, ContentType.VIDEO, id, "u", kind = kind, status = status, pinned = pinned, sizeBytes = size, createdAtMillis = 1, completedAtMillis = completed)
+    private fun dl(id: String, kind: DownloadKind = DownloadKind.ARCHIVE, status: DownloadStatus = DONE, pinned: Boolean = false, size: Long = 0, completed: Long? = null) = DownloadEntry("s", id, ContentType.VIDEO, id, "u", kind = kind, status = status, pinned = pinned, sizeBytes = size, createdAtMillis = 1, completedAtMillis = completed)
 
     @Test fun eviction() {
         val a = dl("A", size = 60, completed = 10)
@@ -109,8 +113,7 @@ class RulesTest {
             Subscription("s", "on", "On", alwaysArchiveSinceMillis = 1000),
             Subscription("s", "off", "Off"),
         )
-        fun item(id: String, at: Long?, creator: String = "on", type: ContentType = ContentType.VIDEO) =
-            FeedItem("s", id, creator, creator, type, id, "u", publishedAtMillis = at)
+        fun item(id: String, at: Long?, creator: String = "on", type: ContentType = ContentType.VIDEO) = FeedItem("s", id, creator, creator, type, id, "u", publishedAtMillis = at)
         val yes = item("yes", 1001)
         val items = listOf(
             item("old", 999),
@@ -123,8 +126,7 @@ class RulesTest {
         assertEquals(listOf(yes), alwaysArchiveCandidates(subs, items, setOf("s/have")))
     }
 
-    private fun row(status: DownloadStatus, error: String? = null, pinned: Boolean = false) =
-        DownloadEntry("s", "x", ContentType.VIDEO, "x", "u", kind = DownloadKind.MANUAL, status = status, error = error, pinned = pinned, createdAtMillis = 1)
+    private fun row(status: DownloadStatus, error: String? = null, pinned: Boolean = false) = DownloadEntry("s", "x", ContentType.VIDEO, "x", "u", kind = DownloadKind.MANUAL, status = status, error = error, pinned = pinned, createdAtMillis = 1)
 
     @Test fun rowActionsTable() {
         val table = listOf(

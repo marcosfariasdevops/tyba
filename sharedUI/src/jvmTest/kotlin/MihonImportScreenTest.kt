@@ -8,7 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
@@ -60,7 +60,7 @@ class MihonImportScreenTest {
         val http = HttpClient(
             MockEngine { req ->
                 if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
-            }
+            },
         ) { expectSuccess = true }
         db = testDatabase()
         val l = testFixture(db) { d, clock -> coreTestLibrary(http = http, db = d, clock = clock) }.library

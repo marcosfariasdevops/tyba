@@ -7,8 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class ArchiveRulesTest {
-    private fun item(source: String = "yt", type: ContentType = ContentType.VIDEO, seconds: Long? = 600) =
-        PlayItem(source, "i", type, "T", "u", durationSeconds = seconds)
+    private fun item(source: String = "yt", type: ContentType = ContentType.VIDEO, seconds: Long? = 600) = PlayItem(source, "i", type, "T", "u", durationSeconds = seconds)
 
     @Test fun noRuleKeepsTheRequest() {
         assertEquals(ArchivePlan(720, false), emptyList<ArchiveRule>().plan(item(), 720, false))

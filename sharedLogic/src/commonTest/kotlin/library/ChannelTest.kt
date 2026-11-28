@@ -56,8 +56,7 @@ class ChannelTest {
         return l
     }
 
-    private fun feedItem(source: String, creatorId: String, id: String) =
-        FeedItem(source, id, creatorId, creatorId, ContentType.VIDEO, id, "https://e/$id")
+    private fun feedItem(source: String, creatorId: String, id: String) = FeedItem(source, id, creatorId, creatorId, ContentType.VIDEO, id, "https://e/$id")
 
     @Test fun creatorChannel() = runBlocking<Unit> {
         val l = library()

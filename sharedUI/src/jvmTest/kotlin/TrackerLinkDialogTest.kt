@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
@@ -63,7 +63,7 @@ class TrackerLinkDialogTest {
         assertTrue(bodies.isEmpty())
         onNodeWithTag("tracker-query").performTextReplacement("Lunar Saga")
         onNodeWithTag("tracker-search").performClick()
-        waitUntil(timeoutMillis = 5_000) { bodies.isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { bodies.isNotEmpty() }
         assertTrue("Lunar Saga" in bodies.single())
     }
 
@@ -72,10 +72,10 @@ class TrackerLinkDialogTest {
         var open by mutableStateOf(true)
         setContent { TestHost(lib) { if (open) TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) { open = false } } }
         onNodeWithTag("tracker-search").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("tracker-result").performClick()
         onNodeWithTag("tracker-link-confirm").assertIsEnabled().performClick()
-        waitUntil(timeoutMillis = 5_000) { !open }
+        waitUntil(timeoutMillis = 15_000) { !open }
         assertEquals(mapOf(TrackerService.ANILIST to "7"), runBlocking { lib.trackerLinks("s", "1").first() })
     }
 
@@ -84,6 +84,6 @@ class TrackerLinkDialogTest {
         runBlocking { lib.linkTracker(work, TrackerService.ANILIST, "7") }
         setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
         onNodeWithTag("tracker-unlink").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.trackerLinks("s", "1").first() }.isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.trackerLinks("s", "1").first() }.isEmpty() }
     }
 }

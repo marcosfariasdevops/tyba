@@ -254,8 +254,7 @@ internal class GroupDraft(val groupId: Long?) {
         private fun ruleList(r: GroupRule?): List<Any> = if (r == null) emptyList() else listOf(r.fields.map { it.name }, r.text, r.regex)
 
         @Suppress("UNCHECKED_CAST")
-        private fun ruleOf(list: List<Any>): GroupRule? =
-            if (list.isEmpty()) null else GroupRule((list[0] as List<String>).map(RuleField::valueOf).toSet(), list[1] as String, list[2] as Boolean)
+        private fun ruleOf(list: List<Any>): GroupRule? = if (list.isEmpty()) null else GroupRule((list[0] as List<String>).map(RuleField::valueOf).toSet(), list[1] as String, list[2] as Boolean)
 
         /** Saves the edited fields and the group as opened, so a recreated editor is as dirty as before. */
         @Suppress("UNCHECKED_CAST")

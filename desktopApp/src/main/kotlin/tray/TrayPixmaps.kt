@@ -23,7 +23,10 @@ internal fun trayPixmaps(svg: ByteArray, sizes: List<Int> = TRAY_ICON_SIZES): Li
 /** [svg] drawn into a [size] square, as RGBA bytes with straight (not premultiplied) alpha. */
 internal fun renderStraightRgba(svg: ByteArray, size: Int): ByteArray {
     val dom = SVGDOM(Data.makeFromBytes(svg))
-    dom.root?.apply { width = SVGLength(size.toFloat()); height = SVGLength(size.toFloat()) }
+    dom.root?.apply {
+        width = SVGLength(size.toFloat())
+        height = SVGLength(size.toFloat())
+    }
     dom.setContainerSize(size.toFloat(), size.toFloat())
     val surface = Surface.makeRasterN32Premul(size, size)
     dom.render(surface.canvas)

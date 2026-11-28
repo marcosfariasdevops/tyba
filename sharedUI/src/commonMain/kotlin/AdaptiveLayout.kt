@@ -35,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,12 +46,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
  * The navigation the shell draws (ADR 0046). Auto takes Material's own pick for the window ([NavigationSuiteScaffoldDefaults.navigationSuiteType]);
  * the Interface setting forces one. A rail is always the collapsed one (ADR 0057).
  */
-internal fun navigationSuiteType(mode: UiLayout, info: WindowAdaptiveInfo): NavigationSuiteType =
-    when (mode) {
-        UiLayout.PHONE -> NavigationSuiteType.ShortNavigationBarCompact
-        UiLayout.TABLET, UiLayout.DESKTOP -> NavigationSuiteType.WideNavigationRailCollapsed
-        UiLayout.AUTO -> NavigationSuiteScaffoldDefaults.navigationSuiteType(info)
-    }
+internal fun navigationSuiteType(mode: UiLayout, info: WindowAdaptiveInfo): NavigationSuiteType = when (mode) {
+    UiLayout.PHONE -> NavigationSuiteType.ShortNavigationBarCompact
+    UiLayout.TABLET, UiLayout.DESKTOP -> NavigationSuiteType.WideNavigationRailCollapsed
+    UiLayout.AUTO -> NavigationSuiteScaffoldDefaults.navigationSuiteType(info)
+}
 
 internal val NavigationSuiteType.isRail: Boolean
     get() = this == NavigationSuiteType.WideNavigationRailCollapsed || this == NavigationSuiteType.WideNavigationRailExpanded
@@ -165,15 +163,14 @@ internal fun SidePane(
  * [content] gets the main pane's width and whether the header is beside it. [tag] names the panes for tests.
  */
 @Composable
-internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) =
-    SidePane(
-        width,
-        tag,
-        "$tag-header-pane",
-        fallback = { content(width, false) },
-        main = { content(it, true) },
-        side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) } },
-    )
+internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) = SidePane(
+    width,
+    tag,
+    "$tag-header-pane",
+    fallback = { content(width, false) },
+    main = { content(it, true) },
+    side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { header(Spacing.md, paneWidth) } },
+)
 
 /** What a pane of [ListDetail] is given: its own [width], whether both panes show, and the way back to the list (null on two panes). */
 internal class ListDetailPane(val width: Dp, val twoPane: Boolean, val back: (() -> Unit)?)

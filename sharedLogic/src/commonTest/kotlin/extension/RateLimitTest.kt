@@ -10,16 +10,15 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class RateLimitTest {
-    private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) =
-        RateLimitedHttp(
-            { req ->
-                starts += currentTime
-                HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "")
-            },
-            "ext",
-            limit,
-            Pacers { currentTime },
-        )
+    private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) = RateLimitedHttp(
+        { req ->
+            starts += currentTime
+            HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "")
+        },
+        "ext",
+        limit,
+        Pacers { currentTime },
+    )
 
     @Test fun parsesStoredText() {
         assertEquals(RateLimit.Auto, RateLimit.parse(null))

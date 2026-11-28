@@ -116,13 +116,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.spot
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SeekBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_loading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_bottom_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_middle_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_move_top_right
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_pause
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.miniplayer_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_maximize
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_minimize
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_name_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_name_meaning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_name_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_open_player
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_wordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -214,7 +229,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
                 taps = 0
                 meaning = true
             }
-        }
+        },
     )
     if (meaning) {
         AlertDialog(

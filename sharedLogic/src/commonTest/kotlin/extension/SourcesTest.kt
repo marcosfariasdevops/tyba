@@ -25,7 +25,7 @@ class SourcesTest {
                 SourceSpec("videos", "Videos"),
                 SourceSpec("live", "Live", icon = PNG_A, capabilities = setOf(Capability.SEARCH)),
                 SourceSpec("bad", "Bad", icon = "data:image/png;base64,AAAA"),
-            )
+            ),
         )
         val s = ext(m).browseSources()
         assertEquals(listOf("a.b-c#videos", "a.b-c#live", "a.b-c#bad"), s.map { it.key })

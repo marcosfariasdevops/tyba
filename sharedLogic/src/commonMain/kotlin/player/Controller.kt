@@ -61,8 +61,7 @@ public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
 
-internal fun isMusic(item: PlayItem, detail: Detail?): Boolean =
-    item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
+internal fun isMusic(item: PlayItem, detail: Detail?): Boolean = item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
 public val NowPlaying.showsMusicPlayer: Boolean get() = audioOnly && isMusic(item, detail)
 
 /** The language of the last captions picked; empty means off. */
@@ -212,8 +211,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> =
-        prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir)
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir)
 
     private fun updateNavigation() {
         val (previous, next) = navigation.buttons(_nowPlaying.value)
@@ -629,5 +627,4 @@ public class PlayerController internal constructor(
     }
 }
 
-public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> =
-    if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()
+public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> = if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()

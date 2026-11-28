@@ -94,6 +94,8 @@ public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT) : Clos
         out.flush()
     }
 
+    internal val isClosed: Boolean get() = sockets.all { it.isClosed }
+
     /** The redirect URL the browser reached (a `/callback` URL on [port]), or null after [timeoutMillis] or when closed. Closes the sockets either way. */
     public suspend fun await(timeoutMillis: Long = 5 * 60_000): String? = try {
         withTimeoutOrNull(timeoutMillis) { result.await() }

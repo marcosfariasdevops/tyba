@@ -41,10 +41,9 @@ internal fun ExtensionIcon(name: String, icon: ByteArray?, size: Dp = Sizes.avat
 
 /** Icon bytes of every installed extension that has a valid one, by extension id (= item source). */
 @Composable
-internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> =
-    remember(library) {
-        library.installedExtensions().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
-    }.collectAsState(emptyMap()).value
+internal fun rememberExtensionIcons(library: Library): Map<String, ByteArray> = remember(library) {
+    library.installedExtensions().map { list -> list.mapNotNull { e -> e.iconBytes()?.let { e.id to it } }.toMap() }
+}.collectAsState(emptyMap()).value
 
 /** Every Browse entry of the installed extensions; null until loaded. */
 @Composable

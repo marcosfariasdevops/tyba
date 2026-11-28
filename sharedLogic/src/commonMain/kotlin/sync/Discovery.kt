@@ -60,7 +60,7 @@ public class MdnsDiscovery(private val beforeStart: () -> Unit = {}, private val
             _found.update { l ->
                 val before = l.firstOrNull { it.deviceId == id }
                 val all = before?.hosts.orEmpty().map(InetAddress::getByName) + info.inet4Addresses + info.inet6Addresses.filterNot { (it as Inet6Address).isLinkLocalAddress }
-                val hosts = rankHosts(all, localNets()).map { it.hostAddress }
+                val hosts = rankHosts(all, localNets()).mapNotNull { it.hostAddress }
                 if (hosts.isEmpty()) l else l.filterNot { it.deviceId == id } + Found(id, info.getPropertyString("name") ?: info.name, hosts, info.port)
             }
         }

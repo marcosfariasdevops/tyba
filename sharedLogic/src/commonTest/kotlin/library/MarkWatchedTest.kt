@@ -46,7 +46,7 @@ class MarkWatchedTest {
             listOf(
                 FeedItem("a", "v1", "c", "n", ContentType.VIDEO, "one", "u", publishedAtMillis = 2),
                 FeedItem("a", "v2", "c", "n", ContentType.VIDEO, "two", "u", publishedAtMillis = 1),
-            )
+            ),
         )
         l.markWatched(video)
         l.recordProgress(video.copy(itemId = "v2"), 20_000, 100_000, live = false)

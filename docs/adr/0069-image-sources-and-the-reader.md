@@ -1,6 +1,6 @@
 # 0069: Image sources and the reader
 
-Status: accepted, 2026-11-23. Issue #144. Builds on [0068](0068-series-in-generic-terms.md). Adds API 1.26.0 to [0002](0002-extension-format.md). Spike: [spikes/comic-reader](../../spikes/comic-reader/RESULT.md).
+Status: accepted, 2026-11-23. Issue #144. Builds on [0068](0068-series-in-generic-terms.md). Adds API 1.26.0 to [0002](0002-extension-format.md). Spike: `comic-reader`, removed in #305 (in git history).
 
 ## Context
 Some sources publish works made of images: manga, manhwa and webtoons, comics. A work has chapters, sometimes grouped in volumes, and a chapter is an ordered list of page images. The series model already covers works, volumes and chapters ([0066](0066-series-and-seasons.md), [0068](0068-series-in-generic-terms.md)). What is missing is a content type, a way to list a chapter's pages, and a reader. The reader has to be one Compose Multiplatform screen for desktop and Android, Material 3 adaptive like the rest of the app ([0046](0046-material3-adaptive-feed-first.md), [0051](0051-pane-size-classes.md)). Mihon is a technical reference only. Its reader is built on Android Views and cannot run on desktop, and no code is copied from it.
@@ -18,7 +18,7 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 
 ### Reader
 - **Opening.** Every place that plays an item (cards, the series page, history, queue, links) opens the reader instead when the item is a comic.
-- **Modes**, saved per work, with a default in Settings (every other reader setting too since [0094](0094-reader-settings-per-work.md)):
+- **Modes**, saved per work, with a default in Settings (every other reader setting too since [0104](0104-reader-settings-per-work.md)):
   - **Vertical**: one continuous column, with a page gap of none (for webtoon strips), small or large.
   - **Left to right** and **right to left**: paged, one swipe, key or edge tap per screen. Edge taps follow the reading direction.
 - **Adaptive layout.**
@@ -31,7 +31,7 @@ Some sources publish works made of images: manga, manhwa and webtoons, comics. A
 - **Flow.** The next pages preload, and the next chapter's first pages preload near the end. After the last page comes the next chapter, through `nextEntry`.
 
 ### Details added after comparing with Mihon's reader (2026-11-25, #155)
-The [comparison](../research/mihon-reader-comparison.md) found eight cheap features the reader lacked. They add to the decisions above and contradict none.
+A comparison with Mihon's reader (removed in #305, in git history) found eight cheap features the reader lacked. They add to the decisions above and contradict none.
 - **Chapter transition page.** The page after the last one names the chapter just finished and the next one. When the entry numbers skip it warns "2 chapters missing" (from `EntryRef.number`) and waits for a tap on Read next instead of moving on by itself; at the end of the work it says there is no next chapter. Going back past the first page shows the same for the previous chapter.
 - **Page chip.** A small "7 / 20" stays on screen while the bars are hidden (a setting, on by default).
 - **Page errors.** A page that fails to load shows Retry and Open in browser, not a blank.
@@ -52,7 +52,7 @@ The [comparison](../research/mihon-reader-comparison.md) found eight cheap featu
 
 ### Left for later
 - Chapter downloads (N images per chapter) got their own issue and are done: see [0079](0079-comic-chapter-downloads.md).
-- The rest of the Mihon comparison (Tier B and C) is listed in [deferred](../features/reader-mihon/deferred.md).
+- The rest of the Mihon comparison (Tier B and C) is tracked in #307.
 - Animated GIF and WebP show their first frame on desktop, where Coil only animates on Android.
 - AVIF and JPEG XL do not decode on desktop (Skiko 0.150.2). Such a page shows "This image format is not supported here".
 

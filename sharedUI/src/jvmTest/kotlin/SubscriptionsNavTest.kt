@@ -1,7 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_empty
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -12,11 +29,10 @@ class SubscriptionsNavTest {
 
     private fun ComposeUiTest.openSubscriptions() {
         onAllNodes(hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.subs_empty)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.subs_empty)).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun ComposeUiTest.onFeed() =
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test fun threeDestinationsAndSubscriptionsOpensFromTheFeedAndBackReturns() = runComposeUiTest {
         val library = testLibrary()

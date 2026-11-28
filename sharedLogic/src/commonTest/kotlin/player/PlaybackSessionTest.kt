@@ -24,8 +24,7 @@ class PlaybackSessionTest {
         subs: List<Track> = emptyList(),
     ) = EngineState(loaded = loaded, started = started, playing = playing, buffering = buffering, positionMillis = pos, durationMillis = 60_000, subtitleTracks = subs)
 
-    private fun PlaybackSession.at(es: EngineState, now: Long, live: Boolean = false, actions: Map<SegmentCategory, SegmentAction> = skipAll) =
-        tick(es, now, live, listOf(sponsor), actions)
+    private fun PlaybackSession.at(es: EngineState, now: Long, live: Boolean = false, actions: Map<SegmentCategory, SegmentAction> = skipAll) = tick(es, now, live, listOf(sponsor), actions)
 
     @Test fun nothingBeforeTheEngineLoads() {
         assertEquals(Tick(), session().at(st(true, loaded = false), 1_000))

@@ -166,8 +166,7 @@ class PeerRecordsTest {
     }
 
     @Test fun theStateTable() {
-        fun p(status: PeerStatus, lastSeen: Long? = null, toSend: Long? = null) =
-            PeerOverview(SyncDevice("d", "Phone", "pk", 0), status, lastSeen, null, toSend)
+        fun p(status: PeerStatus, lastSeen: Long? = null, toSend: Long? = null) = PeerOverview(SyncDevice("d", "Phone", "pk", 0), status, lastSeen, null, toSend)
         val table = listOf(
             p(PeerStatus(true, toReceive = 5, problem = PeerProblem.UPDATE_PEER)) to PeerState.PROBLEM,
             p(PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE), lastSeen = 3) to PeerState.PROBLEM,

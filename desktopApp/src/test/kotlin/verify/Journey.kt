@@ -27,7 +27,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -164,7 +164,7 @@ class Journey {
                 "fake-channel", "cm1-c1", ContentType.COMIC, "Chapter 1", "https://fake-channel.example.com/comic/cm1-c1", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE,
                 path = dir.path, sizeBytes = size, pagesDone = 3, pageCount = 3, createdAtMillis = System.currentTimeMillis(), completedAtMillis = System.currentTimeMillis(),
                 entry = EntryRef("cm1", "Fixture Comic", null, 1, 1.0),
-            )
+            ),
         )
     }
 

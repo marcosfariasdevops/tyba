@@ -16,8 +16,7 @@ public data class BrowseSource(val extensionId: String, val sourceId: String?, v
 public fun sourceKey(extensionId: String, sourceId: String?): String = if (sourceId == null) extensionId else "$extensionId#$sourceId"
 
 /** Inverse of [sourceKey]; no '#' means a whole extension. */
-public fun parseSourceKey(key: String): Pair<String, String?> =
-    key.substringBefore('#') to key.substringAfter('#', "").ifEmpty { null }
+public fun parseSourceKey(key: String): Pair<String, String?> = key.substringBefore('#') to key.substringAfter('#', "").ifEmpty { null }
 
 /** One entry per declared source (manifest order), or one for the whole extension without `sources`. Empty when the manifest does not parse. Never throws. */
 public fun InstalledExtension.browseSources(): List<BrowseSource> {

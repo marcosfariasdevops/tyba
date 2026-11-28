@@ -7,7 +7,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerState
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_connected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_paused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tray_device_syncing
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
@@ -43,6 +46,6 @@ fun trayDevices(library: Library): TrayDevices? {
             }
             TrayDevice(p.device.id, "${p.device.name} · $state")
         },
-        o.paused
+        o.paused,
     )
 }

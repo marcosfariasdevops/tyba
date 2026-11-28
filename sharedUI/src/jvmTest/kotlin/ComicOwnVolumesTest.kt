@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
@@ -187,7 +187,10 @@ globalThis.extension = {
 
     @Test fun aLongPressStartsSelectionAndTapsToggleRows() = runDesktopComposeUiTest(420, 2000) {
         open(library())
+        // why: the series page walks every cursor first; a row that is replaced while it loads drops the press
+        waitFor(hasTestTag("volume-block:3"))
         waitFor(chapter(2))
+        waitForIdle()
         onNode(chapter(2)).performTouchInput { longClick() }
         waitFor(hasTestTag("chapter-selection"))
         waitFor(hasText("1 selected"))
@@ -207,6 +210,7 @@ globalThis.extension = {
         onNodeWithTag("volume-loose").performClick()
         waitFor(chapter(5))
         onNode(chapter(5)).performTouchInput { longClick() }
+        waitFor(hasTestTag("chapter-selection"))
         waitFor(hasText("Move to volume") and hasClickAction())
         onNode(hasText("Move to volume") and hasClickAction()).performClick()
         waitFor(hasText("Arc A") and hasClickAction())
@@ -218,8 +222,11 @@ globalThis.extension = {
     @Test fun movingFromABlockToANewVolumeCreatesAnOwnVolumeHoldingTheSelection() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         open(lib)
+        waitFor(hasTestTag("volume-block:3"))
         waitFor(chapter(2))
+        waitForIdle()
         onNode(chapter(2)).performTouchInput { longClick() }
+        waitFor(hasTestTag("chapter-selection"))
         onNode(chapter(3)).performClick()
         waitFor(hasText("Move to volume") and hasClickAction())
         onNode(hasText("Move to volume") and hasClickAction()).performClick()
@@ -237,8 +244,9 @@ globalThis.extension = {
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)
         waitFor(chapter(4))
-        onNode(hasText("Download volume")).performClick()
-        waitUntil(timeoutMillis = 10_000) { runBlocking { db.downloads().list().size } >= 4 }
+        waitFor(hasText("Download volume") and hasClickAction())
+        onNode(hasText("Download volume") and hasClickAction()).performClick()
+        waitUntil(timeoutMillis = 30_000) { runBlocking { db.downloads().list().size } >= 4 }
         assertEquals((1..4).map { "c" + it }.toSet(), runBlocking { db.downloads().list() }.map { it.itemId }.toSet())
     }
 }

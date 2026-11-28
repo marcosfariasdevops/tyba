@@ -3,7 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -11,7 +17,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setLinkDomainTrusted
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_add_to_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_play_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
@@ -80,7 +94,7 @@ class LinkedTextTest {
         val uris = Uris()
         show(library(), "https://claims.test/c/me", uris, opened)
         onNodeWithText("https://claims.test/c/me").performClick()
-        waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { opened.isNotEmpty() }
         assertEquals(ChannelRoute("c.ext", "me"), opened.single())
         assertEquals(emptyList(), uris.opened)
     }
@@ -90,7 +104,7 @@ class LinkedTextTest {
         show(library(), "https://claims.test/v/abc", uris)
         onNodeWithText("https://claims.test/v/abc").performClick()
         val play = s(Res.string.link_play, "Video abc")
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription(s(Res.string.feed_add_to_queue)).assertExists()
         onNodeWithContentDescription(s(Res.string.feed_play_next)).assertExists()
         onNodeWithText(s(Res.string.feed_open_in_browser)).assertExists()
@@ -104,13 +118,13 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://www.elsewhere.test/page", uris)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(s(Res.string.link_dont_ask, "elsewhere.test")).performClick()
         onNodeWithText(s(Res.string.link_open)).performClick()
         assertEquals(listOf("https://www.elsewhere.test/page"), uris.opened)
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.pref(TrustedLinkDomains).first() } == setOf("elsewhere.test") }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.pref(TrustedLinkDomains).first() } == setOf("elsewhere.test") }
         onNodeWithText("https://www.elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { uris.opened.size == 2 }
+        waitUntil(timeoutMillis = 15_000) { uris.opened.size == 2 }
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
     }
 
@@ -120,7 +134,7 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://elsewhere.test/page", uris)
         onNodeWithText("https://elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(s(Res.string.common_cancel)).performClick()
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)

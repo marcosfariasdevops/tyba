@@ -50,8 +50,7 @@ public sealed interface RelayRoute {
 }
 
 // why: which device is blocked differs per device, so the route is a device.* key that backups and sync skip
-public fun relayRoutePref(extensionId: String): Pref<RelayRoute> =
-    Pref("device.relay.$extensionId", PrefScope.DEVICE, RelayRoute.Auto, RelayRoute::encode, RelayRoute::parse)
+public fun relayRoutePref(extensionId: String): Pref<RelayRoute> = Pref("device.relay.$extensionId", PrefScope.DEVICE, RelayRoute.Auto, RelayRoute::encode, RelayRoute::parse)
 
 /** A route set to always go through [deviceName], which is not connected or does not relay now. */
 public class RelayUnavailable(public val deviceName: String) : IOException("$deviceName is not connected")
@@ -97,7 +96,7 @@ public class SyncRelayPeers(private val sync: () -> SyncService) : RelayPeers {
                 p.httpClient {
                     followRedirects = false
                     expectSuccess = false
-                }
+                },
             )
         }
     }

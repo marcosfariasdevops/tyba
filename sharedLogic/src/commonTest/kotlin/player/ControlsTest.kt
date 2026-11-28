@@ -18,8 +18,7 @@ class ControlsTest {
     private val np = NowPlaying(item, loading = false)
     private val s = EngineState()
 
-    private fun audio(lang: String, label: String? = null, original: Boolean = false) =
-        Stream("https://x/$lang", StreamKind.AUDIO_ONLY, language = lang, label = label, original = original)
+    private fun audio(lang: String, label: String? = null, original: Boolean = false) = Stream("https://x/$lang", StreamKind.AUDIO_ONLY, language = lang, label = label, original = original)
 
     @Test fun liveAndAudioOnlyGateMenus() {
         val vod = controlState(np, s)

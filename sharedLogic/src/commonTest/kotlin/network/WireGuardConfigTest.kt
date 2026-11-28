@@ -11,8 +11,7 @@ import kotlin.test.assertTrue
 class WireGuardConfigTest {
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
-    private fun file(extraInterface: String = "", peer: String = "PublicKey = $key\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0") =
-        "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32, fd00::2/128\nDNS = 10.2.0.1\n$extraInterface\n[Peer]\n$peer\n"
+    private fun file(extraInterface: String = "", peer: String = "PublicKey = $key\nEndpoint = vpn.example.com:51820\nAllowedIPs = 0.0.0.0/0, ::/0") = "[Interface]\nPrivateKey = $key\nAddress = 10.2.0.2/32, fd00::2/128\nDNS = 10.2.0.1\n$extraInterface\n[Peer]\n$peer\n"
 
     private fun problem(text: String) = assertFailsWith<WireGuardConfigException> { parseWireGuardConfig("x", text) }.problem
 

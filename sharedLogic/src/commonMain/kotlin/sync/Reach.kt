@@ -41,8 +41,7 @@ private const val PAIR_LINK_PREFIX = "tyba://pair?"
  * The device that scans it dials those addresses and pairs only with the device of that id (ADR 0030).
  */
 public data class PairLink(val deviceId: String, val name: String, val addresses: List<String>) {
-    public fun encode(): String =
-        PAIR_LINK_PREFIX + (listOf("id" to deviceId, "n" to name) + addresses.map { "a" to it }).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+    public fun encode(): String = PAIR_LINK_PREFIX + (listOf("id" to deviceId, "n" to name) + addresses.map { "a" to it }).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
 
     public companion object {
         /** A link from [encode]; null for anything else, so the address field can take either. */

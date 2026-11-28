@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** ADR 0093: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
+/** ADR 0103: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
 @OptIn(ExperimentalTestApi::class)
 class SeasonShelfTest {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs

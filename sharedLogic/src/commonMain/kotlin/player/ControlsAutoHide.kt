@@ -28,8 +28,7 @@ public data class ControlsAutoHide(
     public fun press(now: Long): ControlsAutoHide = if (shown) interact(now) else this
 
     /** Call when playback, the menu or focus changes: shows the controls and restarts the timer, as an interaction does. */
-    public fun inputs(playing: Boolean, menuOpen: Boolean, focused: Boolean, now: Long): ControlsAutoHide =
-        copy(playing = playing, menuOpen = menuOpen, focused = focused).interact(now)
+    public fun inputs(playing: Boolean, menuOpen: Boolean, focused: Boolean, now: Long): ControlsAutoHide = copy(playing = playing, menuOpen = menuOpen, focused = focused).interact(now)
 
     /** Hides the controls once [now] reaches [hideAt]. */
     public fun tick(now: Long): ControlsAutoHide = if (hideAt?.let { now >= it } == true) copy(shown = false) else this

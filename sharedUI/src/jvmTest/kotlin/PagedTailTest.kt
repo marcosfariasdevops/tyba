@@ -10,27 +10,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FakePaged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-
-private class FakePaged(loaded: Int, more: Boolean = true) : PagedList {
-    override val end = MutableStateFlow(ListEnd.AUTO)
-    override val loaded = MutableStateFlow(loaded)
-    override val more = MutableStateFlow(more)
-    var nearEnds = 0
-    override fun nearEnd() {
-        nearEnds++
-    }
-    override fun loadMore() {}
-}
 
 @OptIn(ExperimentalTestApi::class)
 class PagedTailTest {

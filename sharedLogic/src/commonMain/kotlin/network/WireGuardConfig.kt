@@ -34,8 +34,7 @@ private const val DEFAULT_KEEPALIVE = 25
 
 private fun validKey(text: String): Boolean = runCatching { Base64.getDecoder().decode(text).size == 32 }.getOrDefault(false)
 
-private fun Map<String, List<String>>.list(key: String): List<String> =
-    this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+private fun Map<String, List<String>>.list(key: String): List<String> = this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
  * Reads a wg-quick style file with one peer. Keys the tunnel does not use (PostUp, PreDown, Table, SaveConfig, ListenPort and the rest)
@@ -101,7 +100,7 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
  */
 internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: Int, user: String, password: String): String {
-    val host = endpoint.hostAddress.substringBefore('%')
+    val host = endpoint.hostAddress!!.substringBefore('%')
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
@@ -132,8 +131,7 @@ public fun looksLikeWireGuardConfig(text: String): Boolean {
 }
 
 /** A file name for a config read from a QR code (#224): the peer's endpoint host plus ".conf", or "QR code.conf" when [text] does not parse. */
-public fun qrServerName(text: String): String =
-    runCatching { parseWireGuardConfig("", text).peer.endpointHost + ".conf" }.getOrDefault("QR code.conf")
+public fun qrServerName(text: String): String = runCatching { parseWireGuardConfig("", text).peer.endpointHost + ".conf" }.getOrDefault("QR code.conf")
 
 /** A name for a server imported from [fileName]: the file name without ".conf", at most 64 characters, unique among [taken]. */
 public fun serverName(fileName: String, taken: Collection<String>): String {

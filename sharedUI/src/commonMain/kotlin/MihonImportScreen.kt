@@ -34,10 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +74,44 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.importMihon
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.matchMihonSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_and_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_categories
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_fetch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_fetch_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_fetch_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_follow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_follow_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_import_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_domain
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_match_picked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_new_tag
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_new_tag_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_no_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_not_imported
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_reason_no_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_reason_not_recognised
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_added_already
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_checking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_key_changed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repo_not_tyba
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_repos_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_skip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_target_tag
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_works
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -140,7 +178,7 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
             Surface(Modifier.width(640.dp).heightIn(max = 820.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { body() }
         }
     } else {
-        ModalBottomSheet({ if (!importing.busy) onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        ModalBottomSheet({ if (!importing.busy) onDismiss() }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) { body() }
     }
 }
 

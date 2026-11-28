@@ -28,8 +28,7 @@ class ApiV18Test {
     };
     """
 
-    private suspend fun rt(c: String = code, sources: List<SourceSpec> = emptyList()) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.18.0").copy(sources = sources), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code, sources: List<SourceSpec> = emptyList()) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.18.0").copy(sources = sources), c), { error("no http") }, MemoryStore())
 
     @Test fun pagesCommentsAndTheirReplies() = runTest {
         rt().use { r ->

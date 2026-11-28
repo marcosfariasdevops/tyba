@@ -33,7 +33,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readExtensionArchive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_code
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_confirm_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_file
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_formats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_paste_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_review
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
 import org.jetbrains.compose.resources.stringResource
 
 @Composable

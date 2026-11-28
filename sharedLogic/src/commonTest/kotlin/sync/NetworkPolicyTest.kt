@@ -18,18 +18,15 @@ class NetworkPolicyTest {
         assertEquals(NetworkVerdict.ALL, verdict(SyncNetworkPolicy.ALWAYS, net = saver, onScreen = true))
     }
 
-    @Test fun alwaysIgnoresTheNetwork() =
-        assertEquals(NetworkVerdict.ALL, verdict(SyncNetworkPolicy.ALWAYS, net = SyncNetwork(connected = false, unmetered = false)))
+    @Test fun alwaysIgnoresTheNetwork() = assertEquals(NetworkVerdict.ALL, verdict(SyncNetworkPolicy.ALWAYS, net = SyncNetwork(connected = false, unmetered = false)))
 
     @Test fun automaticSyncsOnUnmetered() = assertEquals(NetworkVerdict.ALL, verdict(net = SyncNetwork(unmetered = true)))
 
-    @Test fun automaticOverAVpnDialsOnlyManualAddresses() =
-        assertEquals(NetworkVerdict.MANUAL_ONLY, verdict(net = SyncNetwork(unmetered = false, vpn = true)))
+    @Test fun automaticOverAVpnDialsOnlyManualAddresses() = assertEquals(NetworkVerdict.MANUAL_ONLY, verdict(net = SyncNetwork(unmetered = false, vpn = true)))
 
     @Test fun automaticOnMobileDataStops() = assertEquals(NetworkVerdict.NONE, verdict(net = SyncNetwork(unmetered = false)))
 
-    @Test fun aListedWifiSyncs() =
-        assertEquals(NetworkVerdict.ALL, verdict(SyncNetworkPolicy.WIFI_LIST, listOf("home"), net = SyncNetwork(unmetered = false, wifi = "home")))
+    @Test fun aListedWifiSyncs() = assertEquals(NetworkVerdict.ALL, verdict(SyncNetworkPolicy.WIFI_LIST, listOf("home"), net = SyncNetwork(unmetered = false, wifi = "home")))
 
     @Test fun anUnlistedWifiStopsUnlessVpnIsAllowed() {
         val other = SyncNetwork(wifi = "cafe")

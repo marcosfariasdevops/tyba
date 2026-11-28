@@ -9,7 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
@@ -24,8 +25,7 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class TrackingTagsTest {
-    private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) =
-        TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
+    private fun work(id: String, title: String, status: TrackStatus, vararg tags: String) = TrackedWork("x", id, ContentType.VIDEO, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
     @Test fun aTagInTheListOpensItsWorksAndItsStatusChipsFilterThem() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
@@ -35,15 +35,14 @@ class TrackingTagsTest {
                 .forEach { library.saveTracked(it) }
         }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(library, onPlay = {}) } }
-        waitForIdle()
+        // why: the tracked works arrive from Room's IO dispatcher, which waitForIdle does not track
+        waitUntilAtLeastOneExists(hasText("Cozy") and hasClickAction(), 15_000)
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
-        waitForIdle()
-        onNode(hasContentDescription("Alpha")).assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Alpha"), 15_000)
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
         onNode(hasText("Watched") and hasClickAction() and isNotNavItem()).performClick()
-        waitForIdle()
-        onNode(hasContentDescription("Alpha")).assertDoesNotExist()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Alpha")).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Beta")).assertExists()
     }
 
@@ -54,7 +53,7 @@ class TrackingTagsTest {
             TestHost(testLibrary(), shell = testShell(rail = true, large = true)) {
                 LibraryDialog(
                     start, isNew = false, followed = false, scale = ScoreScale.POINT_10, today = "2026-11-25", tags = listOf("Best adaptations", "Old"),
-                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {}
+                    onSave = { r, _ -> saved = r }, onRemove = null, onDismiss = {},
                 )
             }
         }

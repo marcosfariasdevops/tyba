@@ -63,7 +63,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_edit_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_fixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_needs_modifier
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_press
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_replace
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken_fixed
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

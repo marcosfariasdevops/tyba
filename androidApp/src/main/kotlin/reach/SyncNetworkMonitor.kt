@@ -16,7 +16,7 @@ import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 
-/** Feeds the system's network and battery saver state to device sync (ADR 0092), as [Library.syncHost]'s `network`. */
+/** Feeds the system's network and battery saver state to device sync (ADR 0102), as [Library.syncHost]'s `network`. */
 object SyncNetworkMonitor {
     private var attached: Pair<Context, Library>? = null
 
@@ -54,7 +54,7 @@ object SyncNetworkMonitor {
                     override fun onReceive(context: Context, intent: Intent) = recheck()
                 },
                 IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED
+                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }
         recheck()
@@ -67,6 +67,9 @@ object SyncNetworkMonitor {
         val default = cm.getNetworkCapabilities(cm.activeNetwork)
         var unmetered = default?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
         var wifi: String? = null
+
+        // why: allNetworks is deprecated, but a network callback has no one-shot read of every network, which is what this snapshot needs
+        @Suppress("DEPRECATION")
         val wifiNetworks = runCatching { cm.allNetworks.filter { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true } }.getOrDefault(emptyList())
         for (n in wifiNetworks) {
             val caps = cm.getNetworkCapabilities(n) ?: continue

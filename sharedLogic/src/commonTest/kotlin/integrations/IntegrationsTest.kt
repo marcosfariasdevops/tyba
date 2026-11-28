@@ -63,8 +63,8 @@ class IntegrationsTest {
                     calls++
                     assertEquals("/api/skipSegments/${hashPrefix(id)}", req.url.encodedPath)
                     respond("""[{"videoID":"$id","segments":[{"category":"filler","segment":[5,9]}]}]""")
-                }
-            )
+                },
+            ),
         )
         assertEquals(emptyList(), lib.fetchSegments(item))
         assertEquals(0, calls)
@@ -134,8 +134,8 @@ class IntegrationsTest {
                 MockEngine {
                     calls++
                     respond("""{"$id":{"titles":[{"title":"Better","votes":1}],"thumbnails":[]}}""")
-                }
-            )
+                },
+            ),
         )
         assertEquals(Branding("Better", null), lib.branding.get(config, item))
         assertEquals(Branding("Better", null), lib.branding.get(config, item))
@@ -174,8 +174,8 @@ class IntegrationsTest {
                     assertEquals("/votes", req.url.encodedPath)
                     assertEquals(id, req.url.parameters["videoId"])
                     respond(rydBody)
-                }
-            )
+                },
+            ),
         )
         assertNull(lib.dislikeVotes(item))
         assertEquals(0, calls)
@@ -192,8 +192,8 @@ class IntegrationsTest {
                 MockEngine { req ->
                     host = req.url.host
                     respond(rydBody)
-                }
-            )
+                },
+            ),
         )
         assertEquals("https://returnyoutubedislikeapi.com", lib.integrationServer(IntegrationServer.RYD).first())
         lib.set(IntegrationSwitch.RYD.pref, true)

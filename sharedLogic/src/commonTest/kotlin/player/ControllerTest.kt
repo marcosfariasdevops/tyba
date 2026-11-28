@@ -435,7 +435,7 @@ class ControllerTest {
                     served.complete(Unit)
                 }
                 respond("")
-            }
+            },
         )
         val l = testLibrary(http = http)
         val fake = FakeEngine()
@@ -794,7 +794,7 @@ class ControllerTest {
                     gate.await()
                 }
                 HttpResponse(req.url, 200, emptyMap(), "")
-            }
+            },
         )
         val e = FakeEngine()
         val c = PlayerController(l, e, backgroundScope)
@@ -881,8 +881,7 @@ class ControllerTest {
         }
     }
 
-    private fun entry(id: String, section: Int) =
-        PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
+    private fun entry(id: String, section: Int) = PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
     private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
         val l = testLibrary()
@@ -1091,9 +1090,12 @@ class ControllerTest {
         l.set(TunnelOnPref, true)
         l.tunnelControl.start()
         until { l.tunnelControl.state.value == TunnelState.Up("s1") }
+        // why: the rotation's settle wait runs on runTest's virtual time while the tunnel comes up on real IO, so wait for the real state before the next play
         c.play(rss("a"))
+        until { l.tunnelControl.state.value == TunnelState.Up("s2") }
         assertEquals(listOf("s1", "s2"), tunnel.started)
         c.play(rss("b"))
+        until { l.tunnelControl.state.value == TunnelState.Up("s1") }
         assertEquals(listOf("s1", "s2", "s1"), tunnel.started)
         c.play(rss("b"))
         assertEquals(3, tunnel.started.size)

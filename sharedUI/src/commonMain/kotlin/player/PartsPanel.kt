@@ -41,12 +41,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.playRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_part_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import org.jetbrains.compose.resources.stringResource
 
 /** (1-based index, count) of the playing part when the item has 2+ parts, else null. */
-internal fun partPosition(n: NowPlaying): Pair<Int, Int>? =
-    n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
+internal fun partPosition(n: NowPlaying): Pair<Int, Int>? = n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
 
 /** "Part 3 of 12" / "Episode 3 of 12". */
 @Composable

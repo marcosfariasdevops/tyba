@@ -16,8 +16,7 @@ class SubscriptionRowsTest {
         l to keys.mapIndexed { i, k -> member(l, k, i) }
     }
 
-    private fun links(subs: List<Subscription>, vararg built: Pair<MediaLink, List<MediaLinkMember>>) =
-        mediaLinks(built.map { it.first }, built.flatMap { it.second }, subs)
+    private fun links(subs: List<Subscription>, vararg built: Pair<MediaLink, List<MediaLinkMember>>) = mediaLinks(built.map { it.first }, built.flatMap { it.second }, subs)
 
     private val ghost = MemberKey("manga.ext", SubscriptionKind.SERIES, "m")
 

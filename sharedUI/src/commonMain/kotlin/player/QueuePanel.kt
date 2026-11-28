@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,7 +56,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.ReorderButtons
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -63,14 +72,9 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-        if (it == SwipeToDismissBoxValue.Settled) {
-            false
-        } else {
-            onRemove()
-            true
-        }
-    })
+    val state = rememberSwipeToDismissBoxState()
+    val remove by rememberUpdatedState(onRemove)
+    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) remove() }
     val reduce = reduceMotion()
     SwipeToDismissBox(state, backgroundContent = {
         val past = state.targetValue != SwipeToDismissBoxValue.Settled

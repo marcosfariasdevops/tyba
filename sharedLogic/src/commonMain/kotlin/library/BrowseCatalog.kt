@@ -202,8 +202,7 @@ public class BrowseCatalog internal constructor(
         update()
     }
 
-    private fun loadedSections(): List<Pair<String, List<FeedSection>>> =
-        shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
+    private fun loadedSections(): List<Pair<String, List<FeedSection>>> = shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
 
     private fun defaults(): List<ShelfPin> = defaultPins(loadedSections())
 
@@ -386,7 +385,7 @@ public class BrowseCatalog internal constructor(
             flow.value = view(raw)
             val r = raw
             val off = dist?.hideExploreFeeds != false || r == null
-            puller.update(!off && r?.cursor != null, !off && r?.loading == true, if (off) 0 else r?.items?.size ?: 0)
+            puller.update(!off && r.cursor != null, !off && r.loading, if (off) 0 else r.items.size)
         }
 
         private fun more() {

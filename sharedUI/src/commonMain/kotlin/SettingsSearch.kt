@@ -7,7 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -20,8 +22,7 @@ internal class SettingText(val setting: Setting, val title: String, val hint: St
 }
 
 /** Lower case with accents removed, so "audio" finds "Áudio" and "ÁUDIO". */
-internal fun searchKey(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+internal fun searchKey(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
 
 private val MARKS = Regex("\\p{M}+")
 

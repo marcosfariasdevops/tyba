@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -29,8 +29,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutsSettingsTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
 
     private fun Library.keymap() = runBlocking { pref(ShortcutsPref).first() }
 

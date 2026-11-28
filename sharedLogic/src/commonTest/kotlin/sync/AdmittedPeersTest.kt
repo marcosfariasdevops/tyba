@@ -120,14 +120,14 @@ class AdmittedPeersTest {
             reply({
                 it.library.set(RelayOnPref, true)
                 it.library.syncHost.relayAllowed.value = false
-            })
+            }),
         )
         assertEquals(
             Message.Bye(BYE_PROXY_SET) to 1,
             reply({
                 it.library.set(RelayOnPref, true)
                 it.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
-            })
+            }),
         )
     }
 

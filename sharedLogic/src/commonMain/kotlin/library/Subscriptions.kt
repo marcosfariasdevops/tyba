@@ -25,8 +25,7 @@ public class Subscriptions internal constructor(private val library: Library) {
 
     public fun failed(): Flow<List<Subscription>> = db.subscriptions().observeFailed()
 
-    public fun of(source: String, creatorId: String): Flow<Subscription?> =
-        db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
+    public fun of(source: String, creatorId: String): Flow<Subscription?> = db.subscriptions().observe().map { subs -> subs.firstOrNull { it.source == source && it.creatorId == creatorId } }.distinctUntilChanged()
 
     /**
      * Creates [newGroups], writes the row (when missing) and ticks [groupIds] plus the new groups as the Groups dialog does
@@ -39,18 +38,17 @@ public class Subscriptions internal constructor(private val library: Library) {
     }
 
     /** The write half of [subscribe] for any kind: creates [newGroups], writes [row] when missing and ticks the groups, in one transaction. */
-    internal suspend fun add(row: Subscription, groupIds: Set<Long>, newGroups: List<String>): List<Long> =
-        db.useWriterConnection { tx ->
-            tx.immediateTransaction {
-                val ids = newGroups.map { library.createGroupNamed(it) }
-                if (db.subscriptions().get(row.source, row.creatorId) == null) {
-                    db.subscriptions().upsert(row)
-                    library.rememberUrlId(row.memberKey, row.url)
-                }
-                library.applyTicks(library.groupModel(), listOf(row.key), groupIds + ids)
-                ids
+    internal suspend fun add(row: Subscription, groupIds: Set<Long>, newGroups: List<String>): List<Long> = db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val ids = newGroups.map { library.createGroupNamed(it) }
+            if (db.subscriptions().get(row.source, row.creatorId) == null) {
+                db.subscriptions().upsert(row)
+                library.rememberUrlId(row.memberKey, row.url)
             }
+            library.applyTicks(library.groupModel(), listOf(row.key), groupIds + ids)
+            ids
         }
+    }
 
     /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0071). */
     public suspend fun remove(source: String, creatorId: String) {

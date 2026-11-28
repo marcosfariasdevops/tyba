@@ -65,19 +65,18 @@ public const val BOOKMARK_NOTE_MAX: Int = 200
 internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
 
 /** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic has no time to save: nothing is stored and the result is -1. */
-public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long =
-    if (item.type.paged) {
-        -1
-    } else {
-        db.bookmarks().insert(
-            Bookmark(
-                source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
-                creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
-                positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
-                entry = item.entry, thumbnails = item.thumbnails,
-            ),
-        )
-    }
+public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.paged) {
+    -1
+} else {
+    db.bookmarks().insert(
+        Bookmark(
+            source = item.source, itemId = item.itemId, type = item.type, title = item.title, url = item.url,
+            creatorId = item.creatorId, creatorName = item.creatorName, thumbnail = item.thumbnail, durationSeconds = item.durationSeconds,
+            positionMillis = positionMillis.coerceAtLeast(0), note = cleanNote(note), createdAtMillis = clock(),
+            entry = item.entry, thumbnails = item.thumbnails,
+        ),
+    )
+}
 
 public suspend fun Library.setBookmarkNote(id: Long, note: String?): Unit = db.bookmarks().setNote(id, cleanNote(note))
 
@@ -93,11 +92,10 @@ public fun Library.bookmarks(): Flow<List<Bookmark>> = db.bookmarks().observeAll
 public data class BookmarkGroup(val item: PlayItem, val bookmarks: List<Bookmark>)
 
 /** Groups [all] by item: the item with the newest bookmark first, each item's bookmarks by position. The item shown is the one of its newest bookmark. */
-public fun groupBookmarks(all: List<Bookmark>): List<BookmarkGroup> =
-    all.groupBy { it.source to it.itemId }.values
-        .map { rows -> rows.sortedWith(compareByDescending<Bookmark> { it.createdAtMillis }.thenByDescending { it.id }) }
-        .sortedWith(compareByDescending<List<Bookmark>> { it.first().createdAtMillis }.thenByDescending { it.first().id })
-        .map { rows -> BookmarkGroup(rows.first().toPlayItem(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
+public fun groupBookmarks(all: List<Bookmark>): List<BookmarkGroup> = all.groupBy { it.source to it.itemId }.values
+    .map { rows -> rows.sortedWith(compareByDescending<Bookmark> { it.createdAtMillis }.thenByDescending { it.id }) }
+    .sortedWith(compareByDescending<List<Bookmark>> { it.first().createdAtMillis }.thenByDescending { it.first().id })
+    .map { rows -> BookmarkGroup(rows.first().toPlayItem(), rows.sortedWith(compareBy<Bookmark> { it.positionMillis }.thenBy { it.id })) }
 
 /** The bookmarks of one channel: its source and creator id (the name stands in when an item had no id), its items as [groupBookmarks] orders them. */
 public data class BookmarkChannel(val source: String, val creatorId: String?, val name: String?, val items: List<BookmarkGroup>) {
@@ -108,9 +106,8 @@ public data class BookmarkChannel(val source: String, val creatorId: String?, va
 }
 
 /** Groups [all] by the channel stored with each bookmark: the channel with the newest bookmark first; its name is the one of that bookmark. */
-public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> =
-    groupBookmarks(all).groupBy { g -> Triple(g.item.source, g.item.creatorId, if (g.item.creatorId == null) g.item.creatorName else null) }.values
-        .map { items -> items.first().item.let { BookmarkChannel(it.source, it.creatorId, it.creatorName, items) } }
+public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> = groupBookmarks(all).groupBy { g -> Triple(g.item.source, g.item.creatorId, if (g.item.creatorId == null) g.item.creatorName else null) }.values
+    .map { items -> items.first().item.let { BookmarkChannel(it.source, it.creatorId, it.creatorName, items) } }
 
 /** How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter. */
 public val BookmarkGroup.spanMillis: Long

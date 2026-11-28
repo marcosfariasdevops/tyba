@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.Executor
 
 /** One line of the memory history: a [Sample] of named values or an [Event] that marks what happened. */
 public sealed interface HistoryEntry {
@@ -22,8 +23,15 @@ public const val APP_START: String = "app start"
 /**
  * The memory history kept in [file], one line per entry, so it outlives a restart (the run that grew is often the one that ended).
  * Holds the newest [keep] entries: 2500 is about 6 hours of samples at one per 10 s, with markers.
+ * The constructor reads the file on the calling thread; every write goes through [writer], so an app keeps them off its main thread
+ * with a single-thread executor (writes keep their order).
  */
-public class MemoryHistory(private val file: File, private val keep: Int = 2500, private val clock: () -> Instant = Instant::now) {
+public class MemoryHistory(
+    private val file: File,
+    private val keep: Int = 2500,
+    private val clock: () -> Instant = Instant::now,
+    private val writer: Executor = Executor { it.run() },
+) {
     private val entries = ArrayDeque<HistoryEntry>()
     private val _changes = MutableStateFlow(0L)
 
@@ -44,7 +52,7 @@ public class MemoryHistory(private val file: File, private val keep: Int = 2500,
     public fun clear() {
         synchronized(entries) {
             entries.clear()
-            runCatching { file.delete() }
+            writer.execute { runCatching { file.delete() } }
         }
         _changes.value++
     }
@@ -54,14 +62,13 @@ public class MemoryHistory(private val file: File, private val keep: Int = 2500,
             entries.addLast(entry)
             // why: rewriting on every sample would wear the disk; the file may run a quarter over before it is cut back to [keep]
             if (entries.size > keep) entries.removeFirst()
-            runCatching {
-                file.parentFile?.mkdirs()
-                if (lineCount++ > keep + keep / 4) {
-                    file.writeText(entries.joinToString("") { lineOf(it) + "\n" })
-                    lineCount = entries.size
-                } else {
-                    file.appendText(lineOf(entry) + "\n")
-                }
+            if (lineCount++ > keep + keep / 4) {
+                val all = entries.joinToString("") { lineOf(it) + "\n" }
+                lineCount = entries.size
+                writer.execute { runCatching { file.also { it.parentFile?.mkdirs() }.writeText(all) } }
+            } else {
+                val line = lineOf(entry) + "\n"
+                writer.execute { runCatching { file.also { it.parentFile?.mkdirs() }.appendText(line) } }
             }
         }
         _changes.value++
@@ -87,7 +94,7 @@ internal fun parseLine(line: String): HistoryEntry? {
                 val k = kv.substringBefore('=', "")
                 val v = kv.substringAfter('=', "").toLongOrNull()
                 if (k.isEmpty() || v == null) null else k to v
-            }.toMap()
+            }.toMap(),
         )
 
         "e" -> HistoryEntry.Event(time, rest)

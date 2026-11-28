@@ -11,8 +11,7 @@ class HistoryRetentionTest {
     private val day = 24L * 60 * 60 * 1000
     private val now = 1_000 * day
 
-    private fun row(source: String, id: String, daysAgo: Int) =
-        HistoryEntry(source, id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = now - daysAgo * day, finished = true)
+    private fun row(source: String, id: String, daysAgo: Int) = HistoryEntry(source, id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = now - daysAgo * day, finished = true)
 
     @Test fun aSourceRuleBeatsTheGlobalOne() {
         assertEquals(Retention.DAYS_7, effectiveRetention(Retention.FOREVER, Retention.DAYS_7))

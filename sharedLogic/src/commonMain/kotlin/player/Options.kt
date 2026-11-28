@@ -44,8 +44,8 @@ public fun playerOptions(np: NowPlaying, c: ControlState, loop: Boolean, sleep: 
             OptionRow.Menu(
                 OptionId.QUALITY,
                 listOf(OptionChoice(PlayerCommand.SetQuality(Quality.Auto), np.quality == Quality.Auto)) +
-                    c.qualityHeights.sortedDescending().map { h -> OptionChoice(PlayerCommand.SetQuality(Quality.Max(h)), np.quality == Quality.Max(h)) }
-            )
+                    c.qualityHeights.sortedDescending().map { h -> OptionChoice(PlayerCommand.SetQuality(Quality.Max(h)), np.quality == Quality.Max(h)) },
+            ),
         )
     }
     if (c.speedMenu) add(OptionRow.Menu(OptionId.SPEED, SPEEDS.map { OptionChoice(PlayerCommand.SetSpeed(it), it == c.speed) }))
@@ -60,8 +60,8 @@ public fun playerOptions(np: NowPlaying, c: ControlState, loop: Boolean, sleep: 
                 SLEEP_MINUTES.forEach { add(OptionChoice(PlayerCommand.SleepIn(it), false)) }
                 add(OptionChoice(PlayerCommand.SleepAtEnd, sleep == SleepState.EndOfItem))
                 if (sleep is SleepState.Counting) add(OptionChoice(PlayerCommand.SleepExtend(SLEEP_EXTEND_MINUTES), false))
-            }
-        )
+            },
+        ),
     )
     add(OptionRow.Toggle(OptionId.AUDIO_ONLY, np.audioOnly, PlayerCommand.SetAudioOnly(!np.audioOnly)))
     add(OptionRow.Toggle(OptionId.SKIP_SILENCE, skipSilence, PlayerCommand.SetSkipSilence(!skipSilence)))
