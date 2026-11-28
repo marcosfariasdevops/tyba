@@ -129,11 +129,12 @@ class PitestArguments(
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val classpath: FileCollection,
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val sources: FileCollection,
     @get:Input val packages: List<String>,
+    @get:Input val tests: String,
     @get:Internal val reportDir: File,
 ) : CommandLineArgumentProvider {
     override fun asArguments() = listOf(
         "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
-        "--targetTests", "io.gitlab.marcosfariasdev.tyba.sharedlogic.*",
+        "--targetTests", tests,
         "--classPath", classpath.files.joinToString(","),
         "--sourceDirs", sources.files.joinToString(","),
         "--reportDir", reportDir.path,
@@ -144,7 +145,7 @@ class PitestArguments(
     )
 }
 
-// why: Mutation testing, on demand and not part of check: `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*]` (ADR 0099). Reports to build/reports/pitest.
+// why: Mutation testing, on demand and not part of check: `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*] [-Ppitest.targetTests=*HandoffTest]` (ADR 0099). Reports to build/reports/pitest.
 tasks.register<JavaExec>("pitest") {
     group = "verification"
     description = "Mutates :sharedLogic's jvm classes and reports the mutants its jvmTest tests do not kill."
@@ -161,6 +162,7 @@ tasks.register<JavaExec>("pitest") {
             classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
             sources = files(kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs, kotlin.sourceSets.getByName("jvmMain").kotlin.srcDirs),
             packages = providers.gradleProperty("pitest.packages").orElse("*").get().split(","),
+            tests = providers.gradleProperty("pitest.targetTests").orElse("io.gitlab.marcosfariasdev.tyba.sharedlogic.*").get(),
             reportDir = reportDir,
         ),
     )
