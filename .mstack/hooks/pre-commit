@@ -7,4 +7,5 @@ if ! command -v mstack >/dev/null 2>&1; then
   echo "mstack is not installed; skipping stage checks" >&2
   exit 0
 fi
-exec mstack check --staged
+# why: CI is the gate (#344); the commit keeps only the checks that take seconds, the tests and coverage run once, in CI
+exec mstack check --staged --only jvm-format --only comments --only secrets
