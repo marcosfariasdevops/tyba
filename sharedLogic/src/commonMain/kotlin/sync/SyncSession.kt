@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -40,7 +41,7 @@ internal interface MessageChannel {
 }
 
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
-internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
+internal class SocketChannel(private val socket: SSLSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
     val input = DataInputStream(BufferedInputStream(socket.inputStream))
     private val output = DataOutputStream(BufferedOutputStream(socket.outputStream))
@@ -49,8 +50,8 @@ internal class SocketChannel(private val socket: SSLSocket) : MessageChannel {
     /** The largest frame [receive] takes; small until the peer is admitted. */
     @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
-    override suspend fun send(m: Message) = writeLock.withLock { withContext(Dispatchers.IO) { output.writeMessage(m) } }
-    override suspend fun receive(): Message? = withContext(Dispatchers.IO) { input.readMessage(maxFrameBytes) }
+    override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { output.writeMessage(m) } }
+    override suspend fun receive(): Message? = withContext(ioDispatcher) { input.readMessage(maxFrameBytes) }
     override fun close() {
         runCatching { socket.close() }
     }

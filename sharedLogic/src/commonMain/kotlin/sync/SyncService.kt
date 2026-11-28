@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.splice
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -139,8 +140,8 @@ public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketA
 }
 
 /** [onAdmitted] runs once, when the peer is [admit]ted or the connection closes before. */
-private class Connection(val socket: SSLSocket, val dialed: Boolean, onAdmitted: () -> Unit = {}) {
-    val channel = SocketChannel(socket)
+private class Connection(val socket: SSLSocket, val dialed: Boolean, ioDispatcher: CoroutineDispatcher, onAdmitted: () -> Unit = {}) {
+    val channel = SocketChannel(socket, ioDispatcher)
     lateinit var peerCert: X509Certificate
     lateinit var peerId: String
     var peerName: String = ""
@@ -174,6 +175,7 @@ public class SyncService(
     private val greetingTimeoutMillis: Int = GREETING_TIMEOUT_MILLIS,
     /** How a tunnel's target is dialed on this device; tests point it at a local server. */
     private val tunnelDial: (String, Int) -> Upstream = ::dialPublic,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched; the library decides what that means for what it derives. */
     onApplied: suspend (Set<String>) -> Unit = {},
 ) {
@@ -185,7 +187,7 @@ public class SyncService(
         val me = identity().id
         dao.devices().map { it.id }.filter { it != me }
     }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private var running: Job? = null
     private var server: SSLServerSocket? = null
@@ -197,7 +199,7 @@ public class SyncService(
 
     /** Peers whose connection [syncNow] closed; their end dials again at once. */
     private val restarting = ConcurrentHashMap.newKeySet<String>()
-    private val records = PeerRecords(library, store)
+    private val records = PeerRecords(library, store, ioDispatcher)
     private val unadmitted = AtomicInteger()
 
     private val _boundPort = MutableStateFlow<Int?>(null)
@@ -208,7 +210,7 @@ public class SyncService(
 
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = records.remote
-    private val peers = AdmittedPeers(library, store, selection, records, _boundPort, tunnelDial, onApplied)
+    private val peers = AdmittedPeers(library, store, selection, records, _boundPort, tunnelDial, ioDispatcher, onApplied)
 
     /** What each connected peer offers as a relay, by device id. */
     public val offers: StateFlow<Map<String, Message.Offer>> = records.offers
@@ -317,7 +319,7 @@ public class SyncService(
     /** Pairs with what the user typed or scanned: a [PairLink] or one address. */
     public suspend fun pairTo(text: String) {
         val link = PairLink.parse(text)
-        if (link != null) pair(*link.addresses.toTypedArray(), expect = link.deviceId) else pair(text)
+        if (link != null) pairAll(link.addresses, link.deviceId) else pair(text)
     }
 
     /** What this device's pairing QR code carries; null while sync is off. */
@@ -332,6 +334,10 @@ public class SyncService(
      * With [expect], an address that leads to another device is skipped (a scanned [PairLink]). Does nothing while a pairing runs.
      */
     public suspend fun pair(vararg addresses: String, expect: String? = null) {
+        pairAll(addresses.asList(), expect)
+    }
+
+    private suspend fun pairAll(addresses: List<String>, expect: String?) {
         start()
         if (!pairingSession.claim()) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
@@ -432,7 +438,7 @@ public class SyncService(
     private suspend fun acceptLoop(s: SSLServerSocket) {
         while (scope.isActive) {
             val socket = try {
-                withContext(Dispatchers.IO) { s.accept() as SSLSocket }
+                withContext(ioDispatcher) { s.accept() as SSLSocket }
             } catch (ignored: SocketException) {
                 return
             }
@@ -441,7 +447,7 @@ public class SyncService(
                 runCatching { socket.close() }
                 continue
             }
-            scope.launch { handle(Connection(socket, dialed = false) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
+            scope.launch { handle(Connection(socket, dialed = false, ioDispatcher) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
         }
     }
 
@@ -490,7 +496,7 @@ public class SyncService(
     }
 
     /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
-    public suspend fun probe(address: String): Probe = withContext(Dispatchers.IO) {
+    public suspend fun probe(address: String): Probe = withContext(ioDispatcher) {
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
         val resolved = InetSocketAddress(target.hostString, target.port)
         if (resolved.isUnresolved) return@withContext Probe(address, Reach.UNKNOWN_HOST)
@@ -539,7 +545,7 @@ public class SyncService(
         records.unreachable(id)
     }
 
-    private suspend fun connect(target: InetSocketAddress): Connection? = withContext(Dispatchers.IO) {
+    private suspend fun connect(target: InetSocketAddress): Connection? = withContext(ioDispatcher) {
         runCatching {
             val tls = syncTls(identity())
             val socket = tls.socketFactory.createSocket() as SSLSocket
@@ -549,7 +555,7 @@ public class SyncService(
                 socket.startHandshake()
                 // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
                 if (deviceIdOf(socket.session.peerCertificates.single() as X509Certificate) == identity().id) error("dialed itself")
-                Connection(socket, dialed = true)
+                Connection(socket, dialed = true, ioDispatcher)
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // why: cleans up, then rethrows the same exception
                 socket.close()
@@ -569,7 +575,7 @@ public class SyncService(
         try {
             val me = identity()
             if (!c.dialed) {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     c.socket.soTimeout = greetingTimeoutMillis
                     c.socket.startHandshake()
                 }
@@ -597,7 +603,7 @@ public class SyncService(
 
                 is Admission.Mismatch -> {
                     if (a.pairingFailed) pairingSession.fail(PairingFailure.VERSION)
-                    records.mismatched(c.peerId, hello!!, a.problem, address)
+                    records.mismatched(c.peerId, checkNotNull(hello) { "a mismatch carries the greeting" }, a.problem, address)
                     return
                 }
 
@@ -626,7 +632,7 @@ public class SyncService(
             onAdmitted()
             try {
                 records.connected(c.peerId, c.dialed, address, c.socket.inetAddress?.hostAddress?.substringBefore('%'), c.peerHello)
-                peers.sync(c.channel, c.peerId, hello!!) { sessions[c.peerId] === c }
+                peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
             } finally {
                 val current = sessions.remove(c.peerId, c)
                 records.disconnected(c.peerId, current)
@@ -648,7 +654,7 @@ public class SyncService(
         tunnelSockets += c.socket
         try {
             peers.serveTunnel(c.peerId, t, c.channel, admit = c::admit) { up ->
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     c.socket.soTimeout = 0
                     splice(c.socket, c.channel.input, up.socket, up.input)
                 }

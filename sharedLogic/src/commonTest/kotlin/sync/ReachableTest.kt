@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.runDeviceSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -12,6 +13,9 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun defaultDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Default): CoroutineDispatcher = dispatcher
 
 class ReachableTest {
     @Test fun syncRunsOnlyWhileOnAndAllowedOrReachable() {
@@ -26,7 +30,7 @@ class ReachableTest {
     @Test fun aMeteredNetworkStopsSyncAndUnmeteredStartsItAgain() = runBlocking {
         val l = testLibrary()
         l.set(SyncOnPref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(defaultDispatcher()) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(unmetered = false)
@@ -42,7 +46,7 @@ class ReachableTest {
     @Test fun batterySaverOffScreenStopsSync() = runBlocking {
         val l = testLibrary()
         l.set(SyncOnPref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(defaultDispatcher()) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(powerSave = true)
@@ -58,7 +62,7 @@ class ReachableTest {
         val l = testLibrary()
         l.set(SyncOnPref, true)
         l.set(SyncReachablePref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(defaultDispatcher()) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (l.deviceSync.boundPort.value == null) delay(10) }
             l.syncHost.deviceSyncAllowed.value = false

@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -64,13 +65,16 @@ private suspend fun pair(a: Node, b: Node) {
 }
 
 /** A TLS connection to [to] from a device it has never seen. */
-private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = withContext(Dispatchers.IO) {
+private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate(), ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SSLSocket = withContext(ioDispatcher) {
     val port = to.sync.boundPort.first { it != null }!!
     (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
         soTimeout = 5_000
         startHandshake()
     }
 }
+
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun ioDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): CoroutineDispatcher = dispatcher
 
 class SyncServiceTest {
     private val nodes = mutableListOf<Node>()
@@ -83,7 +87,7 @@ class SyncServiceTest {
         val b = node("Phone", greetingTimeoutMillis = 300)
         b.sync.start()
         val port = b.sync.boundPort.first { it != null }!!
-        val idle = withContext(Dispatchers.IO) { List(4) { java.net.Socket("127.0.0.1", port) } }
+        val idle = withContext(ioDispatcher()) { List(4) { java.net.Socket("127.0.0.1", port) } }
         try {
             kotlinx.coroutines.delay(1_000)
             pair(a, b)
@@ -248,7 +252,7 @@ class SyncServiceTest {
         val b = node("B")
         b.sync.start()
         val socket = stranger(b)
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher()) {
             assertIs<Message.Hello>(SocketChannel(socket).receive())
             DataOutputStream(socket.outputStream).apply {
                 writeInt(MAX_FRAME_BYTES)

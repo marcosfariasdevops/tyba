@@ -310,8 +310,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
         val repo = text("repoUrl") ?: return false
         val key = repoKey(c, repo) ?: return false
+        val manifest = text("manifest")
+        val code = text("code")
+        val signature = text("signature")
         return runCatching {
-            verifyExtension(decodeKey(key), text("manifest")!!.encodeToByteArray(), text("code")!!.encodeToByteArray(), text("signature")!!)
+            verifyExtension(decodeKey(key), checkNotNull(manifest).encodeToByteArray(), checkNotNull(code).encodeToByteArray(), checkNotNull(signature))
         }.isSuccess
     }
 

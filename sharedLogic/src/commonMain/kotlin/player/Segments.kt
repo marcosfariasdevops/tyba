@@ -34,7 +34,7 @@ public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
 
 /** null: the category keeps its default colour. */
-public fun segmentColorPref(c: SegmentCategory): Pref<Long?> = Pref(segmentColorKey(c), PrefScope.SYNCED, null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
+public fun segmentColorPref(c: SegmentCategory): Pref<Long?> = Pref(segmentColorKey(c), PrefScope.SYNCED, null, { checkNotNull(it) { "the colour is set" }.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
 /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
 public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
