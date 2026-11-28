@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -32,16 +33,24 @@ class TrackerPushTest {
     private val calls = mutableListOf<Call>()
     private var now = 1_000_000L
     private var malPatch = HttpStatusCode.OK
-    private var aniListStatus = HttpStatusCode.OK
+    private var aniListStatus: (String) -> HttpStatusCode = { HttpStatusCode.OK }
+    private var duringAniList: suspend () -> Unit = {}
 
     private val library: Library = testLibrary(
         http = HttpClient(
             MockEngine { req ->
-                calls += Call(req.method, req.url.toString(), req.body.toByteArray().decodeToString(), req.headers[HttpHeaders.Authorization])
+                val call = Call(req.method, req.url.toString(), req.body.toByteArray().decodeToString(), req.headers[HttpHeaders.Authorization])
+                calls += call
                 when {
-                    req.url.host == "graphql.anilist.co" -> respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus, json)
+                    req.url.host == "graphql.anilist.co" -> {
+                        duringAniList()
+                        respond("""{"data":{"SaveMediaListEntry":{"id":1}}}""", aniListStatus(call.body), json)
+                    }
+
                     req.url.encodedPath.endsWith("/token") -> respond("""{"access_token":"new","refresh_token":"newr","expires_in":3600}""", HttpStatusCode.OK, json)
+
                     req.url.encodedPath.endsWith("/my_list_status") -> respond("{}", malPatch, json)
+
                     else -> respond("", HttpStatusCode.NotFound)
                 }
             },
@@ -181,6 +190,46 @@ class TrackerPushTest {
         calls.clear()
         push()
         assertTrue(calls.isEmpty())
+    }
+
+    private fun refusing(mediaId: String, status: HttpStatusCode): (String) -> HttpStatusCode = { body -> if (body.contains("\"mediaId\":$mediaId,")) status else HttpStatusCode.OK }
+
+    @Test fun aRefusedWorkIsSkippedAndTheRestSync() = runBlocking {
+        signIn(anilist)
+        for (id in listOf("a", "b", "c")) {
+            work(id)
+            link(id, "anilist", (id[0] - 'a' + 1).toString())
+        }
+        aniListStatus = refusing("2", HttpStatusCode.NotFound)
+        val report = push()
+        assertEquals(3, saves().size)
+        assertEquals(mapOf(anilist to 2), report.sent)
+        assertTrue(report.failed.isEmpty())
+        assertEquals(false, library.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+        assertEquals(setOf(LocalKeys.tracked("x", "a"), LocalKeys.tracked("x", "c")), library.prefValue(trackerPushedPref(anilist)).keys)
+    }
+
+    @Test fun tooManyRequestsStopsThePass() = runBlocking {
+        signIn(anilist)
+        for (id in listOf("a", "b")) {
+            work(id)
+            link(id, "anilist", (id[0] - 'a' + 1).toString())
+        }
+        aniListStatus = { HttpStatusCode.TooManyRequests }
+        val report = push()
+        assertEquals(1, saves().size)
+        assertEquals(setOf(anilist), report.failed)
+        assertEquals(false, library.prefValue(trackerAccountPref(anilist))!!.needsLogin)
+    }
+
+    @Test fun aSignOutDuringASendIsNotWrittenBack() = runBlocking {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        aniListStatus = { HttpStatusCode.Unauthorized }
+        duringAniList = { library.set(trackerAccountPref(anilist), null) }
+        push()
+        assertNull(library.prefValue(trackerAccountPref(anilist)))
     }
 
     @Test fun signingOutForgetsWhatWasPushed() = runBlocking {

@@ -32,6 +32,9 @@ public data class TrackerMatch(
 /** The tracker refused the token, or it expired: the user must sign in again. */
 public class TrackerAuthException(message: String) : Exception(message)
 
+/** A tracker answered with an error that is not about the sign-in; [status] is the HTTP-like status when it gave one. */
+public class TrackerApiException(message: String, public val status: Int?) : Exception(message)
+
 /**
  * [work] as a tracker entry. [record], the tracker's own record from a Mihon import, is given only on the first push:
  * it fills a missing score or date and progress never drops below it.

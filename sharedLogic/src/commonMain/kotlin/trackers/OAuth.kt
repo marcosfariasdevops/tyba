@@ -20,10 +20,14 @@ private val random = SecureRandom()
 public fun pkceVerifier(): String = buildString { repeat(64) { append(VERIFIER_ALPHABET[random.nextInt(VERIFIER_ALPHABET.length)]) } }
 
 /** AniList's implicit grant page for [clientId]; its redirect is the one registered for the client. */
-public fun aniListAuthorizeUrl(clientId: String): String = URLBuilder("https://anilist.co/api/v2/oauth/authorize").apply {
+public fun aniListAuthorizeUrl(clientId: String, state: String): String = URLBuilder("https://anilist.co/api/v2/oauth/authorize").apply {
     parameters.append("client_id", clientId)
     parameters.append("response_type", "token")
+    parameters.append("state", state)
 }.buildString()
+
+/** The `state` in an AniList redirect's fragment; null when absent. */
+public fun aniListStateFrom(redirectUrl: String): String? = parseQueryString(Url(redirectUrl).fragment)["state"]
 
 /** MyAnimeList's authorization code page with PKCE plain, where the challenge is [verifier] itself. */
 public fun malAuthorizeUrl(clientId: String, redirect: String, verifier: String, state: String): String = URLBuilder("https://myanimelist.net/v1/oauth2/authorize").apply {
