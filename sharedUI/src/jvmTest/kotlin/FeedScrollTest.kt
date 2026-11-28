@@ -24,7 +24,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,9 +36,12 @@ private const val DAY = 24 * 60 * 60 * 1000L
 
 @OptIn(ExperimentalTestApi::class)
 class FeedScrollTest {
+    private val threads = TestThreads()
     private val now = System.currentTimeMillis()
     private val db = testDatabase()
     private val lib = testLibrary(db)
+
+    @AfterTest fun closeThreads() = threads.close()
 
     init {
         runBlocking {
@@ -72,7 +78,7 @@ class FeedScrollTest {
         onNode(hasScrollToIndexAction()).performScrollToIndex(25)
         waitForIdle()
         addFresh()
-        Thread.sleep(1_000)
+        threads.run { delay(1_000) }
         waitForIdle()
         assertTrue(onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isEmpty())
         onNode(card("Video 24")).assertIsDisplayed()

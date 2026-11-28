@@ -316,8 +316,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
 
     val translated = stringResource(Res.string.player_subtitles_translated, "%s")
     SideEffect { controller.translatedLabel = { translated.replace("%s", displayLanguage(it)) } }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    LaunchedEffect(playing, s.menu, s.controlsFocused) { s.syncAutoHide(playing) }
+    DisposableEffect(Unit) {
+        focus.requestFocus()
+        onDispose {}
+    }
+    DisposableEffect(playing, s.menu, s.controlsFocused) {
+        s.syncAutoHide(playing)
+        onDispose {}
+    }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
     val keys = Modifier
@@ -583,7 +589,10 @@ private fun Controls(
     val loop by controller.loop.collectAsState()
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only when the Comments tab opens
-    LaunchedEffect(comments.below) { comments.below?.nearEnd() }
+    DisposableEffect(comments.below) {
+        comments.below?.nearEnd()
+        onDispose {}
+    }
     val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
     val sleep by controller.sleepTimer.state.collectAsState()
     val options = controller.options.collectAsState().value.orEmpty()

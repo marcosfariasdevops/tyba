@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -13,6 +13,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -27,6 +28,11 @@ private const val BUNDLE = """globalThis.extension = {
   } };"""
 
 class AutoCategoryTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private suspend fun library(on: Boolean = true, videos: Boolean = false): Library {
         val keys = Keys()
         val l = testLibrary()
@@ -205,7 +211,7 @@ class AutoCategoryTest {
         val n = 120
         l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
         val emissions = AtomicInteger()
-        val watch = launch(Dispatchers.Default) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
+        val watch = launch(threads.dispatcher) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
         l.categorizePending()
         assertEquals(n, l.db.itemCategories().observe().first().size)
         withTimeout(5_000) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).first { it.size == n * 2 / 3 } }

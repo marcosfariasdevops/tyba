@@ -222,7 +222,7 @@ public fun Library.seriesSections(
     source,
     chosenSection,
     chosenVolume,
-    cached = { ref -> cachedSectionEntries(source, ref.seriesId, ref.sectionId!!)?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
+    cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
     progressOf = { seriesProgress(source, it) },
     shelfOf = { s, series, volume -> seriesShelf(s, source, series, volume, selectable) },
 )

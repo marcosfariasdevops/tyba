@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.MemoryProbe
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,7 +28,7 @@ private val androidProbe = MemoryProbe {
     }
 }
 
-class TybaApp : Application() {
+class TybaApp(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Application() {
     override fun onCreate() {
         super.onCreate()
         // why: filesDir, the crash store and the history all touch disk, which StrictMode forbids on the main thread (#306)
@@ -57,7 +58,7 @@ class TybaApp : Application() {
             }
         }
         Diagnostics.addProbe(androidProbe)
-        Diagnostics.start(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        Diagnostics.start(CoroutineScope(SupervisorJob() + ioDispatcher))
     }
 
     // why: a trim request is the system saying memory is short; in the history it explains a drop or a kill that follows

@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,7 @@ internal class AdmittedPeers(
     port: Flow<Int?>,
     /** How a tunnel's target is dialed on this device. */
     private val tunnelDial: (String, Int) -> Upstream,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched. */
     onApplied: suspend (Set<String>) -> Unit = {},
 ) {
@@ -116,7 +118,7 @@ internal class AdmittedPeers(
         }
         records.tunnelOpened(peerId)
         try {
-            val up = withContext(Dispatchers.IO) {
+            val up = withContext(ioDispatcher) {
                 try {
                     tunnelDial(request.host, request.port)
                 } catch (e: TunnelException) {

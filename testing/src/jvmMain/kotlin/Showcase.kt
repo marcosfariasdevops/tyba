@@ -327,7 +327,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
         install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
         install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")
-        f.library.openRuntime("fake-channel")!!.use { check(it.creator("fc-full").tabs.size == 5) }
+        checkNotNull(f.library.openRuntime("fake-channel")) { "fake-channel is not installed" }.use { check(it.creator("fc-full").tabs.size == 5) }
     }
 
     /** Every scenario above, in the order they build on each other. */

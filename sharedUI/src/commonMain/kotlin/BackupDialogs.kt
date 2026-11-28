@@ -25,6 +25,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -144,7 +146,7 @@ private fun SectionChecks(offered: List<BackupSection>, picked: SnapshotStateLis
  */
 @Composable
 internal fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: () -> Unit, onConfirm: (Set<BackupSection>) -> Unit) {
-    val picked = remember { mutableStateListOf(*(initial - BackupSection.SECRETS).toTypedArray()) }
+    val picked = remember { (initial - BackupSection.SECRETS).toMutableStateList() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.data_auto_sections)) },
@@ -170,13 +172,16 @@ internal fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: ()
  */
 @Composable
 internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, password: String?) -> Unit) {
-    val picked = remember { mutableStateListOf(*DEFAULT_BACKUP_SECTIONS.toTypedArray()) }
+    val picked = remember { DEFAULT_BACKUP_SECTIONS.toMutableStateList() }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val short = password.isNotEmpty() && password.length < BACKUP_PASSWORD_MIN
     val mismatch = repeat.isNotEmpty() && repeat != password
     val encrypted = password.length >= BACKUP_PASSWORD_MIN && repeat == password
-    LaunchedEffect(encrypted) { if (!encrypted) picked.remove(BackupSection.SECRETS) }
+    DisposableEffect(encrypted) {
+        if (!encrypted) picked.remove(BackupSection.SECRETS)
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.data_backup_title)) },
@@ -224,8 +229,8 @@ internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupS
 @Composable
 internal fun RestoreDialog(preview: RestorePreview, onDismiss: () -> Unit, onConfirm: (trusted: Set<String>, sections: Set<BackupSection>, mode: RestoreMode) -> Unit) {
     val offered = BackupSection.entries.filter { it in preview.sections }
-    val picked = remember(preview) { mutableStateListOf(*offered.toTypedArray()) }
-    val checked = remember(preview) { mutableStateListOf(*preview.repos.filter { it.trustedByDefault }.map { it.url }.toTypedArray()) }
+    val picked = remember(preview) { offered.toMutableStateList() }
+    val checked = remember(preview) { preview.repos.filter { it.trustedByDefault }.map { it.url }.toMutableStateList() }
     var mode by remember(preview) { mutableStateOf(RestoreMode.MERGE) }
     AlertDialog(
         onDismissRequest = onDismiss,

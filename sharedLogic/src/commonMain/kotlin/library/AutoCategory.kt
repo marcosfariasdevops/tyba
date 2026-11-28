@@ -59,7 +59,7 @@ public fun Library.subscriptionCategories(mode: CategoryMode): Flow<Map<SubKey, 
     CategoryMode.OFF -> flowOf(emptyMap())
 
     CategoryMode.CHANNEL -> db.subscriptions().observe().map { subs ->
-        subs.filter { !it.category.isNullOrEmpty() }.associate { it.key to setOf(it.category!!) }
+        subs.mapNotNull { s -> s.category?.takeIf { it.isNotEmpty() }?.let { s.key to setOf(it) } }.toMap()
     }
 
     CategoryMode.VIDEO -> db.itemCategories().observeByCreator().map { rows ->

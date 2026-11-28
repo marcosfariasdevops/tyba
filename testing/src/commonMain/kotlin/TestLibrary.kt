@@ -10,11 +10,12 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
 // why: Room runs queries and invalidation on its own IO dispatcher, which a Compose test clock never sees, so waitForIdle returned before the first rows arrived; Unconfined runs them on the caller, inside the frame the test waits for
-public fun testDatabase(): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.Unconfined).build()
+public fun testDatabase(queryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(queryDispatcher).build()
 
 public fun testLibrary(
     http: HttpClient = HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) { expectSuccess = true },
@@ -24,4 +25,5 @@ public fun testLibrary(
     clock: () -> Long = { now },
     syncHost: SyncHost = SyncHost(),
     tunnel: Tunnel? = null,
-): Library = Library(db, http, extensionHttp, CoroutineScope(Dispatchers.Unconfined), clock, syncHost = syncHost, tunnel = tunnel)
+    dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+): Library = Library(db, http, extensionHttp, CoroutineScope(dispatcher), clock, syncHost = syncHost, tunnel = tunnel)

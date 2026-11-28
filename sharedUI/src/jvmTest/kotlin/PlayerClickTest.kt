@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -30,7 +31,10 @@ class PlayerClickTest {
         setContent {
             TestHost(library, desktop = true) {
                 ui = LocalPlayerUi.current
-                LaunchedEffect(Unit) { ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                DisposableEffect(Unit) {
+                    ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    onDispose {}
+                }
                 ExpandedPlayer(ui, titleBar = false)
             }
         }

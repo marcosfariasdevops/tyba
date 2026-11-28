@@ -43,23 +43,28 @@ private fun Map<String, List<String>>.list(key: String): List<String> = this[key
 public fun parseWireGuardConfig(name: String, text: String): WireGuardConfig {
     if (text.toByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
     var seenInterface = false
-    var current: MutableMap<String, MutableList<String>>? = null
+    var section: String? = null
     val iface = mutableMapOf<String, MutableList<String>>()
     val peers = mutableListOf<MutableMap<String, MutableList<String>>>()
+    fun current() = when (section) {
+        "interface" -> iface
+        "peer" -> peers.last()
+        else -> null
+    }
     for (raw in text.lineSequence()) {
         val line = raw.substringBefore('#').substringBefore(';').trim()
         if (line.isEmpty()) continue
         if (line.startsWith("[") && line.endsWith("]")) {
-            current = when (line.substring(1, line.length - 1).trim().lowercase()) {
-                "interface" -> iface.also { seenInterface = true }
-                "peer" -> mutableMapOf<String, MutableList<String>>().also { peers += it }
+            section = when (line.substring(1, line.length - 1).trim().lowercase()) {
+                "interface" -> "interface".also { seenInterface = true }
+                "peer" -> "peer".also { peers += mutableMapOf<String, MutableList<String>>() }
                 else -> null
             }
             continue
         }
         val eq = line.indexOf('=')
         if (eq < 0) continue
-        current?.getOrPut(line.substring(0, eq).trim().lowercase()) { mutableListOf() }?.add(line.substring(eq + 1).trim())
+        current()?.getOrPut(line.substring(0, eq).trim().lowercase()) { mutableListOf() }?.add(line.substring(eq + 1).trim())
     }
     if (!seenInterface) throw WireGuardConfigException(ConfigProblem.NO_INTERFACE)
     val privateKey = iface["privatekey"]?.firstOrNull()?.takeIf { it.isNotEmpty() } ?: throw WireGuardConfigException(ConfigProblem.NO_PRIVATE_KEY)

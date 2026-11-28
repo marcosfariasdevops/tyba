@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineContract
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 /** A libmpv stand-in: properties in a map; mute and volume persist across loads like the real one. */
 private class TestMpv : MpvPort {
@@ -28,7 +28,9 @@ private class TestMpv : MpvPort {
 
 class MpvEngineContractTest : EngineContract() {
     private val mpv = TestMpv()
-    override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
+    override fun engine(): PlayerEngine = engineOn()
+
+    private fun engineOn() = MpvEngine(CoroutineScope(UnconfinedTestDispatcher()), mpv, autoPoll = false)
     override suspend fun startPlayback(e: PlayerEngine) {
         mpv.props["time-pos"] = "1.0"
         mpv.props["core-idle"] = "no"

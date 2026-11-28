@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -61,8 +62,8 @@ public object Diagnostics {
     }
 
     /** Samples every [everyMillis] until [scope] ends. */
-    public fun start(scope: CoroutineScope, everyMillis: Long = SAMPLE_EVERY_MILLIS) {
-        scope.launch(Dispatchers.IO) {
+    public fun start(scope: CoroutineScope, everyMillis: Long = SAMPLE_EVERY_MILLIS, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             while (true) {
                 memory?.add(sample())
                 delay(everyMillis)

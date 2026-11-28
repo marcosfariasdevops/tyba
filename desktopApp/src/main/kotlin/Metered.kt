@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,8 +25,8 @@ internal fun portalSaysMetered(): Boolean = runCatching {
 }.getOrDefault(false)
 
 // shortcut: polls every 30 s instead of subscribing to the portal's "changed" signal; upgrade if a switch must apply sooner
-internal fun trackMetered(library: Library, scope: CoroutineScope) {
-    scope.launch(Dispatchers.IO) {
+internal fun trackMetered(library: Library, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+    scope.launch(ioDispatcher) {
         while (true) {
             library.metered.value = portalSaysMetered()
             delay(30.seconds)

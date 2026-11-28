@@ -69,7 +69,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-@Composable
 internal fun trackerName(service: TrackerService): String = if (service == TrackerService.ANILIST) "AniList" else "MyAnimeList"
 
 private const val MAL_MIN_QUERY = 3

@@ -69,8 +69,8 @@ public suspend fun Library.splitCategoriesOnce(): Boolean {
         tx.immediateTransaction {
             val subs = db.subscriptions().list()
             var kept = false
-            for (g in db.groups().list().filter { it.isCategory }) {
-                val category = g.autoCategory!!
+            for (g in db.groups().list()) {
+                val category = g.autoCategory ?: continue
                 val expected = subs.filter { it.category == category }.map { it.key }.toSet()
                 val members = db.groups().membersOf(g.id).map { SubKey(it.source, it.creatorId) }.toSet()
                 val untouched = g.name == category && g.types.isEmpty() && g.sources.isEmpty() && !g.allChannels && g.rule == null && members == expected
@@ -78,7 +78,7 @@ public suspend fun Library.splitCategoriesOnce(): Boolean {
                 kept = true
                 db.groups().update(listOf(g.copy(autoCategory = null)))
             }
-            for ((category, ofCategory) in subs.filter { !it.category.isNullOrEmpty() }.groupBy { it.category!! }) {
+            for ((category, ofCategory) in subs.mapNotNull { s -> s.category?.takeIf { it.isNotEmpty() }?.let { it to s } }.groupBy({ it.first }, { it.second })) {
                 if (db.groups().byAutoCategory(category) != null) continue
                 val rebuilt = newCategory(category)
                 db.groups().addMembers(ofCategory.map { GroupMember(rebuilt.id, it.source, it.creatorId) })

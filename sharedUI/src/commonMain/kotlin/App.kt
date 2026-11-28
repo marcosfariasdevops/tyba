@@ -204,7 +204,10 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             }
             val queueFeedback = remember { QueueFeedback() }
             val search = remember { BrowseSession(library, scope) }
-            LaunchedEffect(library) { library.start(backupFolder = autoBackupFolder(library)) }
+            DisposableEffect(library) {
+                library.start(backupFolder = autoBackupFolder(library))
+                onDispose {}
+            }
             val chrome = MaterialTheme.colorScheme.surfaceContainer
             val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
             if (pip) {
@@ -243,7 +246,10 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             }
             // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
             val screen = screenName(nav.currentBackStackEntry?.destination)
-            LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
+            DisposableEffect(screen) {
+                if (screen != null) Diagnostics.mark("screen $screen")
+                onDispose {}
+            }
             val inSettings = navigator.inSettings
             var showHelp by remember { mutableStateOf(false) }
             var typing by remember { mutableStateOf(false) }
@@ -266,7 +272,10 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
             val scanned = pairLink?.collectAsState()?.value
             if (pairLink != null && scanned != null) {
-                LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
+                DisposableEffect(scanned) {
+                    navigator.openSettings(SettingsCategory.DEVICES)
+                    onDispose {}
+                }
                 PairDialog(library, scanned) { pairLink.value = null }
             }
             // why: its exporter reports through Notices, which the content below provides only further down
@@ -331,11 +340,12 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                         )
                     }
                 }
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     if (reopenLanguageSettings) {
                         reopenLanguageSettings = false
                         navigator.openSettings(SettingsCategory.LANGUAGE)
                     }
+                    onDispose {}
                 }
                 val icon: @Composable (Destination) -> Unit = { d ->
                     val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }

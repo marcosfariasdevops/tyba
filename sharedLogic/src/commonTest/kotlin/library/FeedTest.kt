@@ -4,11 +4,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -17,6 +17,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -31,6 +32,11 @@ private const val BUNDLE = """globalThis.extension = { async uploads(id) { retur
   { id: "u2", type: "video", title: "U2", url: "https://e/2", creator: { id: "z", name: "Zed" } } ] }; } };"""
 
 class FeedTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val items = listOf(
         item("1", "a", "c1", ContentType.VIDEO),
         item("2", "a", "c2", ContentType.PODCAST),
@@ -202,7 +208,7 @@ class FeedTest {
         )
         l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
         val emissions = AtomicInteger()
-        val watch = launch(Dispatchers.Default) { l.feed(none, limit = n).collect { emissions.incrementAndGet() } }
+        val watch = launch(threads.dispatcher) { l.feed(none, limit = n).collect { emissions.incrementAndGet() } }
         assertEquals(n, l.refresh().refreshed)
         withTimeout(5_000) { l.feed(none, limit = n).first { it.size == n } }
         delay(300)

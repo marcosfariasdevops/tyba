@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -47,7 +47,12 @@ class MpvHlsQualityTest {
         v720.m3u8
     """.trimIndent()
     private val mpv = OpensMpv()
-    private val engine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> master }, io = Dispatchers.Unconfined)
+    private val engine = inlineEngine(mpv) { master }
+
+    private fun inlineEngine(port: MpvPort, playlist: () -> String?): MpvEngine {
+        val dispatcher = UnconfinedTestDispatcher()
+        return MpvEngine(CoroutineScope(dispatcher), port, autoPoll = false, fetch = { _, _, _ -> playlist() }, io = dispatcher)
+    }
     private val url = "https://h/master.m3u8"
 
     @Test fun opensTheVariantUnderTheCapAndOffersEverySize() {
@@ -75,7 +80,7 @@ class MpvHlsQualityTest {
     }
 
     @Test fun anUnreadableMasterFallsBackToTheTracks() {
-        val e = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> null }, io = Dispatchers.Unconfined)
+        val e = inlineEngine(mpv) { null }
         e.load(MediaSource(url, StreamKind.HLS, maxHeight = 720, title = "v"))
         assertEquals("max", mpv.loads.single().second)
         mpv.playing(1.0, 1440)

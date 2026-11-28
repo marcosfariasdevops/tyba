@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,8 +39,8 @@ internal fun inhibitFlags(awake: Awake): Long = when (awake) {
 }
 
 // why: the XDG Inhibit portal answers inside the Flatpak sandbox and on GNOME and KDE alike; the inhibition lasts until its request is closed
-internal fun inhibitWhilePlaying(controller: PlayerController, library: Library, scope: CoroutineScope) {
-    scope.launch(Dispatchers.IO) {
+internal fun inhibitWhilePlaying(controller: PlayerController, library: Library, scope: CoroutineScope, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
+    scope.launch(ioDispatcher) {
         val bus: DBusConnection = runCatching { DBusConnectionBuilder.forSessionBus().withShared(false).build() }.getOrNull() ?: return@launch
         var held: DBusPath? = null
         controller.awake(library).collect { awake ->

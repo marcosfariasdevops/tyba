@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -178,7 +179,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
     val hasLinks = !links?.links.isNullOrEmpty()
     // why: the chip is screen-local; with no media link left it must not keep hiding everything
-    LaunchedEffect(hasLinks, links) { if (links != null && !hasLinks) linksOnly = false }
+    DisposableEffect(hasLinks, links) {
+        if (links != null && !hasLinks) linksOnly = false
+        onDispose {}
+    }
     val visible = if (linksOnly) rows?.filterIsInstance<SubscriptionRow.Linked>() else rows
     val latestRows by rememberUpdatedState(visible.orEmpty())
     LaunchedEffect(gridState) {

@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,12 +52,14 @@ private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(30_000) {
 private fun episode(id: String) = PlayItem(RSS_SOURCE, id, ContentType.PODCAST, "Episode $id", "https://x/$id.mp3", durationSeconds = 3_600)
 
 class HandoffTest {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val threads = TestThreads()
+    private val scope = threads.scope()
     private val players = mutableListOf<Player>()
 
     @AfterTest fun stop() = runBlocking {
         players.forEach { it.library.deviceSync.stop() }
         scope.cancel()
+        threads.close()
     }
 
     private suspend fun pairedPair(): Pair<Player, Player> {

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -193,7 +194,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
 internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route: BrowseResultsRoute, onBack: () -> Unit) {
     val search = session.resultsSearch
     // why: the same page again (back from a card) keeps its results; another source or query starts over
-    LaunchedEffect(route) {
+    DisposableEffect(route) {
         if (session.resultsFor != route) {
             session.resultsFor = route
             search.clear()
@@ -202,6 +203,7 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
         } else {
             search.setScope(listOf(route.source))
         }
+        onDispose {}
     }
     val st by search.state.collectAsState()
     val end by search.end.collectAsState()

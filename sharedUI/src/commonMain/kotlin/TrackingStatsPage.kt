@@ -69,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_scores
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_works
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_years
 import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 
 /**
  * ADR 0070, #147: Statistics. Four figures as tiles, the lists as a donut beside its legend, then how scores spread and works
@@ -273,9 +274,9 @@ private fun percent(n: Int, total: Int): String = if (total == 0) "0%" else "${1
 /** The mean in the scale's own terms, with one decimal where the scale has whole steps. */
 private fun meanScore(mean: Double, scale: ScoreScale): String = when (scale) {
     ScoreScale.POINT_100 -> mean.toInt().toString()
-    ScoreScale.STARS_5 -> "%.1f".format(mean / 20)
+    ScoreScale.STARS_5 -> "%.1f".format(Locale.getDefault(), mean / 20)
     ScoreScale.FACES_3 -> scale.format(mean.toInt())
-    else -> "%.1f".format(mean / 10)
+    else -> "%.1f".format(Locale.getDefault(), mean / 10)
 }
 
 @Composable

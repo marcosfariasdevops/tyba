@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.getLimited
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 
@@ -47,7 +46,7 @@ public class MihonPreview internal constructor(internal val backup: MBackup) {
 private fun MManga.displayTitle(): String = title.ifBlank { chapterPath(url).trim('/') }.ifBlank { url }
 
 /** Reads [bytes] as a Mihon backup and writes nothing; throws [BackupRejected] when it is not one. */
-public suspend fun Library.previewMihon(bytes: ByteArray): MihonPreview = withContext(Dispatchers.Default) { MihonPreview(decodeMihonBackup(bytes)) }
+public suspend fun Library.previewMihon(bytes: ByteArray): MihonPreview = withContext(defaultDispatcher) { MihonPreview(decodeMihonBackup(bytes)) }
 
 /** Base URL of each source id the fetched indexes list; [failed]: repos whose index could not be read. */
 public data class SourceHosts(val baseUrls: Map<Long, String>, val failed: List<String>)

@@ -126,9 +126,9 @@ public fun matchGroups(items: List<FeedItem>): List<List<FeedItem>> {
     val groups = ArrayList<MutableList<Norm>>()
     var open = 0
     for (c in sorted) {
-        val p = c.published!!
+        val p = checkNotNull(c.published)
         // why: sorted by date, so a group whose first item is older than the window can take nothing more
-        while (open < groups.size && p - groups[open][0].published!! > MATCH_PUBLISHED_MILLIS) open++
+        while (open < groups.size && p - checkNotNull(groups[open][0].published) > MATCH_PUBLISHED_MILLIS) open++
         var joined = false
         for (i in open until groups.size) {
             val g = groups[i]

@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -66,7 +67,7 @@ internal enum class BarKind { Small, Search, Medium }
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 internal class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
-    val connection: NestedScrollConnection get() = (top?.nestedScrollConnection ?: search?.nestedScrollConnection)!!
+    val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
 }
 
 /** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */
@@ -154,9 +155,10 @@ internal fun ScreenSearchBar(
     val expanded = !inline && state.targetValue == SearchBarValue.Expanded
     var wasExpanded by remember { mutableStateOf(false) }
     // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
-    LaunchedEffect(expanded) {
+    DisposableEffect(expanded) {
         if (wasExpanded && !expanded && spec.clearOnCollapse) spec.onQuery("")
         wasExpanded = expanded
+        onDispose {}
     }
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(

@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import kotlinx.coroutines.CoroutineDispatcher
@@ -74,7 +75,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainCoroutineDispatcher
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
@@ -83,9 +83,11 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.Locale
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import androidx.compose.ui.test.click as mouseClick
 
@@ -109,6 +111,7 @@ private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoro
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Journey {
+    private val threads = TestThreads()
     private val file = File(checkNotNull(System.getProperty("journey.file")) { "journey.file is not set: run through the :desktopApp:journey task" })
     private val out = File(checkNotNull(System.getProperty("journey.out"))).apply { mkdirs() }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
@@ -143,7 +146,7 @@ class Journey {
             deleteRecursively()
             mkdirs()
         }
-        val names = (1..3).map { "%03d.png".format(it) }
+        val names = (1..3).map { "%03d.png".format(Locale.ROOT, it) }
         names.forEachIndexed { i, name ->
             val img = BufferedImage(1000, 1500, BufferedImage.TYPE_INT_RGB)
             val g = img.createGraphics()
@@ -167,6 +170,8 @@ class Journey {
             ),
         )
     }
+
+    @AfterTest fun closeThreads() = threads.close()
 
     @Test
     fun run() {
@@ -195,8 +200,8 @@ class Journey {
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
-            CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            threads.scope(),
+            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
@@ -255,7 +260,7 @@ class Journey {
 
     private fun ComposeUiTest.capture(name: String) {
         settle(1000)
-        val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(++shots, name)
+        val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(Locale.ROOT, ++shots, name)
         ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$base.png"))
         File(out, "$base.tree.txt").writeText(onAllNodes(isRoot()).printToString(Int.MAX_VALUE))
         log("      shot $base.png, $base.tree.txt")

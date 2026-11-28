@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,7 +75,10 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     val remove by rememberUpdatedState(onRemove)
-    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) remove() }
+    DisposableEffect(state.currentValue) {
+        if (state.currentValue != SwipeToDismissBoxValue.Settled) remove()
+        onDispose {}
+    }
     val reduce = reduceMotion()
     SwipeToDismissBox(state, backgroundContent = {
         val past = state.targetValue != SwipeToDismissBoxValue.Settled

@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -32,11 +33,11 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -45,6 +46,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -74,8 +76,6 @@ private fun chapter(id: String) = PlayItem(SOURCE, id, ContentType.COMIC, "Chapt
 
 private fun pagesOf(id: String, n: Int) = Pages(List(n) { PageImage("http://img/$id/${it + 1}.png", 100 + it, 200) }, mapOf("Referer" to "http://ref/"))
 
-private suspend fun until(cond: suspend () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
-
 private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null) {
     var now = 1_000_000L
     val keys = Keys()
@@ -86,7 +86,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
             sourceCalls.incrementAndGet()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("chapter").toFile().also { it.deleteOnExit() }
@@ -128,6 +128,14 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
 }
 
 class ChapterTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    // why: Room flows run on real time, outside the test scheduler
+    private suspend fun until(cond: suspend () -> Boolean) = threads.run { withTimeout(5_000) { while (!cond()) delay(10) } }
+
     @Test fun downloadsEveryPageInOrderIntoOneFolder() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 3) }
@@ -277,7 +285,7 @@ class ChapterTest {
     }
 
     @Test fun startMarksADoneChapterWithoutItsFolderMissing() = runBlocking<Unit> {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = ChapterEnv(scope = scope)
         t.dao.upsert(DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = File(t.a, "nope").path, pagesDone = 2, pageCount = 2, createdAtMillis = 1))
         t.m.start()

@@ -25,8 +25,8 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.nio.file.Files
@@ -69,7 +69,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { 1_000_000L },
     )
     val dir: File = Files.createTempDirectory("series").toFile().also { it.deleteOnExit() }

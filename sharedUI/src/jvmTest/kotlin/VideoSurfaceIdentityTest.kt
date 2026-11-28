@@ -20,9 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -56,12 +56,15 @@ class VideoSurfaceIdentityTest {
     @Test fun fullscreenToggleKeepsTheSameSurface() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
             TestHost(library) {
                 val player = remember { ui }
                 androidx.compose.runtime.CompositionLocalProvider(LocalPlayerUi provides player) {
-                    LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                    DisposableEffect(Unit) {
+                        player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                        onDispose {}
+                    }
                     ExpandedPlayer(player, titleBar = true)
                 }
             }
@@ -84,12 +87,15 @@ class VideoSurfaceIdentityTest {
     @Test fun miniPlayerDrawsTheVideoBeforeStatsArrive() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
+        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(UnconfinedTestDispatcher())), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
             TestHost(library) {
                 val player = remember { ui }
                 androidx.compose.runtime.CompositionLocalProvider(LocalPlayerUi provides player) {
-                    LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                    DisposableEffect(Unit) {
+                        player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                        onDispose {}
+                    }
                     FloatingPlayer(player, Modifier)
                 }
             }

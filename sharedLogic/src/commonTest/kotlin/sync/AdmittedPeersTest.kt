@@ -8,7 +8,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -58,10 +60,14 @@ private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
 }
 
 class AdmittedPeersTest {
+    private val threads = TestThreads(MAX_TUNNELS + 8)
     private val all = mutableListOf<Peers>()
     private fun peers(id: String) = Peers(id).also { all += it }
 
-    @AfterTest fun close() = all.forEach { it.close() }
+    @AfterTest fun close() {
+        all.forEach { it.close() }
+        threads.close()
+    }
 
     private val request = Message.Tunnel("media.example", 443)
 
@@ -136,7 +142,7 @@ class AdmittedPeersTest {
         p.member("peer")
         p.library.set(RelayOnPref, true)
         val release = CompletableDeferred<Unit>()
-        val held = (1..MAX_TUNNELS).map { async(Dispatchers.Default) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
+        val held = (1..MAX_TUNNELS).map { async(threads.dispatcher) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
         soon { p.records.tunnels.value["peer"]?.takeIf { it == MAX_TUNNELS } }
         val pipe = Pipe()
         p.admitted.serveTunnel("peer", request, pipe.b, admit = {}) { error("no bridge") }
@@ -168,7 +174,7 @@ class AdmittedPeersTest {
             x.library.db.sync().putPeer(SyncPeer(other))
         }
         val pipe = Pipe()
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(threads.dispatcher)
         val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }

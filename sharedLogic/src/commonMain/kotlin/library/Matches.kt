@@ -11,7 +11,6 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -289,7 +288,7 @@ public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> = combine(db.su
         seriesSuggestion(p, items(p.first), items(p.second), type(p.first), type(p.second))
     }
     (channels + series).sortedWith(compareByDescending<LinkSuggestion> { it.weight }.thenBy { it.a.name.lowercase() })
-}.flowOn(Dispatchers.Default)
+}.flowOn(defaultDispatcher)
 
 // why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
 private const val FEED_DEBOUNCE_MILLIS = 3_000L

@@ -251,7 +251,10 @@ internal fun BrowseFrame(
     val everything = ss.sources.map { it.key }
     val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
     // why: a page under another one in the back stack can still be composed while it slides away; only the place that is shown sets what the search asks
-    LaunchedEffect(keys) { if (session.place == place) session.search.setScope(keys) }
+    DisposableEffect(keys) {
+        if (session.place == place) session.search.setScope(keys)
+        onDispose {}
+    }
     val view = st.view(false)
     val searching = view.searching
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }

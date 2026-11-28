@@ -70,8 +70,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minut
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -96,7 +96,7 @@ class NetworkSettingsTest {
         AllowedIPs = 0.0.0.0/0
     """.trimIndent()
 
-    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = CoroutineScope(Dispatchers.Unconfined), clock = c, tunnel = FakeTunnel()) }).library
+    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = CoroutineScope(UnconfinedTestDispatcher()), clock = c, tunnel = FakeTunnel()) }).library
 
     private fun seeded(): Library = tunnelLibrary().also { l ->
         runBlocking {

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,13 +63,13 @@ public data class PeerOverview(
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */
-internal class PeerRecords(private val library: Library, private val store: SyncStore) {
+internal class PeerRecords(private val library: Library, private val store: SyncStore, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
     private val dao get() = library.db.sync()
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
     private val writesJob = SupervisorJob()
-    private val writes = CoroutineScope(Dispatchers.IO + writesJob)
+    private val writes = CoroutineScope(ioDispatcher + writesJob)
 
     private val _status = MutableStateFlow<Map<String, PeerStatus>>(emptyMap())
     val status: StateFlow<Map<String, PeerStatus>> = _status.asStateFlow()

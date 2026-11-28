@@ -273,8 +273,9 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
             if (reduce || card == IntSize.Zero) position.snapTo(to) else position.animateTo(to, spring(stiffness = Spring.StiffnessMediumLow))
         }
         LaunchedEffect(target, card) { if (!dragging) settle(target) }
-        LaunchedEffect(anchor, area) {
+        DisposableEffect(anchor, area) {
             player.floatingLift = with(density) { area.snackbarLift(anchor, Sizes.snackbarMax.roundToPx().coerceAtMost(area.width)).toDp() }
+            onDispose {}
         }
         val labels = MiniPlayerAnchor.entries.map { it to stringResource(it.moveLabel()) }
         val open = stringResource(Res.string.shell_open_player)

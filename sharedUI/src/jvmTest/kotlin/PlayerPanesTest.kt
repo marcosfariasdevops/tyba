@@ -43,10 +43,11 @@ class PlayerPanesTest {
                     onDispose { dispatcher?.removeInput(input) }
                 }
                 systemBack = { input.backCompleted() }
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
                     ui.platform.engine.pause()
                     ui.expanded = true
+                    onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
                 ExpandedPlayer(ui, titleBar = false)

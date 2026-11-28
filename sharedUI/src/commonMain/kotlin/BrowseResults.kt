@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -92,7 +93,10 @@ internal fun SearchResults(
     }
     // why: loading more pages also sets loading, so the indicator shows only for a pull
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(st.loading) { if (!st.loading) pulled = false }
+    DisposableEffect(st.loading) {
+        if (!st.loading) pulled = false
+        onDispose {}
+    }
     RefreshBox(pulled && st.loading, {
         pulled = true
         session.submit(st.searched)

@@ -28,7 +28,7 @@ public data class Watch(val tier: WatchTier, val score: Double)
 public val UNWATCHED: Watch = Watch(WatchTier.RARE, 0.0)
 
 /** Watch tiers per channel from [history]: Frequent = watched in the last 30 days, Occasional = within 6 months, Rare = the rest (absent from the map). */
-public fun watchTiers(history: List<HistoryEntry>, now: Long): Map<SubKey, Watch> = history.filter { it.creatorId != null }.groupBy { SubKey(it.source, it.creatorId!!) }.mapValues { (_, views) ->
+public fun watchTiers(history: List<HistoryEntry>, now: Long): Map<SubKey, Watch> = history.mapNotNull { h -> h.creatorId?.let { SubKey(h.source, it) to h } }.groupBy({ it.first }, { it.second }).mapValues { (_, views) ->
     val newest = now - views.maxOf { it.lastWatchedAtMillis }
     val tier = when {
         newest <= FREQUENT_WINDOW_MILLIS -> WatchTier.FREQUENT

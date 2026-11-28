@@ -128,7 +128,7 @@ public fun chatSession(
                 send(ChatEvent.Unavailable(it))
                 return@channelFlow
             }
-            val conn = connector.connect(ep.url!!, ep.binary)
+            val conn = connector.connect(checkNotNull(ep.url) { "chat endpoint has no url" }, ep.binary)
             try {
                 ep.send.forEach { conn.sendFrame(it, ep.binary) }
                 send(ChatEvent.Connected)
@@ -174,5 +174,5 @@ public suspend fun Library.hasChat(source: String, sourceId: String? = null): Bo
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    callSourceOrNull(source, sourceId) { emitAll(chatSession(it, itemId, chatConnector)) } ?: emit(ChatEvent.Failed(notInstalled(source).message!!))
+    callSourceOrNull(source, sourceId) { emitAll(chatSession(it, itemId, chatConnector)) } ?: emit(ChatEvent.Failed(notInstalled(source).message.orEmpty()))
 }

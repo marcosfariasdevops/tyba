@@ -12,9 +12,9 @@ public open class ExtensionRejected(message: String, cause: Throwable? = null) :
 private val ID = Regex("[a-z0-9][a-z0-9.-]{0,63}")
 
 internal fun semver(v: String): Triple<Int, Int, Int> {
-    val parts = v.split('.').map { it.toIntOrNull() }
-    if (parts.size != 3 || parts.any { it == null || it < 0 }) throw ExtensionRejected("bad version: $v")
-    return Triple(parts[0]!!, parts[1]!!, parts[2]!!)
+    val parts = v.split('.').map { it.toIntOrNull() ?: -1 }
+    if (parts.size != 3 || parts.any { it < 0 }) throw ExtensionRejected("bad version: $v")
+    return Triple(parts[0], parts[1], parts[2])
 }
 
 internal operator fun Triple<Int, Int, Int>.compareTo(o: Triple<Int, Int, Int>): Int = compareValuesBy(this, o, { it.first }, { it.second }, { it.third })

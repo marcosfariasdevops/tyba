@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -95,7 +96,7 @@ class TunnelControlProviderTest {
         lib.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("ca-1") }
         lib.set(TunnelRelaysPref, ProviderRelays(Long.MAX_VALUE / 2, listOf(de1, ca2, ca1)))
-        Thread.sleep(300)
+        delay(300)
         assertEquals(listOf("ca-1"), tunnel.started)
     }
 

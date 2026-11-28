@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,10 @@ internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String)
         onDismiss()
         onSave(note)
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    DisposableEffect(Unit) {
+        focus.requestFocus()
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

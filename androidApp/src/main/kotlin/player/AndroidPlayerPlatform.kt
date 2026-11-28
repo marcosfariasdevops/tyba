@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,7 +53,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.ref.WeakReference
 
-class AndroidPlayerPlatform private constructor(private val context: Context) : PlayerPlatform {
+class AndroidPlayerPlatform private constructor(
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : PlayerPlatform {
     val media3 = Media3Engine(context)
     override val engine = media3
 
@@ -149,7 +153,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
     private suspend fun saveFrame(): String? {
         val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             runCatching {
                 val now = System.currentTimeMillis()
                 val name = screenshotName(now)
@@ -163,7 +167,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
                         put(MediaStore.Images.Media.IS_PENDING, 1)
                     }
                     val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
-                    r.openOutputStream(uri)!!.use { it.write(png) }
+                    checkNotNull(r.openOutputStream(uri)) { "no output stream for $uri" }.use { it.write(png) }
                     r.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                     "Pictures/tyba/$name"
                 } else {

@@ -3,17 +3,25 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.runDeviceSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReachableTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     @Test fun syncRunsOnlyWhileOnAndAllowedOrReachable() {
         assertTrue(syncShouldRun(on = true, allowed = true, reachable = false))
         assertTrue(syncShouldRun(on = true, allowed = false, reachable = true))
@@ -26,7 +34,7 @@ class ReachableTest {
     @Test fun aMeteredNetworkStopsSyncAndUnmeteredStartsItAgain() = runBlocking {
         val l = testLibrary()
         l.set(SyncOnPref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(unmetered = false)
@@ -42,7 +50,7 @@ class ReachableTest {
     @Test fun batterySaverOffScreenStopsSync() = runBlocking {
         val l = testLibrary()
         l.set(SyncOnPref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (!l.deviceSync.isRunning) delay(10) }
             l.syncHost.network.value = SyncNetwork(powerSave = true)
@@ -58,7 +66,7 @@ class ReachableTest {
         val l = testLibrary()
         l.set(SyncOnPref, true)
         l.set(SyncReachablePref, true)
-        val job = launch(Dispatchers.Default) { l.runDeviceSync() }
+        val job = launch(threads.dispatcher) { l.runDeviceSync() }
         try {
             withTimeout(10_000) { while (l.deviceSync.boundPort.value == null) delay(10) }
             l.syncHost.deviceSyncAllowed.value = false
