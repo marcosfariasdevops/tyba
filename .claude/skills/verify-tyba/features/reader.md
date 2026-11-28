@@ -9,7 +9,7 @@ A comic chapter (ADR 0069) opens in the reader instead of the player, from every
 - `reader-vertical`: the column, page gap none, small, large; the 800x12000 strips of Fixture Webtoon in slices.
 - `reader-progress`: the page is written to history (`history.positionMillis` is the 0-based page, `durationMillis` the page count); Continue lands on it.
 - `reader-next`: past the last page the next chapter opens; at the end of the work an end card shows. With chapters missing in between (the Fake Comics mirror goes 1, 3) the end page warns and waits for `Read next`; before the first page a start page names the previous chapter or says it is the first.
-- `reader-details` (#155): the page chip (`1 / 3`) while the bars are hidden (`middle` toggles them), the settings sheet's tabs (Reading, Layout, Display; ADR 0094), its close button.
+- `reader-details` (#155): the page chip (`1 / 3`) while the bars are hidden (`middle` toggles them), the settings sheet's tabs (Reading, Layout, Display; ADR 0104), its close button.
 
 ## How to get to it (user POV)
 
@@ -32,7 +32,7 @@ Preconditions:
 
 - zoomimage must run on the Swing event thread on desktop. The journey runs its steps there, with a Main dispatcher that runs worker resumptions on the test clock (`EventThreadMain` in `Journey.kt`); a test that opens the reader off that thread fails with "This method must be executed in the UI thread".
 - The app stays in the semantics tree under the reader, so a `click` on a label the series page also shows can hit the page behind. Close the reader first.
-- Every change in the sheet is saved for the open work (ADR 0094); Settings > Reader holds the defaults, and Use defaults in the sheet drops the work's values.
+- Every change in the sheet is saved for the open work (ADR 0104); Settings > Reader holds the defaults, and Use defaults in the sheet drops the work's values.
 - The settings sheet opens full height and covers the scrim's middle, so close it with `desc Close reading settings`, not `desc Close sheet`; Escape does not close it.
 - Keys go to the reader through `key <name>` (`Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape`).
 - Pinch and touch-drag zoom are not proven here (no multi-touch on desktop). Android needs a device.

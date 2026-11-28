@@ -234,7 +234,7 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
     }
 }
 
-// why: which networks sync may use is an Android matter (ADR 0092); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
+// why: which networks sync may use is an Android matter (ADR 0102); the Wi-Fi name needs the location permission, so picking the list or adding a network asks for it first
 @Composable
 private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
     val policy = rememberPref(library, SyncNetworkPolicyPref)

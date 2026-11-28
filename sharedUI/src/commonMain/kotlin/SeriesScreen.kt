@@ -300,7 +300,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
-                // why: ADR 0080, 0093, from a medium pane the shelf and the chosen volume's entries sit side by side
+                // why: ADR 0080, 0103, from a medium pane the shelf and the chosen volume's entries sit side by side
                 val volumePanes = body.shelved && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
                     refreshing = true
@@ -401,7 +401,7 @@ internal class SeriesBody(
     val info: SeriesInfo?,
     /** The series opens in the reader (a comic). */
     val comic: Boolean,
-    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0093). */
+    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0103). */
     val shelved: Boolean,
     val sections: List<Section>,
     val section: Section?,
@@ -411,7 +411,7 @@ internal class SeriesBody(
     val select: (String) -> Unit,
     /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
     val more: (String) -> Unit,
-    /** The shelf (ADR 0088, 0093); null for a series that is not shelved, and until the series is known. */
+    /** The shelf (ADR 0088, 0103); null for a series that is not shelved, and until the series is known. */
     val shelf: SeriesShelf? = null,
     val shelfState: ShelfState? = null,
     /** The page can act on picked chapters (a media link's series tab cannot). */
@@ -537,7 +537,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 }
 
 /**
- * The entry picker of a shelved series (#150, ADR 0093): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
+ * The entry picker of a shelved series (#150, ADR 0103): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
  * the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -31,6 +31,8 @@ kotlin {
             implementation(projects.testing)
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
+            implementation(libs.turbine)
+            implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
         }
     }

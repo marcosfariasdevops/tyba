@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -42,7 +43,8 @@ class LayoutSectionsTest {
             runComposeUiTest {
                 val lib = seeded(screen, density)
                 setContent { TestHost(lib) { content(lib) } }
-                waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(shown).fetchSemanticsNodes().isNotEmpty() }
+                // why: the density and the rows come from Room on another dispatcher, which waitForIdle does not wait for (#316)
+                waitUntilAtLeastOneExists(hasTestTag(shown), 5_000)
                 onNodeWithTag(hidden).assertDoesNotExist()
             }
         }

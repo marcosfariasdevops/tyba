@@ -50,7 +50,7 @@ public data class SeriesSectionsState(
     val pages: Map<String, SectionPage> = emptyMap(),
     /** History of every loaded entry, by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
-    /** The shelf (ADR 0088, 0093) once a shelved series is known; null for any other series. */
+    /** The shelf (ADR 0088, 0103) once a shelved series is known; null for any other series. */
     val shelf: SeriesShelf? = null,
 )
 

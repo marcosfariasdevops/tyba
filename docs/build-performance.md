@@ -11,7 +11,7 @@ What the build does with each recommendation of Gradle's [performance guide](htt
 | New worktree, commit already built elsewhere (the CI case) | 108 s | 6 s |
 | Nothing changed (same worktree) | 3 s | 3 s |
 
-Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran, because multiplatform test tasks were kept out of the cache. [ADR 0096](adr/0096-multiplatform-test-tasks-are-cached.md) caches them.
+Before: `:sharedUI:jvmTest` (91 s) and `:sharedLogic:jvmTest` (55 s) always ran, because multiplatform test tasks were kept out of the cache. [ADR 0105](adr/0105-multiplatform-test-tasks-are-cached.md) caches them.
 
 To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/profile/*.html`. To see why a task missed the cache: `-Dorg.gradle.caching.debug=true`, then compare the input hashes it prints in two checkouts. Build scans (`--scan`) upload to a public service, so they are not used here.
 
@@ -48,3 +48,16 @@ One check job runs `./gradlew check koverXmlReport` and then `mstack check` in t
 - With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
 
 Split it again if the runner gets more slots and the memory for them.
+
+### Memory
+
+The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". So the job runs with two workers and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/mstack.yml`); local builds keep four workers and the Kotlin daemon.
+
+`./gradlew --no-build-cache --rerun-tasks check koverXmlReport` in the CI image (2026-11-27, peak anonymous memory of the container, sampled every second):
+
+| Setting | Peak memory | Time |
+|---|---|---|
+| 4 workers, Kotlin daemon | 7.0 GB | 213 s |
+| 2 workers, Kotlin in-process | 5.6 GB | 231 s |
+
+A pull request build takes most tasks from the cache, so it loses less than those 18 s.

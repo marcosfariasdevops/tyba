@@ -1,6 +1,6 @@
 # 0016: Extensions claim URLs through an optional resolveUrl call
 
-Status: accepted, 2026-11-19. Extends [0002](0002-extension-format.md). Research: [extension-url-claiming](../research/extension-url-claiming.md) (#13); feature: #14.
+Status: accepted, 2026-11-19. Extends [0002](0002-extension-format.md). Research: #13 (the write-up was removed in #305 and is in git history); feature: #14.
 
 ## Context
 Links in descriptions, channel descriptions and community posts should open inside the app when an installed extension knows them (a video, a channel, a playlist). The host has no scraping code (ADR 0003), so only the extension can tell what a URL names. PeerTube instance hosts are user grants (ADR 0005) that a signed manifest cannot list. YouTube and YouTube Music share an `idSpace` and both know `youtube.com/watch?v=`.

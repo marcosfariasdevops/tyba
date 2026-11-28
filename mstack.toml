@@ -7,18 +7,20 @@ stale_after_days = 30
 [checks]
 jvm-check = "./gradlew {gradle:check}"
 jvm-format = "./gradlew {gradle:spotlessCheck}"
+# why: a doc that links a moved file or names a deleted path is caught on the change that broke it, wherever it was
+docs-links = "sh scripts/check-docs.sh"
 
 [stages.alpha]
-checks = ["jvm-format", "secrets"]
+checks = ["jvm-format", "docs-links", "secrets"]
 process = { issue = "umbrella", pr = false }
 
 [stages.beta]
-checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "secrets", "coverage"]
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets", "coverage"]
 coverage = 50.0
 process = { issue = "required", pr = true }
 
 [stages.stable]
-checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "secrets", "coverage"]
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets", "coverage"]
 coverage = 85.0
 demote_hint = 0.4
 process = { issue = "required", pr = true, review = true }

@@ -1,6 +1,6 @@
 # 0051: Pane size classes for content, pull to refresh on network lists
 
-Status: accepted, 2026-11-22. Continues [0046](0046-material3-adaptive-feed-first.md) and [0048](0048-browse-search-player-supporting-pane.md). Issue #121.
+Status: accepted, 2026-11-22. Continues [0046](0046-material3-adaptive-feed-first.md) and [0048](0048-browse-search-and-player-supporting-pane.md). Issue #121.
 
 ## Context
 ADR 0046 reads Material's window size class for screens that fill the window. Content that sits in a pane (Library's detail pane, a bookmark list, the player's control bar, a playlist header) still carried its own dp rules: 840 for now playing beside the Queue, 840 for the stats overview, 560/760/400/860 on the player bar, 560 on the bookmark header, 480 and 600 in the list and card layout.

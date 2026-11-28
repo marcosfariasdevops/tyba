@@ -5,9 +5,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,11 +42,8 @@ class LoopbackRedirectTest {
 
     @Test fun aTimeoutReturnsNullAndFreesThePort() = runBlocking {
         val server = LoopbackRedirect(port = 0)
-        val port = server.port
         assertNull(server.await(timeoutMillis = 200))
-        ServerSocket().apply {
-            reuseAddress = true
-            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), port))
-        }.close()
+        // why: the server's own sockets, not the OS port: another server in the test JVM can bind the freed ephemeral port before any check through it (#315)
+        assertTrue(server.isClosed)
     }
 }

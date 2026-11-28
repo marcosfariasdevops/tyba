@@ -119,9 +119,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0080, 0093, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
+// why: ADR 0080, 0103, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
 
-/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0093). */
+/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0103). */
 internal class ShelfWords(
     val shelf: StringResource,
     val entries: PluralStringResource,

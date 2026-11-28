@@ -1,6 +1,6 @@
 # 0092: WireGuard tunnel
 
-Status: accepted, 2026-11-26. Issue #211. Builds on [0024](0024-proxy-and-dns-over-https.md); keeps [0003](0003-extension-trust.md), [0037](0037-source-relay.md).
+Status: accepted, 2026-11-26. Issue #211. Builds on [0024](0024-proxy-and-dns-over-https.md); keeps [0003](0003-extension-trust.md), [0037](0037-stream-relay.md).
 
 ## Context
 Sources block or rate-limit an IP. A system VPN covers the whole device and needs root or VpnService.

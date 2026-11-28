@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal const val DIAL_BASE_MILLIS = 15_000L
 internal const val DIAL_MAX_MILLIS = 15 * 60_000L
 
-/** When each member may be dialed again after failed dials (ADR 0092): 15 s after the first failure, doubling up to 15 min. Thread-safe. */
+/** When each member may be dialed again after failed dials (ADR 0102): 15 s after the first failure, doubling up to 15 min. Thread-safe. */
 internal class DialBackoff(
     private val clock: () -> Long,
     private val base: Long = DIAL_BASE_MILLIS,

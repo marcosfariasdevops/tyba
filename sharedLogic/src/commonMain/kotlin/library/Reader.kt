@@ -66,13 +66,13 @@ public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone",
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> =
     Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
-/** The reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0094). */
+/** The reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
 )
 
 /**
- * The work's own value of the reader setting [default], one of [WorkReaderPrefs]; null (the default) follows [default] (ADR 0094).
+ * The work's own value of the reader setting [default], one of [WorkReaderPrefs]; null (the default) follows [default] (ADR 0104).
  * The mode has [workReadingModePref], which stores the extension API's key.
  */
 public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: String): Pref<T?> {

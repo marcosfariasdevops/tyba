@@ -1,0 +1,54 @@
+# Testing and bug hunting
+
+How Tyba finds bugs, and which tool to reach for. Why: [ADR 0099](adr/0099-zero-findings-every-standard-rule.md). The rule: every tool runs with its full standard rule set and the tree holds zero findings, so any finding is new and fails the build.
+
+## Before you commit
+```sh
+./gradlew spotlessApply                 # ktlint, every standard rule
+./gradlew :<module>:jvmTest             # the tests of the module you changed
+mstack check
+```
+CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on every pull request.
+
+## Static checks
+| Check | Run | Fix |
+|---|---|---|
+| Compiler warnings (errors) | any compile | Use the replacement API; `@Suppress` only where none exists, with a `why:` comment |
+| ktlint | `./gradlew spotlessCheck` | `./gradlew spotlessApply`, then the rest by hand |
+| detekt | `./gradlew detekt` | Fix the code; no baseline |
+| Android Lint | `./gradlew :androidApp:lint` | Fix the code; no baseline |
+| Konsist | part of `jvmTest` | Move the code where the rule says |
+
+## Which test to write
+| You are testing | Write | Where |
+|---|---|---|
+| Logic in `sharedLogic` | `kotlin.test` with `runTest`, fakes from `testing` | `src/commonTest` |
+| A `Flow` or `StateFlow` | Turbine (`flow.test { awaitItem() }`) | `src/commonTest` |
+| A parser, a codec, a round-trip | A kotest-property test over generated input | `src/commonTest` |
+| A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/jvmTest` |
+| A screen's look | Roborazzi at compact, medium and expanded widths | `sharedUI/src/jvmTest` |
+| A whole user flow on desktop | A verify-tyba journey (`.claude/skills/verify-tyba`) | `.claude/skills/verify-tyba/journeys` |
+| Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
+| Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
+
+No mocking libraries: write a fake in `testing` that behaves like the real thing.
+
+### Flows and properties
+- Turbine: `flow.test { assertEquals(a, awaitItem()); ...; ensureAllEventsConsumed() }` inside `runTest`. It waits on what the flow emits, so a test does not poll, yield in a loop or collect into a list by hand.
+- kotest-property runs inside `kotlin.test` (no Kotest runner): `checkAll(props(), Arb.string()) { ... }` inside `runTest`. `props()` (`sharedLogic/src/commonTest/kotlin/Property.kt`) fixes the seed and the iteration count, so a CI failure repeats locally and the test time stays flat. Keep the count low (25 to 60) when each iteration builds a `Library`.
+- Good properties: `decode(encode(x)) == x`, a parser fed any bytes or text only throws its own rejection type, and a value only the signer or the key holder could make is refused when changed. Examples: `PrefPropertyTest`, `BackupPropertyTest`, `OpmlPropertyTest`, `BridgePropertyTest`, `KeymapPropertyTest`.
+
+## Hunting a bug
+1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
+2. Fix the code until the test passes, and keep the test.
+3. For a flaky test, run it in a loop (`./gradlew :<module>:jvmTest --tests <Test> --rerun`) and look for real time, unconfined dispatchers or shared state.
+
+At runtime:
+- Coroutines: run with `-Dkotlinx.coroutines.debug` and use the IntelliJ coroutine view for stuck or leaked jobs.
+- Android: StrictMode and LeakCanary are on in debug builds; use the Layout Inspector (recomposition counts), the Database Inspector and the Profiler.
+- Desktop: JFR and JDK Mission Control for CPU, memory and threads.
+
+## On demand
+- Mutation testing: `./gradlew :sharedLogic:pitest`. It shows code the tests run but do not check.
+- Long fuzzing runs: Jazzer with a time budget (see #300).
+- Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.
