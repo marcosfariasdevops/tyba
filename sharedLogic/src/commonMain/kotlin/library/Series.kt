@@ -37,7 +37,8 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
         SeriesInfo(source, s, sub != null)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText())
     }
 }
@@ -69,7 +70,8 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
         null
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         e.errorText()
     }
     db.subscriptions().setRefreshed(source, series.id, now, error)
@@ -97,7 +99,8 @@ private suspend fun Library.applyPendingSafely(source: String, seriesId: String,
         applyPendingProgress(source, seriesId, ref, items)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
     }
 }
@@ -136,7 +139,8 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
         nextEntry(last.source, ref, last.itemId)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
         null
     }

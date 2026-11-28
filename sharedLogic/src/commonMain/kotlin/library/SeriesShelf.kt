@@ -156,7 +156,8 @@ public class SeriesShelf internal constructor(
                 ShelfPage(page.walk.more(), page.generation, null)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 ShelfPage(SectionWalk(library, source, page.walk.ref, page.walk.items), page.generation, e.errorText())
             } finally {
                 paging -= id
@@ -218,7 +219,8 @@ public class SeriesShelf internal constructor(
                 raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 raw.update { it.copy(walk = ShelfWalk.FAILED, walked = null, walkError = e.errorText()) }
             }
         }
@@ -252,7 +254,8 @@ public class SeriesShelf internal constructor(
                     ShelfPage(empty.load(), gen, null)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
                     ShelfPage(raw.value.pages[section.id]?.walk ?: empty, gen, e.errorText())
                 },
             )

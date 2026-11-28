@@ -170,6 +170,8 @@ private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null 
 // why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// why: the picker is a dialog or a sheet, never both, and its steps keep their state in the caller
+@Suppress("ContentSlotReused")
 internal fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

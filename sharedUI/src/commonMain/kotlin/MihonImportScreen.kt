@@ -353,7 +353,7 @@ private fun LazyListScope.reposSection(library: Library, draft: MihonImportDraft
                             if (p.key == KeyCheck.Mismatch) RepoCheck.Refused(getString(Res.string.mihon_repo_key_changed)) else RepoCheck.Ready(p)
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (e: Exception) {
+                        } catch (ignored: Exception) {
                             // why: a repo that is not Tyba's has no index of ours, or one that does not parse; the reason is the same to the user
                             RepoCheck.Refused(getString(Res.string.mihon_repo_not_tyba))
                         }

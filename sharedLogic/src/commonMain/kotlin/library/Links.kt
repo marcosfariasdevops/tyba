@@ -80,7 +80,8 @@ public class LinkResolver(private val library: Library, private val limitMillis:
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 if (failure == null) failure = LinkResolution.Failed(ext.id, e.errorText())
             }
         }

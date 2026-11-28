@@ -301,7 +301,8 @@ public class ExtensionRuntime private constructor(
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
                 return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
-            } catch (e: Throwable) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+                // why: cleans up, then rethrows the same exception
                 js.close()
                 throw e
             }

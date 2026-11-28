@@ -160,7 +160,8 @@ public class SeriesSections internal constructor(
                 SectionPage(load(empty), generation)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText())
             }
             putPage(section.id, page)
@@ -180,7 +181,8 @@ public class SeriesSections internal constructor(
                 putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 putPage(sectionId, SectionPage(SectionWalk(library, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
             } finally {
                 paging.remove(sectionId)

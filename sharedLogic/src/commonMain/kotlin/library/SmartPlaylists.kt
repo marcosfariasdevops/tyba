@@ -36,7 +36,7 @@ public data class SmartRules(
                 try {
                     Regex(c.text)
                 } catch (e: IllegalArgumentException) {
-                    throw IllegalArgumentException("Invalid regex: ${c.text}")
+                    throw IllegalArgumentException("Invalid regex: ${c.text}", e)
                 }
             }
         }
@@ -61,7 +61,7 @@ public class SmartMatcher internal constructor(private val rules: SmartRules) {
             TitleOp.REGEX -> {
                 val r = try {
                     Regex(c.text, RegexOption.IGNORE_CASE)
-                } catch (e: IllegalArgumentException) {
+                } catch (ignored: IllegalArgumentException) {
                     null
                 }
                 return@map { t: String -> r?.containsMatchIn(t) == true }

@@ -6,7 +6,7 @@ import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.getByType
 
-/** detekt with its default rules and the Compose rules, configured by `config/detekt/detekt.yml`, with no baseline. */
+/** detekt with the bug-finding rule sets and the Compose rules (ADR 0108), configured by `config/detekt/detekt.yml`, with no baseline. */
 class DetektPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
@@ -17,10 +17,6 @@ class DetektPlugin : Plugin<Project> {
                 config.setFrom(rootProject.file("config/detekt/detekt.yml"))
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
-            }
-            // why: detekt joins `check` once its count is zero (ADR 0099, #293); until then `./gradlew detekt` is a measurement
-            tasks.matching { it.name == "check" }.configureEach {
-                setDependsOn(dependsOn.filterNot { dep -> dep.toString().contains("detekt") })
             }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
         }

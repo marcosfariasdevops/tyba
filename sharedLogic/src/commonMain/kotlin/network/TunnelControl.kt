@@ -168,7 +168,8 @@ public class TunnelControl internal constructor(private val library: Library, pr
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             _route.value = TunnelRoute(null)
             _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }

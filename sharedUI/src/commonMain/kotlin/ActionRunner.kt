@@ -41,7 +41,8 @@ internal class ActionRunner(
                 block()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 val text = describe(e)
                 val sink = report
                 if (sink != null) sink(text) else error = text

@@ -55,7 +55,8 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
             walkOf(np, ref).next(np.item.itemId)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             println("(tyba.player) next entry failed: ${e.errorText()}")
             null
         }
@@ -68,7 +69,8 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
             walkOf(np, ref).previous(np.item.itemId)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             println("(tyba.player) previous entry failed: ${e.errorText()}")
             null
         }
@@ -80,7 +82,8 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
             SectionWalk(library, item.source, ref).load(item.itemId, cached = true)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
             return null
         }
@@ -92,7 +95,8 @@ internal class LibraryNavigation(private val library: Library) : NavigationSourc
             walkOf(np, ref).more()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} page failed: ${e.errorText()}")
             return null
         }

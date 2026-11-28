@@ -10,6 +10,7 @@ import androidx.room.Query
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -183,7 +184,8 @@ internal suspend fun Library.rematchAfterSync(tables: Set<String>) {
         rematchAll()
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        CrashReports.error("matches", e)
         // why: stale groups only show a copy twice until the next feed write rebuilds them
     }
 }

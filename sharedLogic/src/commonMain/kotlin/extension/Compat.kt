@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 
-public open class ExtensionRejected(message: String) : Exception(message)
+public open class ExtensionRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 private val ID = Regex("[a-z0-9][a-z0-9.-]{0,63}")
 

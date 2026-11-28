@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -87,7 +88,8 @@ internal suspend fun Library.announce(items: List<FeedItem>) {
         onNewUploads?.invoke(items)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        CrashReports.error("new-uploads", e)
         // why: a notification that cannot be posted is lost, the items are still in the feed
     }
 }
