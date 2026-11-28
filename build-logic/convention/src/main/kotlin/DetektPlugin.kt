@@ -23,13 +23,16 @@ class DetektPlugin : Plugin<Project> {
                 parallel.set(true)
             }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
-            // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0109)
+            // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0109);
+            // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs
             val androidApp = pluginManager.hasPlugin("com.android.application")
+            val androidTest = pluginManager.hasPlugin("com.android.test")
             val typeResolved =
                 tasks.withType(Detekt::class.java).matching {
                     it.name != "detekt" &&
                         !it.name.endsWith("SourceSet") &&
-                        !(androidApp && (it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest"))
+                        !(androidApp && (it.name.contains("Release") || it.name == "detektMain" || it.name == "detektTest")) &&
+                        !(androidTest && it.name != "detektNonMinifiedRelease")
                 }
             tasks.named("check") { dependsOn(typeResolved) }
         }
