@@ -161,13 +161,13 @@ class MpvEngine internal constructor(
         set("demuxer-lavf-o", "")
         val audioUrl = source.audioUrl
         val path = if (audioUrl != null) edlOf(source.url, audioUrl) else source.url
-        loadedPath = path
         staleEntry = prop("playlist/0/id")
         variants = emptyList()
         hlsRate = "max"
         vodMaster = null
         if (source.kind != StreamKind.HLS || source.audioUrl != null) {
             set("hls-bitrate", hlsRate)
+            loadedPath = path
             port.load(path)
             return
         }
@@ -183,6 +183,8 @@ class MpvEngine internal constructor(
                 val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, source.url, hlsRate, source.audioLanguage, source.audioOnly) }
                 if (media != null) vodMaster = master
                 val open = media ?: path
+                // why: the failed-load grace starts when mpv gets the file, not before a slow master fetch
+                loadedAtNanos = nanoTime()
                 loadedPath = open
                 port.load(open)
             }

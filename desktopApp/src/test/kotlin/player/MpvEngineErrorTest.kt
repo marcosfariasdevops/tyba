@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,5 +38,24 @@ class MpvEngineErrorTest {
         assertNotNull(engine.state.value.error)
         assertEquals(false, engine.state.value.buffering)
         assertTrue(engine.state.value.loaded)
+    }
+
+    @Test fun aSlowHlsMasterFetchDoesNotCountAgainstTheGrace() {
+        var now = 0L
+        val scheduler = TestCoroutineScheduler()
+        val io = StandardTestDispatcher(scheduler)
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=640x360\nlow.m3u8\n"
+        val engine = MpvEngine(CoroutineScope(io), IdleMpv(), autoPoll = false, fetch = { _, _, _ -> master }, io = io, nanoTime = { now })
+        engine.load(MediaSource("https://example.invalid/master.m3u8", kind = StreamKind.HLS, title = "t"))
+        now = 3_000_000_000L
+        engine.poll()
+        assertNull(engine.state.value.error)
+        scheduler.runCurrent()
+        now = 4_000_000_000L
+        engine.poll()
+        assertNull(engine.state.value.error)
+        now = 5_500_000_000L
+        engine.poll()
+        assertNotNull(engine.state.value.error)
     }
 }
