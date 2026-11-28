@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
@@ -48,6 +49,7 @@ public fun interface ChatConnector {
 public class KtorChatConnector(
     client: () -> HttpClient = {
         appHttpClient {
+            engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
             install(WebSockets)

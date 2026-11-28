@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
@@ -60,6 +61,8 @@ internal const val MAX_EXTENSION_BODY_BYTES: Long = 20L * 1024 * 1024
 @OptIn(ExperimentalEncodingApi::class)
 public class KtorFetcher(
     private val client: HttpClient = appHttpClient {
+        // why: the dns reads AppNetwork's current resolver on every lookup, so a DoH change still applies
+        engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
         followRedirects = false
         expectSuccess = false
     },
