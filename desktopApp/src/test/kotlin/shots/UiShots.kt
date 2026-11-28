@@ -76,21 +76,22 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Scenario
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
+import kotlin.test.AfterTest
 import kotlin.test.Test
 
 /** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh [glob]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
@@ -109,6 +110,7 @@ private typealias Steps = ComposeUiTest.(Env) -> Unit
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float) {
+    private val threads = TestThreads()
     private val out = File(System.getProperty("shots.dir") ?: "build/shots")
 
     // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races); thumbnails sit under the library cache folder, the only local place the image loader reads
@@ -140,11 +142,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
-    private fun backgroundScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(SupervisorJob() + dispatcher)
-
-    private fun ioScope(dispatcher: CoroutineDispatcher = Dispatchers.IO) = CoroutineScope(SupervisorJob() + dispatcher)
-
-    private fun mainOn(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = Dispatchers.setMain(dispatcher)
+    @AfterTest fun closeThreads() = threads.close()
 
     private fun env(seed: Boolean): Env {
         val db = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path).setDriver(BundledSQLiteDriver()).build() else testDatabase()
@@ -153,8 +151,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
-            backgroundScope(),
-            newLibrary = { d, clock -> Library(d, scope = ioScope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            threads.scope(),
+            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
@@ -250,8 +248,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     @Test
     fun all() {
-        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
-        mainOn()
+        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; an unconfined Main makes any thread count
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         shot("feed-auto")
         listOf(
             "feed-1" to FeedDensity(columns = 1),

@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import kotlinx.coroutines.CoroutineDispatcher
@@ -74,7 +75,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainCoroutineDispatcher
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.runBlocking
@@ -87,6 +87,7 @@ import java.util.Locale
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import androidx.compose.ui.test.click as mouseClick
 
@@ -110,6 +111,7 @@ private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoro
  */
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 class Journey {
+    private val threads = TestThreads()
     private val file = File(checkNotNull(System.getProperty("journey.file")) { "journey.file is not set: run through the :desktopApp:journey task" })
     private val out = File(checkNotNull(System.getProperty("journey.out"))).apply { mkdirs() }
     private val fixtures = File(checkNotNull(System.getProperty("fixtures.dir")))
@@ -169,9 +171,7 @@ class Journey {
         )
     }
 
-    private fun backgroundScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(SupervisorJob() + dispatcher)
-
-    private fun ioScope(dispatcher: CoroutineDispatcher = Dispatchers.IO) = CoroutineScope(SupervisorJob() + dispatcher)
+    @AfterTest fun closeThreads() = threads.close()
 
     @Test
     fun run() {
@@ -200,8 +200,8 @@ class Journey {
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
-            backgroundScope(),
-            newLibrary = { d, clock -> Library(d, scope = ioScope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            threads.scope(),
+            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
