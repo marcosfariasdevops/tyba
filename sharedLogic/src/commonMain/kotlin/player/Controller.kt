@@ -254,7 +254,7 @@ public class PlayerController internal constructor(
     private suspend fun record(np: NowPlaying, pos: Long, dur: Long?) {
         val p = np.part ?: return library.recordProgress(np.item, pos, dur, false)
         val kind = if (np.detail?.partsKind == PartsKind.EPISODES) "episodes" else "parts"
-        library.recordPartProgress(np.item, PartRef(p.id, np.partIndex!! + 1, np.parts.size, kind), pos, dur)
+        library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
     }
 
     private fun titled(np: NowPlaying): PlayItem = titled(np.item, np.detail, np.partIndex)

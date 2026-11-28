@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -56,6 +57,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
+import java.util.Locale
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,7 +118,10 @@ private const val BCC_BUNDLE = """globalThis.extension = {
     subtitles: [{ url: "https://e/s?id=1", language: "zh", format: "bcc" }, { url: "https://e/en.vtt", language: "en" }] }; } };"""
 
 // Room flows and the extension timeout run on real time, outside the test scheduler.
-private suspend fun until(cond: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
+private suspend fun until(dispatcher: CoroutineDispatcher = Dispatchers.Default, cond: () -> Boolean) = withContext(dispatcher) { withTimeout(5_000) { while (!cond()) delay(10) } }
+
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun defaultDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Default): CoroutineDispatcher = dispatcher
 
 class ControllerTest {
     private val sponsor = SegmentCategory.SPONSOR
@@ -406,11 +411,11 @@ class ControllerTest {
     @Test fun loopingAsksSegmentsAgainOnEveryPass() = runTest {
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope)
         try {
             l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
-            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
             c.setLoop(true)
             val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
             c.onState(playing)
@@ -442,16 +447,16 @@ class ControllerTest {
         val e = object : PlayerEngine by fake {
             override val subtitleFormats = emptySet<io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat>()
         }
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" }, subtitleDir = kotlin.io.path.createTempDirectory().toFile())
         try {
             l.install("lang.ext", LANG_BUNDLE, setOf(Capability.STREAMS))
-            withContext(Dispatchers.Default) { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
             c.translateSubtitles("ja")
-            withContext(Dispatchers.Default) { c.play(rss("b")) }
+            withContext(defaultDispatcher()) { c.play(rss("b")) }
             val loads = fake.loaded.size
             gate.complete(Unit)
-            withContext(Dispatchers.Default) {
+            withContext(defaultDispatcher()) {
                 withTimeout(5_000) { served.await() }
                 delay(200)
             }
@@ -509,25 +514,25 @@ class ControllerTest {
         var now = 1_000_000L
         val l = testLibrary(clock = { now })
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope)
         try {
             l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
             val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
-            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
             for (i in 0..12) {
                 c.onState(playing)
                 now += 1_000
             }
             assertEquals(1, e.seeks.size)
-            withContext(Dispatchers.Default) { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
             assertEquals(listOf("v1"), l.db.watchSessions().list().map { it.itemId })
             for (i in 0..12) {
                 c.onState(playing)
                 now += 1_000
             }
             assertEquals(2, e.seeks.size)
-            withContext(Dispatchers.Default) { c.close() }
+            withContext(defaultDispatcher()) { c.close() }
             assertEquals(listOf("v1", "v2"), l.db.watchSessions().list().map { it.itemId }.sorted())
         } finally {
             realScope.cancel()
@@ -565,7 +570,7 @@ class ControllerTest {
         c.play(rss("a"))
         e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
         c.selectSubtitle("2")
-        withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "de-DE") delay(10) } }
+        withContext(defaultDispatcher()) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "de-DE") delay(10) } }
         c.play(rss("b"))
         c.onState(EngineState(loaded = true, subtitleTracks = tracks))
         assertEquals("2", e.state.value.selectedSubtitle)
@@ -590,7 +595,7 @@ class ControllerTest {
         val file = java.io.File(dir, "v.mp4").apply { writeText("x") }
         val sub = java.io.File(dir, "v.en.vtt").apply { writeText("x") }
         l.insertDownload(file, sub)
-        withContext(Dispatchers.Default) { c.play(localItem) }
+        withContext(defaultDispatcher()) { c.play(localItem) }
         assertEquals(file.path, e.loaded.last().url)
         assertEquals(StreamKind.PROGRESSIVE, e.loaded.last().kind)
         assertEquals(sub.path, e.loaded.last().subtitles.single().url)
@@ -605,7 +610,7 @@ class ControllerTest {
         val (l, _, c) = setup()
         val dir = kotlin.io.path.createTempDirectory().toFile()
         l.insertDownload(java.io.File(dir, "v.mp4"), java.io.File(dir, "v.en.vtt"))
-        withContext(Dispatchers.Default) { c.play(localItem) }
+        withContext(defaultDispatcher()) { c.play(localItem) }
         assertTrue(c.nowPlaying.value!!.error!!.contains("extension not installed: ext.none"))
         assertEquals(false, c.nowPlaying.value!!.offline)
     }
@@ -614,7 +619,7 @@ class ControllerTest {
         // Real-time scope: fetchSegments' 10s timeout must not run on the test scheduler's virtual time.
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope)
         try {
             extensionItemSegmentsBody(l, e, c)
@@ -633,7 +638,7 @@ class ControllerTest {
             InstalledExtension("seg.ext", "https://repo.test/index.json", "S", "1.0.0", mb, SEG_BUNDLE, keys.sign(mb.encodeToByteArray(), SEG_BUNDLE.encodeToByteArray())),
         )
         val item = PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
-        withContext(Dispatchers.Default) { c.play(item) }
+        withContext(defaultDispatcher()) { c.play(item) }
         val np = c.nowPlaying.value!!
         assertEquals("desc", np.detail?.description)
         assertEquals(1, np.detail?.chapters?.size)
@@ -659,7 +664,7 @@ class ControllerTest {
 
         l.set(segmentActionPref(sponsor), SegmentAction.ASK)
         until { c.actions[sponsor] == SegmentAction.ASK }
-        withContext(Dispatchers.Default) { c.play(item) }
+        withContext(defaultDispatcher()) { c.play(item) }
         advanceUntilIdle()
         val seeks = e.seeks.size
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))
@@ -672,7 +677,7 @@ class ControllerTest {
     @Test fun audioAndTranslatedCaptions() = runTest {
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
         c.translatedLabel = { "$it (auto)" }
         try {
@@ -683,21 +688,21 @@ class ControllerTest {
                 InstalledExtension("lang.ext", "https://repo.test/index.json", "L", "1.0.0", mb, LANG_BUNDLE, keys.sign(mb.encodeToByteArray(), LANG_BUNDLE.encodeToByteArray())),
             )
             val item = PlayItem("lang.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
-            withContext(Dispatchers.Default) { c.play(item) }
+            withContext(defaultDispatcher()) { c.play(item) }
             assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
             assertEquals(1, e.loaded.last().subtitles.size)
 
-            withContext(Dispatchers.Default) {
+            withContext(defaultDispatcher()) {
                 c.setAudioLanguage("en")
                 c.translateSubtitles("ja")
             }
             until { e.loaded.size == 3 }
             assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
             assertEquals(Subtitle("https://e/en.vtt?tlang=ja", "ja", "ja (auto)", auto = true, format = "vtt"), e.loaded.last().subtitles.last())
-            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "ja") delay(10) } }
-            withContext(Dispatchers.Default) { withTimeout(5_000) { while (l.db.settings().get(AUDIO_SETTING) != ORIGINAL_AUDIO) delay(10) } }
+            withContext(defaultDispatcher()) { withTimeout(5_000) { while (l.db.settings().get(SUBTITLES_SETTING) != "ja") delay(10) } }
+            withContext(defaultDispatcher()) { withTimeout(5_000) { while (l.db.settings().get(AUDIO_SETTING) != ORIGINAL_AUDIO) delay(10) } }
 
-            withContext(Dispatchers.Default) { c.play(item) }
+            withContext(defaultDispatcher()) { c.play(item) }
             assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
             assertEquals("ja", c.nowPlaying.value?.subtitleTranslation)
             val tracks = listOf(Track("1", "English", "en"), Track("2", "ja (auto)", "ja"))
@@ -713,7 +718,7 @@ class ControllerTest {
         val l = testLibrary(http = io.ktor.client.HttpClient(io.ktor.client.engine.mock.MockEngine { respond(body) }))
         val e = FakeEngine()
         val dir = java.io.File.createTempFile("subs", "").also { it.delete() }
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope, subtitleDir = dir)
         try {
             val keys = Keys()
@@ -722,7 +727,7 @@ class ControllerTest {
             l.db.extensions().upsertInstalled(
                 InstalledExtension("bcc.ext", "https://repo.test/index.json", "B", "1.0.0", mb, BCC_BUNDLE, keys.sign(mb.encodeToByteArray(), BCC_BUNDLE.encodeToByteArray())),
             )
-            withContext(Dispatchers.Default) { c.play(PlayItem("bcc.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("bcc.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
             val subs = e.loaded.last().subtitles
             assertTrue(subs[0].url.startsWith(dir.path) && subs[0].url.endsWith(".vtt"))
             assertEquals("vtt", subs[0].format)
@@ -735,7 +740,7 @@ class ControllerTest {
     @Test fun preferredCaptionsOnlyForOtherLanguages() = runTest {
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope, systemLanguage = { "pt" })
         try {
             val keys = Keys()
@@ -748,14 +753,14 @@ class ControllerTest {
             l.db.settings().put(Setting(SUBTITLES_SETTING, "ja"))
             l.db.settings().put(Setting(CAPTIONS_SETTING, APP_LANGUAGE))
             // the Portuguese dub plays: no captions, and the remembered "ja" is ignored
-            withContext(Dispatchers.Default) { c.play(item) }
+            withContext(defaultDispatcher()) { c.play(item) }
             assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
             assertNull(c.nowPlaying.value?.subtitleTranslation)
             c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"))))
             assertNull(e.state.value.selectedSubtitle)
             // the English original plays: Portuguese captions, machine-translated
             l.db.settings().put(Setting(AUDIO_SETTING, ORIGINAL_AUDIO))
-            withContext(Dispatchers.Default) { c.play(item) }
+            withContext(defaultDispatcher()) { c.play(item) }
             assertEquals("pt", c.nowPlaying.value?.subtitleTranslation)
             assertEquals("https://e/en.vtt?tlang=pt", e.loaded.last().subtitles.last().url)
             c.onState(EngineState(loaded = true, subtitleTracks = listOf(Track("1", "English", "en"), Track("2", "pt", "pt"))))
@@ -811,7 +816,7 @@ class ControllerTest {
         c.open(rss("c"))
         until { c.nowPlaying.value?.let { it.item.itemId == "c" && !it.loading } == true }
         gate.complete(Unit)
-        withContext(Dispatchers.Default) { delay(300) }
+        withContext(defaultDispatcher()) { delay(300) }
         assertEquals("c", c.nowPlaying.value!!.item.itemId)
         assertTrue(e.loaded.none { it.url == "https://e/b.mp4" })
         assertEquals("https://x/c.mp3", e.loaded.last().url)
@@ -820,7 +825,7 @@ class ControllerTest {
     @Test fun partsPlayInOrder() = runTest {
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope)
         try {
             val keys = Keys()
@@ -833,13 +838,13 @@ class ControllerTest {
             )
             val item = PlayItem("pt.ext", "v1", ContentType.VIDEO, "t", "https://e/v1", sourceId = "vid")
             fun end() = e.state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }
-            withContext(Dispatchers.Default) { c.play(item) }
+            withContext(defaultDispatcher()) { c.play(item) }
             assertEquals("https://e/p1@vid", e.loaded.last().url) // part id, and the source id reached the runtime
             assertEquals("t \u00b7 A", e.loaded.last().title)
             assertEquals(0, c.nowPlaying.value!!.partIndex)
 
             end()
-            withContext(Dispatchers.Default) {
+            withContext(defaultDispatcher()) {
                 c.onEvent(EngineEvent.Ended)
                 until { e.loaded.size == 2 }
             }
@@ -848,9 +853,9 @@ class ControllerTest {
             assertEquals(false, l.db.history().get("pt.ext", "v1")!!.finished)
 
             e.state.update { it.copy(positionMillis = 1_000) }
-            withContext(Dispatchers.Default) { c.previous() }
+            withContext(defaultDispatcher()) { c.previous() }
             assertEquals("https://e/p1@vid", e.loaded.last().url)
-            withContext(Dispatchers.Default) {
+            withContext(defaultDispatcher()) {
                 c.next()
                 c.next()
             }
@@ -858,7 +863,7 @@ class ControllerTest {
 
             // reopening resumes the last part at its position
             e.state.update { it.copy(positionMillis = 40_000, durationMillis = 100_000) }
-            withContext(Dispatchers.Default) {
+            withContext(defaultDispatcher()) {
                 c.close()
                 c.play(item)
             }
@@ -868,12 +873,12 @@ class ControllerTest {
             // the last part ends: the queue takes over, and the item counts as finished
             l.enqueue(rss("q"))
             end()
-            withContext(Dispatchers.Default) { c.onEvent(EngineEvent.Ended) }
+            withContext(defaultDispatcher()) { c.onEvent(EngineEvent.Ended) }
             assertEquals("https://x/q.mp3", e.loaded.last().url)
             assertEquals(true, l.db.history().get("pt.ext", "v1")!!.finished)
 
             // a plain item still asks for streams(itemId)
-            withContext(Dispatchers.Default) { c.play(PlayItem("pt.ext", "plain", ContentType.VIDEO, "t", "u", sourceId = "vid")) }
+            withContext(defaultDispatcher()) { c.play(PlayItem("pt.ext", "plain", ContentType.VIDEO, "t", "u", sourceId = "vid")) }
             assertEquals("https://e/plain@vid", e.loaded.last().url)
             assertNull(c.nowPlaying.value!!.partIndex)
         } finally {
@@ -886,7 +891,7 @@ class ControllerTest {
     private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (Library, FakeEngine, PlayerController) -> Unit) {
         val l = testLibrary()
         val e = FakeEngine()
-        val realScope = CoroutineScope(Dispatchers.Default + Job())
+        val realScope = CoroutineScope(defaultDispatcher() + Job())
         val c = PlayerController(l, e, realScope)
         try {
             val keys = Keys()
@@ -897,7 +902,7 @@ class ControllerTest {
             l.db.extensions().upsertInstalled(
                 InstalledExtension("se.ext", "https://repo.test/index.json", "S", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
-            withContext(Dispatchers.Default) { block(l, e, c) }
+            withContext(defaultDispatcher()) { block(l, e, c) }
         } finally {
             realScope.cancel()
         }
@@ -1084,8 +1089,8 @@ class ControllerTest {
         val l = testLibrary(tunnel = tunnel)
         val c = PlayerController(l, FakeEngine(), backgroundScope)
         val conf = "[Interface]\nPrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\nEndpoint = %s.example:51820\n"
-        l.importTunnelServer("s1.conf", conf.format("s1"))
-        l.importTunnelServer("s2.conf", conf.format("s2"))
+        l.importTunnelServer("s1.conf", conf.format(Locale.ROOT, "s1"))
+        l.importTunnelServer("s2.conf", conf.format(Locale.ROOT, "s2"))
         l.set(TunnelRotateVideoPref, true)
         l.set(TunnelOnPref, true)
         l.tunnelControl.start()

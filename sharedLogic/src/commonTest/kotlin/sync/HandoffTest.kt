@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,8 +50,11 @@ private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(30_000) {
 
 private fun episode(id: String) = PlayItem(RSS_SOURCE, id, ContentType.PODCAST, "Episode $id", "https://x/$id.mp3", durationSeconds = 3_600)
 
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun defaultDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Default): CoroutineDispatcher = dispatcher
+
 class HandoffTest {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + defaultDispatcher())
     private val players = mutableListOf<Player>()
 
     @AfterTest fun stop() = runBlocking {

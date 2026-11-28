@@ -59,7 +59,7 @@ public fun originalAudioOf(streams: Streams): String? {
 
 /** The source's name for each audio language, when it gives one. */
 public fun audioLabelsOf(streams: Streams): Map<String?, String> = streams.streams.filter { it.kind == StreamKind.AUDIO_ONLY && it.label != null }
-    .groupBy { it.language }.mapValues { it.value.first().label!! }
+    .groupBy { it.language }.mapValues { checkNotNull(it.value.first().label) { "audio streams are filtered to those with a label" } }
 
 /** [AUDIO_SETTING] value for "always the original audio". */
 public const val ORIGINAL_AUDIO: String = "original"
@@ -78,7 +78,8 @@ public fun pickAudioLanguage(available: List<String?>, systemLanguage: String, o
 public fun translatedSubtitle(streams: Streams, language: String, label: String?): Subtitle? {
     val tag = streams.translations.firstOrNull { primary(it) == primary(language) } ?: return null
     val from = streams.subtitles.filter { it.translateUrl != null }.minByOrNull { it.auto } ?: return null
-    return Subtitle(from.translateUrl!!.replace("{lang}", tag), tag, label, auto = true)
+    val url = from.translateUrl ?: return null
+    return Subtitle(url.replace("{lang}", tag), tag, label, auto = true)
 }
 
 /** The language spoken: the audio playing, else the source's speech-recognised captions; null when unknown. */

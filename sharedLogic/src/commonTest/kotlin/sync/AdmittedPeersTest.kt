@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -56,6 +57,9 @@ private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
     @Suppress("UNREACHABLE_CODE")
     error("unreachable")
 }
+
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun defaultDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Default): CoroutineDispatcher = dispatcher
 
 class AdmittedPeersTest {
     private val all = mutableListOf<Peers>()
@@ -136,7 +140,7 @@ class AdmittedPeersTest {
         p.member("peer")
         p.library.set(RelayOnPref, true)
         val release = CompletableDeferred<Unit>()
-        val held = (1..MAX_TUNNELS).map { async(Dispatchers.Default) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
+        val held = (1..MAX_TUNNELS).map { async(defaultDispatcher()) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
         soon { p.records.tunnels.value["peer"]?.takeIf { it == MAX_TUNNELS } }
         val pipe = Pipe()
         p.admitted.serveTunnel("peer", request, pipe.b, admit = {}) { error("no bridge") }
@@ -168,7 +172,7 @@ class AdmittedPeersTest {
             x.library.db.sync().putPeer(SyncPeer(other))
         }
         val pipe = Pipe()
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(defaultDispatcher())
         val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }

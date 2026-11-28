@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -36,6 +37,9 @@ private const val BUNDLE = """globalThis.extension = { async uploads(id) {
   return { items: [] };
 } };"""
 
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun unconfinedDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): CoroutineDispatcher = dispatcher
+
 class SourceRelayTest {
     private val direct = CopyOnWriteArrayList<String>()
     private var directStatus = 403
@@ -47,7 +51,7 @@ class SourceRelayTest {
                 direct += it.url
                 HttpResponse(it.url, directStatus, emptyMap(), "")
             },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(unconfinedDispatcher()),
             relayPeers = peers,
         )
         val keys = Keys()

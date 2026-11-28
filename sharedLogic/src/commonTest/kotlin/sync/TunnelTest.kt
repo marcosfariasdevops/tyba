@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -77,6 +78,9 @@ private fun reverser(): ServerSocket = ServerSocket(0, 50, InetAddress.getLoopba
     }
 }
 
+// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
+private fun ioDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): CoroutineDispatcher = dispatcher
+
 class TunnelTest {
     private val nodes = mutableListOf<RelayNode>()
     private val origin = reverser()
@@ -125,7 +129,7 @@ class TunnelTest {
         soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
         val up = a.sync.openTunnel(bid, "media.example", 443)
         up.socket.use { s ->
-            withContext(Dispatchers.IO) {
+            withContext(ioDispatcher()) {
                 s.getOutputStream().write("abcdwxyz".toByteArray())
                 s.getOutputStream().flush()
                 assertEquals("dcbazyxw", String(up.input.readNBytes(8)))
@@ -195,7 +199,7 @@ class TunnelTest {
         soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
         val relay = a.sync.relayProxy(bid)
         assertEquals("Desktop", relay.deviceName)
-        val body = withContext(Dispatchers.IO) { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
+        val body = withContext(ioDispatcher()) { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
         assertEquals("hi", body)
         assertEquals("feeds.example" to 80, dialed)
         assertTrue(head.startsWith("GET /a?b=1 HTTP/1.1"), head)
@@ -209,7 +213,7 @@ class TunnelTest {
         val bid = b.id()
         soon { a.sync.offers.value[bid] }
         val relay = a.sync.relayProxy(bid)
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher()) {
             assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
         }
         assertEquals(null, dialed)
@@ -220,7 +224,7 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         b.sync.start()
         val port = b.sync.boundPort.first { it != null }!!
-        val reply = withContext(Dispatchers.IO) {
+        val reply = withContext(ioDispatcher()) {
             (syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).use { s ->
                 s.soTimeout = 5_000
                 s.startHandshake()
