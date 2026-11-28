@@ -10,6 +10,7 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 TARGETS="${*:-windows-x64 macos-arm64 macos-x64}"
 VERSION=$(sh scripts/version.sh)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
+. scripts/windows-jvm-args.sh
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
@@ -26,7 +27,12 @@ mkdir -p "$CACHE"
 download_once() {
   url=$1 file=$CACHE/$2 sha=${3:-}
   if [ ! -s "$file" ]; then curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --speed-limit 1024 --speed-time 60 -o "$file.part" "$url" && mv "$file.part" "$file"; fi
-  [ -z "$sha" ] || echo "$sha  $file" | sha256sum -c --quiet -
+  if [ -n "$sha" ] && ! echo "$sha  $file" | sha256sum -c --quiet -; then
+    # why: a cached file with a bad hash would fail every later run, so drop it and download again next time
+    rm -f "$file"
+    echo "portable.sh: sha256 mismatch, deleted $file; run again to download it afresh" >&2
+    exit 1
+  fi
 }
 
 ./gradlew -q $(for t in $TARGETS; do printf ':desktopApp:portableJars-%s :desktopApp:portableRuntime-%s ' "$t" "$t"; done)
@@ -46,7 +52,8 @@ for t in $TARGETS; do
       mv "$stage/lib/libmpv-2.dll" "$stage/lib/mpv-2.dll"
       download_once "${WIREPROXY_URL}windows_amd64.tar.gz" wireproxy-windows_amd64.tar.gz "$WIREPROXY_WIN_SHA"
       tar -xzf "$CACHE/wireproxy-windows_amd64.tar.gz" -C "$stage/lib" wireproxy.exe
-      printf '@echo off\r\nset NMT=\r\nif exist "%%USERPROFILE%%\\.local\\share\\tyba\\diagnostics\\native-tracking" set NMT=-XX:NativeMemoryTracking=summary\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" %%NMT%% "--enable-native-access=ALL-UNNAMED" "-Xmx768m" "-XX:G1PeriodicGCInterval=60000" "-XX:MinHeapFreeRatio=10" "-XX:MaxHeapFreeRatio=30" "-XX:+UseCompactObjectHeaders" "-Djna.library.path=%%~dp0lib" "-Dmpv.kmp.native.dir=%%~dp0lib" "-Dtyba.wireproxy=%%~dp0lib\\wireproxy.exe" -cp "%%~dp0app\\*" %s\r\n' "$MAIN" > "$stage/tyba.bat"
+      jvm_args=$(windows_jvm_args '%~dp0' | sed 's/.*/"&"/' | tr '\n' ' ')
+      printf '@echo off\r\nset NMT=\r\nif exist "%%USERPROFILE%%\\.local\\share\\tyba\\diagnostics\\native-tracking" set NMT=-XX:NativeMemoryTracking=summary\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" %%NMT%% %s-cp "%%~dp0app\\*" %s\r\n' "$jvm_args" "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
       echo "$OUT/$name.zip"
       sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
