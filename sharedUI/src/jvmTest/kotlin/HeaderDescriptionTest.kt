@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlin.test.Test

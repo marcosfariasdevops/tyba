@@ -43,10 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -216,7 +214,7 @@ private fun Fact(title: String, value: String) = Column(Modifier.padding(top = S
 /** An address as a chip: [kind] then the address; tapping copies the address, and the chip says so for a moment. [onContainer]: drawn on a coloured card. */
 @Composable
 internal fun CopyChip(kind: String, address: String, onContainer: Boolean = false) {
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
@@ -227,7 +225,7 @@ internal fun CopyChip(kind: String, address: String, onContainer: Boolean = fals
     val tint = LocalContentColor.current
     AssistChip(
         {
-            clipboard.setText(AnnotatedString(address))
+            copyText(address)
             copied = true
         },
         { Text(if (copied) stringResource(Res.string.devices_copied) else "$kind  $address", fontFamily = if (copied) null else FontFamily.Monospace) },

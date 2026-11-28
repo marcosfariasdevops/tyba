@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -34,6 +35,7 @@ internal class Pipe {
         private val sent: MutableList<Message>,
         private val relay: (Message) -> List<Message>,
     ) : MessageChannel {
+        @OptIn(DelicateCoroutinesApi::class)
         override suspend fun send(m: Message) {
             if (out.isClosedForSend) throw IOException("Connection cut")
             sent += m

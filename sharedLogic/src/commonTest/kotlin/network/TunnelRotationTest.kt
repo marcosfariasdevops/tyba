@@ -61,7 +61,7 @@ class TunnelRotationTest {
         val up = lib.tunnelControl.state.value
         assertTrue(up is TunnelState.Up && up.server != "ca-1", "$up")
         assertEquals(2, tunnel.started.size)
-        assertEquals((up as TunnelState.Up).server, lib.prefValue(TunnelProviderCurrentPref))
+        assertEquals(up.server, lib.prefValue(TunnelProviderCurrentPref))
     }
 
     @Test fun `with rotate on each video off nothing starts`() = runBlocking {

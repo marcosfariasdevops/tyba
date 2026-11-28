@@ -234,7 +234,7 @@ internal fun AppBar(
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters?.invoke() }
+            if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters() }
         }
     }
     val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack) }

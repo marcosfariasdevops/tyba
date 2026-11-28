@@ -47,7 +47,7 @@ internal fun rankHosts(hosts: List<InetAddress>, locals: List<LocalNet>): List<I
 
 /** This device's IPv4 addresses a user can type on another device, LAN ones first. */
 public fun localAddresses(): List<String> =
-    localNets().filter { it.address is Inet4Address }.sortedBy { it.vpn }.map { it.address.hostAddress }.distinct()
+    localNets().filter { it.address is Inet4Address }.sortedBy { it.vpn }.mapNotNull { it.address.hostAddress }.distinct()
 
 /** An address of this device, for the network check: [lan] when it is on a private network another device can share. */
 public data class LocalAddress(val address: String, val interfaceName: String, val vpn: Boolean, val lan: Boolean, val qemuNat: Boolean = false)
@@ -61,6 +61,6 @@ internal fun isQemuNat(host: InetAddress): Boolean {
 /** This device's IPv4 and global IPv6 addresses, LAN ones first. */
 public fun localNetwork(): List<LocalAddress> =
     localNets().filter { it.address is Inet4Address || !(it.address.isLinkLocalAddress) }
-        .map { LocalAddress(it.address.hostAddress.substringBefore('%'), it.interfaceName, it.vpn, !it.vpn && it.address.isSiteLocalAddress, isQemuNat(it.address)) }
+        .map { LocalAddress(it.address.hostAddress!!.substringBefore('%'), it.interfaceName, it.vpn, !it.vpn && it.address.isSiteLocalAddress, isQemuNat(it.address)) }
         .distinctBy { it.address }
         .sortedWith(compareBy({ !it.lan }, { it.vpn }, { ':' in it.address }))

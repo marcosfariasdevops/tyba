@@ -4,27 +4,44 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonNames
 
 public const val API_VERSION: String = "1.31.0"
 
 @Serializable
 public enum class Capability {
-    @SerialName("search") SEARCH,
-    @SerialName("feed") FEED,
-    @SerialName("creator") CREATOR,
-    @SerialName("detail") DETAIL,
-    @SerialName("streams") STREAMS,
-    @SerialName("live") LIVE,
-    @SerialName("segments") SEGMENTS,
-    @SerialName("chat") CHAT,
-    @SerialName("timed-comments") TIMED_COMMENTS,
+    @SerialName("search")
+    SEARCH,
+
+    @SerialName("feed")
+    FEED,
+
+    @SerialName("creator")
+    CREATOR,
+
+    @SerialName("detail")
+    DETAIL,
+
+    @SerialName("streams")
+    STREAMS,
+
+    @SerialName("live")
+    LIVE,
+
+    @SerialName("segments")
+    SEGMENTS,
+
+    @SerialName("chat")
+    CHAT,
+
+    @SerialName("timed-comments")
+    TIMED_COMMENTS,
 }
 
 /**
@@ -143,6 +160,7 @@ public data class Part(val id: String, val title: String, val durationSeconds: L
 public data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 
 /** Reads a content type that may be missing; an unknown name reads as null (not declared), so a newer extension's type never fails a section list. */
+@OptIn(ExperimentalSerializationApi::class)
 public object OptionalContentTypeSerializer : KSerializer<ContentType?> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("OptionalContentType", PrimitiveKind.STRING).nullable
     override fun serialize(encoder: Encoder, value: ContentType?) {
@@ -261,7 +279,9 @@ public data class Tag(val id: String, val name: String)
 
 /** How a comic's pages are laid out (API 1.26.0): one continuous column, or paged left to right or right to left. */
 public enum class ReadingMode(public val key: String) {
-    VERTICAL("vertical"), PAGED_LTR("paged-ltr"), PAGED_RTL("paged-rtl");
+    VERTICAL("vertical"),
+    PAGED_LTR("paged-ltr"),
+    PAGED_RTL("paged-rtl");
 
     public companion object {
         /** The mode named [key], or null for a missing or unknown one so the host picks its default. */
@@ -335,11 +355,20 @@ public data class Item(
 
 @Serializable
 public enum class CreatorTab {
-    @SerialName("videos") VIDEOS,
-    @SerialName("shorts") SHORTS,
-    @SerialName("live") LIVE,
-    @SerialName("playlists") PLAYLISTS,
-    @SerialName("community") COMMUNITY,
+    @SerialName("videos")
+    VIDEOS,
+
+    @SerialName("shorts")
+    SHORTS,
+
+    @SerialName("live")
+    LIVE,
+
+    @SerialName("playlists")
+    PLAYLISTS,
+
+    @SerialName("community")
+    COMMUNITY,
 }
 
 /**
@@ -413,11 +442,20 @@ public data class Pages(val images: List<PageImage>, val headers: Map<String, St
 
 @Serializable
 public enum class StreamKind {
-    @SerialName("progressive") PROGRESSIVE,
-    @SerialName("hls") HLS,
-    @SerialName("dash") DASH,
-    @SerialName("video-only") VIDEO_ONLY,
-    @SerialName("audio-only") AUDIO_ONLY,
+    @SerialName("progressive")
+    PROGRESSIVE,
+
+    @SerialName("hls")
+    HLS,
+
+    @SerialName("dash")
+    DASH,
+
+    @SerialName("video-only")
+    VIDEO_ONLY,
+
+    @SerialName("audio-only")
+    AUDIO_ONLY,
 }
 
 @Serializable
@@ -463,13 +501,26 @@ public data class Streams(
 
 @Serializable
 public enum class SegmentCategory {
-    @SerialName("sponsor") SPONSOR,
-    @SerialName("intro") INTRO,
-    @SerialName("outro") OUTRO,
-    @SerialName("selfpromo") SELFPROMO,
-    @SerialName("interaction") INTERACTION,
-    @SerialName("preview") PREVIEW,
-    @SerialName("filler") FILLER,
+    @SerialName("sponsor")
+    SPONSOR,
+
+    @SerialName("intro")
+    INTRO,
+
+    @SerialName("outro")
+    OUTRO,
+
+    @SerialName("selfpromo")
+    SELFPROMO,
+
+    @SerialName("interaction")
+    INTERACTION,
+
+    @SerialName("preview")
+    PREVIEW,
+
+    @SerialName("filler")
+    FILLER,
 }
 
 @Serializable

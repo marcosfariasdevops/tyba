@@ -215,7 +215,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         BackupSectionsDialog({ pickingBackup = false }) { picked, password ->
             backupSections = picked
             backupPassword = password
-            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), "gz")
+            backupSaver.launch(backupFileName(library.clock()).removeSuffix(".gz"), defaultExtension = "gz")
         }
     }
 
@@ -238,7 +238,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         ActionRow(Setting.dataAddFeed, stringResource(Res.string.data_add_feed_action), !ops.busy) { adding = true }
         if (adding) AddFeedDialog(library) { adding = false }
         ActionRow(Setting.dataImport, stringResource(Res.string.data_choose_file), !ops.busy) { importer.launch() }
-        ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", "opml") }
+        ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
         ChoiceRow(
             Setting.dataCategoryMode,
             listOf(

@@ -30,7 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -96,7 +95,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
     val samples = remember(session) { session.filterIsInstance<HistoryEntry.Sample>() }
     val markers = remember(session) { session.filterIsInstance<HistoryEntry.Event>() }
     val environment = remember(changes) { Diagnostics.environment() }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
     val export = rememberExporter()
@@ -106,7 +105,7 @@ internal fun MemoryPage(onClose: () -> Unit) {
     FullWindowPage(stringResource(Res.string.memory_title), onClose) {
         Row(Modifier.padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             TextButton({
-                clipboard.setText(AnnotatedString(Diagnostics.report()))
+                copyText(Diagnostics.report())
                 scope.launch { notices.show(getString(Res.string.memory_copied)) }
             }) { Text(stringResource(Res.string.memory_copy)) }
             TextButton({ export(Export("tyba-memory", "txt", "text/plain", Diagnostics.export().encodeToByteArray())) }) {

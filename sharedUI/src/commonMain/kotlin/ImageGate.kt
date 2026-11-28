@@ -6,6 +6,7 @@ import coil3.Extras
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
 import coil3.getExtra
 import coil3.intercept.Interceptor
@@ -48,6 +49,7 @@ internal class OnlyAllowedImages(private val roots: () -> List<File>) : Intercep
 }
 
 /** Sets the app's image loader. Local files load only from the download folders of [downloads] and the app cache. */
+@OptIn(DelicateCoilApi::class)
 @Composable
 internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }

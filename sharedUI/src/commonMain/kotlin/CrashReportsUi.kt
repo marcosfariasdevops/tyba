@@ -57,7 +57,7 @@ internal fun rememberExporter(): (Export) -> Unit {
             sharer.share("${export.baseName}.${export.extension}", export.mime, export.bytes)
         } else {
             pending = export
-            saver.launch(export.baseName, export.extension)
+            saver.launch(export.baseName, defaultExtension = export.extension)
         }
     }
 }

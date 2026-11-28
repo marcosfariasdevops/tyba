@@ -162,12 +162,8 @@ internal fun ScreenSearchBar(
             onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
             onExpandedChange = {
-                if (inline) {
-                    Unit
-                } else if (it) {
-                    scope.launch { state.animateToExpanded() }
-                } else {
-                    spec.collapse()
+                if (!inline) {
+                    if (it) scope.launch { state.animateToExpanded() } else spec.collapse()
                 }
             },
             modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->

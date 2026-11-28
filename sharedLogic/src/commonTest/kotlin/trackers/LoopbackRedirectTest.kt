@@ -5,7 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class LoopbackRedirectTest {
     private suspend fun get(port: Int, path: String): Pair<Int, String> = withContext(Dispatchers.IO) {
-        val c = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         try {
             c.responseCode to (if (c.responseCode < 400) c.inputStream else c.errorStream).bufferedReader().readText()
         } finally {
