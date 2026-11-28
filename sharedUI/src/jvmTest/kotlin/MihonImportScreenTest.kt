@@ -38,15 +38,9 @@ private const val MS_BUNDLE = """globalThis.extension = { async resolveUrl(url) 
   const m = /mangasite\.test\/manga\/(\w+)/.exec(url);
   return m ? { kind: "series", id: m[1] } : null; } };"""
 
-// why: the dialog loads its draft through Room on another thread, so this sleeps between frames until it shows
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.until(condition: () -> Boolean) {
-    repeat(100) {
-        if (condition()) return
-        Thread.sleep(50)
-        mainClock.advanceTimeBy(50)
-        waitForIdle()
-    }
+private fun ComposeUiTest.assertIdle(condition: () -> Boolean) {
+    waitForIdle()
     check(condition()) { "condition not met" }
 }
 
@@ -76,10 +70,10 @@ class MihonImportScreenTest {
         val preview = runBlocking { l.previewMihon(sampleMihonBackup()) }
         var done: Pair<MihonImportResult, Int>? = null
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { r, n -> done = r to n } } }
-        until { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
+        assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-source-1001").assertTextContains("Matched by name", substring = true)
         onNodeWithTag("mihon-fetch").performClick()
-        until { runCatching { onNodeWithTag("mihon-source-1001").assertTextContains("Matched by address", substring = true) }.isSuccess }
+        assertIdle { runCatching { onNodeWithTag("mihon-source-1001").assertTextContains("Matched by address", substring = true) }.isSuccess }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-category-3"))
         onNodeWithTag("mihon-category-3-menu").performClick()
         onNodeWithTag("mihon-category-3-status-PAUSED").performClick()
@@ -89,7 +83,7 @@ class MihonImportScreenTest {
         onNodeWithTag("mihon-list").performScrollToNode(hasText("Gamma · Gone Site"))
         onNode(hasText("Gamma · Gone Site")).assertExists()
         onNodeWithTag("mihon-import").performClick()
-        until { done != null }
+        assertIdle { done != null }
         assertEquals(1, done?.first?.added)
         assertEquals(0, done?.second)
         assertEquals(0, runBlocking { db.subscriptions().list().size })
@@ -100,10 +94,10 @@ class MihonImportScreenTest {
         val l = library()
         val preview = runBlocking { l.previewMihon(sampleMihonBackup()) }
         setContent { TestHost(l, shell = testShell(expanded = true)) { MihonImportDialog(l, preview, {}) { _, _ -> } } }
-        until { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
+        assertIdle { onAllNodes(hasTestTag("mihon-source-1001")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("mihon-list").performScrollToNode(hasTestTag("mihon-repo-0"))
         onNodeWithTag("mihon-repo-0").performClick()
-        until { onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty() }
+        assertIdle { onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasText("Not a Tyba repository")).fetchSemanticsNodes().isNotEmpty())
     }
 }

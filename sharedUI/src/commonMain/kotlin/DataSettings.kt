@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -340,7 +341,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
             },
         ) { folderPicker.launch() }
         if (folderValue != null) {
-            var intervalDrag by remember(interval) { mutableStateOf(interval.ordinal.toFloat()) }
+            var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
             val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
             SliderSetting(
                 stringResource(Res.string.data_auto_interval),
@@ -352,7 +353,7 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
                 { intervalDrag = it },
                 { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
             )
-            var keepDrag by remember(keep) { mutableStateOf(keep.toFloat()) }
+            var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
             val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
             SliderSetting(
                 stringResource(Res.string.data_auto_keep),

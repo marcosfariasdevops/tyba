@@ -239,7 +239,8 @@ internal fun BrowseFrame(
     header: @Composable () -> Unit = {},
     content: @Composable (ShelfEnv) -> Unit,
 ) {
-    // why: before the first frame, so a search from somewhere else never shows for a frame
+    // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
+    @Suppress("RememberReturnType")
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.installedExtensions() }.collectAsState(null)

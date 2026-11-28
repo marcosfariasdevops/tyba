@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -14,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
-import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -33,8 +33,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private const val WAIT = 30_000L
-
 // why: v2, whose StandardTestDispatcher runs effects on the test thread; the v1 runner's UnconfinedTestDispatcher resumes a
 // collectAsState of a flowOn(Default) flow on a worker thread, whose state write races the frame and can be missed for good (#269)
 
@@ -51,16 +49,28 @@ class MediaLinkUiTest {
     private fun link(a: Subscription, b: Subscription): Long = runBlocking { library.newMediaLink(a.asMember(), b.asMember()) }
     private fun links(): MediaLinks = runBlocking { library.mediaLinks().first() }
 
-    // why: Room's flows answer on their own thread, so waitForIdle can return before the rows are there
-    private fun ComposeUiTest.awaitTag(tag: String, count: Int) = waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag(tag).fetchSemanticsNodes().size == count }
+    private fun ComposeUiTest.assertTagCount(tag: String, count: Int) {
+        waitForIdle()
+        assertEquals(count, onAllNodesWithTag(tag).fetchSemanticsNodes().size)
+    }
+
+    private fun ComposeUiTest.assertExists(matcher: SemanticsMatcher) {
+        waitForIdle()
+        onAllNodes(matcher).onFirst().assertExists()
+    }
+
+    private fun ComposeUiTest.assertIdle(condition: () -> Boolean) {
+        waitForIdle()
+        assertTrue(condition())
+    }
 
     @Test fun pickingAnExistingMediaLinkAddsTheMemberToIt() = runDesktopComposeUiTest(1000, 800) {
         subs(alpha, clips, gamma)
         val id = link(alpha, clips)
         setContent { TestHost(library) { AddToMediaLinkPicker(library, gamma.asMember(), wide = true) {} } }
-        awaitTag("link-picker-link", 1)
+        assertTagCount("link-picker-link", 1)
         onNodeWithTag("link-picker-link").performClick()
-        waitUntil(timeoutMillis = WAIT) { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
+        assertIdle { gamma.memberKey in links().byId(id)?.keys.orEmpty() }
         assertEquals(1, links().links.size)
     }
 
@@ -68,15 +78,15 @@ class MediaLinkUiTest {
         subs(alpha, clips, gamma)
         val stack = ListStack()
         setContent { TestHost(library, shell = testShell(stack = stack)) { AddToMediaLinkPicker(library, alpha.asMember(), wide = true) {} } }
-        waitUntilAtLeastOneExists(hasTestTag("link-picker-new"), WAIT)
+        assertExists(hasTestTag("link-picker-new"))
         onNodeWithTag("link-picker-new").performClick()
         // why: the search field starts with the member's title, so only the subscriptions named like it are listed
-        awaitTag("link-picker-sub", 1)
+        assertTagCount("link-picker-sub", 1)
         onNode(hasTestTag("link-picker-sub") and hasText("Alpha clips", substring = true), useUnmergedTree = false).performClick()
-        waitUntil(timeoutMillis = WAIT) { links().links.size == 1 }
+        assertIdle { links().links.size == 1 }
         val made = links().links.single()
         assertEquals(listOf(alpha.memberKey, clips.memberKey), made.keys)
-        waitUntil(timeoutMillis = WAIT) { stack.routes.lastOrNull() is MediaLinkRoute }
+        assertIdle { stack.routes.lastOrNull() is MediaLinkRoute }
         assertEquals(made.id, (stack.routes.last() as MediaLinkRoute).id)
     }
 
@@ -85,9 +95,9 @@ class MediaLinkUiTest {
         val id = link(alpha, clips)
         runBlocking { library.addToMediaLink(id, gamma.asMember()) }
         setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("link-tab-recent"), WAIT)
-        awaitTag("link-tab-member", 3)
-        awaitTag("link-member", 3)
+        assertExists(hasTestTag("link-tab-recent"))
+        assertTagCount("link-tab-member", 3)
+        assertTagCount("link-member", 3)
     }
 
     @Test fun editMembersMovesAMemberDownAndRemovingTheLastButOneClosesThePage() = runDesktopComposeUiTest(1000, 900) {
@@ -95,15 +105,15 @@ class MediaLinkUiTest {
         val id = link(alpha, clips)
         var closed = false
         setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = { closed = true }) } }
-        waitUntilAtLeastOneExists(hasTestTag("link-edit-members"), WAIT)
+        assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
-        awaitTag("link-edit-member", 2)
+        assertTagCount("link-edit-member", 2)
         onAllNodesWithTag("link-edit-member").onFirst().performCustomAccessibilityActionWithLabel("Move Alpha down")
-        waitUntil(timeoutMillis = WAIT) { links().byId(id)?.keys == listOf(clips.memberKey, alpha.memberKey) }
+        assertIdle { links().byId(id)?.keys == listOf(clips.memberKey, alpha.memberKey) }
         onAllNodes(hasContentDescription("Remove from media link") and hasClickAction()).onFirst().performClick()
-        waitUntilAtLeastOneExists(hasText("Remove from media link") and hasClickAction(), WAIT)
+        assertExists(hasText("Remove from media link") and hasClickAction())
         onNode(hasText("Remove from media link") and hasClickAction()).performClick()
-        waitUntil(timeoutMillis = WAIT) { links().byId(id) == null && closed }
+        assertIdle { links().byId(id) == null && closed }
     }
 
     @Test fun aSubscriptionInTwoMediaLinksShowsInsideEachAndNotOnItsOwn() = runDesktopComposeUiTest(1000, 800) {
@@ -111,7 +121,7 @@ class MediaLinkUiTest {
         link(alpha, clips)
         link(alpha, gamma)
         setContent { TestHost(library) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
-        waitUntil(timeoutMillis = WAIT) { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        assertIdle { onAllNodesWithTag("link-member-icons", useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         assertTrue(onAllNodesWithTag("channel-cell").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("channel-row").fetchSemanticsNodes().isEmpty())
     }
 
@@ -121,10 +131,10 @@ class MediaLinkUiTest {
         val id = link(alpha, clips)
         val draft = GroupDraft(null)
         setContent { TestHost(library) { GroupEditor(library, draft, onDone = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("media-link-row"), WAIT)
+        assertExists(hasTestTag("media-link-row"))
         // why: the row can sit below the fold of the editor's list; the click action needs no pointer over it
         onNodeWithTag("media-link-row").performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil(timeoutMillis = WAIT) { id in draft.mediaLinks }
+        assertIdle { id in draft.mediaLinks }
         assertTrue(draft.added.isEmpty() && draft.banned.isEmpty())
     }
 
@@ -136,14 +146,14 @@ class MediaLinkUiTest {
         }
         val id = link(alpha, clips)
         setContent { TestHost(library, shell = testShell(rail = true)) { MediaLinkScreen(library, MediaLinkRoute(id), onBack = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("link-edit-members"), WAIT)
+        assertExists(hasTestTag("link-edit-members"))
         onNodeWithTag("link-edit-members").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("link-add-member"), WAIT)
+        assertExists(hasTestTag("link-add-member"))
         onNodeWithTag("link-add-member").performClick()
         // why: the search starts with the link's name, and the members already in it are not offered
-        awaitTag("link-picker-sub", 1)
+        assertTagCount("link-picker-sub", 1)
         onNodeWithTag("link-picker-sub").performClick()
-        waitUntil(timeoutMillis = WAIT) { manga.memberKey in links().byId(id)?.keys.orEmpty() }
+        assertIdle { manga.memberKey in links().byId(id)?.keys.orEmpty() }
         assertEquals(ContentType.COMIC, links().byId(id)!!.members.first { it.key == manga.memberKey }.member.type)
     }
 }

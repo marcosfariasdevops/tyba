@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -274,7 +273,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
             // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-            BoxWithConstraints(
+            Box(
                 Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                     // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
                     if (KeyRecording.active) return@onPreviewKeyEvent false

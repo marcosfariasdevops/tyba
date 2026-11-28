@@ -51,7 +51,8 @@ internal class OnlyAllowedImages(private val roots: () -> List<File>) : Intercep
 @Composable
 internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
-    // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway
+    // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
+    @Suppress("RememberReturnType")
     remember(library) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)

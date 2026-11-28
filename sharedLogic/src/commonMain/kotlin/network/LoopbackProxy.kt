@@ -130,7 +130,7 @@ public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
         if (b < 0) return null
         buf.write(b)
         tail = (tail shl 8 or b) and 0xFFFFFFFF.toInt()
-        if (tail == 0x0D0A0D0A) return buf.toString(Charsets.ISO_8859_1).removeSuffix("\r\n\r\n")
+        if (tail == 0x0D0A0D0A) return String(buf.toByteArray(), Charsets.ISO_8859_1).removeSuffix("\r\n\r\n")
     }
     return null
 }

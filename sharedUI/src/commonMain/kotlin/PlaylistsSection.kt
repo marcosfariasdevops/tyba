@@ -352,7 +352,7 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                             val item = remember(e) { e.toPlayItem() }
                             val stale = row.unmatched
                             val staleLabel = stringResource(Res.string.smart_unmatched_badge)
-                            Box(itemMotion().then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
+                            Box(Modifier.itemMotion(this).then(if (stale) Modifier.semantics { stateDescription = staleLabel } else Modifier)) {
                                 Box(if (stale) Modifier.alpha(0.45f) else Modifier) {
                                     MediaEntry(
                                         item,
@@ -469,7 +469,7 @@ internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridS
 @Composable
 private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionCard(
     playlistLabel(s.playlist),
-    PlaylistLine(s),
+    playlistLine(s),
     playlistDescription(s),
     onClick,
     Modifier.testTag("playlist-card"),
@@ -480,7 +480,7 @@ private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Un
 @Composable
 private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionRow(
     playlistLabel(s.playlist),
-    PlaylistLine(s),
+    playlistLine(s),
     playlistDescription(s),
     onClick,
     Modifier.testTag("playlist-row"),
@@ -554,7 +554,7 @@ private fun Modifier.collectionSemantics(description: String): Modifier = semant
 private fun playlistDescription(s: PlaylistSummary): String = "${playlistLabel(s.playlist)}, ${stringResource(Res.string.playlists_count, s.count)}"
 
 @Composable
-private fun PlaylistLine(s: PlaylistSummary): String {
+private fun playlistLine(s: PlaylistSummary): String {
     val creators = s.previews.mapNotNull { it.creatorName }.distinct()
     val line = if (creators.isEmpty()) stringResource(Res.string.playlists_count, s.count) else creators.joinToString(" · ")
     return when {

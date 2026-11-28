@@ -93,6 +93,8 @@ internal enum class Mark { OK, WARN, FAIL, PENDING }
 
 /** One line of the check: a mark, what was checked and what was found. */
 @Composable
+// why: most of the 20 calls pass detail positionally after the title, which a modifier before it would break
+@Suppress("ModifierParameter")
 internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
         val s = Modifier.size(20.dp)

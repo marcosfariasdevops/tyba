@@ -31,12 +31,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier.fillMaxSize(), enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) {
+internal fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val state = rememberPullToRefreshState()
     PullToRefreshBox(
         refreshing,
         onRefresh,
-        modifier,
+        modifier.fillMaxSize(),
         state = state,
         enabled = enabled,
         indicator = { PullToRefreshDefaults.LoadingIndicator(state, refreshing, Modifier.align(Alignment.TopCenter)) },
@@ -69,7 +69,7 @@ private class WheelGuard : NestedScrollConnection {
 
 /** [RefreshBox] over the feed round every subscription list shares: pulling starts a smart round and shows while one runs. */
 @Composable
-internal fun RoundRefreshBox(library: Library, modifier: Modifier = Modifier.fillMaxSize(), content: @Composable BoxScope.() -> Unit) {
+internal fun RoundRefreshBox(library: Library, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val updates by library.updates.collectAsState()
     RefreshBox(updates.running, { library.refreshLater() }, modifier, content = content)
 }
