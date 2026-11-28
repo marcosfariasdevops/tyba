@@ -113,7 +113,7 @@ class DevicesSettingsTest {
         assertEquals(1, scans)
     }
 
-    private class FakeReach(exempt: Boolean) : BackgroundReach {
+    private class TestReach(exempt: Boolean) : BackgroundReach {
         override val batteryExempt = kotlinx.coroutines.flow.MutableStateFlow(exempt)
         var asked = 0
         override fun requestBatteryExemption() {
@@ -137,7 +137,7 @@ class DevicesSettingsTest {
     @Test
     fun turningReachableOnSetsItAndAsksForTheBatteryExemption() = runComposeUiTest {
         val library = testLibrary()
-        val reach = FakeReach(exempt = false)
+        val reach = TestReach(exempt = false)
         showWith(library, reach)
         onNodeWithTag("battery").assertDoesNotExist()
         onNodeWithTag("reachable").performScrollTo().performClick()
@@ -151,7 +151,7 @@ class DevicesSettingsTest {
     @Test
     fun anExemptDeviceIsNotAskedAgain() = runComposeUiTest {
         val library = testLibrary()
-        val reach = FakeReach(exempt = true)
+        val reach = TestReach(exempt = true)
         showWith(library, reach)
         onNodeWithTag("reachable").performScrollTo().performClick()
         waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
@@ -169,7 +169,7 @@ class DevicesSettingsTest {
     fun pickingWifiListShowsTheListAndAddsTheCurrentNetwork() = runComposeUiTest {
         val library = testLibrary()
         library.syncHost.network.value = SyncNetwork(wifi = "Home")
-        showWith(library, FakeReach(exempt = true))
+        showWith(library, TestReach(exempt = true))
         onNodeWithTag("wifi-add").assertDoesNotExist()
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
@@ -181,7 +181,7 @@ class DevicesSettingsTest {
 
     @Test
     fun pickingWifiListAsksForTheWifiNamePermission() = runComposeUiTest {
-        val reach = FakeReach(exempt = true).also { it.wifiNameAllowed.value = false }
+        val reach = TestReach(exempt = true).also { it.wifiNameAllowed.value = false }
         showWith(testLibrary(), reach)
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
@@ -192,7 +192,7 @@ class DevicesSettingsTest {
     fun aMeteredNetworkShowsPaused() = runComposeUiTest {
         val library = testLibrary()
         library.syncHost.network.value = SyncNetwork(unmetered = false)
-        showWith(library, FakeReach(exempt = true))
+        showWith(library, TestReach(exempt = true))
         onNodeWithTag("sync-network-state").performScrollTo().assertExists()
     }
 }

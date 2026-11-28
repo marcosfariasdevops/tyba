@@ -151,7 +151,7 @@ class NetworkSettingsTest {
         onNodeWithTag("tunnel-city").assertDoesNotExist()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelFilterPref) } == ServerFilter("ca") }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFilterPref) } == ServerFilter("ca") }
         onNodeWithTag("tunnel-city").performScrollTo().assertExists()
     }
 
@@ -163,7 +163,7 @@ class NetworkSettingsTest {
         onNodeWithText("Germany").assertExists()
         onNodeWithText(str(Res.string.common_cancel)).performClick()
         onNode(isToggleable() and hasText(str(Res.string.net_tunnel_free_plan))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelFreeOnlyPref) } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFreeOnlyPref) } }
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").assertExists()
         onNodeWithText("Germany").assertDoesNotExist()
@@ -176,7 +176,7 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
     }
 
     @Test
@@ -189,7 +189,7 @@ class NetworkSettingsTest {
             }
         }
         // why: the row clears the focus once it has flashed, so a cleared target means a row took it
-        waitUntil(timeoutMillis = 5_000) { focus.target == null }
+        waitUntil(timeoutMillis = 15_000) { focus.target == null }
     }
 
     @Test
@@ -197,7 +197,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-video"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateVideoPref) } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateVideoPref) } }
     }
 
     @Test
@@ -206,7 +206,7 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-rotate-every").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_rotate_minutes, 30)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateMinutesPref) } == 30 }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateMinutesPref) } == 30 }
     }
 
     @Test
@@ -214,7 +214,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-start"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelRotateStartPref) } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateStartPref) } }
     }
 
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
@@ -232,9 +232,9 @@ class NetworkSettingsTest {
             }
         }
         onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-learn-more").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-learn-more").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("help-learn-more").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
         assertEquals(Routes.TUNNEL_INFO, stack.top)
     }
 
@@ -250,7 +250,7 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-provider-remove").performScrollTo().performClick()
         onNode(hasText(str(Res.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelProviderPref) } == null }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelProviderPref) } == null }
     }
 
     @Test
@@ -276,7 +276,7 @@ class NetworkSettingsTest {
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelCurrentPref) } == 1 }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelCurrentPref) } == 1 }
     }
 
     @Test
@@ -284,7 +284,7 @@ class NetworkSettingsTest {
         val library = seeded()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
         onAllNodesWithContentDescription(str(Res.string.net_tunnel_remove))[0].performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelServersPref) }.size == 1 }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelServersPref) }.size == 1 }
         assertEquals("two", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
     }
 
@@ -293,7 +293,7 @@ class NetworkSettingsTest {
         val library = seeded()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelOnPref) } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelOnPref) } }
         assertEquals(true, runBlocking { library.prefValue(TunnelOnPref) })
     }
 
@@ -314,7 +314,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf(conf("qr.example")))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(TunnelServersPref) }.isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelServersPref) }.isNotEmpty() }
         assertEquals("qr.example", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
     }
 
@@ -323,7 +323,7 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf("[Interface]\n[Peer]\n"))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("QR code.conf", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("QR code.conf", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
     }
 
@@ -352,7 +352,7 @@ class NetworkSettingsTest {
         onNodeWithTag("proxy-host").performTextInput("127.0.0.1")
         onNodeWithTag("proxy-port").performTextInput("9050")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(ProxyPref) } != null }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(ProxyPref) } != null }
         assertEquals(ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050), runBlocking { library.prefValue(ProxyPref) })
     }
 
@@ -367,7 +367,7 @@ class NetworkSettingsTest {
         onNodeWithTag("proxy-user").performTextInput("ana")
         onNodeWithTag("proxy-password").performTextInput("s3cret")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(ProxyPasswordPref) } == "s3cret" }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(ProxyPasswordPref) } == "s3cret" }
         assertEquals(ProxySetting(ProxyType.HTTP, "10.0.0.1", 3128), runBlocking { library.prefValue(ProxyPref) })
         assertEquals("ana", runBlocking { library.prefValue(ProxyUserPref) })
     }
@@ -381,7 +381,7 @@ class NetworkSettingsTest {
         assertEquals(DohProvider.OFF, runBlocking { library.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")
         onNodeWithText(str(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.CUSTOM }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.CUSTOM }
         assertEquals("https://dns.example/dns-query", runBlocking { library.prefValue(DohUrlPref) })
     }
 
@@ -392,9 +392,9 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
         onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
     }
 }

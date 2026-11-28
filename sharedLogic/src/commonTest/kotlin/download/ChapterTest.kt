@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -89,7 +90,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("chapter").toFile().also { it.deleteOnExit() }
-    val host = FakeHost(dir)
+    val host = FakeDownloadHost(dir)
     val requests = mutableListOf<Pair<String, String?>>()
     val failing = mutableSetOf<String>()
     val bodies = mutableMapOf<String, ByteArray>()

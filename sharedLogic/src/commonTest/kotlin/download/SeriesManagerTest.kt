@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -83,7 +84,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
                 InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
             )
         }
-        m = DownloadManager(lib, FakeHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
+        m = DownloadManager(lib, FakeDownloadHost(dir), http, lib.scope, { "de" }, { error("a chapter never asks for streams") }, pages = { lib.chapterPages(it.source, it.itemId, forDownload = true) })
     }
 
     val dao get() = lib.db.downloads()

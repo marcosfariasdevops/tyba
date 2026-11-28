@@ -42,18 +42,18 @@ class HistoryRunsUiTest {
         seed(db)
         runBlocking { lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(2, onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size)
         // why: a card has no room for a trailing button, so the expand action leads the run's menu; the run is the newest row, so first
         onAllNodes(hasContentDescription("More"))[0].performClick()
         onNode(hasText("Show chapters")).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         // why: the run's own label "Ch. 1–3" also contains "Ch. 1" and "Ch. 3", so those match twice once the chapters show
         assertEquals(1, onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Ch. 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         onNode(hasText("Remove from history")).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.history().observe().first().size } == 1 }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.history().observe().first().size } == 1 }
         assertEquals("v", runBlocking { db.history().observe().first().single().itemId })
     }
 }

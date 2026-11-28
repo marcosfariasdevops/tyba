@@ -84,6 +84,13 @@ class ArchitectureTest {
         assertNone("a file's directory is its package below the module's base package", found)
     }
 
+    @Test fun fakesLiveInTheTestingModule() {
+        val found = project.classes(includeNested = true)
+            .filter { it.name.startsWith("Fake") && !it.containingFile.path.contains("/testing/src/") }
+            .map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("a Fake* class belongs in :testing", found)
+    }
+
     @Test fun noMockingLibraryIsImported() {
         val found = project.files.flatMap { f ->
             f.imports.filter { i -> listOf("io.mockk", "org.mockito", "org.easymock").any(i.name::startsWith) }.map { "${f.name}: ${it.name}" }

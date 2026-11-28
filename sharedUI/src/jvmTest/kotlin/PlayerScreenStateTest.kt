@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.plugin
@@ -95,7 +96,7 @@ class PlayerScreenStateTest {
     private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null, levels: Levels = VideoDim()): Screen {
         val platform = Platform(shot, levels)
         val controller = PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined))
-        val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeHost()))
+        val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         lateinit var screen: Screen
         val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, now = { testScheduler.currentTime })
         screen = Screen(library, s, platform, controller)

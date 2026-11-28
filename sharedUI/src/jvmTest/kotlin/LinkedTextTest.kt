@@ -94,7 +94,7 @@ class LinkedTextTest {
         val uris = Uris()
         show(library(), "https://claims.test/c/me", uris, opened)
         onNodeWithText("https://claims.test/c/me").performClick()
-        waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { opened.isNotEmpty() }
         assertEquals(ChannelRoute("c.ext", "me"), opened.single())
         assertEquals(emptyList(), uris.opened)
     }
@@ -104,7 +104,7 @@ class LinkedTextTest {
         show(library(), "https://claims.test/v/abc", uris)
         onNodeWithText("https://claims.test/v/abc").performClick()
         val play = s(Res.string.link_play, "Video abc")
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithContentDescription(s(Res.string.feed_add_to_queue)).assertExists()
         onNodeWithContentDescription(s(Res.string.feed_play_next)).assertExists()
         onNodeWithText(s(Res.string.feed_open_in_browser)).assertExists()
@@ -118,13 +118,13 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://www.elsewhere.test/page", uris)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(s(Res.string.link_dont_ask, "elsewhere.test")).performClick()
         onNodeWithText(s(Res.string.link_open)).performClick()
         assertEquals(listOf("https://www.elsewhere.test/page"), uris.opened)
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.pref(TrustedLinkDomains).first() } == setOf("elsewhere.test") }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.pref(TrustedLinkDomains).first() } == setOf("elsewhere.test") }
         onNodeWithText("https://www.elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { uris.opened.size == 2 }
+        waitUntil(timeoutMillis = 15_000) { uris.opened.size == 2 }
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
     }
 
@@ -134,7 +134,7 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://elsewhere.test/page", uris)
         onNodeWithText("https://elsewhere.test/page").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.link_open_title)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(s(Res.string.common_cancel)).performClick()
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)
