@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,14 +49,14 @@ class VideoSurfaceIdentityTest {
             }
             Box(modifier)
         }
-        override val windowMode = FakeWindowMode()
+        override val windowMode = TestWindowMode()
         override val screenshots = Screenshots { null }
     }
 
     @Test fun fullscreenToggleKeepsTheSameSurface() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
             TestHost(library) {
                 val player = remember { ui }
@@ -83,7 +84,7 @@ class VideoSurfaceIdentityTest {
     @Test fun miniPlayerDrawsTheVideoBeforeStatsArrive() = runComposeUiTest {
         val library = testLibrary()
         val platform = CountingPlatform()
-        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+        val ui = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         setContent {
             TestHost(library) {
                 val player = remember { ui }

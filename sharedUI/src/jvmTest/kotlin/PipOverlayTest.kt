@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -39,11 +40,11 @@ class PipOverlayTest {
             }
             Box(modifier)
         }
-        override val windowMode = FakeWindowMode()
+        override val windowMode = TestWindowMode()
         override val screenshots = Screenshots { null }
     }
 
-    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeHost()))
+    private fun play(platform: Platform, library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = PlayerUi(library, PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined)), platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
 
     @Test fun overlayShowsOneSurfaceAndLeavesPip() = runComposeUiTest {
         val library = testLibrary()

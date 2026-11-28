@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -67,7 +68,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
-    val host = FakeHost(dir, manifests)
+    val host = FakeDownloadHost(dir, manifests)
     val requests = mutableListOf<Pair<String, String?>>()
     var status = HttpStatusCode.OK
     val bodies = mutableMapOf<String, ByteArray>()
