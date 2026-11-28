@@ -58,6 +58,23 @@ abstract class FetchWireproxy : DefaultTask() {
     }
 }
 
+// why: Android needs a versionCode that grows with every release; X.Y.Z[-alpha.N|-beta.N] maps to ((X*100+Y)*100+Z)*1000+pre, with pre = N
+// for alpha, 400+N for beta and 999 for stable, so a stable build outranks its own prereleases (0.10.0-alpha.19 is 1_000_019).
+// X <= 20 keeps the final `* 10` ABI slot below Int.MAX_VALUE; anything unparseable (0.0.0 without tags) is treated as stable.
+fun versionCodeOf(version: String): Int {
+    val match = Regex("""(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?""").matchEntire(version)
+    val (x, y, z) = (1..3).map { match?.groupValues?.get(it)?.toInt() ?: 0 }
+    require(x <= 20 && y < 100 && z < 100) { "version $version does not fit a versionCode" }
+    val n = match?.groupValues?.get(5)?.toIntOrNull() ?: 0
+    require(n < 400) { "prerelease number of $version does not fit a versionCode" }
+    val pre = when (match?.groupValues?.get(4)) {
+        "alpha" -> n
+        "beta" -> 400 + n
+        else -> 999
+    }
+    return ((x * 100 + y) * 100 + z) * 1000 + pre
+}
+
 val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
     version = wireproxyVersion
     abis = wireproxyAbis.mapValues { it.value.first }
@@ -70,14 +87,13 @@ android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        versionCode = 1
+        versionCode = versionCodeOf(project.version.toString()) * 10
         versionName = project.version.toString()
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
         }
     }
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
@@ -107,6 +123,12 @@ androidComponents {
     beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
+        // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
+        variant.outputs.forEach { out ->
+            val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
+            val offset = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)[abi] ?: 0
+            out.versionCode.set(versionCodeOf(project.version.toString()) * 10 + offset)
+        }
     }
 }
 
