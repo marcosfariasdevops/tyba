@@ -143,7 +143,12 @@ class MainActivity : FragmentActivity() {
         val itemId = intent.getStringExtra(AndroidUploads.EXTRA_ITEM) ?: return
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
         val lib = AndroidDownloads.library(applicationContext)
-        lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+        val open = {
+            lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+            Unit
+        }
+        // why: ADR 0017, an item opened from a notification waits for the unlock
+        lock?.whenOpen(open) ?: open()
     }
 
     override fun onStart() {

@@ -211,6 +211,49 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                 onDispose {}
             }
             val chrome = MaterialTheme.colorScheme.surfaceContainer
+            val overlays = remember(player) { Overlays(player) }
+            val navigator = rememberSaveable(
+                nav,
+                overlays,
+                saver = listSaver(
+                    save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
+                    restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
+                ),
+            ) { Navigator(NavControllerStack(nav), overlays) }
+            // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0108)
+            LaunchedEffect(nav, navigator) { nav.currentBackStackEntryFlow.collect { navigator.onStackChanged() } }
+            // why: ADR 0017, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
+            var pairFromTray by remember { mutableStateOf(false) }
+            // why: the graph is set by the NavHost below the gate, so after an unlock it can lag the state change by a frame
+            val untilShown: suspend () -> Unit = {
+                lock?.state?.first { it == LockState.OPEN }
+                nav.currentBackStackEntryFlow.first()
+            }
+            desktop?.openFeed?.let { openFeed ->
+                LaunchedEffect(openFeed, lock) {
+                    openFeed.collect {
+                        untilShown()
+                        navigator.showFeed()
+                    }
+                }
+            }
+            // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+            desktop?.openDevices?.let { openDevices ->
+                LaunchedEffect(openDevices, lock) {
+                    openDevices.collect {
+                        untilShown()
+                        requestedDevicePage.value = it.deviceId
+                        navigator.openSettings(SettingsCategory.DEVICES)
+                        if (it.pair) pairFromTray = true
+                    }
+                }
+            }
+            LaunchedEffect(library, lock) {
+                library.startupNotices.collect {
+                    untilShown()
+                    notices.show(it, navigator)
+                }
+            }
             val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
             if (pip) {
                 if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
@@ -226,27 +269,15 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                 return@TybaTheme
             }
             val nowPlaying by player.controller.nowPlaying.collectAsState()
-            val overlays = remember(player) { Overlays(player) }
             val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
             val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
             val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
-            // why: recomposes on every back-stack change, which the navigator hears about below
-            nav.currentBackStackEntryAsState().value
-            val navigator = rememberSaveable(
-                nav,
-                overlays,
-                saver = listSaver(
-                    save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                    restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
-                ),
-            ) { Navigator(NavControllerStack(nav), overlays) }
-            navigator.onStackChanged()
             DisposableEffect(player, navigator) {
                 player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                 onDispose { player.showSeries = {} }
             }
             // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
-            val screen = screenName(nav.currentBackStackEntry?.destination)
+            val screen = screenName(nav.currentBackStackEntryAsState().value?.destination)
             DisposableEffect(screen) {
                 if (screen != null) Diagnostics.mark("screen $screen")
                 onDispose {}
@@ -257,18 +288,6 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             val keymap = rememberPref(library, ShortcutsPref).value
             if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
-            desktop?.openFeed?.let { openFeed -> LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } } }
-            // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
-            var pairFromTray by remember { mutableStateOf(false) }
-            desktop?.openDevices?.let { openDevices ->
-                LaunchedEffect(openDevices) {
-                    openDevices.collect {
-                        requestedDevicePage.value = it.deviceId
-                        navigator.openSettings(SettingsCategory.DEVICES)
-                        if (it.pair) pairFromTray = true
-                    }
-                }
-            }
             if (pairFromTray) PairDialog(library) { pairFromTray = false }
             // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
             val scanned = pairLink?.collectAsState()?.value
@@ -330,7 +349,6 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                 // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
                 val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
                 val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
-                LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
                 LaunchedEffect(player) {
                     Handoff(library, player.controller).run { e ->
                         notices.show(
