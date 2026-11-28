@@ -6,7 +6,7 @@ stale_after_days = 30
 
 [hooks]
 # why: CI is the gate (#344); the push keeps only the checks that take seconds, the tests, coverage and the history scans run once, in CI
-pre_push_skip = ["jvm-check", "coverage", "secrets", "imports"]
+pre_push_skip = ["jvm-check", "secrets", "imports"]
 
 [checks]
 jvm-check = "./gradlew {gradle:check}"
@@ -14,18 +14,18 @@ jvm-format = "./gradlew {gradle:spotlessCheck}"
 # why: a doc that links a moved file or names a deleted path is caught on the change that broke it, wherever it was
 docs-links = "sh scripts/check-docs.sh"
 
+# why: one gate for every module (ADR 0110): every stage runs the same checks, so a stage only names the release channel and
+# the process. Coverage is the per-module ratchet in config/coverage/floors.properties (./gradlew coverageRatchet), not a stage number
 [stages.alpha]
-checks = ["jvm-format", "docs-links", "secrets"]
-process = { issue = "umbrella", pr = false }
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets"]
+process = { issue = "required", pr = true }
 
 [stages.beta]
-checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets", "coverage"]
-coverage = 50.0
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets"]
 process = { issue = "required", pr = true }
 
 [stages.stable]
-checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets", "coverage"]
-coverage = 85.0
+checks = ["jvm-check", "jvm-format", "imports", "no-mocks", "comments", "flags", "docs", "docs-links", "secrets"]
 demote_hint = 0.4
 process = { issue = "required", pr = true, review = true }
 

@@ -41,7 +41,7 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs `./gradlew check koverXmlReport` and then `mstack check` in the same daemon. It stays one job:
+One check job runs `./gradlew --continue check coverageRatchet` and then `mstack check` in the same daemon. It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
 - `mstack / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
