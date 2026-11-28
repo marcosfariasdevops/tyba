@@ -49,10 +49,13 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
 
 private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
 
+/** Whether [url] is an http(s) address with a host: the only kind an extension, a peer or a backup may hand to a player or the system. */
+public fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url)
+
 /** What an extension may hand the players (ADR 0003): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
 internal fun Streams.fromExtension(): Streams {
-    if (streams.any { !WEB_URL.containsMatchIn(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
-    return copy(subtitles = subtitles.filter { WEB_URL.containsMatchIn(it.url) }.map { s -> if (s.translateUrl?.let { WEB_URL.containsMatchIn(it) } == false) s.copy(translateUrl = null) else s })
+    if (streams.any { !isWebUrl(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
+    return copy(subtitles = subtitles.filter { isWebUrl(it.url) }.map { s -> if (s.translateUrl?.let { isWebUrl(it) } == false) s.copy(translateUrl = null) else s })
 }
 
 private const val EXTRAS_TIMEOUT_MILLIS = 8_000L
