@@ -48,8 +48,6 @@ class HistorySettingsTest {
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
         onNodeWithText("Per source").performScrollTo().performClick()
-        // why: the installed sources load from Room on another dispatcher, so the row can come after the click above (#316)
-        waitUntilExactlyOneExists(hasTestTag("history-source-rss"), 5_000)
         onNodeWithTag("history-source-rss").performClick()
     }
 
@@ -81,11 +79,9 @@ class HistorySettingsTest {
         val db = testDatabase()
         val library = testLibrary(db)
         history(db, library)
-        waitUntilExactlyOneExists(hasTestTag("history-clear-rss"), 5_000)
         onNodeWithTag("history-clear-rss").performScrollTo()
         onNode(hasAnyAncestor(hasTestTag("history-clear-rss")) and hasClickAction(), useUnmergedTree = true).performClick()
         assertEquals(2, runBlocking { db.history().list().size })
-        waitUntilExactlyOneExists(hasText("Clear") and hasAnyAncestor(isDialog()), 5_000)
         onNode(hasText("Clear") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
         waitUntil { runBlocking { db.history().list().map { it.source } } == listOf("other") }
     }

@@ -50,7 +50,8 @@ No mocking libraries: write a fake in `testing` that behaves like the real thing
 ## Hunting a bug
 1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
 2. Fix the code until the test passes, and keep the test.
-3. For a flaky test, run it in a loop (`./gradlew :<module>:jvmTest --tests <Test> --rerun`) and look for real time, unconfined dispatchers or shared state.
+3. Do not add a `waitUntil` for a row or pref Room loads. `testDatabase()` (`testing`) opens Room with `Dispatchers.Unconfined` as its query context, so a query, a write and the invalidation that re-runs a flow all run on the caller and `waitForIdle()` covers them; assert right after `setContent` and `waitForIdle()`. A `waitUntil` stays only for work the UI starts on its own, such as a network search, a recovery-code round trip or a clock-driven animation, and it states that cause in a `why:` comment. A new Room-backed screen test builds its library with `testLibrary()` and no wait; if it is flaky, the database was opened another way (`Room.databaseBuilder` without `setQueryCoroutineContext`) and that is the bug.
+4. For a flaky test, run it in a loop (`./gradlew :<module>:jvmTest --tests <Test> --rerun`) and look for real time, unconfined dispatchers or shared state.
 
 At runtime:
 - Coroutines: run with `-Dkotlinx.coroutines.debug` and use the IntelliJ coroutine view for stuck or leaked jobs.

@@ -38,12 +38,8 @@ class FeedFrequencyFilterTest {
             lib.refresh()
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        // why: the seeded rows arrive from Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasContentDescription("Daily upload 0", substring = true), 15_000)
         onNode(hasText("Rarely")).performClick()
 
-        // why: the feed query reruns on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Daily upload 0", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()
     }
 }
