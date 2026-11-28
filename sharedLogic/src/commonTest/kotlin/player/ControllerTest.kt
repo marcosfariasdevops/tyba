@@ -17,6 +17,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -40,6 +42,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRotateVideoPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -423,6 +427,7 @@ class ControllerTest {
         assertNull(c.controls.value)
         c.play(rss("a"))
         advanceUntilIdle()
+        runCurrent()
         assertEquals("1×", c.controls.value!!.speedLabel)
         e.setSpeed(1.5f)
         advanceUntilIdle()
@@ -459,6 +464,65 @@ class ControllerTest {
         db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", "X", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())))
     }
 
+    private fun sponsorBlockBody(id: String) = """[{"videoID":"$id","segments":[{"category":"sponsor","segment":[10,20]}]}]"""
+
+    @Test fun mediaLoadsWithoutWaitingForSegmentsAndTheyArriveLater() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val l = testLibrary(
+            http = HttpClient(
+                MockEngine {
+                    gate.await()
+                    respond(sponsorBlockBody("aaaaaaaaaaa"))
+                },
+            ),
+        )
+        val e = FakeEngine()
+        val realScope = CoroutineScope(threads.dispatcher + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            l.install("youtube", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS))
+            l.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+            threads.run { c.play(PlayItem("youtube", "aaaaaaaaaaa", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=aaaaaaaaaaa")) }
+            assertEquals(1, e.loaded.size)
+            assertFalse(c.nowPlaying.value!!.loading)
+            assertTrue(c.nowPlaying.value!!.segments.isEmpty())
+            gate.complete(Unit)
+            until { c.nowPlaying.value!!.segments.isNotEmpty() }
+            assertEquals(sponsor, c.nowPlaying.value!!.segments.single().category)
+        } finally {
+            realScope.cancel()
+        }
+    }
+
+    @Test fun segmentsOfAnItemTheUserLeftNeverLandOnTheNextOne() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val l = testLibrary(
+            http = HttpClient(
+                MockEngine { req ->
+                    if (req.url.encodedPath.endsWith(hashPrefixOf("aaaaaaaaaaa"))) gate.await()
+                    respond(sponsorBlockBody("aaaaaaaaaaa"))
+                },
+            ),
+        )
+        val e = FakeEngine()
+        val realScope = CoroutineScope(threads.dispatcher + Job())
+        val c = PlayerController(l, e, realScope)
+        try {
+            l.install("youtube", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS))
+            l.set(IntegrationSwitch.SPONSORBLOCK.pref, true)
+            threads.run { c.play(PlayItem("youtube", "aaaaaaaaaaa", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=aaaaaaaaaaa")) }
+            threads.run { c.play(PlayItem("youtube", "bbbbbbbbbbb", ContentType.VIDEO, "t", "https://www.youtube.com/watch?v=bbbbbbbbbbb")) }
+            gate.complete(Unit)
+            threads.run { delay(200) }
+            assertEquals("bbbbbbbbbbb", c.nowPlaying.value!!.item.itemId)
+            assertTrue(c.nowPlaying.value!!.segments.isEmpty())
+        } finally {
+            realScope.cancel()
+        }
+    }
+
+    private fun hashPrefixOf(id: String) = io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.hashPrefix(id)
+
     @Test fun loopingAsksSegmentsAgainOnEveryPass() = runTest {
         val l = testLibrary()
         val e = FakeEngine()
@@ -467,6 +531,7 @@ class ControllerTest {
         try {
             l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
             threads.run { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            until { c.nowPlaying.value!!.segments.isNotEmpty() }
             c.setLoop(true)
             val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
             c.onState(playing)
@@ -571,12 +636,14 @@ class ControllerTest {
             l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
             val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
             threads.run { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+            until { c.nowPlaying.value!!.segments.isNotEmpty() }
             for (i in 0..12) {
                 c.onState(playing)
                 now += 1_000
             }
             assertEquals(1, e.seeks.size)
             threads.run { c.play(PlayItem("seg.ext", "v2", ContentType.VIDEO, "t", "https://e/v2")) }
+            until { c.nowPlaying.value!!.segments.isNotEmpty() }
             assertEquals(listOf("v1"), l.db.watchSessions().list().map { it.itemId })
             for (i in 0..12) {
                 c.onState(playing)
@@ -690,6 +757,7 @@ class ControllerTest {
         )
         val item = PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")
         threads.run { c.play(item) }
+        until { c.nowPlaying.value!!.segments.isNotEmpty() }
         val np = c.nowPlaying.value!!
         assertEquals("desc", np.detail?.description)
         assertEquals(1, np.detail?.chapters?.size)
@@ -716,6 +784,7 @@ class ControllerTest {
         l.set(segmentActionPref(sponsor), SegmentAction.ASK)
         until { c.actions[sponsor] == SegmentAction.ASK }
         threads.run { c.play(item) }
+        until { c.nowPlaying.value!!.segments.isNotEmpty() }
         advanceUntilIdle()
         val seeks = e.seeks.size
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000))

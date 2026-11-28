@@ -36,8 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -167,6 +165,7 @@ public class PlayerController internal constructor(
         private set
     private var session: PlaybackSession? = null
     private var loadJob: Job? = null
+    private var segmentsJob: Job? = null
     private val _loop = MutableStateFlow(false)
 
     /** Replay the current item when it ends instead of moving on in the queue. */
@@ -211,7 +210,7 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir)
+    private suspend fun prepared(subs: List<Subtitle>, headers: Map<String, String>): List<Subtitle> = prepareSubtitles(subs, headers, engine.subtitleFormats, library.http, subtitleDir, io = library.ioDispatcher)
 
     private fun updateNavigation() {
         val (previous, next) = navigation.buttons(_nowPlaying.value)
@@ -262,6 +261,7 @@ public class PlayerController internal constructor(
     /** The only way a load starts: cancels the previous one, so the last request wins. */
     private fun launchLoad(block: suspend () -> Unit): Job {
         loadJob?.cancel()
+        segmentsJob?.cancel()
         return scope.launch { block() }.also { loadJob = it }
     }
 
@@ -279,7 +279,16 @@ public class PlayerController internal constructor(
         if (!handedOver(item)) launchLoad { start(item, push = true, startMillis = startMillis, autoplay = false) }
     }
 
+    // why: the media never waits for SponsorBlock or an extension; segments of an item that is no longer playing are dropped
+    private fun loadSegments(item: PlayItem) {
+        segmentsJob = scope.launch {
+            val found = library.fetchSegments(item)
+            _nowPlaying.update { np -> if (np != null && np.item.source == item.source && np.item.itemId == item.itemId) np.copy(segments = found) else np }
+        }
+    }
+
     private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
+        segmentsJob?.cancel()
         val current = _nowPlaying.value
         saveProgress()
         saveSession()
@@ -295,12 +304,7 @@ public class PlayerController internal constructor(
         val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null
         try {
-            val (r, segments) = coroutineScope {
-                val seg = async { if (item.source == RSS_SOURCE) emptyList() else library.fetchSegments(item) }
-                val r = library.resolveMedia(item, partIndex, reuse)
-                if (r.partIndex != null) seg.cancel()
-                r to (if (r.partIndex != null) emptyList() else seg.await())
-            }
+            val r = library.resolveMedia(item, partIndex, reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val prefs = library.playbackPrefs()
@@ -319,11 +323,12 @@ public class PlayerController internal constructor(
             // why: history rows store the entry of the item; a source may name it in detail() only
             val shown = if (entry != null && item.entry == null) item.copy(entry = entry) else item
             _nowPlaying.value = NowPlaying(
-                item = shown, loading = false, error = null, detail = r.detail, streams = streams, segments = segments, live = p.live,
+                item = shown, loading = false, error = null, detail = r.detail, streams = streams, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
                 subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry,
             )
             updateNavigation()
+            if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
             entry?.let { loadEntries(shown, it) }
             if (p.live) library.recordProgress(item, 0, null, true)
         } catch (e: CancellationException) {
@@ -571,6 +576,7 @@ public class PlayerController internal constructor(
 
     public suspend fun close() {
         loadJob?.cancel()
+        segmentsJob?.cancel()
         sleepTimer.cancel()
         saveProgress()
         saveSession()

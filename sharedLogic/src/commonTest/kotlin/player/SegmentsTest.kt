@@ -18,6 +18,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SegmentsTest {
     private val sp = Segment(10.0, 20.0, SegmentCategory.SPONSOR)
@@ -66,5 +67,23 @@ class SegmentsTest {
             listOf(Segment(1.0, 2.0, SegmentCategory.INTRO), Segment(30.0, 40.0, SegmentCategory.OUTRO)),
             l.fetchSegments(item),
         )
+    }
+
+    @Test fun extensionsAreAskedAtTheSameTime() = runBlocking<Unit> {
+        val keys = Keys()
+        val l = testLibrary()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        // why: each bundle sleeps in a busy loop for 600 ms, so serial calls take at least 1200 ms and concurrent ones about 600 ms
+        val bundle = """globalThis.extension = { segments() { const t = Date.now(); while (Date.now() - t < 600) {} return [{ startSeconds: 1, endSeconds: 2, category: "intro" }]; } };"""
+        for (id in listOf("seg.a", "seg.b")) {
+            val mb = lenientJson.encodeToString(manifest().copy(id = id, capabilities = setOf(Capability.SEGMENTS), segmentSources = listOf("youtube")))
+            l.db.extensions().upsertInstalled(
+                InstalledExtension(id, "https://repo.test/index.json", id, "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+            )
+        }
+        val item = PlayItem("youtube", "abc", ContentType.VIDEO, "t", "https://youtube.com/watch?v=abc")
+        val started = System.nanoTime()
+        assertEquals(listOf(Segment(1.0, 2.0, SegmentCategory.INTRO)), l.fetchSegments(item))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1100)
     }
 }
