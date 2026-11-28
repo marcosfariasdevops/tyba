@@ -54,6 +54,7 @@ At runtime:
 - Desktop: JFR and JDK Mission Control for CPU, memory and threads.
 
 ## On demand
-- Mutation testing: `./gradlew :sharedLogic:pitest`. It shows code the tests run but do not check.
+- Mutation testing: `./gradlew :sharedLogic:pitest` runs PIT on the jvm target and writes `sharedLogic/build/reports/pitest/index.html`. It shows code the tests run but do not check. It is not part of `check` or CI. Narrow it with `-Ppitest.packages=subtitle.*,lock.*` (packages under `io.gitlab.marcosfariasdev.tyba.sharedlogic`). A full run on `sharedLogic` takes over 25 minutes on a shared machine, so run it by package. `HandoffTest`, `LoopbackRedirectTest` and `player.ControllerTest` are excluded because PIT's single-JVM runs make them fail without any mutation.
+  - First score (`subtitle.*,lock.*,crash.*`, 2 minutes): 1084 mutants, 604 killed (56%), test strength 59%, line coverage 97%.
 - Long fuzzing runs: `./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'`. `-Pfuzz` sets `JAZZER_FUZZ=1`, so every `@FuzzTest` mutates inputs for `FUZZ_TIME` (`sharedLogic/src/jvmTest/kotlin/fuzz/Untrusted.kt`, 30 seconds per target; Jazzer reads the budget from the annotation, so change the constant for a longer run). Each target is its own class (Jazzer runs one fuzz test per JVM), so the fuzz run forks a JVM per class; run one target with `--tests '*DecodeBackupFuzzTest'`. Jazzer keeps its corpus in the module's `.cifuzz-corpus` directory (ignored by git), so each run continues from the last.
 - Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.
