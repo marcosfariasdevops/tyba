@@ -51,6 +51,11 @@ class KmpLibraryPlugin : Plugin<Project> {
                 namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
                 compileSdk = catalogVersion("android-compileSdk")
                 minSdk = catalogVersion("android-minSdk")
+                // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294)
+                lint {
+                    warningsAsErrors = true
+                    abortOnError = true
+                }
             }
         }
     }
@@ -80,6 +85,11 @@ class AndroidApplicationPlugin : Plugin<Project> {
                 defaultConfig {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
+                }
+                // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294)
+                lint {
+                    warningsAsErrors = true
+                    abortOnError = true
                 }
             }
         }
