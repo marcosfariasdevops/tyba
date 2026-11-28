@@ -21,11 +21,9 @@ public data class TranscriptCue(val startMillis: Long, val endMillis: Long, val 
 
 private const val TRANSCRIPT_SEP = '\t'
 
-public fun encodeTranscripts(refs: List<TranscriptRef>): String? =
-    refs.filter { '\n' !in it.url && TRANSCRIPT_SEP !in it.url }.joinToString("\n") { "${it.type.orEmpty().trim()}$TRANSCRIPT_SEP${it.url.trim()}" }.takeIf { it.isNotEmpty() }
+public fun encodeTranscripts(refs: List<TranscriptRef>): String? = refs.filter { '\n' !in it.url && TRANSCRIPT_SEP !in it.url }.joinToString("\n") { "${it.type.orEmpty().trim()}$TRANSCRIPT_SEP${it.url.trim()}" }.takeIf { it.isNotEmpty() }
 
-public fun decodeTranscripts(s: String?): List<TranscriptRef> =
-    s.orEmpty().lines().mapNotNull { l -> l.substringAfter(TRANSCRIPT_SEP, "").takeIf { it.isNotBlank() }?.let { TranscriptRef(it, l.substringBefore(TRANSCRIPT_SEP).ifBlank { null }) } }
+public fun decodeTranscripts(s: String?): List<TranscriptRef> = s.orEmpty().lines().mapNotNull { l -> l.substringAfter(TRANSCRIPT_SEP, "").takeIf { it.isNotBlank() }?.let { TranscriptRef(it, l.substringBefore(TRANSCRIPT_SEP).ifBlank { null }) } }
 
 private fun rank(type: String?): Int = when (type?.substringBefore(';')?.trim()?.lowercase()) {
     "text/vtt" -> 0
@@ -53,8 +51,7 @@ public fun parseChaptersJson(text: String): List<Chapter> {
 private val vttTime = Regex("""(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})""")
 private val vttTag = Regex("<[^>]*>")
 
-private fun ms(h: String, m: String, s: String, f: String): Long =
-    ((h.ifEmpty { "0" }.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1000 + f.padEnd(3, '0').toLong()
+private fun ms(h: String, m: String, s: String, f: String): Long = ((h.ifEmpty { "0" }.toLong() * 60 + m.toLong()) * 60 + s.toLong()) * 1000 + f.padEnd(3, '0').toLong()
 
 /** Cues of WebVTT [vtt], in order; markup removed. */
 public fun parseVttCues(vtt: String): List<TranscriptCue> {
@@ -69,7 +66,7 @@ public fun parseVttCues(vtt: String): List<TranscriptCue> {
         cur = null
         buf.clear()
     }
-    for (line in vtt.removePrefix("﻿").lines()) {
+    for (line in vtt.removePrefix("").lines()) {
         val m = vttTime.find(line)
         when {
             m != null -> {

@@ -94,7 +94,7 @@ internal fun parseLine(line: String): HistoryEntry? {
                 val k = kv.substringBefore('=', "")
                 val v = kv.substringAfter('=', "").toLongOrNull()
                 if (k.isEmpty() || v == null) null else k to v
-            }.toMap()
+            }.toMap(),
         )
 
         "e" -> HistoryEntry.Event(time, rest)

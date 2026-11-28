@@ -17,24 +17,20 @@ class ReaderLayoutTest {
     // why: the fake-channel's first chapter: four portrait pages, the double-page scan, one more portrait page
     private val chapter = listOf(portrait, portrait, portrait, portrait, wide, portrait)
 
-    private fun screens(sizes: List<PageSize?>, rtl: Boolean = false, firstAlone: Boolean = true, spread: Boolean = true) =
-        readerLayout(sizes, spread, rtl, firstAlone).screens
+    private fun screens(sizes: List<PageSize?>, rtl: Boolean = false, firstAlone: Boolean = true, spread: Boolean = true) = readerLayout(sizes, spread, rtl, firstAlone).screens
 
     @Test fun onePagePerScreenWithoutSpreads() = assertEquals(chapter.indices.map { listOf(it) }, screens(chapter, spread = false))
 
-    @Test fun spreadsPairPortraitPagesAndTheCoverStandsAlone() =
-        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4), listOf(5)), screens(chapter))
+    @Test fun spreadsPairPortraitPagesAndTheCoverStandsAlone() = assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3), listOf(4), listOf(5)), screens(chapter))
 
-    @Test fun withoutFirstPageAloneThePairingShifts() =
-        assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5)), screens(chapter, firstAlone = false))
+    @Test fun withoutFirstPageAloneThePairingShifts() = assertEquals(listOf(listOf(0, 1), listOf(2, 3), listOf(4), listOf(5)), screens(chapter, firstAlone = false))
 
     @Test fun aWidePageStandsAloneAndThePairingStartsAgainAfterIt() {
         val sizes = listOf(portrait, wide, portrait, portrait, portrait)
         assertEquals(listOf(listOf(0), listOf(1), listOf(2, 3), listOf(4)), screens(sizes, firstAlone = false))
     }
 
-    @Test fun rightToLeftPutsTheEarlierPageOnTheRight() =
-        assertEquals(listOf(listOf(0), listOf(2, 1), listOf(3), listOf(4), listOf(5)), screens(chapter, rtl = true))
+    @Test fun rightToLeftPutsTheEarlierPageOnTheRight() = assertEquals(listOf(listOf(0), listOf(2, 1), listOf(3), listOf(4), listOf(5)), screens(chapter, rtl = true))
 
     @Test fun unknownSizesPairLikePortraitPages() {
         val sizes = listOf(null, null, null, null, null)
@@ -99,8 +95,7 @@ class PageAlignmentTest {
     private val portrait = PageSize(1000, 1500)
     private val wide = PageSize(2000, 1500)
 
-    @Test fun aPageThatFitsIsCentredWhateverTheZoomStart() =
-        assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.SCREEN, ZoomStart.LEFT, rtl = false, portrait, 1000, 2000))
+    @Test fun aPageThatFitsIsCentredWhateverTheZoomStart() = assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.SCREEN, ZoomStart.LEFT, rtl = false, portrait, 1000, 2000))
 
     @Test fun aPageWiderThanTheScreenOpensAtTheReadingSide() {
         assertEquals(BiasAlignment(-1f, 0f), pageAlignment(PageFit.HEIGHT, ZoomStart.AUTO, rtl = false, wide, 800, 1500))
@@ -108,14 +103,11 @@ class PageAlignmentTest {
         assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.HEIGHT, ZoomStart.CENTER, rtl = false, wide, 800, 1500))
     }
 
-    @Test fun fitWidthOnATallPageStartsAtTheTop() =
-        assertEquals(BiasAlignment(0f, -1f), pageAlignment(PageFit.WIDTH, ZoomStart.AUTO, rtl = false, portrait, 1200, 800))
+    @Test fun fitWidthOnATallPageStartsAtTheTop() = assertEquals(BiasAlignment(0f, -1f), pageAlignment(PageFit.WIDTH, ZoomStart.AUTO, rtl = false, portrait, 1200, 800))
 
-    @Test fun originalSizeLargerThanTheScreenOpensAtTheTopOfTheChosenSide() =
-        assertEquals(BiasAlignment(1f, -1f), pageAlignment(PageFit.ORIGINAL, ZoomStart.RIGHT, rtl = false, portrait, 500, 500))
+    @Test fun originalSizeLargerThanTheScreenOpensAtTheTopOfTheChosenSide() = assertEquals(BiasAlignment(1f, -1f), pageAlignment(PageFit.ORIGINAL, ZoomStart.RIGHT, rtl = false, portrait, 500, 500))
 
-    @Test fun aPageOfUnknownSizeIsCentred() =
-        assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.ORIGINAL, ZoomStart.LEFT, rtl = false, null, 500, 500))
+    @Test fun aPageOfUnknownSizeIsCentred() = assertEquals(BiasAlignment(0f, 0f), pageAlignment(PageFit.ORIGINAL, ZoomStart.LEFT, rtl = false, null, 500, 500))
 }
 
 class ColumnLayoutTest {

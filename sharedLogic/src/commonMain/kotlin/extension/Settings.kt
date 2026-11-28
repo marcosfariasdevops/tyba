@@ -12,8 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 public fun rateLimitKey(extensionId: String): String = "device.ext.$extensionId.rateLimit"
 public fun extensionSettingKey(extensionId: String, key: String): String = "ext.$extensionId.setting.$key"
 
-public fun rateLimitPref(extensionId: String): Pref<RateLimit> =
-    Pref(rateLimitKey(extensionId), PrefScope.DEVICE, RateLimit.Auto, RateLimit::encode) { RateLimit.parse(it) }
+public fun rateLimitPref(extensionId: String): Pref<RateLimit> = Pref(rateLimitKey(extensionId), PrefScope.DEVICE, RateLimit.Auto, RateLimit::encode) { RateLimit.parse(it) }
 
 public fun extensionSettingPref(extensionId: String, key: String): Pref<String?> = optionalStringPref(extensionSettingKey(extensionId, key), PrefScope.SYNCED)
 
@@ -22,5 +21,4 @@ public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$ext
 
 public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
 
-public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> =
-    m.settings.mapNotNull { s -> db.settings().get(extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> db.settings().get(extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()

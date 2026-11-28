@@ -241,11 +241,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    private suspend fun currentRow(c: PooledConnection, table: String, cols: Columns, pk: String): String? =
-        c.usePrepared("SELECT ${rowJson("R", cols)} FROM ${quoted(table)} R WHERE ${pkMatch(cols)}") { st ->
-            st.bindText(1, pk)
-            if (st.step()) st.getText(0) else null
-        }
+    private suspend fun currentRow(c: PooledConnection, table: String, cols: Columns, pk: String): String? = c.usePrepared("SELECT ${rowJson("R", cols)} FROM ${quoted(table)} R WHERE ${pkMatch(cols)}") { st ->
+        st.bindText(1, pk)
+        if (st.step()) st.getText(0) else null
+    }
 
     private suspend fun normalizedPk(c: PooledConnection, cols: Columns, pk: String): String {
         val parts = Json.parseToJsonElement(pk).jsonArray
@@ -257,12 +256,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    private suspend fun rowKey(c: PooledConnection, cols: Columns, row: String): String? =
-        c.usePrepared("SELECT json_array(" + cols.pk.joinToString { "json_extract(?1, '$.${quoted(it)}')" } + ")") { st ->
-            st.bindText(1, row)
-            st.step()
-            st.getText(0)
-        }
+    private suspend fun rowKey(c: PooledConnection, cols: Columns, row: String): String? = c.usePrepared("SELECT json_array(" + cols.pk.joinToString { "json_extract(?1, '$.${quoted(it)}')" } + ")") { st ->
+        st.bindText(1, row)
+        st.step()
+        st.getText(0)
+    }
 
     private suspend fun removeOrphans(c: PooledConnection): Int {
         val orphans = c.usePrepared("PRAGMA foreign_key_check") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
@@ -303,11 +301,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    private suspend fun repoKey(c: PooledConnection, url: String): String? =
-        c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st ->
-            st.bindText(1, url)
-            if (st.step()) st.getText(0) else null
-        }
+    private suspend fun repoKey(c: PooledConnection, url: String): String? = c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st ->
+        st.bindText(1, url)
+        if (st.step()) st.getText(0) else null
+    }
 
     private suspend fun signed(c: PooledConnection, row: JsonObject): Boolean {
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull

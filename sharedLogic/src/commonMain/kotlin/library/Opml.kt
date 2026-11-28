@@ -7,8 +7,7 @@ import com.fleeksoft.ksoup.parser.Parser
 public data class OpmlFeed(val xmlUrl: String, val title: String, val htmlUrl: String?)
 public data class Opml(val feeds: List<OpmlFeed>, val folders: List<Pair<String, List<String>>>)
 
-private fun Element.attrOf(name: String): String? =
-    attributes().firstOrNull { it.key.equals(name, true) }?.value?.takeIf { it.isNotBlank() }
+private fun Element.attrOf(name: String): String? = attributes().firstOrNull { it.key.equals(name, true) }?.value?.takeIf { it.isNotBlank() }
 
 public fun parseOpml(xml: String): Opml {
     val root = Ksoup.parse(xml, parser = Parser.xmlParser()).children().firstOrNull()

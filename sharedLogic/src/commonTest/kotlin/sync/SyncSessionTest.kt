@@ -84,8 +84,7 @@ private suspend fun pair(a: Side = Side("a", peer = "b"), b: Side = Side("b", pe
     return a to b
 }
 
-private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<Deferred<String?>, Deferred<String?>> =
-    with(a) { run(pipe.a) } to with(b) { run(pipe.b) }
+private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<Deferred<String?>, Deferred<String?>> = with(a) { run(pipe.a) } to with(b) { run(pipe.b) }
 
 private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
 
@@ -365,7 +364,7 @@ class SyncSessionTest {
                 var r = b.remote.receive()
                 while (r == null) r = b.remote.receive()
                 r
-            }
+            },
         )
         pipe.cut()
     }

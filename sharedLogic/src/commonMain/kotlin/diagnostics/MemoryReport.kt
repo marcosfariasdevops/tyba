@@ -92,5 +92,4 @@ public fun memoryReport(
 }
 
 /** Everything kept, for a file: the report, then every entry of the history as written on disk. */
-public fun memoryExport(entries: List<HistoryEntry>, environment: Map<String, String>, now: Instant): String =
-    memoryReport(entries, environment, now, timelineMinutes = 24 * 60) + "\nhistory (s: epoch ms, key=KB; e: marker)\n" + entries.joinToString("\n") { lineOf(it) } + "\n"
+public fun memoryExport(entries: List<HistoryEntry>, environment: Map<String, String>, now: Instant): String = memoryReport(entries, environment, now, timelineMinutes = 24 * 60) + "\nhistory (s: epoch ms, key=KB; e: marker)\n" + entries.joinToString("\n") { lineOf(it) } + "\n"

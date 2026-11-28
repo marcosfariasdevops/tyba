@@ -26,15 +26,14 @@ public fun aniListAuthorizeUrl(clientId: String): String = URLBuilder("https://a
 }.buildString()
 
 /** MyAnimeList's authorization code page with PKCE plain, where the challenge is [verifier] itself. */
-public fun malAuthorizeUrl(clientId: String, redirect: String, verifier: String, state: String): String =
-    URLBuilder("https://myanimelist.net/v1/oauth2/authorize").apply {
-        parameters.append("response_type", "code")
-        parameters.append("client_id", clientId)
-        parameters.append("redirect_uri", redirect)
-        parameters.append("code_challenge", verifier)
-        parameters.append("code_challenge_method", "plain")
-        parameters.append("state", state)
-    }.buildString()
+public fun malAuthorizeUrl(clientId: String, redirect: String, verifier: String, state: String): String = URLBuilder("https://myanimelist.net/v1/oauth2/authorize").apply {
+    parameters.append("response_type", "code")
+    parameters.append("client_id", clientId)
+    parameters.append("redirect_uri", redirect)
+    parameters.append("code_challenge", verifier)
+    parameters.append("code_challenge_method", "plain")
+    parameters.append("state", state)
+}.buildString()
 
 /** The token in an AniList redirect: the fragment's access_token and expires_in (seconds); null when absent. */
 public fun aniListTokenFrom(redirectUrl: String): Pair<String, Long>? {

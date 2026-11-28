@@ -19,8 +19,7 @@ class TrackingTest {
     private val today = java.time.Instant.ofEpochMilli(1_000_000).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
     private val series = Series("s1", "Show", "https://e/s1", ongoing = false, sections = listOf(Section("a", "S1", 1, 2), Section("b", "S2", 2, 1)))
 
-    private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) =
-        PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
+    private fun ep(n: Int, season: String = if (n <= 2) "a" else "b", number: Int = if (n <= 2) n else n - 2) = PlayItem("x", "e$n", ContentType.VIDEO, "E$n", "u", entry = EntryRef("s1", "Show", season, if (season == "a") 1 else 2, number.toDouble()))
 
     private suspend fun lib(cached: Series? = series) = testLibrary().also { l -> cached?.let { l.write(CacheEntry.series("x", "s1"), it) } }
 
@@ -98,8 +97,7 @@ class TrackingTest {
 
     @Test fun finishedEntriesBySeriesMatchesThePerSeriesCount() = runBlocking {
         val l = testLibrary()
-        fun h(src: String, id: String, series: String, finished: Boolean) =
-            HistoryEntry(src, id, ContentType.COMIC, id, "u", lastWatchedAtMillis = 1, finished = finished, entry = EntryRef(series, series, null, null, 1.0))
+        fun h(src: String, id: String, series: String, finished: Boolean) = HistoryEntry(src, id, ContentType.COMIC, id, "u", lastWatchedAtMillis = 1, finished = finished, entry = EntryRef(series, series, null, null, 1.0))
         l.db.history().insertAll(
             listOf(
                 h("x", "a1", "A", true),
@@ -108,7 +106,7 @@ class TrackingTest {
                 h("x", "b1", "B", true),
                 h("x", "c1", "C", false),
                 h("y", "z1", "A", true),
-            )
+            ),
         )
         l.db.pendingProgress().insertIgnore(
             listOf(
@@ -116,7 +114,7 @@ class TrackingTest {
                 PendingProgress("x", "D", "/p2", 1.0, "p2", finished = true, page = 0, addedAtMillis = 1),
                 PendingProgress("x", "D", "/p3", 2.0, "p3", finished = false, page = 2, addedAtMillis = 1),
                 PendingProgress("y", "Q", "/p4", 1.0, "p4", finished = true, page = 0, addedAtMillis = 1),
-            )
+            ),
         )
         val counts = l.db.tracked().finishedEntriesBySeries("x").associate { it.seriesId to it.n }
         assertEquals(mapOf("A" to 3, "B" to 1, "D" to 1), counts)
@@ -165,15 +163,14 @@ class TrackingTest {
     }
 
     @Test fun statsCountStatusesScoresAndYears() {
-        fun w(id: String, s: TrackStatus, score: Int? = null, done: String? = null, p: Int = 0) =
-            TrackedWork("x", id, ContentType.VIDEO, id, status = s, score = score, finishedOn = done, progress = p, addedAtMillis = 0, updatedAtMillis = 0)
+        fun w(id: String, s: TrackStatus, score: Int? = null, done: String? = null, p: Int = 0) = TrackedWork("x", id, ContentType.VIDEO, id, status = s, score = score, finishedOn = done, progress = p, addedAtMillis = 0, updatedAtMillis = 0)
         val st = trackingStats(
             listOf(
                 w("a", TrackStatus.COMPLETED, 80, "2025-03-01", 12),
                 w("b", TrackStatus.COMPLETED, 61, "2026-01-01", 10),
                 w("c", TrackStatus.CURRENT, p = 3),
                 w("d", TrackStatus.PLANNED),
-            )
+            ),
         )
         assertEquals(2, st.byStatus[TrackStatus.COMPLETED])
         assertEquals(25, st.entries)
@@ -189,8 +186,7 @@ class TrackingTest {
         assertEquals(l.db.tracked().list(), wire.map { it.toEntity() })
     }
 
-    private suspend fun Library.track(id: String, vararg tags: String) =
-        saveTracked(newTracked("x", series).copy(seriesId = id).withTags(tags.toList()))
+    private suspend fun Library.track(id: String, vararg tags: String) = saveTracked(newTracked("x", series).copy(seriesId = id).withTags(tags.toList()))
 
     @Test fun aWorkKeepsManyTagsAndTheirNamesAreListedOnce() = runBlocking {
         val l = lib()

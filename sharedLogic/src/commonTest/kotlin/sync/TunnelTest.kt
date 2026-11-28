@@ -81,19 +81,18 @@ class TunnelTest {
     private val nodes = mutableListOf<RelayNode>()
     private val origin = reverser()
     private var dialed: Pair<String, Int>? = null
-    private fun node(name: String, local: Boolean = true) =
-        RelayNode(
-            name,
-            if (!local) {
-                null
-            } else {
-                { h, p ->
-                    dialed = h to p
-                    Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
-                }
+    private fun node(name: String, local: Boolean = true) = RelayNode(
+        name,
+        if (!local) {
+            null
+        } else {
+            { h, p ->
+                dialed = h to p
+                Socket("127.0.0.1", origin.localPort).let { Upstream(it, BufferedInputStream(it.getInputStream())) }
             }
-        )
-            .also { nodes += it }
+        },
+    )
+        .also { nodes += it }
 
     @AfterTest fun stop() = runBlocking {
         nodes.forEach { it.sync.stop() }
@@ -106,7 +105,7 @@ class TunnelTest {
         assertEquals("2606:2800:21f:cb07:6820:80da:af6b:8b2c", relayTarget("example.com", 80, lookup("2606:2800:21f:cb07:6820:80da:af6b:8b2c")).hostAddress)
         listOf(
             "127.0.0.1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "100.127.255.254", "224.0.0.251", "255.255.255.255",
-            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1"
+            "::1", "::", "fe80::1", "fd7a:115c:a1e0::1", "fc00::1", "ff02::fb", "::ffff:192.168.1.1",
         )
             .forEach { ip -> assertEquals(BYE_REFUSED, assertFailsWith<TunnelException>(ip) { relayTarget("x.example", 443, lookup(ip)) }.reason) }
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("x.example", 443, lookup("93.184.215.14", "10.0.0.1")) }.reason)

@@ -52,8 +52,7 @@ public class DanmakuLayout(
     }
 
     /** x of a SCROLL item's left edge at [nowMillis]; fixed items are centred by the caller. */
-    public fun xOf(p: PlacedDanmaku, nowMillis: Long): Float =
-        viewportWidthPx - (nowMillis - p.item.startMillis) * (viewportWidthPx + p.item.widthPx) / scrollMillis
+    public fun xOf(p: PlacedDanmaku, nowMillis: Long): Float = viewportWidthPx - (nowMillis - p.item.startMillis) * (viewportWidthPx + p.item.widthPx) / scrollMillis
 
     /** After a seek: forget everything. */
     public fun reset() {
@@ -64,5 +63,4 @@ public class DanmakuLayout(
 }
 
 /** Live chat on the overlay: text parts joined, emotes as their name, shown from [arrivedMillis] as SCROLL in the author's colour. */
-public fun ChatMessage.toDanmaku(arrivedMillis: Long, widthPx: Float): DanmakuItem =
-    DanmakuItem(id, parts.joinToString("") { it.text ?: it.emote?.name.orEmpty() }, arrivedMillis, color, CommentPosition.SCROLL, widthPx)
+public fun ChatMessage.toDanmaku(arrivedMillis: Long, widthPx: Float): DanmakuItem = DanmakuItem(id, parts.joinToString("") { it.text ?: it.emote?.name.orEmpty() }, arrivedMillis, color, CommentPosition.SCROLL, widthPx)

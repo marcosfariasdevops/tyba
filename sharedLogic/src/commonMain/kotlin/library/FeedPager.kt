@@ -87,12 +87,10 @@ public class FeedPager(
         sync()
     }
 
-    private fun pushesOut(shown: List<FeedItem>, rows: List<FeedItem>, limit: Int) =
-        shown.isNotEmpty() && rows.size >= limit && newestFirst.compare(rows.last(), shown.last()) < 0
+    private fun pushesOut(shown: List<FeedItem>, rows: List<FeedItem>, limit: Int) = shown.isNotEmpty() && rows.size >= limit && newestFirst.compare(rows.last(), shown.last()) < 0
 
     // why: a full page means more may exist; the next one is asked for only once this one has arrived
     private fun sync() = puller.update(itemsFlow.value.let { it != null && it.size >= limit }, false, itemsFlow.value?.size ?: 0)
 }
 
-public fun Library.feedPager(scope: CoroutineScope, limit: Int = FEED_PAGE): FeedPager =
-    FeedPager(scope, { f, t, n -> feed(f, n, t) }, autoload(AutoloadList.FEED), limit)
+public fun Library.feedPager(scope: CoroutineScope, limit: Int = FEED_PAGE): FeedPager = FeedPager(scope, { f, t, n -> feed(f, n, t) }, autoload(AutoloadList.FEED), limit)

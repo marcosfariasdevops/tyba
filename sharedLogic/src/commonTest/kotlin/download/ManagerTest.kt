@@ -83,7 +83,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
                 val b = bodies[u] ?: u.encodeToByteArray()
                 respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
             }
-        }
+        },
     )
     val m = DownloadManager(lib, host, http, scope ?: lib.scope, { "de" }, { detail to streams })
     val dao get() = lib.db.downloads()

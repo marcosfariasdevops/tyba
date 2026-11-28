@@ -32,8 +32,7 @@ class BlockSwitchTest {
         }
     }
 
-    private fun client(canSwitch: Boolean = true, switched: AtomicInteger) =
-        OkHttpClient.Builder().addInterceptor(BlockSwitch({ canSwitch }, { switched.incrementAndGet() })).build()
+    private fun client(canSwitch: Boolean = true, switched: AtomicInteger) = OkHttpClient.Builder().addInterceptor(BlockSwitch({ canSwitch }, { switched.incrementAndGet() })).build()
 
     private fun codes(c: OkHttpClient, url: String, n: Int) = List(n) { c.newCall(Request.Builder().url(url).build()).execute().use { it.code } }
 

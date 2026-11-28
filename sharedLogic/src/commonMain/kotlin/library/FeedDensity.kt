@@ -33,7 +33,8 @@ public enum class LayoutScreen(
     SUBSCRIPTIONS("device.subscriptions.density", FeedDensity.AUTO, CHANNEL_AUTO_CARD_DP, CHANNEL_MIN_CARD_DP),
     GROUPS("device.groups.density", FeedDensity.AUTO, PLAYLIST_AUTO_CARD_DP, PLAYLIST_MIN_CARD_DP),
     SERIES("device.series.density", FeedDensity.AUTO),
-    SEARCH("device.search.density", FeedDensity.LIST);
+    SEARCH("device.search.density", FeedDensity.LIST),
+    ;
 
     // why: grill 1: the existing Browse value is their default until they pick one
     public val fallback: LayoutScreen? get() = when (this) {
@@ -67,13 +68,11 @@ public fun parseFeedDensity(value: String?, default: FeedDensity = FeedDensity.A
 }
 
 /** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp, list rows no narrower than ~360dp. */
-public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int =
-    if (list) (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST) else (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID)
+public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int = if (list) (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST) else (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID)
 
 /** Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns]. */
-public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP): Int =
-    density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
-        ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / autoCardDp).coerceIn(1, FEED_MAX_GRID)
+public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
+    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / autoCardDp).coerceIn(1, FEED_MAX_GRID)
 
 public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int): Int = feedColumns(density, widthDp, autoCardDp, minCardDp)
 

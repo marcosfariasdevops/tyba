@@ -105,8 +105,7 @@ internal class CategoryWrites(private val lib: Library) {
     var filed = 0
         private set
 
-    suspend fun cached(item: FeedItem): String? =
-        (batch.lastPending { it is CategoryRow.Category && it.entry.source == item.source && it.entry.itemId == item.itemId } as CategoryRow.Category?)?.entry?.category
+    suspend fun cached(item: FeedItem): String? = (batch.lastPending { it is CategoryRow.Category && it.entry.source == item.source && it.entry.itemId == item.itemId } as CategoryRow.Category?)?.entry?.category
 
     suspend fun put(entry: ItemCategory) = batch.add(CategoryRow.Category(entry))
 
@@ -207,5 +206,4 @@ private suspend fun Library.fileNow(sub: Subscription, category: String): Boolea
     return true
 }
 
-internal suspend fun Library.newCategory(category: String): Group =
-    Group(id = categoryGroupId(category), name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
+internal suspend fun Library.newCategory(category: String): Group = Group(id = categoryGroupId(category), name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }

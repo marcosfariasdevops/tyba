@@ -59,7 +59,7 @@ public val AutoBackupSectionsPref: Pref<Set<BackupSection>> = Pref(
     "device.autobackup.sections",
     PrefScope.DEVICE,
     DEFAULT_BACKUP_SECTIONS,
-    { s -> s.sortedBy { it.ordinal }.joinToString(",") { it.name } }
+    { s -> s.sortedBy { it.ordinal }.joinToString(",") { it.name } },
 ) { v ->
     v.split(',').mapNotNull { n -> BackupSection.entries.firstOrNull { it.name == n } }.toSet().minus(BackupSection.SECRETS).ifEmpty { null }
 }
@@ -100,7 +100,7 @@ public class WrongBackupPassword : BackupRejected("Wrong password, or the file i
     // why: null = a backup from before #168 (or not known when it was made); restore keeps the local value then
     val uploadGapMillis: Long? = null,
     val description: String? = null,
-    val tags: String? = null
+    val tags: String? = null,
 )
 
 @Serializable internal data class BGroup(
@@ -401,7 +401,7 @@ internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId
 internal fun BSub.toEntity(local: Subscription? = null) = Subscription(
     source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
     lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
-    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty()
+    uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty(),
 )
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
@@ -502,8 +502,7 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
 )
 
 internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails)
-internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) =
-    QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails)
+internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails)
 internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
 internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails)
 
@@ -635,14 +634,12 @@ private fun <W> BackupTable<W>.presentFrom(element: JsonElement): Present<W> = P
 
 private val fileStamp = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm")
 
-public fun backupFileName(nowMillis: Long): String =
-    "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atOffset(ZoneOffset.UTC))}Z.json.gz"
+public fun backupFileName(nowMillis: Long): String = "tyba-backup-${fileStamp.format(Instant.ofEpochMilli(nowMillis).atOffset(ZoneOffset.UTC))}Z.json.gz"
 
 private val autoBackupName = Regex("""tyba-backup-(\d{4}-\d{2}-\d{2}-\d{4})(Z?)\.json\.gz""")
 
 /** The files of [names] that [backupFileName] could have written and are older than the newest [keep]. */
-internal fun backupsToPrune(names: List<String>, keep: Int, zone: ZoneId = ZoneId.systemDefault()): List<String> =
-    // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
+internal fun backupsToPrune(names: List<String>, keep: Int, zone: ZoneId = ZoneId.systemDefault()): List<String> = // why: old names are local time and new ones UTC, so each is read as an instant before the newest are picked
     names.mapNotNull { name ->
         val m = autoBackupName.matchEntire(name) ?: return@mapNotNull null
         val stamp = LocalDateTime.parse(m.groupValues[1], fileStamp)

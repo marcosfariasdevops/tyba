@@ -234,8 +234,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     private class Live(val status: Map<String, PeerStatus>, val tunnels: Map<String, Int>, val offers: Map<String, Message.Offer>, val counts: Map<String, Pair<Long, Long>>, val details: Map<String, PeerDetails>)
 
-    private fun PeerDetails.fromHello(h: Message.Hello?): PeerDetails =
-        if (h == null) this else copy(app = h.app?.take(MAX_PEER_TEXT), platform = h.platform?.take(MAX_PEER_TEXT), protocol = h.protocol)
+    private fun PeerDetails.fromHello(h: Message.Hello?): PeerDetails = if (h == null) this else copy(app = h.app?.take(MAX_PEER_TEXT), platform = h.platform?.take(MAX_PEER_TEXT), protocol = h.protocol)
 
     /** Changes what is stored about [peer], a member of the group. */
     private suspend fun change(peer: String, change: (PeerDetails) -> PeerDetails) = lock.withLock {

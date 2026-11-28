@@ -65,5 +65,4 @@ public fun networkVerdict(policy: SyncNetworkPolicy, wifiNetworks: List<String>,
 }
 
 /** The verdict now and on every change, from the prefs and [SyncHost.network] / [SyncHost.onScreen]. */
-public fun Library.syncNetworkVerdict(): Flow<NetworkVerdict> =
-    combine(pref(SyncNetworkPolicyPref), pref(SyncWifiNetworksPref), pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict).distinctUntilChanged()
+public fun Library.syncNetworkVerdict(): Flow<NetworkVerdict> = combine(pref(SyncNetworkPolicyPref), pref(SyncWifiNetworksPref), pref(SyncWifiVpnPref), syncHost.network, syncHost.onScreen, ::networkVerdict).distinctUntilChanged()

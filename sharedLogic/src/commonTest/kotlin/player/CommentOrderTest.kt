@@ -7,8 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CommentOrderTest {
-    private fun t(id: String, likes: Long? = null, at: Long? = null, pinned: Boolean = false, hearted: Boolean = false) =
-        CommentThread(Comment(id, id, publishedAtMillis = at, likes = likes, pinned = pinned, hearted = hearted))
+    private fun t(id: String, likes: Long? = null, at: Long? = null, pinned: Boolean = false, hearted: Boolean = false) = CommentThread(Comment(id, id, publishedAtMillis = at, likes = likes, pinned = pinned, hearted = hearted))
 
     private fun ids(l: List<CommentThread>) = l.map { it.comment.id }
     private val both = listOf(CommentSort.TOP, CommentSort.NEWEST)

@@ -127,7 +127,7 @@ class HarnessTest {
             """
             const page = (...x) => ({ items: [{ id: "i", type: "video", title: x[x.length - 1], url: "https://example.org/v" }] });
             globalThis.extension = { search: (q, c, s) => page(q, c, s), detail: (id, s) => ({ item: { id, type: "video", title: s, url: "https://example.org/v" } }), feeds: (s) => [{ id: s, title: s }] };
-        """
+        """,
         )
         val rec = record(src, "search", listOf("q"), live, sourceId = "b")
         assertEquals("b", rec.output.toString().substringAfter("\"title\":\"").substringBefore('"'))

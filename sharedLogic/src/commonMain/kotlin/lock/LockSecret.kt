@@ -18,7 +18,8 @@ import javax.crypto.spec.PBEKeySpec
 /** What the desktop lock asks for. */
 public enum class SecretKind {
     PIN,
-    PASSWORD;
+    PASSWORD,
+    ;
 
     public fun accepts(secret: String): Boolean = when (this) {
         PIN -> secret.length in PIN_LENGTH && secret.all { it in '0'..'9' }

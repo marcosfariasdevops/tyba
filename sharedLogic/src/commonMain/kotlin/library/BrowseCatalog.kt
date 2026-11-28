@@ -202,8 +202,7 @@ public class BrowseCatalog internal constructor(
         update()
     }
 
-    private fun loadedSections(): List<Pair<String, List<FeedSection>>> =
-        shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
+    private fun loadedSections(): List<Pair<String, List<FeedSection>>> = shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
 
     private fun defaults(): List<ShelfPin> = defaultPins(loadedSections())
 

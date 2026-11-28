@@ -44,7 +44,7 @@ class FeedScrollTest {
             db.feed().upsertAll(
                 (0 until 40).map {
                     FeedItem("rss", "i$it", "c1", "Alpha", ContentType.VIDEO, "Video $it", "u$it", publishedAtMillis = now - 3 * DAY - it * 1_000L, fetchedAtMillis = now)
-                }
+                },
             )
         }
     }

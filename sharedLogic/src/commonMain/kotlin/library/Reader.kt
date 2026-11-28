@@ -18,10 +18,9 @@ public class PagesUnsupported(public val source: String) : IllegalStateException
  * A chapter's page images: the downloaded pages first (file URIs, ADR 0079) unless [forDownload], else from the cache while fresh
  * (ADR 0062, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
  */
-public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages =
-    (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
-        callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
-    }
+public suspend fun Library.chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages = (if (forDownload) null else localPages(source, itemId)) ?: cachedOrFetch(CacheEntry.pages(source, itemId)) {
+    callSource(source) { if (!it.hasPages()) throw PagesUnsupported(source) else it.pages(itemId) }
+}
 
 /** The gap between pages in vertical mode. */
 public enum class PageGap { NONE, SMALL, LARGE }
@@ -63,8 +62,7 @@ public val SkipReadPref: Pref<Boolean> = boolPref("reader.skipRead", PrefScope.S
 public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone", PrefScope.SYNCED, true)
 
 /** The mode the user picked for one work; null (the default) means none yet. */
-public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> =
-    Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
+public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> = Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
 /** The reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
@@ -81,16 +79,14 @@ public fun <T : Any> workReaderPref(default: Pref<T>, source: String, seriesId: 
 }
 
 /** The work's value of [default], else [default] itself, following both as they change. */
-public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> =
-    combine(pref(workReaderPref(default, source, seriesId)), pref(default)) { work, global -> work ?: global }
+public fun <T : Any> Library.workReaderSetting(default: Pref<T>, source: String, seriesId: String): Flow<T> = combine(pref(workReaderPref(default, source, seriesId)), pref(default)) { work, global -> work ?: global }
 
 private fun workKey(default: Pref<*>, source: String, seriesId: String) = "reader.work.$source.$seriesId.${default.key.removePrefix("reader.")}"
 
 private fun workKeys(source: String, seriesId: String) = listOf(workReadingModePref(source, seriesId).key) + WorkReaderPrefs.map { workKey(it, source, seriesId) }
 
 /** Whether the work holds a value of its own for any reader setting, the mode included. */
-public fun Library.workReaderOverridden(source: String, seriesId: String): Flow<Boolean> =
-    combine(workKeys(source, seriesId).map { db.settings().observe(it) }) { values -> values.any { it != null } }
+public fun Library.workReaderOverridden(source: String, seriesId: String): Flow<Boolean> = combine(workKeys(source, seriesId).map { db.settings().observe(it) }) { values -> values.any { it != null } }
 
 /** Drops every value the work holds, the mode included, so it follows Settings > Reader again. */
 public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
@@ -101,8 +97,7 @@ public suspend fun Library.resetWorkReader(source: String, seriesId: String) {
 public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?, global: ReadingMode): ReadingMode = perWork ?: sourceHint ?: global
 
 /** The mode to read the work in, following the per-work pick and the global default as they change. */
-public fun Library.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> =
-    combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
+public fun Library.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
 
 /**
  * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069). Paged: the outer [EDGE_ZONE] at each side turns the page,

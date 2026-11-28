@@ -70,8 +70,7 @@ private fun legacyRemoved(v: String): List<RemovedDownload> = v.lines().mapNotNu
 }
 
 /** Lets archiving save [key] again. */
-public suspend fun Library.restoreRemovedDownload(key: String): Unit =
-    set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
+public suspend fun Library.restoreRemovedDownload(key: String): Unit = set(RemovedDownloadsPref, prefValue(RemovedDownloadsPref).filterNot { it.key == key })
 public val ArchiveCardPref: Pref<Boolean> = boolPref(ARCHIVE_CARD_SETTING, PrefScope.SYNCED, false)
 
 public fun Library.downloadQuality(): Flow<Quality> = combine(pref(DownloadQualityPref), pref(QualityPref)) { d, p -> d ?: p }
@@ -94,5 +93,4 @@ public suspend fun Library.acceptArchiveOffer() {
 }
 
 /** Sets or clears "always archive" for a subscription; only items published after now are archived (grill §5). */
-public suspend fun Library.setAlwaysArchive(key: SubKey, on: Boolean): Unit =
-    db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)
+public suspend fun Library.setAlwaysArchive(key: SubKey, on: Boolean): Unit = db.subscriptions().setAlwaysArchive(key.source, key.creatorId, if (on) clock() else null)

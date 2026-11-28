@@ -39,6 +39,5 @@ class FirewallTest {
         assertTrue("-LocalPort 47111" in firewallCommands(HostFirewall.WINDOWS, 47111))
     }
 
-    @Test fun hostsWithNothingToRunGetNoCommands() =
-        listOf(HostFirewall.MACOS, HostFirewall.ANDROID, HostFirewall.OTHER).forEach { assertEquals("", firewallCommands(it, 47110)) }
+    @Test fun hostsWithNothingToRunGetNoCommands() = listOf(HostFirewall.MACOS, HostFirewall.ANDROID, HostFirewall.OTHER).forEach { assertEquals("", firewallCommands(it, 47110)) }
 }

@@ -13,11 +13,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: ContentType = ContentType.COMIC, number: Double? = 1.0, size: Long = 0, error: String? = null) =
-    DownloadEntry(
-        "s", id, type, "Title $id", "u", kind = DownloadKind.MANUAL, status = status, sizeBytes = size, error = error, createdAtMillis = 1,
-        entry = number?.let { EntryRef("A", "Series A", "v1", 1, it) },
-    )
+private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: ContentType = ContentType.COMIC, number: Double? = 1.0, size: Long = 0, error: String? = null) = DownloadEntry(
+    "s", id, type, "Title $id", "u", kind = DownloadKind.MANUAL, status = status, sizeBytes = size, error = error, createdAtMillis = 1,
+    entry = number?.let { EntryRef("A", "Series A", "v1", 1, it) },
+)
 
 private fun words(s: SeriesDownloads) = SeriesWords("${s.done} of ${s.rows.size}", "${s.active} left", "${s.failed} failed")
 

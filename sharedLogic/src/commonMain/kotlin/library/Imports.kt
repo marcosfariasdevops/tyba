@@ -23,8 +23,7 @@ public data class ParsedImport(
 private val json = Json { ignoreUnknownKeys = true }
 private val channelUrl = Regex("/channel/([A-Za-z0-9_-]+)")
 
-private fun yt(id: String, name: String?, avatar: String? = null) =
-    Subscription(YOUTUBE_SOURCE, id, name?.ifBlank { null } ?: id, "https://www.youtube.com/channel/$id", avatar)
+private fun yt(id: String, name: String?, avatar: String? = null) = Subscription(YOUTUBE_SOURCE, id, name?.ifBlank { null } ?: id, "https://www.youtube.com/channel/$id", avatar)
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
@@ -74,7 +73,7 @@ public fun parseTakeout(csv: String): ParsedImport {
 }
 
 public fun parseFreeTube(text: String): ParsedImport {
-    val lines = text.removePrefix("﻿").lineSequence().filter { it.isNotBlank() }.mapNotNull {
+    val lines = text.removePrefix("").lineSequence().filter { it.isNotBlank() }.mapNotNull {
         runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
     }.toList()
     require(lines.isNotEmpty()) { "not a FreeTube export" }
@@ -121,14 +120,13 @@ private const val NEWPIPE_DB_MAX_BYTES = 256L * 1024 * 1024
 public fun parseNewPipeZip(bytes: ByteArray): ParsedImport = parseNewPipeZip(bytes, NEWPIPE_DB_MAX_BYTES)
 
 // why: a zip is untrusted input; a truncated archive or a file that is not a NewPipe database must read as a refused import, not as an I/O or SQLite crash
-internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport =
-    try {
-        readNewPipeZip(bytes, maxDbBytes)
-    } catch (e: java.io.IOException) {
-        throw IllegalArgumentException("not a NewPipe export", e)
-    } catch (e: androidx.sqlite.SQLiteException) {
-        throw IllegalArgumentException("not a NewPipe export", e)
-    }
+internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport = try {
+    readNewPipeZip(bytes, maxDbBytes)
+} catch (e: java.io.IOException) {
+    throw IllegalArgumentException("not a NewPipe export", e)
+} catch (e: androidx.sqlite.SQLiteException) {
+    throw IllegalArgumentException("not a NewPipe export", e)
+}
 
 private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
     val file = File.createTempFile("newpipe", ".db")

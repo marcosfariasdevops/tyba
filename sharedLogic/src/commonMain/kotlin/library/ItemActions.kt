@@ -165,12 +165,10 @@ public class ItemActions(private val library: Library, private val downloads: Do
     )
 
     /** The actions offered on [item] in [context], kept current from the Library. */
-    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> =
-        library.itemState(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
+    public fun offered(item: PlayItem, context: ItemContext): Flow<List<ItemAction>> = library.itemState(item, context).map { itemActions(item, context, it) }.distinctUntilChanged()
 
     /** What [offered] shows before the Library answers: toggles off, no download. */
-    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> =
-        itemActions(item, context, ItemState(watched = library.itemStatusNow(item.source, item.itemId).watched, downloadKnown = false))
+    public fun offeredNow(item: PlayItem, context: ItemContext): List<ItemAction> = itemActions(item, context, ItemState(watched = library.itemStatusNow(item.source, item.itemId).watched, downloadKnown = false))
 
     /** Does [action] on [item]; null when there is nothing to tell. A disabled [ItemAction.Download] does nothing. */
     public suspend fun perform(item: PlayItem, action: ItemAction): ItemFeedback? = when (action) {

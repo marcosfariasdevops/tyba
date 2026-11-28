@@ -60,8 +60,7 @@ class PlaybackMarkersTest {
         assertEquals(listOf("playback opened", "playback opened (audio only)", "playback closed"), PlaybackMarker.entries.map { it.text })
     }
 
-    private fun playing(loading: Boolean = true, audioOnly: Boolean = false) =
-        NowPlaying(PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3"), loading = loading, audioOnly = audioOnly)
+    private fun playing(loading: Boolean = true, audioOnly: Boolean = false) = NowPlaying(PlayItem(RSS_SOURCE, "p", ContentType.PODCAST, "P", "https://x/p.mp3"), loading = loading, audioOnly = audioOnly)
 
     @Test fun anAudioOnlyToggleClosesThenOpens() = runTest {
         Diagnostics.open(dir) { emptyMap() }

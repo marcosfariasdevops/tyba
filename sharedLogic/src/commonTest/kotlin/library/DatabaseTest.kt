@@ -18,7 +18,7 @@ class DatabaseTest {
                 FeedItem(RSS_SOURCE, "1", "https://a/feed", "A", ContentType.PODCAST, "old", "u", publishedAtMillis = 1),
                 FeedItem(RSS_SOURCE, "2", "https://a/feed", "A", ContentType.PODCAST, "none", "u"),
                 FeedItem(RSS_SOURCE, "3", "https://a/feed", "A", ContentType.PODCAST, "new", "u", publishedAtMillis = 5),
-            )
+            ),
         )
         assertEquals(listOf("new", "old", "none"), db.feed().observe().first().map { it.title })
         assertEquals(setOf(ContentType.PODCAST), db.groups().get(g)!!.types)

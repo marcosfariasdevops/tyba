@@ -54,7 +54,7 @@ object SyncNetworkMonitor {
                     override fun onReceive(context: Context, intent: Intent) = recheck()
                 },
                 IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                ContextCompat.RECEIVER_NOT_EXPORTED
+                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }
         recheck()

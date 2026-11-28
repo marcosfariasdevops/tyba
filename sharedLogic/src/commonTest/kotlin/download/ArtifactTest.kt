@@ -30,12 +30,11 @@ class ArtifactTest {
     private val http = HttpClient(
         MockEngine { req ->
             bodies[req.url.toString()]?.let { respond(it) } ?: respond("", HttpStatusCode.NotFound)
-        }
+        },
     )
     private val fetcher = ArtifactFetcher(http, host)
     private fun v(u: String) = Stream(u, StreamKind.PROGRESSIVE, "video/mp4", 720)
-    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) =
-        fetcher.fetch(choice, Streams(emptyList(), subs), false, dir, "B", "en") { _, _ -> }
+    private suspend fun run(choice: DownloadChoice, subs: List<Subtitle> = emptyList()) = fetcher.fetch(choice, Streams(emptyList(), subs), false, dir, "B", "en") { _, _ -> }
 
     @Test fun single() = runTest {
         val a = run(DownloadChoice.Single(v("http://m/v.mp4")))
@@ -77,9 +76,9 @@ class ArtifactTest {
             HttpClient(
                 MockEngine { req ->
                     bodies[req.url.toString()]?.let { respond(it, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, it.length.toString())) } ?: respond("", HttpStatusCode.NotFound)
-                }
+                },
             ),
-            host
+            host,
         )
         suspend fun go(c: DownloadChoice) = sized.fetch(c, Streams(emptyList(), emptyList()), false, dir, "B", "en") { _, _ -> }
         go(DownloadChoice.Single(v("http://m/v.mp4")))

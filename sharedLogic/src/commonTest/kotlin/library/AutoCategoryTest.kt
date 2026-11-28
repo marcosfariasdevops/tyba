@@ -45,12 +45,11 @@ class AutoCategoryTest {
         db.feed().upsertAll(
             newestFirst.mapIndexed { i, c ->
                 FeedItem("test.ext", "$id:$c:$i", id, id, ContentType.VIDEO, c, "u", publishedAtMillis = (newestFirst.size - i).toLong())
-            }
+            },
         )
     }
 
-    private suspend fun Library.groupOf(id: String) =
-        db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
+    private suspend fun Library.groupOf(id: String) = db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
 
     @Test fun aSubscriptionRemovedBeforeTheFlushIsNotFiled() = runBlocking<Unit> {
         val l = library()

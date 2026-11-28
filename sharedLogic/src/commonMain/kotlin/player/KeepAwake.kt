@@ -24,7 +24,6 @@ public fun awakeFor(on: Boolean, playing: Boolean, audioOnly: Boolean, reading: 
 }
 
 /** What the device must stay awake for as playback and [KeepAwakePref] change. */
-public fun PlayerController.awake(library: Library): Flow<Awake> =
-    combine(library.pref(KeepAwakePref), engine.state, nowPlaying, library.reading) { on, s, np, reading ->
-        awakeFor(on, s.playing, np?.audioOnly ?: true, reading)
-    }.distinctUntilChanged()
+public fun PlayerController.awake(library: Library): Flow<Awake> = combine(library.pref(KeepAwakePref), engine.state, nowPlaying, library.reading) { on, s, np, reading ->
+    awakeFor(on, s.playing, np?.audioOnly ?: true, reading)
+}.distinctUntilChanged()

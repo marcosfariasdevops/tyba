@@ -12,8 +12,7 @@ class PlaybackProblemTest {
         assertEquals(PlaybackProblem.BOT_CHECK, playbackProblem("HTTP 429 Too Many Requests"))
     }
 
-    @Test fun aRegionLockWordedUnavailableReadsAsRegion() =
-        assertEquals(PlaybackProblem.REGION, playbackProblem("Video unavailable. The uploader has not made this video available in your country"))
+    @Test fun aRegionLockWordedUnavailableReadsAsRegion() = assertEquals(PlaybackProblem.REGION, playbackProblem("Video unavailable. The uploader has not made this video available in your country"))
 
     @Test fun ageAndRemovedAndNetwork() {
         assertEquals(PlaybackProblem.AGE, playbackProblem("Sign in to confirm your age. This video may be inappropriate for some users."))
@@ -27,8 +26,7 @@ class PlaybackProblemTest {
         assertEquals(PlaybackProblem.BOT_CHECK, playbackProblem("not a bot", membersOnly = true))
     }
 
-    @Test fun detailsDropTheScriptStackAndErrorPrefix() =
-        assertEquals("Sign in to confirm\nyoutube: LOGIN_REQUIRED", errorDetails("Error: Sign in to confirm\nyoutube: LOGIN_REQUIRED\n    at streams (x.js:1:2)\n    at <eval> (call.js:1:17)"))
+    @Test fun detailsDropTheScriptStackAndErrorPrefix() = assertEquals("Sign in to confirm\nyoutube: LOGIN_REQUIRED", errorDetails("Error: Sign in to confirm\nyoutube: LOGIN_REQUIRED\n    at streams (x.js:1:2)\n    at <eval> (call.js:1:17)"))
 
     @Test fun anythingElseIsOther() = assertEquals(PlaybackProblem.OTHER, playbackProblem("extractor returned no streams"))
 }

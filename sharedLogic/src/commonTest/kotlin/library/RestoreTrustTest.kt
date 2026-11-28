@@ -37,7 +37,7 @@ class RestoreTrustTest {
                 Repo(LOCAL_REPO, ""),
                 // why: restore must not pin a repo the add-repo flow would refuse
                 Repo("http://plain.test/index.json", key(4)),
-            )
+            ),
         )
         db.extensions().addGrants(grants)
         exportBackup()
@@ -104,7 +104,7 @@ class RestoreTrustTest {
                 Grant("plain.ext", "a.org"),
                 Grant("untrusted.ext", "a.org"),
                 Grant("open.ext", "https://Good.Example.org:1/x"),
-            )
+            ),
         )
         val r = l.restoreBackup(l.previewRestore(bytes))
         assertEquals(3, r.droppedGrants)

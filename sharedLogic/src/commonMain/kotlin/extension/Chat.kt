@@ -41,8 +41,7 @@ public interface ChatConnection {
 
 public fun interface ChatConnector {
     public suspend fun connect(url: String): ChatConnection
-    public suspend fun connect(url: String, binary: Boolean): ChatConnection =
-        if (binary) throw UnsupportedOperationException("binary frames") else connect(url)
+    public suspend fun connect(url: String, binary: Boolean): ChatConnection = if (binary) throw UnsupportedOperationException("binary frames") else connect(url)
 }
 
 /** Ktor WebSockets on the platform engine (OkHttp). The client is created on first use. */
@@ -53,7 +52,7 @@ public class KtorChatConnector(
             followRedirects = false
             install(WebSockets)
         }
-    }
+    },
 ) : ChatConnector {
     private val client by lazy(client)
 
@@ -170,8 +169,7 @@ public suspend fun ChatConnection.sendFrame(frame: String, binary: Boolean) {
 }
 
 /** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
-public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean =
-    db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
+public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean = db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {

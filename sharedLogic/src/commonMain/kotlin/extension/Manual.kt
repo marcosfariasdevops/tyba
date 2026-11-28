@@ -20,13 +20,12 @@ public fun parseUnsignedExtension(manifest: ByteArray, bundle: ByteArray): Unsig
     return UnsignedExtension(m, manifest, bundle)
 }
 
-public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension =
-    try {
-        readArchive(bytes)
-    } catch (e: java.io.IOException) {
-        // why: a truncated or corrupt archive (bad CRC, short stream) is untrusted input and reads as a refused extension
-        throw ExtensionRejected("corrupt archive: ${e.message}")
-    }
+public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension = try {
+    readArchive(bytes)
+} catch (e: java.io.IOException) {
+    // why: a truncated or corrupt archive (bad CRC, short stream) is untrusted input and reads as a refused extension
+    throw ExtensionRejected("corrupt archive: ${e.message}")
+}
 
 private fun readArchive(bytes: ByteArray): UnsignedExtension {
     val files = when {

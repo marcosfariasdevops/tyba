@@ -131,19 +131,18 @@ class PitestArguments(
     @get:Input val packages: List<String>,
     @get:Internal val reportDir: File,
 ) : CommandLineArgumentProvider {
-    override fun asArguments() =
-        listOf(
-            "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
-            "--targetTests", "io.gitlab.marcosfariasdev.tyba.sharedlogic.*",
-            "--classPath", classpath.files.joinToString(","),
-            "--sourceDirs", sources.files.joinToString(","),
-            "--reportDir", reportDir.path,
-            "--outputFormats", "HTML,XML",
-            "--timestampedReports", "false",
-            "--threads", "2",
-            "--jvmArgs", "-Xmx768m",
-            "--excludedTestClasses", "*HandoffTest,*LoopbackRedirectTest,*player.ControllerTest",
-        )
+    override fun asArguments() = listOf(
+        "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
+        "--targetTests", "io.gitlab.marcosfariasdev.tyba.sharedlogic.*",
+        "--classPath", classpath.files.joinToString(","),
+        "--sourceDirs", sources.files.joinToString(","),
+        "--reportDir", reportDir.path,
+        "--outputFormats", "HTML,XML",
+        "--timestampedReports", "false",
+        "--threads", "2",
+        "--jvmArgs", "-Xmx768m",
+        "--excludedTestClasses", "*HandoffTest,*LoopbackRedirectTest,*player.ControllerTest",
+    )
 }
 
 // why: Mutation testing, on demand and not part of check: `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*]` (ADR 0099). Reports to build/reports/pitest.

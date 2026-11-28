@@ -114,8 +114,8 @@ class BackupTest {
         dst.restoreBackup(
             gzip(
                 """{"version":5,"createdAtMillis":1,"sections":["TITLES"],"tables":{"subscriptions":[{"source":"youtube","creatorId":"UCa","name":"A"}],
-            "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}"""
-            )
+            "mediaLinks":[{"name":"X","createdAtMillis":4,"members":[{"source":"youtube","kind":"CHANNEL","refId":"UCa","name":"A"},{"source":"rss","kind":"CHANNEL","refId":"gone","name":"Gone"}]}]}}""",
+            ),
         )
         val v = dst.mediaLinks().first().links.single()
         assertEquals(listOf(true, false), v.members.map { it.followed })
@@ -215,7 +215,7 @@ class BackupTest {
             listOf(
                 FeedItem(a.source, "ia", a.creatorId, "A", ContentType.VIDEO, "ia", "http://ia", fetchedAtMillis = 1),
                 FeedItem(b.source, "ib", b.creatorId, "B", ContentType.VIDEO, "ib", "http://ib", fetchedAtMillis = 1),
-            )
+            ),
         )
         dst.restoreBackup(src.exportBackup(), RestoreMode.REPLACE)
         assertEquals(listOf("ia"), dst.db.feed().observe().first().map { it.itemId })

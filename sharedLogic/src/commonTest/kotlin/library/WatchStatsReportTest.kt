@@ -7,8 +7,7 @@ import kotlin.test.assertTrue
 
 class WatchStatsReportTest {
     private fun channel(i: Int, millis: Long) = ChannelStats("rss", "c$i", "C$i", millis, 1, i.toLong())
-    private fun stats(days: List<Pair<LocalDate, Long>>, channels: List<ChannelStats> = listOf(channel(1, days.sumOf { it.second }))) =
-        WatchStats(days.sumOf { it.second }, channels.size, channels, days)
+    private fun stats(days: List<Pair<LocalDate, Long>>, channels: List<ChannelStats> = listOf(channel(1, days.sumOf { it.second }))) = WatchStats(days.sumOf { it.second }, channels.size, channels, days)
 
     @Test fun allTimeWithOneDayOfHistoryAveragesOverThatDay() {
         val today = LocalDate.of(2026, 5, 10)

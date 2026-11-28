@@ -16,8 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.OsAuth
 import kotlinx.coroutines.CompletableDeferred
 
 // why: androidx.biometric refuses BIOMETRIC_STRONG | DEVICE_CREDENTIAL on API 28-29 (AuthenticatorUtils.isSupportedCombination)
-internal fun authenticators(sdk: Int): Int =
-    if (sdk == Build.VERSION_CODES.P || sdk == Build.VERSION_CODES.Q) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+internal fun authenticators(sdk: Int): Int = if (sdk == Build.VERSION_CODES.P || sdk == Build.VERSION_CODES.Q) BIOMETRIC_WEAK or DEVICE_CREDENTIAL else BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
 // why: created in onCreate, since it registers an activity result (ADR 0017: the device credential)
 internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {

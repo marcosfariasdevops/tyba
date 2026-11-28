@@ -20,8 +20,13 @@ class MpvArgsTest {
     @Test fun parsesTracks() {
         val m = mapOf(
             "track-list/count" to "2",
-            "track-list/0/id" to "1", "track-list/0/type" to "video", "track-list/0/demux-h" to "720",
-            "track-list/1/id" to "2", "track-list/1/type" to "sub", "track-list/1/lang" to "en", "track-list/1/external-filename" to "u",
+            "track-list/0/id" to "1",
+            "track-list/0/type" to "video",
+            "track-list/0/demux-h" to "720",
+            "track-list/1/id" to "2",
+            "track-list/1/type" to "sub",
+            "track-list/1/lang" to "en",
+            "track-list/1/external-filename" to "u",
         )
         assertEquals(
             listOf(MpvTrack("1", "video", null, null, 720, null), MpvTrack("2", "sub", "en", null, null, "u")),

@@ -29,8 +29,7 @@ public const val MULLVAD_API: String = "https://api.mullvad.net"
 private const val ACCOUNT_DIGITS = 16
 
 /** The 16 digits of an account number typed with spaces or dashes, or null when it is not one. */
-public fun normalizeMullvadAccount(text: String): String? =
-    text.filterNot { it == ' ' || it == '-' }.takeIf { it.length == ACCOUNT_DIGITS && it.all { c -> c in '0'..'9' } }
+public fun normalizeMullvadAccount(text: String): String? = text.filterNot { it == ' ' || it == '-' }.takeIf { it.length == ACCOUNT_DIGITS && it.all { c -> c in '0'..'9' } }
 
 /** The `code` values the Mullvad API answers with; anything else is [OTHER]. */
 public enum class MullvadError { MAX_DEVICES_REACHED, PUBKEY_IN_USE, INVALID_ACCOUNT, INVALID_ACCESS_TOKEN, DEVICE_NOT_FOUND, OTHER }
