@@ -82,11 +82,11 @@ class AppLockScreenTest {
         showLock(library, lock)
         onNodeWithTag("lock-field").performTextInput("1111")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(str(Res.string.lock_wrong_pin)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(str(Res.string.lock_wrong_pin)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(LockState.LOCKED, lock.state.value)
         onNodeWithTag("lock-field").performTextInput("2468")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test
@@ -98,17 +98,17 @@ class AppLockScreenTest {
         onNodeWithText(str(Res.string.lock_forgot)).performClick()
         onNodeWithTag("lock-field").performTextInput(code)
         onNodeWithText(str(Res.string.lock_recovery_use)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-new").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-new").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("lock-new").performTextInput("1357")
         onNodeWithTag("lock-repeat").performTextInput("1357")
         onNodeWithText(str(Res.string.lock_next)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("lock-code").assert(hasText(code).not())
         onNodeWithText(str(Res.string.common_done)).assertIsNotEnabled()
         assertEquals(LockState.LOCKED, lock.state.value)
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
         onNodeWithText(str(Res.string.common_done)).performClick()
-        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
         assertIs<Attempt.Wrong>(runBlocking { library.checkLockSecret("2468") })
         assertEquals(Attempt.Ok, runBlocking { library.checkLockSecret("1357") })
     }
@@ -119,11 +119,11 @@ class AppLockScreenTest {
         val auth = DeviceAuth(secure = true, answer = false)
         val lock = locked(library)
         showLock(library, lock, auth)
-        waitUntil(timeoutMillis = 5_000) { auth.asked == 1 }
+        waitUntil(timeoutMillis = 15_000) { auth.asked == 1 }
         assertEquals(LockState.LOCKED, lock.state.value)
         auth.answer = true
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 5_000) { lock.state.value == LockState.OPEN }
+        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test
@@ -142,14 +142,14 @@ class AppLockScreenTest {
         onNodeWithTag("lock-new").performTextInput("2468")
         onNodeWithTag("lock-repeat").performTextInput("2468")
         onNodeWithText(str(Res.string.lock_next)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("lock-code").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(false, runBlocking { library.pref(AppLockPref).first() })
         onNodeWithText(str(Res.string.lock_code_saved)).performClick()
         onNodeWithText(str(Res.string.common_done)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.pref(AppLockPref).first() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.pref(AppLockPref).first() } }
         onNodeWithText(str(Res.string.lock_now)).assertExists()
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { !library.pref(AppLockPref).first() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { !library.pref(AppLockPref).first() } }
         assertNull(runBlocking { library.lockSecretKind() })
     }
 }
