@@ -120,7 +120,17 @@ private const val NEWPIPE_DB_MAX_BYTES = 256L * 1024 * 1024
 
 public fun parseNewPipeZip(bytes: ByteArray): ParsedImport = parseNewPipeZip(bytes, NEWPIPE_DB_MAX_BYTES)
 
-internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
+// why: a zip is untrusted input; a truncated archive or a file that is not a NewPipe database must read as a refused import, not as an I/O or SQLite crash
+internal fun parseNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport =
+    try {
+        readNewPipeZip(bytes, maxDbBytes)
+    } catch (e: java.io.IOException) {
+        throw IllegalArgumentException("not a NewPipe export", e)
+    } catch (e: androidx.sqlite.SQLiteException) {
+        throw IllegalArgumentException("not a NewPipe export", e)
+    }
+
+private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
     val file = File.createTempFile("newpipe", ".db")
     try {
         ZipInputStream(bytes.inputStream()).use { z ->
