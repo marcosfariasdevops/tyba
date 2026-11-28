@@ -7,8 +7,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.request.get
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
+import java.util.Locale
 
 public data class ParsedFeed(val title: String, val link: String?, val image: String?, val items: List<FeedItem>)
 
@@ -32,6 +37,33 @@ private fun parseDate(s: String?, now: Long): Long? {
 private fun parseInstant(v: String, rfc: String): Long? = runCatching { java.time.ZonedDateTime.parse(rfc, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrNull()
     ?: runCatching { OffsetDateTime.parse(v).toInstant().toEpochMilli() }.getOrNull()
     ?: runCatching { Instant.parse(v).toEpochMilli() }.getOrNull()
+    ?: parseLenient(v)
+
+private val lenientDateTime: DateTimeFormatter = DateTimeFormatterBuilder().parseCaseInsensitive()
+    .appendPattern("d ").appendPattern("[MMMM][MMM]").appendPattern(" yyyy HH:mm[:ss]")
+    .toFormatter(Locale.ENGLISH)
+private val lenientDate: DateTimeFormatter = DateTimeFormatterBuilder().parseCaseInsensitive()
+    .appendPattern("d ").appendPattern("[MMMM][MMM]").appendPattern(" yyyy")
+    .toFormatter(Locale.ENGLISH)
+private val isoLocal: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd['T'][' ']HH:mm[:ss]", Locale.ROOT)
+private val trailingZone = Regex("""\s*(Z|UTC|GMT|UT|[+-]\d{2}:?\d{2}|[A-Za-z]{2,4})$""", RegexOption.IGNORE_CASE)
+
+private fun zoneOffset(token: String): ZoneOffset? = when {
+    token.uppercase() in setOf("Z", "UT", "UTC", "GMT") -> ZoneOffset.UTC
+    token[0] == '+' || token[0] == '-' -> runCatching { ZoneOffset.of(if (token.length == 5) token.substring(0, 3) + ":" + token.substring(3) else token) }.getOrNull()
+    else -> zones[token.uppercase()]?.let { ZoneOffset.of(it.substring(0, 3) + ":" + it.substring(3)) }
+}
+
+private fun parseLenient(raw: String): Long? {
+    // why: a wrong or missing weekday is common in hand-written feeds and must not drop the date
+    val v = raw.replace(Regex("^[A-Za-z]{3,9},\\s*"), "").trim()
+    val zone = trailingZone.find(v)?.takeIf { v.length > it.value.length }?.let { m -> zoneOffset(m.groupValues[1])?.let { it to v.substring(0, m.range.first).trim() } }
+    val (offset, body) = zone ?: (ZoneOffset.UTC to v)
+    return runCatching { LocalDateTime.parse(body, lenientDateTime).toInstant(offset).toEpochMilli() }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(body, isoLocal).toInstant(offset).toEpochMilli() }.getOrNull()
+        ?: runCatching { LocalDate.parse(body, lenientDate).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
+        ?: runCatching { LocalDate.parse(body).atStartOfDay().toInstant(offset).toEpochMilli() }.getOrNull()
+}
 
 private fun parseDuration(s: String?): Long? {
     val parts = s?.trim()?.split(':')?.map { it.trim().toLongOrNull() ?: return null } ?: return null
@@ -52,8 +84,8 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
     val image = channel.kid("itunes:image")?.at("href") ?: channel.kid("image")?.txt("url")
     val entries = if (atom) channel.kids("entry") else channel.kids("item")
     val items = entries.mapNotNull { e ->
-        val enclosure = e.kid("enclosure") ?: e.kid("media:content")
-        val encUrl = enclosure?.at("url")
+        val enclosure = if (atom) e.kids("link").firstOrNull { it.at("rel").equals("enclosure", true) } ?: e.kid("media:content") else e.kid("enclosure") ?: e.kid("media:content")
+        val encUrl = if (atom && enclosure?.tagName().equals("link", true)) enclosure?.at("href") else enclosure?.at("url")
         val itemLink = if (atom) e.kids("link").firstOrNull { it.at("rel").let { r -> r == null || r == "alternate" } }?.at("href") else e.txt("link")
         val itemTitle = e.txt("title")
         val url = encUrl ?: itemLink ?: feedUrl
@@ -89,7 +121,16 @@ private const val MAX_FEED_BYTES = 8L * 1024 * 1024
 
 public suspend fun Library.fetchFeed(feedUrl: String): ParsedFeed {
     val xml = requireNotNull(http.getCapped(feedUrl, MAX_FEED_BYTES)) { "feed is larger than 8 MB: $feedUrl" }.decodeToString()
-    return parseFeed(feedUrl, xml, clock())
+    val now = clock()
+    val parsed = parseFeed(feedUrl, xml, now)
+    // why: a future date is clamped to now, and without the stored time it would move to the newest refresh on every fetch
+    return parsed.copy(
+        items = parsed.items.map { item ->
+            if (item.publishedAtMillis != now) return@map item
+            val first = db.feed().get(RSS_SOURCE, item.itemId)?.publishedAtMillis ?: return@map item
+            item.copy(publishedAtMillis = first)
+        },
+    )
 }
 
 public fun normalizeFeedUrl(input: String): String {

@@ -50,6 +50,37 @@ class RssTest {
         assertEquals(1_000L, parseFeed("https://pod.example/feed", xml, 1_000).items.first().publishedAtMillis)
     }
 
+    @Test fun lenientDateShapes() {
+        val expected = 1_672_653_600_000L
+        fun at(d: String) = parseFeed("https://pod.example/feed", PODCAST.replace("Mon, 02 Jan 2023 10:00:00 GMT", d), NOW).items.first().publishedAtMillis
+        assertEquals(expected, at("Tue, 02 Jan 2023 10:00:00 GMT"))
+        assertEquals(expected, at("2023-01-02T10:00:00Z"))
+        assertEquals(expected, at("2023-01-02T10:00:00"))
+        assertEquals(expected, at("2023-01-02 10:00:00"))
+        assertEquals(expected, at("02 January 2023 10:00:00 +0000"))
+        assertEquals(expected, at("Mon, 02 Jan 2023 10:00:00 UTC"))
+        assertEquals(1_672_617_600_000L, at("2023-01-02"))
+        assertEquals(1_672_617_600_000L, at("2 January 2023"))
+    }
+
+    @Test fun atomEnclosureLink() {
+        val xml = ATOM.replace("<published>", "<link rel=\"enclosure\" href=\"https://x/a.mp3\" type=\"audio/mpeg\"/><published>")
+            .replace("<media:group><media:thumbnail url=\"https://yt.example/t.jpg\"/></media:group>", "")
+        val i = parseFeed("https://yt.example/feed", xml, NOW).items.single()
+        assertEquals("https://x/a.mp3", i.url)
+        assertEquals(ContentType.PODCAST, i.type)
+    }
+
+    @Test fun futureDateKeepsTheFirstSeenTime() = runTest {
+        val xml = PODCAST.replace("Mon, 02 Jan 2023 10:00:00 GMT", "Fri, 02 Jan 2099 10:00:00 GMT")
+        var t = 5_000L
+        val lib = testLibrary(HttpClient(MockEngine { respond(xml) }) { expectSuccess = true }, clock = { t })
+        lib.addRssFeed("https://pod.example/feed")
+        t = 9_000L
+        val again = lib.fetchFeed("https://pod.example/feed").items.first()
+        assertEquals(5_000L, again.publishedAtMillis)
+    }
+
     @Test fun atomVideo() {
         val f = parseFeed("https://yt.example/feed", ATOM, NOW)
         assertEquals("https://yt.example/c", f.link)

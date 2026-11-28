@@ -89,4 +89,12 @@ class PodcastTest {
         assertEquals(listOf("Intro"), small.chapters.map { it.title })
         assertNotNull(small.transcriptVtt)
     }
+
+    @Test fun aByteOrderMarkIsIgnored() {
+        val json = """{"chapters":[{"startTime":1,"title":"A"}]}"""
+        assertEquals(parseChaptersJson(json), parseChaptersJson("\uFEFF" + json))
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
+        assertEquals(parseVttCues(vtt), parseVttCues("\uFEFF" + vtt))
+        assertEquals(1, parseVttCues("\uFEFF" + vtt).size)
+    }
 }
