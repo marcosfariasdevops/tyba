@@ -44,10 +44,12 @@ public fun <T> Library.pref(p: Pref<T>): Flow<T> = db.settings().observe(p.key).
  * Use [pref] where no frame is drawn. The default stands only until the library has loaded its rows, which the first call starts.
  */
 public fun <T> Library.prefState(p: Pref<T>): StateFlow<T> {
-    fun read(rows: Map<String, String>?): T = rows?.get(p.key)?.let(p.decode) ?: p.default
+    fun read(rows: Map<String, String>?): T = rows.read(p)
     // why: WhileSubscribed, so a screen that is gone does not keep a collector on the rows
     return prefRows.map(::read).stateIn(scope, SharingStarted.WhileSubscribed(5_000), read(prefRows.value))
 }
+
+internal fun <T> Map<String, String>?.read(p: Pref<T>): T = this?.get(p.key)?.let(p.decode) ?: p.default
 
 /** Whether [prefState] reads the stored values; the first call starts loading them. */
 internal val Library.prefsLoaded: Boolean get() = prefRows.value != null

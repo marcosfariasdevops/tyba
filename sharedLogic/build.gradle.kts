@@ -32,7 +32,14 @@ kotlin {
             implementation(projects.testing)
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
+            implementation(libs.turbine)
+            implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
+        }
+        jvmTest.dependencies {
+            implementation(libs.jazzer.junit)
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
         }
     }
 }
@@ -81,6 +88,24 @@ val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generat
 }
 
 kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
+
+// why: Jazzer's @FuzzTest needs the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
+configurations.configureEach {
+    resolutionStrategy.capabilitiesResolution.withCapability("org.jetbrains.kotlin:kotlin-test-framework-impl") {
+        select(candidates.first { "junit5" in (it.variantName ?: "") || "junit5" in it.id.displayName })
+    }
+}
+
+tasks.named<Test>("jvmTest") {
+    useJUnitPlatform()
+    // why: without -Pfuzz Jazzer only replays the committed seeds (seconds); with it each @FuzzTest mutates inputs for its time budget
+    if (providers.gradleProperty("fuzz").isPresent) {
+        environment("JAZZER_FUZZ", "1")
+        // why: Jazzer runs one fuzz test per JVM and skips the rest, so each class gets its own
+        forkEvery = 1
+        outputs.upToDateWhen { false }
+    }
+}
 
 room { schemaDirectory("$projectDir/schemas") }
 

@@ -31,7 +31,17 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
 | Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
 
+## Fuzz tests
+`sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, and subtitles. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
+
+In the normal `:sharedLogic:jvmTest` run (CI) Jazzer only replays the seeds in `sharedLogic/src/jvmTest/resources/<package>/<Class>Inputs/<method>/`, which takes seconds. To add a regression seed, copy the `crash-<sha>` file Jazzer writes into `sharedLogic` after a finding into that directory with a descriptive name, then fix the bug. Add a seed for each new input format a target should reach.
+
 No mocking libraries: write a fake in `testing` that behaves like the real thing.
+
+### Flows and properties
+- Turbine: `flow.test { assertEquals(a, awaitItem()); ...; ensureAllEventsConsumed() }` inside `runTest`. It waits on what the flow emits, so a test does not poll, yield in a loop or collect into a list by hand.
+- kotest-property runs inside `kotlin.test` (no Kotest runner): `checkAll(props(), Arb.string()) { ... }` inside `runTest`. `props()` (`sharedLogic/src/commonTest/kotlin/Property.kt`) fixes the seed and the iteration count, so a CI failure repeats locally and the test time stays flat. Keep the count low (25 to 60) when each iteration builds a `Library`.
+- Good properties: `decode(encode(x)) == x`, a parser fed any bytes or text only throws its own rejection type, and a value only the signer or the key holder could make is refused when changed. Examples: `PrefPropertyTest`, `BackupPropertyTest`, `OpmlPropertyTest`, `BridgePropertyTest`, `KeymapPropertyTest`.
 
 ## Hunting a bug
 1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
@@ -46,5 +56,5 @@ At runtime:
 ## On demand
 - Mutation testing: `./gradlew :sharedLogic:pitest` runs PIT on the jvm target and writes `sharedLogic/build/reports/pitest/index.html`. It shows code the tests run but do not check. It is not part of `check` or CI. Narrow it with `-Ppitest.packages=subtitle.*,lock.*` (packages under `io.gitlab.marcosfariasdev.tyba.sharedlogic`). A full run on `sharedLogic` takes over 25 minutes on a shared machine, so run it by package. `HandoffTest`, `LoopbackRedirectTest` and `player.ControllerTest` are excluded because PIT's single-JVM runs make them fail without any mutation.
   - First score (`subtitle.*,lock.*,crash.*`, 2 minutes): 1084 mutants, 604 killed (56%), test strength 59%, line coverage 97%.
-- Long fuzzing runs: Jazzer with a time budget (see #300).
+- Long fuzzing runs: `./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'`. `-Pfuzz` sets `JAZZER_FUZZ=1`, so every `@FuzzTest` mutates inputs for `FUZZ_TIME` (`sharedLogic/src/jvmTest/kotlin/fuzz/Untrusted.kt`, 30 seconds per target; Jazzer reads the budget from the annotation, so change the constant for a longer run). Each target is its own class (Jazzer runs one fuzz test per JVM), so the fuzz run forks a JVM per class; run one target with `--tests '*DecodeBackupFuzzTest'`. Jazzer keeps its corpus in the module's `.cifuzz-corpus` directory (ignored by git), so each run continues from the last.
 - Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.
