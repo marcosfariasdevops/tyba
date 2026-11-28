@@ -36,12 +36,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun info(all: List<DownloadEntry>): ForegroundInfo {
         val ctx = applicationContext
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.download_channel), NotificationManager.IMPORTANCE_LOW))
         val running = all.filter { it.status == DownloadStatus.RUNNING }
         val title = when (running.size) {
-            0 -> ctx.getString(R.string.download_notification_title, 0)
+            0 -> ctx.resources.getQuantityString(R.plurals.download_notification_title, 0, 0)
             1 -> ctx.getString(R.string.download_notification_one, running[0].title)
-            else -> ctx.getString(R.string.download_notification_title, running.size)
+            else -> ctx.resources.getQuantityString(R.plurals.download_notification_title, running.size, running.size)
         }
         // why: a chapter has no byte total up front, so each row gives a fraction (pages or bytes) and the bar shows their mean
         val fractions = running.map {
