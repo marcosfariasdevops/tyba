@@ -78,10 +78,10 @@ public interface AutoBackupFolder {
 
 internal const val MAX_BACKUP_BYTES = 512 * 1024 * 1024
 
-public open class BackupRejected(message: String) : Exception(message)
+public open class BackupRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0086). */
-public class WrongBackupPassword : BackupRejected("Wrong password, or the file is damaged")
+public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wrong password, or the file is damaged", cause)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
 
@@ -592,23 +592,23 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
             out.toByteArray().decodeToString()
         }
     } catch (e: java.io.IOException) {
-        throw BackupRejected("Not a gzip backup file")
+        throw BackupRejected("Not a gzip backup file", e)
     }
     val root = try {
         json.parseToJsonElement(text).jsonObject
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     val version = (root["version"] as? JsonPrimitive)?.intOrNull
     if (version != BACKUP_VERSION) throw BackupRejected("Unsupported backup version $version")
     val read = try {
         json.decodeFromJsonElement(Backup.serializer(), root)
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
     val backup = if (encrypted) {
@@ -623,9 +623,9 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
     val present = try {
         BackupTables.all.mapNotNull { t -> backup.tables[t.name]?.let { t.presentFrom(it) } }
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     return DecodedBackup(backup, present)
 }
@@ -659,7 +659,8 @@ public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
         folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         set(AutoBackupTriedPref, clock().toString())
         CrashReports.error("autobackup", e)
         throw e

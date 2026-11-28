@@ -23,7 +23,8 @@ public suspend inline fun <T> Library.callSource(source: String, sourceId: Strin
             return (openRuntime(source, sourceId) ?: throw notInstalled(source)).use(block).also { sourceRelay.succeeded(watch) }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             if (!sourceRelay.reroute(watch, e)) throw e
         }
     }
@@ -37,7 +38,8 @@ public suspend inline fun <T> Library.callSourceOrNull(source: String, sourceId:
             return openRuntime(source, sourceId)?.use(block).also { sourceRelay.succeeded(watch) }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             if (!sourceRelay.reroute(watch, e)) throw e
         }
     }
@@ -65,7 +67,8 @@ public suspend fun <K> Library.forEachOfSource(
         openRuntime(source)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         CrashReports.error("extension", e)
         val failed = CallOutcome.Failed(e.errorText())
         for (k in items) onOutcome(k, failed)
@@ -82,7 +85,8 @@ public suspend fun <K> Library.forEachOfSource(
                 CallOutcome.Ok
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 CrashReports.error("extension", e)
                 CallOutcome.Failed(e.errorText())
             }

@@ -168,7 +168,8 @@ public class SearchSession internal constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 if (gen == generation) edit { it.copy(error = e.errorText()) }
             } finally {
                 if (gen == generation) edit { it.copy(loading = false) }

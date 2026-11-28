@@ -27,7 +27,7 @@ public suspend fun Library.resolvePlaylistLink(url: String): Pair<String, Playli
             callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the extension knew the link but the playlist failed (private, deleted); its reason beats "no extension knows it"
             failure = e
         }

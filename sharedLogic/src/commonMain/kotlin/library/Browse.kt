@@ -63,7 +63,8 @@ internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<Strin
                 SourceResult(s, ext, sid, page.items, page.nextCursor, null)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 SourceResult(s, ext, sid, emptyList(), null, e.errorText())
             }
         }
@@ -119,7 +120,8 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
         null
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         e.errorText()
     }
     db.subscriptions().setRefreshed(source, creator.id, now, error)
@@ -132,7 +134,7 @@ private suspend fun Library.fetchDetails(rt: ExtensionRuntime, source: String, c
         storeDetails(source, creatorId, rt.creator(creatorId))
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         return
     }
 }

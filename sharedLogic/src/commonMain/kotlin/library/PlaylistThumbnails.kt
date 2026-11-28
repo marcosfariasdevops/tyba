@@ -26,7 +26,7 @@ public suspend fun Library.playlistThumbnails(source: String, ref: PlaylistRef):
         remotePlaylist(source, ref.id).items.take(PREVIEW_COUNT).map { it.thumbnail }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         emptyList()
     }
     playlistThumbs.put(source, ref.id, thumbs)

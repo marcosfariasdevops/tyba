@@ -131,6 +131,8 @@ private const val SPINNER = "link-spinner"
  * and so does a link to [current] that carries a time. [context] decides which extension wins a link several claim.
  */
 @Composable
+// why: the modifier goes to the Text, so callers and tests address the text itself; the Box only anchors the link chooser menu
+@Suppress("ModifierNotUsedAtRoot")
 internal fun LinkedText(
     text: String,
     context: LinkContext,
@@ -212,7 +214,8 @@ internal fun LinkedText(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 notices.show(e.errorText(), browser) { openOutside(url) }
             } finally {
                 resolving = null

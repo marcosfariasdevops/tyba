@@ -27,4 +27,6 @@ internal actual fun systemTheme(): SystemTheme {
 }
 
 @Composable
-internal actual fun SystemBars(dark: Boolean) {}
+internal actual fun SystemBars(dark: Boolean) {
+    // why: a desktop window has no system bars to tint
+}

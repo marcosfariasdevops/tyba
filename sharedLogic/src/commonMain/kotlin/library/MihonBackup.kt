@@ -121,14 +121,14 @@ internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES
             out.toByteArray()
         }
     } catch (e: IOException) {
-        throw BackupRejected("Not a Mihon backup")
+        throw BackupRejected("Not a Mihon backup", e)
     }
     return try {
         ProtoBuf.decodeFromByteArray(MBackup.serializer(), raw)
     } catch (e: SerializationException) {
-        throw BackupRejected("Not a Mihon backup")
+        throw BackupRejected("Not a Mihon backup", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Not a Mihon backup")
+        throw BackupRejected("Not a Mihon backup", e)
     }
 }
 
@@ -138,7 +138,7 @@ private val indexJson = Json { ignoreUnknownKeys = true }
 internal fun parseMihonIndex(json: String): Map<Long, String> {
     val root = try {
         indexJson.parseToJsonElement(json)
-    } catch (e: SerializationException) {
+    } catch (ignored: SerializationException) {
         return emptyMap()
     }
     val out = LinkedHashMap<Long, String>()

@@ -69,7 +69,7 @@ public suspend fun Library.fetchMihonSourceHosts(repos: List<MihonRepo>): Source
             urls.putAll(parseMihonIndex(http.getLimited(url, INDEX_MAX).decodeToString()))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             failed += repo.url
         }
     }
@@ -165,7 +165,7 @@ public suspend fun Library.importMihon(preview: MihonPreview, mapping: MihonMapp
                 callSourceOrNull(ext.id) { it.resolveUrl(link) }?.takeIf { it.kind == UrlKind.SERIES && it.id.isNotBlank() }?.id
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (ignored: Exception) {
                 null
             }
         }

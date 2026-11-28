@@ -21,7 +21,7 @@ class PrefsTest {
         // why: wait for the library's own copy of the rows, so the composition below can only start from the stored value
         runBlocking { withTimeout(5_000) { library.prefState(CommentsBelowPref).first { it != CommentsBelowPref.default } } }
         val seen = mutableListOf<Boolean>()
-        setContent { Recorder(seen) { rememberPref(library, CommentsBelowPref).value } }
+        setContent { Recorder({ seen += it }) { rememberPref(library, CommentsBelowPref).value } }
         waitForIdle()
         assertEquals(!CommentsBelowPref.default, seen.first())
     }
@@ -37,6 +37,6 @@ class PrefsTest {
 }
 
 @Composable
-private fun Recorder(seen: MutableList<Boolean>, read: @Composable () -> Boolean) {
-    seen += read()
+private fun Recorder(onRead: (Boolean) -> Unit, read: @Composable () -> Boolean) {
+    onRead(read())
 }

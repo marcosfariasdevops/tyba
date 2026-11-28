@@ -4,10 +4,12 @@ dependencies {
     // why: the root build puts these plugins on the classpath with their versions (apply false); here they are only compiled against
     compileOnly(libs.kotlin.gradle.plugin)
     compileOnly(libs.android.gradle.plugin)
+    compileOnly(libs.detekt.gradle.plugin)
 }
 
 gradlePlugin {
     plugins {
+        register("detekt") { id = "tyba.detekt"; implementationClass = "DetektPlugin" }
         register("kmp") { id = "tyba.kmp"; implementationClass = "KmpPlugin" }
         register("kmpLibrary") { id = "tyba.kmp.library"; implementationClass = "KmpLibraryPlugin" }
         register("jvm") { id = "tyba.jvm"; implementationClass = "JvmPlugin" }

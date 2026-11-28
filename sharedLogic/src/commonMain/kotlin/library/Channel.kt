@@ -83,7 +83,7 @@ public suspend fun Library.supportsCreator(source: String): Boolean {
         Capability.CREATOR in ext.parsedManifest().capabilities
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         false
     }
 }
@@ -107,7 +107,8 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         val msg = e.errorText()
         cached?.value?.copy(error = msg)
             ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)

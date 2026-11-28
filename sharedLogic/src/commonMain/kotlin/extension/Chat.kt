@@ -147,7 +147,8 @@ public fun chatSession(
         } catch (e: ChatUrlRejected) {
             send(ChatEvent.Failed(e.message ?: "socket not allowed"))
             return@channelFlow
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             reason = e.errorText()
         }
         if (delivered) failures = 0

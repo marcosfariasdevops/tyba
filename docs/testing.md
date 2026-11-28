@@ -14,7 +14,7 @@ CI is the only gate: it runs the full gate (`./gradlew check koverXmlReport` and
 |---|---|---|
 | Compiler warnings (errors) | any compile | Use the replacement API; `@Suppress` only where none exists, with a `why:` comment |
 | ktlint | `./gradlew spotlessCheck` | `./gradlew spotlessApply`, then the rest by hand |
-| detekt | `./gradlew detekt` | Fix the code; no baseline |
+| detekt | `./gradlew detekt` (part of `check`) | Rule sets potential-bugs, exceptions, empty-blocks, coroutines and performance, plus the Compose correctness rules ([0108](adr/0108-detekt-finds-bugs-not-style.md)); style, naming and complexity are off. Fix the code; no baseline. A broad catch of a boundary takes `@Suppress("TooGenericExceptionCaught")` with a `why:`, and rethrows `CancellationException` first |
 | Android Lint, warnings as errors (`check` runs it) | `./gradlew :androidApp:lint` | Fix the code; no baseline. A finding inside a dependency jar that no code of ours can fix goes in `androidApp/lint.xml` with a `why:` comment |
 | Konsist | part of `jvmTest` | Move the code where the rule says |
 

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -122,7 +123,7 @@ private val BackupSection.hint: StringResource get() = when (this) {
 
 /** One checkbox row per section of [offered], each with what it holds (ADR 0085); the ones not [enabled] cannot be ticked. */
 @Composable
-private fun SectionChecks(offered: List<BackupSection>, picked: MutableList<BackupSection>, enabled: (BackupSection) -> Boolean = { true }) {
+private fun SectionChecks(offered: List<BackupSection>, picked: SnapshotStateList<BackupSection>, enabled: (BackupSection) -> Boolean = { true }) {
     offered.forEach { s ->
         Row(
             Modifier.fillMaxWidth().toggleable(s in picked, enabled(s), Role.Checkbox) { on -> if (on) picked.add(s) else picked.remove(s) }.testTag("section-${s.name}"),

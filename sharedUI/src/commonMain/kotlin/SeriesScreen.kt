@@ -573,19 +573,21 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
     val downloads = LocalPlayerUi.current.downloads
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
-    var limit by rememberSaveable { mutableStateOf<Int?>(10) }
+    // why: 0 is "all"; a primitive state avoids boxing a nullable Int
+    var limit by rememberSaveable { mutableIntStateOf(10) }
     val loaded by produceState<Result<List<SeriesChapter>>?>(null, source, seriesId) {
         value = try {
             Result.success(downloads.seriesChapters(source, seriesId, seriesTitle))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             Result.failure(e)
         }
     }
     val chapters = loaded?.getOrNull()
     val pool = chapters?.let { pickChapters(it, set, null) }
-    val picked = chapters?.let { pickChapters(it, set, limit) }.orEmpty()
+    val picked = chapters?.let { pickChapters(it, set, limit.takeIf { n -> n > 0 }) }.orEmpty()
     val label: @Composable (String) -> Unit = { Text(it, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
     ModalBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
@@ -598,11 +600,11 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
                 }
             }
             label(stringResource(Res.string.series_download_count))
-            val limits = listOf(5, 10, 20, null)
+            val limits = listOf(5, 10, 20, 0)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 limits.forEachIndexed { i, v ->
                     SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
-                        Text(v?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
                     }
                 }
             }

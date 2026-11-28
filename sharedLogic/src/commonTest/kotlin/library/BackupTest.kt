@@ -260,6 +260,16 @@ class BackupTest {
         assertEquals(before, snapshot(lib))
     }
 
+    @Test fun aRejectedBackupKeepsItsCause() = runTest {
+        val lib = testLibrary()
+        val notGzip = assertFailsWith<BackupRejected> { lib.restoreBackup("not gzip".encodeToByteArray()) }
+        assertTrue(notGzip.cause != null)
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write("{".encodeToByteArray()) }
+        val notJson = assertFailsWith<BackupRejected> { lib.restoreBackup(out.toByteArray()) }
+        assertTrue(notJson.cause != null)
+    }
+
     @Test fun deviceKeysNeverTravel() = runTest {
         val src = testLibrary()
         src.db.settings().put(Setting("device.a", "1"))

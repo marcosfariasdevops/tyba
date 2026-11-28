@@ -148,7 +148,8 @@ private suspend fun Library.fetchUnfollowed(member: MediaLinkMember): Fetched = 
     }
 } catch (e: CancellationException) {
     throw e
-} catch (e: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    // why: the failure is reported, never fatal here; CancellationException is rethrown above
     Fetched(emptyList(), e.errorText())
 }
 

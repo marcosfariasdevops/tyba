@@ -99,7 +99,7 @@ public class TrackerLogin internal constructor(private val library: Library) {
         TrackerLoginResult.SignedIn(service, a.userName)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // why: the exception text can quote the request, so only its type is reported
         TrackerLoginResult.Failed(service, e::class.simpleName ?: "error")
     }

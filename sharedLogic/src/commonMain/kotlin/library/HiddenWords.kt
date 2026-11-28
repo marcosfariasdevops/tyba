@@ -20,7 +20,7 @@ public data class HiddenWord(val text: String, val regex: Boolean = false, val i
             try {
                 Regex(text)
             } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException("Invalid regex: $text")
+                throw IllegalArgumentException("Invalid regex: $text", e)
             }
         }
     }

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
@@ -157,7 +158,8 @@ internal class Refresh(private val lib: Library) {
                 round(mode, trigger) {}
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                CrashReports.error("refresh", e)
                 // why: a failed background round is dropped; the next round retries
             }
         }
@@ -171,7 +173,8 @@ internal class Refresh(private val lib: Library) {
             null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             e.errorText()
         }
         RefreshWrites(lib).run {
@@ -194,7 +197,8 @@ internal class Refresh(private val lib: Library) {
                     round(RefreshMode.SMART, RefreshTrigger.USER) {}
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    CrashReports.error("refresh", e)
                     // why: a failed retry waits for the next round
                 }
             },
@@ -276,7 +280,8 @@ private class Round(
                             ok(sub, lib.rssUploads(sub))
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (e: Exception) {
+                        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                            // why: the failure is reported, never fatal here; CancellationException is rethrown above
                             fail(sub, e.errorText())
                         }
                     }
@@ -321,7 +326,7 @@ private class Round(
                 }
                 fetched = emptyList()
             }) { rt, sub -> fetched = lib.uploadsOf(rt, sub) }
-        } catch (e: SourceLimited) {
+        } catch (ignored: SourceLimited) {
             // why: the rest of the source keeps its state and is due again in the retry round
         }
     }

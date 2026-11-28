@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +102,9 @@ internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
         lenientJson.decodeFromString(entry.serializer, row.json)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
+        CrashReports.error("source-cache", e)
         return null
     }
     return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)))

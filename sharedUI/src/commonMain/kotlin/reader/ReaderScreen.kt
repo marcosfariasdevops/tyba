@@ -190,9 +190,10 @@ private fun ReaderChapter(library: Library, chapter: PlayItem, onOpen: (PlayItem
             ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), library.resumePage(chapter))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: PagesUnsupported) {
+        } catch (ignored: PagesUnsupported) {
             ChapterLoad.Unsupported
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             ChapterLoad.Failed(e.errorText())
         }
     }
@@ -269,7 +270,8 @@ private suspend fun <T> neighbour(find: suspend () -> T?): T? = try {
     find()
 } catch (e: CancellationException) {
     throw e
-} catch (e: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    // why: the failure is reported, never fatal here; CancellationException is rethrown above
     println("(tyba.reader) chapter lookup failed: ${e.errorText()}")
     null
 }
