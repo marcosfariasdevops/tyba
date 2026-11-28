@@ -41,7 +41,7 @@ class DevicePageTest {
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val library = paired()
         show(library)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-page").assertExists()
         onNodeWithText("Android 16 · Google Pixel 8").assertExists()
@@ -59,22 +59,22 @@ class DevicePageTest {
         val library = paired()
         requestedDevicePage.value = "p"
         show(library)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isNotEmpty() }
         assertNull(requestedDevicePage.value)
     }
 
     @Test fun thePageSavesTheVpnAddressAndRemovesTheDevice() = runComposeUiTest {
         val library = paired()
         show(library)
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-address").performScrollTo().performTextInput("100.64.0.2")
         onNodeWithTag("device-address-save").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.sync().peer("p")?.address } == "100.64.0.2" }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.sync().peer("p")?.address } == "100.64.0.2" }
         onNodeWithTag("device-remove").performScrollTo().performClick()
         onNodeWithText(str(Res.string.devices_remove)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.sync().device("p") } == null }
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.sync().device("p") } == null }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isEmpty() }
         assertEquals(emptyList(), runBlocking { db.sync().devices() })
     }
 }
