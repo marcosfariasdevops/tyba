@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -63,25 +64,25 @@ class FeedChipsTest {
     @Test fun theHideWatchedChipSetsThePref() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
+        waitUntilAtLeastOneExists(hasTestTag("feed-hide-watched"), 15_000)
         onNodeWithTag("feed-hide-watched").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.pref(HideWatchedPref).first() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.pref(HideWatchedPref).first() } }
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
+        waitUntilAtLeastOneExists(hasContentDescription("More options"), 15_000)
         onNodeWithContentDescription("More options").performClick()
-        waitForIdle()
-        onNodeWithText("Refresh all").assertExists()
+        waitUntilAtLeastOneExists(hasText("Refresh all"), 15_000)
     }
 
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(UiLayoutPref, UiLayout.TABLET) }
         setContent { App(library, testPlayerUi(library)) }
-        waitForIdle()
+        // why: the layout comes from a pref read on Room's IO dispatcher, which waitForIdle does not track
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")
     }

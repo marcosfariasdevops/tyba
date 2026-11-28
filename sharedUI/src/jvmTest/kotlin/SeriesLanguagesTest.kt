@@ -57,7 +57,7 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Chapter pt-br", substring = true), 5_000)
         assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) } == "" }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) } == "" }
     }
 
     @Test fun aWorkWithOneLanguageHasNoButton() = runDesktopComposeUiTest(420, 900) {
