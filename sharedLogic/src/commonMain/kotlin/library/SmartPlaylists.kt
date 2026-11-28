@@ -43,7 +43,7 @@ public data class SmartRules(
     public fun matcher(): SmartMatcher = SmartMatcher(this)
 }
 
-/** [SmartRules] with its regexes compiled once. An invalid regex (a stored rule can come from restore or sync unvalidated) matches nothing, negated or not, and so does a regex that runs out of time. */
+/** [SmartRules] with its regexes compiled once. An invalid regex (a stored rule can come from restore or sync unvalidated) matches nothing, negated or not; a regex that runs out of time counts as no match, so a negated condition keeps the title. */
 public class SmartMatcher internal constructor(private val rules: SmartRules) {
     // why: a stored rule can arrive by restore or sync without validate(); an invalid regex matches nothing, like GroupRule, so one bad playlist never fails a store
     private val title = rules.title.map { c ->

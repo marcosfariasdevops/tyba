@@ -363,7 +363,7 @@ private fun FloatingSeekBar(player: PlayerUi) {
 
 @Composable
 private fun FloatingPlayToggle(player: PlayerUi) {
-    val state by remember(player) { player.platform.engine.state.map { it.buffering to it.playing }.distinctUntilChanged() }.collectAsState(false to false)
+    val state by remember(player) { player.platform.engine.state.map { it.buffering to it.playing }.distinctUntilChanged() }.collectAsState(player.platform.engine.state.value.let { it.buffering to it.playing })
     val loading = stringResource(Res.string.a11y_sr_loading)
     FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
         if (state.first) {
