@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -82,7 +83,7 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
 /** Machine-translation targets, the app's language first, then by name. */
 @Composable
 fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
-    val mine = java.util.Locale.getDefault().language
+    val mine = Locale.current.language
     val sorted = languages.map { it to displayLanguage(it) }
         .sortedWith(compareBy<Pair<String, String>> { it.first.substringBefore('-') != mine }.thenBy { it.second })
     PickerMenu(expanded, onDismiss, sorted.map { (tag, name) -> Triple(name, tag == current) { onPick(tag) } })

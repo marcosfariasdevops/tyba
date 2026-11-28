@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- why: bcpkix-jdk18on (sync TLS certificates) ships an X509TrustManager with an empty checkServerTrusted
+         in its own classes; Tyba never calls it, and a jar cannot be fixed from here (#294) -->
+    <issue id="TrustAllX509TrustManager">
+        <ignore path="**/bcpkix-jdk18on-*.jar" />
+    </issue>
+    <!-- why: these compare the catalog with the newest releases on Google Maven, Maven Central and the Gradle site, so a release
+         upstream fails CI with no change in the tree; dependency and SDK updates are changes of their own (ADR 0109) -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

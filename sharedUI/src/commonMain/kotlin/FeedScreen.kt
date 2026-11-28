@@ -43,7 +43,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -129,7 +131,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -168,6 +169,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
     val searched = search.query.trim()
+    // why: the filter must reach the pager in this composition, before the grid below reads its items; an effect would run a frame late
+    @Suppress("RememberReturnType")
     remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
@@ -181,7 +184,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val player = LocalPlayerUi.current
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
-    val refreshing by remember(library) { library.updates.map { it.running }.distinctUntilChanged() }.collectAsState(library.updates.value.running)
+    val updates = library.updates.collectAsState()
+    val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
     val notices = LocalNotices.current
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
@@ -193,7 +197,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
         }
     }
     val imports by library.subscriptions.imports.collectAsState()
-    var seenImports by rememberSaveable { mutableStateOf(imports) }
+    var seenImports by rememberSaveable { mutableIntStateOf(imports) }
     LaunchedEffect(imports) {
         if (imports == seenImports) return@LaunchedEffect
         seenImports = imports

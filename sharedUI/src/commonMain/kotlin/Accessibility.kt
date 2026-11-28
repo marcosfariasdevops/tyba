@@ -41,7 +41,7 @@ internal data class Accessibility(
 }
 
 @Composable
-internal fun Modifier.mediaCorrection(): Modifier = colorCorrection(LocalAccessibility.current.mediaMatrix)
+internal fun Modifier.mediaCorrection(): Modifier = this.colorCorrection(LocalAccessibility.current.mediaMatrix)
 
 internal val Color.appCorrected: Color @Composable get() = LocalAccessibility.current.correct(this)
 
@@ -54,12 +54,12 @@ internal expect fun systemReducedMotion(): Boolean
 @Composable
 internal fun reduceMotion(): Boolean = LocalAccessibility.current.reduceMotion
 
-/** animateItem() unless motion is reduced. */
+/** [scope]'s animateItem() unless motion is reduced. */
 @Composable
-internal fun LazyGridItemScope.itemMotion(): Modifier = if (reduceMotion()) Modifier else Modifier.animateItem()
+internal fun Modifier.itemMotion(scope: LazyGridItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 @Composable
-internal fun LazyItemScope.itemMotion(): Modifier = if (reduceMotion()) Modifier else Modifier.animateItem()
+internal fun Modifier.itemMotion(scope: LazyItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 // why: M3 motion keeps a screen change near 300 ms; 700 ms kept both screens composed and drawn on slow tablet GPUs.
 internal fun navEnter(reduce: Boolean): EnterTransition = if (reduce) EnterTransition.None else fadeIn(tween(300, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)))

@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import com.android.build.api.dsl.Lint
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -20,6 +21,13 @@ private fun Project.kotlinToolchain() {
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
+}
+
+// why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
+private fun Lint.strictLint(project: Project) {
+    warningsAsErrors = true
+    abortOnError = true
+    lintConfig = project.rootProject.file("config/lint/lint.xml")
 }
 
 // why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
@@ -47,11 +55,16 @@ class KmpLibraryPlugin : Plugin<Project> {
         with(target) {
             apply<KmpPlugin>()
             pluginManager.apply("com.android.kotlin.multiplatform.library")
+            // why: the Kotlin Multiplatform Android library plugin registers no lint task of its own; com.android.lint adds lint to check (#348)
+            pluginManager.apply("com.android.lint")
+            // why: com.android.lint also lints the jvm target, where Room's generated DAOs and the JetBrains AndroidX artifacts read as restricted API; Android Lint is for the Android target (#348)
+            tasks.matching { it.name.startsWith("lint") && "Jvm" in it.name }.configureEach { enabled = false }
             val kotlin = extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware
             kotlin.extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
                 namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
                 compileSdk = catalogVersion("android-compileSdk")
                 minSdk = catalogVersion("android-minSdk")
+                lint { strictLint(project) }
             }
         }
     }
@@ -82,10 +95,7 @@ class AndroidApplicationPlugin : Plugin<Project> {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
                 }
-                // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294)
-                lint {
-                    warningsAsErrors = true
-                    abortOnError = true                }
+                lint { strictLint(project) }
             }
         }
     }

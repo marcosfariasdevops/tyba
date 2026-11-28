@@ -112,3 +112,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0106](0106-windows-and-macos-portable-packages.md) | Windows and macOS ship as portable packages built on Linux | Accepted |
 | [0107](0107-screenshot-goldens.md) | Screen goldens with Roborazzi | Accepted |
 | [0108](0108-detekt-finds-bugs-not-style.md) | detekt finds bugs; style, naming and complexity are not its job | Accepted |
+| [0109](0109-android-lint-on-the-kmp-libraries.md) | Android Lint on the KMP libraries, Android target only, no release-feed rules | Accepted |

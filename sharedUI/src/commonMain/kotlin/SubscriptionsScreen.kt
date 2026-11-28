@@ -430,9 +430,9 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
 }
 
 @Composable
-private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
+private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) {
     Column(
-        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ChannelAvatar(sub, Sizes.avatarLarge)
@@ -443,9 +443,9 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 }
 
 @Composable
-private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) = GridListItem(
+private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) = GridListItem(
     headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    modifier = Modifier.testTag("channel-row").then(gestures),
+    modifier = Modifier.testTag("channel-row").then(modifier),
     supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leading = { ChannelAvatar(sub, Sizes.avatar) },
     trailing = categories?.let { { CategoryIcons(it) } },
@@ -453,20 +453,20 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
 
 /** A media link in the list: its avatar and name, and each member's source and type icons where a channel shows its source. */
 @Composable
-private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
+private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, modifier: Modifier) {
     val line = @Composable {
         Box(Modifier.testTag("link-member-icons")) { MemberIcons(library, c.members.map { it.key to it.member.type }) }
     }
     if (list) {
         GridListItem(
             headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("link-row").then(gestures),
+            modifier = Modifier.testTag("link-row").then(modifier),
             supporting = line,
             leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
         )
     } else {
         Column(
-            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }

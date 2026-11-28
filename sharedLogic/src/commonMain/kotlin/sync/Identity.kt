@@ -76,6 +76,8 @@ internal fun syncTls(identity: DeviceIdentity): SSLContext {
     return SSLContext.getInstance("TLS").apply { init(keys.keyManagers, arrayOf(AnyCertificate), SecureRandom()) }
 }
 
+// why: a sync peer has a self-signed device certificate, which no platform trust store knows; the device id is checked after the handshake (above)
+@Suppress("CustomX509TrustManager")
 private object AnyCertificate : X509ExtendedTrustManager() {
     private fun check(chain: Array<out X509Certificate>?) {
         val cert = chain?.singleOrNull() ?: throw CertificateException("Expected one self-signed certificate")

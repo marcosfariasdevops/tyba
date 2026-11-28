@@ -143,7 +143,7 @@ fun QueuePanel(
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
                     SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                         MediaRow(
-                            item, { onPlay(e) }, itemMotion().then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                            item, { onPlay(e) }, Modifier.itemMotion(this).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                             status = if (isNow) {
                                 stringResource(Res.string.queue_now_playing)
                             } else if (i == pointer + 1 && pointer >= 0) {

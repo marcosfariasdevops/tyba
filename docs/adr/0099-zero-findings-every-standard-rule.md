@@ -1,6 +1,6 @@
 # 0099: Zero findings, every standard rule
 
-Status: accepted, 2026-11-27. Issue #290. Amended by [0108](0108-detekt-finds-bugs-not-style.md) for detekt (bug-finding rule sets only).
+Status: accepted, 2026-11-27. Issue #290. Amended by [0108](0108-detekt-finds-bugs-not-style.md) for detekt (bug-finding rule sets only) and [0109](0109-android-lint-on-the-kmp-libraries.md) for Android Lint (Android targets only, no release-feed rules).
 
 ## Context
 Tyba had tests, Kover coverage and ktlint, but nothing else looked for bugs before a user did. A fresh compile printed 601 compiler warnings that nobody read, so a new one could not be seen. Among them were conditions that are always true and an unused expression, which are the kind of warning that points at a real bug. ktlint ran with 13 standard rules turned off and only on the files a change touched. Architecture rules (no function that only forwards to a Pref, string resources, settings search) were regexes over source files.

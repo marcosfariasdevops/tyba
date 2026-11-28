@@ -271,7 +271,7 @@ internal fun CopyChip(kind: String, address: String, onContainer: Boolean = fals
 
 /** Check connection with a spinner while it runs; [onContainer]: drawn on a coloured card. */
 @Composable
-internal fun CheckButton(running: Boolean, onContainer: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = OutlinedButton(
+internal fun CheckButton(running: Boolean, modifier: Modifier = Modifier, onContainer: Boolean = false, onClick: () -> Unit) = OutlinedButton(
     onClick,
     modifier,
     enabled = !running,

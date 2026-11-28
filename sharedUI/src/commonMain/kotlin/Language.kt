@@ -103,21 +103,21 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
     }
     Section(SettingsSection.CAPTIONS, shown) {
         val captions = rememberPref(library, CaptionsLanguagePref)
-        val app = java.util.Locale.getDefault().language
+        val app = Locale.current.language
         val options = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app))) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.playbackCaptions, options, captions.value) { captions.set(it) }
     }
     Section(SettingsSection.TITLES, shown) {
         val titles = rememberPref(library, TitlesLanguagePref)
-        val app = java.util.Locale.getDefault().language
+        val app = Locale.current.language
         val options = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original)) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.titlesLanguage, options, titles.value.ifEmpty { APP_LANGUAGE }) { titles.set(it) }
     }
     Section(SettingsSection.READING, shown) {
         val reading = rememberPref(library, ReadingLanguagesPref)
-        val picked = readingLanguagesFor(reading.value, java.util.Locale.getDefault().toLanguageTag())
+        val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
         SettingRow(Setting.readingLanguages)
         // why: the picked languages first, in the order the source is asked for them, then the rest by name
         val rest = CAPTION_LANGUAGES.filter { it !in picked }.sortedBy { displayLanguage(it) }
