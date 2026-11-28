@@ -77,6 +77,8 @@ fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
     testClassesDirs = compilation.output.classesDirs
     filter.includeTestsMatching("*.screenshots.*")
+    // why: run beside jvmTest, the two test JVMs load the runner enough to expose the UI tests' timing races
+    mustRunAfter(tasks.named("jvmTest"))
     val dir = layout.projectDirectory.dir("src/jvmTest/screenshots")
     inputs.dir(dir)
     // why: fixed fonts, zone and locale are what make a golden the same on every machine
