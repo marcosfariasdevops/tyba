@@ -59,7 +59,8 @@ jobs:
       max-parallel: 1
       fail-fast: false
       # why: the threshold is each group's percentage of killed mutants (docs/testing.md); raise it when a group's score rises,
-      # never lower it. A group at 0 has no score yet: its first night measures it. sync.* never finishes (docs/testing.md), so it waits
+      # never lower it. A threshold of 0 is informational: that group has no measured score yet, so it cannot fail. sync.* is left out
+      # because its mutation run does not finish (docs/testing.md)
       matrix:
         include:
           - group: subtitle-lock-crash
@@ -92,3 +93,50 @@ jobs:
         run: sh scripts/ci-android-sdk.sh
       - name: pitest
         run: ./gradlew :sharedLogic:pitest -Ppitest.packages='${{ matrix.packages }}' -Ppitest.threshold=${{ matrix.threshold }}
+
+  # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
+  release-builds:
+    runs-on: docker
+    timeout-minutes: 60
+    container:
+      image: localhost/tyba-ci:2
+    env:
+      ANDROID_HOME: /ci-cache/android-sdk
+      GRADLE_OPTS: >-
+        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
+    steps:
+      - name: checkout
+        run: |
+          server='${{ github.server_url }}'
+          ref='${{ github.event_name == 'schedule' && 'refs/remotes/origin/dev' || github.sha }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
+          git checkout -q --detach "$ref"
+          git log --oneline -1
+      - name: android-sdk
+        run: sh scripts/ci-android-sdk.sh
+      # why: unsigned release APKs need no keystore, and R8 with resource shrinking still runs
+      - name: android
+        run: ./gradlew :androidApp:assembleRelease
+      - name: desktop
+        run: ./gradlew :desktopApp:proguardReleaseJars
+      # why: the CI image has no libmpv, so the app may exit on its own; only a class-loading error or a JVM crash is a shrink break
+      - name: smoke
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null
+          export HOME="$(mktemp -d)"
+          cd "$GITHUB_WORKSPACE"
+          code=0
+          timeout 45 xvfb-run -a java -Xmx768m -cp "desktopApp/build/compose/tmp/main-release/proguard/*" io.gitlab.marcosfariasdev.tyba.desktop.MainKt > smoke.log 2>&1 || code=$?
+          echo "exit code: $code"
+          if grep -Eq 'ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|VerifyError|ExceptionInInitializerError|AbstractMethodError' smoke.log \
+            || ls hs_err_pid*.log >/dev/null 2>&1; then
+            echo "shrunk desktop app failed to start cleanly"
+            tail -n 100 smoke.log
+            exit 1
+          fi
