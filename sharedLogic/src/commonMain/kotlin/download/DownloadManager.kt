@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
@@ -244,12 +246,30 @@ public class DownloadManager(
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
                 store.deleteFiles(e, fileBase(e), File(from.path))
             }
-            for (e in rows) if (e.status == DownloadStatus.DONE) store.move(e, target) { dao.upsert(it) }
+            moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
         } finally {
             lock.withLock { moving = false }
             kick()
         }
+    }
+
+    // why: every file is copied first and the rows are saved together, so a failure on one file leaves every row and the chosen folder on the old location
+    private suspend fun moveFiles(done: List<DownloadEntry>, target: File) {
+        val moved = mutableListOf<Pair<DownloadEntry, DownloadEntry>>()
+        try {
+            for (e in done) store.copyTo(e, target)?.let { moved += e to it }
+            library.db.useWriterConnection { tx ->
+                tx.immediateTransaction<Unit> {
+                    for ((_, copy) in moved) dao.upsert(copy)
+                }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: puts the old location back as it was, then rethrows the same exception
+            moved.forEach { (old, copy) -> store.discardCopy(old, copy) }
+            throw t
+        }
+        moved.forEach { (old, copy) -> store.deleteOriginals(old, copy) }
     }
 
     /** Once per process: RUNNING rows -> QUEUED (RELAUNCH), DONE rows whose file is gone -> MISSING, start the runner, queue always-archive items whenever the feed changes. Idempotent. */
@@ -345,7 +365,7 @@ public class DownloadManager(
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
-                dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
+                dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                 return
             }
             var lastReport = 0L
@@ -359,23 +379,11 @@ public class DownloadManager(
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
             val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
-            val row = dao.get(e.source, e.itemId)
-            if (row == null || row.status != DownloadStatus.RUNNING) {
+            // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
+            if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
                 fetcher.discard(art)
                 return
             }
-            dao.upsert(
-                row.copy(
-                    status = DownloadStatus.DONE,
-                    path = file.path,
-                    sizeBytes = file.length(),
-                    downloadedBytes = file.length(),
-                    completedAtMillis = library.clock(),
-                    detailJson = encodeDetail(detail),
-                    subtitlesJson = encodeSubtitles(art.subtitles),
-                    error = null,
-                ),
-            )
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
             throw c
@@ -384,13 +392,11 @@ public class DownloadManager(
             val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
-            dao.upsert(
-                if (next == DownloadStatus.QUEUED) {
-                    row.copy(status = next, attempts = attempts, retryAtMillis = library.clock() + retryDelayMillis(attempts))
-                } else {
-                    row.copy(status = DownloadStatus.FAILED, attempts = attempts, error = t.message ?: t::class.simpleName)
-                },
-            )
+            if (next == DownloadStatus.QUEUED) {
+                dao.requeueIfRunning(e.source, e.itemId, attempts, library.clock() + retryDelayMillis(attempts))
+            } else {
+                dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
+            }
         }
     }
 
@@ -402,7 +408,7 @@ public class DownloadManager(
             null
         }
         if (pages == null || pages.images.isEmpty()) {
-            dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
             return
         }
         val count = pages.images.size
@@ -415,8 +421,7 @@ public class DownloadManager(
         val relay = library.sourceRelay.proxyFor(e.source)
         val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
-        val row = dao.get(e.source, e.itemId)
-        if (row == null || row.status != DownloadStatus.RUNNING) {
+        if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
             temp.deleteRecursively()
             return
         }
@@ -424,12 +429,8 @@ public class DownloadManager(
         folder.deleteRecursively()
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { File(folder, it).length() }
-        dao.upsert(
-            row.copy(
-                status = DownloadStatus.DONE, path = folder.path, sizeBytes = size, downloadedBytes = size, totalBytes = size,
-                pagesDone = count, pageCount = count, completedAtMillis = library.clock(), error = null,
-            ),
-        )
+        // why: a pause after the check above still wins, and then the folder is not a download
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
