@@ -16,8 +16,10 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 | Compiler warnings (errors) | any compile | Use the replacement API; `@Suppress` only where none exists, with a `why:` comment |
 | ktlint | `./gradlew spotlessCheck` | `./gradlew spotlessApply`, then the rest by hand |
 | detekt | `./gradlew detekt` (part of `check`) | Rule sets potential-bugs, exceptions, empty-blocks, coroutines and performance, plus the Compose correctness rules ([0108](adr/0108-detekt-finds-bugs-not-style.md)); style, naming and complexity are off. Fix the code; no baseline. A broad catch of a boundary takes `@Suppress("TooGenericExceptionCaught")` with a `why:`, and rethrows `CancellationException` first |
-| Android Lint | `./gradlew :androidApp:lint` | Fix the code; no baseline |
+| Android Lint, warnings as errors (`check` runs it) | `./gradlew :androidApp:lint` | Fix the code; no baseline. A finding inside a dependency jar that no code of ours can fix goes in `androidApp/lint.xml` with a `why:` comment |
 | Konsist | part of `jvmTest` | Move the code where the rule says |
+
+Lint covers `androidApp` (manifest, resources and its Kotlin). `sharedLogic`, `sharedUI` and `extension-api` use the Kotlin Multiplatform Android library plugin, which has no lint task, so their Android sources are not linted; `androidApp` lint still checks how it uses them.
 
 ## Which test to write
 | You are testing | Write | Where |
