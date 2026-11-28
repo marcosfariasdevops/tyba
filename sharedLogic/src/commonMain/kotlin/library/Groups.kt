@@ -65,7 +65,7 @@ public class ChannelFacts(
  */
 public data class GroupRule(val fields: Set<RuleField>, val text: String, val regex: Boolean = false) {
     private val terms: Set<String> = if (regex) emptySet() else nameTermsOf(text)
-    private val pattern: Regex? = if (regex && text.isNotBlank()) regexOrNull(text) else null
+    private val pattern: UserRegex? = if (regex && text.isNotBlank()) userRegexOrNull(text) else null
 
     /** Whether the rule can match anything: a field checked and some text. */
     public val isActive: Boolean get() = fields.isNotEmpty() && (if (regex) text.isNotBlank() else terms.isNotEmpty())
@@ -75,21 +75,10 @@ public data class GroupRule(val fields: Set<RuleField>, val text: String, val re
 
     public fun matches(facts: ChannelFacts): Boolean = isActive && fields.any { f -> facts.of(f).any(::matchesText) }
 
-    private fun matchesText(value: String): Boolean = if (regex) pattern?.containsMatchIn(value) == true else terms.any { value.contains(it, ignoreCase = true) }
+    private fun matchesText(value: String): Boolean = if (regex) pattern?.foundIn(value) == true else terms.any { value.contains(it, ignoreCase = true) }
 }
 
-private fun regexOrNull(text: String): Regex? = try {
-    Regex(text, RegexOption.IGNORE_CASE)
-} catch (ignored: IllegalArgumentException) {
-    null
-}
-
-private fun regexError(text: String): String? = try {
-    Regex(text, RegexOption.IGNORE_CASE)
-    null
-} catch (e: IllegalArgumentException) {
-    e.message?.lineSequence()?.firstOrNull()?.trim().orEmpty().ifEmpty { "Invalid regex" }
-}
+private fun regexError(text: String): String? = regexProblem(text)
 
 /** Splits what the user typed into rule terms: separated by commas, trimmed, blanks and repeats in any case dropped. */
 public fun nameTermsOf(text: String): Set<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.toSet()
