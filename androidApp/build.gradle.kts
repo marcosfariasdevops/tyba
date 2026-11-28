@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.net.URI
 import java.security.MessageDigest
 
@@ -79,6 +80,9 @@ android {
             // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
         }
     }
+    // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
+    // configure unless every variant has unit tests that package resources, which broke `./gradlew tasks --all` (#348)
+    testOptions.unitTests.isIncludeAndroidResources = true
     // why: #133, one APK per ABI (the native libraries of the other three are most of the weight) plus the universal one
     splits {
         abi {
@@ -100,9 +104,16 @@ android {
 }
 
 androidComponents {
+    beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
     }
+}
+
+// why: the release unit tests only exist for Compose Preview (above); androidApp has no unit tests, so `check` keeps the debug one
+// and does not compile the three release variants for nothing
+afterEvaluate {
+    tasks.named("test") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") }) }
 }
 
 // why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release
