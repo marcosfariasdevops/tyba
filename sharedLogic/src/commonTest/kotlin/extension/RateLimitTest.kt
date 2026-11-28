@@ -52,6 +52,15 @@ class RateLimitTest {
         assertEquals(375L, gaps.last())
     }
 
+    @Test fun autoDoesNotRetryAPost() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "2"))
+        assertEquals(429, h.fetchWithoutRedirects(HttpRequest("https://a.example/", method = "POST")).status)
+        assertEquals(1, starts.size)
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertEquals(2000L, starts.last())
+    }
+
     @Test fun autoGivesUpOnLongWaits() = runTest {
         val starts = mutableListOf<Long>()
         val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "120"))

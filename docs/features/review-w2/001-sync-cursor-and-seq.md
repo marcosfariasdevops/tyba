@@ -29,7 +29,7 @@ Not in scope: changes rejected for other reasons (bad key, constraint failure, n
 - `sharedLogic/src/commonMain/kotlin/sync/PeerRecords.kt`
 - `sharedLogic/src/commonMain/kotlin/sync/SyncService.kt`
 - `sharedLogic/src/commonMain/kotlin/library/Database.kt`
-- `sharedLogic/schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/39.json`
+- `new: sharedLogic/schemas/io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase/39.json`
 - `sharedLogic/src/commonTest/kotlin/library/MigrationTest.kt`
 - `sharedLogic/src/commonTest/kotlin/sync/SyncSessionTest.kt`
 - `sharedLogic/src/commonTest/kotlin/sync/SyncStoreTest.kt`

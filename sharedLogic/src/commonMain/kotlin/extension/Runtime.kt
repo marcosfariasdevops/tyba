@@ -123,7 +123,9 @@ private class CallLanguages(val default: List<String>) {
 
 public class ExtensionRuntime private constructor(
     public val manifest: Manifest,
-    private val js: QuickJs,
+    initial: QuickJs,
+    // why: a call that timed out may still be pending in its QuickJS context, so the next call gets a context rebuilt from the same bundle
+    private val fresh: suspend () -> QuickJs,
     private val dispatcher: CoroutineDispatcher,
     private val callTimeoutMillis: Long,
     public val allowedDomains: List<String>,
@@ -133,6 +135,7 @@ public class ExtensionRuntime private constructor(
     private val filter: ContentFilter = ContentFilter(),
     private val languages: CallLanguages = CallLanguages(filter.readingLanguages),
 ) : AutoCloseable {
+    @Volatile private var js: QuickJs = initial
 
     public suspend fun search(query: String, cursor: String? = null): Page<Item> = call("search", JsonPrimitive(query), cursor.js())
 
@@ -232,17 +235,26 @@ public class ExtensionRuntime private constructor(
                     js.evaluate<String>("await __tybaCall(${lenientJson.encodeToString(fn)}, $argv)", "call.js")
                 } catch (e: QuickJsInterruptedException) {
                     // why: a synchronous loop never suspends, so withTimeoutOrNull cannot end it; the engine's own deadline does
-                    throw ExtensionRejected("${manifest.id}.$fn timed out")
+                    null
                 } catch (e: QuickJsException) {
                     if (e.message?.contains(QUICKJS_OUT_OF_MEMORY) == true) throw ExtensionRejected("${manifest.id}.$fn ran out of memory")
                     throw e
                 } finally {
                     this@ExtensionRuntime.languages.current = null
                 }
+            } ?: run {
+                replaceContext()
+                null
             }
         } ?: throw ExtensionRejected("${manifest.id}.$fn timed out")
         return runCatching { lenientJson.decodeFromJsonElement<T>(lenientJson.parseToJsonElement(out).withPickedImages(images).filteredBy(if (languages == null) filter else filter.copy(readingLanguages = languages))) }
             .getOrElse { throw ExtensionRejected("${manifest.id}.$fn returned bad data: ${it.message}") }
+    }
+
+    private suspend fun replaceContext() {
+        val old = js
+        js = fresh()
+        old.close()
     }
 
     override fun close(): Unit = js.close()
@@ -274,9 +286,25 @@ public class ExtensionRuntime private constructor(
             val declared = ext.manifest.settings.map { it.key }.toSet()
             val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
             val picked = defaults + settings.filterKeys { it in declared }
+            val languages = CallLanguages(filter.readingLanguages)
+            val build: suspend () -> QuickJs = { newContext(ext, guarded, store, grants, picked, contentLanguage, filter, languages, dispatcher, callTimeoutMillis) }
+            return ExtensionRuntime(ext.manifest, build(), build, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
+        }
+
+        private suspend fun newContext(
+            ext: VerifiedExtension,
+            guarded: AllowlistedHttp,
+            store: ExtensionStore,
+            grants: List<String>,
+            picked: Map<String, String>,
+            contentLanguage: String,
+            filter: ContentFilter,
+            languages: CallLanguages,
+            dispatcher: CoroutineDispatcher,
+            callTimeoutMillis: Long,
+        ): QuickJs {
             val js = QuickJs.create(dispatcher)
             val responses = PendingResponses()
-            val languages = CallLanguages(filter.readingLanguages)
             try {
                 js.memoryLimit = MEMORY_LIMIT
                 js.evaluationTimeoutMillis = callTimeoutMillis
@@ -300,7 +328,7 @@ public class ExtensionRuntime private constructor(
                 } catch (e: QuickJsInterruptedException) {
                     throw ExtensionRejected("${ext.manifest.id}: load timed out")
                 }
-                return ExtensionRuntime(ext.manifest, js, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)
+                return js
             } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
                 // why: cleans up, then rethrows the same exception
                 js.close()
