@@ -63,6 +63,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -476,7 +477,10 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
             if (v.more) {
                 item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    LaunchedEffect(v.chapters.size) { b.shelf?.more(v.id) }
+                    DisposableEffect(v.chapters.size) {
+                        b.shelf?.more(v.id)
+                        onDispose {}
+                    }
                     Box(Modifier.fillMaxWidth().height(48.dp))
                 }
             }

@@ -131,9 +131,10 @@ private fun ChatRow(m: ChatMessage) {
     }
     val text = buildAnnotatedString {
         m.badges.forEach { b ->
-            if (b.image != null) {
-                image("b:${b.image}", b.image!!, b.name, 1.2f)
-                appendInlineContent("b:${b.image}")
+            val badgeImage = b.image
+            if (badgeImage != null) {
+                image("b:$badgeImage", badgeImage, b.name, 1.2f)
+                appendInlineContent("b:$badgeImage")
             } else {
                 withStyle(SpanStyle(fontSize = 11.sp, background = label)) { append(b.name) }
             }

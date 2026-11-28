@@ -7,6 +7,7 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ internal actual fun systemColorCorrection(): OsCorrection {
 }
 
 @Composable
+@ReadOnlyComposable
 internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean {
     val context = LocalContext.current
     return {

@@ -319,7 +319,7 @@ public class SyncService(
     /** Pairs with what the user typed or scanned: a [PairLink] or one address. */
     public suspend fun pairTo(text: String) {
         val link = PairLink.parse(text)
-        if (link != null) pairAll(link.addresses, link.deviceId) else pair(text)
+        if (link != null) pair(link.addresses, link.deviceId) else pair(text)
     }
 
     /** What this device's pairing QR code carries; null while sync is off. */
@@ -334,10 +334,11 @@ public class SyncService(
      * With [expect], an address that leads to another device is skipped (a scanned [PairLink]). Does nothing while a pairing runs.
      */
     public suspend fun pair(vararg addresses: String, expect: String? = null) {
-        pairAll(addresses.asList(), expect)
+        pair(addresses.asList(), expect)
     }
 
-    private suspend fun pairAll(addresses: List<String>, expect: String?) {
+    /** [pair] with the [addresses] already in a list, so a caller holding one does not copy it into a vararg. */
+    public suspend fun pair(addresses: List<String>, expect: String? = null) {
         start()
         if (!pairingSession.claim()) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }

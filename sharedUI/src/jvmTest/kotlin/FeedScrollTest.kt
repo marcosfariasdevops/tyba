@@ -72,7 +72,7 @@ class FeedScrollTest {
         onNode(hasScrollToIndexAction()).performScrollToIndex(25)
         waitForIdle()
         addFresh()
-        Thread.sleep(1_000)
+        realDelay(1_000)
         waitForIdle()
         assertTrue(onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isEmpty())
         onNode(card("Video 24")).assertIsDisplayed()

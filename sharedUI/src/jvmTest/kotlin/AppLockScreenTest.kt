@@ -61,7 +61,7 @@ class AppLockScreenTest {
         }
     }
 
-    private fun locked(library: Library) = AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
+    private fun locked(library: Library) = AppLock(unconfinedScope(), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
 
     private fun ComposeUiTest.showLock(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent { TestHost(library) { LockScreen(library, LockUi(lock, auth)) } }
 
@@ -133,7 +133,7 @@ class AppLockScreenTest {
     @Test
     fun desktopSwitchTurnsOnOnlyAfterTheCodeIsSaved() = runComposeUiTest {
         val library = testLibrary()
-        settings(library, AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(false, LockTimeout.ONE_MINUTE) })
+        settings(library, AppLock(unconfinedScope(), library.clock).apply { configure(false, LockTimeout.ONE_MINUTE) })
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         onNodeWithTag("lock-new").performTextInput("2468")
         onNodeWithTag("lock-repeat").performTextInput("2468")

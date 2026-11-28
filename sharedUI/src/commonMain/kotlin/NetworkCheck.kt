@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -125,7 +126,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val check = remember(sync) { sync.connectionCheck(scope) }
     val st by check.state.collectAsState()
     var typed by remember { mutableStateOf("") }
-    LaunchedEffect(round, devices) { check.start(devices.map { it.id }) }
+    DisposableEffect(round, devices) {
+        check.start(devices.map { it.id })
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.check_title), Modifier.semantics { heading() }) },
@@ -158,7 +162,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                         enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
-                st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
+                st.typed?.let { t ->
+                    val result = t.result
+                    if (result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(result, expected = null)
+                }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },

@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -206,7 +207,6 @@ internal val ScoreScale.label: StringResource get() = when (this) {
 /** "3/12", or "3" while the total is not known. */
 internal fun TrackedWork.progressText(): String = total?.let { "$progress/$it" } ?: progress.toString()
 
-@Composable
 internal fun scoreText(score: Int, scale: ScoreScale): String = when (scale) {
     ScoreScale.STARS_5 -> "★".repeat(scale.format(score).toInt())
     ScoreScale.FACES_3 -> listOf("☹", "😐", "☺")[scale.format(score).toInt() - 1]
@@ -268,7 +268,11 @@ private enum class TrackSort(val label: StringResource) {
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
     val rows by remember { library.trackedWorks() }.collectAsState(null)
     val onTagNow by rememberUpdatedState(onTag)
-    LaunchedEffect(rows, tag) { if (tag != null && rows != null && tag !in trackTags(rows!!)) onTagNow(null) }
+    DisposableEffect(rows, tag) {
+        val current = rows
+        if (tag != null && current != null && tag !in trackTags(current)) onTagNow(null)
+        onDispose {}
+    }
     var typeName by rememberSaveable { mutableStateOf<String?>(null) }
     var tagStatusName by rememberSaveable(tag) { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf(false) }

@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -115,6 +116,7 @@ private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Col
 private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
 
 @Composable
+@ReadOnlyComposable
 private fun channelColors(): List<Color> = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) darkChannelColors else lightChannelColors
 
 @Composable

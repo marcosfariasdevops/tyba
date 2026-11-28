@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +122,10 @@ internal fun BookmarkChannelPage(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val item = c.items.firstOrNull { it.key == selected }
     // why: deleting the open item's last bookmark leaves nothing to show there, so its pane closes
-    LaunchedEffect(selected, item) { if (selected != null && item == null) selected = null }
+    DisposableEffect(selected, item) {
+        if (selected != null && item == null) selected = null
+        onDispose {}
+    }
     ListDetail(
         selected = selected,
         onSelect = { selected = it },

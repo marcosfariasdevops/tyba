@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,12 +53,15 @@ internal val LocalAccessibility = staticCompositionLocalOf { Accessibility() }
 internal expect fun systemReducedMotion(): Boolean
 
 @Composable
+@ReadOnlyComposable
 internal fun reduceMotion(): Boolean = LocalAccessibility.current.reduceMotion
 
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.itemMotion(scope: LazyGridItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.itemMotion(scope: LazyItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 // why: M3 motion keeps a screen change near 300 ms; 700 ms kept both screens composed and drawn on slow tablet GPUs.
@@ -67,4 +71,5 @@ internal fun navExit(reduce: Boolean): ExitTransition = if (reduce) ExitTransiti
 
 /** A visible outline on a card in high contrast; nothing otherwise. */
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.contrastOutline(shape: Shape): Modifier = if (LocalAccessibility.current.highContrast) border(2.dp, MaterialTheme.colorScheme.outline, shape) else this

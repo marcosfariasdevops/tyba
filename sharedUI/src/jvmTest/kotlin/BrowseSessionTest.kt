@@ -6,7 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BrowseSessionTest {
-    private fun session() = BrowseSession(testLibrary(), CoroutineScope(Dispatchers.Unconfined))
+    private fun session() = BrowseSession(testLibrary(), unconfinedScope())
 
     @Test fun enteringAnotherPlaceDropsTheSearchOfTheFirst() {
         val s = session()

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
@@ -244,6 +246,7 @@ private fun SourceCards(library: Library) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun tierColor(tier: WatchTier): Color = when (tier) {
     WatchTier.FREQUENT -> MaterialTheme.colorScheme.primary
     WatchTier.OCCASIONAL -> MaterialTheme.colorScheme.tertiary
@@ -336,7 +339,7 @@ private fun pace(o: SourceOverview): String = when (val l = o.limit) {
     RateLimit.Auto -> if (o.autoGapMillis == 0L) {
         stringResource(Res.string.updates_pace_full)
     } else {
-        stringResource(Res.string.updates_pace_gap, "%.1f".format(o.autoGapMillis / 1000.0))
+        stringResource(Res.string.updates_pace_gap, "%.1f".format(Locale.current.platformLocale, o.autoGapMillis / 1000.0))
     }
 }
 

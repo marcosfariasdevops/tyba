@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -259,6 +260,7 @@ private data class Ends(val start: Edge, val end: Edge)
 
 /** The reading surface and the colour drawn on it (ADR 0069). */
 @Composable
+@ReadOnlyComposable
 private fun readerColors(background: ReaderBackground): Pair<Color, Color> = when (background) {
     ReaderBackground.BLACK -> Color.Black to Color.White
     ReaderBackground.WHITE -> Color.White to Color.Black
@@ -307,7 +309,15 @@ private fun Pages(
     val context = LocalPlatformContext.current
     val loader = remember(context) { SingletonImageLoader.get(context) }
     val scope = rememberCoroutineScope()
-    val sizes = remember(pages) { mutableStateListOf<PageSize?>().apply { pages.images.forEach { add(if (it.width != null && it.height != null) PageSize(it.width!!, it.height!!) else null) } } }
+    val sizes = remember(pages) {
+        mutableStateListOf<PageSize?>().apply {
+            pages.images.forEach {
+                val w = it.width
+                val h = it.height
+                add(if (w != null && h != null) PageSize(w, h) else null)
+            }
+        }
+    }
     val onSize = { i: Int, s: PageSize -> if (sizes.getOrNull(i) == null) sizes[i] = s }
     val gap = rememberReaderPref(library, PageGapPref, chapter).value
     val perScreen = rememberReaderPref(library, PagesPerScreenPref, chapter).value
@@ -330,9 +340,11 @@ private fun Pages(
     }
     // why: leaving inside the debounce would lose the last page, so it is written once more on the library's scope, which outlives this screen
     DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.recordPageProgress(chapter, seenNow, count) } } }
-    LaunchedEffect(page, imagesBlocked) {
-        if (imagesBlocked) return@LaunchedEffect
-        for (i in page + 1..minOf(page + PRELOAD_AHEAD, count - 1)) loader.enqueue(pageRequest(context, pages.images[i], pages.headers))
+    DisposableEffect(page, imagesBlocked) {
+        if (!imagesBlocked) {
+            for (i in page + 1..minOf(page + PRELOAD_AHEAD, count - 1)) loader.enqueue(pageRequest(context, pages.images[i], pages.headers))
+        }
+        onDispose {}
     }
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
@@ -356,7 +368,10 @@ private fun Pages(
     val rtl = mode == ReadingMode.PAGED_RTL
     val focus = remember { FocusRequester() }
     // why: the settings sheet takes the focus while open; the keys work again once it closes
-    LaunchedEffect(settingsOpen) { if (!settingsOpen) focus.requestFocus() }
+    DisposableEffect(settingsOpen) {
+        if (!settingsOpen) focus.requestFocus()
+        onDispose {}
+    }
     val moves = remember { Moves() }
     val onTap = { x: Float, y: Float ->
         when (tapAction(zones, mode, x, y)) {

@@ -35,7 +35,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,6 +162,7 @@ private fun CreatorTab.label() = stringResource(
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
 @Composable
+@ReadOnlyComposable
 private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
 
 /** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
@@ -363,8 +366,9 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
     val more by holder.more.collectAsState()
     val tabs by holder.tabs.collectAsState()
     val uploads = info.uploads
-    LaunchedEffect(holder, info) {
+    DisposableEffect(holder, info) {
         info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+        onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }

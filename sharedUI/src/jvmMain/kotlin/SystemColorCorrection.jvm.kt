@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -77,6 +78,8 @@ private fun runCapture(vararg command: String): Pair<Int, String>? = try {
     null
 }
 
+private suspend fun readSystemCorrectionOn(ioDispatcher: CoroutineDispatcher = Dispatchers.IO): OsCorrection = withContext(ioDispatcher) { readSystemCorrection() }
+
 private fun readSystemCorrection(): OsCorrection {
     val os = osName()
     return when {
@@ -101,7 +104,7 @@ internal actual fun systemColorCorrection(): OsCorrection {
     val focused = LocalWindowInfo.current.isWindowFocused
     // why: the OS setting is changed in another window, so re-read whenever this one regains focus
     LaunchedEffect(focused) {
-        if (focused) state = withContext(Dispatchers.IO) { readSystemCorrection() }
+        if (focused) state = readSystemCorrectionOn()
     }
     return state
 }

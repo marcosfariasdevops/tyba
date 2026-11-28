@@ -259,7 +259,7 @@ private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
     e.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
 )
 
-private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${r.latest.entry!!.seriesId}/${r.latest.itemId}"
+private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${checkNotNull(r.latest.entry).seriesId}/${r.latest.itemId}"
 
 // why: chapters within 1.0 of each other read as one range ("1–5, 8"); unknown numbers are left out.
 internal fun chapterRangesText(numbers: List<Double?>): String {

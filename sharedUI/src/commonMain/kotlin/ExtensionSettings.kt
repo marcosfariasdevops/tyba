@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -157,16 +158,20 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     }
 
     // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
-    LaunchedEffect(requestedExtensionPage.value) {
+    DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
             pageName = ExtPage.INSTALLED.name
             openId = it
             requestedExtensionPage.value = null
         }
+        onDispose {}
     }
     val open = installed.firstOrNull { it.id == openId }
     // why: the extension was uninstalled while its page was open
-    LaunchedEffect(open) { if (open == null) openId = null }
+    DisposableEffect(open) {
+        if (open == null) openId = null
+        onDispose {}
+    }
 
     fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
         when (val res = library.install(repoUrl, entry, approved)) {
