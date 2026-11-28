@@ -4,9 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -38,7 +38,7 @@ private class Rig(
     val paging: suspend (SectionWalk) -> SectionWalk = { it },
     val cursor: String? = null,
 ) {
-    val dispatcher = Dispatchers.Default.limitedParallelism(1)
+    val dispatcher = defaultTestDispatcher().limitedParallelism(1)
     val scope = CoroutineScope(dispatcher + SupervisorJob())
     val library = testLibrary()
     val loads = MutableStateFlow(emptyList<String>())

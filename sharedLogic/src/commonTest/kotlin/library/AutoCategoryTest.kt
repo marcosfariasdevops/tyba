@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -205,7 +205,7 @@ class AutoCategoryTest {
         val n = 120
         l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
         val emissions = AtomicInteger()
-        val watch = launch(Dispatchers.Default) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
+        val watch = launch(defaultTestDispatcher()) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
         l.categorizePending()
         assertEquals(n, l.db.itemCategories().observe().first().size)
         withTimeout(5_000) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).first { it.size == n * 2 / 3 } }

@@ -3,11 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -72,7 +72,7 @@ globalThis.extension = {
     private fun run(code: String, body: suspend (Library, CoroutineScope, (String?, Boolean) -> SeriesShelf) -> Unit) = runBlocking {
         db = testDatabase()
         val lib = library(code)
-        val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1) + SupervisorJob())
+        val scope = CoroutineScope(defaultTestDispatcher().limitedParallelism(1) + SupervisorJob())
         try {
             body(lib, scope) { chosen, selectable -> shelf(lib, chosen, selectable, scope) }
         } finally {

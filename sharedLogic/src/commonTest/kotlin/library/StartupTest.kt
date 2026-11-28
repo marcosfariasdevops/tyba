@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.take
@@ -27,7 +27,7 @@ class StartupTest {
     private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
         val job = Job()
         try {
-            block(CoroutineScope(Dispatchers.Default + job))
+            block(CoroutineScope(defaultTestDispatcher() + job))
         } finally {
             job.cancel()
         }
