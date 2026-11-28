@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.Lint
+import com.android.build.api.dsl.TestExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
@@ -97,6 +98,23 @@ class AndroidApplicationPlugin : Plugin<Project> {
                 }
                 lint { strictLint(project) }
             }
+        }
+    }
+}
+
+/** An Android test module (the baseline profile generator) with the catalog's SDK levels and JDK, detekt and warnings as errors. */
+class AndroidTestPlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            pluginManager.apply("com.android.test")
+            kotlinToolchain()
+            extensions.configure<TestExtension> {
+                compileSdk = catalogVersion("android-compileSdk")
+                defaultConfig { targetSdk = catalogVersion("android-targetSdk") }
+            }
+            // why: AGP has no lint for a test module, and nothing else compiles it in check, so check compiles one variant for the
+            // compiler's warnings-as-errors (ADR 0110); the generator itself runs on a managed device, outside CI
+            tasks.named("check") { dependsOn("compileNonMinifiedReleaseKotlin") }
         }
     }
 }
