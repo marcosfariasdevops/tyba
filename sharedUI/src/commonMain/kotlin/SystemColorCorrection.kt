@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.CoroutineDispatcher
 
 internal enum class OsCorrectionType { PROTANOPIA, DEUTERANOPIA, TRITANOPIA }
 
@@ -24,7 +25,7 @@ internal fun OsCorrection.wholeAppOffered(): Boolean = when (this) {
 }
 
 @Composable
-internal expect fun systemColorCorrection(): OsCorrection
+internal expect fun systemColorCorrection(ioDispatcher: CoroutineDispatcher): OsCorrection
 
 @Composable
 internal expect fun rememberOpenSystemColorCorrection(): () -> Boolean
