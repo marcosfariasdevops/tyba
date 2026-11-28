@@ -10,7 +10,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.loadSvgPainter
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -73,6 +72,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToSvgPainter
 import java.awt.SystemTray
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
@@ -116,7 +116,8 @@ fun main() {
         markAnnounced = { library.set(TrayAnnouncedPref, true) },
         notice = { inTrayNotice() },
     )
-    val trayIcon by lazy { trayPixmaps(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }) }
+    val iconSvg = checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")).use { it.readBytes() }
+    val trayIcon by lazy { trayPixmaps(iconSvg) }
     val tray = TrayState()
     val feedRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val devicesRequests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
@@ -129,7 +130,7 @@ fun main() {
     }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
-        val icon = remember { loadSvgPainter(checkNotNull(object {}.javaClass.getResourceAsStream("/tyba.svg")), Density(1f)) }
+        val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
         val quit = {
             platform.engine.release()
             exitApplication()

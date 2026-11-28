@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -113,7 +112,7 @@ internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
     val detected = remember { thisHostFirewall() }
     var fw by remember { mutableStateOf(detected) }
     val port = boundPort ?: SYNC_PORT
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val small = MaterialTheme.typography.bodySmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.testTag("firewall-guide"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -140,7 +139,7 @@ internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
                     SelectionContainer(Modifier.weight(1f).padding(vertical = Spacing.sm).horizontalScroll(rememberScrollState())) {
                         Text(commands, Modifier.testTag("firewall-commands"), fontFamily = FontFamily.Monospace, style = small)
                     }
-                    IconButton({ clipboard.setText(AnnotatedString(commands)) }) { Icon(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy)) }
+                    IconButton({ copyText(commands) }) { Icon(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy)) }
                 }
             }
         }

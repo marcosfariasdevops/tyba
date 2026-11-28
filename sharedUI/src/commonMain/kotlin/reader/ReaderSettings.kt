@@ -14,12 +14,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -147,7 +148,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     // why: a desktop sheet has no back gesture and grows past the middle of the window, so it gets its own close button
     val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }

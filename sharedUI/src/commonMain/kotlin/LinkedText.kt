@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -279,7 +278,7 @@ internal fun LinkedText(
 private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trust: Boolean) -> Unit) {
     val domain = linkDomain(url)
     var trust by remember(url) { mutableStateOf(false) }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val copied = stringResource(Res.string.link_copied)
     AlertDialog(
@@ -304,7 +303,7 @@ private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trus
         dismissButton = {
             Row {
                 TextButton({
-                    clipboard.setText(AnnotatedString(url))
+                    copyText(url)
                     onDismiss()
                     notices.show(copied)
                 }) { Text(stringResource(Res.string.link_copy)) }

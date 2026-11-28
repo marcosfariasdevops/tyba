@@ -386,7 +386,7 @@ public class BrowseCatalog internal constructor(
             flow.value = view(raw)
             val r = raw
             val off = dist?.hideExploreFeeds != false || r == null
-            puller.update(!off && r?.cursor != null, !off && r?.loading == true, if (off) 0 else r?.items?.size ?: 0)
+            puller.update(!off && r.cursor != null, !off && r.loading, if (off) 0 else r.items.size)
         }
 
         private fun more() {

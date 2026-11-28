@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.luminance
@@ -224,7 +223,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
+                        restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
                     )
                 ) { Navigator(NavControllerStack(nav), overlays) }
                 navigator.onStackChanged()

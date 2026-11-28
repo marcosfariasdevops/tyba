@@ -525,7 +525,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
                 )
             }
             val more = page.next
-            if (more != null && section != null) {
+            if (more != null) {
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                     LaunchedEffect(more) { b.more(section.id) }

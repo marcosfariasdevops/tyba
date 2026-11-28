@@ -13,6 +13,8 @@ plugins {
 dependencies {
     implementation(projects.sharedUI)
     implementation(compose.desktop.currentOs)
+    // why: decodeToSvgPainter draws the window icon, now that loadSvgPainter is deprecated
+    implementation(libs.compose.components.resources)
     // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
     implementation(libs.coroutines.swing)
     // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.

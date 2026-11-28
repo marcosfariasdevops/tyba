@@ -241,7 +241,7 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
         if (r.status == TrackStatus.CURRENT && r.startedOn == null) r = r.copy(startedOn = today)
         val total = r.total
         val ended = r.ongoing == false && total != null
-        if (r.status == TrackStatus.CURRENT && ended && progress >= total!!) r = r.withStatus(TrackStatus.COMPLETED, today)
+        if (r.status == TrackStatus.CURRENT && ended && progress >= total) r = r.withStatus(TrackStatus.COMPLETED, today)
         if (r.status == TrackStatus.REPEATING && ended && finishedLast) r = r.withStatus(TrackStatus.COMPLETED, today)
     }
     return if (r == row) row else r.copy(updatedAtMillis = now)

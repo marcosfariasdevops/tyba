@@ -1030,7 +1030,7 @@ internal fun MediaRow(
                 (leading ?: thumb)()
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
                 val avatarShown = creatorAvatar != null && item.creatorName != null
-                if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                if (avatarShown) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {

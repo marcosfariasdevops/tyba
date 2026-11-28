@@ -19,7 +19,7 @@ class ScreenshotNameTest {
     @Test fun sameDigitsUnderArabicLocale() {
         val old = Locale.getDefault()
         try {
-            Locale.setDefault(Locale("ar"))
+            Locale.setDefault(Locale.of("ar"))
             assertEquals("tyba-20261118-142233.png", screenshotName(at, ZoneOffset.UTC))
         } finally {
             Locale.setDefault(old)
