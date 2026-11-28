@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,6 +16,11 @@ import kotlin.time.TestTimeSource
 private const val SRC = "src"
 
 class WriteBatchTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private data class Row(val sub: SubKey?, val n: Int)
 
     private class Rig(lib: Library, size: Int = 3) {
@@ -121,7 +127,7 @@ class WriteBatchTest {
         val lib = testLibrary()
         val written = java.util.Collections.synchronizedList(ArrayList<Int>())
         val batch = WriteBatch<Int>(lib, subscriptionOf = { null }) { rows -> written += rows }
-        (1..100).map { n -> launch(defaultTestDispatcher()) { batch.add(n) } }.joinAll()
+        (1..100).map { n -> launch(threads.dispatcher) { batch.add(n) } }.joinAll()
         batch.flush()
         assertEquals((1..100).toList(), written.sorted())
     }

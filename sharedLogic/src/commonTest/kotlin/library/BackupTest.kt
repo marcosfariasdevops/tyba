@@ -4,9 +4,9 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -285,7 +285,7 @@ class BackupTest {
 
     private fun autoLib(clock: () -> Long) = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        scope = CoroutineScope(unconfinedTestDispatcher()),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = clock,
     )
 

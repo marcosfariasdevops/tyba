@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -64,30 +65,32 @@ private suspend fun pair(a: Node, b: Node) {
     eventually { b.sync.pairing.value as? PairingState.Paired }
 }
 
-/** A TLS connection to [to] from a device it has never seen. */
-private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate(), ioDispatcher: CoroutineDispatcher = Dispatchers.IO): SSLSocket = withContext(ioDispatcher) {
-    val port = to.sync.boundPort.first { it != null }!!
-    (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
-        soTimeout = 5_000
-        startHandshake()
-    }
-}
-
-// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
-private fun ioDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.IO): CoroutineDispatcher = dispatcher
-
 class SyncServiceTest {
+    private val threads = TestThreads()
+
+    // why: a TLS connection to the node from a device it has never seen
+    private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
+        val port = to.sync.boundPort.first { it != null }!!
+        (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
+            soTimeout = 5_000
+            startHandshake()
+        }
+    }
+
     private val nodes = mutableListOf<Node>()
     private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) = Node(name, greetingTimeoutMillis, host).also { nodes += it }
 
-    @AfterTest fun stop() = runBlocking { nodes.forEach { it.sync.stop() } }
+    @AfterTest fun stop() = runBlocking {
+        nodes.forEach { it.sync.stop() }
+        threads.close()
+    }
 
     @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
         val a = node("Desktop")
         val b = node("Phone", greetingTimeoutMillis = 300)
         b.sync.start()
         val port = b.sync.boundPort.first { it != null }!!
-        val idle = withContext(ioDispatcher()) { List(4) { java.net.Socket("127.0.0.1", port) } }
+        val idle = threads.run { List(4) { java.net.Socket("127.0.0.1", port) } }
         try {
             kotlinx.coroutines.delay(1_000)
             pair(a, b)
@@ -252,7 +255,7 @@ class SyncServiceTest {
         val b = node("B")
         b.sync.start()
         val socket = stranger(b)
-        withContext(ioDispatcher()) {
+        threads.run {
             assertIs<Message.Hello>(SocketChannel(socket).receive())
             DataOutputStream(socket.outputStream).apply {
                 writeInt(MAX_FRAME_BYTES)

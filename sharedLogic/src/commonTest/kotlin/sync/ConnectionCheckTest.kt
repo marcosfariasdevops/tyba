@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -18,10 +20,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
-private fun defaultDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Default): CoroutineDispatcher = dispatcher
-
 class ConnectionCheckTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private fun ka(a: String) = KnownAddress(a, AddressSource.FOUND)
     private fun ok(a: String) = Probe(a, Reach.REACHABLE, 1)
 
@@ -50,7 +54,7 @@ class ConnectionCheckTest {
     }
 
     private fun run(addresses: Map<String, List<KnownAddress>>, failing: Boolean = false, body: suspend Fixture.() -> Unit) = runBlocking {
-        val f = Fixture(addresses, defaultDispatcher(), failing)
+        val f = Fixture(addresses, threads.dispatcher, failing)
         try {
             f.body()
         } finally {

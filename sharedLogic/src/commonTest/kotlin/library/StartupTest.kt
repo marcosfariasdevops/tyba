@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,10 +25,15 @@ private class RecordingFolder(val written: MutableList<String>) : AutoBackupFold
 }
 
 class StartupTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private fun startupTest(block: suspend (CoroutineScope) -> Unit) = runBlocking {
         val job = Job()
         try {
-            block(CoroutineScope(defaultTestDispatcher() + job))
+            block(CoroutineScope(threads.dispatcher + job))
         } finally {
             job.cancel()
         }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.encoding.Base64
@@ -37,9 +38,6 @@ private const val BUNDLE = """globalThis.extension = { async uploads(id) {
   return { items: [] };
 } };"""
 
-// why: real threads are the point of these tests (Room flows, sockets, timeouts run outside the test scheduler); the default makes the dispatcher a parameter
-private fun unconfinedDispatcher(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): CoroutineDispatcher = dispatcher
-
 class SourceRelayTest {
     private val direct = CopyOnWriteArrayList<String>()
     private var directStatus = 403
@@ -51,7 +49,7 @@ class SourceRelayTest {
                 direct += it.url
                 HttpResponse(it.url, directStatus, emptyMap(), "")
             },
-            scope = CoroutineScope(unconfinedDispatcher()),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             relayPeers = peers,
         )
         val keys = Keys()

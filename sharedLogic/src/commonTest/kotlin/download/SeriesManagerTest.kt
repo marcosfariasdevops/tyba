@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -27,6 +26,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.nio.file.Files
@@ -69,7 +69,7 @@ private class SeriesEnv(bundle: String = SERIES_BUNDLE) {
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-        scope = CoroutineScope(unconfinedTestDispatcher()),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { 1_000_000L },
     )
     val dir: File = Files.createTempDirectory("series").toFile().also { it.deleteOnExit() }

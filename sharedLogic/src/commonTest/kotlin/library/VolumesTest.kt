@@ -5,23 +5,24 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -49,13 +50,18 @@ globalThis.extension = {
   async section() { throw new Error("gone"); } };"""
 
 class VolumesTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val keys = Keys()
 
     private fun library(bundle: String = VOLUMES_BUNDLE): Library {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-            scope = CoroutineScope(unconfinedTestDispatcher()),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             clock = { 1_000_000L },
         )
         val mb = lenientJson.encodeToString(manifest())
@@ -274,7 +280,7 @@ class VolumesTest {
         val l = testLibrary()
         repeat(5) { round ->
             val sid = "sr$round"
-            withContext(defaultTestDispatcher()) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
+            withContext(threads.dispatcher) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
             assertEquals((0..39).toList(), l.db.customVolumes().list(SRC, sid).map { it.position }.sorted())
         }
     }
@@ -286,7 +292,7 @@ class VolumesTest {
             val ids = (1..40).map { "c$it" }
             val a = l.addCustomVolume(SRC, sid, "A", itemIds = ids)
             val b = l.addCustomVolume(SRC, sid, "B")
-            withContext(defaultTestDispatcher()) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
+            withContext(threads.dispatcher) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
             val stored = l.db.customVolumes().list(SRC, sid).associateBy { it.id }
             assertEquals(ids.toSet(), stored.getValue(b.id).itemIds.toSet())
             assertEquals(emptyList(), stored.getValue(a.id).itemIds)

@@ -4,7 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +38,8 @@ private class Rig(
     val paging: suspend (SectionWalk) -> SectionWalk = { it },
     val cursor: String? = null,
 ) {
-    val dispatcher = defaultTestDispatcher().limitedParallelism(1)
+    private val threads = TestThreads()
+    val dispatcher = threads.dispatcher.limitedParallelism(1)
     val scope = CoroutineScope(dispatcher + SupervisorJob())
     val library = testLibrary()
     val loads = MutableStateFlow(emptyList<String>())
@@ -70,6 +71,7 @@ private class Rig(
         runBlocking(dispatcher) { block() }
     } finally {
         scope.cancel()
+        threads.close()
     }
 }
 

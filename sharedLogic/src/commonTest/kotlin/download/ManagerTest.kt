@@ -10,7 +10,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -27,8 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -40,12 +39,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -55,9 +56,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Room flows run on real time, outside the test scheduler.
-private suspend fun until(cond: suspend () -> Boolean) = withContext(defaultTestDispatcher()) { withTimeout(5_000) { while (!cond()) delay(10) } }
-
 private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
 private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
 
@@ -65,7 +63,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     var now = 1_000_000L
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        scope = CoroutineScope(unconfinedTestDispatcher()),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
@@ -94,6 +92,14 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
 }
 
 class ManagerTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    // why: Room flows run on real time, outside the test scheduler
+    private suspend fun until(cond: suspend () -> Boolean) = threads.run { withTimeout(5_000) { while (!cond()) delay(10) } }
+
     @Test fun manualProgressive() = runTest {
         val t = Env()
         t.bodies["https://m/v.mp4"] = ByteArray(1000) { it.toByte() }
@@ -473,7 +479,7 @@ class ManagerTest {
     }
 
     @Test fun startRecovers() = runTest {
-        val scope = CoroutineScope(defaultTestDispatcher() + SupervisorJob())
+        val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = Env(scope = scope)
         t.dao.upsert(item("run").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
         t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = File(t.dir, "nope.mp4").path))

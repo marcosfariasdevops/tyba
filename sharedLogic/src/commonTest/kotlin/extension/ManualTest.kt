@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.ioTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -17,6 +17,7 @@ import java.util.Locale
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,6 +28,11 @@ import kotlin.test.assertTrue
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
 
 class ManualTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val manifestBytes = lenientJson.encodeToString(manifest()).encodeToByteArray()
 
     private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
@@ -88,7 +94,7 @@ class ManualTest {
         l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        launch(ioTestDispatcher()) {
+        launch(threads.dispatcher) {
             l.db.useWriterConnection { tx ->
                 tx.immediateTransaction {
                     held.complete(Unit)

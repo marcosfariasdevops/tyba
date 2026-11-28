@@ -1,18 +1,24 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.ioTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URI
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LoopbackRedirectTest {
-    private suspend fun get(port: Int, path: String): Pair<Int, String> = withContext(ioTestDispatcher()) {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    private suspend fun get(port: Int, path: String): Pair<Int, String> = withContext(threads.dispatcher) {
         val c = URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection
         try {
             c.responseCode to (if (c.responseCode < 400) c.inputStream else c.errorStream).bufferedReader().readText()

@@ -6,12 +6,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -20,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,6 +54,11 @@ private const val PLAYLIST_BUNDLE = """globalThis.extension = {
 private const val OLD_BUNDLE = """globalThis.extension = { async search(q) { return { items: [] }; } };"""
 
 class SyncedPlaylistsTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private var now = 1_000_000L
 
     private suspend fun library(): Library {
@@ -60,7 +66,7 @@ class SyncedPlaylistsTest {
             Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
             HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
             HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
-            CoroutineScope(unconfinedTestDispatcher()),
+            CoroutineScope(UnconfinedTestDispatcher()),
             { now },
         )
         val keys = Keys()
@@ -130,7 +136,7 @@ class SyncedPlaylistsTest {
     }
 
     // why: the sync hops to database threads, so virtual time can't wait for it; poll in real time
-    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(defaultTestDispatcher()) {
+    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(threads.dispatcher) {
         withTimeout(10.seconds) { while (titles(id) != expected) delay(10) }
     }
 

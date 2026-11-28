@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
@@ -43,7 +44,7 @@ class RefreshTest {
     private val keys = Keys()
 
     private fun sourceLibrary(
-        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+        scope: CoroutineScope = CoroutineScope(UnconfinedTestDispatcher()),
         clock: () -> Long = { START },
         pacers: Pacers = Pacers(),
         status: suspend () -> Int,
