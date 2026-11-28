@@ -19,7 +19,7 @@ In scope: the six items above. Not in scope: relay rules (`sync/Tunnel.kt`, plan
 
 ## Files
 - `sharedLogic/src/commonMain/kotlin/extension/Http.kt`
-- `sharedLogic/src/commonMain/kotlin/extension/PublicDns.kt`
+- `new: sharedLogic/src/commonMain/kotlin/extension/PublicDns.kt`
 - `sharedLogic/src/commonMain/kotlin/extension/RateLimit.kt`
 - `sharedLogic/src/commonMain/kotlin/extension/Runtime.kt`
 - `sharedLogic/src/commonMain/kotlin/extension/Chat.kt`

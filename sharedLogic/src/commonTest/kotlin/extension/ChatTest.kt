@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatPart
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.ktor.http.Url
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -17,9 +19,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -255,5 +260,57 @@ class ChatTest {
             job.join()
             assertEquals(1, c.closed)
         }
+    }
+
+    private class OneFrame : ChatConnector {
+        var connects = 0
+        override suspend fun connect(url: String): ChatConnection {
+            connects++
+            val inbox = Channel<String>(10).apply {
+                trySend("hello")
+                close()
+            }
+            return object : ChatConnection {
+                override val frames: ReceiveChannel<String> = inbox
+                override suspend fun send(frame: String) {}
+                override suspend fun close() {}
+            }
+        }
+    }
+
+    @Test fun aServerThatSendsOneFrameAndClosesStillFails() = runTest {
+        runtime().use { rt ->
+            val c = OneFrame()
+            val events = chatSession(rt, "lv1", c, maxFailures = 3, now = { testScheduler.currentTime }).toList()
+            assertEquals(ChatEvent.Failed("connection closed"), events.last())
+            assertEquals(4, c.connects)
+        }
+    }
+
+    @Test fun aConnectionThatStaysUpResetsTheFailureCount() = runTest {
+        runtime().use { rt ->
+            val c = Scripted()
+            val events = mutableListOf<ChatEvent>()
+            val job = launch { chatSession(rt, "lv1", c, maxFailures = 1, stableMillis = 5_000, now = { testScheduler.currentTime }).toList(events) }
+            repeat(2) { i ->
+                while (c.inboxes.size <= i) delay(1)
+                delay(5_000)
+                c.inboxes[i].close()
+            }
+            while (c.inboxes.size <= 2) delay(1)
+            c.inboxes[2].close()
+            job.join()
+            assertEquals(3, c.urls.size)
+            assertEquals(ChatEvent.Failed("connection closed"), events.last())
+        }
+    }
+
+    @Test fun anExceptionFromTheCollectorReachesTheCaller() = runBlocking<Unit> {
+        val l = Library(testDatabase(), extensionHttp = { error("no http") }, chatConnector = OneFrame())
+        val ext = parseUnsignedExtension(lenientJson.encodeToString(chatManifest()).encodeToByteArray(), code.encodeToByteArray())
+        l.installUnsigned(ext, approved = setOf("chat.example.org"))
+        val e = assertFailsWith<IllegalStateException> { l.chat("test.ext", "lv1").collect { if (it is ChatEvent.Messages) error("collector failed") } }
+        assertEquals("collector failed", e.message)
+        assertEquals(ChatEvent.Failed("extension not installed: nope"), l.chat("nope", "lv1").toList().single())
     }
 }
