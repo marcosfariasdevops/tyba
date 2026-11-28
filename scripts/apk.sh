@@ -8,7 +8,7 @@ OUT=$1
 mkdir -p "$OUT"
 SDK=$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null || true); SDK=${SDK:-$ANDROID_HOME}
 KS=${TYBA_APK_KS:-$HOME/.android/debug.keystore}
-PASS=${TYBA_APK_PASS:-android}
+export TYBA_APK_PASS="${TYBA_APK_PASS:-android}"
 VERSION=$(sh scripts/version.sh)
 
 ./gradlew -q :androidApp:assembleRelease
@@ -16,6 +16,6 @@ apksigner=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner
 for apk in androidApp/build/outputs/apk/release/androidApp-*-release-unsigned.apk; do
   abi=$(basename "$apk" | sed 's/^androidApp-//; s/-release-unsigned.apk$//')
   name="tyba-$VERSION-android-$abi.apk"; [ "$abi" = universal ] && name="tyba-$VERSION-android.apk"
-  "$apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out "$OUT/$name" "$apk"
+  "$apksigner" sign --ks "$KS" --ks-pass env:TYBA_APK_PASS --key-pass env:TYBA_APK_PASS --out "$OUT/$name" "$apk"
   rm -f "$OUT/$name.idsig"
 done
