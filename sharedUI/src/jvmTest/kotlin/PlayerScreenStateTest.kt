@@ -95,7 +95,7 @@ class PlayerScreenStateTest {
 
     private fun TestScope.screen(library: Library = testLibrary(), shot: String? = null, levels: Levels = VideoDim()): Screen {
         val platform = Platform(shot, levels)
-        val controller = PlayerController(library, platform.engine, CoroutineScope(Dispatchers.Unconfined))
+        val controller = PlayerController(library, platform.engine, unconfinedScope())
         val ui = PlayerUi(library, controller, platform, DownloadManager(library, FakeDownloadHost(manifestsOn = true)))
         lateinit var screen: Screen
         val s = PlayerScreenState(ui, backgroundScope, { screen.collapsed++ }, now = { testScheduler.currentTime })
@@ -105,7 +105,7 @@ class PlayerScreenStateTest {
 
     private fun rss(id: String, type: ContentType = ContentType.VIDEO) = PlayItem(RSS_SOURCE, id, type, "T$id", "https://x/$id.mp4")
 
-    private suspend fun until(check: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!check()) delay(10) } }
+    private suspend fun until(check: () -> Boolean) = onRealThread { withTimeout(5_000) { while (!check()) delay(10) } }
 
     private val sponsor = Segment(10.0, 20.0, SegmentCategory.SPONSOR)
 
@@ -166,7 +166,7 @@ class PlayerScreenStateTest {
         runCurrent()
         t.s.saveBookmark(item, 42_000L, "note")
         t.s.dismissBookmark()
-        assertEquals(42_000L, assertIs<PlayerSnack.BookmarkSaved>(withContext(Dispatchers.Default) { withTimeout(5_000) { saved.await() } }).atMillis)
+        assertEquals(42_000L, assertIs<PlayerSnack.BookmarkSaved>(onRealThread { withTimeout(5_000) { saved.await() } }).atMillis)
         assertNull(t.s.bookmarkAt)
         assertEquals(listOf(42_000L to "note"), t.library.bookmarksOf(item).first().map { it.positionMillis to it.note })
     }

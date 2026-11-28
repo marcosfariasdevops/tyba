@@ -68,9 +68,9 @@ class ThumbnailRetryUiTest {
             }
         }
         mainClock.advanceTimeBy(500)
-        Thread.sleep(500)
+        realDelay(500)
         mainClock.advanceTimeBy(2_500)
-        Thread.sleep(300)
+        realDelay(300)
         mainClock.advanceTimeBy(500)
         assertEquals(1, requested.size)
     }

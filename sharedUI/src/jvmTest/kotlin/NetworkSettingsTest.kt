@@ -96,7 +96,7 @@ class NetworkSettingsTest {
         AllowedIPs = 0.0.0.0/0
     """.trimIndent()
 
-    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = CoroutineScope(Dispatchers.Unconfined), clock = c, tunnel = FakeTunnel()) }).library
+    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = unconfinedScope(), clock = c, tunnel = FakeTunnel()) }).library
 
     private fun seeded(): Library = tunnelLibrary().also { l ->
         runBlocking {

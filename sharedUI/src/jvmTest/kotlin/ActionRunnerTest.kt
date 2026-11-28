@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 class ActionRunnerTest {
     private fun withScope(body: suspend (CoroutineScope) -> Unit) = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val scope = realScope()
         try {
             body(scope)
         } finally {
