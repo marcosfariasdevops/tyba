@@ -48,7 +48,9 @@ public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: Byte
     if (sig?.size != Ed25519.SIGNATURE_SIZE || !Ed25519.verify(sig, 0, repoKey, 0, msg, 0, msg.size)) {
         throw ExtensionRejected("signature check failed")
     }
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
+    val text = strictUtf8(manifest)
+    requireApiOf(text)
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(text) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
     return VerifiedExtension(m, strictUtf8(bundle))

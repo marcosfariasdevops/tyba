@@ -127,6 +127,28 @@ class ManualTest {
         assertFailsWith<ExtensionRejected> { parseUnsignedExtension("{".encodeToByteArray(), CODE.encodeToByteArray()) }
     }
 
+    private fun rejection(json: String) = assertFailsWith<ExtensionRejected> { parseUnsignedExtension(json.encodeToByteArray(), CODE.encodeToByteArray()) }.message.orEmpty()
+
+    private fun manifestJson(minApi: String, extra: String = "") = """{"id":"test.ext","name":"T","version":"1.0.0","minApi":"$minApi","domains":["example.org"],"capabilities":["search"$extra]}"""
+
+    @Test fun aNewerManifestReadsAsNeedingAnAppUpdate() {
+        assertTrue("needs API 1.99.0; update the app" in rejection(manifestJson("1.99.0", ",\"teleport\"")))
+        assertTrue("targets API" in rejection(manifestJson("2.0.0", ",\"teleport\"")))
+        assertTrue("bad manifest" in rejection(manifestJson("1.0.0", ",\"teleport\"")))
+    }
+
+    @Test fun nsfwNeedsApi128() {
+        val withNsfw = { api: String -> manifestJson(api).replace("}", ",\"nsfw\":true}") }
+        assertTrue("nsfw needs 1.28.0" in rejection(withNsfw("1.27.0")))
+        parseUnsignedExtension(withNsfw("1.28.0").encodeToByteArray(), CODE.encodeToByteArray())
+    }
+
+    @Test fun typesNeedApi131() {
+        val withTypes = { api: String -> manifestJson(api).replace("}", ",\"types\":[\"video\"]}") }
+        assertTrue("types needs 1.31.0" in rejection(withTypes("1.30.0")))
+        parseUnsignedExtension(withTypes("1.31.0").encodeToByteArray(), CODE.encodeToByteArray())
+    }
+
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {
         val l = testLibrary()
         val ext = parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray())
