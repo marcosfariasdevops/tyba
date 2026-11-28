@@ -67,6 +67,9 @@ object SyncNetworkMonitor {
         val default = cm.getNetworkCapabilities(cm.activeNetwork)
         var unmetered = default?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
         var wifi: String? = null
+
+        // why: allNetworks is deprecated, but a network callback has no one-shot read of every network, which is what this snapshot needs
+        @Suppress("DEPRECATION")
         val wifiNetworks = runCatching { cm.allNetworks.filter { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true } }.getOrDefault(emptyList())
         for (n in wifiNetworks) {
             val caps = cm.getNetworkCapabilities(n) ?: continue

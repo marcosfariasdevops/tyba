@@ -28,7 +28,7 @@ class SwipeToRemoveTest {
                 }
             }
         }
-        val image = onNodeWithTag("row").captureToImage().toAwtImage() as java.awt.image.BufferedImage
+        val image = onNodeWithTag("row").captureToImage().toAwtImage()
         val pixels = (0 until image.width step 10).flatMap { x -> (0 until image.height step 10).map { y -> image.getRGB(x, y) } }
         assertTrue(pixels.none { it == red }, "the remove background shows under a row that is not being swiped")
     }

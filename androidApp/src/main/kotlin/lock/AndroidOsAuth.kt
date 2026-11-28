@@ -47,6 +47,8 @@ internal class AndroidOsAuth(private val activity: FragmentActivity) : OsAuth {
         val title = activity.getString(R.string.app_name)
         // why: below API 28 the library draws its fingerprint dialog with AppCompat, which this Activity's theme is not, so the system's confirm screen is used
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            // why: createConfirmDeviceCredentialIntent is only deprecated from API 29, and this branch runs only below API 28
+            @Suppress("DEPRECATION")
             val intent = keyguard.createConfirmDeviceCredentialIntent(title, reason) ?: return run { result.complete(false) }
             confirm.launch(intent)
             return

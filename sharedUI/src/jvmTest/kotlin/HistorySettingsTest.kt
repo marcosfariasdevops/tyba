@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
@@ -83,6 +84,7 @@ class HistorySettingsTest {
             library.set(historyKeepPref("rss"), Retention.DAYS_7)
         }
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.HISTORY, {}, null) } }
+        waitUntilAtLeastOneExists(hasText("1 of 1 changed", substring = true), 5_000)
         onNodeWithText("1 of 1 changed").performScrollTo().assertExists()
         onAllNodesWithTag("history-record-rss").assertCountEquals(0)
     }

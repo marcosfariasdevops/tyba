@@ -101,7 +101,7 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
  */
 internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: Int, user: String, password: String): String {
-    val host = endpoint.hostAddress.substringBefore('%')
+    val host = endpoint.hostAddress!!.substringBefore('%')
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
