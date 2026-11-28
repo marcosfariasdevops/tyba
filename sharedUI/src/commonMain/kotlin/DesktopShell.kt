@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -141,8 +142,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_restore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shell_wordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -363,7 +362,9 @@ private fun FloatingSeekBar(player: PlayerUi) {
 
 @Composable
 private fun FloatingPlayToggle(player: PlayerUi) {
-    val state by remember(player) { player.platform.engine.state.map { it.buffering to it.playing }.distinctUntilChanged() }.collectAsState(player.platform.engine.state.value.let { it.buffering to it.playing })
+    val st by player.platform.engine.state.collectAsState()
+    // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
+    val state by remember { derivedStateOf { st.buffering to st.playing } }
     val loading = stringResource(Res.string.a11y_sr_loading)
     FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
         if (state.first) {
