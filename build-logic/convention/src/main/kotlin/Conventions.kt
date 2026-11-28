@@ -6,6 +6,7 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
@@ -22,6 +23,9 @@ private fun Project.kotlinToolchain() {
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
+    // why: every test JVM unpacks the SQLite and QuickJS native libraries into java.io.tmpdir and never deletes them; on a host
+    // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350), so they go to the task's dir under build/
+    tasks.withType<Test>().configureEach { systemProperty("java.io.tmpdir", temporaryDir.absolutePath) }
 }
 
 // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars

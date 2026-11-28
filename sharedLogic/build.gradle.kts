@@ -142,7 +142,7 @@ class PitestArguments(
         "--outputFormats", "HTML,XML",
         "--timestampedReports", "false",
         "--threads", "2",
-        "--jvmArgs", "-Xmx768m",
+        "--jvmArgs", "-Xmx768m,-Djava.io.tmpdir=${reportDir.parentFile.parentFile.resolve("tmp/pitest").apply { mkdirs() }.path}",
         "--mutationThreshold", threshold.toString(),
     )
 }
