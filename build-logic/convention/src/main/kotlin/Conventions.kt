@@ -81,6 +81,10 @@ class AndroidApplicationPlugin : Plugin<Project> {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
                 }
+                // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294)
+                lint {
+                    warningsAsErrors = true
+                    abortOnError = true                }
             }
         }
     }

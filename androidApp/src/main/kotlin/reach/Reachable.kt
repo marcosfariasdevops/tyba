@@ -1,14 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.reach
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.net.toUri
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -56,8 +57,10 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
         activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQUEST_WIFI_NAME)
     }
 
+    // why: ADR 0038, a keep-reachable sync service only works if Doze lets it hold its sockets; the list of all apps is the Play-policy-safe fallback below
+    @SuppressLint("BatteryLife")
     override fun requestBatteryExemption() {
-        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${activity.packageName}"))
+        val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${activity.packageName}".toUri())
         // why: some makers remove the direct dialog; the list of all apps is the fallback
         runCatching { activity.startActivity(direct) }.onFailure {
             runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
