@@ -250,6 +250,23 @@ class BackupTest {
         assertFailsWith<BackupRejected> { decode(encodeBackup(backup), maxBytes = 1 shl 20) }
     }
 
+    @Test fun decodeStreamsAndFailsAtTheBadTokenNotTheCap() {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use {
+            it.write("""{"version": $BACKUP_VERSION, ]""".encodeToByteArray())
+            val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
+            repeat(8) { _ -> it.write(spaces) }
+        }
+        val e = assertFailsWith<BackupRejected> { decode(out.toByteArray(), maxBytes = 1 shl 20) }
+        assertTrue(e.message!!.startsWith("Unreadable backup"), e.message)
+    }
+
+    @Test fun decodeRefusesDeepNesting() {
+        val out = ByteArrayOutputStream()
+        GZIPOutputStream(out).use { it.write(ByteArray(100_000) { '['.code.toByte() }) }
+        assertFailsWith<BackupRejected> { decode(out.toByteArray()) }
+    }
+
     @Test fun rejectsBadInput() = runTest {
         val lib = testLibrary()
         fill(lib)
