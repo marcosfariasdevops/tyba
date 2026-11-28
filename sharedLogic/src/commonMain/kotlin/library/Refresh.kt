@@ -112,7 +112,16 @@ internal class Refresh(private val lib: Library) {
             val result = try {
                 withContext(own) {
                     // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
-                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
+                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) {
+                        try {
+                            lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS)
+                        } catch (e: CancellationException) {
+                            // why: a stop or a cancelled caller must end the round, not be read as a failed catch-up
+                            throw e
+                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                            // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round
+                        }
+                    }
                     if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncType.FEED.onPref)) {
                         val id = lib.deviceSync.identity().id
                         val now = lib.clock()

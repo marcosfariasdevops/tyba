@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +81,18 @@ public class Library(
     // why: extension store writes, run one at a time in call order; a single-thread dispatcher did not order them, since each write suspends inside Room and lets the next one start
     internal val storeWrites: Channel<suspend () -> Unit> by lazy {
         Channel<suspend () -> Unit>(Channel.UNLIMITED).also { ch ->
-            scope.launch(ioDispatcher) { for (write in ch) runCatching { write() }.onFailure { CrashReports.error("extension-store", it) } }.invokeOnCompletion { ch.close() }
+            scope.launch(ioDispatcher) {
+                for (write in ch) {
+                    try {
+                        write()
+                    } catch (e: CancellationException) {
+                        // why: a cancelled scope must end the loop, not log each queued write as a failure
+                        throw e
+                    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                        CrashReports.error("extension-store", e)
+                    }
+                }
+            }.invokeOnCompletion { ch.close() }
         }
     }
     internal val refreshing: Refresh by lazy { Refresh(this) }
