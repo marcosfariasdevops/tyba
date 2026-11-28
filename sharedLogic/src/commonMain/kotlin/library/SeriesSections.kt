@@ -31,7 +31,7 @@ public class SectionPage(
     public val generation: Int = -1,
     public val error: String? = null,
 ) {
-    public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }
+    public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
     public val next: String? get() = walk.cursor
 }
 
