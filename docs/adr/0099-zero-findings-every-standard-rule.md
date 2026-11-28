@@ -36,5 +36,5 @@ The order of the rollout: compiler, then ktlint (both touch the whole tree, so t
 
 ## Alternatives
 - Baseline files (detekt, Lint) or a ratchet: rejected. They keep the old findings forever and teach that findings can wait.
-- Fewer tools: each layer above catches a kind of bug the others cannot see. Each is cheap to run; most are cached by Gradle ([0096](0096-multiplatform-test-tasks-are-cached.md)).
+- Fewer tools: each layer above catches a kind of bug the others cannot see. Each is cheap to run; most are cached by Gradle ([0105](0105-multiplatform-test-tasks-are-cached.md)).
 - Mocking libraries (MockK): rejected, as before. Fakes in `testing` exercise real behaviour.

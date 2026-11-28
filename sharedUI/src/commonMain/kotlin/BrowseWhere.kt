@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.searchScope
 
-/** Where Browse's content and search are: a type's home, or one source's page (ADR 0080). */
+/** Where Browse's content and search are: a type's home, or one source's page (ADR 0100). */
 internal sealed interface BrowsePlace {
     data object Home : BrowsePlace
     data class Source(val key: String) : BrowsePlace

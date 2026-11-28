@@ -440,7 +440,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // ADR 0080: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // ADR 0100: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")

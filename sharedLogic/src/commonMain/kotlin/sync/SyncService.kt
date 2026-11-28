@@ -400,7 +400,7 @@ public class SyncService(
 
     @Volatile private var manualOnly = false
 
-    /** Over a VPN only (ADR 0092): dial only members with a manual address, at that address. */
+    /** Over a VPN only (ADR 0102): dial only members with a manual address, at that address. */
     public fun dialManualOnly(on: Boolean) {
         if (manualOnly != on) {
             manualOnly = on
@@ -408,7 +408,7 @@ public class SyncService(
         }
     }
 
-    /** The platform's network changed (ADR 0092): every member is dialed again now. */
+    /** The platform's network changed (ADR 0102): every member is dialed again now. */
     public fun networkChanged() {
         backoff.resetAll()
         kick.trySend(Unit)

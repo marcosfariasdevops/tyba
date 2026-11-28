@@ -103,7 +103,7 @@ private data class Raw(
 )
 
 /**
- * A series' shelf (ADR 0080, 0088, 0093), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
+ * A series' shelf (ADR 0080, 0088, 0103), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
  * title inputs and reads, and the chapters Download volume queues. Not thread-safe: call from one dispatcher (the UI's).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
