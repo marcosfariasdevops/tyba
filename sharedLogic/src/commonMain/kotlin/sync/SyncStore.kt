@@ -154,7 +154,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     /**
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0095), and rows left without their
-     * parent (deleted meanwhile) are removed at the end, which logs them as deleted.
+     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      */
     public suspend fun apply(changes: List<Change>): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
@@ -165,6 +165,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var skipped = 0
             var rejected = 0
             var newest = self.clock
+            val touched = mutableSetOf<String>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -229,15 +230,18 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.step()
                 }
                 newest = maxOf(newest, ch.ts)
+                touched += ch.table
                 applied++
             }
+            // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
+            val orphansRemoved = removeOrphans(this, touched)
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             mergeSameNamed(this)
-            Applied(applied, skipped, rejected, removeOrphans(this))
+            Applied(applied, skipped, rejected, orphansRemoved)
         }
     }
 
@@ -262,15 +266,29 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         st.getText(0)
     }
 
-    private suspend fun removeOrphans(c: PooledConnection): Int {
-        val orphans = c.usePrepared("PRAGMA foreign_key_check") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
-        orphans.distinct().forEach { (table, rowid) ->
+    // why: every FK cascades, so only a table the batch touched can hold a new orphan; the others are not scanned
+    private suspend fun removeOrphans(c: PooledConnection, tables: Set<String>): Int {
+        val orphans = tables.flatMap { table ->
+            c.usePrepared("PRAGMA foreign_key_check(${quoted(table)})") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
+        }.distinct()
+        orphans.forEach { (table, rowid) ->
+            val key = c.usePrepared("SELECT json_array(" + columns(c, table).pk.joinToString { quoted(it) } + ") FROM ${quoted(table)} WHERE rowid = ?1") { st ->
+                st.bindLong(1, rowid)
+                if (st.step()) st.getText(0) else null
+            }
             c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st ->
                 st.bindLong(1, rowid)
                 st.step()
             }
+            if (key != null) {
+                c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
+                    st.bindText(1, table)
+                    st.bindText(2, key)
+                    st.step()
+                }
+            }
         }
-        return orphans.distinct().size
+        return orphans.size
     }
 
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */

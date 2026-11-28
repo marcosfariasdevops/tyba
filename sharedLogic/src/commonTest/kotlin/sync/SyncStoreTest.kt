@@ -73,6 +73,24 @@ private suspend fun Device.userPlaylists(name: String) = library.db.playlists().
 private suspend fun Device.entries(playlistId: Long) = library.db.playlists().entries(playlistId).map { it.itemId }
 
 class SyncStoreTest {
+    @Test fun feedRowsForAChannelTheReceiverDoesNotFollowAreNotDeletedOnTheSender() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        val feedOnly = a.store.after(0, "b", tables = setOf("feed_items"))
+        val applied = b.store.apply(feedOnly)
+        assertEquals(1, applied.orphansRemoved)
+        assertEquals(0, b.library.db.feed().list().size)
+        val pk = feedOnly.single().pk
+        assertNull(b.store.logged("feed_items", pk))
+
+        pull(a, b)
+        both(a, b)
+        assertEquals(1, a.library.db.feed().list().size)
+        assertEquals(false, a.store.logged("feed_items", pk)?.deleted)
+    }
+
     @Test fun aRowTravelsAndALaterEditWins() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
