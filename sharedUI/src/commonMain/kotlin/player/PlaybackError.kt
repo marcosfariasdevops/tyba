@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.members_only_player
@@ -149,7 +150,7 @@ internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onR
                     Text(stringResource(Res.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
                 if (url.isNotBlank()) {
-                    OutlinedButton({ runCatching { uri.openUri(url) } }) {
+                    OutlinedButton({ uri.openWeb(url) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
                         Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
                     }

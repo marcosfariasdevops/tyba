@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
 internal fun edlOf(vararg urls: String) = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
 
@@ -95,6 +97,8 @@ internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, langua
     val p = language?.substringBefore('-')?.lowercase()
     val pool = renditions.filter { p != null && it["LANGUAGE"]?.substringBefore('-')?.lowercase() == p }.ifEmpty { renditions }
     val audio = (pool.firstOrNull { it["DEFAULT"] == "YES" } ?: pool.firstOrNull())?.get("URI")?.let(::resolve)
+    // why: the master comes from a remote server, and mpv would open a file://, av:// or edl:// variant as its top-level path
+    if (!isWebUrl(variant.third) || (audio != null && !isWebUrl(audio))) return null
     return when {
         audio == null -> variant.third
         audioOnly -> audio
