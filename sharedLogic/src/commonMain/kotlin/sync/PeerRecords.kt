@@ -115,6 +115,18 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         _status.update { it + (peer to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
     }
 
+    /** A batch from [peer] did ([on]) or did not carry a change dated too far ahead of this clock. */
+    fun clockAhead(peer: String, on: Boolean) {
+        _status.update { s ->
+            val cur = s[peer] ?: PeerStatus(false)
+            when {
+                on -> s + (peer to cur.copy(problem = PeerProblem.CLOCK_DIFFERS))
+                cur.problem == PeerProblem.CLOCK_DIFFERS -> s + (peer to cur.copy(problem = null))
+                else -> s
+            }
+        }
+    }
+
     /** [peer] said what it takes. */
     fun pulled(peer: String, pull: Message.Pull) {
         writes.launch { change(peer) { d -> d.copy(takes = typesOf(pull.tables), handoff = pull.handoff) } }

@@ -31,7 +31,14 @@ public data class Change(
 )
 
 /** What [SyncStore.apply] did with a batch. */
-public data class Applied(val applied: Int, val skipped: Int, val rejected: Int, val orphansRemoved: Int)
+public data class Applied(
+    val applied: Int,
+    val skipped: Int,
+    val rejected: Int,
+    val orphansRemoved: Int,
+    // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
+    val clockAheadSeq: Long? = null,
+)
 
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
@@ -79,14 +86,21 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }.filter { !it.startsWith(tag + "_") || it.removePrefix(tag + "_").length != 1 }
         stale.forEach { c.execSQL("DROP TRIGGER IF EXISTS ${quoted(it)}") }
         triggerSql(t, cols).forEach { c.execSQL(it) }
-        val base = c.usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
-            st.step()
-            st.getLong(0)
-        }
+        val base = seqBase(c)
         c.usePrepared(seedSql(t, cols)) { st ->
             st.bindLong(1, base)
             st.step()
         }
+        syncCounter(c)
+    }
+
+    private suspend fun seqBase(c: PooledConnection): Long = c.usePrepared("SELECT $SEQ_BASE") { st ->
+        st.step()
+        st.getLong(0)
+    }
+
+    private suspend fun syncCounter(c: PooledConnection) {
+        c.execSQL("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
     }
 
     private val columnCache = java.util.concurrent.ConcurrentHashMap<String, Columns>()
@@ -138,15 +152,13 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         if (tables.isEmpty()) return
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val base = usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
-                    st.step()
-                    st.getLong(0)
-                }
+                val base = seqBase(this)
                 usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
                     st.bindLong(1, base)
                     st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
                     st.step()
                 }
+                syncCounter(this)
             }
         }
     }
@@ -164,6 +176,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var applied = 0
             var skipped = 0
             var rejected = 0
+            var clockAhead: Long? = null
             var newest = self.clock
             val touched = mutableSetOf<String>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
@@ -174,6 +187,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             for (ch in ordered) {
                 if (ch.ts > clock() + MAX_FUTURE_MILLIS) {
                     rejected++
+                    clockAhead = minOf(clockAhead ?: ch.seq, ch.seq)
                     continue
                 }
                 val cols = columns(this, ch.table)
@@ -217,8 +231,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                     stored
                 }
+                execSQL(NEXT_SEQ)
                 usePrepared(
-                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ?6) " +
+                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT lastSeq FROM sync_state WHERE id = 0), ?6) " +
                         "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row",
                 ) { st ->
                     st.bindText(1, ch.table)
@@ -241,7 +256,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             mergeSameNamed(this)
-            Applied(applied, skipped, rejected, orphansRemoved)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead)
         }
     }
 

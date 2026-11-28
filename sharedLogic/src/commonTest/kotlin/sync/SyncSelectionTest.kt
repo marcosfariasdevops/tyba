@@ -17,7 +17,32 @@ private class Switches(members: List<String> = listOf("peer")) {
     suspend fun of(peer: String = "peer") = selection.exchange(peer).selection
 }
 
+private val everything = Selection.ALL.tables
+
 class SyncSelectionTest {
+    @Test fun aPeerThatTakesNoTablesLeavesTheRepullOwed() = runTest {
+        val sw = Switches()
+        sw.selection.setSyncs(SyncType.FEED, false)
+        sw.selection.setSyncs(SyncType.FEED, true)
+        val exchange = sw.selection.exchange("peer")
+        exchange.caughtUp(emptySet())
+        assertEquals(setOf(SyncType.FEED), sw.of().refetchTypes)
+        exchange.caughtUp(SyncType.FEED.tables.drop(1).toSet())
+        assertEquals(setOf(SyncType.FEED), sw.of().refetchTypes)
+        exchange.caughtUp(everything)
+        assertTrue(sw.of().refetchTypes.isEmpty())
+    }
+
+    @Test fun onlyTheTypesThePeerTookAreCleared() = runTest {
+        val sw = Switches()
+        for (t in listOf(SyncType.FEED, SyncType.QUEUE)) {
+            sw.selection.setSyncs(t, false)
+            sw.selection.setSyncs(t, true)
+        }
+        sw.selection.exchange("peer").caughtUp(SyncType.QUEUE.tables.toSet())
+        assertEquals(setOf(SyncType.FEED), sw.of().refetchTypes)
+    }
+
     @Test fun everythingTravelsByDefault() = runTest {
         val s = Switches().of()
         assertEquals(Selection.ALL.tables, s.tables)
@@ -57,7 +82,7 @@ class SyncSelectionTest {
         sw.selection.setSyncs(SyncType.FEED, false)
         sw.selection.setSyncs(SyncType.FEED, true)
         val exchange = sw.selection.exchange("a")
-        exchange.caughtUp()
+        exchange.caughtUp(everything)
         assertTrue(sw.of("a").refetchTypes.isEmpty())
         assertEquals(setOf(SyncType.FEED), sw.of("b").refetchTypes)
     }
@@ -67,10 +92,10 @@ class SyncSelectionTest {
         sw.selection.setSyncs(SyncType.QUEUE, false)
         sw.selection.setSyncs(SyncType.QUEUE, true)
         val exchange = sw.selection.exchange("peer")
-        exchange.caughtUp()
+        exchange.caughtUp(everything)
         sw.selection.setSyncs(SyncType.QUEUE, false)
         sw.selection.setSyncs(SyncType.QUEUE, true)
-        exchange.caughtUp()
+        exchange.caughtUp(everything)
         assertEquals(setOf(SyncType.QUEUE), sw.of().refetchTypes)
     }
 

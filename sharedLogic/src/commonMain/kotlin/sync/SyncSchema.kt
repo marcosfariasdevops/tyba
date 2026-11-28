@@ -20,14 +20,21 @@ internal fun pkMatch(c: Columns, prefix: String = "R."): String = c.pk.withIndex
 /** Names carry a hash of the columns, so a schema change replaces the triggers instead of keeping ones that miss a column. */
 internal fun triggerPrefix(table: String): String = "sync_${table}_"
 
-internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table) + (c.all.joinToString(",") + "|" + c.pk.joinToString(",")).hashCode().toUInt().toString(16)
+// why: the tag hashes only the columns, so a change to the trigger bodies bumps this to make start() replace the installed triggers
+private const val TRIGGER_FORMAT = 2
+
+internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table) + (c.all.joinToString(",") + "|" + c.pk.joinToString(",") + "|" + TRIGGER_FORMAT).hashCode().toUInt().toString(16)
 
 private const val ACTIVE = "(SELECT applying FROM sync_state WHERE id = 0) = 0"
 private const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) WHERE id = 0;"
 
+// why: the counter only grows, and the log's own maximum guards a database that predates it, so a pruned top entry's number is never given again
+internal const val NEXT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) + 1 WHERE id = 0;"
+internal const val SEQ_BASE = "(SELECT MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) FROM sync_state WHERE id = 0)"
+
 private fun logRow(table: String, alias: String, c: Columns, deleted: Boolean): String = "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('$table', ${pkJson(alias, c)}, " +
     "(SELECT clock FROM sync_state WHERE id = 0), (SELECT device FROM sync_state WHERE id = 0), ${if (deleted) 1 else 0}, " +
-    "(SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ${if (deleted) "NULL" else rowJson(alias, c)}) " +
+    "(SELECT lastSeq FROM sync_state WHERE id = 0), ${if (deleted) "NULL" else rowJson(alias, c)}) " +
     "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row;"
 
 /**
@@ -40,10 +47,10 @@ internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {
     val changed = "NOT EXISTS (SELECT 1 FROM sync_log WHERE tbl = '${t.name}' AND pk = ${pkJson("NEW", c)} AND deleted = 0 AND row = ${rowJson("NEW", c)})"
     val started = "(SELECT applying FROM sync_state WHERE id = 0) IS NOT NULL"
     return listOf(
-        "CREATE TRIGGER IF NOT EXISTS ${tag}_i AFTER INSERT ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK ${logRow(t.name, "NEW", c, false)} END",
-        "CREATE TRIGGER IF NOT EXISTS ${tag}_m AFTER UPDATE ON $on WHEN $ACTIVE AND ${pkJson("OLD", c)} != ${pkJson("NEW", c)}${t.keepFor("OLD")} BEGIN $TICK ${logRow(t.name, "OLD", c, true)} END",
-        "CREATE TRIGGER IF NOT EXISTS ${tag}_u AFTER UPDATE ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK ${logRow(t.name, "NEW", c, false)} END",
-        "CREATE TRIGGER IF NOT EXISTS ${tag}_d AFTER DELETE ON $on WHEN $started${t.keepFor("OLD")} BEGIN $TICK ${logRow(t.name, "OLD", c, true)} END",
+        "CREATE TRIGGER IF NOT EXISTS ${tag}_i AFTER INSERT ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "NEW", c, false)} END",
+        "CREATE TRIGGER IF NOT EXISTS ${tag}_m AFTER UPDATE ON $on WHEN $ACTIVE AND ${pkJson("OLD", c)} != ${pkJson("NEW", c)}${t.keepFor("OLD")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "OLD", c, true)} END",
+        "CREATE TRIGGER IF NOT EXISTS ${tag}_u AFTER UPDATE ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "NEW", c, false)} END",
+        "CREATE TRIGGER IF NOT EXISTS ${tag}_d AFTER DELETE ON $on WHEN $started${t.keepFor("OLD")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "OLD", c, true)} END",
     )
 }
 

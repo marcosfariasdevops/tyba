@@ -125,6 +125,7 @@ internal class SyncSession(
      * connected (and the tables it asked in full). [onRemote]: the peer told what it plays. [onIncoming]: a page arrived, with how many
      * changes of the batch came so far and how many still follow. [onSent]: this side sent the peer everything of [Selection.tables]
      * the peer takes, up to that `seq`. [onPull]: the peer said what it takes. [onCount]: changes sent to and applied from the peer, as they go.
+     * [onClockAhead]: after a batch, whether the peer sent a change dated more than a day ahead of this clock, which waits until the clocks agree.
      * Returns the reason of the peer's [Message.Bye], or null when the connection ended without one.
      */
     suspend fun run(
@@ -138,6 +139,7 @@ internal class SyncSession(
         onOffer: (Message.Offer) -> Unit = {},
         onPull: (Message.Pull) -> Unit = {},
         onCount: (sent: Int, received: Int) -> Unit = { _, _ -> },
+        onClockAhead: (Boolean) -> Unit = {},
     ): String? = try {
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
@@ -158,7 +160,7 @@ internal class SyncSession(
             val offers = launch { offer.collect { channel.send(it) } }
             channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff))
             try {
-                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount)
+                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead)
             } finally {
                 // why: the idle state's own collector is a child too, and the scope waits for it
                 coroutineContext.cancelChildren()
@@ -179,6 +181,7 @@ internal class SyncSession(
         onOffer: (Message.Offer) -> Unit,
         onPull: (Message.Pull) -> Unit,
         onCount: (Int, Int) -> Unit,
+        onClockAhead: (Boolean) -> Unit,
     ): String? {
         val pending = mutableListOf<Change>()
         while (true) {
@@ -194,13 +197,16 @@ internal class SyncSession(
                     if (m.more) continue
                     // why: a table this device does not take is never applied, whatever the peer sent
                     val taken = pending.filter { it.table in selection.tables }
+                    var held: Long? = null
                     if (taken.isNotEmpty()) {
-                        store.apply(taken)
+                        held = store.apply(taken).clockAheadSeq
+                        onClockAhead(held != null)
                         onApplied(taken.map { it.table }.toSet())
                         onCount(0, taken.size)
                     }
                     pending.clear()
-                    peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = m.upTo, lastSeenAtMillis = clock())) }
+                    // why: a change the clock check rejected is never asked for again once the cursor passes it, so the cursor stops just before it
+                    peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = maxOf(it.cursor, held?.let { h -> minOf(m.upTo, h - 1) } ?: m.upTo), lastSeenAtMillis = clock())) }
                     onCaughtUp()
                 }
 

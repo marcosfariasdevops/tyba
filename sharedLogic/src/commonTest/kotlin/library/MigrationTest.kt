@@ -355,6 +355,24 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v38To39KeepsSyncState() = runBlocking<Unit> {
+        val file = fileAt(38) {
+            execSQL("INSERT INTO sync_state (id, device, clock, applying) VALUES (0, 'dev', 42, 0)")
+            for (i in 1..7) execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val state = checkNotNull(db.sync().state())
+        assertEquals("dev", state.device)
+        assertEquals(42L, state.clock)
+        assertEquals(0L, state.lastSeq)
+        val store = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore(db)
+        store.start("dev")
+        db.subscriptions().upsert(Subscription("yt", "next", "Next"))
+        assertEquals(8L, store.lastSeq())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")
