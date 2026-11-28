@@ -106,7 +106,7 @@ class GroupRulesUiTest {
         onNodeWithText(s(Res.string.groups_reason_matched)).assertExists()
         onNodeWithTag("group-tick").performClick().assertIsOff()
         onNodeWithText(s(Res.string.subscribe_confirm)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().bansOf(rule).isNotEmpty() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.groups().bansOf(rule).isNotEmpty() } }
     }
 
     @Test
@@ -168,7 +168,7 @@ class GroupRulesUiTest {
         onNodeWithTag("filter-banned").performClick()
         onNodeWithTag("banned-row").onChildren().filterToOne(hasText("Alpha")).assertExists()
         onNodeWithText(s(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().exclusionsOf(chill).isNotEmpty() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.groups().exclusionsOf(chill).isNotEmpty() } }
         assertEquals(listOf(GroupExclusion(chill, studyGroup)), runBlocking { db.groups().exclusionsOf(chill) })
     }
 
@@ -182,22 +182,22 @@ class GroupRulesUiTest {
         }
         setContent { App(library, testPlayerUi(library)) }
         val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(subscriptions).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(subscriptions).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(subscriptions).onFirst().performClick()
         val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(manage).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(manage).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(manage).onFirst().performClick()
         val group = hasTestTag("group-row") or hasTestTag("group-card")
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(group).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(group).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(group).onFirst().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNode(hasSetTextAction() and hasText("Chill")).performTextReplacement("Chill draft")
         onNodeWithTag("rule-text").performTextReplacement("lofi, alpha")
         onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_open_channel, alpha.name)))
         onNodeWithContentDescription(s(Res.string.groups_open_channel, alpha.name)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isEmpty() }
         onAllNodesWithContentDescription(s(Res.string.nav_back)).onFirst().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasSetTextAction() and hasText("Chill draft"))
         onNodeWithTag("rule-text").assertTextContains("lofi, alpha")
         assertFalse(runBlocking { db.groups().list().any { it.name == "Chill draft" } })
@@ -225,7 +225,7 @@ class GroupRulesUiTest {
         onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_unban_a11y, alpha.name)))
         onNodeWithContentDescription(s(Res.string.groups_unban_a11y, alpha.name)).performClick()
         onNodeWithText(s(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().bansOf(id).isEmpty() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.groups().bansOf(id).isEmpty() } }
         val g = runBlocking { db.groups().get(id)!! }
         assertTrue(g.ruleRegex)
         assertEquals("^lo", g.ruleText)

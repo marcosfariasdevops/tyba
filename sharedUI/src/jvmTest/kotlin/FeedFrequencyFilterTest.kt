@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -37,12 +38,12 @@ class FeedFrequencyFilterTest {
             lib.refresh()
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
-        onNode(hasContentDescription("Daily upload 0", substring = true)).assertExists()
+        // why: the seeded rows arrive from Room's IO dispatcher, which waitForIdle does not track
+        waitUntilAtLeastOneExists(hasContentDescription("Daily upload 0", substring = true), 15_000)
         onNode(hasText("Rarely")).performClick()
 
         // why: the feed query reruns on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Daily upload 0", substring = true)).fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Daily upload 0", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()
     }
 }

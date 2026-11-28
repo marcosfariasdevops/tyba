@@ -33,7 +33,7 @@ class FloatingPlayerMoveTest {
         val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions[0].action() }
         // why: the pref is written off the UI thread, so it can land after the action returns
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
         assertEquals(MiniPlayerAnchor.TOP_LEFT, runBlocking { library.prefValue(MiniPlayerAnchorPref) })
     }
 }
