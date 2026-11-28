@@ -25,7 +25,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test

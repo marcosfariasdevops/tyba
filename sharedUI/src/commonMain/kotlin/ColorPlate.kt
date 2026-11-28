@@ -10,7 +10,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_deutan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_protan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_tritan
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.sqrt
 import kotlin.random.Random

@@ -36,15 +36,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val QUALITY_HEIGHTS = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
 
 @Composable
-internal fun qualityOptions(): List<Pair<Quality, String>> =
-    listOf(Quality.Auto to stringResource(Res.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
+internal fun qualityOptions(): List<Pair<Quality, String>> = listOf(Quality.Auto to stringResource(Res.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
 
 @Composable
 internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {

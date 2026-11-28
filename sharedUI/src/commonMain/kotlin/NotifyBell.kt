@@ -21,7 +21,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setNotify
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_channel_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_always
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_mode_never
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

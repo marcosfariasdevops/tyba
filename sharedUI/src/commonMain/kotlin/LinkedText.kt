@@ -68,7 +68,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.URL_PATTERN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timestampsIn
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_less
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_show_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_copied
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_dont_ask
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_open_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.link_playlist
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -232,7 +244,7 @@ internal fun LinkedText(
         mapOf(
             SPINNER to InlineTextContent(Placeholder(1.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
                 CircularProgressIndicator(Modifier.fillMaxSize().padding(start = 4.dp), strokeWidth = 2.dp)
-            }
+            },
         )
     }
     Box {

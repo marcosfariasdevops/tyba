@@ -200,15 +200,15 @@ public class SyncService(
     private val records = PeerRecords(library, store)
     private val unadmitted = AtomicInteger()
 
-    private val _port = MutableStateFlow<Int?>(null)
+    private val _boundPort = MutableStateFlow<Int?>(null)
 
     /** The port this device listens on while it runs. */
-    public val boundPort: StateFlow<Int?> = _port.asStateFlow()
+    public val boundPort: StateFlow<Int?> = _boundPort.asStateFlow()
     public val status: StateFlow<Map<String, PeerStatus>> = records.status
 
     /** The last playback each peer told about this run, by device id. */
     public val remote: StateFlow<Map<String, RemotePlayback>> = records.remote
-    private val peers = AdmittedPeers(library, store, selection, records, _port, tunnelDial, onApplied)
+    private val peers = AdmittedPeers(library, store, selection, records, _boundPort, tunnelDial, onApplied)
 
     /** What each connected peer offers as a relay, by device id. */
     public val offers: StateFlow<Map<String, Message.Offer>> = records.offers
@@ -234,8 +234,7 @@ public class SyncService(
 
     public suspend fun identity(): DeviceIdentity = identity ?: lifecycle.withLock { identity ?: loadIdentity().also { identity = it } }
 
-    private suspend fun loadIdentity(): DeviceIdentity =
-        library.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { library.set(IdentityPref, it.encode()) }
+    private suspend fun loadIdentity(): DeviceIdentity = library.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { library.set(IdentityPref, it.encode()) }
 
     public suspend fun name(): String = library.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
 
@@ -253,7 +252,7 @@ public class SyncService(
             val s = (runCatching { tls.serverSocketFactory.createServerSocket(port) }.getOrNull() ?: tls.serverSocketFactory.createServerSocket(0)) as SSLServerSocket
             s.needClientAuth = true
             server = s
-            _port.value = s.localPort
+            _boundPort.value = s.localPort
             _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
             running = scope.launch {
                 launch { acceptLoop(s) }
@@ -275,7 +274,7 @@ public class SyncService(
             running = null
             runCatching { server?.close() }
             server = null
-            _port.value = null
+            _boundPort.value = null
             sessions.values.forEach { it.close() }
             tunnelSockets.forEach { runCatching { it.close() } }
             job.cancelAndJoin()
@@ -323,7 +322,7 @@ public class SyncService(
 
     /** What this device's pairing QR code carries; null while sync is off. */
     public suspend fun pairLink(): PairLink? {
-        val p = _port.value ?: return null
+        val p = _boundPort.value ?: return null
         val addresses = localNetwork().map { a -> if (':' in a.address) "[${a.address}]:$p" else "${a.address}:$p" }
         return PairLink(identity().id, name(), addresses).takeIf { addresses.isNotEmpty() }
     }
@@ -421,7 +420,7 @@ public class SyncService(
         emitAll(
             combine(records.overview(me), selection.switches, rows, store.observeSize()) { p, sw, r, size ->
                 SyncOverview(sw[0], p, SyncType.entries.mapIndexed { i, t -> TypeOverview(t, sw[i + 1], r[t] ?: 0) }, size)
-            }
+            },
         )
     }
 

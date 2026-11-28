@@ -54,7 +54,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentColor
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.segmentLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_color_option
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_thumbnail_server
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_bad_url
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_reset
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_server
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_ask
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_ignore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_color_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segments_categories_hint
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -150,7 +164,7 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
                             contentDescription = d
                             selected = s == color
                         },
-                        selected = s == color
+                        selected = s == color,
                     ) {
                         open = false
                         onPick(s)

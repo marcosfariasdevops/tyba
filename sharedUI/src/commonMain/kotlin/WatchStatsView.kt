@@ -58,7 +58,30 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.statsReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.watchStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_average_line
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_busiest_day
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channel_line
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_daily_average
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_hm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_items_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_min
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_no_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_over_days
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_per_day
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_per_month
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_month
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_week
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_period_year
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_watched
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -92,8 +115,7 @@ private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Col
 private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
 
 @Composable
-private fun channelColors(): List<Color> =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) darkChannelColors else lightChannelColors
+private fun channelColors(): List<Color> = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) darkChannelColors else lightChannelColors
 
 @Composable
 private fun channelColor(index: Int): Color = channelColors().getOrElse(index) { MaterialTheme.colorScheme.outlineVariant }

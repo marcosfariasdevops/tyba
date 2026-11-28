@@ -36,7 +36,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_for
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.help_learn_more
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 

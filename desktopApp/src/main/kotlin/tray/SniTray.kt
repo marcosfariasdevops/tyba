@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.tray
 import org.freedesktop.dbus.DBusPath
 import org.freedesktop.dbus.Struct
 import org.freedesktop.dbus.annotations.DBusInterfaceName
+import org.freedesktop.dbus.annotations.DBusMemberName
 import org.freedesktop.dbus.annotations.Position
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
@@ -15,23 +16,32 @@ import org.freedesktop.dbus.types.Variant
 /** The StatusNotifierItem methods a host calls on a click or scroll. */
 @DBusInterfaceName("org.kde.StatusNotifierItem")
 interface StatusNotifierItemInterface : DBusInterface {
-    fun Activate(x: Int, y: Int)
-    fun SecondaryActivate(x: Int, y: Int)
-    fun ContextMenu(x: Int, y: Int)
-    fun Scroll(delta: Int, orientation: String)
+    @DBusMemberName("Activate")
+    fun activate(x: Int, y: Int)
+
+    @DBusMemberName("SecondaryActivate")
+    fun secondaryActivate(x: Int, y: Int)
+
+    @DBusMemberName("ContextMenu")
+    fun contextMenu(x: Int, y: Int)
+
+    @DBusMemberName("Scroll")
+    fun scroll(delta: Int, orientation: String)
 }
 
 /** The watcher the panel runs; an item registers itself here to appear. */
 @DBusInterfaceName("org.kde.StatusNotifierWatcher")
 interface StatusNotifierWatcher : DBusInterface {
-    fun RegisterStatusNotifierItem(service: String)
+    @DBusMemberName("RegisterStatusNotifierItem")
+    fun registerStatusNotifierItem(service: String)
 }
 
 /** The desktop's notification daemon. */
 @DBusInterfaceName("org.freedesktop.Notifications")
 @JvmSuppressWildcards
 interface Notifications : DBusInterface {
-    fun Notify(appName: String, replacesId: UInt32, appIcon: String, summary: String, body: String, actions: List<String>, hints: Map<String, Variant<*>>, timeout: Int): UInt32
+    @DBusMemberName("Notify")
+    fun notify(appName: String, replacesId: UInt32, appIcon: String, summary: String, body: String, actions: List<String>, hints: Map<String, Variant<*>>, timeout: Int): UInt32
 }
 
 /** The item's tooltip, D-Bus `(sa(iiay)ss)`: icon name, icon pixmaps, title, text. */
@@ -49,16 +59,17 @@ private const val PIXMAPS = "a(iiay)"
 
 /** The tray item's exported object: icon, title and tooltip, with a click calling [onActivate]. */
 internal class StatusNotifierItem(private val id: String, private val title: String, private val pixmaps: List<IconPixmap>, private val onActivate: () -> Unit) :
-    StatusNotifierItemInterface, Properties {
+    StatusNotifierItemInterface,
+    Properties {
     override fun getObjectPath() = ITEM_PATH
 
-    override fun Activate(x: Int, y: Int) = onActivate()
+    override fun activate(x: Int, y: Int) = onActivate()
 
-    override fun SecondaryActivate(x: Int, y: Int) = onActivate()
+    override fun secondaryActivate(x: Int, y: Int) = onActivate()
 
-    override fun ContextMenu(x: Int, y: Int) {}
+    override fun contextMenu(x: Int, y: Int) {}
 
-    override fun Scroll(delta: Int, orientation: String) {}
+    override fun scroll(delta: Int, orientation: String) {}
 
     private fun all(): Map<String, Variant<*>> = mapOf(
         "Category" to Variant("ApplicationStatus"),
@@ -101,7 +112,7 @@ class SniTray private constructor(private val connection: DBusConnection, privat
     /** Posts a desktop notification over this tray's connection. */
     fun notify(summary: String, body: String) {
         connection.getRemoteObject("org.freedesktop.Notifications", "/org/freedesktop/Notifications", Notifications::class.java)
-            .Notify("Tyba", UInt32(0), "io.gitlab.marcosfariasdev.tyba", summary, body, emptyList(), emptyMap(), -1)
+            .notify("Tyba", UInt32(0), "io.gitlab.marcosfariasdev.tyba", summary, body, emptyList(), emptyMap(), -1)
     }
 
     override fun close() = connection.close()
@@ -133,7 +144,7 @@ class SniTray private constructor(private val connection: DBusConnection, privat
             val (tray, name) = export(title, pixmaps, menu, onActivate)
             try {
                 // why: registering by unique name (the watcher looks for /StatusNotifierItem on it) needs no --own-name in the Flatpak, and closing the connection unregisters
-                tray.connection.getRemoteObject(WATCHER, "/StatusNotifierWatcher", StatusNotifierWatcher::class.java).RegisterStatusNotifierItem(name)
+                tray.connection.getRemoteObject(WATCHER, "/StatusNotifierWatcher", StatusNotifierWatcher::class.java).registerStatusNotifierItem(name)
             } catch (e: Exception) {
                 tray.close()
                 throw e

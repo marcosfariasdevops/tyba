@@ -54,7 +54,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isLive
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.sourceSortFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.timedComments
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_latest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_overlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_panel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_seek
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf

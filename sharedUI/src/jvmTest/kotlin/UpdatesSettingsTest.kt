@@ -3,7 +3,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
@@ -19,7 +30,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceStatsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withCalls
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_rate_limit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -37,12 +53,10 @@ private const val DAY = 24 * 3_600_000L
 class UpdatesSettingsTest {
     private fun str(r: StringResource) = runBlocking { getString(r) }
 
-    private fun ComposeUiTest.show(library: Library, section: SettingsSection) =
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
+    private fun ComposeUiTest.show(library: Library, section: SettingsSection) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, section, {}, null) } }
 
     @Test
-    fun categoryHoldsNotificationsSmartUpdatesAndAutoload() =
-        assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.UPDATES.sections)
+    fun categoryHoldsNotificationsSmartUpdatesAndAutoload() = assertEquals(listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD), SettingsCategory.UPDATES.sections)
 
     @Test
     fun aChannelWithAWeeklySlotShowsItInItsLine() = runComposeUiTest {

@@ -11,7 +11,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.HistoryEntry
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_mark
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_native_tracking_restart
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.memory_now_hint
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString

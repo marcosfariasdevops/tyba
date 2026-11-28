@@ -87,13 +87,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
  * an extension or source id appear once, with [SAMPLE_ID]. checkModulePrefs checks this list against the compiled classes.
+ *
+ * The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs].
  */
-/** The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs]. */
 internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
-    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountsKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {

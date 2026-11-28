@@ -216,7 +216,7 @@
   "sharedLogic/src/commonMain/kotlin/download/Fetch.kt": [
     "Sidecar of [part] holding the full size (decimal text) of the file bein…"
   ],
-  "sharedLogic/src/commonMain/kotlin/download/Manager.kt": [
+  "sharedLogic/src/commonMain/kotlin/download/DownloadManager.kt": [
     "No request timeout on purpose: downloads run for minutes.",
     "Detail + streams for an item; tests replace it.",
     "Keys being processed; the job is null for runNext() (inline). Guarded b…",
@@ -224,7 +224,7 @@
     "Marks the oldest runnable row RUNNING and registers it, or null. [limit…",
     "Deletes the oldest evictable archive rows over the cap; [skip] is count…"
   ],
-  "sharedLogic/src/commonMain/kotlin/download/Store.kt": [
+  "sharedLogic/src/commonMain/kotlin/download/DownloadStore.kt": [
     "Where downloads live. Never deletes or moves a file outside every downl…"
   ],
   "sharedLogic/src/commonMain/kotlin/download/Watcher.kt": [
@@ -1492,7 +1492,7 @@
     "The [items] as rows that are reordered by dragging each one's grip ([Dr…",
     "The grip of a [ReorderableItems] row."
   ],
-  "sharedUI/src/commonMain/kotlin/ReportSharing.kt": [
+  "sharedUI/src/commonMain/kotlin/FileSharer.kt": [
     "Hands a file to the user's choice of app (the share sheet); null where …"
   ],
   "sharedUI/src/commonMain/kotlin/ScreenSearch.kt": [
@@ -1545,7 +1545,7 @@
     "One volume on the shelf: its cover (an own volume's, else its first cha…",
     "The chosen volume's heading, then its chapters as rows; a source volume…"
   ],
-  "sharedUI/src/commonMain/kotlin/SettingsCatalogue.kt": [
+  "sharedUI/src/commonMain/kotlin/Setting.kt": [
     "A setting on the settings pages: the section it sits in and the string …",
     "The one [Pref] this row edits; null for an action, a navigation row or …",
     "Shown on Android only, so the desktop's search leaves it out."

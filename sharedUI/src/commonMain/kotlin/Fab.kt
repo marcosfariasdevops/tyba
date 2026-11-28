@@ -29,7 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import org.jetbrains.compose.resources.stringResource
 
 /** The space a list leaves at its end so its last row can scroll clear of a screen's FAB. */
@@ -48,8 +49,7 @@ private fun BoxScope.fabPlacement(): Modifier {
 
 /** A screen's one create action as Material's FAB (ADR 0054). */
 @Composable
-internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageVector = Icons.Default.Add) =
-    FloatingActionButton(onClick, fabPlacement().testTag("create-fab")) { Icon(icon, label) }
+internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageVector = Icons.Default.Add) = FloatingActionButton(onClick, fabPlacement().testTag("create-fab")) { Icon(icon, label) }
 
 /** A screen's create actions as Material's FAB menu (ADR 0054): the FAB turns into a close button over [items]; Back closes it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)

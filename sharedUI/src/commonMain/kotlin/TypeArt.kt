@@ -51,43 +51,43 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_kind_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
 import org.jetbrains.compose.resources.stringResource
 
 private val Vinyl = Color(0xFF141416)
-private const val RecordLabelFraction = 0.5f
-private const val Grooves = 9
+private const val RECORD_LABEL_FRACTION = 0.5f
+private const val GROOVES = 9
 private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.65f, 1f, 0.55f, 0.75f, 0.45f, 0.6f, 0.3f)
 
 @Composable
-internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) =
-    Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) {
-        Box {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = size.minDimension / 2
-                for (k in 0 until Grooves) drawCircle(Color.White.copy(alpha = 0.06f), r * (RecordLabelFraction + 0.06f + k * (0.9f - RecordLabelFraction) / Grooves), center, style = Stroke(1f))
-                drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width, size.height)), r, center)
-            }
-            AsyncImage(url, null, Modifier.fillMaxSize(RecordLabelFraction).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
-            Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
+internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) = Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) {
+    Box {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2
+            for (k in 0 until GROOVES) drawCircle(Color.White.copy(alpha = 0.06f), r * (RECORD_LABEL_FRACTION + 0.06f + k * (0.9f - RECORD_LABEL_FRACTION) / GROOVES), center, style = Stroke(1f))
+            drawCircle(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent), Offset.Zero, Offset(size.width, size.height)), r, center)
         }
+        AsyncImage(url, null, Modifier.fillMaxSize(RECORD_LABEL_FRACTION).align(Alignment.Center).clip(CircleShape).mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
+        Box(Modifier.fillMaxSize(0.05f).align(Alignment.Center).clip(CircleShape).background(Vinyl))
     }
+}
 
 @Composable
-internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) =
-    Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-        val shape = MaterialTheme.shapes.medium
-        Surface(Modifier.fillMaxHeight().aspectRatio(1f), shape = shape, shadowElevation = 6.dp) {
-            AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
-        }
-        Canvas(Modifier.fillMaxHeight(0.6f).weight(1f)) {
-            val w = size.width / (WaveHeights.size * 2 - 1)
-            WaveHeights.forEachIndexed { i, f ->
-                val h = size.height * f
-                drawRoundRect(OnScrim.copy(alpha = 0.85f), Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
-            }
+internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) = Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+    val shape = MaterialTheme.shapes.medium
+    Surface(Modifier.fillMaxHeight().aspectRatio(1f), shape = shape, shadowElevation = 6.dp) {
+        AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
+    }
+    Canvas(Modifier.fillMaxHeight(0.6f).weight(1f)) {
+        val w = size.width / (WaveHeights.size * 2 - 1)
+        WaveHeights.forEachIndexed { i, f ->
+            val h = size.height * f
+            drawRoundRect(OnScrim.copy(alpha = 0.85f), Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
         }
     }
+}
 
 @Composable
 internal fun PulsingLiveDot() {
@@ -110,8 +110,7 @@ internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVe
 
 /** What [memberTypeIcon] shows, in words: "Channel", or the series' content type. */
 @Composable
-internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String =
-    if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
+internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String = if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
 
 /** Each member's source icon with its type icon beside it; a reference member (ADR 0072) shows a globe. Each icon is labelled. */
 @Composable

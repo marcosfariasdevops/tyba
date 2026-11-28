@@ -26,7 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import kotlinx.coroutines.delay
 
 /** How long the player waits with the plain spinner before the logo starts bouncing. */
-internal const val BounceAfterMillis = 3_000L
+internal const val BOUNCE_AFTER_MILLIS = 3_000L
 
 internal val BounceColors = listOf(Color(0xFF8B7BFF), Color(0xFFFF5252), Color(0xFF4CAF50), Color(0xFFFFC107), Color(0xFF29B6F6), Color(0xFFEC407A))
 
@@ -64,7 +64,7 @@ internal fun stepBounce(s: Bounce, dt: Float, w: Float, h: Float, bw: Float, bh:
 }
 
 /**
- * The player's wait indicator: the spinner, replaced by the tyba logo bouncing around the video area once the wait passes [BounceAfterMillis].
+ * The player's wait indicator: the spinner, replaced by the tyba logo bouncing around the video area once the wait passes [BOUNCE_AFTER_MILLIS].
  * Leaving the composition resets the wait, and reduce motion keeps the spinner.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -74,7 +74,7 @@ internal fun PlayerLoading(modifier: Modifier = Modifier.fillMaxSize()) {
     var bouncing by remember { mutableStateOf(false) }
     LaunchedEffect(reduce) {
         if (!reduce) {
-            delay(BounceAfterMillis)
+            delay(BOUNCE_AFTER_MILLIS)
             bouncing = true
         }
     }

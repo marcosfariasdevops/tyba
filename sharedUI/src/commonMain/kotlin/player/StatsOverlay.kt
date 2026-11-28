@@ -12,7 +12,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_audio_codec
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_bitrate
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_buffer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_dropped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_fps
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_resolution
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_stream
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_video_codec
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 

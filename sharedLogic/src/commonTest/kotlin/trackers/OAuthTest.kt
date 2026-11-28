@@ -31,7 +31,7 @@ class OAuthTest {
     @Test fun verifierLengthAndAlphabet() {
         val v = pkceVerifier()
         assertTrue(v.length in 43..128)
-        assertTrue(v.all { it.isLetterOrDigit() && it.code < 128 || it in "-._~" })
+        assertTrue(v.all { (it.isLetterOrDigit() && it.code < 128) || it in "-._~" })
         assertNotEquals(v, pkceVerifier())
     }
 

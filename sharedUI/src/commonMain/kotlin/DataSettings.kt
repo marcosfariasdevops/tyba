@@ -74,7 +74,54 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryMode
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_error
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_add_feed_url
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_12h
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_24h
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_2d
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_6h
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_interval_week
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_keep
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_keep_value
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_auto_sections_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backed_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_backup_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_categories_cleared
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_channel_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_off_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_category_video_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_change_folder
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_choose_file
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_choose_folder
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_clear_categories_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_clear_categories_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_clear_categories_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_export_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_exported
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_folder_set
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_import_result
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_last_backup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_extensions_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restore_password_wrong
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restored
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_restored_dropped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_turn_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_unknown_type
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.failed_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.mihon_result_repos
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
@@ -86,8 +133,7 @@ import java.util.Date
 import kotlin.io.encoding.Base64
 import kotlin.math.roundToInt
 
-private suspend fun folder(library: Library): PlatformFile? =
-    library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
+private suspend fun folder(library: Library): PlatformFile? = library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
 @Composable
 internal fun DataSettings(library: Library, shown: SettingsSection?) {

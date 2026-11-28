@@ -10,7 +10,7 @@ import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
 // why: Skiko 0.150 exposes ColorFilter.sRGBToLinearGamma but no linear-to-sRGB counterpart, so the whole chain (sRGB to linear, matrix, linear to sRGB) is one SkSL shader instead of composed color filters
-private const val Sksl = """
+private const val SKSL = """
 uniform shader src;
 uniform float3 r0;
 uniform float3 r1;
@@ -33,7 +33,7 @@ half4 main(float2 p) {
 }
 """
 
-private val effect by lazy { RuntimeEffect.makeForShader(Sksl) }
+private val effect by lazy { RuntimeEffect.makeForShader(SKSL) }
 
 internal actual fun Modifier.colorCorrection(matrix: FloatArray?): Modifier {
     if (matrix == null) return this

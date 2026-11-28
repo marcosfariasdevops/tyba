@@ -121,7 +121,79 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withRule
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_also_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_copied
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_hidden
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_remove_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channel_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_discard_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_filter_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_filter_banned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_filter_matched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_left_out_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_mode_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_mode_chosen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_n_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_no_selection_any
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_one_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_open_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_matched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_exclude
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_categories
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_description
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_field_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_matching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_pattern
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_pattern_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_regex
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_terms_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_selected_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_sources_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_types_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban_a11y
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_yours_none
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -765,8 +837,7 @@ private fun ExclusionChips(others: List<Group>, excluded: Set<Long>, onChange: (
 }
 
 @Composable
-private fun OpenChannelButton(sub: Subscription, onOpen: () -> Unit) =
-    IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.groups_open_channel, sub.name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun OpenChannelButton(sub: Subscription, onOpen: () -> Unit) = IconAction(Icons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.groups_open_channel, sub.name), onOpen, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * A channel the user ticks in or out; [matched] shows a sparkle and [added] a pin (ADR 0033). A match the rule leaves out is dimmed and

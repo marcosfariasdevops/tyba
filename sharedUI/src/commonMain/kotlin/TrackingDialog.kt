@@ -104,7 +104,42 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_date_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_no_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_notes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_less
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_started
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_1
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_2
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_3
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_4
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_6
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_7
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -453,8 +488,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     }
 }
 
-private fun formatDate(iso: String): String =
-    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
+private fun formatDate(iso: String): String = runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

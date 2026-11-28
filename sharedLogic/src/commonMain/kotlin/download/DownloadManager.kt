@@ -178,8 +178,7 @@ public class DownloadManager(
     }
 
     /** The DONE rows among [rows] whose item's history row is finished. */
-    public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> =
-        rows.filter { it.status == DownloadStatus.DONE && library.db.history().get(it.source, it.itemId)?.finished == true }
+    public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = rows.filter { it.status == DownloadStatus.DONE && library.db.history().get(it.source, it.itemId)?.finished == true }
 
     /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0036). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
@@ -375,7 +374,7 @@ public class DownloadManager(
                     detailJson = encodeDetail(detail),
                     subtitlesJson = encodeSubtitles(art.subtitles),
                     error = null,
-                )
+                ),
             )
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
@@ -428,7 +427,7 @@ public class DownloadManager(
             row.copy(
                 status = DownloadStatus.DONE, path = folder.path, sizeBytes = size, downloadedBytes = size, totalBytes = size,
                 pagesDone = count, pageCount = count, completedAtMillis = library.clock(), error = null,
-            )
+            ),
         )
     }
 

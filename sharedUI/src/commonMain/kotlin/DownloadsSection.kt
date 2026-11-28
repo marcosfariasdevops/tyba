@@ -86,7 +86,54 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_audio
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_cancel_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_comics_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_filter_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_filter_videos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_in_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_missing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_none_in_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pages_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pages_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pause
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pause_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_paused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pinned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_queued
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_downloaded
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_tile
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -101,12 +148,11 @@ internal fun pagesFraction(done: Int, count: Int?): Float? = count?.takeIf { it 
 internal enum class DownloadFilter { ALL, COMICS, VIDEOS, IN_PROGRESS }
 
 /** The chips to offer for [rows]: Comics and Videos only when both kinds are there, as either alone would show what All does. */
-internal fun downloadFilters(rows: List<DownloadEntry>): List<DownloadFilter> =
-    if (rows.any { it.type.paged } && rows.any { !it.type.paged }) {
-        DownloadFilter.entries
-    } else {
-        listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS)
-    }
+internal fun downloadFilters(rows: List<DownloadEntry>): List<DownloadFilter> = if (rows.any { it.type.paged } && rows.any { !it.type.paged }) {
+    DownloadFilter.entries
+} else {
+    listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS)
+}
 
 /** Queued, running or paused: still on its way. */
 internal val DownloadEntry.inProgress: Boolean

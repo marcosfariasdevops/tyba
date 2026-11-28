@@ -55,7 +55,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_completed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_entries
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_lists
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_mean
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_rated
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_rated_mean
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_scores
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_works
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_years
 import org.jetbrains.compose.resources.stringResource
 
 /**
