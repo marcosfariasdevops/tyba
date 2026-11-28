@@ -66,11 +66,11 @@ abstract class CoverageRatchet : DefaultTask() {
                 val total = covered + mine.sumOf { it[type]?.second ?: 0 }
                 val percent = if (total == 0L) 100.0 else 100.0 * covered / total
                 val floor = floors.getProperty("$module.$key").toDouble()
-                val shown = "%.1f".format(java.util.Locale.ROOT, percent)
+                val shown = "%.2f".format(java.util.Locale.ROOT, percent)
                 logger.lifecycle("$module $key coverage $shown% (floor $floor%)")
                 when {
                     percent < floor -> "$module $key coverage $shown% is below its floor of $floor%"
-                    percent >= floor + 1 -> null.also { logger.lifecycle("  raise $module.$key to ${percent.toInt()} in config/coverage/floors.properties") }
+                    percent >= floor + 1 -> null.also { logger.lifecycle("  raise $module.$key to ${"%.1f".format(java.util.Locale.ROOT, percent - 0.5)} in config/coverage/floors.properties") }
                     else -> null
                 }
             }
