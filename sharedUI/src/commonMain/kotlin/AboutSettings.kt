@@ -136,17 +136,17 @@ internal data class ChangelogRelease(val title: String, val lines: List<String>)
 internal fun parseChangelog(text: String): List<ChangelogRelease> {
     val releases = mutableListOf<ChangelogRelease>()
     var title: String? = null
-    var lines = mutableListOf<String>()
+    val lines = mutableListOf<String>()
     for (line in text.lineSequence()) {
         if (line.startsWith("## ")) {
-            title?.let { releases += ChangelogRelease(it, lines) }
+            title?.let { releases += ChangelogRelease(it, lines.toList()) }
             title = line.removePrefix("## ").trim()
-            lines = mutableListOf()
+            lines.clear()
         } else if (title != null) {
             lines += line
         }
     }
-    title?.let { releases += ChangelogRelease(it, lines) }
+    title?.let { releases += ChangelogRelease(it, lines.toList()) }
     return releases
 }
 

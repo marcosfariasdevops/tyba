@@ -332,6 +332,11 @@ public class SyncService(
      * With [expect], an address that leads to another device is skipped (a scanned [PairLink]). Does nothing while a pairing runs.
      */
     public suspend fun pair(vararg addresses: String, expect: String? = null) {
+        pair(addresses.asList(), expect)
+    }
+
+    /** [pair] with the [addresses] already in a list, so a caller holding one does not copy it into a vararg. */
+    public suspend fun pair(addresses: List<String>, expect: String? = null) {
         start()
         if (!pairingSession.claim()) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }

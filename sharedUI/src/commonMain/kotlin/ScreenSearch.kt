@@ -66,7 +66,7 @@ internal enum class BarKind { Small, Search, Medium }
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 internal class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
-    val connection: NestedScrollConnection get() = (top?.nestedScrollConnection ?: search?.nestedScrollConnection)!!
+    val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
 }
 
 /** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */

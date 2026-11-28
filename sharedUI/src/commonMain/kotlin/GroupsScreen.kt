@@ -343,7 +343,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                                 trailing = {
                                     CategoryMenu(
                                         isHidden,
-                                        onHide = { scope.launch { library.setCategoryHidden(c.autoCategory!!, !isHidden) } },
+                                        onHide = { scope.launch { library.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) } },
                                         onCopy = {
                                             scope.launch {
                                                 notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))

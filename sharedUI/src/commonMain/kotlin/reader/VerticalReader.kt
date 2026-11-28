@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -197,4 +198,5 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
 
 /** How many pixels [dp] is, for the slice decode width. */
 @Composable
+@ReadOnlyComposable
 internal fun columnPx(windowWidth: Dp): Int = with(LocalDensity.current) { minOf(windowWidth, ReadableColumn).roundToPx() }

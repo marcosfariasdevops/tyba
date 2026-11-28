@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,6 +161,7 @@ private fun CreatorTab.label() = stringResource(
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
 @Composable
+@ReadOnlyComposable
 private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
 
 /** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */

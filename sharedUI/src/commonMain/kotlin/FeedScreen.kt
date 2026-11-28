@@ -138,6 +138,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
@@ -156,7 +157,7 @@ internal fun duration(s: Long): String {
     val h = s / 3600
     val m = s / 60 % 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    return if (h > 0) "%d:%02d:%02d".format(Locale.getDefault(), h, m, sec) else "%d:%02d".format(Locale.getDefault(), m, sec)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)

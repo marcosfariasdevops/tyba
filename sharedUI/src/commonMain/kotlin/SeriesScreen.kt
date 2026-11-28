@@ -540,7 +540,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
         }
 
         else -> {
-            items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(checkNotNull(page).items, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
                     play, { open(play) }, layout,

@@ -158,7 +158,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                         enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
-                st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
+                st.typed?.let { t ->
+                    val result = t.result
+                    if (result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(result, expected = null)
+                }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },

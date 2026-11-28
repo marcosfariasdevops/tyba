@@ -210,9 +210,11 @@ fun SeekBar(
     val rise by animateFloatAsState(if (using && (heat != null || moments.isNotEmpty())) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
     fun near(f: Float, widthPx: Float) = nearestMoment(moments, f, widthPx, reachPx, ::frac)
 
-    var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
-    if (!compact) {
-        m = m.semantics {
+    val base = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
+    val m = if (compact) {
+        base
+    } else {
+        base.semantics {
             contentDescription = desc
             stateDescription = state
             progressBarRangeInfo = ProgressBarRangeInfo(

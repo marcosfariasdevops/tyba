@@ -432,7 +432,7 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
 internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
     PeerState.PROBLEM, PeerState.PAUSED -> null
     PeerState.SYNCING, PeerState.CONNECTED -> p.status.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
-    PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+    PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(checkNotNull(p.lastSeenAtMillis)))
     PeerState.UNREACHABLE -> stringResource(Res.string.devices_unreachable)
     PeerState.NEVER_SEEN -> stringResource(Res.string.sync_never_seen)
 }
@@ -522,7 +522,7 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         others.forEach { f ->
-                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray(), expect = f.deviceId) } })
+                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(f.addresses, expect = f.deviceId) } })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)
