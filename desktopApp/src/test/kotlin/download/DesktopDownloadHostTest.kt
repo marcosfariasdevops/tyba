@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -17,6 +18,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class DesktopDownloadHostTest {
+    private fun cpuPool(dispatcher: CoroutineDispatcher = Dispatchers.Default) = dispatcher
+
+    private fun ioPool(dispatcher: CoroutineDispatcher = Dispatchers.IO) = dispatcher
+
     @Test fun unmeteredFollowsTheFlag() {
         val metered = MutableStateFlow(false)
         val host = DesktopDownloadHost(File("."), metered)
@@ -34,7 +39,7 @@ class DesktopDownloadHostTest {
             setExecutable(true)
         }
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path)
-        val job = launch(Dispatchers.Default) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
+        val job = launch(cpuPool()) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         withTimeout(5_000) { job.cancelAndJoin() }
@@ -52,7 +57,7 @@ class DesktopDownloadHostTest {
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path)
         repeat(30) {
             val failure = CompletableDeferred<Throwable?>()
-            val job = launch(Dispatchers.Default + SupervisorJob()) {
+            val job = launch(cpuPool() + SupervisorJob()) {
                 try {
                     host.mux(File("v"), File("a"), File(dir, "out.mkv"))
                 } catch (e: Throwable) {
@@ -79,14 +84,14 @@ class DesktopDownloadHostTest {
         val gate = java.util.concurrent.CountDownLatch(1)
         val held = java.util.concurrent.CountDownLatch(spare)
         val blockers = List(spare) {
-            launch(Dispatchers.IO) {
+            launch(ioPool()) {
                 held.countDown()
                 gate.await()
             }
         }
         held.await()
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), ffmpeg = script.path)
-        val job = launch(Dispatchers.Default) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
+        val job = launch(cpuPool()) { host.mux(File("v"), File("a"), File(dir, "out.mkv")) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         job.cancel()

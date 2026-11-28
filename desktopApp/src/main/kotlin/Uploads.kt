@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedui.newUploadsSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.openActionLabel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,9 +25,16 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** While new-upload notifications are on, a refresh round every [BackgroundCheckPref], open window or not; [quiet] says the user is looking at the app. */
-fun watchUploads(library: Library, scope: CoroutineScope, tray: TrayState, quiet: () -> Boolean, open: (List<FeedItem>) -> Unit) {
+fun watchUploads(
+    library: Library,
+    scope: CoroutineScope,
+    tray: TrayState,
+    quiet: () -> Boolean,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    open: (List<FeedItem>) -> Unit,
+) {
     val targets = NotificationTargets(open)
-    library.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets) }
+    library.onNewUploads = { items -> if (!quiet()) notify(items, tray, targets, ioDispatcher) }
     scope.launch {
         combine(library.pref(NewUploadsPref), library.pref(BackgroundCheckPref)) { on, every -> on to every }.collectLatest { (on, every) ->
             while (on) {
@@ -37,14 +45,14 @@ fun watchUploads(library: Library, scope: CoroutineScope, tray: TrayState, quiet
     }
 }
 
-private suspend fun notify(items: List<FeedItem>, tray: TrayState, targets: NotificationTargets) {
+private suspend fun notify(items: List<FeedItem>, tray: TrayState, targets: NotificationTargets, ioDispatcher: CoroutineDispatcher) {
     val (title, body) = if (items.size == 1) {
         items[0].creatorName to items[0].title
     } else {
         newUploadsSummary(items.size) to items.take(NEW_UPLOADS_SHOWN).joinToString("\n") { "${it.creatorName}: ${it.title}" }
     }
     val label = openActionLabel()
-    val id = withContext(Dispatchers.IO) {
+    val id = withContext(ioDispatcher) {
         targets.listen()
         freedesktopNotify(title, body, label)
     }

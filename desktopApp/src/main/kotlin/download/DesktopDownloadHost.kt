@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,6 +24,7 @@ class DesktopDownloadHost(
     private val metered: StateFlow<Boolean>,
     private val ffmpeg: String = "ffmpeg",
     private val ffprobe: String = "ffprobe",
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : DownloadHost {
     override fun locations() = listOf(
         DownloadLocation(File(dataDir, "downloads").absolutePath),
@@ -48,7 +50,7 @@ class DesktopDownloadHost(
     /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
     private suspend fun run(cmd: String, args: List<String>, onLine: (String) -> Unit = {}): String {
         val proxy = currentCoroutineContext()[RelayContext]?.proxy?.url ?: ProxyBridge.shared.url()
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy) }.start()
             try {
                 coroutineScope {

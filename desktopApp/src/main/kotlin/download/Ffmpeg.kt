@@ -27,20 +27,24 @@ internal fun probeArgs(url: String, headers: Map<String, String>): List<String> 
 /** Parses ffprobe's default writer output ("[STREAM]", "index=0", "codec_type=video", "height=1080", "bit_rate=N/A", "[/STREAM]"). */
 internal fun parseProbe(output: String): List<ProbedStream> {
     val out = mutableListOf<ProbedStream>()
-    var kv: MutableMap<String, String>? = null
+    val kv = mutableMapOf<String, String>()
+    var inStream = false
     for (line in output.lineSequence().map { it.trim() }) {
         when {
-            line == "[STREAM]" -> kv = mutableMapOf()
-
-            line == "[/STREAM]" -> {
-                kv?.let { m ->
-                    val index = m["index"]?.toIntOrNull()
-                    if (index != null) out += ProbedStream(index, m["codec_type"] ?: "", m["height"]?.toIntOrNull(), m["bit_rate"]?.toLongOrNull())
-                }
-                kv = null
+            line == "[STREAM]" -> {
+                kv.clear()
+                inStream = true
             }
 
-            kv != null && '=' in line -> kv[line.substringBefore('=')] = line.substringAfter('=')
+            line == "[/STREAM]" -> {
+                if (inStream) {
+                    val index = kv["index"]?.toIntOrNull()
+                    if (index != null) out += ProbedStream(index, kv["codec_type"] ?: "", kv["height"]?.toIntOrNull(), kv["bit_rate"]?.toLongOrNull())
+                }
+                inStream = false
+            }
+
+            inStream && '=' in line -> kv[line.substringBefore('=')] = line.substringAfter('=')
         }
     }
     return out

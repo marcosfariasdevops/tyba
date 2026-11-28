@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -41,7 +42,9 @@ class MpvLiveSeekTest {
     private val playlist = "#EXTM3U\n" + "#EXTINF:5.0,\nseg.ts\n".repeat(720)
     private var now = 0L
     private val mpv = RecordingMpv()
-    private val engine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false, fetch = { _, _, _ -> playlist }, io = Dispatchers.Unconfined, nanoTime = { now })
+    private val engine = inlineEngine()
+
+    private fun inlineEngine(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = MpvEngine(CoroutineScope(dispatcher), mpv, autoPoll = false, fetch = { _, _, _ -> playlist }, io = dispatcher, nanoTime = { now })
     private val hour = 3_600_000L
 
     private fun openLive() {

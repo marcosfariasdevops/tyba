@@ -32,6 +32,7 @@ class MpvEngine internal constructor(
     autoPoll: Boolean,
     private val fetch: (String, Map<String, String>, OkHttpClient?) -> String? = ::fetchText,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nanoTime: () -> Long = System::nanoTime,
     private val proxy: () -> String? = { ProxyBridge.shared.url() },
 ) : PlayerEngine {
@@ -104,7 +105,7 @@ class MpvEngine internal constructor(
     @Volatile private var released = false
 
     private val pollJob: Job? = if (autoPoll) {
-        scope.launch(Dispatchers.Default) {
+        scope.launch(defaultDispatcher) {
             while (true) {
                 delay(250)
                 synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
@@ -152,7 +153,8 @@ class MpvEngine internal constructor(
         source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
         set("demuxer-lavf-o", "")
-        val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
+        val audioUrl = source.audioUrl
+        val path = if (audioUrl != null) edlOf(source.url, audioUrl) else source.url
         loadedPath = path
         staleEntry = prop("playlist/0/id")
         variants = emptyList()
@@ -434,7 +436,7 @@ class MpvEngine internal constructor(
         port.close()
     }
 
-    suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
+    suspend fun screenshot(file: File): Boolean = withContext(io) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
         repeat(12) {
             if (file.exists()) return@withContext true

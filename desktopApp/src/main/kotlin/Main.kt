@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,6 +62,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayDevices
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayTexts
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
@@ -78,6 +81,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
 internal val TrayAnnouncedPref = boolPref("${DEVICE_PREFIX}desktop.trayAnnounced", PrefScope.DEVICE, false)
+
+private suspend fun <T> onIo(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, block: suspend CoroutineScope.() -> T): T = withContext(ioDispatcher, block)
 
 fun main() {
     val scope = MainScope()
@@ -191,17 +196,17 @@ fun main() {
         val latestEntries by rememberUpdatedState(entries)
         LaunchedEffect(trayShown, native) {
             if (!trayShown || !native) return@LaunchedEffect
-            val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, latestEntries, show) }.getOrNull() }
+            val item = onIo { runCatching { SniTray.show("Tyba", trayIcon, latestEntries, show) }.getOrNull() }
             if (item == null) {
                 visibility.nativeTrayLost()
                 return@LaunchedEffect
             }
             try {
-                withContext(Dispatchers.IO) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
+                onIo { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
                 // why: device states and texts change while the tray lives; each change goes out as LayoutUpdated so the host redraws
-                snapshotFlow { latestEntries }.collect { next -> withContext(Dispatchers.IO) { runCatching { item.update(next) } } }
+                snapshotFlow { latestEntries }.collect { next -> onIo { runCatching { item.update(next) } } }
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) { item.close() }
+                withContext(NonCancellable) { onIo { item.close() } }
             }
         }
         val close: () -> Unit = {
@@ -217,13 +222,17 @@ fun main() {
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(Unit) { Diagnostics.fact("render", window.renderApi.name) }
-            LaunchedEffect(visible, shown.raise) {
+            DisposableEffect(Unit) {
+                Diagnostics.fact("render", window.renderApi.name)
+                onDispose { }
+            }
+            DisposableEffect(visible, shown.raise) {
                 if (visible) {
                     state.isMinimized = false
                     window.toFront()
                     window.requestFocus()
                 }
+                onDispose { }
             }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)
