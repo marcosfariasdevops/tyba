@@ -613,8 +613,9 @@ public class PlayerController internal constructor(
                 val np = _nowPlaying.value ?: return
                 val cur = engine.state.value
                 val total = cur.durationMillis
-                // why: a VBR file without a seek header reports an estimated duration, so a real end can fall short of it by a few percent
-                if (!np.live && total != null && total - cur.positionMillis > maxOf(PREMATURE_END_MILLIS, total / PREMATURE_END_FRACTION)) {
+                // why: a VBR file without a seek header reports an estimated duration, so a real end can fall short of it by a few percent, capped so a long film's dropped last minutes still count as a failure
+                val margin = maxOf(PREMATURE_END_MILLIS, minOf(total?.div(PREMATURE_END_FRACTION) ?: 0, PREMATURE_END_CAP_MILLIS))
+                if (!np.live && total != null && total - cur.positionMillis > margin) {
                     record(np, cur.positionMillis, total)
                     val message = "The stream stopped before the end"
                     _nowPlaying.value = np.copy(error = message)
@@ -647,6 +648,7 @@ public class PlayerController internal constructor(
 
 // why: a dropped connection makes the engine report EOF before the real end; a real end can also come a little early (duration rounding)
 private const val PREMATURE_END_MILLIS = 2_000L
-private const val PREMATURE_END_FRACTION = 10
+private const val PREMATURE_END_FRACTION = 20
+private const val PREMATURE_END_CAP_MILLIS = 60_000L
 
 public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> = if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()

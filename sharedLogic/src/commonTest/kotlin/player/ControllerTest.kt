@@ -282,6 +282,18 @@ class ControllerTest {
         assertEquals(true, l.row("a")?.finished)
     }
 
+    @Test fun aLongItemDroppedMinutesBeforeItsEndIsNotFinished() = runTest {
+        val (l, e, c) = setup()
+        l.enqueue(rss("b"))
+        until { e.navigation == (false to true) }
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, started = true, playing = true, positionMillis = 6_600_000, durationMillis = 7_200_000)
+        c.onEvent(EngineEvent.Ended)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+        assertNotEquals(true, l.row("a")?.finished)
+        assertNotNull(c.nowPlaying.value!!.error)
+    }
+
     @Test fun theQueueStopsBeforeAComicAndHandsItToTheSink() = runTest {
         val (l, _, c) = setup()
         val handed = mutableListOf<String>()
