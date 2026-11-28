@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -22,7 +22,7 @@ private class Bounds(val placement: WindowPlacement, val position: WindowPositio
 @Composable
 fun FrameWindowScope.PipGeometry(pip: Boolean, state: WindowState, platform: PlayerPlatform) {
     val saved = remember { arrayOfNulls<Bounds>(1) }
-    LaunchedEffect(pip) {
+    DisposableEffect(pip) {
         if (pip) {
             saved[0] = Bounds(state.placement, state.position, state.size)
             // WHY: lower the minimum first, AWT clamps a smaller size to it
@@ -51,5 +51,6 @@ fun FrameWindowScope.PipGeometry(pip: Boolean, state: WindowState, platform: Pla
             saved[0] = null
             window.minimumSize = Dimension(640, 480)
         }
+        onDispose { }
     }
 }

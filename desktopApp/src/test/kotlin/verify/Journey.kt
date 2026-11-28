@@ -83,6 +83,7 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
 import java.awt.image.BufferedImage
 import java.io.File
+import java.util.Locale
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
@@ -143,7 +144,7 @@ class Journey {
             deleteRecursively()
             mkdirs()
         }
-        val names = (1..3).map { "%03d.png".format(it) }
+        val names = (1..3).map { "%03d.png".format(Locale.ROOT, it) }
         names.forEachIndexed { i, name ->
             val img = BufferedImage(1000, 1500, BufferedImage.TYPE_INT_RGB)
             val g = img.createGraphics()
@@ -167,6 +168,10 @@ class Journey {
             ),
         )
     }
+
+    private fun backgroundScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private fun ioScope(dispatcher: CoroutineDispatcher = Dispatchers.IO) = CoroutineScope(SupervisorJob() + dispatcher)
 
     @Test
     fun run() {
@@ -195,8 +200,8 @@ class Journey {
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation(File(out, "downloads").path))),
-            CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            backgroundScope(),
+            newLibrary = { d, clock -> Library(d, scope = ioScope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
@@ -255,7 +260,7 @@ class Journey {
 
     private fun ComposeUiTest.capture(name: String) {
         settle(1000)
-        val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(++shots, name)
+        val base = if (name == "final" || name.startsWith("FAILED")) name else "%02d-%s".format(Locale.ROOT, ++shots, name)
         ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$base.png"))
         File(out, "$base.tree.txt").writeText(onAllNodes(isRoot()).printToString(Int.MAX_VALUE))
         log("      shot $base.png, $base.tree.txt")

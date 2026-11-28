@@ -14,6 +14,7 @@ import androidx.media3.muxer.MediaMuxerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -23,7 +24,10 @@ import java.nio.ByteBuffer
 import kotlin.coroutines.coroutineContext
 
 /** Android [DownloadHost]: app-specific external volumes, unmetered check, Media3 MP4 muxer. Pass the application context. */
-class AndroidDownloadHost(private val context: Context) : DownloadHost {
+class AndroidDownloadHost(
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : DownloadHost {
     override fun locations(): List<DownloadLocation> {
         val sm = context.getSystemService(StorageManager::class.java)
         val list = context.getExternalFilesDirs(null).filterNotNull().map { File(it, "downloads") }
@@ -40,7 +44,7 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
     override val manifests: ManifestFetcher? = null
 
     @OptIn(UnstableApi::class)
-    override suspend fun mux(video: File, audio: File, out: File) = withContext(Dispatchers.IO) {
+    override suspend fun mux(video: File, audio: File, out: File) = withContext(ioDispatcher) {
         val ex = arrayOf(MediaExtractor(), MediaExtractor())
         var muxer: MediaMuxerCompat? = null
         try {
@@ -55,10 +59,10 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
                 formats[i] = e.getTrackFormat(t)
             }
             muxer = MediaMuxerCompat(out.path, MediaMuxerCompat.OUTPUT_FORMAT_MP4)
-            val tracks = IntArray(2) { muxer.addTrack(formats[it]!!) }
+            val tracks = IntArray(2) { muxer.addTrack(checkNotNull(formats[it]) { "track format missing" }) }
             muxer.start()
             // getSampleSize needs API 28 (minSdk 26): start from the tracks' declared max sample size.
-            val declared = formats.maxOf { f -> if (f!!.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0 }
+            val declared = formats.filterNotNull().maxOf { f -> if (f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 0 }
             var buf = ByteBuffer.allocateDirect(maxOf(1 shl 20, declared))
             val info = MediaCodec.BufferInfo()
             val ended = BooleanArray(2)

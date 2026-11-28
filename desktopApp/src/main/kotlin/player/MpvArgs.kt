@@ -48,10 +48,11 @@ internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
 internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPerSecond: Long?): String? {
     val audio = tracks.filter { it.type == "audio" }
     val p = language?.substringBefore('-')?.lowercase()
-    val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }.filter { it.bitsPerSecond != null }
-    if (pool.map { it.bitsPerSecond }.distinct().size < 2) return null
-    val under = pool.filter { maxBitsPerSecond == null || it.bitsPerSecond!! <= maxBitsPerSecond }
-    return (under.maxByOrNull { it.bitsPerSecond!! } ?: pool.minBy { it.bitsPerSecond!! }).id
+    val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }
+        .mapNotNull { track -> track.bitsPerSecond?.let { track to it } }
+    if (pool.map { it.second }.distinct().size < 2) return null
+    val under = pool.filter { maxBitsPerSecond == null || it.second <= maxBitsPerSecond }
+    return (under.maxByOrNull { it.second } ?: pool.minBy { it.second }).first.id
 }
 
 /** One entry of an HLS master playlist. */
@@ -105,11 +106,11 @@ internal fun hlsOpenPath(master: String, masterUrl: String, rate: String, langua
 internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
     // why: mpv opens the variant with the highest BANDWIDTH at or under the value, so the pick's own bandwidth opens the pick even when
     // a taller variant has a lower bandwidth (VP9 next to AVC); only another variant with the same bandwidth can open instead
-    val sized = variants.filter { it.height != null }
+    val sized = variants.mapNotNull { variant -> variant.height?.let { variant to it } }
     if (sized.isEmpty()) return "max"
-    val under = sized.filter { maxHeight == null || it.height!! <= maxHeight }
-    val height = under.maxOfOrNull { it.height!! } ?: sized.minOf { it.height!! }
-    return sized.filter { it.height == height }.maxOf { it.bandwidth }.toString()
+    val under = sized.filter { maxHeight == null || it.second <= maxHeight }
+    val height = under.maxOfOrNull { it.second } ?: sized.minOf { it.second }
+    return sized.filter { it.second == height }.maxOf { it.first.bandwidth }.toString()
 }
 
 /** mpv command-line quoting. */

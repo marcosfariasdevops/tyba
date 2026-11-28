@@ -48,8 +48,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val pages = it.pageCount
             when {
                 pages != null && pages > 0 -> it.pagesDone.toDouble() / pages
-                (it.totalBytes ?: 0) > 0 -> it.downloadedBytes.toDouble() / it.totalBytes!!
-                else -> null
+                else -> it.totalBytes?.takeIf { total -> total > 0 }?.let { total -> it.downloadedBytes.toDouble() / total }
             }
         }
         val known = running.isNotEmpty() && fractions.all { it != null }

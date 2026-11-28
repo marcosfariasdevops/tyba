@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineContract
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
@@ -28,7 +29,9 @@ private class TestMpv : MpvPort {
 
 class MpvEngineContractTest : EngineContract() {
     private val mpv = TestMpv()
-    override fun engine(): PlayerEngine = MpvEngine(CoroutineScope(Dispatchers.Unconfined), mpv, autoPoll = false)
+    override fun engine(): PlayerEngine = engineOn()
+
+    private fun engineOn(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = MpvEngine(CoroutineScope(dispatcher), mpv, autoPoll = false)
     override suspend fun startPlayback(e: PlayerEngine) {
         mpv.props["time-pos"] = "1.0"
         mpv.props["core-idle"] = "no"

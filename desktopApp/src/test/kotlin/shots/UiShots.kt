@@ -78,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.Scenario
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -139,6 +140,12 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
+    private fun backgroundScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private fun ioScope(dispatcher: CoroutineDispatcher = Dispatchers.IO) = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private fun mainOn(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = Dispatchers.setMain(dispatcher)
+
     private fun env(seed: Boolean): Env {
         val db = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path).setDriver(BundledSQLiteDriver()).build() else testDatabase()
         val platform = ShotsPlatform()
@@ -146,8 +153,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
-            CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            backgroundScope(),
+            newLibrary = { d, clock -> Library(d, scope = ioScope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
@@ -244,7 +251,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     @Test
     fun all() {
         // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        mainOn()
         shot("feed-auto")
         listOf(
             "feed-1" to FeedDensity(columns = 1),

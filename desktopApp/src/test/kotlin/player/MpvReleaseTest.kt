@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -47,9 +48,11 @@ private class ClosingMpv : MpvPort {
 }
 
 class MpvReleaseTest {
+    private fun threadedScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(dispatcher)
+
     @Test fun noPortCallAfterRelease() {
         val mpv = ClosingMpv()
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = threadedScope()
         try {
             val e = MpvEngine(scope, mpv, autoPoll = true, fetch = { _, _, _ -> null })
             e.load(MediaSource("https://x/v.mp4", StreamKind.PROGRESSIVE, title = "t"))
