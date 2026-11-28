@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -103,7 +104,10 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             }
         }
     }
-    LaunchedEffect(route) { load(more = false) }
+    DisposableEffect(route) {
+        load(more = false)
+        onDispose {}
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth

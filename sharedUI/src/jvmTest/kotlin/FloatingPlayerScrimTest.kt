@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,7 +23,10 @@ class FloatingPlayerScrimTest {
         setContent {
             TestHost(library) {
                 val player = LocalPlayerUi.current
-                LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                DisposableEffect(Unit) {
+                    player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    onDispose {}
+                }
                 FloatingPlayer(player, Modifier)
             }
         }

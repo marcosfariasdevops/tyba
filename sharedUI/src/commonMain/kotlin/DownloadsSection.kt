@@ -49,6 +49,7 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -215,7 +216,10 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val series = remember(loaded) { loaded?.let(::seriesDownloads).orEmpty() }
     val selected = series.firstOrNull { it.key == selectedKey }
     // why: deleting a series' last chapter leaves nothing to show, so its detail closes
-    LaunchedEffect(loaded, selected) { if (loaded != null && selectedKey != null && selected == null) selectedKey = null }
+    DisposableEffect(loaded, selected) {
+        if (loaded != null && selectedKey != null && selected == null) selectedKey = null
+        onDispose {}
+    }
     val wide = paneSizeClass(width).atLeastExpanded
 
     if (!wide && selected != null) {

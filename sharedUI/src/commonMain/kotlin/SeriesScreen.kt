@@ -478,9 +478,18 @@ internal fun rememberSeriesBody(
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsState()
     val series = info?.series
-    LaunchedEffect(holder, series) { holder.show(series) }
-    LaunchedEffect(st.chosenSection) { st.chosenSection?.let { savedSection = it } }
-    LaunchedEffect(st.chosenVolume) { st.chosenVolume?.let { savedVolume = it } }
+    DisposableEffect(holder, series) {
+        holder.show(series)
+        onDispose {}
+    }
+    DisposableEffect(st.chosenSection) {
+        st.chosenSection?.let { savedSection = it }
+        onDispose {}
+    }
+    DisposableEffect(st.chosenVolume) {
+        st.chosenVolume?.let { savedVolume = it }
+        onDispose {}
+    }
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
     LaunchedEffect(reload) {
@@ -556,7 +565,10 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
             if (more != null) {
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    LaunchedEffect(more) { b.more(section.id) }
+                    DisposableEffect(more) {
+                        b.more(section.id)
+                        onDispose {}
+                    }
                     Box(Modifier.fillMaxWidth().height(48.dp))
                 }
             }

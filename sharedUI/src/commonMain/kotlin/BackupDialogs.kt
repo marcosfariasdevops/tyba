@@ -25,6 +25,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -177,7 +178,10 @@ internal fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupS
     val short = password.isNotEmpty() && password.length < BACKUP_PASSWORD_MIN
     val mismatch = repeat.isNotEmpty() && repeat != password
     val encrypted = password.length >= BACKUP_PASSWORD_MIN && repeat == password
-    LaunchedEffect(encrypted) { if (!encrypted) picked.remove(BackupSection.SECRETS) }
+    DisposableEffect(encrypted) {
+        if (!encrypted) picked.remove(BackupSection.SECRETS)
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.data_backup_title)) },

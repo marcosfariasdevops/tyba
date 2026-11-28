@@ -57,9 +57,11 @@ internal expect fun systemReducedMotion(): Boolean
 internal fun reduceMotion(): Boolean = LocalAccessibility.current.reduceMotion
 
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.itemMotion(scope: LazyGridItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.itemMotion(scope: LazyItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 // why: M3 motion keeps a screen change near 300 ms; 700 ms kept both screens composed and drawn on slow tablet GPUs.

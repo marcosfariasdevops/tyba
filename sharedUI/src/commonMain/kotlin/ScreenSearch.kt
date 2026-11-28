@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -154,9 +155,10 @@ internal fun ScreenSearchBar(
     val expanded = !inline && state.targetValue == SearchBarValue.Expanded
     var wasExpanded by remember { mutableStateOf(false) }
     // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
-    LaunchedEffect(expanded) {
+    DisposableEffect(expanded) {
         if (wasExpanded && !expanded && spec.clearOnCollapse) spec.onQuery("")
         wasExpanded = expanded
+        onDispose {}
     }
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(

@@ -66,6 +66,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -567,7 +568,10 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
     val title = stringResource(if (draft.groupId == null) Res.string.groups_new else Res.string.groups_edit)
     val model = grouped
-    LaunchedEffect(model, categories) { if (model != null) draft.load(model.copy(channelCategories = categories)) }
+    DisposableEffect(model, categories) {
+        if (model != null) draft.load(model.copy(channelCategories = categories))
+        onDispose {}
+    }
     if (model == null || !draft.ready) {
         Column(Modifier.fillMaxSize()) { AppBar(title, onLeave) }
         return

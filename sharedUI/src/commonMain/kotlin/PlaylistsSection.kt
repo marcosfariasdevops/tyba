@@ -64,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -217,7 +218,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     var renamingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<PlaylistFolder?>(null) }
     val folders by remember { library.playlistFolders() }.collectAsState(emptyList())
-    LaunchedEffect(folders, folder) { if (folder != null && folders.none { it.folder.id == folder }) folder = null }
+    DisposableEffect(folders, folder) {
+        if (folder != null && folders.none { it.folder.id == folder }) folder = null
+        onDispose {}
+    }
     val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
     val d = density ?: LayoutScreen.PLAYLISTS.default
     val contentsDensity by remember { library.density(LayoutScreen.PLAYLIST) }.collectAsState(null)
@@ -279,7 +283,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     } else {
         val summary = summaries?.firstOrNull { it.playlist.id == id }
         val playlist = summary?.playlist
-        LaunchedEffect(summaries, id) { if (summaries != null && playlist == null) open = null }
+        DisposableEffect(summaries, id) {
+            if (summaries != null && playlist == null) open = null
+            onDispose {}
+        }
         BackHandler { open = null }
         val items by remember(id) { library.playlistItems(id) }.collectAsState(null)
         val entries = remember(items) { items?.map { it.entry } }
@@ -289,9 +296,10 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         val sync: () -> Unit = { syncer.runIfIdle { library.syncPlaylist(id) } }
         val synced = playlist?.synced == true
         val unmatchedCount = remember(items) { items.orEmpty().count { it.unmatched } }
-        LaunchedEffect(id, synced) {
+        DisposableEffect(id, synced) {
             val at = playlist?.syncedAtMillis
             if (synced && (at == null || System.currentTimeMillis() - at >= SYNC_ON_OPEN_MILLIS)) sync()
+            onDispose {}
         }
         val play: (Boolean) -> Unit = { shuffle ->
             val all = entries.orEmpty().map { it.toPlayItem() }

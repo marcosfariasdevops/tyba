@@ -94,6 +94,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
@@ -1206,7 +1207,10 @@ internal fun LazyGridScope.pagedTail(
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsState()
-                LaunchedEffect(loaded) { list.nearEnd() }
+                DisposableEffect(loaded) {
+                    list.nearEnd()
+                    onDispose {}
+                }
             }
         }
     } else if (end != ListEnd.NONE) {
@@ -1223,7 +1227,10 @@ internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = 
     val loaded by list.loaded.collectAsState()
     when (end) {
         ListEnd.AUTO -> {
-            LaunchedEffect(loaded) { list.nearEnd() }
+            DisposableEffect(loaded) {
+                list.nearEnd()
+                onDispose {}
+            }
             Spacer(Modifier.fillMaxWidth().height(1.dp))
         }
 

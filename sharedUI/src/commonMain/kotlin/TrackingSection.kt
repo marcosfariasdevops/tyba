@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -267,9 +268,10 @@ private enum class TrackSort(val label: StringResource) {
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
     val rows by remember { library.trackedWorks() }.collectAsState(null)
     val onTagNow by rememberUpdatedState(onTag)
-    LaunchedEffect(rows, tag) {
+    DisposableEffect(rows, tag) {
         val current = rows
         if (tag != null && current != null && tag !in trackTags(current)) onTagNow(null)
+        onDispose {}
     }
     var typeName by rememberSaveable { mutableStateOf<String?>(null) }
     var tagStatusName by rememberSaveable(tag) { mutableStateOf<String?>(null) }

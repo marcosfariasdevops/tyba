@@ -340,9 +340,11 @@ private fun Pages(
     }
     // why: leaving inside the debounce would lose the last page, so it is written once more on the library's scope, which outlives this screen
     DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.recordPageProgress(chapter, seenNow, count) } } }
-    LaunchedEffect(page, imagesBlocked) {
-        if (imagesBlocked) return@LaunchedEffect
-        for (i in page + 1..minOf(page + PRELOAD_AHEAD, count - 1)) loader.enqueue(pageRequest(context, pages.images[i], pages.headers))
+    DisposableEffect(page, imagesBlocked) {
+        if (!imagesBlocked) {
+            for (i in page + 1..minOf(page + PRELOAD_AHEAD, count - 1)) loader.enqueue(pageRequest(context, pages.images[i], pages.headers))
+        }
+        onDispose {}
     }
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
@@ -366,7 +368,10 @@ private fun Pages(
     val rtl = mode == ReadingMode.PAGED_RTL
     val focus = remember { FocusRequester() }
     // why: the settings sheet takes the focus while open; the keys work again once it closes
-    LaunchedEffect(settingsOpen) { if (!settingsOpen) focus.requestFocus() }
+    DisposableEffect(settingsOpen) {
+        if (!settingsOpen) focus.requestFocus()
+        onDispose {}
+    }
     val moves = remember { Moves() }
     val onTap = { x: Float, y: Float ->
         when (tapAction(zones, mode, x, y)) {

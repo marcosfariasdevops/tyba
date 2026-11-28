@@ -168,16 +168,20 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     val sync = library.deviceSync
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(requestedDevicePage.value) {
+    DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             openId = it
             requestedDevicePage.value = null
         }
+        onDispose {}
     }
     val open = overview?.peers?.firstOrNull { it.device.id == openId }
     if (open != null) return DevicePage(library, open) { openId = null }
     // why: the device was removed while its page was open
-    LaunchedEffect(overview, openId) { if (overview != null && openId != null) openId = null }
+    DisposableEffect(overview, openId) {
+        if (overview != null && openId != null) openId = null
+        onDispose {}
+    }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
         LocalBackgroundReach.current?.let {

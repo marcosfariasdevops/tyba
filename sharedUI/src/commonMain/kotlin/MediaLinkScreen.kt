@@ -42,6 +42,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -295,7 +296,10 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     if (addingMember && l != null) AddMemberPicker(library, l) { addingMember = false }
     // why: removing members down to one removes the media link, so the page has nothing left to show
     val backNow by rememberUpdatedState(onBack)
-    LaunchedEffect(loaded) { if (loaded == null) backNow() }
+    DisposableEffect(loaded) {
+        if (loaded == null) backNow()
+        onDispose {}
+    }
 }
 
 /** The header: avatar, name, total watch time, the member chips (each opens its tab) and the page's actions. */

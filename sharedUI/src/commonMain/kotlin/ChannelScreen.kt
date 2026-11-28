@@ -35,6 +35,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
@@ -365,8 +366,9 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
     val more by holder.more.collectAsState()
     val tabs by holder.tabs.collectAsState()
     val uploads = info.uploads
-    LaunchedEffect(holder, info) {
+    DisposableEffect(holder, info) {
         info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+        onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
