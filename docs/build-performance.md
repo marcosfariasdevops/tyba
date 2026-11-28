@@ -37,7 +37,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 
 ## Tasks that run every time
 
-They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolvedDependenciesChecker`, `check*ComposeLibrariesCompatibility`, the `spotless*Check` tasks (`ratchetFrom` reads git) and `koverVerify`.
+They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolvedDependenciesChecker`, `check*ComposeLibrariesCompatibility`, the `spotless*Check` tasks (they read every Kotlin file) and `koverVerify`.
 
 ## CI
 
