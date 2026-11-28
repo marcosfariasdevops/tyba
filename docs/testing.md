@@ -44,6 +44,7 @@ At runtime:
 - Desktop: JFR and JDK Mission Control for CPU, memory and threads.
 
 ## On demand
-- Mutation testing: `./gradlew :sharedLogic:pitest`. It shows code the tests run but do not check.
+- Mutation testing: `./gradlew :sharedLogic:pitest` runs PIT on the jvm target and writes `sharedLogic/build/reports/pitest/index.html`. It shows code the tests run but do not check. It is not part of `check` or CI. Narrow it with `-Ppitest.packages=subtitle.*,lock.*` (packages under `io.gitlab.marcosfariasdev.tyba.sharedlogic`). A full run on `sharedLogic` takes over 25 minutes on a shared machine, so run it by package. `HandoffTest`, `LoopbackRedirectTest` and `player.ControllerTest` are excluded because PIT's single-JVM runs make them fail without any mutation.
+  - First score (`subtitle.*,lock.*,crash.*`, 2 minutes): 1084 mutants, 604 killed (56%), test strength 59%, line coverage 97%.
 - Long fuzzing runs: Jazzer with a time budget (see #300).
 - Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.

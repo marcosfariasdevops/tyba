@@ -1,4 +1,5 @@
 import org.gradle.api.provider.MapProperty
+import org.gradle.process.CommandLineArgumentProvider
 import java.util.Properties
 
 plugins {
@@ -86,4 +87,58 @@ room { schemaDirectory("$projectDir/schemas") }
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
+}
+
+// why: info.solidsoft.pitest only registers its tasks on the java and Android plugins, so it does nothing on a Kotlin Multiplatform module; this runs PIT's command line over the jvm target instead
+val pitest = configurations.create("pitest") { isCanBeConsumed = false }
+
+dependencies {
+    pitest(libs.pitest.command.line)
+    pitest(libs.pitest.junit5)
+    pitest(libs.junit.jupiter.engine)
+    pitest(libs.junit.platform.launcher)
+}
+
+/** PIT's arguments for the jvm target: the classes it mutates, the tests it runs and the classpath of both. */
+class PitestArguments(
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val classpath: FileCollection,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val sources: FileCollection,
+    @get:Input val packages: List<String>,
+    @get:Internal val reportDir: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments() =
+        listOf(
+            "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
+            "--targetTests", "io.gitlab.marcosfariasdev.tyba.sharedlogic.*",
+            "--classPath", classpath.files.joinToString(","),
+            "--sourceDirs", sources.files.joinToString(","),
+            "--reportDir", reportDir.path,
+            "--outputFormats", "HTML,XML",
+            "--timestampedReports", "false",
+            "--threads", "2",
+            "--jvmArgs", "-Xmx768m",
+            "--excludedTestClasses", "*HandoffTest,*LoopbackRedirectTest,*player.ControllerTest",
+        )
+}
+
+// why: Mutation testing, on demand and not part of check: `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*]` (ADR 0099). Reports to build/reports/pitest.
+tasks.register<JavaExec>("pitest") {
+    group = "verification"
+    description = "Mutates :sharedLogic's jvm classes and reports the mutants its jvmTest tests do not kill."
+    val jvm = kotlin.jvm()
+    val main = jvm.compilations.getByName("main")
+    val test = jvm.compilations.getByName("test")
+    classpath = pitest
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    dependsOn(test.compileTaskProvider)
+    val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
+    jvmArgs("-Xmx768m")
+    argumentProviders.add(
+        PitestArguments(
+            classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
+            sources = files(kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs, kotlin.sourceSets.getByName("jvmMain").kotlin.srcDirs),
+            packages = providers.gradleProperty("pitest.packages").orElse("*").get().split(","),
+            reportDir = reportDir,
+        ),
+    )
 }
