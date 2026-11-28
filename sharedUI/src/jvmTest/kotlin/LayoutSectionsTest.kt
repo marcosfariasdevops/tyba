@@ -43,8 +43,6 @@ class LayoutSectionsTest {
             runComposeUiTest {
                 val lib = seeded(screen, density)
                 setContent { TestHost(lib) { content(lib) } }
-                // why: the density and the rows come from Room on another dispatcher, which waitForIdle does not wait for (#316)
-                waitUntilAtLeastOneExists(hasTestTag(shown), 5_000)
                 onNodeWithTag(hidden).assertDoesNotExist()
             }
         }

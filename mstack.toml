@@ -4,6 +4,10 @@ integration_branch = "dev"
 forge = "gitlab"
 stale_after_days = 30
 
+[hooks]
+# why: CI is the gate (#344); the push keeps only the checks that take seconds, the tests, coverage and the history scans run once, in CI
+pre_push_skip = ["jvm-check", "coverage", "secrets", "imports"]
+
 [checks]
 jvm-check = "./gradlew {gradle:check}"
 jvm-format = "./gradlew {gradle:spotlessCheck}"

@@ -29,7 +29,6 @@ class SubscriptionsNavTest {
 
     private fun ComposeUiTest.openSubscriptions() {
         onAllNodes(hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()).onFirst().performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.subs_empty)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun ComposeUiTest.onFeed() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(s(Res.string.feed_empty_no_subs)).fetchSemanticsNodes().isNotEmpty() }

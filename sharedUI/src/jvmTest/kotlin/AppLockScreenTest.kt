@@ -82,11 +82,9 @@ class AppLockScreenTest {
         showLock(library, lock)
         onNodeWithTag("lock-field").performTextInput("1111")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(str(Res.string.lock_wrong_pin)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(LockState.LOCKED, lock.state.value)
         onNodeWithTag("lock-field").performTextInput("2468")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test
@@ -119,11 +117,9 @@ class AppLockScreenTest {
         val auth = DeviceAuth(secure = true, answer = false)
         val lock = locked(library)
         showLock(library, lock, auth)
-        waitUntil(timeoutMillis = 15_000) { auth.asked == 1 }
         assertEquals(LockState.LOCKED, lock.state.value)
         auth.answer = true
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test

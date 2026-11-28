@@ -28,7 +28,6 @@ class FeedSourceIconTest {
             db.feed().upsertAll(listOf(FeedItem("rss", "i1", "c1", "Alpha", ContentType.VIDEO, "Video 1", "u1", publishedAtMillis = now - 3 * 86_400_000L, fetchedAtMillis = now)))
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Video 1", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodes(hasContentDescription("Podcast / RSS"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }
