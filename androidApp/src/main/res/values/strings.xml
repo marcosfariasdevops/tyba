@@ -19,4 +19,5 @@
         <item quantity="one">%1$d new upload</item>
         <item quantity="other">%1$d new uploads</item>
     </plurals>
+    <string name="scan_preview_description">Camera view for scanning a QR code</string>
 </resources>

@@ -16,4 +16,5 @@
     <plurals name="uploads_summary">
         <item quantity="other">%1$d 个新上传</item>
     </plurals>
+    <string name="scan_preview_description">用于扫描二维码的相机画面</string>
 </resources>
