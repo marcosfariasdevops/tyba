@@ -12,12 +12,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
 
 @OptIn(ExperimentalTestApi::class)
 class RefreshBoxTest {
@@ -69,14 +68,19 @@ class RefreshBoxTest {
     }
 
     @Test fun pullingDownOnARoundScreenStartsARefreshRound() = runComposeUiTest {
-        val library: Library = testLibrary()
-        val seen = mutableListOf<Boolean>()
-        val job = library.scope.launch { library.updates.collect { seen += it.running } }
+        // why: `updates` is a conflating StateFlow, so a short running=true can be missed; a round reads the clock, and a counter cannot be conflated
+        val clockReads = AtomicInteger()
+        val library: Library = testFixture(testDatabase()) { d, _ ->
+            coreTestLibrary(db = d, clock = {
+                clockReads.incrementAndGet()
+                System.currentTimeMillis()
+            })
+        }.library
         setContent { TestHost(library) { RoundRefreshBox(library) { list() } } }
-        onNodeWithTag("list").performTouchInput { swipeDown() }
         waitForIdle()
-        runBlocking { library.updates.first { !it.running } }
-        job.cancel()
-        assertTrue(true in seen)
+        val before = clockReads.get()
+        onNodeWithTag("list").performTouchInput { swipeDown() }
+        waitUntil(timeoutMillis = 10_000) { clockReads.get() > before }
+        waitUntil(timeoutMillis = 10_000) { !library.updates.value.running }
     }
 }
