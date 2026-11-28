@@ -98,6 +98,8 @@ tasks.named<Test>("jvmTest") {
     // why: without -Pfuzz Jazzer only replays the committed seeds (seconds); with it each @FuzzTest mutates inputs for its time budget
     if (providers.gradleProperty("fuzz").isPresent) {
         environment("JAZZER_FUZZ", "1")
+        // why: Jazzer runs one fuzz test per JVM and skips the rest, so each class gets its own
+        forkEvery = 1
         outputs.upToDateWhen { false }
     }
 }

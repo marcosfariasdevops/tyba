@@ -31,6 +31,11 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
 | Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
 
+## Fuzz tests
+`sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, and subtitles. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
+
+In the normal `:sharedLogic:jvmTest` run (CI) Jazzer only replays the seeds in `sharedLogic/src/jvmTest/resources/<package>/<Class>Inputs/<method>/`, which takes seconds. To add a regression seed, copy the `crash-<sha>` file Jazzer writes into `sharedLogic` after a finding into that directory with a descriptive name, then fix the bug. Add a seed for each new input format a target should reach.
+
 No mocking libraries: write a fake in `testing` that behaves like the real thing.
 
 ## Hunting a bug
@@ -45,5 +50,5 @@ At runtime:
 
 ## On demand
 - Mutation testing: `./gradlew :sharedLogic:pitest`. It shows code the tests run but do not check.
-- Long fuzzing runs: Jazzer with a time budget (see #300).
+- Long fuzzing runs: `./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'`. `-Pfuzz` sets `JAZZER_FUZZ=1`, so every `@FuzzTest` mutates inputs for `FUZZ_TIME` (`sharedLogic/src/jvmTest/kotlin/fuzz/Untrusted.kt`, 30 seconds per target; Jazzer reads the budget from the annotation, so change the constant for a longer run). Each target is its own class (Jazzer runs one fuzz test per JVM), so the fuzz run forks a JVM per class; run one target with `--tests '*DecodeBackupFuzzTest'`. Jazzer keeps its corpus in `sharedLogic/.cifuzz-corpus` (ignored by git), so each run continues from the last.
 - Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.

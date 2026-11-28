@@ -12,4 +12,4 @@ internal inline fun rejecting(vararg allowed: KClass<out Throwable>, block: () -
 }
 
 // why: Jazzer reads the time budget from the annotation, so one constant sets it for every target; it only applies with -Pfuzz
-internal const val FUZZ_TIME = "1m"
+internal const val FUZZ_TIME = "30s"

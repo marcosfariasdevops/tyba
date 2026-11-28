@@ -21,7 +21,7 @@ import kotlinx.serialization.SerializationException
 
 private val selectors = listOf("*", "a[href]", "div > p:nth-child(2)", "img[src], source[srcset]", "ul li:not(.x)")
 
-class HtmlFuzzTest {
+class HtmlSelectFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun htmlSelect(data: FuzzedDataProvider) {
         val css = selectors[data.consumeInt(0, selectors.lastIndex)]
@@ -29,43 +29,49 @@ class HtmlFuzzTest {
     }
 }
 
-class FeedFuzzTest {
+class ParseFeedFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseFeed(data: FuzzedDataProvider) {
         rejecting(IllegalArgumentException::class) { parseFeed("https://example.com/feed", data.consumeRemainingAsString(), 1_700_000_000_000) }
     }
+}
 
+class ParseOpmlFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseOpml(data: FuzzedDataProvider) {
         rejecting(IllegalArgumentException::class) { parseOpml(data.consumeRemainingAsString()) }
     }
 }
 
-class BackupFuzzTest {
+class DecodeBackupFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun decode(data: FuzzedDataProvider) {
         rejecting(BackupRejected::class) { decode(data.consumeRemainingAsBytes(), password = "pw", maxBytes = 1 shl 20) }
     }
 }
 
-class ArchiveFuzzTest {
+class ReadExtensionArchiveFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun readExtensionArchive(data: FuzzedDataProvider) {
         rejecting(ExtensionRejected::class) { readExtensionArchive(data.consumeRemainingAsBytes()) }
     }
+}
 
+class ParseNewPipeZipFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseNewPipeZip(data: FuzzedDataProvider) {
         rejecting(IllegalArgumentException::class, BackupRejected::class) { parseNewPipeZip(data.consumeRemainingAsBytes()) }
     }
 }
 
-class ExtensionJsonFuzzTest {
+class ParseIndexFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseIndex(data: FuzzedDataProvider) {
         rejecting(SerializationException::class, IllegalArgumentException::class) { parseIndex(data.consumeRemainingAsString()) }
     }
+}
 
+class ParseUnsignedExtensionFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseUnsignedExtension(data: FuzzedDataProvider) {
         val manifest = data.consumeBytes(data.consumeInt(0, 4096))
@@ -73,20 +79,22 @@ class ExtensionJsonFuzzTest {
     }
 }
 
-class ImportFuzzTest {
+class ParseNewPipeJsonFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun parseNewPipeJson(data: FuzzedDataProvider) {
         rejecting(IllegalArgumentException::class) { parseNewPipeJson(data.consumeRemainingAsString()) }
     }
 }
 
-class SubtitleFuzzTest {
+class ToWebVttFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun toWebVtt(data: FuzzedDataProvider) {
         val format = SubtitleFormat.entries[data.consumeInt(0, SubtitleFormat.entries.lastIndex)]
         rejecting(SubtitleConversionFailed::class) { toWebVtt(data.consumeRemainingAsString(), format) }
     }
+}
 
+class TranscriptFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun transcriptJsonToWebVtt(data: FuzzedDataProvider) {
         rejecting(SubtitleConversionFailed::class) { transcriptJsonToWebVtt(data.consumeRemainingAsString()) }
