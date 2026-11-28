@@ -13,6 +13,7 @@ plugins {
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.kover)
     alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.detekt) apply false
 }
 
 // why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag `mstack release` makes

@@ -278,6 +278,8 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
+// why: a section shows under a header or alone, and its rows keep their state in prefs, not in the composition
+@Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title

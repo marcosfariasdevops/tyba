@@ -141,7 +141,7 @@ public suspend fun Library.addMullvadProvider(accountNumber: String, outside: Ht
         fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
         runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
         return e.listFailure()
@@ -162,7 +162,8 @@ public suspend fun Library.addWindscribeProvider(text: String, outside: HttpClie
         fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         return e.listFailure()
     }
     storeProvider(account, servers)
@@ -179,7 +180,7 @@ public suspend fun Library.removeProvider(outside: HttpClient = outsideTunnelHtt
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             false
         }
     } else {
@@ -205,7 +206,7 @@ public suspend fun Library.refreshProviderRelays(force: Boolean = false): Boolea
         fetchProviderServers(http, account.kind, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         return false
     }
     storeRelays(servers)

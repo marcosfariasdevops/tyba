@@ -86,7 +86,8 @@ class AndroidDownloadHost(private val context: Context) : DownloadHost {
                 e.advance()
             }
             muxer.stop()
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: cleans up, then rethrows the same exception
             out.delete()
             throw t
         } finally {

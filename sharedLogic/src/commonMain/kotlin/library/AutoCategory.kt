@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import kotlinx.coroutines.CancellationException
@@ -133,7 +134,7 @@ private suspend fun Library.categoryOf(rt: ExtensionRuntime, item: FeedItem, wri
         rt.detail(item.itemId).category?.trim().orEmpty()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         return null
     }
     writes.put(ItemCategory(item.source, item.itemId, category))
@@ -189,7 +190,10 @@ public suspend fun Library.categorizePending(): Int = categorizing.withLock {
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) { }
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
+                CrashReports.error("auto-category", e)
+            }
         }
     } finally {
         withContext(NonCancellable) { writes.flush() }

@@ -266,7 +266,8 @@ public class BrowseCatalog internal constructor(
             Result.success(loadSections(source))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             Result.failure(e)
         }
     }
@@ -280,7 +281,8 @@ public class BrowseCatalog internal constructor(
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             FeedState(loading = false, error = e.errorText())
         }
         publish(key)
@@ -408,7 +410,8 @@ public class BrowseCatalog internal constructor(
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
                     r.copy(loading = false, error = e.errorText())
                 }
                 publish()

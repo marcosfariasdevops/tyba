@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -266,7 +267,8 @@ private enum class TrackSort(val label: StringResource) {
 @Composable
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
     val rows by remember { library.trackedWorks() }.collectAsState(null)
-    LaunchedEffect(rows, tag) { if (tag != null && rows != null && tag !in trackTags(rows!!)) onTag(null) }
+    val onTagNow by rememberUpdatedState(onTag)
+    LaunchedEffect(rows, tag) { if (tag != null && rows != null && tag !in trackTags(rows!!)) onTagNow(null) }
     var typeName by rememberSaveable { mutableStateOf<String?>(null) }
     var tagStatusName by rememberSaveable(tag) { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf(false) }

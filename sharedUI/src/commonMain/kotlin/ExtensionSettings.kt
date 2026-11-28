@@ -145,7 +145,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 library.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 loadError = e.errorText()
                 null
             }

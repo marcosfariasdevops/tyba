@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -143,10 +144,11 @@ internal fun SidePanel(
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
+    val onTabShownNow by rememberUpdatedState(onTabShown)
     LaunchedEffect(requestedTab) {
         requestedTab?.let {
             picked = it
-            onTabShown()
+            onTabShownNow()
         }
     }
     val shown = shownTab(tabs.enabled, picked)

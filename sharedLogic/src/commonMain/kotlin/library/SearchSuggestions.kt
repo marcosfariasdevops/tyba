@@ -117,7 +117,7 @@ public class SuggestionsSession internal constructor(
         withTimeoutOrNull(SUGGEST_TIMEOUT_MILLIS) { ask(source, q) }.orEmpty()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         emptyList()
     }
 

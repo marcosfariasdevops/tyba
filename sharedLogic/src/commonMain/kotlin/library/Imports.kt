@@ -211,7 +211,7 @@ public sealed interface ImportOutcome {
             UnlockOutcome.Opened(library.previewRestore(bytes, password))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: WrongBackupPassword) {
+        } catch (ignored: WrongBackupPassword) {
             UnlockOutcome.WrongPassword
         } catch (e: BackupRejected) {
             UnlockOutcome.Rejected(e.errorText())
@@ -250,7 +250,8 @@ public suspend fun Library.openFile(name: String, bytes: ByteArray): ImportOutco
     }
 } catch (e: CancellationException) {
     throw e
-} catch (e: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    // why: the failure is reported, never fatal here; CancellationException is rethrown above
     ImportOutcome.Rejected(e.errorText())
 }
 

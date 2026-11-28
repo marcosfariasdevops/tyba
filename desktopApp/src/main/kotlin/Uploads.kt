@@ -68,7 +68,7 @@ internal class NotificationTargets(private val open: (List<FeedItem>) -> Unit) {
             ProcessBuilder("gdbus", "monitor", "--session", "--dest", "org.freedesktop.Notifications").redirectErrorStream(true).start().also { p ->
                 Thread({ p.inputStream.bufferedReader().forEachLine(::onLine) }, "notification-actions").apply { isDaemon = true }.start()
             }
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             null
         }
     }
@@ -105,7 +105,7 @@ private fun freedesktopNotify(title: String, body: String, openLabel: String): L
     ).redirectErrorStream(true).start()
     val out = p.inputStream.bufferedReader().readText()
     if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() == 0) Regex("""uint32 (\d+)""").find(out)?.groupValues?.get(1)?.toLong() else null
-} catch (e: Exception) {
+} catch (ignored: Exception) {
     null
 }
 

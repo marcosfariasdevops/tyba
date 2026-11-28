@@ -57,6 +57,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -217,7 +218,7 @@ private val NAME_TAP_GAP = 600.milliseconds
 internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     val text = @Composable { m: Modifier -> Text(stringResource(Res.string.shell_wordmark), m, style = style, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) }
     if (onHome == null) return text(Modifier)
-    var taps by remember { mutableStateOf(0) }
+    var taps by remember { mutableIntStateOf(0) }
     var last by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
     var meaning by remember { mutableStateOf(false) }
     text(

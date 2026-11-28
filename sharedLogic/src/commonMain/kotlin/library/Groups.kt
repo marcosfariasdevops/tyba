@@ -80,7 +80,7 @@ public data class GroupRule(val fields: Set<RuleField>, val text: String, val re
 
 private fun regexOrNull(text: String): Regex? = try {
     Regex(text, RegexOption.IGNORE_CASE)
-} catch (e: IllegalArgumentException) {
+} catch (ignored: IllegalArgumentException) {
     null
 }
 

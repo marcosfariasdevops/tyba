@@ -16,6 +16,7 @@ private fun Project.catalogVersion(name: String): Int =
     extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
 
 private fun Project.kotlinToolchain() {
+    pluginManager.apply("tyba.detekt")
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }

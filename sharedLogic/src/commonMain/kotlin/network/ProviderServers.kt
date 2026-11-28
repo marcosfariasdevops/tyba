@@ -64,7 +64,7 @@ private fun parseRoot(json: String): JsonObject = try {
     lenientJson.parseToJsonElement(json) as? JsonObject ?: throw ServerListException("Server list is not a JSON object")
 } catch (e: ServerListException) {
     throw e
-} catch (e: Exception) {
+} catch (e: IllegalArgumentException) {
     throw ServerListException("Server list is not valid JSON", e)
 }
 

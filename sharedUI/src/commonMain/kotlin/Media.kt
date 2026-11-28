@@ -1008,6 +1008,8 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
+// why: the row is a list item or a card, never both, and the slot keeps no state of its own
+@Suppress("ContentSlotReused")
 internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
@@ -1367,6 +1369,8 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
 
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
+// why: the meta text keeps no state; the row only appears when a flag leads it
+@Suppress("ContentSlotReused")
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
     if (leading == null) {
         Box(modifier) { text() }

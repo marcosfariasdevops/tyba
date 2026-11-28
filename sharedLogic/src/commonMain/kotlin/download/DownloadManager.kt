@@ -379,7 +379,8 @@ public class DownloadManager(
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
             throw c
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)

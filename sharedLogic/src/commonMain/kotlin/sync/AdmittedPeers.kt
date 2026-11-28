@@ -121,7 +121,7 @@ internal class AdmittedPeers(
                     tunnelDial(request.host, request.port)
                 } catch (e: TunnelException) {
                     null.also { channel.send(Message.Bye(e.reason)) }
-                } catch (e: java.io.IOException) {
+                } catch (ignored: java.io.IOException) {
                     null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
                 }
             } ?: return

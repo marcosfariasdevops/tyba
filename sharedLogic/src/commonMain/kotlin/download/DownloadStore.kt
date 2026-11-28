@@ -55,7 +55,8 @@ internal class DownloadStore(private val library: Library, private val host: Dow
         try {
             moved = copy(old)
             newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = copy(f).path) } ?: s }
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: cleans up, then rethrows the same exception
             copied.forEach { it.delete() }
             throw t
         }
@@ -70,7 +71,8 @@ internal class DownloadStore(private val library: Library, private val host: Dow
         val copy = File(target, old.name)
         try {
             old.copyRecursively(copy, overwrite = true)
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: cleans up, then rethrows the same exception
             copy.deleteRecursively()
             throw t
         }

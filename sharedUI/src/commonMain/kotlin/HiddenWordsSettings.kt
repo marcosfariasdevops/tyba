@@ -87,7 +87,7 @@ internal fun HiddenWordsSettings(library: Library) {
                     try {
                         library.addHiddenWord(HiddenWord(text, regex, inChannel))
                         text = ""
-                    } catch (e: IllegalArgumentException) {
+                    } catch (ignored: IllegalArgumentException) {
                         invalid = true
                     }
                 }

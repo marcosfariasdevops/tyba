@@ -1,4 +1,5 @@
 plugins {
+    id("tyba.detekt")
     alias(libs.plugins.android.test)
     alias(libs.plugins.baselineprofile)
 }

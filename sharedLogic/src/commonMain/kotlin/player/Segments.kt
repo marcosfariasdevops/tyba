@@ -59,7 +59,7 @@ private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> = d
         } ?: emptyList()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         emptyList()
     }
 }

@@ -433,7 +433,7 @@ public class SyncService(
         while (scope.isActive) {
             val socket = try {
                 withContext(Dispatchers.IO) { s.accept() as SSLSocket }
-            } catch (e: SocketException) {
+            } catch (ignored: SocketException) {
                 return
             }
             if (unadmitted.incrementAndGet() > MAX_UNADMITTED) {
@@ -499,15 +499,15 @@ public class SyncService(
             val started = System.nanoTime()
             try {
                 socket.connect(resolved, CONNECT_TIMEOUT_MILLIS)
-            } catch (e: NoRouteToHostException) {
+            } catch (ignored: NoRouteToHostException) {
                 return@withContext Probe(address, Reach.NO_ROUTE)
             } catch (e: ConnectException) {
                 return@withContext Probe(address, if ("unreachable" in e.message.orEmpty().lowercase()) Reach.NO_ROUTE else Reach.REFUSED)
-            } catch (e: SocketTimeoutException) {
+            } catch (ignored: SocketTimeoutException) {
                 return@withContext Probe(address, Reach.TIMED_OUT)
-            } catch (e: UnknownHostException) {
+            } catch (ignored: UnknownHostException) {
                 return@withContext Probe(address, Reach.UNKNOWN_HOST)
-            } catch (e: SocketException) {
+            } catch (ignored: SocketException) {
                 return@withContext Probe(address, Reach.NO_ROUTE)
             }
             val millis = (System.nanoTime() - started) / 1_000_000
@@ -550,7 +550,8 @@ public class SyncService(
                 // why: an address can lead back to this device (a VPN that gives every client the same one); the next address may reach the peer
                 if (deviceIdOf(socket.session.peerCertificates.single() as X509Certificate) == identity().id) error("dialed itself")
                 Connection(socket, dialed = true)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: cleans up, then rethrows the same exception
                 socket.close()
                 throw e
             }
@@ -633,7 +634,8 @@ public class SyncService(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             CrashReports.error("sync", e)
             if (pairing) pairingSession.fail(PairingFailure.PROTOCOL)
         } finally {
@@ -676,7 +678,8 @@ public class SyncService(
             }
             c.socket.soTimeout = 0
             return Upstream(c.socket, c.channel.input)
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: cleans up, then rethrows the same exception
             c.close()
             throw e
         }

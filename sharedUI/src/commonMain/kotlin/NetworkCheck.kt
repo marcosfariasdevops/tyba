@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -117,7 +118,7 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val discovering by sync.discovering.collectAsState()
     val found by sync.found.collectAsState()
     val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     val network = remember(round, port) { localNetwork() }
     val check = remember(sync) { sync.connectionCheck(scope) }
     val st by check.state.collectAsState()

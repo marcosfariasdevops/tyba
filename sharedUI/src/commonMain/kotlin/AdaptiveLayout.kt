@@ -163,6 +163,8 @@ internal fun SidePane(
  * [content] gets the main pane's width and whether the header is beside it. [tag] names the panes for tests.
  */
 @Composable
+// why: the header and the content show in one pane layout or the other, never both, so only one copy of the slot is alive
+@Suppress("ContentSlotReused")
 internal fun HeaderBeside(width: Dp, tag: String, header: @Composable (inset: Dp, width: Dp) -> Unit, content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit) = SidePane(
     width,
     tag,

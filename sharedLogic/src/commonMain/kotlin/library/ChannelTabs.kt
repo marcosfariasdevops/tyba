@@ -178,7 +178,8 @@ public class ChannelTabs(
                 change(tab) { it.copy(page = page, cursor = next.nextCursor) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
             } finally {
                 change(tab) { it.copy(loading = false, loadingMore = false) }

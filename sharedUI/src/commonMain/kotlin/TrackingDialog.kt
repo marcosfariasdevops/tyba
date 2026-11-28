@@ -417,7 +417,7 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
     )
     if (max <= 10) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {}) {
-            (0..max).forEach { i ->
+            for (i in 0..max) {
                 Text(
                     if (i == 0) "–" else i.toString(),
                     Modifier.weight(1f),
