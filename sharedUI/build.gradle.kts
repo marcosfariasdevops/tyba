@@ -52,6 +52,8 @@ kotlin {
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library
             implementation(libs.kotlin.test)
             implementation(libs.compose.ui.test)
+            implementation(libs.roborazzi.compose.desktop)
+            implementation(libs.roborazzi.core)
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.test)
             // why: MihonImportScreenTest serves a repo index from a MockEngine
@@ -64,6 +66,31 @@ kotlin {
 
 // why: zoomimage brings coroutines-swing, which makes Swing the Main of every :sharedUI test and breaks the navigation tests' teardown; the desktop App brings its own
 configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-swing") }
+
+// why: ADR 0107, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
+// golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
+tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
+
+fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
+    group = "verification"
+    val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
+    classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+    testClassesDirs = compilation.output.classesDirs
+    filter.includeTestsMatching("*.screenshots.*")
+    val dir = layout.projectDirectory.dir("src/jvmTest/screenshots")
+    inputs.dir(dir)
+    // why: fixed fonts, zone and locale are what make a golden the same on every machine
+    environment("FONTCONFIG_FILE", dir.file("fonts.conf").asFile.path)
+    jvmArgs("-Duser.timezone=UTC", "-Duser.language=en", "-Duser.country=US", "-Dfile.encoding=UTF-8")
+    systemProperty("roborazzi.test.$mode", "true")
+    systemProperty("screenshots.dir", dir.dir("golden").asFile.path)
+    systemProperty("roborazzi.output.dir", layout.buildDirectory.dir("screenshots").get().asFile.path)
+    testLogging.showStandardStreams = false
+}
+val recordScreenshots = screenshotTask("recordScreenshots", "record")
+recordScreenshots { outputs.upToDateWhen { false } }
+val verifyScreenshots = screenshotTask("verifyScreenshots", "verify")
+tasks.named("check") { dependsOn(verifyScreenshots) }
 
 compose.resources {
     packageOfResClass = "io.gitlab.marcosfariasdev.tyba.sharedui.resources"

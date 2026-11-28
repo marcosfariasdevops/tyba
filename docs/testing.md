@@ -26,10 +26,13 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 | A `Flow` or `StateFlow` | Turbine (`flow.test { awaitItem() }`) | `src/commonTest` |
 | A parser, a codec, a round-trip | A kotest-property test over generated input | `src/commonTest` |
 | A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/jvmTest` |
-| A screen's look | Roborazzi at compact, medium and expanded widths | `sharedUI/src/jvmTest` |
+| A screen's look | `ScreenshotTest` (Roborazzi) at compact, medium and expanded widths, light and dark | `sharedUI/src/jvmTest/kotlin/screenshots` |
 | A whole user flow on desktop | A verify-tyba journey (`.claude/skills/verify-tyba`) | `.claude/skills/verify-tyba/journeys` |
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
 | Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
+
+## Screen goldens
+`./gradlew :sharedUI:verifyScreenshots` (part of `check`, [ADR 0107](adr/0107-screenshot-goldens.md)) renders Feed, Library, Browse and Subscriptions at 411, 840 and 1440 dp, light and dark, and compares them with `sharedUI/src/jvmTest/screenshots/golden`. A failure writes the reference, the new image and a diff to `sharedUI/build/outputs/roborazzi`. After an intended change to a screen run `./gradlew :sharedUI:recordScreenshots`, look at the changed PNGs and commit them. To cover another screen add a test to `ScreenshotTest` that calls `every("name") { ...navigate... }`. Fonts, zone, locale and clock are pinned (`screenshots/fonts.conf`, the task's JVM arguments), so a golden is the same on every machine; `UiShots` (`scripts/shots.sh`) remains the tool for looking at every screen by eye, it compares nothing.
 
 ## Fuzz tests
 `sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, and subtitles. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
