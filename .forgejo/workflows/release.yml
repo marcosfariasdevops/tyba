@@ -13,17 +13,23 @@ jobs:
   packages:
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk-noble
+      # why: the digest's JDK must equal jdkBuild in desktopApp/build.gradle.kts, so move both together
+      image: eclipse-temurin:25-jdk-noble@sha256:4ddc1a8bdaf283421df5487411aff10b797ccf1e06a339041005114c8f489b5c
     steps:
       - name: tools
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl unzip zip p7zip-full wixl imagemagick librsvg2-bin jq >/dev/null
+      # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
       - name: checkout
         run: |
           server='${{ github.server_url }}'
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
           git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach '${{ github.sha }}'
+      # why: a v* tag pushed from any commit would build and sign, so the tagged commit must be on master
+      - name: tag-on-master
+        run: git merge-base --is-ancestor '${{ github.sha }}' origin/master || { echo "release tags must point at a commit on master"; exit 1; }
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
       - name: android
@@ -33,9 +39,9 @@ jobs:
         run: |
           test -n "$KEYSTORE_B64" || { echo "set the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASS secrets"; exit 1; }
           ks=$(mktemp)
+          trap 'rm -f "$ks"' EXIT
           echo "$KEYSTORE_B64" | base64 -d > "$ks"
           TYBA_APK_KS="$ks" sh scripts/apk.sh dist
-          rm -f "$ks"
       - name: windows-macos
         run: |
           sh scripts/portable.sh
@@ -48,7 +54,7 @@ jobs:
   flatpak:
     runs-on: docker
     container:
-      image: registry.fedoraproject.org/fedora:latest
+      image: registry.fedoraproject.org/fedora:45@sha256:e211ec1185709f42dadf927dafd2bc672923511c7367c6747975f76878fb71e3
       options: --privileged
     env:
       JAVA_HOME: /usr/lib/jvm/java-25-openjdk
@@ -63,7 +69,11 @@ jobs:
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
           git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach '${{ github.sha }}'
+      # why: a v* tag pushed from any commit would build and sign, so the tagged commit must be on master
+      - name: tag-on-master
+        run: git merge-base --is-ancestor '${{ github.sha }}' origin/master || { echo "release tags must point at a commit on master"; exit 1; }
       - name: android-sdk
         run: sh scripts/ci-android-sdk.sh
       - name: linux
@@ -80,7 +90,8 @@ jobs:
     needs: [packages, flatpak]
     runs-on: docker
     container:
-      image: eclipse-temurin:25-jdk-noble
+      # why: the digest's JDK must equal jdkBuild in desktopApp/build.gradle.kts, so move both together
+      image: eclipse-temurin:25-jdk-noble@sha256:4ddc1a8bdaf283421df5487411aff10b797ccf1e06a339041005114c8f489b5c
     steps:
       - name: tools
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git curl jq >/dev/null
@@ -90,6 +101,7 @@ jobs:
           git init -q .
           git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
           git fetch -q origin '${{ github.sha }}'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach '${{ github.sha }}'
       - name: prune
         run: sh scripts/prune-releases.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' 3
