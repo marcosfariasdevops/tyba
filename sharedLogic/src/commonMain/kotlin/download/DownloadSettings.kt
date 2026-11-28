@@ -41,7 +41,7 @@ public val DownloadLocationPref: Pref<String?> = optionalStringPref(DOWNLOAD_LOC
 public const val DEFAULT_ARCHIVE_CAP_BYTES: Long = 10_000_000_000L
 
 /** null = follow the playback default. */
-public val DownloadQualityPref: Pref<Quality?> = Pref(DOWNLOAD_QUALITY_SETTING, PrefScope.SYNCED, null, { it!!.encode() }) { decodeQuality(it) }
+public val DownloadQualityPref: Pref<Quality?> = Pref(DOWNLOAD_QUALITY_SETTING, PrefScope.SYNCED, null, { checkNotNull(it).encode() }) { decodeQuality(it) }
 public val ArchivePref: Pref<Boolean> = boolPref(ARCHIVE_SETTING, PrefScope.SYNCED, false)
 public val ArchiveCapPref: Pref<Long> =
     Pref(ARCHIVE_CAP_SETTING, PrefScope.SYNCED, DEFAULT_ARCHIVE_CAP_BYTES, Long::toString) { it.toLongOrNull()?.takeIf { v -> v > 0 } }

@@ -146,10 +146,9 @@ public class SectionWalk internal constructor(
 }
 
 // why: a source may leave the entry out of its items, or its section id; the section being read stands in, and a source's own values are never overwritten
-internal fun Item.withEntry(ref: EntryRef): Item = when {
-    entry == null -> copy(entry = ref)
-    entry!!.sectionId.isNullOrEmpty() && ref.sectionId != null -> copy(entry = entry!!.copy(sectionId = ref.sectionId))
-    else -> this
+internal fun Item.withEntry(ref: EntryRef): Item {
+    val own = entry ?: return copy(entry = ref)
+    return if (own.sectionId.isNullOrEmpty() && ref.sectionId != null) copy(entry = own.copy(sectionId = ref.sectionId)) else this
 }
 
 /** Whether the source can open this entry (API 1.29.0): an unavailable one is listed but skipped by navigation. */

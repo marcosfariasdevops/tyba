@@ -245,8 +245,9 @@ public class BrowseCatalog internal constructor(
 
     private fun nextPage(order: List<String>, urgentOnly: Boolean): ShelfKey? = order.firstNotNullOfOrNull { s ->
         shelves.entries
-            .filter { (k, l) -> k.sourceKey == s && l.queuedAt != null && (!urgentOnly || l.urgent) }
-            .minByOrNull { it.value.queuedAt!! }?.key
+            .filter { (k, l) -> k.sourceKey == s && (!urgentOnly || l.urgent) }
+            .mapNotNull { (k, l) -> l.queuedAt?.let { k to it } }
+            .minByOrNull { it.second }?.first
     }
 
     private fun launchLoad(source: String, load: suspend () -> Unit) {

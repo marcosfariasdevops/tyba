@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -108,5 +108,5 @@ class AppLockTest {
     }
 
     // why: the prefs come from the database on a real dispatcher, so the test scheduler cannot drive them.
-    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T = withContext(Dispatchers.Default) { withTimeout(5_000) { first(until) } }
+    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T = withContext(defaultTestDispatcher()) { withTimeout(5_000) { first(until) } }
 }

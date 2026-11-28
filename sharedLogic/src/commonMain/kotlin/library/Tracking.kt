@@ -220,7 +220,10 @@ public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWo
 }
 
 /** The number of entries of a series when every season says how many it has; null otherwise. */
-public fun Series.totalEntries(): Int? = if (sections.isEmpty() || sections.any { it.entryCount == null }) null else sections.sumOf { it.entryCount!! }
+public fun Series.totalEntries(): Int? {
+    if (sections.isEmpty()) return null
+    return sections.sumOf { it.entryCount ?: return null }
+}
 
 internal fun Series.isLast(ref: EntryRef): Boolean {
     val last = sections.lastOrNull() ?: return false
@@ -279,13 +282,13 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
     val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
     val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
     fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
-    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, it.entry!!.seriesId) }
+    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
     for ((key, rows) in watched) {
         if (key in tracked || rows.none { it.finished }) continue
         val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
         val last = rows.maxOf { it.lastWatchedAtMillis }
         val series = read(CacheEntry.series(key.source, key.creatorId))?.value
-        val ref = rows.first().entry!!
+        val ref = checkNotNull(rows.first().entry)
         val fresh = series?.let { newTracked(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = rows.count { it.finished }
         val total = fresh.total

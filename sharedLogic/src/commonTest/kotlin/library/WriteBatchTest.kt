@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -121,7 +121,7 @@ class WriteBatchTest {
         val lib = testLibrary()
         val written = java.util.Collections.synchronizedList(ArrayList<Int>())
         val batch = WriteBatch<Int>(lib, subscriptionOf = { null }) { rows -> written += rows }
-        (1..100).map { n -> launch(Dispatchers.Default) { batch.add(n) } }.joinAll()
+        (1..100).map { n -> launch(defaultTestDispatcher()) { batch.add(n) } }.joinAll()
         batch.flush()
         assertEquals((1..100).toList(), written.sorted())
     }

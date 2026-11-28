@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -534,7 +533,7 @@ internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password
     require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
     require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
     val gzip = encodeBackup(readBackup(sections))
-    return if (password == null) gzip else withContext(Dispatchers.Default) { encryptBackup(gzip, password, kdf) }
+    return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
 }
 
 // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
@@ -578,7 +577,7 @@ private class LimitedStream(private val target: java.io.OutputStream, private va
 internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = MAX_BACKUP_BYTES): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
-    val gzip = if (encrypted) decryptBackup(bytes, password!!) else bytes
+    val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
     val text = try {
         GZIPInputStream(gzip.inputStream()).use { input ->
             val out = ByteArrayOutputStream()
@@ -604,7 +603,7 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
     val version = (root["version"] as? JsonPrimitive)?.intOrNull
     if (version != BACKUP_VERSION) throw BackupRejected("Unsupported backup version $version")
     val read = try {
-        json.decodeFromJsonElement(Backup.serializer(), root)
+        json.decodeFromJsonElement<Backup>(root)
     } catch (e: SerializationException) {
         throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {

@@ -6,16 +6,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.defaultTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ class SyncedPlaylistsTest {
             Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
             HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
             HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
-            CoroutineScope(Dispatchers.Unconfined),
+            CoroutineScope(unconfinedTestDispatcher()),
             { now },
         )
         val keys = Keys()
@@ -129,7 +130,7 @@ class SyncedPlaylistsTest {
     }
 
     // why: the sync hops to database threads, so virtual time can't wait for it; poll in real time
-    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(Dispatchers.Default) {
+    private suspend fun Library.awaitTitles(id: Long, expected: List<String>) = withContext(defaultTestDispatcher()) {
         withTimeout(10.seconds) { while (titles(id) != expected) delay(10) }
     }
 

@@ -2,17 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.ioTestDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -43,7 +44,7 @@ class ManualTest {
             val body = c.encodeToByteArray()
             val h = ByteArray(512)
             n.encodeToByteArray().copyInto(h)
-            "%011o\u0000".format(body.size).encodeToByteArray().copyInto(h, 124)
+            "%011o\u0000".format(Locale.ROOT, body.size).encodeToByteArray().copyInto(h, 124)
             h[156] = '0'.code.toByte()
             "ustar\u0000".encodeToByteArray().copyInto(h, 257)
             out.write(h)
@@ -87,7 +88,7 @@ class ManualTest {
         l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        launch(Dispatchers.IO) {
+        launch(ioTestDispatcher()) {
             l.db.useWriterConnection { tx ->
                 tx.immediateTransaction {
                     held.complete(Unit)

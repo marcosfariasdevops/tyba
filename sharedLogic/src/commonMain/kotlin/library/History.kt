@@ -129,14 +129,14 @@ public sealed interface HistoryRow {
 /** [rows] (newest first, one day) with each stretch of adjacent comic rows of the same source and series made one [HistoryRow.Run]; everything else stays a [HistoryRow.Single], in order. */
 public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
     val out = mutableListOf<HistoryRow>()
-    var run = mutableListOf<HistoryEntry>()
+    var run = emptyList<HistoryEntry>()
     fun flush() {
         when (run.size) {
             0 -> {}
             1 -> out += HistoryRow.Single(run.first())
             else -> out += HistoryRow.Run(run)
         }
-        run = mutableListOf()
+        run = emptyList()
     }
     for (e in rows) {
         val ref = e.entry

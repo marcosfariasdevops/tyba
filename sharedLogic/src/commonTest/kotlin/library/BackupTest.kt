@@ -4,11 +4,12 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.unconfinedTestDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -284,11 +285,11 @@ class BackupTest {
 
     private fun autoLib(clock: () -> Long) = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = CoroutineScope(unconfinedTestDispatcher()),
         clock = clock,
     )
 
-    private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(it) to byteArrayOf(1) }
+    private fun oldCopies(n: Int = 12) = (1..n).associate { "tyba-backup-2026-01-%02d-1200.json.gz".format(Locale.ROOT, it) to byteArrayOf(1) }
 
     @Test fun autoBackupFollowsTheInterval() = runTest {
         var now = 1_000_000L
