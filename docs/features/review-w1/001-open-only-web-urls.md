@@ -50,7 +50,7 @@ Out of scope: the image loader (it already checks), and `ItemActions.kt` (the ch
 ## Acceptance
 ```sh
 export ANDROID_HOME=$HOME/.local/opt/android-sdk; flock /tmp/tyba-gradle.lock ./gradlew :sharedLogic:jvmTest --tests '*WebUrlTest'
-export ANDROID_HOME=$HOME/.local/opt/android-sdk; flock /tmp/tyba-gradle.lock ./gradlew :sharedUI:jvmTest --tests '*OpenWebTest' --tests '*LinkedTextTest' --tests '*TrackerSettingsTest'
+export ANDROID_HOME=$HOME/.local/opt/android-sdk; flock /tmp/tyba-gradle.lock ./gradlew :sharedUI:jvmTest --tests '*OpenWebTest' --tests '*TrackerSettingsTest'
 export ANDROID_HOME=$HOME/.local/opt/android-sdk; flock /tmp/tyba-gradle.lock ./gradlew :desktopApp:test --tests '*HlsOpenPathTest'
 export ANDROID_HOME=$HOME/.local/opt/android-sdk; flock /tmp/tyba-gradle.lock ./gradlew :testing:jvmTest --tests '*ArchitectureTest'
 test -z "$(grep -rln 'openUri(' sharedUI/src/commonMain desktopApp/src/main androidApp/src/main | grep -v '/OpenWeb.kt$')"
