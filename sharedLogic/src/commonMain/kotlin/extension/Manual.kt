@@ -13,7 +13,9 @@ public class UnsignedExtension(public val manifest: Manifest, public val manifes
 
 public fun parseUnsignedExtension(manifest: ByteArray, bundle: ByteArray): UnsignedExtension {
     if (bundle.isEmpty()) throw ExtensionRejected("empty bundle")
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
+    val text = strictUtf8(manifest)
+    requireApiOf(text)
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(text) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
     strictUtf8(bundle)

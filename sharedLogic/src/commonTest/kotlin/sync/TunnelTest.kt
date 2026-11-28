@@ -118,6 +118,17 @@ class TunnelTest {
         assertFalse(isPublicAddress(InetAddress.getByName("100.100.100.100")))
         listOf("64:ff9b::a00:1", "2002:a00:1::1", "198.18.0.1", "198.19.255.1", "192.0.0.8").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
         assertTrue(isPublicAddress(InetAddress.getByName("64:ff9b::5db8:d70e")))
+        listOf("::a00:1", "::808:808", "64:ff9b:1::1", "2001:0:4136:e378::1").forEach { assertFalse(isPublicAddress(InetAddress.getByName(it)), it) }
+    }
+
+    @Test fun `a target inside one of this device's own networks is refused`() {
+        fun lookup(ip: String): (String) -> List<InetAddress> = { listOf(InetAddress.getByName(ip)) }
+        val v6 = listOf(LocalNet(InetAddress.getByName("2a01:db8:1:2::5"), 64, vpn = false))
+        val v4 = listOf(LocalNet(InetAddress.getByName("93.184.215.5"), 24, vpn = false))
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("nas.example", 443, lookup("2a01:db8:1:2::10"), local = v6) }.reason)
+        assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { relayTarget("nas.example", 443, lookup("93.184.215.14"), local = v4) }.reason)
+        assertEquals(InetAddress.getByName("2a01:db8:1:3::10"), relayTarget("nas.example", 443, lookup("2a01:db8:1:3::10"), local = v6))
+        assertEquals("93.184.216.14", relayTarget("nas.example", 443, lookup("93.184.216.14"), local = v4).hostAddress)
     }
 
     @Test fun `a member streams bytes through a relaying peer`() = runBlocking<Unit> {

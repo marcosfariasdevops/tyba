@@ -28,7 +28,7 @@ In scope: the items above. Not in scope: the close-to-tray pause (plan 001.6), v
 - `sharedUI/src/commonMain/composeResources/values/strings_watch_stats.xml`
 - `sharedUI/src/commonMain/composeResources/values-pt/strings_watch_stats.xml`
 - `sharedUI/src/commonMain/composeResources/values-zh/strings_watch_stats.xml`
-- `sharedUI/src/jvmTest/kotlin/FeedRefreshTest.kt`
+- `new: sharedUI/src/jvmTest/kotlin/FeedRefreshTest.kt`
 - `sharedUI/src/jvmTest/screenshots/golden`
 - `sharedUI/src/jvmTest/kotlin/TrackerLinkDialogTest.kt`
 - `sharedUI/src/jvmTest/kotlin/DownloadsSeriesTest.kt`
