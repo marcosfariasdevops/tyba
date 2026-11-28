@@ -119,7 +119,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -225,10 +227,9 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             }
             val nowPlaying by player.controller.nowPlaying.collectAsState()
             val overlays = remember(player) { Overlays(player) }
-            val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
+            val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
             val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
             val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
-            val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
             // why: recomposes on every back-stack change, which the navigator hears about below
             nav.currentBackStackEntryAsState().value
             val navigator = rememberSaveable(
@@ -402,7 +403,8 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                         if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                     }
                 }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {

@@ -94,6 +94,15 @@ class SeriesSectionsTest {
     }
 
     @Test
+    fun aRepeatedEntryShowsOnce() {
+        Rig(loader = { _, _ -> listOf(entry("c1"), entry("c1"), entry("c2")) }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
+        }
+    }
+
+    @Test
     fun theOpenAndTheFirstSectionLoad() {
         Rig(chosenSection = "s2").run {
             holder.show(show)

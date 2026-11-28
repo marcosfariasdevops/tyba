@@ -278,7 +278,7 @@ public class BrowseCatalog internal constructor(
         val (ext, sid) = parseSourceKey(source)
         loads(key).first = try {
             val page = loadPage(source, section, null)
-            val items = page.items.map { SourcedItem(ext, it, sid) }
+            val items = page.items.map { SourcedItem(ext, it, sid) }.distinctBy { it.item.id }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
         } catch (e: CancellationException) {
             throw e
