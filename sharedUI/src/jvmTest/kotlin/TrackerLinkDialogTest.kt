@@ -34,7 +34,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
 
-/** ADR 0070 and 0072: the dialog sends nothing until Search, searches the text the user edited, and links only on a confirmed pick. */
 @OptIn(ExperimentalTestApi::class)
 class TrackerLinkDialogTest {
     private val bodies = mutableListOf<String>()

@@ -14,5 +14,6 @@ gradlePlugin {
         register("kmpLibrary") { id = "tyba.kmp.library"; implementationClass = "KmpLibraryPlugin" }
         register("jvm") { id = "tyba.jvm"; implementationClass = "JvmPlugin" }
         register("androidApplication") { id = "tyba.android.application"; implementationClass = "AndroidApplicationPlugin" }
+        register("androidTest") { id = "tyba.android.test"; implementationClass = "AndroidTestPlugin" }
     }
 }

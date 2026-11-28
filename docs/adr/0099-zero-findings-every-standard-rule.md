@@ -1,6 +1,6 @@
 # 0099: Zero findings, every standard rule
 
-Status: accepted, 2026-11-27. Issue #290. Amended by [0108](0108-detekt-finds-bugs-not-style.md) for detekt (bug-finding rule sets only) and [0109](0109-android-lint-on-the-kmp-libraries.md) for Android Lint (Android targets only, no release-feed rules).
+Status: accepted, 2026-11-27. Issue #290. Amended by [0108](0108-detekt-finds-bugs-not-style.md) for detekt (bug-finding rule sets only), [0109](0109-android-lint-on-the-kmp-libraries.md) for Android Lint (Android targets only, no release-feed rules) and [0110](0110-one-gate-for-every-module.md) for coverage, PIT and fuzzing.
 
 ## Context
 Tyba had tests, Kover coverage and ktlint, but nothing else looked for bugs before a user did. A fresh compile printed 601 compiler warnings that nobody read, so a new one could not be seen. Among them were conditions that are always true and an unused expression, which are the kind of warning that points at a real bug. ktlint ran with 13 standard rules turned off and only on the files a change touched. Architecture rules (no function that only forwards to a Pref, string resources, settings search) were regexes over source files.
@@ -15,16 +15,16 @@ Every tool runs with its full standard rule set, and the codebase holds zero fin
 | Static analysis | detekt with the Compose rules | Swallowed exceptions, complexity, Compose misuse (unstable parameters, missing `Modifier`) | #293 |
 | Static analysis | Android Lint, warnings as errors | API levels against minSdk 26, manifest and resource errors | #294 |
 | Architecture | Konsist | Breaks of the rules the ADRs set: module boundaries, package layout, no source code ([0003](0003-extension-trust.md)) | #295 |
-| Unit and integration | kotlin.test, kotlinx-coroutines-test, fakes in `testing` | Logic bugs; no mocks (the beta `no-mocks` check) | - |
+| Unit and integration | kotlin.test, kotlinx-coroutines-test, fakes in `testing` | Logic bugs; no mocks (the `no-mocks` check) | - |
 | Flows | Turbine | Missed, duplicated or late emissions | #296 |
 | Properties | kotest-property | Edge cases in parsers, round-trips and encodings | #296 |
 | UI | Compose `runComposeUiTest` (v2) | Behaviour of screens, headless on the JVM | - |
 | Visual | Roborazzi, per window size class | Layout regressions across the M3 adaptive breakpoints | #297 |
 | End to end | verify-tyba journeys, Macrobenchmark, baseline profile | Whole-app flows on desktop; Android start-up and jank | - |
 | Runtime | StrictMode, LeakCanary (Android debug) | Disk or network on the main thread, leaked Activities | #298 |
-| Coverage | Kover, thresholds in `mstack.toml` | Code no test runs | - |
-| Test strength | PIT (on demand, sharedLogic) | Code the tests run but do not check | #299 |
-| Fuzzing | Jazzer | Crashes on untrusted input: extension responses, HTML, backups | #300 |
+| Coverage | Kover, a floor per module that only goes up (`coverageRatchet`) | Code no test runs | #350 |
+| Test strength | PIT (nightly, sharedLogic) | Code the tests run but do not check | #299 |
+| Fuzzing | Jazzer (seeds in `check`, fuzzing nightly) | Crashes on untrusted input: extension responses, HTML, backups | #300 |
 
 The order of the rollout: compiler, then ktlint (both touch the whole tree, so they land one after the other), then the rest in parallel.
 

@@ -261,7 +261,7 @@ private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
 
 private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${r.latest.entry!!.seriesId}/${r.latest.itemId}"
 
-/** "1–5, 8": [numbers] sorted, those within 1.0 of each other joined as ranges with an en dash; unknown numbers are left out. */
+// why: chapters within 1.0 of each other read as one range ("1–5, 8"); unknown numbers are left out.
 internal fun chapterRangesText(numbers: List<Double?>): String {
     val sorted = numbers.filterNotNull().distinct().sorted()
     if (sorted.isEmpty()) return ""
@@ -281,7 +281,6 @@ internal fun chapterRangesText(numbers: List<Double?>): String {
     return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
 }
 
-/** A run's label ("Ch. 1–5, 8 · 6 chapters" when it has gaps) and the latest chapter's page, beside its cover. */
 @Composable
 private fun runFacts(r: HistoryRow.Run): List<CardFact> {
     val numbers = r.entries.map { it.entry?.number }

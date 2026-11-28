@@ -69,16 +69,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The tracker's display name, for titles and links. */
 @Composable
 internal fun trackerName(service: TrackerService): String = if (service == TrackerService.ANILIST) "AniList" else "MyAnimeList"
 
 private const val MAL_MIN_QUERY = 3
 
-/**
- * ADR 0070 and 0072: finds [work] on [service] and links it, only when the user taps Search with the title they confirmed and picks a result.
- * A dialog from medium widths, a bottom sheet on compact ones.
- */
+// why: ADR 0070 and 0072: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {

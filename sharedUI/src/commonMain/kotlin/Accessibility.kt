@@ -54,7 +54,6 @@ internal expect fun systemReducedMotion(): Boolean
 @Composable
 internal fun reduceMotion(): Boolean = LocalAccessibility.current.reduceMotion
 
-/** [scope]'s animateItem() unless motion is reduced. */
 @Composable
 internal fun Modifier.itemMotion(scope: LazyGridItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 

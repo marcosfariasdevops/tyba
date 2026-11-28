@@ -7,10 +7,8 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import kotlinx.coroutines.launch
 
-/** A clipboard entry holding [text] as plain text. */
 internal expect fun plainTextClipEntry(text: String): ClipEntry
 
-/** A function that puts a text on the system clipboard. */
 @Composable
 internal fun rememberTextCopier(): (String) -> Unit {
     val clipboard = LocalClipboard.current
