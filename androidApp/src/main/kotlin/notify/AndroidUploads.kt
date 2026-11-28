@@ -71,10 +71,8 @@ object AndroidUploads {
     private fun post(context: Context, items: List<FeedItem>) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = NotificationManagerCompat.from(context)
-        if (Build.VERSION.SDK_INT >= 26) {
-            context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        context.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.uploads_channel), NotificationManager.IMPORTANCE_DEFAULT))
         for (item in items.take(NEW_UPLOADS_SHOWN)) {
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.stat_notify_more)
@@ -89,7 +87,7 @@ object AndroidUploads {
         }
         val summary = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_more)
-            .setContentTitle(context.getString(R.string.uploads_summary, items.size))
+            .setContentTitle(context.resources.getQuantityString(R.plurals.uploads_summary, items.size, items.size))
             .setGroup(GROUP)
             .setGroupSummary(true)
             .setAutoCancel(true)

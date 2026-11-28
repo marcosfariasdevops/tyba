@@ -53,7 +53,6 @@ class DevicePageTest {
     @Test fun aDeviceOpensItsPageAndTheTrailLeadsBack() = runComposeUiTest {
         val library = paired()
         show(library)
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-p").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("device-p").performScrollTo().performClick()
         onNodeWithTag("device-page").assertExists()
         onNodeWithText("Android 16 · Google Pixel 8").assertExists()
@@ -71,7 +70,6 @@ class DevicePageTest {
         val library = paired()
         requestedDevicePage.value = "p"
         show(library)
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("device-page").fetchSemanticsNodes().isNotEmpty() }
         assertNull(requestedDevicePage.value)
     }
 

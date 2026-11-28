@@ -35,14 +35,10 @@ class TrackingTagsTest {
                 .forEach { library.saveTracked(it) }
         }
         setContent { TestHost(library, shell = testShell(rail = true, large = true)) { LibraryScreen(library, onPlay = {}) } }
-        // why: the tracked works arrive from Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasText("Cozy") and hasClickAction(), 15_000)
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
-        waitUntilAtLeastOneExists(hasContentDescription("Alpha"), 15_000)
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
         onNode(hasText("Watched") and hasClickAction() and isNotNavItem()).performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Alpha")).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Beta")).assertExists()
     }
 

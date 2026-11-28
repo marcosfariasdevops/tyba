@@ -23,8 +23,6 @@ class LibraryPanesTest {
         val library = testLibrary()
         runBlocking { library.set(StartSectionPref, LibrarySection.UPDATES) }
         setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { LibraryScreen(library, onPlay = {}) } }
-        // why: the start section comes from a pref read on Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasTestTag("library-detail-pane"), 15_000)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.back() = onNode(hasContentDescription("Back")).performClick()

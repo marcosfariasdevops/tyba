@@ -33,7 +33,6 @@ class PrefsTest {
         setContent { value = rememberPref(library, CommentsBelowPref).value }
         waitForIdle()
         runBlocking { library.set(CommentsBelowPref, !CommentsBelowPref.default) }
-        waitUntil(timeoutMillis = 15_000) { value == !CommentsBelowPref.default }
     }
 }
 

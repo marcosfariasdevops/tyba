@@ -1,13 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -137,7 +139,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         override fun requestSystemBrightness(): Boolean {
             if (mayWrite()) return true
             runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ("package:" + context.packageName).toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return false
         }
@@ -188,6 +190,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             val h = s.stats.height ?: 9
             val ratio = Rational(w, h).toFloat().coerceIn(1f / 2.39f, 2.39f)
             val b = PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+            activity.get()?.window?.decorView?.let { v -> b.setSourceRectHint(Rect().also { v.getGlobalVisibleRect(it) }) }
             if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(videoPlaying(s))
             return b.build()
         }
@@ -228,7 +231,10 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         // why: a window brightness of 0 turns some screens fully off
         private const val MIN_WINDOW_BRIGHTNESS = 0.01f
 
-        @Volatile private var instance: AndroidPlayerPlatform? = null
+        // why: the instance only holds the application context, which lives as long as the process
+        @SuppressLint("StaticFieldLeak")
+        @Volatile
+        private var instance: AndroidPlayerPlatform? = null
         fun get(context: Context): AndroidPlayerPlatform = instance ?: synchronized(this) {
             instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
         }
