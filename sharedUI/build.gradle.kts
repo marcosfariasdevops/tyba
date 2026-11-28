@@ -42,7 +42,6 @@ kotlin {
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
             implementation(libs.zoomimage.compose.coil3)
-            implementation(libs.compose.ui.backhandler)
             implementation(libs.navigationevent.compose)
             implementation(libs.aboutlibraries.compose.m3)
             // why: ADR 0030, draws the pairing QR code; only its encoder is used

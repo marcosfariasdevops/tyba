@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -74,8 +75,8 @@ class DevicesSettingsTest {
         val library = testLibrary()
         show(library)
         onNodeWithTag("firewall-guide").assertDoesNotExist()
-        onNodeWithTag("firewall").performScrollTo().performClick()
-        onNodeWithTag("firewall-guide").assertExists()
+        onNodeWithTag("firewall").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitUntilAtLeastOneExists(hasTestTag("firewall-guide"), 5_000)
         onNodeWithTag("firewall-ufw").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithTag("firewall-commands").assertTextContains("sudo ufw allow tyba", substring = true)
     }

@@ -299,6 +299,7 @@ public fun Library.linkSuggestions(): Flow<List<LinkSuggestion>> =
 // why: every feed write emits the count; a refresh writes many times, and each emission reruns the pairing
 private const val FEED_DEBOUNCE_MILLIS = 3_000L
 
+@OptIn(FlowPreview::class)
 private fun Library.feedChanges(): Flow<Int> = flow {
     var first = true
     emitAll(db.feed().observeCount().debounce { if (first) 0L else FEED_DEBOUNCE_MILLIS }.onEach { first = false })

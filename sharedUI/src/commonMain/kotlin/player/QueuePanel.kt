@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -63,14 +64,9 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState(confirmValueChange = {
-        if (it == SwipeToDismissBoxValue.Settled) {
-            false
-        } else {
-            onRemove()
-            true
-        }
-    })
+    val state = rememberSwipeToDismissBoxState()
+    val remove by rememberUpdatedState(onRemove)
+    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) remove() }
     val reduce = reduceMotion()
     SwipeToDismissBox(state, backgroundContent = {
         val past = state.targetValue != SwipeToDismissBoxValue.Settled

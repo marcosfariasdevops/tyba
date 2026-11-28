@@ -50,7 +50,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -76,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -270,7 +270,7 @@ private fun ChaptersBanner(using: CommentChapters, onStop: () -> Unit) {
 private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean, use: ChaptersUse, onSeek: (Long) -> Unit, content: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var at by remember { mutableStateOf(Offset.Zero) }
-    val clipboard = LocalClipboardManager.current
+    val copyText = rememberTextCopier()
     val times = remember(c.text) { commentTimes(c.text).take(MENU_TIMES) }
     Box(
         Modifier
@@ -319,7 +319,7 @@ private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean
                 }
                 DropdownMenuItem({ Text(stringResource(Res.string.comments_copy_text)) }, {
                     open = false
-                    clipboard.setText(AnnotatedString(c.text))
+                    copyText(c.text)
                 }, leadingIcon = { Icon(Icons.Default.ContentCopy, null) })
             }
         }

@@ -107,7 +107,7 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     val open = overview?.peers?.firstOrNull { it.device.id == openId }
     if (open != null) return DevicePage(library, open) { openId = null }
     // why: the device was removed while its page was open
-    LaunchedEffect(overview, openId) { if (overview != null && openId != null && open == null) openId = null }
+    LaunchedEffect(overview, openId) { if (overview != null && openId != null) openId = null }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
         LocalBackgroundReach.current?.let {

@@ -49,7 +49,7 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
         runCatching { server.close() }
     }
 
-    private fun serve(client: Socket) = client.use {
+    private fun serve(client: Socket): Unit = client.use {
         client.soTimeout = HEAD_TIMEOUT
         val input = BufferedInputStream(client.getInputStream())
         val out = client.getOutputStream()
