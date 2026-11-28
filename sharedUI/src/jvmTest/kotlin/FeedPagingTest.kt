@@ -34,8 +34,6 @@ class FeedPagingTest {
             )
         }
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        // why: the seeded rows arrive from Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasContentDescription("Video 0", substring = true), 15_000)
         // why: a card merges its text into one content description
         fun card(i: Int) = hasContentDescription("Video $i", substring = true)
         onNode(card(FEED_PAGE)).assertDoesNotExist()

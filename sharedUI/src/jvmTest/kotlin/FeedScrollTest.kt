@@ -54,8 +54,6 @@ class FeedScrollTest {
 
     private fun ComposeUiTest.showFeed() {
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        // why: the feed query runs on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun addFresh() = runBlocking {
@@ -85,7 +83,6 @@ class FeedScrollTest {
         onNode(hasScrollToIndexAction()).performScrollToIndex(25)
         waitForIdle()
         runBlocking { lib.subscriptions.importAll(listOf(Subscription("rss", "c2", "Beta"))) }
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isNotEmpty() }
         onNode(card("Video 0")).assertIsDisplayed()
     }
 
@@ -93,12 +90,9 @@ class FeedScrollTest {
         val sent = mutableListOf<String>()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(field).onLast().performTextInput("video 7")
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(card("Video 1")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()
         onAllNodes(field).onLast().performTextReplacement("video 7x")
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Nothing in the feed matches", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Search your sources")).onLast().performClick()
         assertEquals(listOf("video 7x"), sent)
     }

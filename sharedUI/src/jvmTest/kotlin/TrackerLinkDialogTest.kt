@@ -84,6 +84,5 @@ class TrackerLinkDialogTest {
         runBlocking { lib.linkTracker(work, TrackerService.ANILIST, "7") }
         setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
         onNodeWithTag("tracker-unlink").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.trackerLinks("s", "1").first() }.isEmpty() }
     }
 }

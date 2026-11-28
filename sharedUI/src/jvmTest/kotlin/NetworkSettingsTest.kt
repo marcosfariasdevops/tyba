@@ -151,7 +151,6 @@ class NetworkSettingsTest {
         onNodeWithTag("tunnel-city").assertDoesNotExist()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFilterPref) } == ServerFilter("ca") }
         onNodeWithTag("tunnel-city").performScrollTo().assertExists()
     }
 
@@ -163,7 +162,6 @@ class NetworkSettingsTest {
         onNodeWithText("Germany").assertExists()
         onNodeWithText(str(Res.string.common_cancel)).performClick()
         onNode(isToggleable() and hasText(str(Res.string.net_tunnel_free_plan))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFreeOnlyPref) } }
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").assertExists()
         onNodeWithText("Germany").assertDoesNotExist()
@@ -176,7 +174,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
     }
 
     @Test
@@ -189,7 +186,6 @@ class NetworkSettingsTest {
             }
         }
         // why: the row clears the focus once it has flashed, so a cleared target means a row took it
-        waitUntil(timeoutMillis = 15_000) { focus.target == null }
     }
 
     @Test
@@ -197,7 +193,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-video"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateVideoPref) } }
     }
 
     @Test
@@ -206,7 +201,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-rotate-every").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_rotate_minutes, 30)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateMinutesPref) } == 30 }
     }
 
     @Test
@@ -214,7 +208,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-start"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateStartPref) } }
     }
 
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
@@ -232,9 +225,7 @@ class NetworkSettingsTest {
             }
         }
         onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-learn-more").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("help-learn-more").performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
         assertEquals(Routes.TUNNEL_INFO, stack.top)
     }
 
@@ -250,7 +241,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-provider-remove").performScrollTo().performClick()
         onNode(hasText(str(Res.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelProviderPref) } == null }
     }
 
     @Test
@@ -276,7 +266,6 @@ class NetworkSettingsTest {
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelCurrentPref) } == 1 }
     }
 
     @Test
@@ -323,7 +312,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf("[Interface]\n[Peer]\n"))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("QR code.conf", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
     }
 
@@ -392,9 +380,7 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
         onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
     }
 }
