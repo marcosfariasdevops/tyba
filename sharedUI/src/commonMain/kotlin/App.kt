@@ -186,10 +186,10 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
-        val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
+        val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
         val uiLayout = look.layout
         val colors = themeColors(look.palette, look.mode, systemTheme())
-        TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion()), look.correction, look.correctionIntensity, wholeApp), colors) {
+        TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(library.ioDispatcher)), look.correction, look.correctionIntensity, wholeApp), colors) {
             SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
             val nav = rememberNavController()
             val reduce = reduceMotion()

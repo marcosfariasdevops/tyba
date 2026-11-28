@@ -44,7 +44,7 @@ public class Library(
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0092). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
-    internal val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    public val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /** The WireGuard tunnel's state and route (ADR 0092). */

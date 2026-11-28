@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** What the UI adapts to; [reduceMotion] is already resolved against the system setting. */
 @Immutable
@@ -50,7 +51,7 @@ internal val LocalAccessibility = staticCompositionLocalOf { Accessibility() }
 
 /** True when the OS asks for no animations (Android animator scale 0, GNOME enable-animations false). */
 @Composable
-internal expect fun systemReducedMotion(): Boolean
+internal expect fun systemReducedMotion(ioDispatcher: CoroutineDispatcher): Boolean
 
 @Composable
 @ReadOnlyComposable

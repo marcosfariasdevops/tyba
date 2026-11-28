@@ -13,12 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 private const val ENABLED = "accessibility_display_daltonizer_enabled"
 private const val TYPE = "accessibility_display_daltonizer"
 
 @Composable
-internal actual fun systemColorCorrection(): OsCorrection {
+internal actual fun systemColorCorrection(ioDispatcher: CoroutineDispatcher): OsCorrection {
     val resolver = LocalContext.current.contentResolver
     fun read(): OsCorrection = OsCorrection.Known(
         on = Settings.Secure.getInt(resolver, ENABLED, 0) == 1,
