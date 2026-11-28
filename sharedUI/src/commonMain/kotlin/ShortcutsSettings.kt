@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +48,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -180,14 +182,20 @@ private fun KeyChips(keymap: Keymap, shortcut: Shortcut, editor: Editor, save: (
         if (editor.recording == Recording(shortcut, null)) {
             Recorder(keymap, editor, save)
         } else {
+            val add = stringResource(Res.string.shortcuts_add)
+            // why: the drawn box stays 28 dp; the touch target around it is the 48 dp minimum
             Box(
-                Modifier.testTag("key-add-${shortcut.name}").size(28.dp).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                    .clickable {
+                Modifier.testTag("key-add-${shortcut.name}").minimumInteractiveComponentSize().clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClickLabel = add) {
                         editor.refusal = null
                         editor.recording = Recording(shortcut, null)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Add, stringResource(Res.string.shortcuts_add), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) {
+                Box(Modifier.size(28.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, add, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

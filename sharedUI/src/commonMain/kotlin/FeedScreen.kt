@@ -47,6 +47,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -84,8 +85,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.notices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -131,11 +132,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -187,7 +190,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
     val updates = library.updates.collectAsState()
     val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
-    val notices = LocalNotices.current
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
@@ -225,9 +227,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
         followNewest = true
-        scope.launch {
-            library.refresh(mode).notices().forEach { notices.show(it, shell.nav) }
-        }
+        library.refreshAndReport(mode)
     }
     fun refresh() = refresh(RefreshMode.SMART)
 
@@ -302,7 +302,13 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     FeedView.ITEMS -> if (current != null && layout != null) {
                         val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
-                        val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        val today by produceState(dayOf(library, zone), library, zone) {
+                            while (true) {
+                                value = dayOf(library, zone)
+                                delay(untilMidnight(library, zone))
+                            }
+                        }
+                        val days = remember(current, today) { groupByDay(current, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState, margin) {
                             days.forEach { (day, dayItems) ->
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -524,4 +530,11 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
             }
         }
     }
+}
+
+private fun dayOf(library: Library, zone: ZoneId): LocalDate = Instant.ofEpochMilli(library.clock()).atZone(zone).toLocalDate()
+
+private fun untilMidnight(library: Library, zone: ZoneId): Long {
+    val now = Instant.ofEpochMilli(library.clock()).atZone(zone)
+    return (now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now.toInstant().toEpochMilli()).coerceAtLeast(1)
 }
