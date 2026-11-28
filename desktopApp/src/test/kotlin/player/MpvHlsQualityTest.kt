@@ -2,9 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -50,7 +49,10 @@ class MpvHlsQualityTest {
     private val mpv = OpensMpv()
     private val engine = inlineEngine(mpv) { master }
 
-    private fun inlineEngine(port: MpvPort, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, playlist: () -> String?) = MpvEngine(CoroutineScope(dispatcher), port, autoPoll = false, fetch = { _, _, _ -> playlist() }, io = dispatcher)
+    private fun inlineEngine(port: MpvPort, playlist: () -> String?): MpvEngine {
+        val dispatcher = UnconfinedTestDispatcher()
+        return MpvEngine(CoroutineScope(dispatcher), port, autoPoll = false, fetch = { _, _, _ -> playlist() }, io = dispatcher)
+    }
     private val url = "https://h/master.m3u8"
 
     @Test fun opensTheVariantUnderTheCapAndOffersEverySize() {

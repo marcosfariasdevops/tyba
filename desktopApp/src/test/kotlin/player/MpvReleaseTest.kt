@@ -2,9 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.cancel
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -48,22 +46,22 @@ private class ClosingMpv : MpvPort {
 }
 
 class MpvReleaseTest {
-    private fun threadedScope(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(dispatcher)
-
     @Test fun noPortCallAfterRelease() {
         val mpv = ClosingMpv()
-        val scope = threadedScope()
-        try {
-            val e = MpvEngine(scope, mpv, autoPoll = true, fetch = { _, _, _ -> null })
-            e.load(MediaSource("https://x/v.mp4", StreamKind.PROGRESSIVE, title = "t"))
-            Thread.sleep(600)
-            val before = mpv.calls.get()
-            e.release()
-            Thread.sleep(1000)
-            assertTrue(before > 0)
-            assertEquals(0, mpv.afterClose.get())
-        } finally {
-            scope.cancel()
+        TestThreads().use { threads ->
+            val scope = threads.scope()
+            try {
+                val e = MpvEngine(scope, mpv, autoPoll = true, fetch = { _, _, _ -> null })
+                e.load(MediaSource("https://x/v.mp4", StreamKind.PROGRESSIVE, title = "t"))
+                Thread.sleep(600)
+                val before = mpv.calls.get()
+                e.release()
+                Thread.sleep(1000)
+                assertTrue(before > 0)
+                assertEquals(0, mpv.afterClose.get())
+            } finally {
+                scope.cancel()
+            }
         }
     }
 }

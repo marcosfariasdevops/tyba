@@ -1,9 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,7 +82,7 @@ class NavigatorTest {
     private val listeners = mutableListOf<Job>()
 
     private fun reselections() = mutableListOf<String>().also { heard ->
-        listeners += unconfinedScope().launch(start = CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
+        listeners += CoroutineScope(UnconfinedTestDispatcher()).launch(start = CoroutineStart.UNDISPATCHED) { nav.reselected.collect { heard += it } }
     }
 
     @AfterTest fun stopListening() = listeners.forEach { it.cancel() }
