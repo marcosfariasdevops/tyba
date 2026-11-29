@@ -589,4 +589,34 @@ class SyncStoreTest {
         pull(b, a)
         assertNull(b.library.db.history().get("yt", "x"))
     }
+
+    @Test fun historyFromBeforeSyncIsSeededAtItsOwnTime() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.library.db.history().upsert(watched("v", 9_000))
+        b.library.db.history().upsert(watched("v", 5_000))
+        a.store.start("a")
+        b.store.start("b")
+        both(a, b)
+        both(a, b)
+        assertEquals(9_000, a.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, b.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, a.store.logged("history", """["yt","v"]""")?.ts)
+    }
+
+    @Test fun aSeedTimeInTheFutureIsCappedAtNow() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.history().upsert(watched("v", System.currentTimeMillis() + 10 * DAY))
+        a.store.start("a")
+        val ts = checkNotNull(a.store.logged("history", """["yt","v"]""")).ts
+        assertTrue(ts <= System.currentTimeMillis())
+        assertTrue(ts > 1)
+    }
+
+    @Test fun rowsWithoutASeedTimeStillSeedAtOne() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.subscriptions().upsert(sub("old"))
+        a.store.start("a")
+        assertEquals(1, a.store.logged("subscriptions", """["yt","old"]""")?.ts)
+    }
 }

@@ -98,6 +98,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             st.step()
         }
         syncCounter(c)
+        // why: rows seeded at their own time can be later than the clock, and the next local edit must be stamped after them
+        c.execSQL("UPDATE sync_state SET clock = MAX(clock, (SELECT COALESCE(MAX(ts), 0) FROM sync_log)) WHERE id = 0")
     }
 
     private suspend fun seqBase(c: PooledConnection): Long = c.usePrepared("SELECT $SEQ_BASE") { st ->

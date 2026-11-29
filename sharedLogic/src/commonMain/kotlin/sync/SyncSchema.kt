@@ -2,8 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.PooledConnection
 
-/** A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device. */
-internal class SyncedTable(val name: String, val keep: String? = null) {
+/**
+ * A synced table (ADR 0028), as [io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables] lists it. [keep] is an SQL condition over the row alias `R`;
+ * rows outside it stay on the device. [seedTime] is SQL over `R` giving the row's own time in ms, its timestamp when it is seeded; null seeds at 1.
+ */
+internal class SyncedTable(val name: String, val keep: String? = null, val seedTime: String? = null) {
     fun keepFor(alias: String): String = keep?.replace("R.", "$alias.")?.let { " AND ($it)" } ?: ""
 }
 
@@ -28,7 +31,8 @@ private const val TRIGGER_FORMAT = 2
 internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table) + (c.all.joinToString(",") + "|" + c.pk.joinToString(",") + "|" + TRIGGER_FORMAT).hashCode().toUInt().toString(16)
 
 private const val ACTIVE = "(SELECT applying FROM sync_state WHERE id = 0) = 0"
-private const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) WHERE id = 0;"
+private const val NOW_MILLIS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
+private const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, $NOW_MILLIS) WHERE id = 0;"
 
 // why: the counter only grows, and the log's own maximum guards a database that predates it, so a pruned top entry's number is never given again
 internal const val NEXT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) + 1 WHERE id = 0;"
@@ -73,9 +77,12 @@ internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {
     )
 }
 
-/** Logs rows that have no entry yet (the first start of sync, or rows a table rebuild copied without triggers) at timestamp 1, so any real edit wins over them. */
+/**
+ * Logs rows that have no entry yet (the first start of sync, or rows a table rebuild copied without triggers) at timestamp 1, so any real
+ * edit wins over them; a table with a [SyncedTable.seedTime] is seeded at each row's own time, capped at now, so the later of two devices' rows wins.
+ */
 internal fun seedSql(t: SyncedTable, c: Columns): String = "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) " +
-    "SELECT '${t.name}', ${pkJson("R", c)}, 1, (SELECT device FROM sync_state WHERE id = 0), 0, ?1 + ROW_NUMBER() OVER (), ${rowJson("R", c)} " +
+    "SELECT '${t.name}', ${pkJson("R", c)}, ${t.seedTime?.let { "MAX(1, MIN(COALESCE($it, 1), $NOW_MILLIS))" } ?: "1"}, (SELECT device FROM sync_state WHERE id = 0), 0, ?1 + ROW_NUMBER() OVER (), ${rowJson("R", c)} " +
     "FROM ${quoted(t.name)} R WHERE NOT EXISTS (SELECT 1 FROM sync_log L WHERE L.tbl = '${t.name}' AND L.pk = ${pkJson("R", c)})${t.keepFor("R")}"
 
 internal fun upsertSql(table: String, c: Columns): String {
