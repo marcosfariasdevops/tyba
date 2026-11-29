@@ -123,3 +123,5 @@ Each record says what was decided and why. A later record that changes one says 
 | [0117](0117-titles-language-per-source.md) | Titles language per source | Accepted |
 | [0118](0118-aniskip-read-only-opt-in.md) | AniSkip is a read-only, opt-in integration | Accepted |
 | [0119](0119-one-row-per-entry.md) | One row per entry, with every translation's flag | Accepted |
+| [0120](0120-official-extension-repo.md) | One official extension repo, pre-added | Accepted |
+| [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |

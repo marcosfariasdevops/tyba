@@ -1,4 +1,4 @@
-# 0108: Server, text and secret settings
+# 0121: Server, text and secret settings
 
 Status: accepted, 2026-11-27. Issue #323. Extends [0005](0005-user-granted-domains.md) and [0086](0086-encrypted-backups-and-secrets.md).
 
@@ -6,7 +6,7 @@ Status: accepted, 2026-11-27. Issue #323. Extends [0005](0005-user-granted-domai
 Extensions for self-hosted servers (Jellyfin, Plex, Subsonic, OPDS) need the server's address and a login. Manifest settings only offer `choice`, `toggle` and `region`. A user grant (ADR 0005) holds a bare host: it drops the scheme and the port, which a LAN server such as `http://192.168.1.10:8096` needs, and it refuses IPv6 literals and single-label names such as `nas`.
 
 ## Decision
-- **Three new setting types** (extension API 1.32.0). A host that does not know a type skips it, as before.
+- **Three new setting types** (extension API 1.33.0). A host that does not know a type skips it, as before.
   - `server`: an http(s) URL with an optional port and path. Only a manifest with `userDomains: true` may declare one. Saving it grants its host to the extension, like a user grant, and removing it drops that grant. Here the host may also be an IPv4 or IPv6 literal or a single-label LAN name, matched exactly, never as a parent domain. `settings.get` returns the normalised URL.
   - `text`: one plain line, such as a user name.
   - `secret`: masked input. Its value goes in the Secrets backup section (only in encrypted backups, ADR 0086), never in logs, crash reports or plain backups.
