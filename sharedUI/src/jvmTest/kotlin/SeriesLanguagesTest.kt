@@ -60,7 +60,8 @@ globalThis.extension = {
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-en").assertIsOn()
         onNodeWithTag("work-language-pt-br").performClick()
-        waitUntilAtLeastOneExists(hasContentDescription("Chapter pt-br", substring = true), 5_000)
+        // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
     }
@@ -78,7 +79,8 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-pt-br").performClick()
-        waitUntilAtLeastOneExists(hasContentDescription("Chapter pt-br", substring = true), 5_000)
+        // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         val actions = onNodeWithTag("work-language-pt-br").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions.first { it.label.startsWith("Move") && it.label.endsWith("up") }.action() }
         waitForIdle()
