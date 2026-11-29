@@ -84,7 +84,10 @@ public data class ShelfState(
     val selected: List<String> = emptyList(),
     /** History of every chapter the shelf knows, by item id. */
     val progress: Map<String, HistoryEntry> = emptyMap(),
-)
+) {
+    /** The work has no chapters at all: every volume is known and empty. */
+    val noEntries: Boolean get() = volumes.isEmpty() || volumes.all { it.complete == true && it.chapters.isEmpty() && !it.more }
+}
 
 private class ShelfPage(val walk: SectionWalk, val generation: Int, val error: String?)
 

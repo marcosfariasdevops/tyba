@@ -247,11 +247,19 @@ class VolumesTest {
         assertNull(VolumeBlockPref.decode("abc"))
     }
 
-    @Test fun aVideoSeriesBlocksByTwentyFiveEpisodesAndAComicByItsChapterPref() {
-        assertEquals(25, EpisodeBlockPref.default)
+    @Test fun aVideoSeriesBlocksByTwelveEpisodesAndAComicByItsChapterPref() {
+        assertEquals(12, EpisodeBlockPref.default)
         assertEquals(PrefScope.SYNCED, PrefScope.of(EpisodeBlockPref.key))
         assertEquals(VolumeBlockPref, blockPrefOf(ContentType.COMIC))
         assertEquals(EpisodeBlockPref, blockPrefOf(ContentType.VIDEO))
+    }
+
+    @Test fun presetsOfEachKind() {
+        assertEquals(listOf(10, 15, 20), blockPresetsOf(ContentType.COMIC))
+        assertEquals(listOf(12, 13, 24, 26), blockPresetsOf(ContentType.VIDEO))
+        assertTrue((blockPresetsOf(ContentType.COMIC) + blockPresetsOf(ContentType.VIDEO)).all { it in GroupSizeRange })
+        assertTrue(VolumeBlockPref.default in blockPresetsOf(ContentType.COMIC))
+        assertTrue(EpisodeBlockPref.default in blockPresetsOf(ContentType.VIDEO))
     }
 
     @Test fun aStoredBlockSizeRoundTripsAndAnOutOfRangeOneReadsAsTheDefault() = runTest {

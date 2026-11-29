@@ -100,11 +100,22 @@ globalThis.extension = {
 
     @Test fun aVideoSeriesBlocksByTheEpisodePref() = run(pagedCode(60, type = "video")) { lib, _, make ->
         lib.set(VolumeBlockPref, 10)
-        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 3 }
-        assertEquals(listOf(25, 25, 10), s.volumes.map { it.chapters.size })
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 5 }
+        assertEquals(List(5) { 12 }, s.volumes.map { it.chapters.size })
         lib.set(EpisodeBlockPref, 50)
         val wider = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
         assertEquals(listOf(50, 10), wider.volumes.map { it.chapters.size })
+    }
+
+    @Test fun aWorkWithNoChaptersHasNoEntries() = run(pagedCode(0)) { _, _, make ->
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        assertTrue(s.noEntries)
+    }
+
+    @Test fun oneBlockIsStillAVolume() = run(pagedCode(8)) { _, _, make ->
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        assertEquals(listOf(VolumeKind.BLOCK), s.volumes.map { it.volume.kind })
+        assertEquals(false, s.noEntries)
     }
 
     @Test fun severalSectionsWithoutOwnVolumesAreTheSourcesSectionsAndNeverWalk() = run(sectionsCode()) { _, _, make ->

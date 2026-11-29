@@ -61,10 +61,22 @@ public interface CustomVolumeDao {
 }
 
 /** The block size pref: chapters per volume when the source has no volumes. */
-public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
 
 /** The block size pref of a video series (ADR 0103): episodes per season when the source has no seasons. */
-public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 25, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 12, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
+
+/** The sizes a group of entries can take, presets or custom (ADR 0114). */
+public val GroupSizeRange: IntRange = 5..100
+
+/** The preset chapters per group (ADR 0114). */
+public val ChapterBlockPresets: List<Int> = listOf(10, 15, 20)
+
+/** The preset episodes per group (ADR 0114): the usual season lengths. */
+public val EpisodeBlockPresets: List<Int> = listOf(12, 13, 24, 26)
+
+/** The presets of a series of [type]: chapters for a comic, episodes otherwise, like [blockPrefOf]. */
+public fun blockPresetsOf(type: ContentType): List<Int> = if (type == ContentType.COMIC) ChapterBlockPresets else EpisodeBlockPresets
 
 /** The block size pref of a series of [type]: chapters per volume for a comic, episodes per season otherwise. */
 public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.COMIC) VolumeBlockPref else EpisodeBlockPref
