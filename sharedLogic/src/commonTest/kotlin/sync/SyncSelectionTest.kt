@@ -285,7 +285,23 @@ class SyncSelectionTest {
         assertNull(sw.library.db.playlists().get(p2))
         assertNull(sw.store.logged("playlists", "[$p2]"))
         assertTrue(sw.store.after(0, "x", limit = 1_000).none { it.pk == "[$p2]" })
-        assertEquals("P3", sw.library.db.playlists().get(p3)?.name)
-        assertEquals(0, sw.playlistEntry(p3).ts)
+        // why: a full pull also carries this device's own rows (ADR 0113), so its own row the peer did not send was deleted elsewhere too
+        assertNull(sw.library.db.playlists().get(p3))
+        assertNull(sw.store.logged("playlists", "[$p3]"))
+    }
+
+    @Test fun anOwnRowThePeerSendsBackStays() = runTest {
+        val sw = started()
+        val p4 = sw.library.createPlaylist("P4")
+        val own = sw.playlistEntry(p4)
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+        assertEquals(0, sw.playlistEntry(p4).ts)
+
+        sw.store.apply(listOf(own.toChange().copy(ts = own.ts + 1)))
+        sw.selection.exchange("peer").caughtUp(everything)
+
+        assertEquals("P4", sw.library.db.playlists().get(p4)?.name)
+        assertEquals("me", sw.playlistEntry(p4).device)
+        assertTrue(sw.playlistEntry(p4).ts > 0)
     }
 }

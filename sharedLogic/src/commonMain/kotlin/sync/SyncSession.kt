@@ -262,10 +262,11 @@ internal class SyncSession(
                     var from = asked.fullFrom[table] ?: 0L
                     val later = order.drop(i + 1).toSet()
                     while (true) {
-                        val page = store.after(from, peerId, pageSize, setOf(table))
+                        // why: a full pull replaces the receiver's copy of a type (ADR 0113), so it also carries the rows the receiver wrote itself
+                        val page = store.after(from, EVERY_DEVICE, pageSize, setOf(table))
                         if (page.isEmpty()) break
                         from = page.last().seq
-                        val left = store.count(from, peerId, setOf(table)) + store.count(0, peerId, later) + store.count(after, peerId, tables)
+                        val left = store.count(from, EVERY_DEVICE, setOf(table)) + store.count(0, EVERY_DEVICE, later) + store.count(after, peerId, tables)
                         channel.send(Message.Changes(page, more = true, upTo = after, remaining = left, fullTable = table))
                         onCount(page.size, 0)
                     }
@@ -289,3 +290,6 @@ internal class SyncSession(
         }
     }
 }
+
+/** Leaves out no device's changes, since no device id is empty. */
+private const val EVERY_DEVICE = ""

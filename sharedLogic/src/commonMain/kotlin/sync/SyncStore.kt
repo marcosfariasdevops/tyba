@@ -176,8 +176,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Removes the rows of [tables] whose entry is still distrusted and was written by another device, once a peer's full pull of them is in:
-     * the peer did not have them, so they were deleted elsewhere. Deleted without tombstones, children first. Returns how many rows went.
+     * Removes the rows of [tables] whose entry is still distrusted, once a peer's full pull of them is in: the pull carries every row the peer
+     * has, this device's own included, so the rest were deleted elsewhere. Deleted without tombstones, children first. Returns how many rows went.
      */
     internal suspend fun dropDistrusted(tables: Set<String>): Int {
         if (tables.isEmpty()) return 0
@@ -188,14 +188,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     for (t in Tables.synced.filter { it.name in tables }.asReversed()) {
                         val cols = columns(this, t.name)
                         val table = quoted(t.name)
-                        execSQL("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrustedElsewhere("L.")})")
+                        execSQL("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrusted("L.")})")
                         removed += usePrepared("SELECT changes()") { st ->
                             st.step()
                             st.getLong(0).toInt()
                         }
                     }
                     // why: entries whose row a cascade already took, or that never had one here
-                    usePrepared("DELETE FROM sync_log WHERE ${distrustedElsewhere("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                    usePrepared("DELETE FROM sync_log WHERE ${distrusted("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
                         st.bindText(1, jsonList(tables))
                         st.step()
                     }
@@ -264,9 +264,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                     null
                 } else {
+                    val present = runCatching { rowParser.parseToJsonElement(ch.row ?: "{}").jsonObject.keys }.getOrNull()
+                    if (present == null) {
+                        rejected++
+                        continue
+                    }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
                     val wrote = runCatching {
-                        usePrepared(upsertSql(ch.table, cols)) { st ->
+                        usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
@@ -463,11 +468,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
 
-// why: plan 002.1 drops this condition once a full pull also carries the receiver's own rows; until then this device's own distrusted rows stay
-private const val NOT_OWN = "!= (SELECT device FROM sync_state WHERE id = 0)"
-
-/** A distrusted live entry (ADR 0113) that another device wrote; [prefix] is the log's alias with its dot, or empty. */
-private fun distrustedElsewhere(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0 AND ${prefix}device $NOT_OWN"
+/** A distrusted live entry (ADR 0113); [prefix] is the log's alias with its dot, or empty. */
+private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000
