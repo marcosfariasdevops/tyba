@@ -159,14 +159,47 @@ class DevicesSettingsTest {
         assertNotNull(library.deviceSync.pairing.value)
     }
 
+    private fun ComposeUiTest.assertInvalidLink(library: Library) {
+        waitForIdle()
+        onNodeWithText("This pairing link is not valid").assertExists()
+        onNodeWithTag("pair-invalid").assertExists()
+        onNodeWithTag("pair-dialog").assertDoesNotExist()
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+    }
+
     @Test
-    fun anUnparsableOpenedLinkShowsNoConfirmationAndDialsNobody() = runComposeUiTest {
+    fun aMalformedOpenedLinkShowsAnErrorAndStartsNothing() = runComposeUiTest {
         val library = testLibrary()
         showPair(library, PairRequest("tyba://pair?junk", scanned = false))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun aMalformedScannedLinkShowsTheSameError() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?junk", scanned = true))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun aLinkWithoutAnAddressIsNotValid() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?id=x&n=Phone", scanned = false))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun closingTheInvalidLinkMessageDismisses() = runComposeUiTest {
+        val library = testLibrary()
+        var dismissed = 0
+        showPair(library, PairRequest("tyba://pair?junk", scanned = false)) { dismissed++ }
         waitForIdle()
-        onNodeWithTag("pair-confirm").assertDoesNotExist()
-        onNodeWithTag("pair-dialog").assertExists()
-        assertEquals(PairingState.Open, library.deviceSync.pairing.value)
+        onNodeWithTag("pair-invalid-close").performClick()
+        waitForIdle()
+        assertEquals(1, dismissed)
+        assertFalse(library.deviceSync.isRunning)
     }
 
     private class TestReach(exempt: Boolean) : BackgroundReach {
