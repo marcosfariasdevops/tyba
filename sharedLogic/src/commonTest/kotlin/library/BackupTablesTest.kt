@@ -121,7 +121,7 @@ class BackupTablesTest {
             val (src, dst) = srcAndDst()
             val bLibrary = testLibrary().also { it.seedEveryTable("b") }
             val table = byName(name)
-            dst.restoreBackup(src.exportBackup(), mode)
+            dst.restoreTrustingRepos(src.exportBackup(), mode)
             val project = rows.getValue(name)
             val expected = if (mode == RestoreMode.MERGE || table.replaceKeepsLocal) src.project(project) + bLibrary.project(project) else src.project(project)
             assertEquals(expected, dst.project(project))

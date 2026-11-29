@@ -16,7 +16,7 @@
 
 | 平台 | 安装包 |
 |---|---|
-| Android 8+ | `tyba-<版本>-android.apk`，或与你设备 ABI 对应的 APK |
+| Android 10+ | `tyba-<版本>-android.apk`，或与你设备 ABI 对应的 APK |
 | Linux | `tyba-<版本>-linux-x64.flatpak`（`flatpak install --user tyba-*.flatpak`） |
 | Windows 10+（x64） | `.msi` 安装程序，或便携版 `.zip` |
 | macOS 11+ | 包含 `Tyba.app` 的 `.tar.gz`，有 Apple 芯片和 Intel 两个版本。播放需要 Homebrew 的 mpv：`brew install mpv` |

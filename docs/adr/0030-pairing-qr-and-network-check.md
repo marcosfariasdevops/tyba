@@ -17,3 +17,6 @@ ADR 0028 left QR codes out because scanning needs a camera library. Users on a V
 ## Consequences
 - A phone whose camera app does not read QR codes pairs by the found list or an address, as before.
 - The QR code shows this device's addresses to whoever sees the screen; they are local addresses and the pairing still needs both confirmations.
+
+## Amendment (2026-11-28): an opened link asks first
+- A `tyba://pair` link opened from outside the app (a web page, another app, the system camera) shows "Pair with <name> at <address>?" and starts the server and dials only after the user agrees; a link read by the in-app scanner (ADR 0034) or typed in the address field pairs at once.

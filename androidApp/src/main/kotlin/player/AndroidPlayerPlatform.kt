@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Rational
@@ -32,7 +31,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -50,7 +48,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.lang.ref.WeakReference
 
 class AndroidPlayerPlatform private constructor(
@@ -158,23 +155,17 @@ class AndroidPlayerPlatform private constructor(
                 val now = System.currentTimeMillis()
                 val name = screenshotName(now)
                 val png = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-                if (Build.VERSION.SDK_INT >= 29) {
-                    val r = context.contentResolver
-                    val values = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/tyba")
-                        put(MediaStore.Images.Media.IS_PENDING, 1)
-                    }
-                    val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
-                    checkNotNull(r.openOutputStream(uri)) { "no output stream for $uri" }.use { it.write(png) }
-                    r.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-                    "Pictures/tyba/$name"
-                } else {
-                    // shortcut: pre-Android-10 screenshots stay in app storage, add WRITE_EXTERNAL_STORAGE if users ask
-                    val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "tyba").apply { mkdirs() }
-                    File(dir, freeScreenshotName(now) { File(dir, it).exists() }).also { it.writeBytes(png) }.path
+                val r = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/tyba")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
+                val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+                checkNotNull(r.openOutputStream(uri)) { "no output stream for $uri" }.use { it.write(png) }
+                r.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                "Pictures/tyba/$name"
             }.getOrNull()
         }
     }

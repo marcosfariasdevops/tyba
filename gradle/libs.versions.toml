@@ -1,7 +1,7 @@
 [versions]
 jdk = "25"
 android-compileSdk = "37"
-android-minSdk = "26"
+android-minSdk = "29"
 android-targetSdk = "36"
 kotlin = "2.4.21"
 compose = "1.12.2"

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -116,6 +117,42 @@ public val ProxyUserPref: Pref<String> = stringPref("device.net.proxy.user", Pre
 public val ProxyPasswordPref: Pref<String> = stringPref("device.net.proxy.password", PrefScope.DEVICE)
 public val DohPref: Pref<DohProvider> = enumPref("net.doh", PrefScope.SYNCED, DohProvider.OFF)
 public val DohUrlPref: Pref<String> = stringPref("net.doh.url", PrefScope.SYNCED)
+
+/** The custom resolver this device uses or accepted: [url] is set only for [DohProvider.CUSTOM]. */
+public data class DohChoice(val provider: DohProvider, val url: String = "") {
+    /** The stored form: the preset's name, or `CUSTOM <url>`. */
+    public fun encode(): String = if (provider == DohProvider.CUSTOM) "CUSTOM $url" else provider.name
+
+    public companion object {
+        /** Reads [text] written by [encode]; null when it is not one. */
+        public fun decode(text: String): DohChoice? {
+            if (text.startsWith("CUSTOM ")) return parseDohUrl(text.removePrefix("CUSTOM "))?.let { DohChoice(DohProvider.CUSTOM, it) }
+            return DohProvider.entries.firstOrNull { it.name == text && it != DohProvider.CUSTOM }?.let(::DohChoice)
+        }
+    }
+}
+
+/** The custom URL this device accepted (typed here or confirmed); null until first seeded, "" for none. Device-only so a backup or a peer cannot set it. */
+public val DohTrustedUrlPref: Pref<String?> = optionalStringPref("device.net.doh.trusted", PrefScope.DEVICE)
+
+/** The resolver this device actually uses; null until first seeded. */
+public val DohActivePref: Pref<DohChoice?> = Pref("device.net.doh.active", PrefScope.DEVICE, null, { it?.encode().orEmpty() }, DohChoice::decode)
+
+/** What [resolveDoh] decided: the resolver to [use] and the custom URL waiting for the user, if any. */
+public data class DohResolution(val use: DohChoice, val pending: String?)
+
+/**
+ * A preset or Off applies as wanted; a custom URL applies only when it is the [trusted] one, else the [active] resolver stays and the URL is pending.
+ */
+public fun resolveDoh(wanted: DohProvider, wantedUrl: String, trusted: String?, active: DohChoice?): DohResolution {
+    if (wanted != DohProvider.CUSTOM) return DohResolution(DohChoice(wanted), null)
+    val url = parseDohUrl(wantedUrl)
+    return if (url != null && url == trusted) {
+        DohResolution(DohChoice(wanted, url), null)
+    } else {
+        DohResolution(active ?: DohChoice(DohProvider.OFF), wantedUrl)
+    }
+}
 
 /** A request or tunnel the proxy refused for its credentials: a 407, or a SOCKS5 login it rejected. */
 public class ProxyAuthException(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -347,7 +384,17 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<S
 public suspend fun Library.applyNetwork() {
     // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
     val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref), tunnel))
+    seedDoh()
+    val doh = resolveDoh(prefValue(DohPref), prefValue(DohUrlPref), prefValue(DohTrustedUrlPref), prefValue(DohActivePref)).use
+    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
+}
+
+// why: an install that already had a custom resolver keeps it; only what arrives later is held
+private suspend fun Library.seedDoh() {
+    val wanted = prefValue(DohPref)
+    val url = prefValue(DohUrlPref)
+    if (prefValue(DohTrustedUrlPref) == null) set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
+    if (prefValue(DohActivePref) == null) set(DohActivePref, resolveDoh(wanted, url, prefValue(DohTrustedUrlPref), null).use)
 }
 
 private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
@@ -364,12 +411,14 @@ public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.
 
 /** Keeps [AppNetwork] on the stored settings as they change. */
 public fun Library.watchNetwork(): Job = scope.launch {
+    // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
+    launch { dohResolution().collect { if (it.pending == null && prefValue(DohActivePref) != it.use) set(DohActivePref, it.use) } }
     // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
     val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
     val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
     combine(
-        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
-            NetworkSettings(proxy?.withLogin(user, password), doh, url)
+        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
+            NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
         },
         tunnel,
     ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)

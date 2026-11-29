@@ -13,7 +13,7 @@ Every tool runs with its full standard rule set, and the codebase holds zero fin
 | Compiler | Kotlin, `allWarningsAsErrors` | Deprecated APIs, dead conditions, redundant null handling | #291 |
 | Formatting | ktlint (Spotless), every standard rule, the whole tree | Style drift that hides real diffs | #292 |
 | Static analysis | detekt with the Compose rules, with type resolution ([0108](0108-detekt-finds-bugs-not-style.md)) | Swallowed exceptions, unsafe `!!`, hard-coded dispatchers, implicit locales, Compose effect misuse | #293, #351 |
-| Static analysis | Android Lint, warnings as errors | API levels against minSdk 26, manifest and resource errors | #294 |
+| Static analysis | Android Lint, warnings as errors | API levels against minSdk 29, manifest and resource errors | #294 |
 | Architecture | Konsist | Breaks of the rules the ADRs set: module boundaries, package layout, no source code ([0003](0003-extension-trust.md)) | #295 |
 | Unit and integration | kotlin.test, kotlinx-coroutines-test, fakes in `testing` | Logic bugs; no mocks (the `no-mocks` check) | - |
 | Flows | Turbine | Missed, duplicated or late emissions | #296 |

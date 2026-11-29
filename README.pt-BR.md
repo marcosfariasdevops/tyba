@@ -16,7 +16,7 @@ Cada release tem um pacote para cada plataforma:
 
 | Plataforma | Pacote |
 |---|---|
-| Android 8+ | `tyba-<versão>-android.apk`, ou o APK da ABI do seu aparelho |
+| Android 10+ | `tyba-<versão>-android.apk`, ou o APK da ABI do seu aparelho |
 | Linux | `tyba-<versão>-linux-x64.flatpak` (`flatpak install --user tyba-*.flatpak`) |
 | Windows 10+ (x64) | um instalador `.msi`, ou um `.zip` portátil |
 | macOS 11+ | um `.tar.gz` com o `Tyba.app`, para Apple silicon ou Intel. A reprodução precisa do mpv do Homebrew: `brew install mpv` |

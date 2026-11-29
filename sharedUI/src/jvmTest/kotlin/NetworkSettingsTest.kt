@@ -23,11 +23,14 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohTrustedUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -50,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -59,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
@@ -382,5 +387,43 @@ class NetworkSettingsTest {
         onNodeWithText("AdGuard").performClick()
         onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
+    }
+
+    private val evil = "https://evil.example/dns-query"
+
+    private suspend fun Library.cloudflareThenEvilArrives() {
+        set(DohPref, DohProvider.CLOUDFLARE)
+        applyNetwork()
+        set(DohPref, DohProvider.CUSTOM)
+        set(DohUrlPref, evil)
+        applyNetwork()
+    }
+
+    @Test
+    fun aPendingResolverShowsItsUrlAndUseAcceptsIt() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.cloudflareThenEvilArrives() }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        waitForIdle()
+        onNodeWithTag("doh-pending").performScrollTo().assertExists()
+        onNodeWithText(str(Res.string.net_doh_pending, evil)).assertExists()
+        onNodeWithTag("doh-pending-use").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(evil, runBlocking { library.prefValue(DohTrustedUrlPref) })
+        onNodeWithTag("doh-pending").assertDoesNotExist()
+        AppNetwork.apply(NetworkSettings())
+    }
+
+    @Test
+    fun keepCurrentPutsTheActiveResolverBack() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.cloudflareThenEvilArrives() }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        waitForIdle()
+        onNodeWithTag("doh-pending-keep").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(DohProvider.CLOUDFLARE, runBlocking { library.prefValue(DohPref) })
+        onNodeWithTag("doh-pending").assertDoesNotExist()
+        AppNetwork.apply(NetworkSettings())
     }
 }

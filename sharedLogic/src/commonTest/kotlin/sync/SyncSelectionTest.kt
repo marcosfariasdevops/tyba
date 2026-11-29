@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
@@ -121,6 +122,67 @@ class SyncSelectionTest {
         sw.selection.setSyncs(SyncType.HISTORY, true)
         sw.selection.forget("peer")
         assertTrue(sw.of().refetchTypes.isEmpty())
+    }
+
+    private suspend fun Switches.owingHistoryWithProgress(vararg peers: String) {
+        selection.setSyncs(SyncType.HISTORY, false)
+        selection.setSyncs(SyncType.HISTORY, true)
+        for (p in peers) for (t in SyncType.HISTORY.tables) selection.exchange(p).progressed(t, 7)
+    }
+
+    @Test fun theFullPullProgressOfATableIsStoredAndOnlyGoesForward() = runTest {
+        val sw = Switches()
+        sw.owingHistoryWithProgress("peer")
+        val table = SyncType.HISTORY.tables.first()
+        sw.selection.exchange("peer").progressed(table, 3)
+        assertEquals(7L, sw.of().fullFrom[table])
+        sw.selection.exchange("peer").progressed(table, 9)
+        assertEquals(9L, sw.of().fullFrom[table])
+        assertEquals(SyncType.HISTORY.tables.toSet(), sw.of().fullFrom.keys)
+    }
+
+    @Test fun theFullPullProgressIsClearedWhenTheTypeCaughtUp() = runTest {
+        val sw = Switches()
+        sw.owingHistoryWithProgress("peer")
+        sw.selection.exchange("peer").caughtUp(everything)
+        assertTrue(sw.of().fullFrom.isEmpty())
+        assertTrue(sw.library.prefValue(RefetchFromPref).isEmpty())
+    }
+
+    @Test fun theProgressOfATypeThePeerDidNotTakeStays() = runTest {
+        val sw = Switches()
+        sw.owingHistoryWithProgress("peer")
+        sw.selection.exchange("peer").caughtUp(emptySet())
+        assertEquals(SyncType.HISTORY.tables.toSet(), sw.of().fullFrom.keys)
+    }
+
+    @Test fun theFullPullProgressIsClearedWhenThePeerIsForgotten() = runTest {
+        val sw = Switches(listOf("a", "b"))
+        sw.owingHistoryWithProgress("a", "b")
+        sw.selection.forget("a")
+        assertEquals(emptyMap(), sw.library.prefValue(RefetchFromPref)["a"].orEmpty())
+        assertEquals(SyncType.HISTORY.tables.toSet(), sw.of("b").fullFrom.keys)
+    }
+
+    @Test fun turningATypeBackOnStartsItsFullPullFromZeroForEveryPeer() = runTest {
+        val sw = Switches(listOf("a", "b"))
+        sw.owingHistoryWithProgress("a", "b")
+        sw.selection.setSyncs(SyncType.HISTORY, false)
+        sw.selection.setSyncs(SyncType.HISTORY, true)
+        for (p in listOf("a", "b")) assertTrue(sw.of(p).fullFrom.isEmpty())
+        assertTrue(sw.library.prefValue(RefetchFromPref).isEmpty())
+    }
+
+    @Test fun theProgressOfAnotherTypeSurvivesATypeTurnedBackOn() = runTest {
+        val sw = Switches()
+        sw.selection.setSyncs(SyncType.FEED, false)
+        sw.selection.setSyncs(SyncType.FEED, true)
+        sw.selection.setSyncs(SyncType.QUEUE, false)
+        sw.selection.setSyncs(SyncType.QUEUE, true)
+        for (t in SyncType.FEED.tables) sw.selection.exchange("peer").progressed(t, 5)
+        sw.selection.setSyncs(SyncType.QUEUE, false)
+        sw.selection.setSyncs(SyncType.QUEUE, true)
+        assertEquals(SyncType.FEED.tables.toSet(), sw.of().fullFrom.keys)
     }
 
     @Test fun handoffRunsOnlyWithSyncOnUnpausedAndItsTypeOn() = runTest {

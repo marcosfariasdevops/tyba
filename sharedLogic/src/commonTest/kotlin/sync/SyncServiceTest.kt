@@ -37,8 +37,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) {
-    val library: Library = testLibrary(clock = { System.currentTimeMillis() }, syncHost = host)
+private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) {
+    val library: Library = testLibrary(clock = clock, syncHost = host)
     val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
@@ -72,13 +72,27 @@ class SyncServiceTest {
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
         (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
-            soTimeout = 5_000
+            // why: room for five TLS handshakes on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
+            soTimeout = 10_000
             startHandshake()
         }
     }
 
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) = Node(name, greetingTimeoutMillis, host).also { nodes += it }
+    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) = Node(name, greetingTimeoutMillis, host, clock).also { nodes += it }
+
+    // why: a node that believes it is in A's group while A does not know it, so A answers every session with Bye("not paired")
+    private suspend fun strangerThatBelievesItIsPaired(clock: () -> Long): Pair<Node, Node> {
+        val a = node("A")
+        val b = node("B")
+        val stranger = node("Stranger", clock = clock)
+        pair(a, b)
+        stranger.sync.start()
+        stranger.library.db.sync().putDevice(SyncDevice(a.id(), "A", a.sync.identity().certificateText, 0))
+        stranger.sync.setAddress(a.id(), a.address())
+        eventually { stranger.sync.status.value[a.id()]?.problem.takeIf { it == PeerProblem.NOT_PAIRED_THERE } }
+        return a to stranger
+    }
 
     @AfterTest fun stop() = runBlocking {
         nodes.forEach { it.sync.stop() }
@@ -251,6 +265,54 @@ class SyncServiceTest {
         assertNull(stranger.library.db.subscriptions().get("yt", "secret"))
     }
 
+    @Test fun aMemberThatSaysNotPairedIsBackedOff() = runBlocking<Unit> {
+        val now = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+        val (a, stranger) = strangerThatBelievesItIsPaired { now.get() }
+        eventually { true.takeIf { !stranger.sync.backoffDue(a.id()) } }
+        now.addAndGet(DIAL_BASE_MILLIS + 1)
+        assertTrue(stranger.sync.backoffDue(a.id()))
+    }
+
+    @Test fun catchUpDoesNotWaitForAMemberThatCannotAnswer() = runBlocking<Unit> {
+        val (_, stranger) = strangerThatBelievesItIsPaired { System.currentTimeMillis() }
+        assertTrue(stranger.sync.awaitCaughtUp(60_000))
+    }
+
+    @Test fun aDeviceRemovedElsewhereIsForgottenHere() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        val c = node("C")
+        pair(a, b)
+        pair(c, b)
+        val cid = c.id()
+        eventually { a.sync.devices().first().firstOrNull { it.id == cid } }
+        eventually { b.sync.status.value[cid]?.takeIf { it.connected } }
+        b.library.set(RefetchPref, mapOf(cid to setOf(SyncType.entries.first())))
+        a.sync.remove(cid)
+        withTimeout(10_000) { b.sync.devices().first { list -> list.none { it.id == cid } } }
+        eventually { b.library.db.sync().removed(cid) }
+        eventually { true.takeIf { cid !in b.sync.status.value && b.library.db.sync().peer(cid) == null } }
+        eventually { true.takeIf { cid !in b.library.prefValue(RefetchPref) && cid !in b.library.prefValue(PeerDetailsPref) } }
+
+        c.sync.rename("Renamed")
+        c.sync.networkChanged()
+        eventually { c.sync.status.value[b.id()]?.problem.takeIf { it == PeerProblem.NOT_PAIRED_THERE } }
+        assertTrue(b.sync.devices().first().none { it.id == cid })
+        assertTrue(a.sync.devices().first().none { it.id == cid })
+    }
+
+    @Test fun nothingSyncsAfterStop() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        eventually { a.sync.status.value[b.id()]?.takeIf { it.connected } }
+        a.sync.stop()
+        b.sync.networkChanged()
+        eventually { true.takeIf { b.sync.status.value[a.id()]?.connected != true } }
+        assertTrue(a.sync.status.value.values.none { it.connected })
+        assertTrue(!a.sync.isRunning)
+    }
+
     @Test fun aStrangersBigFrameIsRefusedBeforeItIsRead() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
@@ -266,12 +328,50 @@ class SyncServiceTest {
         }
     }
 
-    @Test fun connectionsBeyondTheUnadmittedLimitAreClosed() = runBlocking<Unit> {
+    @Test fun aFullAddressLosesItsOldestSilentConnection() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
-        val idle = List(4) { stranger(b) }
-        assertFails { stranger(b).inputStream.read().also { check(it != -1) } }
-        idle.forEach { it.close() }
+        val silent = List(MAX_UNADMITTED_PER_HOST) { stranger(b) }
+        val newest = stranger(b)
+        threads.run {
+            assertIs<Message.Hello>(SocketChannel(newest).receive())
+            // why: the oldest connection first gets B's hello, then B closes it; a read timeout would mean B kept it
+            val oldest = silent.first()
+            val ended = generateSequence { runCatching { oldest.inputStream.read() } }.first { it.isFailure || it.getOrNull() == -1 }
+            assertTrue(ended.exceptionOrNull().let { it == null || (it is IOException && it !is SocketTimeoutException) }, "still open: $ended")
+        }
+        (silent + newest).forEach { runCatching { it.close() } }
+    }
+
+    @Test fun aStrangersHelloCarriesOnlyTheName() = runBlocking<Unit> {
+        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = "1.2.3"))
+        b.sync.start()
+        val socket = stranger(b)
+        val hello = threads.run { SocketChannel(socket).receive() }
+        assertIs<Message.Hello>(hello)
+        assertEquals("B", hello.name)
+        assertNull(hello.app)
+        assertNull(hello.platform)
+        socket.close()
+    }
+
+    @Test fun onlyTls13IsAccepted() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.start()
+        val port = b.sync.boundPort.first { it != null }!!
+        threads.run {
+            val old = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            old.soTimeout = 5_000
+            old.enabledProtocols = arrayOf("TLSv1.2")
+            assertFails { old.startHandshake() }
+            old.close()
+            val current = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            current.soTimeout = 5_000
+            current.enabledProtocols = arrayOf("TLSv1.3")
+            current.startHandshake()
+            assertEquals("TLSv1.3", current.session.protocol)
+            current.close()
+        }
     }
 
     @Test fun aSecondPairingDuringAnExchangeIsRefusedAndTheFirstCompletes() = runBlocking<Unit> {

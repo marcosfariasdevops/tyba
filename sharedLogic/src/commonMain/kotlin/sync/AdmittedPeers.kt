@@ -78,9 +78,10 @@ internal class AdmittedPeers(
         local.value = p
     }
 
-    /** Runs the sync session with [peerId] over [channel] until it ends; [current]: this is still the connection registered for the peer. */
-    suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean) {
-        dao.device(peerId)?.takeIf { it.name != hello.name && hello.name.isNotBlank() }?.let { dao.putDevice(it.copy(name = hello.name)) }
+    /** Runs the sync session with [peerId] over [channel] until it ends and returns the peer's Bye reason, if it ended with one; [current]: this is still the connection registered for the peer. */
+    suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean): String? {
+        // why: an update, not a write of the row, so a device removed meanwhile is not brought back
+        if (hello.name.isNotBlank() && dao.device(peerId)?.name != hello.name) dao.renameDevice(peerId, hello.name)
         val exchange = selection.exchange(peerId)
         var peerTakes = emptySet<String>()
         val bye = session.run(
@@ -99,8 +100,10 @@ internal class AdmittedPeers(
             },
             onCount = { sent, received -> records.counted(peerId, sent, received) },
             onClockAhead = { records.clockAhead(peerId, it) },
+            onFullPage = { table, seq -> exchange.progressed(table, seq) },
         )
         if (bye == BYE_NOT_PAIRED) records.notPaired(peerId)
+        return bye
     }
 
     /**

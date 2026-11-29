@@ -11,4 +11,7 @@ interface QrScanner {
     fun scanWireGuard(onText: (String) -> Unit)
 }
 
+/** A pairing link pushed by the platform; [scanned]: it came from the in-app scanner, so the dialog pairs without asking. */
+data class PairRequest(val link: String, val scanned: Boolean)
+
 internal val LocalQrScanner = staticCompositionLocalOf<QrScanner?> { null }

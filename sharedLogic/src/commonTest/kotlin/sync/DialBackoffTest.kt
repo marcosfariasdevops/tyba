@@ -65,4 +65,16 @@ class DialBackoffTest {
         now = 15_000
         assertEquals(0L, backoff.nextDueIn(listOf("a", "b")))
     }
+
+    @Test
+    fun aByeOrAnErrorRightAfterTheStartIsAFailedDial() {
+        assertTrue(sessionFailed(endedWithBye = true, threw = false, lastedMillis = 1_000))
+        assertTrue(sessionFailed(endedWithBye = false, threw = true, lastedMillis = 1_000))
+    }
+
+    @Test
+    fun aLongSessionOrOneThatJustClosedIsNotAFailedDial() {
+        assertFalse(sessionFailed(endedWithBye = true, threw = false, lastedMillis = 31_000))
+        assertFalse(sessionFailed(endedWithBye = false, threw = false, lastedMillis = 1_000))
+    }
 }

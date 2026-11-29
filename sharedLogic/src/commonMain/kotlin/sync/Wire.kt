@@ -37,18 +37,28 @@ public sealed interface Message {
         val platform: String? = null,
     ) : Message
 
-    /** Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version. */
+    /**
+     * Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version.
+     * [fullFrom]: per table, the last `seq` of that table's full pull this side already stored; the sender starts each table after it.
+     */
     @Serializable
     @SerialName("pull")
-    public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList(), val handoff: Boolean? = null) : Message
+    public data class Pull(
+        val after: Long,
+        val tables: List<String>,
+        val full: List<String> = emptyList(),
+        val handoff: Boolean? = null,
+        val fullFrom: Map<String, Long> = emptyMap(),
+    ) : Message
 
     /**
-     * A page of changes; [more]: further pages follow right away, so the receiver applies them together.
+     * A page of changes; [more]: further pages follow; each page is applied on its own.
      * [remaining]: how many changes the pages still to come of this batch carry, for a progress bar.
+     * [fullTable]: set on a full-pull page, the one table it carries.
      */
     @Serializable
     @SerialName("changes")
-    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0) : Message
+    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0, val fullTable: String? = null) : Message
 
     @Serializable
     @SerialName("now")

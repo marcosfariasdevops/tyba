@@ -389,6 +389,17 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v40To41AddsSyncRemovals() = runBlocking<Unit> {
+        val file = fileAt(40) {
+            execSQL("INSERT INTO sync_devices (id, name, certificate, addedAtMillis) VALUES ('d', 'Phone', 'c', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("d"), db.sync().devices().map { it.id })
+        assertEquals(emptyList(), db.sync().removals())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

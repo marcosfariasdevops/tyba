@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -36,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -49,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 public const val SPEED_SETTING: String = "player.speed"
@@ -198,15 +202,29 @@ public class PlayerController internal constructor(
     init {
         scope.launch { library.pref(SkipSilencePref).collect { engine.setSkipSilence(it) } }
         scope.launch { library.pref(NormalizeVolumePref).collect { engine.setNormalizeVolume(it) } }
-        scope.launch { engine.state.collect { onState(it) } }
-        scope.launch { engine.events.collect { onEvent(it) } }
+        scope.launch { engine.state.collect { guarded { onState(it) } } }
+        scope.launch { engine.events.collect { guarded { onEvent(it) } } }
         scope.launch { combine(nowPlaying, engine.state) { np, s -> np != null && !s.ended }.distinctUntilChanged().collect { library.tunnelControl.playbackActive(it) } }
         scope.launch { library.segmentActions().collect { actions = it } }
         scope.launch {
             navigation.source.queue.collect {
-                navigation.queueChanged(it)
-                updateNavigation()
+                guarded {
+                    navigation.queueChanged(it)
+                    updateNavigation()
+                }
             }
+        }
+    }
+
+    /** Runs one collector step; a failure is reported and the collection goes on. */
+    private suspend inline fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: one failed database write must not end the collector for the rest of the process
+            CrashReports.error("player", e)
         }
     }
 
@@ -260,9 +278,14 @@ public class PlayerController internal constructor(
 
     /** The only way a load starts: cancels the previous one, so the last request wins. */
     private fun launchLoad(block: suspend () -> Unit): Job {
-        loadJob?.cancel()
+        val prev = loadJob
+        prev?.cancel()
         segmentsJob?.cancel()
-        return scope.launch { block() }.also { loadJob = it }
+        // why: the previous load finishes its non-cancellable move before this one reads the playing item or the queue
+        return scope.launch {
+            prev?.cancelAndJoin()
+            block()
+        }.also { loadJob = it }
     }
 
     /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
@@ -288,10 +311,19 @@ public class PlayerController internal constructor(
     }
 
     private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
+        prelude(item, push)
+        load(item, partIndex, reuse, startMillis, autoplay)
+    }
+
+    /** The part of a start that changes what is playing: saves the previous item, then makes [item] the playing one (loading). */
+    private suspend fun prelude(item: PlayItem, push: Boolean) {
         segmentsJob?.cancel()
         val current = _nowPlaying.value
-        saveProgress()
-        saveSession()
+        // why: a failed save must not stop the next item from loading
+        guarded {
+            saveProgress()
+            saveSession()
+        }
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
         if (push && current != null) navigation.left(current.item)
@@ -300,6 +332,9 @@ public class PlayerController internal constructor(
         _nowPlaying.value = NowPlaying(item)
         // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
         if (newVideo) library.tunnelControl.beforeNewVideo()
+    }
+
+    private suspend fun load(item: PlayItem, partIndex: Int?, reuse: Detail?, startMillis: Long?, autoplay: Boolean) {
         var entry: EntryRef? = null
         val s = PlaybackSession(item, library.clock()).also { session = it }
         var index: Int? = null
@@ -554,9 +589,11 @@ public class PlayerController internal constructor(
     public suspend fun next() {
         navigation.nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
         launchLoad {
-            val target = navigation.nextItem(_nowPlaying.value)
-            // why: a comic opens in the reader, which the UI owns; the player stops before it
-            target?.let { if (!handedOver(it)) start(it, push = true) }
+            // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
+            val target = withContext(NonCancellable) {
+                navigation.nextItem(_nowPlaying.value)?.takeIf { !handedOver(it) }?.also { prelude(it, push = true) }
+            }
+            target?.let { load(it, null, null, null, true) }
         }.join()
     }
 
@@ -565,12 +602,14 @@ public class PlayerController internal constructor(
         if (navigation.restarts(engine.state.value.positionMillis)) return seekTo(0)
         navigation.previousPart(np)?.let { return partJob(it).join() }
         launchLoad {
-            val back = navigation.previousItem(np)
-            if (back == null) {
-                seekTo(0)
-            } else if (!handedOver(back)) {
-                start(back, push = false)
+            // why: the back-stack entry is removed only together with the item becoming the playing one
+            val back = withContext(NonCancellable) {
+                val playing = _nowPlaying.value ?: return@withContext null
+                val b = navigation.previousItem(playing)
+                if (b == null) seekTo(0)
+                b?.takeIf { !handedOver(it) }?.also { prelude(it, push = false) }
             }
+            back?.let { load(it, null, null, null, true) }
         }.join()
     }
 

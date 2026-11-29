@@ -28,6 +28,17 @@ internal val RefetchPref: Pref<Map<String, Set<SyncType>>> = Pref(
     { s -> runCatching { refetchJson.decodeFromString(typesByPeer, s) }.getOrNull()?.mapValues { (_, names) -> names.mapNotNull { n -> SyncType.entries.firstOrNull { it.name == n } }.toSet() } },
 )
 
+private val progressByPeer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Long.serializer()))
+
+/** Per peer id and table, the last `seq` of the full pull from that peer already stored here, so an interrupted full pull resumes. */
+internal val RefetchFromPref: Pref<Map<String, Map<String, Long>>> = Pref(
+    "device.sync.refetch.from",
+    PrefScope.DEVICE,
+    emptyMap(),
+    { m -> refetchJson.encodeToString(progressByPeer, m) },
+    { s -> runCatching { refetchJson.decodeFromString(progressByPeer, s) }.getOrNull() },
+)
+
 /**
  * What one session exchanges: the tables this device sends and takes, whether now-playing travels both ways,
  * and the tables to pull in full ([refetchTypes] is what they come from).
@@ -37,6 +48,8 @@ internal data class Selection(
     val handoff: Boolean,
     val refetch: Set<String> = emptySet(),
     val refetchTypes: Set<SyncType> = emptySet(),
+    /** Per table of [refetch], the last `seq` of its full pull already stored. */
+    val fullFrom: Map<String, Long> = emptyMap(),
 ) {
     companion object {
         val ALL = Selection(Tables.synced.map { it.name }.toSet(), handoff = true)
@@ -65,6 +78,9 @@ public class SyncSelection internal constructor(
             val peers = members()
             lock.withLock {
                 val m = library.prefValue(RefetchPref)
+                val from = library.prefValue(RefetchFromPref)
+                val tables = type.tables.toSet()
+                library.set(RefetchFromPref, from.mapValues { (_, t) -> t - tables }.filterValues { it.isNotEmpty() })
                 library.set(RefetchPref, m + peers.associateWith { m[it].orEmpty() + type })
             }
             if (store.enabled()) store.renumber(type.tables.toSet())
@@ -87,16 +103,30 @@ public class SyncSelection internal constructor(
         if (library.prefValue(SyncPausedPref)) return Selection.PAUSED
         val on = SyncType.entries.filter { library.prefValue(it.onPref) }.toSet()
         val refetch = library.prefValue(RefetchPref)[peer].orEmpty() intersect on
-        return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, refetch.flatMap { it.tables }.toSet(), refetch)
+        val tables = refetch.flatMap { it.tables }.toSet()
+        val from = library.prefValue(RefetchFromPref)[peer].orEmpty().filterKeys { it in tables }
+        return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, tables, refetch, from)
     }
 
     /** Drops what [peer] still owed, when it leaves the group. */
     internal suspend fun forget(peer: String) {
-        lock.withLock { library.set(RefetchPref, library.prefValue(RefetchPref) - peer) }
+        lock.withLock {
+            library.set(RefetchPref, library.prefValue(RefetchPref) - peer)
+            library.set(RefetchFromPref, library.prefValue(RefetchFromPref) - peer)
+        }
     }
 
     internal inner class Exchange(private val peer: String, val selection: Selection) {
         private var cleared = selection.refetchTypes.isEmpty()
+
+        /** Stores that the full pull of [table] from the peer reached [seq], so the next session starts after it. */
+        suspend fun progressed(table: String, seq: Long) {
+            lock.withLock {
+                val all = library.prefValue(RefetchFromPref)
+                val mine = all[peer].orEmpty()
+                library.set(RefetchFromPref, all + (peer to (mine + (table to maxOf(mine[table] ?: 0L, seq)))))
+            }
+        }
 
         /**
          * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
@@ -110,6 +140,9 @@ public class SyncSelection internal constructor(
             lock.withLock {
                 val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - done)) }
                 library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
+                val all = library.prefValue(RefetchFromPref)
+                val kept = all[peer].orEmpty() - done.flatMap { it.tables }.toSet()
+                library.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
             }
         }
     }

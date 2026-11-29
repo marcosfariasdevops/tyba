@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -59,6 +60,12 @@ public class Handoff(private val library: Library, private val controller: Playe
     private var published: RemotePlayback? = null
     private var storedAt = 0L
 
+    /**
+     * The peer playbacks the last take-up pass looked at, set once that pass is done.
+     * why: a test cannot tell "nothing happened" from "not looked at yet" without it; nothing in production reads it.
+     */
+    internal val evaluated = MutableStateFlow<List<RemotePlayback>?>(null)
+
     private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean)
 
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
@@ -77,6 +84,7 @@ public class Handoff(private val library: Library, private val controller: Playe
                 if (handoff) live.values + listOfNotNull(stored?.copy(playing = false)) else emptyList()
             }.collect { candidates ->
                 takeUp(candidates)?.let { onEvent(HandoffEvent.Prepared(it)) }
+                evaluated.value = candidates
             }
         }
     }

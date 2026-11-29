@@ -21,6 +21,8 @@ import java.util.Date
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedTrustManager
 import kotlin.io.encoding.Base64
 
@@ -64,8 +66,9 @@ public fun certificateOf(base64: String): X509Certificate = CertificateFactory.g
 public fun deviceIdOf(cert: X509Certificate): String = MessageDigest.getInstance("SHA-256").digest(cert.publicKey.encoded).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 /**
- * TLS that presents [identity] and takes any certificate from the other side: who may talk is decided after the handshake,
+ * TLS 1.3 that presents [identity] and takes any certificate from the other side: who may talk is decided after the handshake,
  * from the certificate's device id (a group member, or a device being paired), not by a certificate authority.
+ * Make sockets with [syncServerSocket] and [syncSocket], which enable nothing but TLS 1.3.
  */
 internal fun syncTls(identity: DeviceIdentity): SSLContext {
     val store = KeyStore.getInstance("PKCS12").apply {
@@ -73,7 +76,21 @@ internal fun syncTls(identity: DeviceIdentity): SSLContext {
         setKeyEntry("device", identity.key, CharArray(0), arrayOf(identity.certificate))
     }
     val keys = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(store, CharArray(0)) }
-    return SSLContext.getInstance("TLS").apply { init(keys.keyManagers, arrayOf(AnyCertificate), SecureRandom()) }
+    return SSLContext.getInstance("TLSv1.3").apply { init(keys.keyManagers, arrayOf(AnyCertificate), SecureRandom()) }
+}
+
+private val SYNC_PROTOCOLS = arrayOf("TLSv1.3")
+
+/** A listening sync socket on [port] (0 for any) that wants a client certificate and speaks TLS 1.3 only. */
+internal fun SSLContext.syncServerSocket(port: Int): SSLServerSocket = (serverSocketFactory.createServerSocket(port) as SSLServerSocket).apply {
+    // why: ADR 0028 promises TLS 1.3; a peer that offers only 1.2 is refused
+    enabledProtocols = SYNC_PROTOCOLS
+}
+
+/** An unconnected sync client socket that speaks TLS 1.3 only. */
+internal fun SSLContext.syncSocket(): SSLSocket = (socketFactory.createSocket() as SSLSocket).apply {
+    // why: ADR 0028 promises TLS 1.3; a peer that offers only 1.2 is refused
+    enabledProtocols = SYNC_PROTOCOLS
 }
 
 // why: a sync peer has a self-signed device certificate, which no platform trust store knows; the device id is checked after the handshake (above)
