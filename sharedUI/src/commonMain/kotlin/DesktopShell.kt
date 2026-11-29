@@ -223,7 +223,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     var last by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
     var meaning by remember { mutableStateOf(false) }
     text(
-        Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed)) {
+        Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed), role = Role.Button) {
             taps = if (last.elapsedNow() <= NAME_TAP_GAP) taps + 1 else 1
             last = TimeSource.Monotonic.markNow()
             if (taps == 1) onHome()

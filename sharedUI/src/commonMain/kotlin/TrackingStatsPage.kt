@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_completed_count
@@ -242,8 +243,9 @@ private fun Columns(values: List<Pair<String, Int>>, height: Dp = 160.dp) {
     Column {
         Row(Modifier.fillMaxWidth().height(height), verticalAlignment = Alignment.Bottom) {
             values.forEach { (label, n) ->
+                val text = stringResource(Res.string.stats_label_value, label, n.toString())
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = "$label: $n" },
+                    Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = text },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
                 ) {
