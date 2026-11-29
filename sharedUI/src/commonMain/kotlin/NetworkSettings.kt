@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,14 +80,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addMullvadProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.addWindscribeProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.confirmDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.countries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.keepCurrentDoh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.matching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.normalizeMullvadAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.parseWireGuardConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pendingDohUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.pickDohVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.qrServerName
@@ -104,6 +108,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_family
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_malware
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_malware_ecs
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending_keep
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_phishing_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_strict
@@ -208,6 +215,16 @@ internal fun NetworkRows(library: Library) {
         ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { library.pickDohVariant(pick) } }
     }
     if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
+    val pendingUrl by library.pendingDohUrl().collectAsState(null)
+    pendingUrl?.let { url ->
+        Column(Modifier.testTag("doh-pending")) {
+            SettingNote(stringResource(Res.string.net_doh_pending, url))
+            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Button({ scope.launch { library.confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(Res.string.net_doh_pending_use)) }
+                OutlinedButton({ scope.launch { library.keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(Res.string.net_doh_pending_keep)) }
+            }
+        }
+    }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
     TunnelRows(library, proxy != null)
     if (editProxy) {
