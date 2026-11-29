@@ -1,6 +1,6 @@
 ---
 id: 002.2
-title: "Series page: per-work \"Organize in...\" override, synced, and forcing presets over source volumes (#387, part 2)"
+title: "Series page: per-work Organize in... override, synced, and forcing presets over source volumes (#387, part 2)"
 wave: 002
 depends_on: [001.4]
 ---
