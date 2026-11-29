@@ -35,6 +35,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
     db.externalIds().putAll(listOf(ExternalId("rss:c1$tag", "anilist", "1", ExternalIdOrigin.USER, true, 9)))
     db.tracked().insertAll(listOf(TrackedWork("rss", "s$tag", ContentType.COMIC, "T$tag", addedAtMillis = 1, updatedAtMillis = 5)))
     db.customVolumes().upsertAll(listOf(CustomVolume("rss", "s$tag", "v$tag", "V$tag", 0, updatedAtMillis = 5)))
+    db.seriesGrouping().upsertAll(listOf(SeriesGrouping("rss", "s$tag", 15, true, 5)))
     db.pendingProgress().insertAll(listOf(PendingProgress("rss", "s$tag", "/c/1", 1.5, "C1", true, 3, 81)))
     db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "s$tag", "anilist", "r$tag", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
     db.history().upsert(HistoryEntry("rss", "h$tag", ContentType.VIDEO, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
@@ -65,6 +66,7 @@ private val rows: Map<String, suspend Library.() -> Set<Any>> = mapOf(
     "externalIds" to { db.externalIds().list().map { it.copy(updatedAtMillis = 0) }.toSet() },
     "tracked" to { db.tracked().list().toSet() },
     "customVolumes" to { db.customVolumes().listAll().toSet() },
+    "seriesGrouping" to { db.seriesGrouping().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },
     "trackerRecords" to { db.trackerRecords().list().toSet() },
     "history" to { db.history().list().toSet() },
@@ -188,6 +190,19 @@ class BackupTablesTest {
         assertEquals(mapOf("v" to "Local", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
         dst.restoreBackup(bytes, RestoreMode.REPLACE)
         assertEquals(mapOf("v" to "Old", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
+    }
+
+    @Test fun seriesGroupingMergesByTheNewerUpdate() = runTest {
+        fun grouping(id: String, size: Int, at: Long) = SeriesGrouping("rss", id, size, false, at)
+        val src = testLibrary()
+        src.db.seriesGrouping().upsertAll(listOf(grouping("a", 10, 5), grouping("b", 20, 20)))
+        val dst = testLibrary()
+        dst.db.seriesGrouping().upsertAll(listOf(grouping("a", 15, 10)))
+        val bytes = src.exportBackup()
+        dst.restoreBackup(bytes, RestoreMode.MERGE)
+        assertEquals(mapOf("a" to 15, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
+        dst.restoreBackup(bytes, RestoreMode.REPLACE)
+        assertEquals(mapOf("a" to 10, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
     }
 
     private suspend fun Library.link(name: String, vararg refs: String, at: Long = 0): Long {

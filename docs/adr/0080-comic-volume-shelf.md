@@ -1,6 +1,6 @@
 # 0080: A comic's volumes are a shelf of covers, and only the chosen volume's chapters are listed
 
-Status: accepted, 2026-11-25. Supersedes the comic point of [0074](0074-series-page-layout.md). Issue #160.
+Status: accepted, 2026-11-25. Supersedes the comic point of [0074](0074-series-page-layout.md). Issue #160. Amended by [0114](0114-every-work-is-a-shelf-grouped-by-presets.md): a shelf also for one volume and one section.
 
 ## Context
 

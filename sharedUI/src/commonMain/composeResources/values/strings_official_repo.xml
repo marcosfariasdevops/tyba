@@ -1,0 +1,4 @@
+<resources>
+    <string name="ext_official_repo_name">Tyba official extensions</string>
+    <string name="ext_official_repo_hint">Sources for servers you run and public-domain media. Nothing is installed until you pick it.</string>
+</resources>

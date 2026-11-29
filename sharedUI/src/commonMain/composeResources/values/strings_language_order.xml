@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_order_up">Move %1$s up</string>
+    <string name="lang_order_down">Move %1$s down</string>
+    <string name="lang_order_hint">Drag or use the arrows to set the order. The first language is the default.</string>
+    <string name="lang_order_close">Close</string>
+</resources>

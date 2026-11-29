@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
@@ -79,6 +80,9 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     val tunnels: StateFlow<Map<String, Int>> = _tunnels.asStateFlow()
     private val _remote = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
     val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
+
+    /** What each peer last told it plays, as told: a disconnect does not change it, so a reconnect is not taken for a start. */
+    private val told = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
 
     /** Changes sent to and received from each connected peer in its connection now. */
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
@@ -157,12 +161,10 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         counts.update { m -> m[peer]?.let { (s, r) -> m + (peer to (s + sent to r + received)) } ?: m }
     }
 
-    /** [peer] told what it plays (null: nothing); returns what it told before. */
+    /** [peer] told what it plays (null: nothing); returns what it told before, also across a disconnect. */
     fun heard(peer: String, received: RemotePlayback?): RemotePlayback? {
-        val before = _remote.value[peer]
-        val state = received?.copy(atMillis = library.clock())
-        _remote.update { if (state == null) it - peer else it + (peer to state) }
-        return before
+        _remote.update { if (received == null) it - peer else it + (peer to received) }
+        return told.getAndUpdate { if (received == null) it - peer else it + (peer to received) }[peer]
     }
 
     fun tunnelOpened(peer: String) {
@@ -214,6 +216,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         }
         _status.update { it - peer }
         _remote.update { it - peer }
+        told.update { it - peer }
         _offers.update { it - peer }
         _tunnels.update { it - peer }
         counts.update { it - peer }

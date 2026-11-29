@@ -1,6 +1,6 @@
 <resources>
-    <string name="integrations_title">第三方集成</string>
-    <string name="settings_integrations_hint">SponsorBlock、DeArrow 和 Return YouTube Dislike，开启前均为关闭状态</string>
+    <string name="youtube_extras_title">YouTube 附加功能</string>
+    <string name="settings_youtube_extras_hint">SponsorBlock、DeArrow 和 Return YouTube Dislike，开启前均为关闭状态</string>
     <string name="integrations_privacy">SponsorBlock 和 DeArrow 只会向这些服务器发送每个 YouTube 视频 ID 哈希值的前 4 个字符，绝不发送 ID 本身。服务器仍可能大致了解你的浏览和观看内容。</string>
     <string name="integrations_server">服务器</string>
     <string name="integrations_save">保存</string>

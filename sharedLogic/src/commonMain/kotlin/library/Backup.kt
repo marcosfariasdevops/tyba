@@ -219,6 +219,16 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
 internal fun CustomVolume.toWire() = BCustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
 internal fun BCustomVolume.toEntity() = CustomVolume(source, seriesId, id, title, position, fromNumber, toNumber, itemIds, updatedAtMillis)
 
+@Serializable internal data class BSeriesGrouping(
+    val source: String,
+    val seriesId: String,
+    val blockSize: Int,
+    val overSource: Boolean = false,
+    val updatedAtMillis: Long = 0,
+)
+internal fun SeriesGrouping.toWire() = BSeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
+internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, blockSize, overSource, updatedAtMillis)
+
 @Serializable internal data class BTracked(
     val source: String,
     val seriesId: String,

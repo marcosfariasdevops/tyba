@@ -380,7 +380,7 @@ class SeriesTest {
     @Test
     fun sectionReadsCountFinishedAndStartedEntriesPerSectionFromHistory() = runBlocking {
         val l = library()
-        fun row(id: String, section: String?, finished: Boolean, series: String = "sr") = HistoryEntry(
+        fun row(id: String, section: String?, finished: Boolean, series: String = "sr", number: Double = id[0] - 'a' + 1.0) = HistoryEntry(
             SOURCE,
             id,
             ContentType.COMIC,
@@ -388,9 +388,9 @@ class SeriesTest {
             "https://example.org/$id",
             lastWatchedAtMillis = 1,
             finished = finished,
-            entry = EntryRef(series, "Show", section, null, 1.0),
+            entry = EntryRef(series, "Show", section, null, number),
         )
-        listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"))
+        listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"), row("g", "v1", true, number = 1.0))
             .forEach { l.db.history().upsert(it) }
         assertEquals(mapOf("v1" to SectionReads(2, false), "v2" to SectionReads(1, true)), l.sectionReads(SOURCE, "sr").first())
     }

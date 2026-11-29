@@ -114,4 +114,17 @@
         <item quantity="one">%1$d episódio</item>
         <item quantity="other">%1$d episódios</item>
     </plurals>
+    <string name="series_group_custom">Personalizado</string>
+    <string name="series_group_custom_value">Personalizado: %1$d</string>
+    <string name="series_group_custom_label">Quantidade por grupo</string>
+    <string name="series_group_custom_hint">De 5 a 100</string>
+    <string name="series_volume_per_group_hint">Quantos capítulos cada grupo tem quando a fonte não tem volumes</string>
+    <string name="series_season_per_group_hint">Quantos episódios cada grupo tem quando a fonte não tem temporadas</string>
+    <string name="series_organize">Organizar em…</string>
+    <string name="series_organize_default">Padrão (%1$s)</string>
+    <string name="series_volume_organize_over_source">Também sobre os volumes da fonte</string>
+    <string name="series_season_organize_over_source">Também sobre as temporadas da fonte</string>
+    <string name="series_organize_over_source_hint">Usar estes grupos mesmo quando a fonte envia os seus</string>
+    <string name="series_volume_organize_own">Seus próprios volumes aparecem no lugar. Restaure os volumes da fonte para usar estes grupos.</string>
+    <string name="series_season_organize_own">Suas próprias temporadas aparecem no lugar. Restaure as temporadas da fonte para usar estes grupos.</string>
 </resources>

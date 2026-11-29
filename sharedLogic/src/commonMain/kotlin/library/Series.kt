@@ -43,8 +43,8 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
     }
 }
 
-/** The cached first page of a section's entries, or null. */
-public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = read(CacheEntry.section(source, seriesId, sectionId))?.value
+/** The cached first page of a section's entries, translations of a chapter in the reading-language order, or null. */
+public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = read(CacheEntry.section(source, seriesId, sectionId))?.value?.let { it.copy(items = it.items.inLanguageOrder(languageOrder(source, seriesId))) }
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
@@ -52,7 +52,7 @@ public suspend fun Library.sectionEntries(source: String, seriesId: String, sect
     val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
     applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
-    return page
+    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId)))
 }
 
 /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once. Returns the created group ids. */
@@ -153,7 +153,8 @@ public data class SectionReads(val finished: Int, val started: Boolean)
 /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
 public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
     rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
-        .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
+        // why: an entry read in two languages is one finished entry (ADR 0119)
+        .mapValues { (_, l) -> SectionReads(l.filter { it.finished }.distinctBy { it.entry?.number ?: it.itemId }.size, l.any { !it.finished }) }
 }
 
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */

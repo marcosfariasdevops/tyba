@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -11,32 +14,46 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -74,12 +91,28 @@ private suspend fun pull(to: Device, from: Device): Applied {
     return to.store.apply(all)
 }
 
+/** Like [pull], but applies each page of [limit] on its own as a session does, carrying held children to the next page. */
+private suspend fun pullPaged(to: Device, from: Device, limit: Int = 2) {
+    var carried = emptyList<Change>()
+    while (true) {
+        val page = from.store.after(to.cursors[from.id] ?: 0, to.id, limit)
+        if (page.isEmpty()) break
+        val next = from.store.after(page.last().seq, to.id, 1)
+        carried = to.store.apply(carried + page, last = next.isEmpty()).held
+        to.cursors[from.id] = page.last().seq
+    }
+}
+
 private suspend fun both(a: Device, b: Device) {
     pull(b, a)
     pull(a, b)
 }
 
 private fun sub(id: String, name: String = id) = Subscription("yt", id, name)
+
+private const val DAY = 24L * 60 * 60 * 1000
+
+private fun watched(id: String, at: Long) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at)
 
 private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
@@ -88,6 +121,9 @@ private suspend fun Device.userGroups(name: String) = library.db.groups().listUs
 private suspend fun Device.userPlaylists(name: String) = library.db.playlists().list().filter { it.name == name && it.builtin == null && it.remoteSource == null }
 
 private suspend fun Device.entries(playlistId: Long) = library.db.playlists().entries(playlistId).map { it.itemId }
+
+/** This change as a peer logged it before its table had [keys] (#395). */
+private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
     @Test fun feedRowsForAChannelTheReceiverDoesNotFollowAreNotDeletedOnTheSender() = runBlocking<Unit> {
@@ -162,6 +198,22 @@ class SyncStoreTest {
         b.library.db.subscriptions().upsert(sub("c1", "Renamed on b"))
         pull(a, b)
         assertEquals("Renamed on b", a.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun aWorksGroupingTravels() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.setSeriesGrouping("rss", "s", 15, false)
+        pull(b, a)
+        assertEquals(15, b.library.db.seriesGrouping().listAll().single().blockSize)
+
+        b.library.setSeriesGrouping("rss", "s", 20, true)
+        pull(a, b)
+        assertEquals(20 to true, a.library.db.seriesGrouping().listAll().single().let { it.blockSize to it.overSource })
+
+        a.library.clearSeriesGrouping("rss", "s")
+        pull(b, a)
+        assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
@@ -547,5 +599,149 @@ class SyncStoreTest {
         val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
         assertEquals(1, d.applied)
         assertNull(b.library.db.sync().device("x"))
+    }
+
+    @Test fun prunedHistoryIsNotLoggedAsADelete() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("old", 1_000))
+        a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
+        pull(b, a)
+        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        assertEquals(1, a.library.pruneHistory(nowMillis = 400 * DAY))
+        assertNull(a.store.logged("history", """["yt","old"]"""))
+        assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "old"))
+        assertEquals(1, b.library.db.partProgress().forItem("yt", "old").size)
+
+        b.library.db.history().upsert(watched("old", 2_000))
+        pull(a, b)
+        assertEquals(2_000, a.library.db.history().get("yt", "old")?.lastWatchedAtMillis)
+    }
+
+    @Test fun aManualHistoryRemovalStillTravels() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("x", 1_000))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "x"))
+        a.library.removeFromHistory("yt", "x")
+        pull(b, a)
+        assertNull(b.library.db.history().get("yt", "x"))
+    }
+
+    @Test fun historyFromBeforeSyncIsSeededAtItsOwnTime() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.library.db.history().upsert(watched("v", 9_000))
+        b.library.db.history().upsert(watched("v", 5_000))
+        a.store.start("a")
+        b.store.start("b")
+        both(a, b)
+        both(a, b)
+        assertEquals(9_000, a.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, b.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, a.store.logged("history", """["yt","v"]""")?.ts)
+    }
+
+    @Test fun aSeedTimeInTheFutureIsCappedAtNow() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.history().upsert(watched("v", System.currentTimeMillis() + 10 * DAY))
+        a.store.start("a")
+        val ts = checkNotNull(a.store.logged("history", """["yt","v"]""")).ts
+        assertTrue(ts <= System.currentTimeMillis())
+        assertTrue(ts > 1)
+    }
+
+    @Test fun rowsWithoutASeedTimeStillSeedAtOne() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.subscriptions().upsert(sub("old"))
+        a.store.start("a")
+        assertEquals(1, a.store.logged("subscriptions", """["yt","old"]""")?.ts)
+    }
+
+    private suspend fun Device.mix(vararg ids: String): Long {
+        val id = library.createPlaylist("Mix")
+        for (v in ids) library.addToPlaylist(id, item(v))
+        return id
+    }
+
+    @Test fun aParentsTombstoneIsLoggedBeforeItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        a.library.deletePlaylist(id)
+        val log = a.store.after(0, "b", limit = 1_000)
+        val parent = log.single { it.table == "playlists" && it.deleted }.seq
+        val children = log.filter { it.table == "playlist_items" && it.deleted }
+        assertEquals(4, children.size)
+        assertTrue(children.all { it.seq > parent })
+    }
+
+    @Test fun aParentEditedAfterItsDeletionElsewhereKeepsItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        pull(b, a)
+        a.library.deletePlaylist(id)
+        // why: the triggers stamp with the wall clock; this keeps b's edit later than every tombstone of the cascade
+        delay(20)
+        b.library.renamePlaylist(id, "Kept")
+        pullPaged(b, a)
+        pull(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            assertEquals("Kept", d.library.db.playlists().get(id)?.name)
+            assertEquals(listOf("v1", "v2", "v3", "v4"), d.entries(id))
+        }
+    }
+
+    @Test fun aChildDeletedAloneStaysDeletedWhenItsParentIsEdited() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2")
+        pull(b, a)
+        a.library.removeFromPlaylist(id, "yt", "v1")
+        delay(20)
+        b.library.renamePlaylist(id, "Renamed")
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) assertEquals(listOf("v2"), d.entries(id))
+    }
+
+    @Test fun aRowWithoutANewColumnTakesItsDefault() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1")
+        val changes = a.store.after(0, "b", limit = 1_000).map { if (it.table == "playlist_items") it.without("thumbnails") else it }
+        val b = device("b")
+        assertEquals(0, b.store.apply(changes).rejected)
+        assertEquals(listOf("v1"), b.entries(id))
+        assertEquals(emptyList(), b.library.db.playlists().entries(id).single().thumbnails)
+        val logged = b.store.logged("playlist_items", changes.single { it.table == "playlist_items" }.pk)
+        assertTrue(Json.parseToJsonElement(checkNotNull(logged?.row)).jsonObject.containsKey("thumbnails"))
+    }
+
+    @Test fun aRowWithoutAColumnKeepsTheLocalValue() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.library.createPlaylist("Mix")
+        val image = SizedImage("https://x/v1.jpg", 120, 90)
+        a.library.db.playlists().insertEntry(PlaylistEntry(id, "yt", "v1", ContentType.VIDEO, "Old", "https://x/v1", position = 0, addedAtMillis = 1, thumbnails = listOf(image)))
+        pull(b, a)
+        a.library.db.useWriterConnection { it.execSQL("UPDATE playlist_items SET title = 'New' WHERE itemId = 'v1'") }
+        val changes = a.store.after(b.cursors.getValue("a"), "b", limit = 1_000).map { it.without("thumbnails") }
+        assertEquals(0, b.store.apply(changes).rejected)
+        val entry = b.library.db.playlists().entries(id).single()
+        assertEquals("New", entry.title)
+        assertEquals(listOf(image), entry.thumbnails)
+    }
+
+    @Test fun aRowWithoutARequiredColumnIsStillRejected() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1")
+        val changes = a.store.after(0, "b", limit = 1_000).map { if (it.table == "playlist_items") it.without("title") else it }
+        val b = device("b")
+        assertEquals(1, b.store.apply(changes).rejected)
+        assertEquals(emptyList(), b.entries(id))
     }
 }

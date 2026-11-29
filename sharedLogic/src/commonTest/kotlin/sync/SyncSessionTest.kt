@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
@@ -10,12 +12,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
@@ -30,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +56,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val SMALL_PAGE = 3
+private const val HOUR = 3_600_000L
+private const val WEEK = 7 * 24 * HOUR
 
 private class Side(
     val id: String,
@@ -100,6 +108,17 @@ private fun CoroutineScope.connect(a: Side, b: Side, pipe: Pipe = Pipe()): Pair<
 private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
 
 private fun ids(n: Int) = Array(n) { "s$it" }
+
+private fun video(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
+
+/** Makes [side]'s logged rows of [tables] look as they were before database 37 added `thumbnails` (and before `episode`), triggers left as they are. */
+private suspend fun stripLog(side: Side, vararg tables: String) = side.library.db.useWriterConnection {
+    it.execSQL("UPDATE sync_log SET row = json_remove(row, '$.thumbnails', '$.episode') WHERE tbl IN (${tables.joinToString { t -> "'$t'" }})")
+}
+
+private suspend fun Side.userPlaylists() = library.db.playlists().list().filter { it.builtin == null && it.remoteSource == null }
+
+private suspend fun Side.entries(name: String) = library.db.playlists().entries(userPlaylists().single { it.name == name }.id).map { it.itemId }
 
 /** Completes once the relay sees a frame [from] A or B matching [match]; install it before the session starts. */
 private fun Pipe.seenFromA(match: (Message) -> Boolean): CompletableDeferred<Unit> {
@@ -485,7 +504,8 @@ class SyncSessionTest {
     }
 
     @Test fun changesAndPlaybackKeepFlowWhileConnected() = runTest {
-        val (a, b) = pair()
+        val clock = AtomicLong(System.currentTimeMillis())
+        val (a, b) = pair(Side("a", peer = "b", now = clock), Side("b", peer = "a", now = clock))
         val pipe = Pipe()
         connect(a, b, pipe)
         b.awaitCaughtUp()
@@ -502,6 +522,42 @@ class SyncSessionTest {
                 r
             },
         )
+        pipe.cut()
+    }
+
+    @Test fun aPlaybackArrivesDatedByItsAgeOnTheReceiversClock() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get() - WEEK, received.atMillis)
+        assertEquals(WEEK, pipe.fromA.filterIsInstance<Message.Now>().first { it.state != null }.ageMillis)
+        pipe.cut()
+    }
+
+    @Test fun aNowWithoutAgeIsDatedOnArrival() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> listOf(if (m is Message.Now) m.copy(ageMillis = null) else m) }
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get(), received.atMillis)
         pipe.cut()
     }
 
@@ -677,6 +733,98 @@ class SyncSessionTest {
         assertEquals(listOf("x"), a.subscriptions())
         assertEquals(b.store.lastSeq(), a.cursor())
         assertEquals(false, a.clockAhead.last())
+        again.cut()
+    }
+
+    @Test fun aFreshPeerReceivesEveryPlaylistWithItsItemsAndFolders() = runTest {
+        val a = Side("a", peer = "b")
+        val b = Side("b", peer = "a")
+        val old = a.library.createPlaylist("Old")
+        for (v in listOf("o1", "o2", "o3", "o4")) a.library.addToPlaylist(old, video(v))
+        b.library.addToPlaylist(b.library.createPlaylist("Fresh"), video("b1"))
+        pair(a, b)
+        val shows = a.library.createFolder("Shows")
+        val fresh = a.library.createPlaylist("Fresh")
+        a.library.addToPlaylist(fresh, video("f1"))
+        a.library.addToPlaylist(fresh, video("f2"))
+        a.library.setInFolder(shows, old, true)
+        a.library.setInFolder(shows, fresh, true)
+        // why: the playlist's entry now comes after its items and its folder membership, so children arrive before their parent
+        a.library.renamePlaylist(old, "Old one")
+        a.library.db.playlists().insertExclusions(listOf(SmartExclusion(fresh, "yt", "x")))
+        a.library.addBookmark(video("bm"), 5_000)
+        stripLog(a, "playlist_items", "bookmarks")
+
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        // why: the same-named merge (ADR 0095) travels back and forth, so B settles after more than one batch
+        withTimeout(10_000) {
+            while (b.userPlaylists().count { it.name == "Fresh" } != 1 || b.entries("Fresh").size != 3 || b.library.db.playlists().listFolderMembers().size != 2) b.caughtUp.receive()
+        }
+        assertEquals(setOf("Old one", "Fresh"), b.userPlaylists().map { it.name }.toSet())
+        assertEquals(2, b.userPlaylists().size)
+        assertEquals(listOf("o1", "o2", "o3", "o4"), b.entries("Old one"))
+        assertEquals(setOf("f1", "f2", "b1"), b.entries("Fresh").toSet())
+        assertTrue(b.library.db.playlists().listEntries().all { it.thumbnails.isEmpty() })
+        val folder = b.library.db.playlists().listFolders().single { it.name == "Shows" }
+        assertEquals(b.userPlaylists().map { it.id }.toSet(), b.library.db.playlists().listFolderMembers().filter { it.folderId == folder.id }.map { it.playlistId }.toSet())
+        val freshOnB = b.userPlaylists().single { it.name == "Fresh" }.id
+        assertTrue(SmartExclusion(freshOnB, "yt", "x") in b.library.db.playlists().listExclusions())
+        assertEquals(listOf("bm"), b.library.db.bookmarks().list().map { it.itemId })
+        pipe.cut()
+    }
+
+    @Test fun aPairedPeerThatSkippedStaleRowsGetsThemOnceTheSenderReinstalls() = runTest {
+        val (a, b) = pair()
+        val mix = a.library.createPlaylist("Mix")
+        for (v in listOf("v1", "v2", "v3", "v4")) a.library.addToPlaylist(mix, video(v))
+        stripLog(a, "playlist_items")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        // why: as under the old code, which rejected these rows and let the cursor pass them
+        b.library.db.useWriterConnection {
+            it.execSQL("DELETE FROM playlist_items")
+            it.execSQL("DELETE FROM sync_log WHERE tbl = 'playlist_items'")
+        }
+        val triggers = a.library.db.useWriterConnection { c ->
+            c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_playlist\\_items\\_%' ESCAPE '\\'") { st ->
+                buildList { while (st.step()) add(st.getText(0)) }
+            }
+        }
+        assertTrue(triggers.isNotEmpty())
+        a.library.db.useWriterConnection { c -> for (t in triggers) c.execSQL("DROP TRIGGER \"$t\"") }
+        a.store.start("a")
+
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        assertEquals(listOf("v1", "v2", "v3", "v4"), b.entries("Mix"))
+        again.cut()
+    }
+
+    @Test fun aFullPullAlsoSendsTheReceiversOwnRows() = runTest {
+        val (a, b) = pair()
+        b.add("s1")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        b.selection = Selection.ALL.copy(refetch = SyncType.SUBSCRIPTIONS.tables.toSet())
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        val sent = again.fromA.pages().filter { it.fullTable == "subscriptions" }.flatMap { it.changes }
+        assertTrue(sent.any { it.pk == """["yt","s1"]""" && it.device == "b" })
+        assertEquals(listOf("s1"), b.subscriptions())
         again.cut()
     }
 }

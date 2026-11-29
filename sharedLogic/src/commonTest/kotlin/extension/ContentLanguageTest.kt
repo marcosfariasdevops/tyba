@@ -20,4 +20,9 @@ class ContentLanguageTest {
         assertEquals(ORIGINAL_TEXT, contentLanguageFor(ORIGINAL_TEXT, "pt-BR"))
         assertEquals("ja", contentLanguageFor("ja", "pt-BR"))
     }
+
+    @Test fun aSourcePickBeatsTheGlobalOne() {
+        assertEquals("original", titlesLanguagePick("", "original"))
+        assertEquals("ja-ro", titlesLanguagePick("ja-ro", "original"))
+    }
 }

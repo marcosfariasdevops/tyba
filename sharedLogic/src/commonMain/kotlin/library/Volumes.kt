@@ -61,20 +61,34 @@ public interface CustomVolumeDao {
 }
 
 /** The block size pref: chapters per volume when the source has no volumes. */
-public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
 
 /** The block size pref of a video series (ADR 0103): episodes per season when the source has no seasons. */
-public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 25, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in 5..100 } }
+public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 12, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
+
+/** The sizes a group of entries can take, presets or custom (ADR 0114). */
+public val GroupSizeRange: IntRange = 5..100
+
+/** The preset chapters per group (ADR 0114). */
+public val ChapterBlockPresets: List<Int> = listOf(10, 15, 20)
+
+/** The preset episodes per group (ADR 0114): the usual season lengths. */
+public val EpisodeBlockPresets: List<Int> = listOf(12, 13, 24, 26)
+
+/** The presets of a series of [type]: chapters for a comic, episodes otherwise, like [blockPrefOf]. */
+public fun blockPresetsOf(type: ContentType): List<Int> = if (type == ContentType.COMIC) ChapterBlockPresets else EpisodeBlockPresets
 
 /** The block size pref of a series of [type]: chapters per volume for a comic, episodes per season otherwise. */
 public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.COMIC) VolumeBlockPref else EpisodeBlockPref
 
 /**
- * The volumes of a comic. With several sections and no own volumes: the source's sections as they are (ADR 0080, [sourceVolumes]).
- * Otherwise the user's volumes, else one per section number the chapters carry, else blocks of [blockSize] by chapter number.
+ * The volumes of a comic (ADR 0114). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
+ * the source sends; then the source's sections as they are when there are several (ADR 0080, [sourceVolumes]), else one volume per section number the chapters carry,
+ * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0119).
  */
-public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int): List<Volume> {
-    if (sections.size > 1 && custom.isEmpty()) return sourceVolumes(sections)
+public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
+    val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
+    if (sections.size > 1 && custom.isEmpty() && !forced) return sourceVolumes(sections)
     if (custom.isNotEmpty()) {
         val ordered = custom.sortedBy { it.position }
         val owned = ordered.map { it.itemIds.toSet() }
@@ -95,14 +109,21 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
     if (chapters.isEmpty()) return emptyList()
-    if (chapters.any { it.entry?.section != null }) {
+    if (!forced && chapters.any { it.entry?.section != null }) {
         val numbers = chapters.mapNotNull { it.entry?.section }.distinct().sorted()
         val out = numbers.map { n -> Volume("volume:$n", VolumeKind.NUMBERED, null, n, chapters.filter { it.entry?.section == n }.map { it.id }) }
         val loose = chapters.filter { it.entry?.section == null }.map { it.id }
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
     val sorted = chapters.sortedWith(compareBy(nullsLast()) { it.entry?.number })
-    return sorted.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.map { it.id }) }
+    val entries = ArrayList<MutableList<Item>>()
+    var lastKey: String? = null
+    for (c in sorted) {
+        val key = c.entry?.number?.let { "entry:${c.entry?.sectionId}:$it" }
+        if (key != null && key == lastKey) entries.last() += c else entries += mutableListOf(c)
+        lastKey = key
+    }
+    return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
 }
 
 /** The source's sections as they are (ADR 0080): one SOURCE volume per section, with no item ids (its chapters are paged per section). */

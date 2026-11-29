@@ -8,5 +8,5 @@
         android:pathData="M0 0h512v342H0z"/>
     <path
         android:fillColor="#FFD80027"
-        android:pathData="M256.5 75a96 96 0 1 0 0 192 96 96 0 1 0 0-192"/>
+        android:pathData="M160.5 171a96 96 0 1 0 192 0 96 96 0 1 0 -192 0"/>
 </vector>

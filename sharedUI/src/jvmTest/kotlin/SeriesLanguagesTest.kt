@@ -1,17 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -23,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** ADR 0089: the series page's language button picks the languages of one work and reloads its chapters. */
 @OptIn(ExperimentalTestApi::class)
@@ -54,7 +60,8 @@ globalThis.extension = {
         onNodeWithContentDescription("Languages").performClick()
         onNodeWithTag("work-language-en").assertIsOn()
         onNodeWithTag("work-language-pt-br").performClick()
-        waitUntilAtLeastOneExists(hasContentDescription("Chapter pt-br", substring = true), 5_000)
+        // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("en,pt-br", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
         onNodeWithTag("work-language-default").performClick()
     }
@@ -64,5 +71,34 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onAllNodesWithContentDescription("Languages").assertCountEquals(0)
+    }
+
+    @Test fun movingALanguageUpReordersThePick() = runDesktopComposeUiTest(420, 900) {
+        val lib = library("""["ja","en","pt-br"]""")
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
+        onNodeWithContentDescription("Languages").performClick()
+        onNodeWithTag("work-language-pt-br").performClick()
+        // why: the two languages are one row now, shown in the first language's title, with a flag strip once both are there
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("entry-flags"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val actions = onNodeWithTag("work-language-pt-br").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        runOnUiThread { actions.first { it.label.startsWith("Move") && it.label.endsWith("up") }.action() }
+        waitForIdle()
+        assertEquals("pt-br,en", runBlocking { lib.prefValue(workLanguagesPref("c.ext", "m")) })
+    }
+
+    @Test fun aLongListIsBoundedAndScrolls() = runDesktopComposeUiTest(420, 900) {
+        val tags = listOf(
+            "en", "ja", "pt-br", "de", "fr", "es", "it", "ru", "ko", "zh", "ar", "hi", "nl", "pl", "tr", "sv", "da", "fi", "no", "cs",
+            "el", "he", "hu", "id", "ro", "th", "uk", "vi", "bg", "hr", "sk", "sl", "sr", "lt", "lv", "et", "ms", "fa", "bn", "ta", "te", "ur", "ca", "eu", "gl",
+        )
+        assertEquals(45, tags.size)
+        val lib = library(tags.joinToString(",", "[", "]") { "\"$it\"" })
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
+        onNodeWithContentDescription("Languages").performClick()
+        val bounds = onNode(isDialog()).getBoundsInRoot()
+        assertTrue((bounds.bottom - bounds.top) <= 900.dp, "dialog is ${(bounds.bottom - bounds.top)} tall")
+        onNodeWithTag("work-language-gl").performScrollTo().assertExists()
     }
 }

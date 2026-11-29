@@ -46,7 +46,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0040](0040-linked-creator-matching.md) | Linked creators suggest links, show one copy per video and prefer a source | Accepted |
 | [0041](0041-content-language.md) | Titles and descriptions in a preferred language | Accepted |
 | [0042](0042-group-exclusions.md) | A rule group can leave out the channels of other groups | Accepted |
-| [0043](0043-history-retention.md) | History retention and per-source recording | Accepted |
+| [0043](0043-history-retention.md) | History retention and per-source recording | Accepted, partly superseded |
 | [0044](0044-player-gesture-levels.md) | Fullscreen gestures by thirds, and app-only or system levels | Accepted |
 | [0045](0045-feed-view-button-and-rail-card.md) | One View button on the feed, and a rounded content card in the rail layout | Accepted |
 | [0046](0046-material3-adaptive-feed-first.md) | Material 3 Adaptive, feed first | Accepted |
@@ -116,3 +116,12 @@ Each record says what was decided and why. A later record that changes one says 
 | [0110](0110-one-gate-for-every-module.md) | One gate for every module | Accepted |
 | [0111](0111-drop-mstack.md) | Drop mstack | Accepted |
 | [0112](0112-android-10-minimum-for-tls-1-3-sync.md) | Android 10 minimum for TLS 1.3 sync | Accepted |
+| [0113](0113-sync-log-follows-the-tables.md) | The sync log follows the tables | Accepted |
+| [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
+| [0115](0115-a-flag-or-badge-for-every-language.md) | A flag or a badge for every language | Accepted |
+| [0116](0116-reading-languages-are-ordered.md) | Reading languages are an ordered list | Accepted |
+| [0117](0117-titles-language-per-source.md) | Titles language per source | Accepted |
+| [0118](0118-aniskip-read-only-opt-in.md) | AniSkip is a read-only, opt-in integration | Accepted |
+| [0119](0119-one-row-per-entry.md) | One row per entry, with every translation's flag | Accepted |
+| [0120](0120-official-extension-repo.md) | One official extension repo, pre-added | Accepted |
+| [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |

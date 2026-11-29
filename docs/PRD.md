@@ -8,7 +8,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 
 ## Principles
 
-- **No built-in sources.** The app has no scraping code and no default repo. Users add extension repos. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md))
+- **No built-in sources.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md), [0120](adr/0120-official-extension-repo.md))
 - **No required server.** All data stays on the user's devices unless the user turns on the optional media graph service ([ADR 0072](adr/0072-media-graph-service.md)): no telemetry, and an account only for that service. Device sync goes straight between them ([ADR 0028](adr/0028-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About; the app offers to share the last one after a crash and never sends anything itself.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.
@@ -64,7 +64,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker
 - chapters on the seek bar
-- skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md))
+- skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md), and AniSkip for anime, [ADR 0118](adr/0118-aniskip-read-only-opt-in.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
 - speed, resume position, a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows

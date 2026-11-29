@@ -15,9 +15,9 @@ import kotlin.test.assertFailsWith
 
 class ApiV31Test {
     @Test fun minApi() {
-        assertEquals("1.31.0", API_VERSION)
+        assertEquals("1.33.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.31.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.34.0")) }
     }
 
     private val code = """

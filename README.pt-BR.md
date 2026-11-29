@@ -2,7 +2,7 @@
 
 [English](README.md) · Português (Brasil) · [简体中文](README.zh-CN.md)
 
-Um app para vídeos, lives, podcasts e quadrinhos. Ele não tem fontes próprias: elas vêm de extensões assinadas, de um repositório que você adiciona. Para Android, Linux, Windows e macOS, em Kotlin com Compose Multiplatform.
+Um app para vídeos, lives, podcasts e quadrinhos. Ele não tem fontes próprias: elas vêm de extensões assinadas: o repositório oficial (seus próprios servidores e mídia em domínio público) já vem adicionado, e você pode adicionar outros. Para Android, Linux, Windows e macOS, em Kotlin com Compose Multiplatform.
 
 - Um feed cronológico das suas inscrições, com grupos e filtros, e sem algoritmo de recomendação.
 - Um player com capítulos, pulo de segmentos, fila, áudio em segundo plano e picture-in-picture, e um leitor de quadrinhos.
@@ -25,7 +25,7 @@ Os pacotes de Windows e macOS não são assinados, então o sistema avisa na pri
 
 ## Extensões
 
-Adicione um repositório em Configurações › Extensões. Ou instale uma à mão em Instalar manualmente: um `.zip`, `.jar`, `.tar` ou `.tar.gz` com `manifest.json` e o bundle `.js`, ou os dois colados. Instalações manuais não são assinadas e não atualizam ([ADR 0009](docs/adr/0009-manual-install.md)).
+O repositório oficial já está em Configurações › Extensões › Repositórios; adicione outros ali. Ou instale uma à mão em Instalar manualmente: um `.zip`, `.jar`, `.tar` ou `.tar.gz` com `manifest.json` e o bundle `.js`, ou os dois colados. Instalações manuais não são assinadas e não atualizam ([ADR 0009](docs/adr/0009-manual-install.md)).
 
 ## Build
 

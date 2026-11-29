@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_interaction
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_intro
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_outro
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_preview
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_sponsor
 import org.jetbrains.compose.resources.StringResource
@@ -153,6 +154,7 @@ internal fun segmentColor(c: SegmentCategory): Color = when (c) {
     SegmentCategory.INTERACTION -> Color(0xFFCC00FF)
     SegmentCategory.PREVIEW -> Color(0xFF008FD6)
     SegmentCategory.FILLER -> Color(0xFF7300FF)
+    SegmentCategory.RECAP -> Color(0xFFFF7F50)
 }
 
 internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
@@ -163,6 +165,7 @@ internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
     SegmentCategory.INTERACTION -> Res.string.segment_interaction
     SegmentCategory.PREVIEW -> Res.string.segment_preview
     SegmentCategory.FILLER -> Res.string.segment_filler
+    SegmentCategory.RECAP -> Res.string.segment_recap
 }
 
 @Composable

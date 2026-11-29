@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_order_up">Mover %1$s para cima</string>
+    <string name="lang_order_down">Mover %1$s para baixo</string>
+    <string name="lang_order_hint">Arraste ou use as setas para definir a ordem. O primeiro idioma é o padrão.</string>
+    <string name="lang_order_close">Fechar</string>
+</resources>

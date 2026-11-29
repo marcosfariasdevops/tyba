@@ -275,15 +275,31 @@ internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
     tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
+/** How many rows of a list shelf show before "See all" (per list column). */
+private const val LIST_SHELF_ROWS = 4
+
+/**
+ * The card width of a grid shelf. Auto (or a View not read yet) keeps the fixed widths; a chosen column count `n` makes `n` cards fit across [width], within 120 to 480dp.
+ */
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
+private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
+    val n = density?.columns ?: return when (type) {
+        ContentType.COMIC, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
+        else -> if (width < 600.dp) 260.dp else 300.dp
+    }
+    return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2
+}
+
+/** A shelf's items: a scrolling row of cards, or a few list rows when Browse's View is a list. */
 @Composable
 private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1) {
-    val margin = LocalGridMargin.current
-    val narrow = type == ContentType.COMIC || type == ContentType.MUSIC
-    val cardW = when {
-        narrow -> if (env.width < 600.dp) 132.dp else 160.dp
-        else -> if (env.width < 600.dp) 260.dp else 300.dp
+    val density = env.density
+    if (density != null && density.list) {
+        ListShelf(feed, type, env, density)
+        return
     }
+    val margin = LocalGridMargin.current
+    val cardW = shelfCardWidth(type, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
@@ -312,8 +328,30 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     }
 }
 
+/** A shelf in list form: the first [LIST_SHELF_ROWS] rows of the Browse list layout, loading rows while the feed is empty. */
+@Composable
+private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity) {
+    val layout = gridLayout(density, env.width)
+    val portrait = type == ContentType.COMIC
+    val pad = if (layout.cardRows) maxOf(0.dp, LocalGridMargin.current - Spacing.sm) else 0.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = pad)) {
+        if (feed.items.isEmpty() && feed.loading) {
+            repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, portrait) }
+        } else {
+            feed.items.take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
+                Row(Modifier.fillMaxWidth()) {
+                    chunk.forEach { sourced ->
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                    }
+                    repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 /**
- * One pinned section as a shelf: header, its first page as a row of cards, loading skeletons and errors in place. [sourceLink] puts the source under the title
+ * One pinned section as a shelf: header, its first page as a row of cards (a few list rows when Browse's View is a list), loading skeletons and errors in place. [sourceLink] puts the source under the title
  * as a link to its page; [pinned] (a source page) adds the pin toggle.
  */
 @Composable

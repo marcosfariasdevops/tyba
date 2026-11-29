@@ -83,7 +83,7 @@ class LinkedTextTest {
         return lib
     }
 
-    // why: a click resolves the link through the extension's QuickJS runtime, which waitForIdle does not wait for (#384)
+    // why: the dialog is composed only after LinkResolver answers, which on a cold JVM (the test run alone) takes up to LINK_RESOLVE_MILLIS (3 s) of wall-clock time; waitForIdle does not wait for it (#384)
     private fun ComposeUiTest.awaitText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     private fun ComposeUiTest.show(lib: Library, text: String, uris: Uris, opened: MutableList<ChannelRoute> = mutableListOf()) = setContent {

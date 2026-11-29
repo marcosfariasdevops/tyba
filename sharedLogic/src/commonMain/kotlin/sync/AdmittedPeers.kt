@@ -145,7 +145,7 @@ internal class AdmittedPeers(
         }
     }
 
-    // why: [RemotePlayback.atMillis] is read on the sender's clock; on arrival it becomes this device's, so a position can be carried forward here
+    // why: a playing peer that reconnects did not start playing; [PeerRecords.heard] answers with what it told before the disconnect
     private fun heard(peer: String, received: RemotePlayback?) {
         val before = records.heard(peer, received)
         if (received != null && received.playing && before?.playing != true && local.value?.playing == true) paused.update { it + 1 }

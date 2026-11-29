@@ -62,6 +62,8 @@ class IntegrationsTest {
                 MockEngine { req ->
                     calls++
                     assertEquals("/api/skipSegments/${hashPrefix(id)}", req.url.encodedPath)
+                    assertFalse("recap" in req.url.parameters["categories"].orEmpty())
+                    assertTrue("filler" in req.url.parameters["categories"].orEmpty())
                     respond("""[{"videoID":"$id","segments":[{"category":"filler","segment":[5,9]}]}]""")
                 },
             ),

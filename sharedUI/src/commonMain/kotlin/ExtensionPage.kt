@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
@@ -103,6 +106,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
             Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OriginBadge(m?.origin)
             if (m != null && m.sources.isNotEmpty()) {
                 val texts = LocalExtensionTexts.current
                 Text(
@@ -117,9 +121,11 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         SettingsGroup {
             SearchKeyRows(library, ext.id)
             RateLimitRow(library, ext.id)
+            TitlesLanguageRow(library, ext.id, m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() })
             RelayRouteRow(library, ext.id)
             CommentsRow(library, ext.id)
-            m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
+            val declared = m?.settings.orEmpty()
+            declared.forEach { DeclaredSettingRow(library, ext.id, it, declared) }
         }
         if (m?.userDomains == true) {
             SectionHeader(stringResource(Res.string.ext_instances_title), inset)
@@ -228,7 +234,7 @@ private fun RelayRouteRow(library: Library, extensionId: String) {
 }
 
 @Composable
-private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec) {
+private fun DeclaredSettingRow(library: Library, extensionId: String, spec: SettingSpec, specs: List<SettingSpec>) {
     val setting = rememberPref(library, extensionSettingPref(extensionId, spec.key))
     val stored = setting.value
     val texts = LocalExtensionTexts.current
@@ -247,5 +253,11 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
         }
 
         SETTING_TOGGLE -> SwitchRow(title.orEmpty(), hint, (stored ?: spec.default) == "true") { save(if (it) "true" else "false") }
+
+        SETTING_TEXT -> TextSettingField(title.orEmpty(), hint, stored, "ext-setting-${spec.key}", ::save)
+
+        SETTING_SERVER -> ServerSettingField(title.orEmpty(), hint, stored, "ext-setting-${spec.key}", ::save)
+
+        SETTING_SECRET -> SecretSettingField(library, extensionId, spec, title.orEmpty(), hint, rememberCleartextServer(library, extensionId, specs))
     }
 }

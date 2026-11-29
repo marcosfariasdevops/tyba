@@ -1,0 +1,80 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OfficialRepoTest {
+    private fun serving(key: String): Library = testLibrary(
+        HttpClient(MockEngine { respond(lenientJson.encodeToString(RepoIndex(key, emptyList()))) }),
+    )
+
+    private fun otherKey(): String = Base64.encode(Keys().public)
+
+    @Test fun theUrlIsNormalAndTheKeyIsValid() {
+        assertEquals(OFFICIAL_REPO_URL, normalizeRepoUrl(OFFICIAL_REPO_URL))
+        assertEquals(32, decodeKey(OFFICIAL_REPO_KEY).size)
+        fingerprint(decodeKey(OFFICIAL_REPO_KEY))
+    }
+
+    @Test fun seedingAddsItOnceWithThePinnedKey() = runBlocking {
+        val l = testLibrary()
+        l.seedOfficialRepo()
+        l.seedOfficialRepo()
+        val repos = l.db.extensions().listRepos()
+        assertEquals(1, repos.size)
+        assertEquals(OFFICIAL_REPO_URL, repos[0].url)
+        assertEquals(OFFICIAL_REPO_KEY, repos[0].publicKey)
+    }
+
+    @Test fun aRemovedRepoStaysRemovedUntilReAdded() = runBlocking {
+        val l = testLibrary()
+        l.seedOfficialRepo()
+        l.removeRepo(OFFICIAL_REPO_URL)
+        l.seedOfficialRepo()
+        assertNull(l.db.extensions().repo(OFFICIAL_REPO_URL))
+        l.addOfficialRepo()
+        assertNotNull(l.db.extensions().repo(OFFICIAL_REPO_URL))
+        assertFalse(l.prefValue(OfficialRepoRemovedPref))
+    }
+
+    @Test fun removingAnotherRepoDoesNotSetTheFlag() = runBlocking {
+        val l = testLibrary()
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", OFFICIAL_REPO_KEY)))
+        l.removeRepo("https://repo.test/index.json")
+        assertFalse(l.prefValue(OfficialRepoRemovedPref))
+    }
+
+    @Test fun previewTrustsOnlyTheBuiltInKey() = runBlocking {
+        val l = serving(OFFICIAL_REPO_KEY)
+        val preview = l.previewRepo(OFFICIAL_REPO_URL)
+        assertEquals(KeyCheck.Trusted, preview.key)
+        l.trustRepo(preview)
+        assertEquals(OFFICIAL_REPO_KEY, l.db.extensions().repo(OFFICIAL_REPO_URL)?.publicKey)
+
+        assertEquals(KeyCheck.Mismatch, serving(otherKey()).previewRepo(OFFICIAL_REPO_URL).key)
+    }
+
+    @Test fun aBackupCannotPinAnotherKeyForTheOfficialUrl() = runBlocking {
+        val l = testLibrary()
+        assertTrue(l.compareRepos(listOf(BRepo(OFFICIAL_REPO_URL, otherKey()))).isEmpty())
+        l.seedOfficialRepo()
+        l.removeRepo(OFFICIAL_REPO_URL)
+        val offered = l.compareRepos(listOf(BRepo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY)))
+        assertEquals(listOf(RepoRestore.NEW), offered.map { it.status })
+    }
+}

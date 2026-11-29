@@ -10,9 +10,10 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.31.0"
+public const val API_VERSION: String = "1.33.0"
 
 @Serializable
 public enum class Capability {
@@ -50,6 +51,7 @@ public enum class Capability {
  * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
  * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
+ * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
  */
 @Serializable
 public data class Manifest(
@@ -73,7 +75,30 @@ public data class Manifest(
     val languages: List<String> = emptyList(),
     val nsfw: Boolean = false,
     val types: List<ContentType> = emptyList(),
+    @Serializable(with = LenientOriginSerializer::class)
+    val origin: ExtensionOrigin? = null,
 )
+
+/** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
+@Serializable
+public data class ExtensionOrigin(val name: String = "", val url: String? = null)
+
+/** Decodes an [ExtensionOrigin] and turns a malformed one into null, so a bad informative key never rejects a manifest or an index entry. */
+public object LenientOriginSerializer : KSerializer<ExtensionOrigin?> {
+    private val inner = ExtensionOrigin.serializer()
+    override val descriptor: SerialDescriptor = inner.descriptor.nullable
+
+    override fun deserialize(decoder: Decoder): ExtensionOrigin? {
+        val json = decoder as? JsonDecoder ?: return inner.deserialize(decoder)
+        val element = json.decodeJsonElement()
+        return runCatching { json.json.decodeFromJsonElement(inner, element) }.getOrNull()
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(encoder: Encoder, value: ExtensionOrigin?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeSerializableValue(inner, value)
+    }
+}
 
 /**
  * One of several sources an extension offers (API 1.14.0), shown by the host as its own entry in Browse, search and filters.
@@ -111,6 +136,15 @@ public object ContentRatingSerializer : KSerializer<ContentRating> {
 }
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
+
+/**
+ * One user setting of the extension. The extension reads every type through `settings.get` and never writes it.
+ * API 1.33.0 adds three types:
+ * - `server`: an http(s) URL with an optional port and path. Only with `userDomains`. `settings.get` returns it normalised.
+ *   Its host is allowed for the extension's requests, exactly for an IP literal or a single-label name.
+ * - `text`: one plain line.
+ * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0086). It may not have a `default`.
+ */
 @Serializable
 public data class SettingSpec(
     val key: String,
@@ -127,6 +161,9 @@ public data class SettingOption(val value: String, val title: String)
 public const val SETTING_REGION: String = "region"
 public const val SETTING_CHOICE: String = "choice"
 public const val SETTING_TOGGLE: String = "toggle"
+public const val SETTING_SERVER: String = "server"
+public const val SETTING_TEXT: String = "text"
+public const val SETTING_SECRET: String = "secret"
 
 /** What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
@@ -518,6 +555,10 @@ public enum class SegmentCategory {
 
     @SerialName("filler")
     FILLER,
+
+    /** A recap of earlier episodes (API 1.32.0). */
+    @SerialName("recap")
+    RECAP,
 }
 
 @Serializable
