@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class ApiV26Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.26.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.33.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.34.0")) }
     }
 
     private suspend fun rt(c: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.26.0"), c), { error("no http") }, MemoryStore())
