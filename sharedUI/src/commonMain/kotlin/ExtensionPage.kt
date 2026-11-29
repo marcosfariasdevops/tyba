@@ -118,6 +118,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         SettingsGroup {
             SearchKeyRows(library, ext.id)
             RateLimitRow(library, ext.id)
+            TitlesLanguageRow(library, ext.id, m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() })
             RelayRouteRow(library, ext.id)
             CommentsRow(library, ext.id)
             m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }
