@@ -16,7 +16,7 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - **Identity.** Each device makes an EC P-256 key pair and a self-signed certificate on first use; its id is the SHA-256 fingerprint of the public key.
 - **Pairing** is done once. One device picks the other from the discovered list, or types its address. Both connect over TLS without trusting the other yet, run a commit-then-reveal exchange of nonces bound to both certificates, and show the same 6-digit code. The user confirms on both that the codes match. A man in the middle cannot pick a key that matches a code it learns only after committing. QR codes need a camera library and wait (since [0030](0030-pairing-qr-and-network-check.md): a QR code of a link the system camera opens).
 - **One sync group.** Pairing with any member joins the whole group: the member list (`sync_devices`) is itself synced, so the other members learn the new device. Removing a device deletes it for every member. Every connection after pairing is mutual TLS 1.3 that accepts only certificates in the list.
-- **Extensions follow the group (amends 0003 and 0013).** A paired device is a device the user already trusts, so repos (with their pinned key), installed extensions and grants sync without the restore dialog. An extension row is applied only if its signature verifies against the pinned key of its repo. A repo whose key differs from the one pinned here is not applied. Manual installs (ADR 0009) stay on their device.
+- **Extensions follow the group (amends 0003 and 0013).** A paired device is a device the user already trusts, so repos (with their pinned key), installed extensions and grants sync without the restore dialog. An extension row is applied only if its signature verifies against the pinned key of its repo and it passes the install rules: its id and version are the signed manifest's, it does not move an installed extension to another repo, and it is not older than the installed one. A repo whose key differs from the one pinned here is not applied. Manual installs (ADR 0009) stay on their device.
 
 ### Data
 - **Row-level last writer wins.** SQLite triggers on each synced table write the primary key of every changed row to `sync_log`, with a hybrid timestamp (wall clock in ms, raised past the newest timestamp seen) and the writing device. Deletes stay as tombstones. A row from a peer replaces the local one when its (timestamp, device) is greater. Applying it writes the log entry with the original timestamp, so changes travel on through the group.
@@ -55,3 +55,7 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - A member that learns of a removal closes that device's connection and forgets what it stored about it.
 - Pairing with the device again clears the removal.
 - The database version is 41, so every device updates together.
+
+## Amendment (2026-11-28): synced extensions follow the install rules
+
+An extension row is applied only if its signature verifies against the pinned key of its repo and it passes the install rules: its id and version are the signed manifest's, it does not move an installed extension to another repo, and it is not older than the installed one (issue #369).
