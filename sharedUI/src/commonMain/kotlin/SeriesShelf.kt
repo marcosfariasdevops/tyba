@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -462,20 +464,15 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
     when {
         v.complete == null -> loadingSkeletons(layout, 6)
 
-        v.chapters.isEmpty() -> if (failure.isEmpty()) {
+        v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
             }
         }
 
         else -> {
-            items(v.chapters, key = { "${v.id}/${it.id}" }, contentType = { "chapter" }) { chapter ->
-                val play = chapter.toPlayItem(b.source)
-                if (b.comic) {
-                    ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
-                } else {
-                    EpisodeRow(b, st, play, chapter.publishedAtMillis, chapter.language) { open(play) }
-                }
+            items(v.entries, key = { "${v.id}/${it.key}" }, contentType = { "chapter" }) { entry ->
+                if (b.comic) ChapterRow(b, st, entry, open) else EpisodeRow(b, st, entry, open)
             }
             if (v.more) {
                 item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
@@ -547,14 +544,17 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 
 /** A chapter as a list row led by its number, dimmed and checked once read; its menu is the item menu of any row. */
 @Composable
-private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, group: String?, language: String?, onClick: () -> Unit) {
+private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
+    val shown = entry.shown
+    val play = shown.toPlayItem(b.source)
+    val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
-    val picked = play.itemId in st.selected
+    val picked = entry.itemIds.any { it in st.selected }
     val reading = seen != null && !seen.finished
     val tone = when {
         reading -> MaterialTheme.colorScheme.primary
@@ -562,10 +562,10 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
         else -> MaterialTheme.colorScheme.onSurface
     }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
+        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(language?.let(::languageName), group, pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
-        metaLeading = language?.let { { LanguageFlag(it) } },
+        meta = listOfNotNull(shown.language?.let(::languageName), shown.group, pageProgress(seen), shown.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
+        metaLeading = entryFlags(entry),
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         watched = read, downloaded = status.downloaded, creatorLink = false,
@@ -575,35 +575,53 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
                 if (read) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
             }
         },
-        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(play.itemId) } },
+        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
+        menuSection = languagesSection(entry, b.source, comic = true, open),
         trailing = { if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
     )
 }
 
 /** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0093). */
 @Composable
-private fun EpisodeRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, language: String?, onClick: () -> Unit) {
+private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
+    val shown = entry.shown
+    val play = shown.toPlayItem(b.source)
+    val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
-    val picked = play.itemId in st.selected
+    val picked = entry.itemIds.any { it in st.selected }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
+        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, language?.let(::languageName), publishedAtMillis?.let { relativeTime(it) })
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, shown.language?.let(::languageName), shown.publishedAtMillis?.let { relativeTime(it) })
             .joinToString(" · ").ifEmpty { null },
-        metaLeading = language?.let { { LanguageFlag(it) } },
+        metaLeading = entryFlags(entry),
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = seen?.takeIf { !it.finished }?.progress?.fraction,
         watched = status.watched, downloaded = status.downloaded, creatorLink = false,
         badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
-        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(play.itemId) } },
+        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
+        menuSection = languagesSection(entry, b.source, comic = false, open),
     )
+}
+
+/** The flags a row's meta line leads with: the strip for a many-language entry, else the one flag as before. */
+private fun entryFlags(entry: EntryTranslations): (@Composable () -> Unit)? = if (entry.languages.size > 1) {
+    { LanguageFlags(entry.languages) }
+} else {
+    entry.shown.language?.let { { LanguageFlag(it) } }
+}
+
+private fun languagesSection(entry: EntryTranslations, source: String, comic: Boolean, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = if (entry.translations.size > 1) {
+    { dismiss -> EntryLanguagesSection(entry, source, comic, dismiss, open) }
+} else {
+    null
 }
 
 /** The bar of a selection of chapters: Material's contextual top bar, with a close button and the move action. */

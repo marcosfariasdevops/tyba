@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="langrows_languages">Idiomas</string>
+    <string name="langrows_more_flags">+%1$d</string>
+    <string name="langrows_flags">Idiomas: %1$s</string>
+    <string name="langrows_read">Lido</string>
+    <string name="langrows_watched">Assistido</string>
+</resources>
