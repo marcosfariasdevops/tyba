@@ -419,7 +419,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     inner.inAppBar = !multiPane
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
+        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
             // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
             if (multiPane) {
                 AppBar(title, onBack, search = searchSpec, scroll = scroll)
@@ -435,7 +436,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                 anchors = SettingsPaneAnchors,
                 info = window,
                 list = {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
                         if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
                         // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
                         val category = (section ?: SettingsSection.entries.first()).category
