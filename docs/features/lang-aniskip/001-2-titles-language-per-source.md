@@ -78,7 +78,7 @@ Out of scope:
 
 ## Acceptance
 ```sh
-tyba-gradle :sharedLogic:jvmTest --tests '*ContentLanguageTest' --tests '*SourceTitlesLanguageTest' --tests '*PrefRegistry*' --tests '*Prefs*Test'
+tyba-gradle :sharedLogic:jvmTest --tests '*ContentLanguageTest' --tests '*SourceTitlesLanguageTest' --tests '*PrefTest' --tests '*PrefRoutingTest'
 tyba-gradle :sharedUI:jvmTest --tests '*ExtensionTitlesLanguageTest' --tests '*ExtensionPageScrollTest' --tests '*ExtensionOriginBadgeTest' --tests '*ExtensionSettingsTest' --tests '*StringResourcesTest'
 tyba-gradle :testing:jvmTest --tests '*ArchitectureTest'
 tyba-gradle spotlessCheck
