@@ -3,12 +3,12 @@
     android:height="12dp"
     android:viewportWidth="512"
     android:viewportHeight="341.333">
-    <group android:translateY="-85.333">
-    <path
-        android:fillColor="#FFD80027"
-        android:pathData="M196.64 85.34H0v341.32h512V85.34z"/>
-    <path
-        android:fillColor="#FFFFDA44"
-        android:pathData="M256 157.28l22.66 69.75H352l-59.33 43.1 22.66 69.75L256 296.77l-59.33 43.11 22.66-69.75L160 227.03h73.34z"/>
+    <group android:translateX="0" android:translateY="-85.333">
+        <path
+            android:fillColor="#FFD80027"
+            android:pathData="M196.641 85.337H0v341.326h512V85.337z"/>
+        <path
+            android:fillColor="#FFFFDA44"
+            android:pathData="m256 157.279 22.663 69.747H352l-59.332 43.106 22.664 69.749L256 296.774l-59.332 43.107 22.664-69.749L160 227.026h73.337z"/>
     </group>
 </vector>

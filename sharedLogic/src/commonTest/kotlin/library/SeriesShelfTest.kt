@@ -98,13 +98,50 @@ globalThis.extension = {
         assertEquals((1..25).map { "c$it" }, s.volumes.flatMap { v -> v.chapters.map { it.id } })
     }
 
+    @Test fun aWorksSizeBeatsTheGlobalPref() = run(pagedCode(25)) { lib, _, make ->
+        lib.set(VolumeBlockPref, 10)
+        lib.setSeriesGrouping(SRC, "m", 20, false)
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.grouping != null }
+        assertEquals(listOf(20, 5), s.volumes.map { it.chapters.size })
+        assertEquals(10, s.blockSize)
+    }
+
+    @Test fun forcingOverSourceSectionsWalksAndBlocks() = run(sectionsCode()) { lib, _, make ->
+        val shelf = make(null, false)
+        assertEquals(ShelfWalk.NOT_NEEDED, shelf.until { it.open?.chapters?.isNotEmpty() == true }.walk)
+        lib.setSeriesGrouping(SRC, "m", 5, true)
+        val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
+        assertEquals(listOf(5), s.volumes.map { it.chapters.size })
+    }
+
+    @Test fun clearingTheGroupingFallsBackToTheGlobalSize() = run(pagedCode(25)) { lib, _, make ->
+        lib.set(VolumeBlockPref, 10)
+        lib.setSeriesGrouping(SRC, "m", 20, false)
+        val shelf = make(null, false)
+        shelf.until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
+        lib.clearSeriesGrouping(SRC, "m")
+        val s = shelf.until { it.volumes.size == 3 }
+        assertEquals(listOf(10, 10, 5), s.volumes.map { it.chapters.size })
+    }
+
     @Test fun aVideoSeriesBlocksByTheEpisodePref() = run(pagedCode(60, type = "video")) { lib, _, make ->
         lib.set(VolumeBlockPref, 10)
-        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 3 }
-        assertEquals(listOf(25, 25, 10), s.volumes.map { it.chapters.size })
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 5 }
+        assertEquals(List(5) { 12 }, s.volumes.map { it.chapters.size })
         lib.set(EpisodeBlockPref, 50)
         val wider = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.size == 2 }
         assertEquals(listOf(50, 10), wider.volumes.map { it.chapters.size })
+    }
+
+    @Test fun aWorkWithNoChaptersHasNoEntries() = run(pagedCode(0)) { _, _, make ->
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        assertTrue(s.noEntries)
+    }
+
+    @Test fun oneBlockIsStillAVolume() = run(pagedCode(8)) { _, _, make ->
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE }
+        assertEquals(listOf(VolumeKind.BLOCK), s.volumes.map { it.volume.kind })
+        assertEquals(false, s.noEntries)
     }
 
     @Test fun severalSectionsWithoutOwnVolumesAreTheSourcesSectionsAndNeverWalk() = run(sectionsCode()) { _, _, make ->

@@ -50,6 +50,9 @@
     <string name="chips_more_filter_one">Mais 1 filtro</string>
     <string name="chips_more_filters">Mais %1$d filtros</string>
     <string name="settings_group_watching">Assistir</string>
+    <string name="settings_group_reading">Leitura</string>
+    <string name="settings_group_integrations">Integrações de terceiros</string>
+    <string name="settings_group_devices">Dispositivos</string>
     <string name="settings_group_library">Biblioteca</string>
     <string name="settings_group_app">App</string>
     <string name="settings_search">Buscar nas configurações</string>

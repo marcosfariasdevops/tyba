@@ -160,6 +160,14 @@ class NetworkSettingsTest {
     }
 
     @Test
+    fun theCountryChoiceShowsTheFlagOfEachCountry() = runComposeUiTest {
+        network(windscribe())
+        onNodeWithTag("tunnel-country").performScrollTo().performClick()
+        onNodeWithTag("language-flag-CA", useUnmergedTree = true).assertExists()
+        onNodeWithTag("language-flag-DE", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun theFreePlanSwitchDropsPremiumCountries() = runComposeUiTest {
         val library = windscribe()
         network(library)

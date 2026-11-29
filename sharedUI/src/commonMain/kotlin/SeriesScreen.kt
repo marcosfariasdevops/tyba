@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -139,6 +140,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
@@ -256,6 +258,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                                 volumeDialog = VolumeDialog.Create()
                             }
                         }
+                        if (body.shelved) {
+                            OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune, enabled = series != null) {
+                                close()
+                                volumeDialog = VolumeDialog.Organize
+                            }
+                        }
                         if (body.shelved && shelfState?.custom?.isNotEmpty() == true) {
                             OverflowItem(stringResource(body.words.restore), Icons.Default.Restore) {
                                 close()
@@ -328,13 +336,13 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
-                // why: ADR 0080, 0103, from a medium pane the shelf and the chosen volume's entries sit side by side
-                val volumePanes = body.shelved && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
+                // why: ADR 0080, 0103, 0114, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
+                val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
                     refreshing = true
                     reload++
                 }) {
-                    if (volumePanes && shelfState != null) {
+                    if (volumePanes) {
                         ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
                     } else {
                         MediaGrid(layout) {

@@ -22,8 +22,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customVolumes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_empty_chapter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,11 +99,24 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun aSingleVolumeShowsNoShelfButKeepsTheDownloadHeading() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun aSingleBlockStillShowsTheShelf() = runDesktopComposeUiTest(420, 2000) {
         open(library(count = 8))
         waitFor(chapter(8))
-        assertTrue(hasNo(hasTestTag("volume-block:1")))
+        waitFor(hasTestTag("volume-block:1"))
+        onNodeWithTag("volume-block:1").assertIsSelected()
         waitFor(hasText("Download volume"))
+    }
+
+    @Test fun aWorkWithNoChaptersKeepsTheEmptyState() = runDesktopComposeUiTest(420, 2000) {
+        open(library(count = 0))
+        waitFor(hasText(runBlocking { getString(Res.string.series_empty_chapter) }))
+        assertTrue(hasNo(hasTestTag("volume-shelf")))
+    }
+
+    @Test fun oneVolumeOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
+        val lib = library(count = 8)
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}) } }
+        waitFor(hasTestTag("volume-panes"))
     }
 
     @Test fun theShelfEndsWithANewVolumeTile() = runDesktopComposeUiTest(420, 2000) {
@@ -109,10 +125,9 @@ globalThis.extension = {
         waitFor(hasTestTag("volume-new"))
     }
 
-    @Test fun withoutAShelfNewVolumeIsInThePageMenu() = runDesktopComposeUiTest(420, 2000) {
+    @Test fun newVolumeIsInThePageMenu() = runDesktopComposeUiTest(420, 2000) {
         open(library(count = 8))
         waitFor(chapter(8))
-        assertTrue(hasNo(hasTestTag("volume-new")))
         onNode(hasContentDescription("More options")).performClick()
         waitFor(hasText("New volume"))
     }

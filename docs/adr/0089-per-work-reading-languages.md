@@ -1,6 +1,6 @@
 # 0089: Per-work reading languages
 
-Status: accepted, 2026-11-25. Issue #194. Extends [0075](0075-content-languages-and-age-ratings.md).
+Status: accepted, 2026-11-25. Issue #194. Extends [0075](0075-content-languages-and-age-ratings.md). Amended by [0115](0115-a-flag-or-badge-for-every-language.md): every country's flag, romanized and letter badges, flags in the app language and VPN lists.
 
 ## Context
 0075 left a per-work language as a follow-up. Reading languages are one global list, so a work published only in a language the user does not read showed no chapters at all, and a user who wants one series in Japanese had to change the setting for every work.

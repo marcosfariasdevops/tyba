@@ -1,0 +1,148 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesGrouping
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SRC = "c.ext"
+
+/** ADR 0114: a work's own "Organize in…" on its page, over the global per-group setting and, when asked, over the source's volumes. */
+@OptIn(ExperimentalTestApi::class)
+class SeriesOrganizeTest {
+    private val db = testDatabase()
+
+    // why: one section that pages its chapters 10 at a time; no artwork URLs (see ComicVolumesTest)
+    private val pagedCode = """
+const pad = (n) => (n < 10 ? "0" : "") + n;
+const ch = (n) => ({ id: "c" + n, type: "comic", title: "Ch " + pad(n), url: "https://c.test/" + n,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "all", section: null, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sections: [ { id: "all", title: "All", entryCount: 25 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    const from = cursor ? Number(cursor) : 1;
+    const to = Math.min(from + 9, 25);
+    const items = [];
+    for (let n = from; n <= to; n++) items.push(ch(n));
+    return to < 25 ? { items, nextCursor: String(to + 1) } : { items };
+  } };"""
+
+    private val sectionsCode = """
+const ch = (v, n) => ({ id: "c" + v + "-" + n, type: "comic", title: "Ch " + v + "-" + n, url: "https://c.test/" + v + "/" + n,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v" + v, section: v, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sections: [
+    { id: "v1", title: "Volume 1", number: 1, entryCount: 2 },
+    { id: "v2", title: "Volume 2", number: 2, entryCount: 3 } ] }; },
+  async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
+
+    private fun library(code: String): Library {
+        val lib = testLibrary(db)
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.26.0","domains":["c.test"],"capabilities":["detail"]}"""
+        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        return lib
+    }
+
+    private fun ComposeUiTest.open(lib: Library) {
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute(SRC, "m"), onBack = {}) } }
+    }
+
+    private fun chapter(n: Int) = hasContentDescription("Ch " + n.toString().padStart(2, '0'), substring = true)
+    private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
+    private fun ComposeUiTest.hasNo(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().isEmpty()
+    private fun grouping(lib: Library) = runBlocking { lib.seriesGrouping(SRC, "m").first() }
+
+    private fun ComposeUiTest.openOrganize() {
+        waitFor(hasContentDescription("More options"))
+        onNode(hasContentDescription("More options")).performClick()
+        onNode(hasText("Organize in…")).performClick()
+        waitFor(hasTestTag("organize-default"))
+    }
+
+    private fun ComposeUiTest.save() {
+        onNode(hasText("Save") and hasClickAction()).performClick()
+        waitUntilDoesNotExist(hasTestTag("organize-default"), 10_000)
+    }
+
+    @Test fun aWorksSizeReplacesTheGlobalOneAndDefaultGivesItBack() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library(pagedCode)
+        open(lib)
+        waitFor(hasTestTag("volume-block:3"))
+        openOrganize()
+        onNodeWithTag("organize-15").performClick()
+        save()
+        waitFor(hasTestTag("volume-block:2"))
+        assertTrue(hasNo(hasTestTag("volume-block:3")), "25 chapters in blocks of 15 are two blocks")
+        onNodeWithTag("volume-block:2").performClick()
+        waitFor(chapter(16))
+        waitFor(chapter(25))
+        assertTrue(hasNo(chapter(15)))
+        assertEquals(15, grouping(lib)?.blockSize)
+
+        openOrganize()
+        onNodeWithTag("organize-default").performClick()
+        save()
+        waitFor(hasTestTag("volume-block:3"))
+        assertNull(grouping(lib))
+    }
+
+    @Test fun forcingBlocksReplacesTheSourcesVolumes() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library(sectionsCode)
+        open(lib)
+        waitFor(hasTestTag("volume-v1"))
+        openOrganize()
+        onNodeWithTag("organize-10").performClick()
+        onNodeWithTag("organize-over-source").performClick()
+        save()
+        waitFor(hasTestTag("volume-block:1"))
+        assertTrue(hasNo(hasTestTag("volume-v1")))
+        assertTrue(hasNo(hasTestTag("volume-v2")))
+        assertEquals(true, grouping(lib)?.overSource)
+    }
+
+    @Test fun theDialogLinksToNewVolume() = runDesktopComposeUiTest(420, 2000) {
+        open(library(pagedCode))
+        waitFor(hasTestTag("volume-block:3"))
+        openOrganize()
+        onNodeWithTag("organize-new").performClick()
+        waitFor(hasTestTag("volume-title"))
+    }
+
+    @Test fun withOwnVolumesTheDialogSaysTheyShowInsteadAndOffersRestore() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library(pagedCode)
+        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        open(lib)
+        openOrganize()
+        waitFor(hasText("Your own volumes are shown instead", substring = true))
+        onNode(hasText("Restore source volumes") and hasClickAction()).performClick()
+        waitFor(hasText("Restore") and hasClickAction())
+    }
+
+    @Test fun withoutOwnVolumesThereIsNoNoteOrRestore() = runDesktopComposeUiTest(420, 2000) {
+        open(library(pagedCode))
+        waitFor(hasTestTag("volume-block:3"))
+        openOrganize()
+        assertTrue(hasNo(hasText("Your own volumes are shown instead", substring = true)))
+        assertTrue(hasNo(hasText("Restore source volumes")))
+    }
+}

@@ -83,4 +83,5 @@
     <string name="ext_source_order_entry">De qual fonte um vídeo toca primeiro</string>
     <string name="ext_search_key">Tecla de busca</string>
     <string name="ext_search_key_reset">Usar a padrão</string>
+    <string name="ext_from_origin">De %1$s</string>
 </resources>

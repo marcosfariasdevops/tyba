@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
@@ -20,7 +21,7 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.readerMode, library, labelled(ReadingMode.entries) { it.label })
         ChoiceRow(Setting.readerTapZones, library, labelled(TapZones.entries) { it.label })
         SwitchRow(Setting.readerSkipRead, library)
-        ChoiceRow(Setting.readerPerGroup, library, ChaptersPerGroupOptions.map { it to it.toString() })
+        GroupSizeRow(Setting.readerPerGroup, library, ChapterBlockPresets)
     }
     Section(SettingsSection.READER_LAYOUT, shown) {
         ChoiceRow(Setting.readerGap, library, labelled(PageGap.entries) { it.label })

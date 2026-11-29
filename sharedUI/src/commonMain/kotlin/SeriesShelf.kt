@@ -54,9 +54,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,18 +100,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
@@ -130,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_which
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_change_episodes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_done
@@ -151,8 +151,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_move
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_organize_over_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_organize_own
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_other
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_range_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_rename_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_restore
@@ -175,8 +176,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_move
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_organize_over_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_organize_own
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_other
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_range_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_rename
@@ -215,7 +217,8 @@ internal class ShelfWords(
     val restore: StringResource,
     val restoreBody: StringResource,
     val move: StringResource,
-    val perGroup: StringResource,
+    val overSource: StringResource,
+    val ownNote: StringResource,
     val pickTitle: StringResource,
     val pickWhich: StringResource,
     val pickUnfinished: StringResource,
@@ -233,7 +236,7 @@ internal class ShelfWords(
             Res.string.series_volume_download, Res.string.series_volume_new, Res.string.series_volume_edit, Res.string.series_volume_rename_title,
             Res.string.series_volume_change_chapters, Res.string.series_volume_delete, Res.string.series_volume_options, Res.string.series_volume_other,
             Res.string.series_volume_from, Res.string.series_volume_to, Res.string.series_volume_range_hint, Res.string.series_volume_restore,
-            Res.string.series_volume_restore_body, Res.string.series_volume_move, Res.string.series_volume_per_group,
+            Res.string.series_volume_restore_body, Res.string.series_volume_move, Res.string.series_volume_organize_over_source, Res.string.series_volume_organize_own,
             Res.string.series_download_title, Res.string.series_download_which, Res.string.series_download_unread, Res.string.series_download_read,
             Res.string.series_download_none, Res.string.series_download_skipped, Res.string.series_download_load_failed, Res.plurals.series_download_summary,
             Res.string.series_download_failed, Res.plurals.series_download_queued,
@@ -243,7 +246,7 @@ internal class ShelfWords(
             Res.string.series_season_download, Res.string.series_season_new, Res.string.series_season_edit, Res.string.series_season_rename_title,
             Res.string.series_season_change_episodes, Res.string.series_season_delete, Res.string.series_season_options, Res.string.series_season_other,
             Res.string.series_season_from, Res.string.series_season_to, Res.string.series_season_range_hint, Res.string.series_season_restore,
-            Res.string.series_season_restore_body, Res.string.series_season_move, Res.string.series_season_per_group,
+            Res.string.series_season_restore_body, Res.string.series_season_move, Res.string.series_season_organize_over_source, Res.string.series_season_organize_own,
             Res.string.series_season_download_title, Res.string.series_season_download_which, Res.string.series_season_download_unwatched,
             Res.string.series_season_download_watched, Res.string.series_season_download_none, Res.string.series_season_download_skipped,
             Res.string.series_season_download_load_failed, Res.plurals.series_season_download_summary,
@@ -269,7 +272,7 @@ internal sealed interface VolumeDialog {
     data class Edit(val volume: CustomVolume) : VolumeDialog
     data class Rename(val volume: CustomVolume) : VolumeDialog
     data object Move : VolumeDialog
-    data object BlockSize : VolumeDialog
+    data object Organize : VolumeDialog
     data object Restore : VolumeDialog
 }
 
@@ -278,16 +281,16 @@ internal class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDi
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
-/** A shelved series' volumes as one page: the shelf in a row (from two volumes), then the chosen volume's chapters. */
+/** A shelved series' volumes as one page: the shelf in a row, then the chosen volume's chapters. */
 internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) return loadingSkeletons(layout, 6)
-    if (st.volumes.isEmpty()) {
+    if (st.noEntries) {
         return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
         }
     }
-    if (st.volumes.size > 1) item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout.inset, actions) }
+    item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout.inset, actions) }
     volumeChapters(b, st, layout, open, actions)
 }
 
@@ -528,11 +531,9 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                             actions.delete(custom)
                         }
                     }
-                    if (v.volume.kind == VolumeKind.BLOCK) {
-                        OverflowItem(stringResource(b.words.perGroup), Icons.Default.Tune) {
-                            open = false
-                            actions.show(VolumeDialog.BlockSize)
-                        }
+                    OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune) {
+                        open = false
+                        actions.show(VolumeDialog.Organize)
                     }
                     OverflowItem(stringResource(b.words.new), Icons.Default.Add) {
                         open = false
@@ -627,23 +628,6 @@ internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> U
     )
 }
 
-/** The sizes a block of chapters can take on the series page. */
-internal val ChaptersPerGroupOptions: List<Int> = listOf(5, 10, 20, 25, 50)
-
-/** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
-@Composable
-internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true, words: ShelfWords = ShelfWords.COMIC) {
-    val options = ChaptersPerGroupOptions
-    Column(modifier.fillMaxWidth()) {
-        if (titled) Text(stringResource(words.perGroup), style = MaterialTheme.typography.titleSmall)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
-            options.forEachIndexed { i, o ->
-                SegmentedButton(o == value, { onPick(o) }, SegmentedButtonDefaults.itemShape(i, options.size)) { Text(o.toString(), maxLines = 1) }
-            }
-        }
-    }
-}
-
 /** The dialog [dialog] names, if any; [change] opens another or closes with null. */
 @Composable
 internal fun VolumeDialogs(library: Library, source: String, seriesId: String, body: SeriesBody, dialog: VolumeDialog?, change: (VolumeDialog?) -> Unit) {
@@ -696,13 +680,17 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
         )
 
-        VolumeDialog.BlockSize -> {
-            val perGroup = rememberPref(library, blockPrefOf(body.info?.series?.type ?: ContentType.COMIC))
-            AlertDialog(
-                onDismissRequest = close,
-                title = { Text(stringResource(words.perGroup)) },
-                text = { ChaptersPerGroup(perGroup.value, perGroup::set, titled = false, words = words) },
-                confirmButton = { TextButton(close) { Text(stringResource(Res.string.common_done)) } },
+        VolumeDialog.Organize -> {
+            val type = body.info?.series?.type ?: ContentType.COMIC
+            OrganizeDialog(
+                words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
+                ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
+                onSave = { size, overSource ->
+                    scope.launch { if (size == null) library.clearSeriesGrouping(source, seriesId) else library.setSeriesGrouping(source, seriesId, size, overSource) }
+                },
+                onNewVolume = { change(VolumeDialog.Create()) },
+                onRestore = { change(VolumeDialog.Restore) },
+                onDismiss = close,
             )
         }
 

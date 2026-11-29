@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -87,6 +88,7 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
         InterfaceRow(library)
         LibraryStartRow(library)
         if (LocalDesktop.current) CloseRow(library)
+        GroupSizeRow(Setting.seriesEpisodesPerGroup, library, EpisodeBlockPresets)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
     }
