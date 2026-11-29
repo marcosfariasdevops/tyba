@@ -37,6 +37,7 @@ public enum class IntegrationServer(public val key: String, public val default: 
     DEARROW("integrations.dearrow.server", "https://sponsor.ajay.app"),
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails_server", "https://dearrow-thumb.ajay.app"),
     RYD("integrations.ryd.server", "https://returnyoutubedislikeapi.com"),
+    ANISKIP("integrations.aniskip.server", "https://api.aniskip.com"),
 }
 
 /** An on/off setting with its default. */
@@ -47,6 +48,7 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails", true),
     DEARROW_RANDOM_FRAME("integrations.dearrow.random_frame", false),
     RYD("integrations.ryd.enabled", false),
+    ANISKIP("integrations.aniskip.enabled", false),
 }
 
 public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, PrefScope.SYNCED, default)
@@ -116,7 +118,8 @@ public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
     return try {
         withTimeoutOrNull(10_000) {
             val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
-                parameter("categories", SegmentCategory.entries.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
+                // why: SponsorBlock has no recap category
+                parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
             }.bodyAsText()
             parseSponsorBlock(body, id)
         } ?: emptyList()
@@ -242,3 +245,6 @@ public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
         null
     }
 }
+
+/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0118). */
+public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP

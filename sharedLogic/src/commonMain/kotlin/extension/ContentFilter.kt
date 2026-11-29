@@ -30,14 +30,14 @@ public fun languageCovers(pick: String, tag: String): Boolean = tag.equals(pick,
 public fun workLanguagesPref(source: String, seriesId: String): Pref<String> = stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)
 
 /**
- * The languages to ask for a work in (ADR 0089). [pick] (the stored value) when it names tags the work lists (all of it when the work
+ * The languages to ask for a work in (ADR 0089, 0116). [pick] (the stored value) when it names tags the work lists, in the pick's order (all of it when the work
  * lists none); else the tags of [seriesLanguages] that [global] covers ([languageCovers]), in [global]'s order; none covered: the
  * work's first language. A work that lists no languages and has no pick gets [global].
  */
 public fun effectiveWorkLanguages(pick: String, global: List<String>, seriesLanguages: List<String>): List<String> {
     val picked = pick.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     if (seriesLanguages.isEmpty()) return picked.ifEmpty { global }
-    val named = seriesLanguages.filter { s -> picked.any { it.equals(s, ignoreCase = true) } }
+    val named = picked.mapNotNull { p -> seriesLanguages.firstOrNull { it.equals(p, ignoreCase = true) } }.distinct()
     if (named.isNotEmpty()) return named
     val covered = global.flatMap { g -> seriesLanguages.filter { languageCovers(g, it) } }.distinct()
     return covered.ifEmpty { listOf(seriesLanguages.first()) }
