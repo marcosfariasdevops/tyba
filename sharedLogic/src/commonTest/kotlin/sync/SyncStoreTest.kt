@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import androidx.room.execSQL
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -18,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
@@ -42,6 +46,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -113,6 +119,9 @@ private suspend fun Device.userGroups(name: String) = library.db.groups().listUs
 private suspend fun Device.userPlaylists(name: String) = library.db.playlists().list().filter { it.name == name && it.builtin == null && it.remoteSource == null }
 
 private suspend fun Device.entries(playlistId: Long) = library.db.playlists().entries(playlistId).map { it.itemId }
+
+/** This change as a peer logged it before its table had [keys] (#395). */
+private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
     @Test fun feedRowsForAChannelTheReceiverDoesNotFollowAreNotDeletedOnTheSender() = runBlocking<Unit> {
@@ -680,5 +689,41 @@ class SyncStoreTest {
         both(a, b)
         both(a, b)
         for (d in listOf(a, b)) assertEquals(listOf("v2"), d.entries(id))
+    }
+
+    @Test fun aRowWithoutANewColumnTakesItsDefault() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1")
+        val changes = a.store.after(0, "b", limit = 1_000).map { if (it.table == "playlist_items") it.without("thumbnails") else it }
+        val b = device("b")
+        assertEquals(0, b.store.apply(changes).rejected)
+        assertEquals(listOf("v1"), b.entries(id))
+        assertEquals(emptyList(), b.library.db.playlists().entries(id).single().thumbnails)
+        val logged = b.store.logged("playlist_items", changes.single { it.table == "playlist_items" }.pk)
+        assertTrue(Json.parseToJsonElement(checkNotNull(logged?.row)).jsonObject.containsKey("thumbnails"))
+    }
+
+    @Test fun aRowWithoutAColumnKeepsTheLocalValue() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.library.createPlaylist("Mix")
+        val image = SizedImage("https://x/v1.jpg", 120, 90)
+        a.library.db.playlists().insertEntry(PlaylistEntry(id, "yt", "v1", ContentType.VIDEO, "Old", "https://x/v1", position = 0, addedAtMillis = 1, thumbnails = listOf(image)))
+        pull(b, a)
+        a.library.db.useWriterConnection { it.execSQL("UPDATE playlist_items SET title = 'New' WHERE itemId = 'v1'") }
+        val changes = a.store.after(b.cursors.getValue("a"), "b", limit = 1_000).map { it.without("thumbnails") }
+        assertEquals(0, b.store.apply(changes).rejected)
+        val entry = b.library.db.playlists().entries(id).single()
+        assertEquals("New", entry.title)
+        assertEquals(listOf(image), entry.thumbnails)
+    }
+
+    @Test fun aRowWithoutARequiredColumnIsStillRejected() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1")
+        val changes = a.store.after(0, "b", limit = 1_000).map { if (it.table == "playlist_items") it.without("title") else it }
+        val b = device("b")
+        assertEquals(1, b.store.apply(changes).rejected)
+        assertEquals(emptyList(), b.entries(id))
     }
 }
