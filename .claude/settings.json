@@ -16,6 +16,7 @@
   "enabledPlugins": {
     "mattpocock-skills@claude-plugins-official": true,
     "caveman@caveman": true,
-    "ponytail@ponytail": true
+    "ponytail@ponytail": true,
+    "mstack@m-stack": false
   }
 }
