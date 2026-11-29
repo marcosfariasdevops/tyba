@@ -13,14 +13,14 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.protobuf.ProtoBuf
 import kotlinx.serialization.protobuf.ProtoNumber
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
 import java.util.zip.GZIPInputStream
 import kotlin.math.roundToInt
 
-internal const val MIHON_MAX_BYTES = 64 * 1024 * 1024
+// why: the unpacked bytes are held whole next to the decoded tree, so the cap follows the heap
+internal val MIHON_MAX_BYTES: Int = minOf(64L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 8).toInt()
 
 /** Mihon's `Backup` message: only the fields the import needs. */
 @OptIn(ExperimentalSerializationApi::class)
@@ -107,18 +107,22 @@ internal class MRepo(
 /** Reads a Mihon `.tachibk` (gzip'd protobuf); anything else, or more than [maxBytes] unpacked, is rejected. */
 @OptIn(ExperimentalSerializationApi::class)
 internal fun decodeMihonBackup(bytes: ByteArray, maxBytes: Int = MIHON_MAX_BYTES): MBackup {
-    if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) throw BackupRejected("Not a Mihon backup")
+    // why: 18 bytes is the smallest gzip (10-byte header, 8-byte trailer); a shorter file has no trailer to read
+    if (bytes.size < 18 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) throw BackupRejected("Not a Mihon backup")
+    // why: the gzip trailer holds the unpacked size, so the buffer is allocated once at its exact size and no copy follows
+    val size = (0..3).fold(0L) { acc, i -> acc or ((bytes[bytes.size - 4 + i].toLong() and 0xff) shl (8 * i)) }
+    if (size > maxBytes) throw BackupRejected("Backup is too large")
     val raw = try {
         GZIPInputStream(bytes.inputStream()).use { input ->
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(8192)
-            while (true) {
-                val n = input.read(buf)
+            val out = ByteArray(size.toInt())
+            var filled = 0
+            while (filled < out.size) {
+                val n = input.read(out, filled, out.size - filled)
                 if (n < 0) break
-                if (out.size() + n > maxBytes) throw BackupRejected("Backup is too large")
-                out.write(buf, 0, n)
+                filled += n
             }
-            out.toByteArray()
+            if (filled != out.size || input.read() >= 0) throw BackupRejected("Backup is too large")
+            out
         }
     } catch (e: IOException) {
         throw BackupRejected("Not a Mihon backup", e)

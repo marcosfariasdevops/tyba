@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_vpn
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ok
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_clock_differs
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_connected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_always
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_automatic
@@ -428,6 +429,7 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
     PeerProblem.UPDATE_THIS -> stringResource(Res.string.devices_update_this)
     PeerProblem.UPDATE_PEER -> stringResource(Res.string.devices_update_peer)
     PeerProblem.NOT_PAIRED_THERE -> stringResource(Res.string.devices_not_paired_there)
+    PeerProblem.CLOCK_DIFFERS -> stringResource(Res.string.devices_clock_differs)
     null -> ""
 }
 

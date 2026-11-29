@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -19,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -90,6 +92,9 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
 }
+
+// why: mirrors the cap the manager keeps; the constant is private to its file
+private const val KEPT = 500
 
 class ManagerTest {
     private val threads = TestThreads()
@@ -382,6 +387,46 @@ class ManagerTest {
         assertEquals("ext/1", removed.first().key)
     }
 
+    @Test fun pendingEmitsNothingOnAProgressWrite() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
+        t.m.pending().test {
+            assertTrue(awaitItem())
+            t.dao.setProgress("ext", "1", 1, 2)
+            expectNoEvents()
+            t.m.delete("ext", "1")
+            assertFalse(awaitItem())
+        }
+    }
+
+    @Test fun deleteAllWritesTheRemovedListOnceNewestFirst() = runTest {
+        val t = Env()
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.lib.set(RemovedDownloadsPref, listOf(RemovedDownload("old", "0")))
+        t.lib.pref(RemovedDownloadsPref).test {
+            assertEquals(listOf("old/0"), awaitItem().map { it.key })
+            t.now += 10
+            t.m.deleteAll(t.dao.list())
+            val written = awaitItem()
+            assertEquals(setOf("ext/1", "ext/2", "ext/3"), written.take(3).map { it.key }.toSet())
+            assertEquals("old/0", written.last().key)
+            assertEquals(4, written.size)
+            expectNoEvents()
+        }
+        assertEquals(emptyList(), t.dao.list())
+    }
+
+    @Test fun deleteAllKeepsOnlyTheNewestRemovedEntries() = runTest {
+        val t = Env()
+        t.lib.set(RemovedDownloadsPref, List(KEPT) { RemovedDownload("old", "$it") })
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.m.deleteAll(t.dao.list())
+        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        assertEquals(KEPT, removed.size)
+        assertEquals(setOf("ext/1", "ext/2", "ext/3"), removed.take(3).map { it.key }.toSet())
+        assertEquals("old/${KEPT - 4}", removed.last().key)
+    }
+
     @Test fun lateProgressDoesNotTouchAFinishedRow() = runTest {
         val t = Env()
         t.m.download(item("1"))
@@ -476,6 +521,58 @@ class ManagerTest {
         assertEquals(DownloadStatus.DONE, t.row("1").status)
         assertTrue(File(t.row("1").path!!).exists())
         assertTrue(t.m.runNext())
+    }
+
+    @Test fun aFailedCopyOfALaterRowLeavesEveryRowAndTheChosenFolderWhereTheyWere() = runTest {
+        val t = Env()
+        val adir = File(t.dir, "a").apply { mkdirs() }
+        val bdir = File(t.dir, "b").apply { mkdirs() }
+        val first = File(adir, "one.mp4").apply { writeText("1") }
+        val second = File(adir, "two.mp4").apply { writeText("2") }
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.DONE, path = first.path, sizeBytes = 1))
+        t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = second.path, sizeBytes = 1))
+        File(File(bdir, "two.mp4").apply { mkdirs() }, "keep").writeText("x")
+        assertFails { t.m.moveTo(t.m.locations()[1]) }
+        assertEquals(first.path, t.row("1").path)
+        assertEquals(second.path, t.row("2").path)
+        assertTrue(first.exists() && second.exists())
+        assertFalse(File(bdir, "one.mp4").exists(), "the copy of the first row is rolled back")
+        assertEquals(t.m.locations()[0], t.m.currentLocation())
+    }
+
+    @Test fun theConditionalWritesRefuseARowThatIsNoLongerRunning() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.PAUSED))
+        assertEquals(0, t.dao.completeIfRunning("ext", "1", "/p", 5, 9, null, null))
+        assertEquals(0, t.dao.completeChapterIfRunning("ext", "1", "/p", 5, 2, 9))
+        assertEquals(0, t.dao.requeueIfRunning("ext", "1", 1, 9))
+        assertEquals(0, t.dao.failIfRunning("ext", "1", 1, "x"))
+        assertEquals(DownloadStatus.PAUSED, t.row("1").status)
+        assertNull(t.row("1").path)
+    }
+
+    @Test fun theConditionalWritesChangeARunningRow() = runTest {
+        val t = Env()
+        suspend fun running() = t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING, error = "old"))
+        running()
+        assertEquals(1, t.dao.completeIfRunning("ext", "1", "/p", 5, 9, "d", "s"))
+        t.row("1").let {
+            assertEquals(DownloadStatus.DONE, it.status)
+            assertEquals("/p", it.path)
+            assertEquals(5, it.downloadedBytes)
+            assertNull(it.error)
+        }
+        running()
+        assertEquals(1, t.dao.requeueIfRunning("ext", "1", 2, 77))
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+        assertEquals(77, t.row("1").retryAtMillis)
+        running()
+        assertEquals(1, t.dao.failIfRunning("ext", "1", 3, "boom"))
+        assertEquals("boom", t.row("1").error)
+        running()
+        assertEquals(1, t.dao.completeChapterIfRunning("ext", "1", "/f", 8, 4, 9))
+        assertEquals(4, t.row("1").pagesDone)
+        assertEquals(8L, t.row("1").totalBytes)
     }
 
     @Test fun startRecovers() = runTest {

@@ -44,17 +44,19 @@ class StoreTest {
         assertTrue(sub.exists())
     }
 
-    @Test fun moveCopiesThenDeletes() = runTest {
+    @Test fun moveCopiesThenDeletes() {
         val f = File(a, "f.mp4").apply { writeText("video") }
         val sub = File(a, "f.en.vtt").apply { writeText("sub") }
-        var saved: DownloadEntry? = null
-        assertTrue(store().move(row(f.path, listOf(Subtitle(sub.path, "en"))), b) { saved = it })
-        assertEquals(File(b, "f.mp4").path, saved!!.path)
+        val old = row(f.path, listOf(Subtitle(sub.path, "en")))
+        val saved = store().copyTo(old, b)!!
+        assertTrue(f.exists(), "the original stays until deleteOriginals")
+        store().deleteOriginals(old, saved)
+        assertEquals(File(b, "f.mp4").path, saved.path)
         assertEquals("video", File(b, "f.mp4").readText())
         assertEquals("sub", File(b, "f.en.vtt").readText())
         assertFalse(f.exists())
         assertFalse(sub.exists())
-        assertFalse(store().move(row(File(outside, "g").path), b) {})
+        assertEquals(null, store().copyTo(row(File(outside, "g").path), b))
     }
 
     @Test fun currentFallsBackAndFollowsChoose() = runTest {

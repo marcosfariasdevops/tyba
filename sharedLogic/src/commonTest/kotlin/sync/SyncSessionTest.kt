@@ -50,9 +50,11 @@ private class Side(
     val idle: MutableStateFlow<Boolean> = MutableStateFlow(false),
     val pingEveryMillis: Long = PING_EVERY_MILLIS,
     val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
+    val now: () -> Long = { System.currentTimeMillis() },
 ) {
     val library: Library = testLibrary()
-    val store = SyncStore(library.db)
+    val store = SyncStore(library.db, clock = now)
+    val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
     val caughtUp = Channel<Unit>(Channel.UNLIMITED)
     val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
@@ -61,7 +63,7 @@ private class Side(
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
         SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
-            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
+            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it })
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
@@ -512,5 +514,35 @@ class SyncSessionTest {
         val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20, protocol = SYNC_PROTOCOL + 1)) }
         assertIs<Greeting.Mismatch>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
         assertIs<Greeting.Mismatch>(other.await())
+    }
+
+    @Test fun aChangeFromAClockTwoDaysAheadHoldsTheCursorAndArrivesOnceTheClockCatchesUp() = runBlocking<Unit> {
+        val real = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        var now = real
+        val a = Side("a", peer = "b", now = { now })
+        val (_, b) = pair(a)
+        b.library.db.sync().let { it.putState(checkNotNull(it.state()).copy(clock = real + 2 * day)) }
+        b.add("x")
+        val pipe = Pipe()
+        val (da, db) = connect(a, b, pipe)
+        a.awaitCaughtUp()
+        assertTrue(a.cursor() < b.store.lastSeq())
+        assertEquals(emptyList(), a.subscriptions())
+        assertEquals(true, a.clockAhead.last())
+        pipe.cut()
+        withTimeout(5_000) {
+            da.await()
+            db.await()
+        }
+        now = real + 3 * day
+        // why: runBlocking waits for every child, so the second connection must be cut too
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        assertEquals(listOf("x"), a.subscriptions())
+        assertEquals(b.store.lastSeq(), a.cursor())
+        assertEquals(false, a.clockAhead.last())
+        again.cut()
     }
 }

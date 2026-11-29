@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_daily_average
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_hm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_items_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_min
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_no_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_note
@@ -325,7 +326,7 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
     Box(Modifier.fillMaxWidth().height(if (wide) 200.dp else 140.dp)) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = spacing, verticalAlignment = Alignment.Bottom) {
             bars.forEach { b ->
-                val text = "${b.description}: ${watchTime(b.millis)}"
+                val text = stringResource(Res.string.stats_label_value, b.description, watchTime(b.millis))
                 Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }, contentAlignment = Alignment.BottomCenter) {
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight((b.millis.toFloat() / max).coerceAtLeast(0.02f))

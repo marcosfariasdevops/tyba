@@ -70,4 +70,22 @@ class PrepareSubtitlesTest {
         assertEquals(a, b)
         assertEquals(1, requests.size)
     }
+
+    @Test fun aBodyOverTheCapPassesThroughAndWritesNothing() = runBlocking {
+        val d = dir()
+        val s = Subtitle("https://e/sub", "en", format = "bcc")
+        val big = "x".repeat(10 * 1024 * 1024 + 1)
+        assertEquals(listOf(s), prepareSubtitles(listOf(s), emptyMap(), vtt, client(body = big), d))
+        assertTrue(d.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun aLeftoverTempFileIsNotReusedAndIsGone() = runBlocking {
+        val d = dir().also { it.mkdirs() }
+        val s = Subtitle("https://e/sub", "en", format = "bcc")
+        val sha = java.security.MessageDigest.getInstance("SHA-1").digest(s.url.encodeToByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+        File(d, "$sha.vtt.tmp").writeText("WEBVTT\n\ntruncated")
+        val out = prepareSubtitles(listOf(s), emptyMap(), vtt, client(), d).single()
+        assertEquals("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n", File(out.url).readText())
+        assertEquals(listOf("$sha.vtt"), d.list().orEmpty().toList())
+    }
 }

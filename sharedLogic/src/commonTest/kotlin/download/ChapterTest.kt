@@ -379,16 +379,17 @@ class ChapterTest {
         val b = File(t.dir, "b").apply { mkdirs() }
         t.a.mkdirs()
         val ok = folder(t.a, "ok", true)
-        var saved: DownloadEntry? = null
-        assertTrue(store(t).move(folderRow(ok.path), b) { saved = it })
-        assertEquals(File(b, "ok").path, saved!!.path)
+        val row = folderRow(ok.path)
+        val saved = store(t).copyTo(row, b)!!
+        store(t).deleteOriginals(row, saved)
+        assertEquals(File(b, "ok").path, saved.path)
         assertTrue(File(b, "ok/pages.json").isFile && File(b, "ok/1.png").isFile)
         assertFalse(ok.exists())
         val noIndex = folder(t.a, "noindex", false)
-        assertFalse(store(t).move(folderRow(noIndex.path), b) {})
+        assertNull(store(t).copyTo(folderRow(noIndex.path), b))
         assertTrue(noIndex.isDirectory)
         val elsewhere = folder(outside, "ch", true)
-        assertFalse(store(t).move(folderRow(elsewhere.path), b) {})
+        assertNull(store(t).copyTo(folderRow(elsewhere.path), b))
         assertTrue(elsewhere.isDirectory)
     }
 }

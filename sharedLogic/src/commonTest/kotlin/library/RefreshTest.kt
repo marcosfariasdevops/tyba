@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -79,6 +80,23 @@ class RefreshTest {
         val own = l.refresh(RefreshMode.ALL, RefreshTrigger.USER)
         assertEquals(false, own.leftToPeer)
         assertNotNull(l.sub("ch1").lastRefreshMillis)
+        l.scope.cancel()
+    }
+
+    @Test fun twoRoundsStartedTogetherOnADeviceHoldingNoLeaseBothLeaveTheFeedToThePeer() = runBlocking<Unit> {
+        val l = leaseLibrary(syncOn = true)
+        val peer = RefreshLease(0, "other", START, START + 10 * 60_000)
+        l.db.refreshLease().put(peer)
+        val results = listOf(async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
+        assertTrue(results.all { it.leftToPeer })
+        assertEquals(peer.deviceId, l.db.refreshLease().get()?.deviceId)
+        l.scope.cancel()
+    }
+
+    @Test fun twoRoundsStartedTogetherOnAFreeLeaseLeaveItHeldByThisDevice() = runBlocking<Unit> {
+        val l = leaseLibrary(syncOn = true)
+        listOf(async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }, async { l.refresh(RefreshMode.ALL, RefreshTrigger.BACKGROUND) }).awaitAll()
+        assertEquals(l.deviceSync.identity().id, l.db.refreshLease().get()?.deviceId)
         l.scope.cancel()
     }
 

@@ -1,6 +1,7 @@
 # 0017: App lock gates the UI only
 
 Status: accepted, 2026-11-19. Decided in [[Security] App lock behavior](https://gitlab.com/marcosFariasDev/tyba/-/work_items/17), after the research in [#16](https://gitlab.com/marcosFariasDev/tyba/-/work_items/16).
+Amended 2026-11-28 (#377): an item opened from outside waits for the unlock.
 
 ## Context
 Users asked for a way to keep someone holding their phone or sitting at their computer from seeing what they watch. Android has an OS prompt for the device credential (BiometricPrompt). The desktop has no common equivalent: Flatpak exposes no portal that verifies the user, and Windows Hello and macOS LocalAuthentication need native helpers.
@@ -12,7 +13,7 @@ Users asked for a way to keep someone holding their phone or sitting at their co
 - **Android hides the app in Overview while the lock is on:** `setRecentsScreenshotEnabled(false)` on API 33+, and `FLAG_SECURE` below, which also blocks screenshots and screen recording of the app there.
 - **The desktop uses an in-app PIN (4–12 digits) or password (6 or more characters),** stored as salted PBKDF2-HMAC-SHA256 from the JDK (600,000 iterations, the count kept with the hash). From the 5th failed attempt in a row, each failure starts a wait of 30 s that doubles, up to one hour; the count survives restarts. Setup shows a one-time 12-character recovery code, which the user confirms saving; entering it lets them set a new PIN, which issues a new code.
 - **The `OsAuth` port** (`available()`, `verify(reason)`) is the seam for OS prompts, shaped like `MpvPort`. Android implements it; the desktop has no adapter yet and falls back to the in-app secret. Windows Hello and Touch ID would be later adapters; any helper binary or Flatpak permission they need takes its own ADR.
-- **Locking never stops anything:** playback (audio, video under the lock, the media notification, headset and lock-screen controls), picture-in-picture, downloads and refreshes go on. Expanding PiP asks to unlock.
+- **Locking never stops anything:** playback (audio, video under the lock, the media notification, headset and lock-screen controls), picture-in-picture, downloads and refreshes go on. Expanding PiP asks to unlock. Nothing new starts from outside while locked: an item opened from a notification, the tray or a link waits for the unlock and is dropped when the app goes away again without one.
 - **Device-local:** every setting is a `device.lock.*` key, so backups neither carry nor restore a lock.
 - `androidx.biometric` (Apache-2.0, Jetpack, 1.1.0 stable) joins the libraries of [ADR 0001](0001-stack.md).
 

@@ -1,9 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -52,6 +59,27 @@ class StartupTest {
         val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }
         assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
         assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
+    }
+
+    @Test fun aRefreshReportedFromAScreenOutlivesTheScreen() = startupTest { screen ->
+        val gate = CompletableDeferred<Unit>()
+        val l = testLibrary(
+            http = HttpClient(
+                MockEngine {
+                    gate.await()
+                    respond("", HttpStatusCode.NotFound)
+                },
+            ) { expectSuccess = true },
+        )
+        l.db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad")))
+        val round = l.refreshAndReport(RefreshMode.ALL)
+        withTimeout(10_000) { l.updates.first { it.running } }
+        screen.cancel()
+        gate.complete(Unit)
+        withTimeout(10_000) { round.join() }
+        assertEquals(StartupNotice.RefreshFailed(1), withTimeout(10_000) { l.startupNotices.first() })
+        assertTrue(!l.updates.value.running)
+        assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
     }
 
     @Test fun startsOncePerLibrary() = startupTest { scope ->

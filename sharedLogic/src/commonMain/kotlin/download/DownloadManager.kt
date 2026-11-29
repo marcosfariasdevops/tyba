@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
@@ -95,7 +97,7 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observe(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
         rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
     }.distinctUntilChanged()
 
@@ -127,8 +129,9 @@ public class DownloadManager(
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
     public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var queued = 0
+        val known = dao.keys().toMutableSet()
         for (item in SectionWalk(library, source, ref).toEnd().items) {
-            if (!item.openable || !item.type.downloadable || dao.get(source, item.id) != null) continue
+            if (!item.openable || !item.type.downloadable || !known.add(downloadKey(source, item.id))) continue
             download(item.toPlayItem(source))
             queued++
         }
@@ -149,13 +152,12 @@ public class DownloadManager(
 
     /** Queues each chapter via download(); returns how many new rows were queued (existing rows are untouched and not counted). */
     public suspend fun downloadChapters(chapters: List<SeriesChapter>): Int {
-        var queued = 0
-        for (c in chapters) {
-            if (dao.get(c.item.source, c.item.itemId) != null) continue
-            download(c.item)
-            if (dao.get(c.item.source, c.item.itemId) != null) queued++
-        }
-        return queued
+        val known = dao.keys().toSet()
+        val fresh = chapters.filter { downloadKey(it.item.source, it.item.itemId) !in known }
+        fresh.forEach { download(it.item) }
+        // why: download() may refuse an item, so what was queued is read back once
+        val after = dao.keys().toSet()
+        return fresh.count { downloadKey(it.item.source, it.item.itemId) in after }
     }
 
     public suspend fun pauseAll(rows: List<DownloadEntry>) {
@@ -174,7 +176,8 @@ public class DownloadManager(
     }
 
     public suspend fun deleteAll(rows: List<DownloadEntry>) {
-        rows.forEach { delete(it.source, it.itemId) }
+        val removed = rows.mapNotNull { removeRow(it.source, it.itemId, keepFinished = false) }
+        if (removed.isNotEmpty()) rememberRemoved(removed)
     }
 
     /** The DONE rows among [rows] whose item's history row is finished. */
@@ -215,13 +218,23 @@ public class DownloadManager(
     public suspend fun delete(source: String, itemId: String): Unit = remove(source, itemId, keepFinished = false)
 
     private suspend fun remove(source: String, itemId: String, keepFinished: Boolean) {
+        removeRow(source, itemId, keepFinished)?.let { rememberRemoved(listOf(it)) }
+    }
+
+    private suspend fun removeRow(source: String, itemId: String, keepFinished: Boolean): RemovedDownload? {
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
-        val e = dao.get(source, itemId) ?: return
-        if (keepFinished && e.status == DownloadStatus.DONE) return
+        val e = dao.get(source, itemId) ?: return null
+        if (keepFinished && e.status == DownloadStatus.DONE) return null
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
-        val removed = library.prefValue(RemovedDownloadsPref).filterNot { it.key == e.key }
-        library.set(RemovedDownloadsPref, (listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed).take(REMOVED_KEPT))
+        return RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())
+    }
+
+    // why: one write for all of [removed] (oldest first), put at the head of the list newest first
+    private suspend fun rememberRemoved(removed: List<RemovedDownload>) {
+        val newest = removed.asReversed()
+        val keys = newest.map { it.key }.toSet()
+        library.set(RemovedDownloadsPref, (newest + library.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -244,12 +257,30 @@ public class DownloadManager(
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
                 store.deleteFiles(e, fileBase(e), File(from.path))
             }
-            for (e in rows) if (e.status == DownloadStatus.DONE) store.move(e, target) { dao.upsert(it) }
+            moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
         } finally {
             lock.withLock { moving = false }
             kick()
         }
+    }
+
+    // why: every file is copied first and the rows are saved together, so a failure on one file leaves every row and the chosen folder on the old location
+    private suspend fun moveFiles(done: List<DownloadEntry>, target: File) {
+        val moved = mutableListOf<Pair<DownloadEntry, DownloadEntry>>()
+        try {
+            for (e in done) store.copyTo(e, target)?.let { moved += e to it }
+            library.db.useWriterConnection { tx ->
+                tx.immediateTransaction<Unit> {
+                    for ((_, copy) in moved) dao.upsert(copy)
+                }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: puts the old location back as it was, then rethrows the same exception
+            moved.forEach { (old, copy) -> store.discardCopy(old, copy) }
+            throw t
+        }
+        moved.forEach { (old, copy) -> store.deleteOriginals(old, copy) }
     }
 
     /** Once per process: RUNNING rows -> QUEUED (RELAUNCH), DONE rows whose file is gone -> MISSING, start the runner, queue always-archive items whenever the feed changes. Idempotent. */
@@ -323,8 +354,11 @@ public class DownloadManager(
 
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
-        val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first(), skip = skip).forEach { delete(it.source, it.itemId) }
+        val cap = library.pref(ArchiveCapPref).first()
+        // why: nothing is evicted under the cap, so the common case reads one sum and no rows
+        if (dao.archiveUsedBytes() <= cap) return
+        val watched = library.db.history().downloadWatches().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
+        evictionPlan(dao.list(), watched, cap, skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {
@@ -345,7 +379,7 @@ public class DownloadManager(
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
-                dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
+                dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                 return
             }
             var lastReport = 0L
@@ -359,23 +393,11 @@ public class DownloadManager(
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
             val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
             val file = art.file
-            val row = dao.get(e.source, e.itemId)
-            if (row == null || row.status != DownloadStatus.RUNNING) {
+            // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
+            if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
                 fetcher.discard(art)
                 return
             }
-            dao.upsert(
-                row.copy(
-                    status = DownloadStatus.DONE,
-                    path = file.path,
-                    sizeBytes = file.length(),
-                    downloadedBytes = file.length(),
-                    completedAtMillis = library.clock(),
-                    detailJson = encodeDetail(detail),
-                    subtitlesJson = encodeSubtitles(art.subtitles),
-                    error = null,
-                ),
-            )
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         } catch (c: CancellationException) {
             throw c
@@ -384,13 +406,11 @@ public class DownloadManager(
             val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
             val attempts = row.attempts + 1
             val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
-            dao.upsert(
-                if (next == DownloadStatus.QUEUED) {
-                    row.copy(status = next, attempts = attempts, retryAtMillis = library.clock() + retryDelayMillis(attempts))
-                } else {
-                    row.copy(status = DownloadStatus.FAILED, attempts = attempts, error = t.message ?: t::class.simpleName)
-                },
-            )
+            if (next == DownloadStatus.QUEUED) {
+                dao.requeueIfRunning(e.source, e.itemId, attempts, library.clock() + retryDelayMillis(attempts))
+            } else {
+                dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
+            }
         }
     }
 
@@ -402,7 +422,7 @@ public class DownloadManager(
             null
         }
         if (pages == null || pages.images.isEmpty()) {
-            dao.upsert((dao.get(e.source, e.itemId) ?: return).copy(status = DownloadStatus.FAILED, error = UNAVAILABLE_ERROR, attempts = MAX_RETRIES + 1))
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
             return
         }
         val count = pages.images.size
@@ -415,8 +435,7 @@ public class DownloadManager(
         val relay = library.sourceRelay.proxyFor(e.source)
         val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
-        val row = dao.get(e.source, e.itemId)
-        if (row == null || row.status != DownloadStatus.RUNNING) {
+        if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
             temp.deleteRecursively()
             return
         }
@@ -424,12 +443,8 @@ public class DownloadManager(
         folder.deleteRecursively()
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { File(folder, it).length() }
-        dao.upsert(
-            row.copy(
-                status = DownloadStatus.DONE, path = folder.path, sizeBytes = size, downloadedBytes = size, totalBytes = size,
-                pagesDone = count, pageCount = count, completedAtMillis = library.clock(), error = null,
-            ),
-        )
+        // why: a pause after the check above still wins, and then the folder is not a download
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {

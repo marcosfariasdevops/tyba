@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.MessageDigest
@@ -66,9 +67,11 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val base = podcastStreams(item)
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
-        val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
-        val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(Locale.ROOT, b) }
-        val f = File(dir, "$name.vtt").apply { writeText(it) }
+        val f = withContext(ioDispatcher) {
+            val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
+            val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(Locale.ROOT, b) }
+            File(dir, "$name.vtt").apply { writeText(it) }
+        }
         Subtitle(f.path, "und", "Transcript", format = "vtt")
     }
     val detail = extras?.chapters?.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }

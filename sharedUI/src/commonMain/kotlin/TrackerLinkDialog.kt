@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -176,7 +178,7 @@ private fun MatchRow(m: TrackerMatch, on: Boolean, onClick: () -> Unit) {
     val detail = listOfNotNull(m.year?.toString(), m.format, m.total?.toString()).joinToString(" · ")
     ListItem(
         { Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        Modifier.testTag("tracker-result").clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+        Modifier.testTag("tracker-result").clip(MaterialTheme.shapes.medium).selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         supportingContent = { Text(listOfNotNull(m.alternative, detail.ifEmpty { null }).joinToString("\n"), maxLines = 3, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
             // why: the cover goes through Coil and the data saver may block it, so the box stays as the placeholder

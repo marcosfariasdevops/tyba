@@ -18,7 +18,7 @@ internal fun localNets(): List<LocalNet> = runCatching {
     }
 }.getOrDefault(emptyList())
 
-private fun LocalNet.contains(host: InetAddress): Boolean {
+internal fun LocalNet.contains(host: InetAddress): Boolean {
     val a = address.address
     val b = host.address
     if (a.size != b.size || prefix !in 0..a.size * 8) return false

@@ -19,3 +19,6 @@ public fun Library.itemStatus(source: String, itemId: String): Flow<ItemStatus> 
 
 /** The current value of [itemStatus] without waiting (the first frame of a card). */
 public fun Library.itemStatusNow(source: String, itemId: String): ItemStatus = itemStatuses.value["$source/$itemId"] ?: ItemStatus.NONE
+
+// why: a bar is drawn in whole percents at most, so finer steps of a playback tick must not make a new status
+internal fun Float.drawn(): Float = kotlin.math.round(this * 100f) / 100f

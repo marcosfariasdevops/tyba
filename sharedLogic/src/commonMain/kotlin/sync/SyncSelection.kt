@@ -98,12 +98,17 @@ public class SyncSelection internal constructor(
     internal inner class Exchange(private val peer: String, val selection: Selection) {
         private var cleared = selection.refetchTypes.isEmpty()
 
-        /** The peer sent everything it had: the types this exchange pulled in full are done with it. */
-        suspend fun caughtUp() {
+        /**
+         * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
+         * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them.
+         */
+        suspend fun caughtUp(peerTables: Set<String>) {
             if (cleared) return
-            cleared = true
+            val done = selection.refetchTypes.filter { peerTables.containsAll(it.tables) }.toSet()
+            if (done.isEmpty()) return
+            cleared = done.size == selection.refetchTypes.size
             lock.withLock {
-                val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - selection.refetchTypes)) }
+                val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - done)) }
                 library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
             }
         }

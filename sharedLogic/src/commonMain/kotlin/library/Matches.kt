@@ -201,11 +201,12 @@ internal suspend fun Library.rematchFor(items: List<FeedItem>) {
 internal suspend fun Library.rematchMediaLinks(ids: Collection<Long>) {
     if (ids.isEmpty()) return
     val order = sourceOrderNow()
+    val kinds = subscriptionKinds()
     for (id in ids.distinct()) {
         db.matches().deleteFor(id)
         val link = db.mediaLinks().get(id) ?: continue
         val bySub = db.mediaLinks().followedUploads(id).groupBy { SubKey(it.source, it.creatorId) }
-        val members = followedMembers(db.mediaLinks().members(id)).map { MemberItems(it.key, it.type, bySub[it.key.subKey].orEmpty()) }
+        val members = followedMembers(db.mediaLinks().members(id), kinds).map { MemberItems(it.key, it.type, bySub[it.key.subKey].orEmpty()) }
         val rows = copyGroups(members).flatMap { g ->
             val shown = preferredCopy(g, order, link.preferredSource)
             val group = "$id:" + g[0].source + Char(31) + g[0].itemId
@@ -216,7 +217,10 @@ internal suspend fun Library.rematchMediaLinks(ids: Collection<Long>) {
 }
 
 /** The ones of [members] that are followed: a subscription of their source, id and kind exists. */
-private suspend fun Library.followedMembers(members: List<MediaLinkMember>): List<MediaLinkMember> = members.filter { !it.key.isReference && db.subscriptions().get(it.source, it.refId)?.kind == it.kind }
+private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, SubscriptionKind>): List<MediaLinkMember> = members.filter { !it.key.isReference && kinds[SubKey(it.source, it.refId)] == it.kind }
+
+// why: one read of the subscriptions per rebuild, not one lookup per member of each link inside the writer transaction
+private suspend fun Library.subscriptionKinds(): Map<SubKey, SubscriptionKind> = db.subscriptions().list().associate { it.key to it.kind }
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0071): a video copy gets its position and finished mark; an entry copy (matched by
@@ -251,8 +255,9 @@ internal suspend fun Library.onlyFirstCopies(fresh: List<FeedItem>): List<FeedIt
     val links = fresh.flatMap { linksOf[SubKey(it.source, it.creatorId)].orEmpty() }.toSet()
     if (links.isEmpty()) return fresh
     val recent = HashMap<SubKey, List<FeedItem>>()
+    val kinds = subscriptionKinds()
     val known: Map<Long, List<Pair<MediaLinkMember, MutableList<FeedItem>>>> = links.associateWith { id ->
-        followedMembers(all.filter { it.linkId == id }).map { m ->
+        followedMembers(all.filter { it.linkId == id }, kinds).map { m ->
             m to recent.getOrPut(m.key.subKey) { db.feed().recent(m.source, m.refId, KNOWN_COPIES) }.toMutableList()
         }
     }

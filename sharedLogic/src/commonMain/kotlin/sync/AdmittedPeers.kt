@@ -82,18 +82,23 @@ internal class AdmittedPeers(
     suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean) {
         dao.device(peerId)?.takeIf { it.name != hello.name && hello.name.isNotBlank() }?.let { dao.putDevice(it.copy(name = hello.name)) }
         val exchange = selection.exchange(peerId)
+        var peerTakes = emptySet<String>()
         val bye = session.run(
             channel, peerId, exchange.selection,
             onCaughtUp = {
+                exchange.caughtUp(peerTakes)
                 records.caughtUp(peerId)
-                exchange.caughtUp()
             },
             onRemote = { heard(peerId, it) },
             onIncoming = { received, remaining -> records.incoming(peerId, received, remaining) },
             onSent = { upTo, tables -> records.sentUpTo(peerId, upTo, tables) },
             onOffer = { o -> if (current()) records.offered(peerId, o) },
-            onPull = { p -> records.pulled(peerId, p) },
+            onPull = { p ->
+                peerTakes = p.tables.toSet()
+                records.pulled(peerId, p)
+            },
             onCount = { sent, received -> records.counted(peerId, sent, received) },
+            onClockAhead = { records.clockAhead(peerId, it) },
         )
         if (bye == BYE_NOT_PAIRED) records.notPaired(peerId)
     }

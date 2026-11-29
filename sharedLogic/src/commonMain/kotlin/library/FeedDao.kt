@@ -5,16 +5,17 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-// why: source and id settle ties, so a bigger limit only appends and never reorders what is on screen
-private const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis IS NULL, f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
+// why: source and id settle ties, so a bigger limit only appends and never reorders what is on screen. NULL sorts smallest, so in a DESC
+// order undated items already come last; an `IS NULL` term would only keep the feed index from serving the order
+internal const val NEWEST_FIRST = " ORDER BY f.publishedAtMillis DESC, f.fetchedAtMillis DESC, f.source, f.itemId LIMIT :limit"
 
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // ADR 0033), already with their linked subscriptions (ADR 0027)
-private const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
-    "(:noGroup OR ((:allChannels OR (f.source || char(31) || f.creatorId) IN (:members)) " +
+internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
+    "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
     "AND (:anyType OR f.type IN (:types)) AND (:anySource OR f.source IN (:sources)) " +
     "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
@@ -31,7 +32,7 @@ public data class PublishedAt(val source: String, val creatorId: String, val pub
 
 @Dao
 public interface FeedDao {
-    @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
+    @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observe(): Flow<List<FeedItem>>
 
     /** The newest [limit] items that pass the group, the filter's types and sources, and [text] (a LIKE pattern on title or channel); see [Library.feed] for the arguments. */
@@ -40,6 +41,8 @@ public interface FeedDao {
         noGroup: Boolean,
         allChannels: Boolean,
         members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
@@ -65,6 +68,8 @@ public interface FeedDao {
         noGroup: Boolean,
         allChannels: Boolean,
         members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
@@ -91,6 +96,8 @@ public interface FeedDao {
         noGroup: Boolean,
         allChannels: Boolean,
         members: List<String>,
+        memberSources: List<String>,
+        memberCreators: List<String>,
         anyGroupSource: Boolean,
         groupSources: List<String>,
         anyGroupType: Boolean,
@@ -118,10 +125,10 @@ public interface FeedDao {
     )
     public fun observeAlwaysArchive(): Flow<List<FeedItem>>
 
-    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC")
+    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observeByCreator(source: String, creatorId: String): Flow<List<FeedItem>>
 
-    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis IS NULL, publishedAtMillis DESC, fetchedAtMillis DESC LIMIT :limit")
+    @Query("SELECT * FROM feed_items WHERE source = :source AND creatorId = :creatorId ORDER BY publishedAtMillis DESC, fetchedAtMillis DESC LIMIT :limit")
     public suspend fun recent(source: String, creatorId: String, limit: Int): List<FeedItem>
 
     @Query(

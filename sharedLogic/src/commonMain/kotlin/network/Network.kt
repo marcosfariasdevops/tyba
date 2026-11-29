@@ -13,6 +13,7 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
@@ -335,8 +336,8 @@ public val outsideTunnelHttp: HttpClient by lazy {
     }
 }
 
-/** GETs [url] and reads at most [max] bytes: null when the body is larger, [IllegalArgumentException] on a status other than 2xx. */
-internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = prepareGet(url).execute { res ->
+// why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
+internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = prepareGet(url) { headers.forEach { (k, v) -> header(k, v) } }.execute { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@execute null
     res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
