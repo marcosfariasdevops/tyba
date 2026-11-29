@@ -84,7 +84,7 @@ sh scripts/check/docs.sh
 ```
 
 ## Risks
-- Raising `minSdk` drops Android 8 and 9 users; that is the user's decision. Say it in the PR body and the release notes come from the commit (`build(android)!:` or a `BREAKING CHANGE:` footer if `scripts/release.sh` treats it as such; check `scripts/release` before choosing).
+- Raising `minSdk` drops Android 8 and 9 users; that is the user's decision. Say it in the PR body and the release notes come from the commit (`build(android)!:` or a `BREAKING CHANGE:` footer if the release script in `scripts/release` treats it as such; check it before choosing).
 - Android Lint may report other findings once `minSdk` changes (for example `ObsoleteSdkInt` on a resource or a manifest attribute); fix them in this plan, never with a baseline.
 - `:sharedUI:lintAndroidMain` and `:extension-api:lintAndroidMain` are run because the `minSdk` change applies to them; if a task name differs, use the module's lint task from `./gradlew :<module>:tasks --group verification`.
 - `TunnelTest.kt:239` and `SyncServiceTest.stranger` create client sockets with `socketFactory.createSocket(host, port)`; those negotiate 1.3 against the 1.3-only server and keep working. Plan 004.2 later edits `TunnelTest`; keep new tests event-driven.
