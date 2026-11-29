@@ -1,6 +1,6 @@
 # Settings
 
-Settings is a categorised page: Playback, Language, Distractions, Third-party integrations, Data & backup, Downloads, Updates & notifications, Extensions, Appearance, Accessibility, Devices, Keyboard shortcuts (desktop) and About.
+Settings is a categorised page, grouped under headers: Watching (Playback, Distractions), Reading (Reader), Library (Data & backup, Downloads, Updates & notifications, Extensions), Third-party integrations (Trackers, YouTube extras), Devices, App (Language, Appearance, Accessibility, Data saver, Privacy, Keyboard shortcuts on desktop) and About, which has no header.
 
 ## Sub-features
 
