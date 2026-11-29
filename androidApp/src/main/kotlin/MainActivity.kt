@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import kotlinx.coroutines.Job
@@ -46,7 +47,7 @@ import kotlinx.coroutines.launch
 private var player: PlayerUi? = null
 
 // why: per process, so a pairing link opened before the Activity is recreated is still shown
-private val pairLink = MutableStateFlow<String?>(null)
+private val pairLink = MutableStateFlow<PairRequest?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0017)
 private var lock: AppLock? = null
@@ -62,7 +63,7 @@ class MainActivity : FragmentActivity() {
 
     // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = PairRequest(it, scanned = true) }
     }
 
     // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
@@ -135,7 +136,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
-            pairLink.value = uri.toString()
+            pairLink.value = PairRequest(uri.toString(), scanned = false)
             intent.data = null
             return
         }
