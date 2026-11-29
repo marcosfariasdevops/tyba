@@ -86,10 +86,15 @@ internal fun seedSql(t: SyncedTable, c: Columns): String = "INSERT INTO sync_log
     "SELECT '${t.name}', ${pkJson("R", c)}, ${t.seedTime?.let { "MAX(1, MIN(COALESCE($it, 1), $NOW_MILLIS))" } ?: "1"}, (SELECT device FROM sync_state WHERE id = 0), 0, ?1 + ROW_NUMBER() OVER (), ${rowJson("R", c)} " +
     "FROM ${quoted(t.name)} R WHERE NOT EXISTS (SELECT 1 FROM sync_log L WHERE L.tbl = '${t.name}' AND L.pk = ${pkJson("R", c)})${t.keepFor("R")}"
 
-internal fun upsertSql(table: String, c: Columns): String {
-    val cols = c.all.joinToString { quoted(it) }
-    val values = c.all.joinToString { "json_extract(?1, '$.${quoted(it)}')" }
-    val rest = c.all - c.pk.toSet()
+/**
+ * The upsert of a peer's row JSON (bound to ?1) into [table]. Only the columns in [present] are written: a column the row lacks (an entry
+ * the peer logged before the column existed) takes its default on insert and keeps the local value on update (#395).
+ */
+internal fun upsertSql(table: String, c: Columns, present: Set<String>): String {
+    val written = c.all.filter { it in present }
+    val cols = written.joinToString { quoted(it) }
+    val values = written.joinToString { "json_extract(?1, '$.${quoted(it)}')" }
+    val rest = written - c.pk.toSet()
     val onConflict = if (rest.isEmpty()) "DO NOTHING" else "DO UPDATE SET " + rest.joinToString { "${quoted(it)} = excluded.${quoted(it)}" }
     return "INSERT INTO ${quoted(table)} ($cols) VALUES ($values) ON CONFLICT (${c.pk.joinToString { quoted(it) }}) $onConflict"
 }

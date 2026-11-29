@@ -264,9 +264,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                     null
                 } else {
+                    val present = runCatching { rowParser.parseToJsonElement(ch.row ?: "{}").jsonObject.keys }.getOrNull()
+                    if (present == null) {
+                        rejected++
+                        continue
+                    }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
                     val wrote = runCatching {
-                        usePrepared(upsertSql(ch.table, cols)) { st ->
+                        usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
