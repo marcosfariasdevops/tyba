@@ -5,7 +5,11 @@ import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -336,7 +340,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO)
                     st.step()
                 }
-                !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
+                if (local) return false
+                if (ch.deleted) return true
+                val row = ch.row?.let { rowParser.parseToJsonElement(it).jsonObject } ?: return false
+                signed(c, row) && followsInstallRules(c, row, key[0].jsonPrimitive.content)
             }
 
             // why: a removed device stays removed until it is paired again, so a rename or hello on a member that missed the removal cannot re-admit it
@@ -347,6 +354,18 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
             else -> true
         }
+    }
+
+    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0028); keep the two in step
+    private suspend fun followsInstallRules(c: PooledConnection, row: JsonObject, id: String): Boolean {
+        fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
+        val manifest = runCatching { lenientJson.decodeFromString<Manifest>(text("manifest").orEmpty()) }.getOrNull() ?: return false
+        if (manifest.id != id || text("id") != id || text("version") != manifest.version) return false
+        val installed = c.usePrepared("SELECT repoUrl, version FROM extensions WHERE id = ?1") { st ->
+            st.bindText(1, id)
+            if (st.step()) st.getText(0) to st.getText(1) else null
+        } ?: return true
+        return runCatching { installed.first == text("repoUrl") && semver(manifest.version) >= semver(installed.second) }.getOrDefault(false)
     }
 
     private suspend fun repoKey(c: PooledConnection, url: String): String? = c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st ->
