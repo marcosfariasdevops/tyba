@@ -14,11 +14,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.splice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +101,9 @@ public data class PeerStatus(
     /** How far the batch arriving now is, 0 to 1; null when none is. */
     val progress: Float? get() = if (toReceive > 0) received.toFloat() / (received + toReceive) else null
 }
+
+/** Whether this member has sent what it had or cannot, so a catch-up has nothing more to wait for from it. */
+private fun PeerStatus.answered(): Boolean = caughtUp || unreachable || problem == PeerProblem.UPDATE_THIS || problem == PeerProblem.UPDATE_PEER || problem == PeerProblem.NOT_PAIRED_THERE
 
 /** A data type's switch on this device and how many rows of it this device holds. */
 public data class TypeOverview(val type: SyncType, val on: Boolean, val rows: Long)
@@ -193,6 +198,8 @@ public class SyncService(
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
     private var running: Job? = null
+
+    @Volatile private var runScope: CoroutineScope? = null
     private var server: SSLServerSocket? = null
     private var identity: DeviceIdentity? = null
     private val sessions = ConcurrentHashMap<String, Connection>()
@@ -243,6 +250,9 @@ public class SyncService(
 
     public suspend fun name(): String = library.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
 
+    /** Whether [id] may be dialed now; for tests. */
+    internal fun backoffDue(id: String): Boolean = backoff.due(id)
+
     /** The other members of the group. */
     public fun devices(): Flow<List<SyncDevice>> = dao.observeDevices().map { l -> l.filter { it.id != identity?.id } }
 
@@ -259,7 +269,8 @@ public class SyncService(
             server = s
             _boundPort.value = s.localPort
             _discovering.value = runCatching { discovery.start(me.id, name(), s.localPort) }.isSuccess
-            running = scope.launch {
+            val job = scope.launch(start = CoroutineStart.LAZY) {
+                launch { watchRemovals(me.id) }
                 launch { acceptLoop(s) }
                 launch { dialLoop() }
                 launch {
@@ -270,6 +281,10 @@ public class SyncService(
                 }
                 launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
             }
+            running = job
+            // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
+            runScope = CoroutineScope(scope.coroutineContext + job)
+            job.start()
         }
     }
 
@@ -277,6 +292,7 @@ public class SyncService(
         lifecycle.withLock {
             val job = running ?: return
             running = null
+            runScope = null
             runCatching { server?.close() }
             server = null
             _boundPort.value = null
@@ -289,12 +305,12 @@ public class SyncService(
         }
     }
 
-    /** Waits up to [timeoutMillis] until every member has sent what it had or could not be reached; false on timeout. */
+    /** Waits up to [timeoutMillis] until every member has sent what it had, could not be reached or cannot exchange with this device; false on timeout. */
     public suspend fun awaitCaughtUp(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) {
         val me = identity().id
         val members = dao.devices().map { it.id }.filter { it != me }
         if (members.isEmpty()) return@withTimeoutOrNull true
-        status.first { s -> members.all { s[it]?.caughtUp == true || s[it]?.unreachable == true } }
+        status.first { s -> members.all { s[it]?.answered() == true } }
         true
     } ?: false
 
@@ -350,7 +366,12 @@ public class SyncService(
             return pairingSession.fail(PairingFailure.UNREACHABLE)
         }
         pairingSession.connecting(targets.first().first)
-        scope.launch {
+        val handlers = runScope
+        if (handlers == null) {
+            pairingSession.release()
+            return pairingSession.fail(PairingFailure.UNREACHABLE)
+        }
+        handlers.launch {
             try {
                 for ((address, target) in targets) {
                     val c = connect(target) ?: continue
@@ -374,18 +395,43 @@ public class SyncService(
     }
 
     public suspend fun remove(deviceId: String) {
-        dao.deleteDevice(deviceId)
-        sessions.remove(deviceId)?.close()
-        relayProxies.remove(deviceId)?.close()
-        records.forget(deviceId)
-        backoff.reset(deviceId)
-        selection.forget(deviceId)
+        dao.removeDevice(deviceId, library.clock())
+        forgetDevice(deviceId)
+    }
+
+    /** Drops everything this device holds of [id], which left the group here or on another member: its session, relay proxy, stored details and what it still owed. */
+    private suspend fun forgetDevice(id: String) {
+        sessions.remove(id)?.close()
+        relayProxies.remove(id)?.close()
+        records.forget(id)
+        backoff.reset(id)
+        selection.forget(id)
+    }
+
+    /** Forgets members that leave the group through sync, and drops a device row that a removal outran. */
+    private suspend fun watchRemovals(me: String) = coroutineScope {
+        launch {
+            var before: Set<String>? = null
+            dao.observeDevices().map { l -> l.map { it.id }.toSet() }.distinctUntilChanged().collect { now ->
+                before?.let { b -> (b - now).filter { it != me }.forEach { forgetDevice(it) } }
+                before = now
+            }
+        }
+        launch {
+            dao.observeRemovals().collect { removals ->
+                for (r in removals) {
+                    if (r.id != me && dao.device(r.id) != null) {
+                        dao.deleteDevice(r.id)
+                        forgetDevice(r.id)
+                    }
+                }
+            }
+        }
     }
 
     /** A manual address (a VPN name or IP) for [deviceId]; null or blank clears it. */
     public suspend fun setAddress(deviceId: String, address: String?) {
-        val p = dao.peer(deviceId) ?: SyncPeer(deviceId)
-        dao.putPeer(p.copy(address = address?.trim()?.takeIf { it.isNotEmpty() }))
+        dao.setAddress(deviceId, address?.trim()?.takeIf { it.isNotEmpty() })
         // why: a new address can reach a member the old ones did not, so its failures say nothing about it
         backoff.reset(deviceId)
         kick.trySend(Unit)
@@ -394,7 +440,7 @@ public class SyncService(
     public suspend fun rename(name: String) {
         library.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
         val me = identity()
-        dao.device(me.id)?.let { dao.putDevice(it.copy(name = name())) }
+        dao.renameDevice(me.id, name())
     }
 
     /** Reconnects to every member now, so each exchange starts over with this device's current switches. */
@@ -451,7 +497,9 @@ public class SyncService(
                 runCatching { socket.close() }
                 continue
             }
-            scope.launch { handle(Connection(socket, dialed = false, ioDispatcher) { unadmitted.decrementAndGet() }, pairing = false, expect = null, address = null) }
+            val handlers = runScope
+            val c = Connection(socket, dialed = false, ioDispatcher) { unadmitted.decrementAndGet() }
+            if (handlers == null) c.close() else handlers.launch { handle(c, pairing = false, expect = null, address = null) }
         }
     }
 
@@ -469,11 +517,12 @@ public class SyncService(
             previousFound?.let { before -> (foundIds - before).forEach(backoff::reset) }
             previousAll = all
             previousFound = foundIds
+            val handlers = runScope ?: return
             for (d in peers) {
                 if (sessions.containsKey(d.id) || !backoff.due(d.id)) continue
                 if (manualOnly && dao.peer(d.id)?.address == null) continue
                 if (!dialing.add(d.id)) continue
-                scope.launch {
+                handlers.launch {
                     try {
                         dialPeer(d.id)
                     } finally {
@@ -632,12 +681,21 @@ public class SyncService(
             }
             c.admit()
             if (!register(c, me.id)) return
-            backoff.succeeded(c.peerId)
             onAdmitted()
+            val started = library.clock()
+            var bye: String? = null
+            var threw = false
             try {
                 records.connected(c.peerId, c.dialed, address, c.socket.inetAddress?.hostAddress?.substringBefore('%'), c.peerHello)
-                peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
+                bye = peers.sync(c.channel, c.peerId, checkNotNull(hello) { "an admitted peer sent a hello" }) { sessions[c.peerId] === c }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                threw = true
+                throw e
             } finally {
+                // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (ADR 0102)
+                if (c.dialed && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
                 val current = sessions.remove(c.peerId, c)
                 records.disconnected(c.peerId, current)
                 if (current && restarting.remove(c.peerId)) kick.trySend(Unit)
@@ -703,6 +761,8 @@ public class SyncService(
 
     /** Keeps one connection per peer: the one dialed by the device with the smaller id, so both sides keep the same one. */
     private fun register(c: Connection, me: String): Boolean {
+        // why: a dial that finishes after stop() must not register and sync while sync is off
+        if (running?.isActive != true) return false
         fun dialer(x: Connection) = if (x.dialed) me else x.peerId
         while (true) {
             val existing = sessions.putIfAbsent(c.peerId, c) ?: return true

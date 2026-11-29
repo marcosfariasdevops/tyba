@@ -455,4 +455,18 @@ class SyncStoreTest {
         a.library.db.subscriptions().upsert(sub("c3"))
         assertEquals(top + 1, a.store.lastSeq())
     }
+
+    @Test fun aRemovedDevicesRowIsRefusedButItsDeletionIsApplied() = runBlocking<Unit> {
+        val b = device("b")
+        b.library.db.sync().putRemoval(SyncRemoval("x", 1))
+        val row = """{"id":"x","name":"X","certificate":"c","addedAtMillis":1}"""
+        val r = b.store.apply(listOf(Change("sync_devices", """["x"]""", 5, "a", false, row)))
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.sync().device("x"))
+
+        b.library.db.sync().putDevice(SyncDevice("x", "X", "c", 1))
+        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", 9, "a", true, null)))
+        assertEquals(1, d.applied)
+        assertNull(b.library.db.sync().device("x"))
+    }
 }

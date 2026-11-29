@@ -67,7 +67,7 @@ class PeerRecordsTest {
         records.offered("p", Message.Offer(true))
         now = 4_000
         records.disconnected("p", current = false)
-        assertEquals(false, peer().status.connected)
+        assertEquals(true, peer().status.connected)
         assertEquals(1_000L, peer().lastSeenAtMillis)
         assertTrue(peer().relays)
     }

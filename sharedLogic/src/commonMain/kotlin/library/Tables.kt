@@ -64,6 +64,8 @@ private const val REFRESH = "refresh state; the next refresh rebuilds it"
  */
 internal object Tables {
     val all: List<Table> = listOf(
+        // why: before sync_devices, so a batch applies a removal before any device row
+        Table("sync_removed", BackupRole.Left("the sync group; pairing rebuilds it"), SyncRole.Synced(null)),
         Table("sync_devices", BackupRole.Left("the sync group; pairing rebuilds it"), SyncRole.Synced(null)),
         // why: device-only keys stay on the device, in a backup and in sync
         Table("settings", BackupRole.Mapped(setOf("key", "value")), SyncRole.Synced(SyncType.SETTINGS, "R.\"key\" NOT LIKE 'device.%'")),

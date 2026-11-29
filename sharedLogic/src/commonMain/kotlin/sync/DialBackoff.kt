@@ -5,6 +5,12 @@ import java.util.concurrent.ConcurrentHashMap
 internal const val DIAL_BASE_MILLIS = 15_000L
 internal const val DIAL_MAX_MILLIS = 15 * 60_000L
 
+/** A dialed session that ends in a Bye or an error within this long counts as a failed dial. */
+internal const val SHORT_SESSION_MILLIS = 30_000L
+
+/** Whether a session that [lastedMillis] long was a failed dial for the backoff (ADR 0102): it ended in a Bye or an error, and soon. */
+internal fun sessionFailed(endedWithBye: Boolean, threw: Boolean, lastedMillis: Long): Boolean = (endedWithBye || threw) && lastedMillis < SHORT_SESSION_MILLIS
+
 /** When each member may be dialed again after failed dials (ADR 0102): 15 s after the first failure, doubling up to 15 min. Thread-safe. */
 internal class DialBackoff(
     private val clock: () -> Long,
