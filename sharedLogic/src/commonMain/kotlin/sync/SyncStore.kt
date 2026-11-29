@@ -77,29 +77,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 } else {
                     check(s.device == deviceId) { "This database already syncs as ${s.device}" }
                 }
-                for (t in Tables.synced) install(this, t)
+                installSync(syncSql())
                 mergeSameNamed(this)
             }
         }
-    }
-
-    private suspend fun install(c: PooledConnection, t: SyncedTable) {
-        val cols = columns(c, t.name)
-        val tag = triggerTag(t.name, cols)
-        val stale = c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?1 ESCAPE '\\'") { st ->
-            st.bindText(1, triggerPrefix(t.name).replace("_", "\\_") + "%")
-            buildList { while (st.step()) add(st.getText(0)) }
-        }.filter { !it.startsWith(tag + "_") || it.removePrefix(tag + "_").length != 1 }
-        stale.forEach { c.execSQL("DROP TRIGGER IF EXISTS ${quoted(it)}") }
-        triggerSql(t, cols).forEach { c.execSQL(it) }
-        val base = seqBase(c)
-        c.usePrepared(seedSql(t, cols)) { st ->
-            st.bindLong(1, base)
-            st.step()
-        }
-        syncCounter(c)
-        // why: rows seeded at their own time can be later than the clock, and the next local edit must be stamped after them
-        c.execSQL("UPDATE sync_state SET clock = MAX(clock, (SELECT COALESCE(MAX(ts), 0) FROM sync_log)) WHERE id = 0")
     }
 
     private suspend fun seqBase(c: PooledConnection): Long = c.usePrepared("SELECT $SEQ_BASE") { st ->

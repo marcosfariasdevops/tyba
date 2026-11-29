@@ -358,17 +358,22 @@ class MigrationTest {
     @Test fun v38To39KeepsSyncState() = runBlocking<Unit> {
         val file = fileAt(38) {
             execSQL("INSERT INTO sync_state (id, device, clock, applying) VALUES (0, 'dev', 42, 0)")
-            for (i in 1..7) execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
+            for (i in 1..7) {
+                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c$i', 'C$i', 1)")
+                execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
+            }
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
         val state = checkNotNull(db.sync().state())
         assertEquals("dev", state.device)
+        // why: a log entry that only lacks keys is renumbered at open, never re-stamped, so the clock stays
         assertEquals(42L, state.clock)
-        assertEquals(0L, state.lastSeq)
+        assertTrue(state.lastSeq >= 7)
         val store = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore(db)
         store.start("dev")
+        val before = store.lastSeq()
         db.subscriptions().upsert(Subscription("yt", "next", "Next"))
-        assertEquals(8L, store.lastSeq())
+        assertEquals(before + 1, store.lastSeq())
         db.close()
         file.delete()
     }
