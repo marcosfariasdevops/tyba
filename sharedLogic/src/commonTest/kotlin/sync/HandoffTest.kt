@@ -91,7 +91,7 @@ class HandoffTest {
     }
 
     /** A player fed candidates directly: no pairing, so no TLS. */
-    private suspend fun fed(): Player = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1), Channel()).also {
+    private fun fed(): Player = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1), Channel()).also {
         players += it
         it.startHandoff()
     }
