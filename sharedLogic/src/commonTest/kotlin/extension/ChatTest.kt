@@ -140,12 +140,16 @@ class ChatTest {
         val urls = mutableListOf<String>()
         val sent = mutableListOf<String>()
         val inboxes = mutableListOf<Channel<String>>()
+        val connected = Channel<Unit>(Channel.UNLIMITED)
         var closed = 0
         var failing = false
         override suspend fun connect(url: String): ChatConnection {
             urls += url
             if (failing) error("down")
-            val inbox = Channel<String>(100).also { inboxes += it }
+            val inbox = Channel<String>(100).also {
+                inboxes += it
+                connected.trySend(Unit)
+            }
             return object : ChatConnection {
                 override val frames: ReceiveChannel<String> = inbox
                 override suspend fun send(frame: String) {
@@ -162,18 +166,16 @@ class ChatTest {
         runtime().use { rt ->
             val c = Scripted()
             val flow = chatSession(rt, "lv1", c)
-            val first = launch {
-                val events = flow.take(4).toList()
-                assertEquals(ChatEvent.Connecting, events[0])
-                assertEquals(ChatEvent.Connected, events[1])
-                assertEquals(ChatEvent.Messages(listOf(msg("hello"))), events[2])
-                assertEquals(ChatEvent.Reconnecting(1_000, "connection closed"), events[3])
-            }
-            while (c.inboxes.isEmpty()) delay(1)
+            val events = Channel<ChatEvent>(Channel.UNLIMITED)
+            val first = launch { flow.take(4).collect { events.send(it) } }
+            assertEquals(ChatEvent.Connecting, events.receive())
+            assertEquals(ChatEvent.Connected, events.receive())
+            c.connected.receive()
             c.inboxes[0].send("PING")
             c.inboxes[0].send("hello")
-            delay(1_000) // let the batch window pass
+            assertEquals(ChatEvent.Messages(listOf(msg("hello"))), events.receive())
             c.inboxes[0].close()
+            assertEquals(ChatEvent.Reconnecting(1_000, "connection closed"), events.receive())
             first.join()
             assertEquals(listOf("HI lv1", "PONG"), c.sent)
             assertEquals(1, c.closed)
