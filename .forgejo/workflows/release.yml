@@ -41,7 +41,10 @@ jobs:
           ks=$(mktemp)
           trap 'rm -f "$ks"' EXIT
           echo "$KEYSTORE_B64" | base64 -d > "$ks"
-          TYBA_APK_KS="$ks" sh scripts/package/apk.sh dist
+          # why: the signingConfig needs the key's alias; the keystore holds the one release key, so it is read from there
+          TYBA_APK_ALIAS=$(keytool -list -keystore "$ks" -storepass "$TYBA_APK_PASS" | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
+          TYBA_APK_KS="$ks" TYBA_APK_ALIAS="$TYBA_APK_ALIAS" ./gradlew -q :androidApp:releaseApks
+          mkdir -p dist && cp androidApp/build/apk/*.apk dist/
       - name: windows-macos
         run: |
           sh scripts/package/portable.sh
