@@ -29,7 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private class Player(name: String, val scope: CoroutineScope, now: AtomicLong) {
+private class Player(name: String, val scope: CoroutineScope, now: AtomicLong, private val dispatcher: CoroutineDispatcher) {
     val library: Library = testLibrary(clock = { now.get() }, syncHost = SyncHost(deviceName = name))
     val engine = FakeEngine()
     val controller = PlayerController(library, engine, scope)
@@ -39,7 +39,7 @@ private class Player(name: String, val scope: CoroutineScope, now: AtomicLong) {
     init {
         controller.unplayable = UnplayableSink { id -> handed.update { it + id.itemId } }
     }
-    fun startHandoff() = scope.launch { handoff.run { e -> events.update { it + e } } }
+    fun startHandoff() = scope.launch(dispatcher) { handoff.run { e -> events.update { it + e } } }
 
     /** Suspends until a take-up pass that saw a peer playback matching [what] is done. */
     suspend fun evaluated(what: (RemotePlayback) -> Boolean) = withTimeout(GUARD_MILLIS) { handoff.evaluated.first { c -> c?.any(what) == true } }
@@ -66,8 +66,8 @@ class HandoffTest {
     }
 
     private suspend fun pairedPair(): Pair<Player, Player> {
-        val a = Player("Desktop", scope, now).also { players += it }
-        val b = Player("Phone", scope, now).also { players += it }
+        val a = Player("Desktop", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
+        val b = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
         b.library.deviceSync.openPairing()
         a.library.deviceSync.pair(b.address())
         val codeA = a.library.deviceSync.pairing.await { it as? PairingState.Compare }
@@ -104,6 +104,32 @@ class HandoffTest {
         b.library.set(HandoffPref, ahead)
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "stored" } }
         assertEquals(HandoffEvent.Prepared("Tablet"), b.events.await { it.firstOrNull() })
+    }
+
+    @Test fun aStoredPlaybackFromAPeerClockFarAheadIsTakenUp() = runBlocking<Unit> {
+        val (_, b) = pairedPair()
+        val ahead = RemotePlayback("other", "Tablet", episode("stored").toWire(), 60_000, false, now.get() + 10 * 60_000)
+        b.library.set(HandoffPref, ahead)
+        b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "stored" } }
+        assertEquals(HandoffEvent.Prepared("Tablet"), b.events.await { it.firstOrNull() })
+    }
+
+    @Test fun aClosedTakeUpIsNotPreparedAgain() = runBlocking<Unit> {
+        val (a, b) = pairedPair()
+        a.controller.play(episode("e1"))
+        a.engine.seekTo(600_000)
+        b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e1" && !n.loading } }
+        b.events.await { it.firstOrNull() }
+        b.controller.close()
+        b.controller.nowPlaying.await { if (it == null) true else null }
+        a.engine.seekTo(700_000)
+        b.evaluated { it.positionMillis >= 700_000 }
+        assertEquals(null, b.controller.nowPlaying.value)
+        assertEquals(1, b.events.value.count { it is HandoffEvent.Prepared })
+
+        a.controller.play(episode("e2"))
+        b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e2" } }
+        assertEquals(2, b.events.await { it.takeIf { e -> e.count { x -> x is HandoffEvent.Prepared } == 2 } }.size)
     }
 
     @Test fun aHandedOffComicGoesToTheOpenerNotTheEngine() = runBlocking<Unit> {

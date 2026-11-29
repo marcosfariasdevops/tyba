@@ -42,4 +42,14 @@ class WireTest {
         val bytes = ByteArrayOutputStream().also { DataOutputStream(it).writeMessage(big) }.toByteArray()
         assertEquals(big, DataInputStream(bytes.inputStream()).readMessage())
     }
+
+    @Test fun aNowFromAnOlderVersionHasNoAge() {
+        val now = wireJson.decodeFromString(Message.serializer(), """{"type":"now","state":null}""") as Message.Now
+        assertNull(now.ageMillis)
+    }
+
+    @Test fun aNowRoundTripsItsAge() {
+        val now = Message.Now(null, ageMillis = 42)
+        assertEquals(now, wireJson.decodeFromString(Message.serializer(), wireJson.encodeToString(Message.serializer(), now)))
+    }
 }
