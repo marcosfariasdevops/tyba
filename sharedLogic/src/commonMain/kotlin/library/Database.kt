@@ -15,6 +15,7 @@ import androidx.sqlite.execSQL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncLogEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOpenCallback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRemoval
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncState
@@ -135,4 +136,4 @@ public expect object TybaDatabaseConstructor : RoomDatabaseConstructor<TybaDatab
     override fun initialize(): TybaDatabase
 }
 
-internal fun RoomDatabase.Builder<TybaDatabase>.tyba(queryDispatcher: CoroutineDispatcher = Dispatchers.IO): TybaDatabase = setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(queryDispatcher).addMigrations(MediaLinksMigration).build()
+internal fun RoomDatabase.Builder<TybaDatabase>.tyba(queryDispatcher: CoroutineDispatcher = Dispatchers.IO): TybaDatabase = setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(queryDispatcher).addMigrations(MediaLinksMigration).addCallback(SyncOpenCallback).build()

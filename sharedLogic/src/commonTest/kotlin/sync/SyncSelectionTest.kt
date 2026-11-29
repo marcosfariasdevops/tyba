@@ -2,20 +2,41 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class Switches(members: List<String> = listOf("peer")) {
-    val library: Library = testLibrary()
-    val selection = SyncSelection(library, SyncStore(library.db)) { members }
+    val now = AtomicLong(1_000_000)
+    val library: Library = testLibrary(clock = { now.get() })
+    val store = SyncStore(library.db)
+    val selection = SyncSelection(library, store) { members }
     suspend fun of(peer: String = "peer") = selection.exchange(peer).selection
+}
+
+private const val DAY = 24L * 60 * 60 * 1000
+
+/** Switches whose store syncs as `me`. */
+private suspend fun started() = Switches().also { it.store.start("me") }
+
+private suspend fun Switches.playlistEntry(id: Long) = checkNotNull(store.logged("playlists", "[$id]"))
+
+/** Turns [type] off, lets [offFor] pass, and turns it back on. */
+private suspend fun Switches.offFor(offFor: Long, type: SyncType = SyncType.PLAYLISTS, whileOff: suspend () -> Unit = {}) {
+    selection.setSyncs(type, false)
+    whileOff()
+    now.addAndGet(offFor)
+    selection.setSyncs(type, true)
 }
 
 private val everything = Selection.ALL.tables
@@ -199,5 +220,72 @@ class SyncSelectionTest {
         assertFalse(sw.of().handoff)
         sw.selection.setSyncs(SyncType.HANDOFF, true)
         assertTrue(handoff.first())
+    }
+
+    @Test fun aTypeOffLongerThanTheTombstoneLifetimeDistrustsItsCopy() = runTest {
+        val sw = started()
+        val id = sw.library.createPlaylist("Mine")
+        assertTrue(sw.playlistEntry(id).ts > 0)
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+        assertEquals(0, sw.playlistEntry(id).ts)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).none { it.table == "playlists" })
+        assertEquals(setOf(SyncType.PLAYLISTS), sw.of().refetchTypes)
+    }
+
+    @Test fun aTypeOffForAShortWhileKeepsItsCopy() = runTest {
+        val sw = started()
+        val id = sw.library.createPlaylist("Mine")
+        val before = sw.playlistEntry(id)
+        sw.offFor(DAY)
+        val after = sw.playlistEntry(id)
+        assertEquals(before.ts, after.ts)
+        assertTrue(after.seq > before.seq)
+    }
+
+    @Test fun aTypeOffWithNoRecordedTimeCountsAsLongOff() = runTest {
+        val sw = started()
+        val id = sw.library.createPlaylist("Mine")
+        sw.library.set(SyncType.PLAYLISTS.onPref, false)
+        sw.selection.setSyncs(SyncType.PLAYLISTS, true)
+        assertEquals(0, sw.playlistEntry(id).ts)
+    }
+
+    @Test fun aLocalTombstoneStillGoesOutAfterALongOff() = runTest {
+        val sw = started()
+        val id = sw.library.createPlaylist("Mine")
+        var deletedAt = 0L
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY) {
+            sw.library.deletePlaylist(id)
+            deletedAt = sw.playlistEntry(id).seq
+        }
+        val tombstone = sw.playlistEntry(id)
+        assertTrue(tombstone.deleted)
+        assertTrue(tombstone.seq > deletedAt)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$id]" && it.deleted })
+    }
+
+    @Test fun theFullPullDropsWhatThePeerDidNotSend() = runTest {
+        val sw = started()
+        val peer = testLibrary()
+        val peerStore = SyncStore(peer.db).also { it.start("peer") }
+        val p1 = peer.createPlaylist("P1")
+        val p2 = peer.createPlaylist("P2")
+        val sent = peerStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }
+        sw.store.apply(sent)
+        assertEquals("peer", sw.playlistEntry(p2).device)
+        val p3 = sw.library.createPlaylist("P3")
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+
+        val again = sent.single { it.pk == "[$p1]" }.let { it.copy(ts = it.ts + 1) }
+        sw.store.apply(listOf(again))
+        sw.selection.exchange("peer").caughtUp(everything)
+
+        assertEquals("P1", sw.library.db.playlists().get(p1)?.name)
+        assertTrue(sw.playlistEntry(p1).ts > 0)
+        assertNull(sw.library.db.playlists().get(p2))
+        assertNull(sw.store.logged("playlists", "[$p2]"))
+        assertTrue(sw.store.after(0, "x", limit = 1_000).none { it.pk == "[$p2]" })
+        assertEquals("P3", sw.library.db.playlists().get(p3)?.name)
+        assertEquals(0, sw.playlistEntry(p3).ts)
     }
 }

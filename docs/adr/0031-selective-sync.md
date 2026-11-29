@@ -1,6 +1,6 @@
 # 0031: Each device picks what it syncs, and can pause
 
-Status: accepted, 2026-11-21. Amends [0028](0028-device-sync.md). Issue #53.
+Status: accepted, 2026-11-21. Amends [0028](0028-device-sync.md). Issue #53. Amended by [0113](0113-sync-log-follows-the-tables.md): a type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 
 ## Context
 ADR 0028 syncs everything between every member of the group. In use, some devices should keep part of their data to themselves: a shared tablet that should not get the watch history, a work desktop that should not take up what the phone plays, a phone on a slow link that does not want the feed cache. Sometimes sync should stop for a while without leaving the group. The device list also says little: whether a peer is caught up, what is still to come, or how big the log has grown.

@@ -1,6 +1,6 @@
 # 0043: History retention and per-source recording
 
-Status: accepted, 2026-11-22. Amends [0039](0039-history-by-device.md). Issue #103.
+Status: accepted, 2026-11-22. Amends [0039](0039-history-by-device.md). Issue #103. The Sync point is superseded by [0113](0113-sync-log-follows-the-tables.md): retention is local to each device.
 
 ## Context
 History only grows, and some sources are not worth remembering at all. Users want to bound it by age and to switch recording off for one source without pausing everything.

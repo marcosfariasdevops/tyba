@@ -143,7 +143,7 @@ class SyncServiceTest {
         assertEquals(listOf("v"), b.library.history(device = DeviceFilter.On(a.id())).first().map { it.itemId })
     }
 
-    @Test fun prunedHistoryRowsAreDeletedOnThePeerToo() = runBlocking<Unit> {
+    @Test fun prunedHistoryRowsStayOnThePeer() = runBlocking<Unit> {
         val a = node("Desktop")
         val b = node("Phone")
         pair(a, b)
@@ -154,7 +154,9 @@ class SyncServiceTest {
         eventually { b.library.db.history().get("yt", "new") }
         a.library.set(HistoryKeepPref, Retention.DAYS_30)
         assertEquals(1, a.library.pruneHistory(nowMillis = 401 * day))
-        eventually<Boolean> { (b.library.db.history().get("yt", "old") == null).takeIf { it } }
+        a.library.db.history().upsert(HistoryEntry("yt", "marker", ContentType.VIDEO, "marker", "u", lastWatchedAtMillis = 401 * day))
+        eventually { b.library.db.history().get("yt", "marker") }
+        assertNotNull(b.library.db.history().get("yt", "old"))
         assertNotNull(b.library.db.history().get("yt", "new"))
     }
 

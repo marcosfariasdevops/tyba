@@ -11,12 +11,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -28,6 +32,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -37,6 +45,7 @@ import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -74,12 +83,28 @@ private suspend fun pull(to: Device, from: Device): Applied {
     return to.store.apply(all)
 }
 
+/** Like [pull], but applies each page of [limit] on its own as a session does, carrying held children to the next page. */
+private suspend fun pullPaged(to: Device, from: Device, limit: Int = 2) {
+    var carried = emptyList<Change>()
+    while (true) {
+        val page = from.store.after(to.cursors[from.id] ?: 0, to.id, limit)
+        if (page.isEmpty()) break
+        val next = from.store.after(page.last().seq, to.id, 1)
+        carried = to.store.apply(carried + page, last = next.isEmpty()).held
+        to.cursors[from.id] = page.last().seq
+    }
+}
+
 private suspend fun both(a: Device, b: Device) {
     pull(b, a)
     pull(a, b)
 }
 
 private fun sub(id: String, name: String = id) = Subscription("yt", id, name)
+
+private const val DAY = 24L * 60 * 60 * 1000
+
+private fun watched(id: String, at: Long) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at)
 
 private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
@@ -547,5 +572,113 @@ class SyncStoreTest {
         val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
         assertEquals(1, d.applied)
         assertNull(b.library.db.sync().device("x"))
+    }
+
+    @Test fun prunedHistoryIsNotLoggedAsADelete() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("old", 1_000))
+        a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
+        pull(b, a)
+        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        assertEquals(1, a.library.pruneHistory(nowMillis = 400 * DAY))
+        assertNull(a.store.logged("history", """["yt","old"]"""))
+        assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "old"))
+        assertEquals(1, b.library.db.partProgress().forItem("yt", "old").size)
+
+        b.library.db.history().upsert(watched("old", 2_000))
+        pull(a, b)
+        assertEquals(2_000, a.library.db.history().get("yt", "old")?.lastWatchedAtMillis)
+    }
+
+    @Test fun aManualHistoryRemovalStillTravels() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("x", 1_000))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "x"))
+        a.library.removeFromHistory("yt", "x")
+        pull(b, a)
+        assertNull(b.library.db.history().get("yt", "x"))
+    }
+
+    @Test fun historyFromBeforeSyncIsSeededAtItsOwnTime() = runBlocking<Unit> {
+        val a = Device("a")
+        val b = Device("b")
+        a.library.db.history().upsert(watched("v", 9_000))
+        b.library.db.history().upsert(watched("v", 5_000))
+        a.store.start("a")
+        b.store.start("b")
+        both(a, b)
+        both(a, b)
+        assertEquals(9_000, a.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, b.library.db.history().get("yt", "v")?.lastWatchedAtMillis)
+        assertEquals(9_000, a.store.logged("history", """["yt","v"]""")?.ts)
+    }
+
+    @Test fun aSeedTimeInTheFutureIsCappedAtNow() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.history().upsert(watched("v", System.currentTimeMillis() + 10 * DAY))
+        a.store.start("a")
+        val ts = checkNotNull(a.store.logged("history", """["yt","v"]""")).ts
+        assertTrue(ts <= System.currentTimeMillis())
+        assertTrue(ts > 1)
+    }
+
+    @Test fun rowsWithoutASeedTimeStillSeedAtOne() = runBlocking<Unit> {
+        val a = Device("a")
+        a.library.db.subscriptions().upsert(sub("old"))
+        a.store.start("a")
+        assertEquals(1, a.store.logged("subscriptions", """["yt","old"]""")?.ts)
+    }
+
+    private suspend fun Device.mix(vararg ids: String): Long {
+        val id = library.createPlaylist("Mix")
+        for (v in ids) library.addToPlaylist(id, item(v))
+        return id
+    }
+
+    @Test fun aParentsTombstoneIsLoggedBeforeItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        a.library.deletePlaylist(id)
+        val log = a.store.after(0, "b", limit = 1_000)
+        val parent = log.single { it.table == "playlists" && it.deleted }.seq
+        val children = log.filter { it.table == "playlist_items" && it.deleted }
+        assertEquals(4, children.size)
+        assertTrue(children.all { it.seq > parent })
+    }
+
+    @Test fun aParentEditedAfterItsDeletionElsewhereKeepsItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        pull(b, a)
+        a.library.deletePlaylist(id)
+        // why: the triggers stamp with the wall clock; this keeps b's edit later than every tombstone of the cascade
+        delay(20)
+        b.library.renamePlaylist(id, "Kept")
+        pullPaged(b, a)
+        pull(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            assertEquals("Kept", d.library.db.playlists().get(id)?.name)
+            assertEquals(listOf("v1", "v2", "v3", "v4"), d.entries(id))
+        }
+    }
+
+    @Test fun aChildDeletedAloneStaysDeletedWhenItsParentIsEdited() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2")
+        pull(b, a)
+        a.library.removeFromPlaylist(id, "yt", "v1")
+        delay(20)
+        b.library.renamePlaylist(id, "Renamed")
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) assertEquals(listOf("v2"), d.entries(id))
     }
 }

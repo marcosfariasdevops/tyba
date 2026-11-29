@@ -16,8 +16,10 @@ internal sealed interface SyncRole {
     /**
      * [type] is the Sync selection type the table belongs to (ADR 0031); null is explicit: the table travels whatever is selected (the group).
      * [keep] is an SQL condition over the row alias `R`; rows outside it stay on the device.
+     * [seedTime] is SQL over `R` giving the row's own time in ms, the timestamp it is seeded with when it predates the log; null seeds at 1,
+     * so any real edit wins.
      */
-    class Synced(val type: SyncType?, val keep: String? = null) : SyncRole
+    class Synced(val type: SyncType?, val keep: String? = null, val seedTime: String? = null) : SyncRole
 
     class Local(val reason: String) : SyncRole
 }
@@ -209,21 +211,21 @@ internal object Tables {
         Table(
             "history",
             BackupRole.Mapped(setOf("source", "itemId", "type", "title", "url", "creatorId", "creatorName", "thumbnail", "thumbnails", "positionMillis", "durationMillis", "lastWatchedAtMillis", "finished", "partId", "partIndex", "partCount", "partsKind", "deviceId", "deviceName", "episode")),
-            SyncRole.Synced(SyncType.HISTORY),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "R.lastWatchedAtMillis"),
         ),
-        Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
-        Table("tracker_records", BackupRole.Mapped(setOf("source", "seriesId", "service", "remoteId", "libraryId", "title", "url", "status", "score", "chaptersRead", "totalChapters", "startedOn", "finishedOn", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
+        Table("pending_progress", BackupRole.Mapped(setOf("source", "seriesId", "chapterUrl", "number", "title", "finished", "page", "addedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.addedAtMillis")),
+        Table("tracker_records", BackupRole.Mapped(setOf("source", "seriesId", "service", "remoteId", "libraryId", "title", "url", "status", "score", "chaptersRead", "totalChapters", "startedOn", "finishedOn", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table(
             "tracked",
             BackupRole.Mapped(setOf("source", "seriesId", "type", "title", "url", "poster", "status", "score", "progress", "total", "ongoing", "repeats", "startedOn", "finishedOn", "notes", "addedAtMillis", "updatedAtMillis", "tags")),
-            SyncRole.Synced(SyncType.HISTORY),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis"),
         ),
-        Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
-        Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY)),
+        Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
+        Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
             "updates",
             BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode")),
-            SyncRole.Synced(SyncType.HISTORY),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
         ),
         Table(
             "queue",
@@ -285,7 +287,7 @@ internal object Tables {
     val alwaysSynced: Set<String> = all.filter { (it.sync as? SyncRole.Synced)?.let { s -> s.type == null } == true }.map { it.name }.toSet()
 
     /** Synced tables in apply order. */
-    val synced: List<SyncedTable> = all.mapNotNull { t -> (t.sync as? SyncRole.Synced)?.let { SyncedTable(t.name, it.keep) } }
+    val synced: List<SyncedTable> = all.mapNotNull { t -> (t.sync as? SyncRole.Synced)?.let { SyncedTable(t.name, it.keep, it.seedTime) } }
 
     private val rank: Map<String, Int> = synced.withIndex().associate { (i, t) -> t.name to i }
 

@@ -39,6 +39,17 @@ internal val RefetchFromPref: Pref<Map<String, Map<String, Long>>> = Pref(
     { s -> runCatching { refetchJson.decodeFromString(progressByPeer, s) }.getOrNull() },
 )
 
+private val timeByType = MapSerializer(String.serializer(), Long.serializer())
+
+/** When each type was turned off on this device, by [SyncType.name]; read when it is turned back on (ADR 0113). */
+internal val SyncOffSincePref: Pref<Map<String, Long>> = Pref(
+    "device.sync.offSince",
+    PrefScope.DEVICE,
+    emptyMap(),
+    { m -> refetchJson.encodeToString(timeByType, m) },
+    { s -> runCatching { refetchJson.decodeFromString(timeByType, s) }.getOrNull() },
+)
+
 /**
  * What one session exchanges: the tables this device sends and takes, whether now-playing travels both ways,
  * and the tables to pull in full ([refetchTypes] is what they come from).
@@ -70,20 +81,34 @@ public class SyncSelection internal constructor(
     private val lock = Mutex()
 
     /**
-     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection
-     * and gives this device's log entries of them new numbers, so what changed here while it was off goes out too.
+     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection.
+     * After a short time off, this device's log entries of them get new numbers, so what changed here while it was off goes out too.
+     * After longer than the tombstone lifetime, or with no recorded off time, its copy is distrusted instead (ADR 0113): its rows lose
+     * to any peer's and are not sent, and the full pull removes those the peer no longer has; its own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean) {
-        if (on && !library.prefValue(type.onPref)) {
+        val wasOn = library.prefValue(type.onPref)
+        val tables = type.tables.toSet()
+        if (on && !wasOn) {
             val peers = members()
-            lock.withLock {
+            val since = lock.withLock {
                 val m = library.prefValue(RefetchPref)
                 val from = library.prefValue(RefetchFromPref)
-                val tables = type.tables.toSet()
                 library.set(RefetchFromPref, from.mapValues { (_, t) -> t - tables }.filterValues { it.isNotEmpty() })
                 library.set(RefetchPref, m + peers.associateWith { m[it].orEmpty() + type })
+                val off = library.prefValue(SyncOffSincePref)
+                library.set(SyncOffSincePref, off - type.name)
+                off[type.name]
             }
-            if (store.enabled()) store.renumber(type.tables.toSet())
+            val long = since == null || library.clock() - since > TOMBSTONE_MAX_AGE_MILLIS
+            if (store.enabled()) {
+                if (long) store.distrust(tables) else store.renumber(tables)
+            }
+        } else if (!on && wasOn) {
+            lock.withLock {
+                val off = library.prefValue(SyncOffSincePref)
+                if (type.name !in off) library.set(SyncOffSincePref, off + (type.name to library.clock()))
+            }
         }
         library.set(type.onPref, on)
     }
@@ -130,7 +155,8 @@ public class SyncSelection internal constructor(
 
         /**
          * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
-         * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them.
+         * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them. Rows of those types still
+         * distrusted after the pull were deleted elsewhere and go (ADR 0113).
          */
         suspend fun caughtUp(peerTables: Set<String>) {
             if (cleared) return
@@ -144,6 +170,7 @@ public class SyncSelection internal constructor(
                 val kept = all[peer].orEmpty() - done.flatMap { it.tables }.toSet()
                 library.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
             }
+            store.dropDistrusted(done.flatMap { it.tables }.toSet())
         }
     }
 }
