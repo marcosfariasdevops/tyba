@@ -50,6 +50,7 @@ public enum class Capability {
  * [languages] (API 1.28.0): the language tags (BCP 47) the source publishes in; empty when it does not say.
  * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
+ * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
  */
 @Serializable
 public data class Manifest(
@@ -73,7 +74,12 @@ public data class Manifest(
     val languages: List<String> = emptyList(),
     val nsfw: Boolean = false,
     val types: List<ContentType> = emptyList(),
+    val origin: ExtensionOrigin? = null,
 )
+
+/** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
+@Serializable
+public data class ExtensionOrigin(val name: String = "", val url: String? = null)
 
 /**
  * One of several sources an extension offers (API 1.14.0), shown by the host as its own entry in Browse, search and filters.

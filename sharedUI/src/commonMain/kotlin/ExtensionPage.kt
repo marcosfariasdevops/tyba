@@ -103,6 +103,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
             Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OriginBadge(m?.origin)
             if (m != null && m.sources.isNotEmpty()) {
                 val texts = LocalExtensionTexts.current
                 Text(

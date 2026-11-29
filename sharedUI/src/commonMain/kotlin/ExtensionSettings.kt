@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
@@ -66,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
@@ -266,11 +269,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
                 Section(SettingsSection.AVAILABLE, null) {
                     status()
-                    available.forEach { a ->
-                        SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-                            FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
-                        }
-                    }
+                    available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     if (loaded && available.isEmpty()) {
                         SettingNote(
@@ -359,3 +358,16 @@ internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
 
 @Composable
 internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
+
+/** One extension a repo offers: name, "version · host" (and "· From <origin>"), a link to the origin when it has one, and Install. */
+@Composable
+internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
+    val uri = LocalUriHandler.current
+    val name = a.entry.origin.shownName()
+    val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
+    val url = a.entry.origin.webUrl()
+    SettingRow(a.entry.name, availableHint(stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), from), leading = { Avatar(a.entry.name) }) {
+        if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
+    }
+}
