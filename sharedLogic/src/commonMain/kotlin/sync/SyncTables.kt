@@ -109,6 +109,10 @@ public interface SyncDao {
 
     @Upsert public suspend fun putPeer(p: SyncPeer)
 
+    /** Moves a peer's cursor forward to [cursor] (never back) in one statement. */
+    @Query("UPDATE sync_peers SET cursor = MAX(cursor, :cursor), lastSeenAtMillis = :at WHERE deviceId = :id")
+    public suspend fun advanceCursor(id: String, cursor: Long, at: Long)
+
     @Query("DELETE FROM sync_peers WHERE deviceId = :id")
     public suspend fun deletePeer(id: String)
 }

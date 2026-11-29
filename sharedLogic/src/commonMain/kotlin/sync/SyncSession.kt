@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -98,8 +99,8 @@ internal fun readTimeoutFor(pingEveryMillis: Long): Int = (pingEveryMillis * 2 +
 
 /**
  * The sync protocol between two paired devices once their hellos match (ADR 0028, 0031). Each side asks for the peer's changes after its
- * stored cursor, of the tables it takes, sends its own changes of the tables both sides take in pages as they happen, applies a peer's
- * pages together once the last one (`more = false`) arrives, then stores the cursor. It also carries what each device plays, when
+ * stored cursor, of the tables it takes, sends its own changes of the tables both sides take in pages as they happen, applies each page of
+ * the peer's changes as it arrives and stores the cursor after it, so a dropped connection resumes from the last stored page. It also carries what each device plays, when
  * handoff is on, and keeps the connection alive with pings.
  */
 internal class SyncSession(
@@ -125,6 +126,7 @@ internal class SyncSession(
      * connected (and the tables it asked in full). [onRemote]: the peer told what it plays. [onIncoming]: a page arrived, with how many
      * changes of the batch came so far and how many still follow. [onSent]: this side sent the peer everything of [Selection.tables]
      * the peer takes, up to that `seq`. [onPull]: the peer said what it takes. [onCount]: changes sent to and applied from the peer, as they go.
+     * [onFullPage]: a page of a full pull was stored: the table and the last `seq` of it that is stored, to resume from.
      * [onClockAhead]: after a batch, whether the peer sent a change dated more than a day ahead of this clock, which waits until the clocks agree.
      * Returns the reason of the peer's [Message.Bye], or null when the connection ended without one.
      */
@@ -140,6 +142,7 @@ internal class SyncSession(
         onPull: (Message.Pull) -> Unit = {},
         onCount: (sent: Int, received: Int) -> Unit = { _, _ -> },
         onClockAhead: (Boolean) -> Unit = {},
+        onFullPage: suspend (table: String, seq: Long) -> Unit = { _, _ -> },
     ): String? = try {
         coroutineScope {
             val asked = CompletableDeferred<Message.Pull>()
@@ -158,9 +161,9 @@ internal class SyncSession(
             // why: a peer may still hold what this device played before handoff was turned off here
             val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
             val offers = launch { offer.collect { channel.send(it) } }
-            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff))
+            channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff, selection.fullFrom))
             try {
-                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead)
+                pull(channel, peerId, asked, selection, onCaughtUp, onRemote, onIncoming, onOffer, onPull, onCount, onClockAhead, onFullPage)
             } finally {
                 // why: the idle state's own collector is a child too, and the scope waits for it
                 coroutineContext.cancelChildren()
@@ -182,8 +185,13 @@ internal class SyncSession(
         onPull: (Message.Pull) -> Unit,
         onCount: (Int, Int) -> Unit,
         onClockAhead: (Boolean) -> Unit,
+        onFullPage: suspend (String, Long) -> Unit,
     ): String? {
-        val pending = mutableListOf<Change>()
+        // why: changes whose parent has not arrived yet wait for the next page, so each page commits on its own
+        var carried = emptyList<Change>()
+        var batchReceived = 0L
+        var batchClockAhead = false
+        var batchTaken = false
         while (true) {
             when (val m = channel.receive() ?: return null) {
                 is Message.Pull -> {
@@ -192,22 +200,36 @@ internal class SyncSession(
                 }
 
                 is Message.Changes -> {
-                    pending += m.changes
-                    onIncoming(pending.size.toLong(), m.remaining)
-                    if (m.more) continue
+                    batchReceived += m.changes.size
+                    onIncoming(batchReceived, m.remaining)
                     // why: a table this device does not take is never applied, whatever the peer sent
-                    val taken = pending.filter { it.table in selection.tables }
-                    var held: Long? = null
+                    val taken = carried + m.changes.filter { it.table in selection.tables }
+                    var cursor = m.upTo
                     if (taken.isNotEmpty()) {
-                        held = store.apply(taken).clockAheadSeq
-                        onClockAhead(held != null)
+                        val r = store.apply(taken, last = !m.more)
+                        carried = r.held
+                        batchTaken = true
+                        batchClockAhead = batchClockAhead || r.clockAheadSeq != null
                         onApplied(taken.map { it.table }.toSet())
-                        onCount(0, taken.size)
+                        onCount(0, r.applied)
+                        // why: a change the clock check rejected or a held one is never asked for again once the cursor passes it, so the cursor stops just before it
+                        val lowest = listOfNotNull(r.clockAheadSeq, r.held.minOfOrNull { it.seq }).minOrNull()
+                        if (lowest != null) cursor = minOf(cursor, lowest - 1)
                     }
-                    pending.clear()
-                    // why: a change the clock check rejected is never asked for again once the cursor passes it, so the cursor stops just before it
-                    peers.peer(peerId)?.let { peers.putPeer(it.copy(cursor = maxOf(it.cursor, held?.let { h -> minOf(m.upTo, h - 1) } ?: m.upTo), lastSeenAtMillis = clock())) }
-                    onCaughtUp()
+                    peers.advanceCursor(peerId, cursor, clock())
+                    m.fullTable?.let { table ->
+                        val held = carried.filter { it.table == table }.minOfOrNull { it.seq }
+                        val seq = held?.let { it - 1 } ?: m.changes.lastOrNull { it.table == table }?.seq
+                        if (seq != null) onFullPage(table, seq)
+                    }
+                    if (!m.more) {
+                        if (batchTaken) onClockAhead(batchClockAhead)
+                        onCaughtUp()
+                        carried = emptyList()
+                        batchReceived = 0
+                        batchClockAhead = false
+                        batchTaken = false
+                    }
                 }
 
                 is Message.Pace -> channel.readTimeout(readTimeoutFor(m.pingEveryMillis))
@@ -233,14 +255,19 @@ internal class SyncSession(
             // why: the flow is conflated, so changes made while held go out together; the first round is never held
             if (!first && idleNow.value) withTimeoutOrNull(idleFlushEveryMillis) { idleNow.first { !it } }
             if (first && full.isNotEmpty()) {
-                // why: the delta round below ends the batch, so these pages say more and carry the delta cursor
-                var from = 0L
-                while (true) {
-                    val page = store.after(from, peerId, pageSize, full)
-                    if (page.isEmpty()) break
-                    from = page.last().seq
-                    channel.send(Message.Changes(page, more = true, upTo = after, remaining = store.count(from, peerId, full) + store.count(after, peerId, tables)))
-                    onCount(page.size, 0)
+                // why: the delta round below ends the batch, so these pages say more and carry the delta cursor; tables go parents first
+                val order = Tables.synced.map { it.name }.filter { it in full }
+                for ((i, table) in order.withIndex()) {
+                    var from = asked.fullFrom[table] ?: 0L
+                    val later = order.drop(i + 1).toSet()
+                    while (true) {
+                        val page = store.after(from, peerId, pageSize, setOf(table))
+                        if (page.isEmpty()) break
+                        from = page.last().seq
+                        val left = store.count(from, peerId, setOf(table)) + store.count(0, peerId, later) + store.count(after, peerId, tables)
+                        channel.send(Message.Changes(page, more = true, upTo = after, remaining = left, fullTable = table))
+                        onCount(page.size, 0)
+                    }
                 }
             }
             var open = first

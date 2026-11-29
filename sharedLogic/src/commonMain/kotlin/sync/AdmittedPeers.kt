@@ -99,6 +99,7 @@ internal class AdmittedPeers(
             },
             onCount = { sent, received -> records.counted(peerId, sent, received) },
             onClockAhead = { records.clockAhead(peerId, it) },
+            onFullPage = { table, seq -> exchange.progressed(table, seq) },
         )
         if (bye == BYE_NOT_PAIRED) records.notPaired(peerId)
     }
