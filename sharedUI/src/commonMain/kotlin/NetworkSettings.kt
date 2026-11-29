@@ -372,7 +372,7 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
         val anyCity = stringResource(Res.string.net_tunnel_any_city)
         val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
         Box(Modifier.testTag("tunnel-country")) {
-            ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country) {
+            ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country, leading = { code -> if (code != null) CountryFlag(code, height = 16.dp) }) {
                 scope.launch { library.set(TunnelFilterPref, ServerFilter(it)) }
             }
         }

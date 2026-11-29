@@ -87,6 +87,7 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
             Setting.langTitle,
             listOf<Pair<String?, String>>(null to stringResource(Res.string.lang_system)) + Languages,
             tag,
+            leading = { code -> if (code != null) LanguageFlag(code, height = 16.dp) },
         ) { picked ->
             reopenLanguageSettings = picked != tag
             language.set(picked)
