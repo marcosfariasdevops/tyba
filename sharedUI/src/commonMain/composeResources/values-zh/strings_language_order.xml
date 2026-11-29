@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_order_up">将%1$s上移</string>
+    <string name="lang_order_down">将%1$s下移</string>
+    <string name="lang_order_hint">拖动或使用箭头设置顺序。第一种语言为默认语言。</string>
+    <string name="lang_order_close">关闭</string>
+</resources>

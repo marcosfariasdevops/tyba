@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveWorkLanguages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.languageCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 
@@ -18,4 +20,31 @@ public suspend fun Library.workLanguages(source: String, seriesId: String, serie
 public suspend fun Library.pickWorkLanguages(source: String, seriesId: String, tags: List<String>) {
     set(workLanguagesPref(source, seriesId), tags.joinToString(","))
     db.channelCache().deleteSections(source, seriesId)
+}
+
+/** The languages a work's calls are ordered by (ADR 0116): its effective list, else the global one. */
+internal suspend fun Library.languageOrder(source: String, seriesId: String): List<String> = workLanguages(source, seriesId) ?: readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag())
+
+/**
+ * Within each run of consecutive items that are the same entry (same section and number, different language) puts the rows in the
+ * order of [languages], the first on top; a row with no language or one not in [languages] goes last. Everything else keeps its place.
+ */
+public fun List<Item>.inLanguageOrder(languages: List<String>): List<Item> {
+    fun rank(item: Item): Int {
+        val language = item.language ?: return languages.size
+        val at = languages.indexOfFirst { languageCovers(it, language) }
+        return if (at < 0) languages.size else at
+    }
+    val out = ArrayList<Item>(size)
+    var i = 0
+    while (i < size) {
+        val entry = this[i].entry
+        var j = i + 1
+        if (entry?.number != null) {
+            while (j < size && this[j].entry?.let { it.sectionId == entry.sectionId && it.number == entry.number } == true) j++
+        }
+        out += if (j - i > 1) subList(i, j).sortedBy(::rank) else subList(i, j)
+        i = j
+    }
+    return out
 }
