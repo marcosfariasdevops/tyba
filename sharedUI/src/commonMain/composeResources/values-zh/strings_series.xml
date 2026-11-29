@@ -107,4 +107,10 @@
     <plurals name="series_season_episodes">
         <item quantity="other">%1$d 集</item>
     </plurals>
+    <string name="series_group_custom">自定义</string>
+    <string name="series_group_custom_value">自定义：%1$d</string>
+    <string name="series_group_custom_label">每组数量</string>
+    <string name="series_group_custom_hint">5 到 100</string>
+    <string name="series_volume_per_group_hint">来源没有分卷时每组包含的章节数</string>
+    <string name="series_season_per_group_hint">来源没有分季时每组包含的集数</string>
 </resources>

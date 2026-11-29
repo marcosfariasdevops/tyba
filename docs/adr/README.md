@@ -117,3 +117,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0111](0111-drop-mstack.md) | Drop mstack | Accepted |
 | [0112](0112-android-10-minimum-for-tls-1-3-sync.md) | Android 10 minimum for TLS 1.3 sync | Accepted |
 | [0113](0113-sync-log-follows-the-tables.md) | The sync log follows the tables | Accepted |
+| [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |

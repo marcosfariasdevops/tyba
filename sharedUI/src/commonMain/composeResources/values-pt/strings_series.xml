@@ -114,4 +114,10 @@
         <item quantity="one">%1$d episódio</item>
         <item quantity="other">%1$d episódios</item>
     </plurals>
+    <string name="series_group_custom">Personalizado</string>
+    <string name="series_group_custom_value">Personalizado: %1$d</string>
+    <string name="series_group_custom_label">Quantidade por grupo</string>
+    <string name="series_group_custom_hint">De 5 a 100</string>
+    <string name="series_volume_per_group_hint">Quantos capítulos cada grupo tem quando a fonte não tem volumes</string>
+    <string name="series_season_per_group_hint">Quantos episódios cada grupo tem quando a fonte não tem temporadas</string>
 </resources>
