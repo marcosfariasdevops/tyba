@@ -1,6 +1,6 @@
 # 0103: A video series' seasons are a shelf too
 
-Status: accepted, 2026-11-26. Amends [0074](0074-series-page-layout.md) (episodes no longer follow the View button), [0080](0080-comic-volume-shelf.md) and [0088](0088-volumes-without-source-support-and-own-volumes.md) (they now apply to video series). Issue #258.
+Status: accepted, 2026-11-26. Amends [0074](0074-series-page-layout.md) (episodes no longer follow the View button), [0080](0080-comic-volume-shelf.md) and [0088](0088-volumes-without-source-support-and-own-volumes.md) (they now apply to video series). Issue #258. Amended by [0114](0114-every-work-is-a-shelf-grouped-by-presets.md): one season is a shelf; episodes per group 12 by default, with presets.
 
 ## Context
 
