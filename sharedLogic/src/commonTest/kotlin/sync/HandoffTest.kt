@@ -129,7 +129,7 @@ class HandoffTest {
 
         a.controller.play(episode("e2"))
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e2" } }
-        b.events.await { it.takeIf { e -> e.count { x -> x is HandoffEvent.Prepared } == 2 } }
+        assertEquals(2, b.events.await { it.takeIf { e -> e.count { x -> x is HandoffEvent.Prepared } == 2 } }.size)
     }
 
     @Test fun aHandedOffComicGoesToTheOpenerNotTheEngine() = runBlocking<Unit> {

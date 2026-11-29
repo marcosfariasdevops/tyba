@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -41,8 +42,6 @@ public sealed interface HandoffEvent {
 
 public const val HANDOFF_WINDOW_MILLIS: Long = 6 * 60 * 60 * 1000L
 
-// why: atMillis is the sender's clock, so a peer slightly ahead of this device must not look like it played in the future
-private const val CLOCK_SKEW_MILLIS = 5 * 60 * 1000L
 private const val PUBLISH_STEP_MILLIS = 5_000L
 private const val STORE_EVERY_MILLIS = 15_000L
 private const val CATCH_UP_MILLIS = 3_000L
@@ -57,6 +56,9 @@ public class Handoff(private val library: Library, private val controller: Playe
 
     /** The item taken up from a peer and not played here yet. */
     private var prepared: Prepared? = null
+
+    /** The key of the last taken-up item the user closed or replaced before playing it: it is not taken up again until a peer plays something else. */
+    private var dismissed: String? = null
     private var published: RemotePlayback? = null
     private var storedAt = 0L
 
@@ -79,10 +81,7 @@ public class Handoff(private val library: Library, private val controller: Playe
             }
         }
         launch {
-            // why: a stored playback was read on another clock and may be hours old, so it never counts as still playing
-            combine(sync.remote, library.pref(HandoffPref), sync.selection.handoff) { live, stored, handoff ->
-                if (handoff) live.values + listOfNotNull(stored?.copy(playing = false)) else emptyList()
-            }.collect { candidates ->
+            handoffCandidates(sync.remote, library.pref(HandoffPref), sync.selection.handoff).collect { candidates ->
                 takeUp(candidates)?.let { onEvent(HandoffEvent.Prepared(it)) }
                 evaluated.value = candidates
             }
@@ -92,7 +91,11 @@ public class Handoff(private val library: Library, private val controller: Playe
     private suspend fun onLocal(np: NowPlaying?, position: Long, playing: Boolean, started: Boolean) {
         val p = prepared
         // why: a comic goes to the reader and never becomes nowPlaying, so an empty player does not mean the user left it
-        if (p != null && np?.item?.key() != p.key && !(p.handedOver && np == null)) prepared = null
+        if (p != null && np?.item?.key() != p.key && !(p.handedOver && np == null)) {
+            // why: the peer's next Now must not bring back what the user closed
+            dismissed = p.key
+            prepared = null
+        }
         if (p != null && np?.item?.key() == p.key && playing) {
             prepared = null
             val there = expected(p.from)
@@ -123,7 +126,8 @@ public class Handoff(private val library: Library, private val controller: Playe
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
         val me = sync.identity().id
         val now = library.clock()
-        val newest = candidates.filter { it.deviceId != me && now - it.atMillis in -CLOCK_SKEW_MILLIS..HANDOFF_WINDOW_MILLIS }.maxByOrNull { it.atMillis } ?: return null
+        // why: a stored playback is dated on its writer's clock, which may be ahead of this one; a date ahead counts as now
+        val newest = candidates.filter { it.deviceId != me && now - it.atMillis <= HANDOFF_WINDOW_MILLIS }.maxByOrNull { minOf(it.atMillis, now) } ?: return null
         val np = controller.nowPlaying.value
         val p = prepared
         val idle = np == null || (p != null && np.item.key() == p.key && !controller.engine.state.value.playing)
@@ -133,6 +137,8 @@ public class Handoff(private val library: Library, private val controller: Playe
             prepared = p.copy(from = newest)
             return null
         }
+        if (key == dismissed) return null
+        dismissed = null
         prepared = Prepared(key, newest, Opening.of(newest.item.toPlayItem()) != Opening.Play)
         // why: a comic has no time to seek to; the reader resumes its page from history
         val start = if (newest.item.type.seeksByTime) expected(newest) else null
@@ -145,6 +151,14 @@ public class Handoff(private val library: Library, private val controller: Playe
         val at = p.positionMillis + if (p.playing) (library.clock() - p.atMillis).coerceAtLeast(0) else 0
         return p.item.durationSeconds?.let { at.coerceAtMost(it * 1000) } ?: at
     }
+}
+
+/**
+ * What the take-up looks at (ADR 0028): the peers' live playbacks and the stored last one, while [on]. The stored one was read on
+ * another clock and may be hours old, so it never counts as still playing, and a live playback of the same device replaces it.
+ */
+internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: Flow<RemotePlayback?>, on: Flow<Boolean>): Flow<List<RemotePlayback>> = combine(live, stored, on) { l, s, handoff ->
+    if (!handoff) emptyList() else l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))
 }
 
 private fun io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem.key() = "$source/$itemId"
