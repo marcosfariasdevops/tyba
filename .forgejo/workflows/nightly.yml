@@ -118,10 +118,13 @@ jobs:
           git checkout -q --detach "$ref"
           git log --oneline -1
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
-      # why: unsigned release APKs need no keystore, and R8 with resource shrinking still runs
+        run: sh scripts/ci/android-sdk.sh
+      # why: the release signingConfig needs a key; a throwaway one proves the shrunk build without the release secrets
       - name: android
-        run: ./gradlew :androidApp:assembleRelease
+        run: |
+          ks="$(mktemp -d)/nightly.jks"
+          keytool -genkeypair -q -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
+          TYBA_APK_KS="$ks" TYBA_APK_PASS=nightly TYBA_APK_ALIAS=nightly ./gradlew :androidApp:assembleRelease
       - name: desktop
         run: ./gradlew :desktopApp:proguardReleaseJars
       # why: the CI image has no libmpv, so the app may exit on its own; only a class-loading error or a JVM crash is a shrink break
