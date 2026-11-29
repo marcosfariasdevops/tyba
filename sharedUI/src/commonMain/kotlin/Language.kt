@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_order_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
@@ -120,13 +121,7 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         val reading = rememberPref(library, ReadingLanguagesPref)
         val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
         SettingRow(Setting.readingLanguages)
-        // why: the picked languages first, in the order the source is asked for them, then the rest by name
-        val rest = CAPTION_LANGUAGES.filter { it !in picked }.sortedBy { displayLanguage(it) }
-        for (code in picked + rest) {
-            val on = code in picked
-            SwitchRow(languageName(code), checked = on, enabled = !(on && picked.size == 1), leading = { LanguageFlag(code, height = 16.dp) }) { now ->
-                reading.set((if (now) picked + code else picked - code).joinToString(","))
-            }
-        }
+        SettingNote(stringResource(Res.string.lang_order_hint))
+        LanguageOrderRows(all = (picked + CAPTION_LANGUAGES).distinct(), picked = picked, tagPrefix = "reading-language") { reading.set(it.joinToString(",")) }
     }
 }
