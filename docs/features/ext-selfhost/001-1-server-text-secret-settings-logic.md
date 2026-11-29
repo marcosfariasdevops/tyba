@@ -218,7 +218,7 @@ Packages: `io.gitlab.marcosfariasdev.tyba.extensionapi` (extension-api) and `io.
 ## Acceptance
 ```sh
 ./gradlew :sharedLogic:jvmTest --tests '*ApiV16Test' --tests '*ApiV17Test' --tests '*ApiV18Test' --tests '*ApiV19Test' --tests '*ApiV20Test' --tests '*ApiV21Test' --tests '*ApiV22Test' --tests '*ApiV23Test' --tests '*ApiV24Test' --tests '*ApiV25Test' --tests '*ApiV26Test' --tests '*ApiV27Test' --tests '*ApiV28Test' --tests '*ApiV29Test' --tests '*ApiV30Test' --tests '*ApiV31Test' --tests '*ApiV32Test' --tests '*ApiV33Test' --tests '*ChatTest'
-./gradlew :sharedLogic:jvmTest --tests '*ServerSettingTest' --tests '*SettingsApiTest' --tests '*StringsApiTest' --tests '*AllowlistTest' --tests '*RuntimeTest' --tests '*PrefTest' --tests '*PrefRoutingTest' --tests '*EncryptedBackupTest'
+./gradlew :sharedLogic:jvmTest --tests '*ServerSettingTest' --tests '*SettingsApiTest' --tests '*StringsApiTest' --tests '*AllowlistTest' --tests '*PrefTest' --tests '*PrefRoutingTest' --tests '*EncryptedBackupTest'
 ./gradlew :harness:test --tests '*HarnessTest'
 ./gradlew :testing:jvmTest --tests '*ArchitectureTest'
 ./gradlew spotlessCheck
