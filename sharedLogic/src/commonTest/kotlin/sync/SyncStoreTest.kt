@@ -91,6 +91,50 @@ class SyncStoreTest {
         assertEquals(false, a.store.logged("feed_items", pk)?.deleted)
     }
 
+    private suspend fun feedChildOfUnknownParent(): Pair<Device, Change> {
+        val a = device("a")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        return device("b") to a.store.after(0, "b", tables = setOf("feed_items")).single()
+    }
+
+    @Test fun aChildWhoseParentIsMissingIsHeldOnAPageThatIsNotTheLast() = runBlocking<Unit> {
+        val (b, child) = feedChildOfUnknownParent()
+        val applied = b.store.apply(listOf(child), last = false)
+        assertEquals(listOf(child), applied.held)
+        assertEquals(0, applied.applied)
+        assertEquals(0, applied.orphansRemoved)
+        assertEquals(0, b.library.db.feed().list().size)
+        assertNull(b.store.logged("feed_items", child.pk))
+        // why: the transaction committed, so the writer is free and a later write goes through
+        b.library.db.subscriptions().upsert(sub("later"))
+        assertEquals(1, b.library.db.subscriptions().list().size)
+    }
+
+    @Test fun aChildWhoseParentIsMissingIsDroppedOnTheLastPage() = runBlocking<Unit> {
+        val (b, child) = feedChildOfUnknownParent()
+        val applied = b.store.apply(listOf(child), last = true)
+        assertEquals(1, applied.orphansRemoved)
+        assertEquals(emptyList(), applied.held)
+        assertEquals(0, b.library.db.feed().list().size)
+        assertNull(b.store.logged("feed_items", child.pk))
+    }
+
+    @Test fun aHeldChildIsAppliedOnceItsParentArrivesWithTheNextPage() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        val child = a.store.after(0, "b", tables = setOf("feed_items")).single()
+        val parent = a.store.after(0, "b", tables = setOf("subscriptions")).single()
+        val held = b.store.apply(listOf(child), last = false).held
+        val last = b.store.apply(held + parent, last = true)
+        assertEquals(emptyList(), last.held)
+        assertEquals(0, last.orphansRemoved)
+        assertEquals(1, b.library.db.feed().list().size)
+        assertEquals(1, b.library.db.subscriptions().list().size)
+    }
+
     @Test fun aRowTravelsAndALaterEditWins() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")

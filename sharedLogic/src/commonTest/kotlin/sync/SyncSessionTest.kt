@@ -8,13 +8,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
@@ -24,9 +27,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -57,13 +62,14 @@ private class Side(
     val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
     val caughtUp = Channel<Unit>(Channel.UNLIMITED)
+    val fullPages = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
     val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
     var selection = Selection.ALL
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
         SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
-            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it })
+            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it }, onFullPage = { table, seq -> fullPages += table to seq })
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
@@ -308,32 +314,126 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aCutMidBatchAppliesNothingAndTheNextConnectionSendsItAllOnce() = runBlocking<Unit> {
-        val (a, b) = pair()
-        a.add(*ids(8))
-        val cutting = Pipe()
+    /** Passes everything but cuts the connection when the [n]th page of changes would go, which is not delivered. */
+    private fun Pipe.cutAtPage(n: Int) {
         var pages = 0
-        cutting.relayFromA = { m ->
-            if (m is Message.Changes && ++pages == 2) {
-                cutting.cut()
+        relayFromA = { m ->
+            if (m is Message.Changes && ++pages == n) {
+                cut()
                 emptyList()
             } else {
                 listOf(m)
             }
         }
+    }
+
+    @Test fun aDroppedConnectionResumesFromTheLastStoredPage() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add(*ids(10))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
         val (endA, endB) = connect(a, b, cutting)
         assertNull(withTimeout(5_000) { endA.await() })
         assertNull(withTimeout(5_000) { endB.await() })
-        assertEquals(emptyList<String>(), b.subscriptions())
-        assertEquals(0, b.cursor())
+        val second = cutting.fromA.pages()[1]
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(second.upTo, b.cursor())
 
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(ids(8).sorted(), b.subscriptions())
+        assertEquals(listOf(second.upTo), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
+        assertTrue(again.fromA.pages().flatMap { it.changes }.all { it.seq > second.upTo })
+        assertEquals(ids(10).sorted(), b.subscriptions())
         assertEquals(a.store.lastSeq(), b.cursor())
-        val sent = again.fromA.pages().flatMap { it.changes }
-        assertEquals(sent.size, sent.map { it.table to it.pk }.distinct().size)
+        again.cut()
+    }
+
+    @Test fun eachPageIsCommittedOnItsOwn() = runBlocking<Unit> {
+        val (a, b) = pair()
+        a.add(*ids(10))
+        val pipe = Pipe()
+        val stash = java.util.concurrent.CopyOnWriteArrayList<Message>()
+        var pages = 0
+        var releasing = false
+        pipe.relayFromA = { m ->
+            // why: frames after the held page stay behind it, so the peer sees them in order
+            if (!releasing && m is Message.Changes && (++pages >= 3 || stash.isNotEmpty())) {
+                stash += m
+                emptyList()
+            } else {
+                listOf(m)
+            }
+        }
+        connect(a, b, pipe)
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { it.size == 2 * SMALL_PAGE } }
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(pipe.fromA.pages()[1].upTo, b.cursor())
+
+        releasing = true
+        stash.toList().forEach { pipe.a.send(it) }
+        b.awaitCaughtUp()
+        assertEquals(ids(10).sorted(), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun aFullPullResumesPerTable() = runBlocking<Unit> {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        repeat(10) { a.watch("h$it") }
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+        assertEquals(emptyList(), b.watched())
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(2 * SMALL_PAGE, b.watched().size)
+        assertTrue(cutting.fromA.pages().take(2).all { it.fullTable == "history" })
+        val progress = b.fullPages.groupBy({ it.first }, { it.second }).mapValues { (_, seqs) -> seqs.max() }
+        assertEquals(setOf("history"), progress.keys)
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY), fullFrom = progress)
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(progress, again.fromB.filterIsInstance<Message.Pull>().single().fullFrom)
+        val resumed = again.fromA.pages().first { it.fullTable == "history" }
+        assertTrue(resumed.changes.all { it.seq > progress.getValue("history") })
+        assertEquals(List(10) { "h$it" }.sorted(), b.watched())
+        again.cut()
+    }
+
+    @Test fun aChildBeforeItsParentWaitsForTheNextPage() = runBlocking<Unit> {
+        val (a, b) = pair()
+        val playlist = a.library.createPlaylist("Mix")
+        repeat(5) { a.library.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
+        a.library.renamePlaylist(playlist, "Mix 2")
+        val all = a.store.after(0, "b", limit = 1_000)
+        // why: the rename moves the playlist's log entry behind its entries, so the entries come first and the playlist on page 2
+        assertEquals(List(SMALL_PAGE) { "playlist_items" }, all.take(SMALL_PAGE).map { it.table })
+        assertTrue(all.indexOfFirst { it.table == "playlists" } >= SMALL_PAGE)
+
+        val cutting = Pipe()
+        cutting.cutAtPage(2)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(emptyList(), b.library.db.playlists().list().map { it.name })
+        assertTrue(b.cursor() < all.first().seq)
+
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        val mix = b.library.db.playlists().list().single { it.name == "Mix 2" }
+        assertEquals(List(5) { "v$it" }.sorted(), b.library.db.playlists().entries(mix.id).map { it.itemId }.sorted())
+        assertEquals(a.store.lastSeq(), b.cursor())
         again.cut()
     }
 
