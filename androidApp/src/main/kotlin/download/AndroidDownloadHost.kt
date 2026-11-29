@@ -75,10 +75,8 @@ class AndroidDownloadHost(
                     else -> 1
                 }
                 val e = ex[i]
-                if (Build.VERSION.SDK_INT >= 28) {
-                    val need = e.sampleSize.toInt()
-                    if (need > buf.capacity()) buf = ByteBuffer.allocateDirect(need)
-                }
+                val need = e.sampleSize.toInt()
+                if (need > buf.capacity()) buf = ByteBuffer.allocateDirect(need)
                 val size = e.readSampleData(buf, 0)
                 if (size < 0) {
                     ended[i] = true

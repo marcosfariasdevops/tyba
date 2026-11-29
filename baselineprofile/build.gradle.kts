@@ -7,7 +7,7 @@ android {
     namespace = "io.gitlab.marcosfariasdev.tyba.baselineprofile"
     defaultConfig {
         // why: Macrobenchmark and baseline profile generation need API 28
-        minSdk = 28
+        minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":androidApp"

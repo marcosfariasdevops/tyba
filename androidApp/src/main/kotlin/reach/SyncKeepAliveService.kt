@@ -12,7 +12,6 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -31,11 +30,10 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps device sync (and relaying, ADR 0037) alive with the app off screen while "Keep this device reachable" is on (ADR 0038).
- * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change, and a Wi-Fi lock only before Android 10; the sync service itself runs in the process as before.
+ * A foreground service of type connectedDevice, holding the multicast lock for a minute after start and after each network change (no Wi-Fi lock: it does nothing in the background since Android 10); the sync service itself runs in the process as before.
  */
 class SyncKeepAliveService : Service() {
     private var multicast: WifiManager.MulticastLock? = null
-    private var wifi: WifiManager.WifiLock? = null
     private var multicastRelease: Job? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = holdMulticast()
@@ -59,11 +57,7 @@ class SyncKeepAliveService : Service() {
             return START_NOT_STICKY
         }
         val notification = notification(paused = false)
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        } else {
-            startForeground(ID, notification)
-        }
+        startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         verdictJob?.cancel()
         // why: the service stays while paused, since Android may refuse to start it again from the background
         verdictJob = MainScope().launch {
@@ -76,7 +70,6 @@ class SyncKeepAliveService : Service() {
                     lib.deviceSync.dialManualOnly(v == NetworkVerdict.MANUAL_ONLY)
                     // why: after a reboot nothing else has started the library's sync, as no activity exists
                     runCatching { lib.deviceSync.start() }
-                    acquireWifiLock()
                     holdMulticast()
                     getSystemService(NotificationManager::class.java)?.notify(ID, notification(paused = false))
                 }
@@ -100,18 +93,6 @@ class SyncKeepAliveService : Service() {
     private fun releaseLocks() {
         multicastRelease?.cancel()
         multicast?.takeIf { it.isHeld }?.release()
-        wifi?.takeIf { it.isHeld }?.release()
-    }
-
-    // why: since Android 10 a Wi-Fi lock does nothing for an app in the background, and low latency kept the radio awake while it did
-    private fun acquireWifiLock() {
-        if (Build.VERSION.SDK_INT >= 29) return
-        val manager = applicationContext.getSystemService(WifiManager::class.java) ?: return
-
-        @Suppress("DEPRECATION")
-        val mode = WifiManager.WIFI_MODE_FULL
-        if (wifi == null) wifi = manager.createWifiLock(mode, "tyba-reachable").apply { setReferenceCounted(false) }
-        wifi?.acquire()
     }
 
     private fun holdMulticast() {
