@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.32.0"
+public const val API_VERSION: String = "1.33.0"
 
 @Serializable
 public enum class Capability {
@@ -136,6 +136,15 @@ public object ContentRatingSerializer : KSerializer<ContentRating> {
 }
 
 // why: type is text so a host skips a setting type it does not know instead of refusing a newer extension
+
+/**
+ * One user setting of the extension. The extension reads every type through `settings.get` and never writes it.
+ * API 1.33.0 adds three types:
+ * - `server`: an http(s) URL with an optional port and path. Only with `userDomains`. `settings.get` returns it normalised.
+ *   Its host is allowed for the extension's requests, exactly for an IP literal or a single-label name.
+ * - `text`: one plain line.
+ * - `secret`: masked input. Stored on the device and only in encrypted backups (ADR 0086). It may not have a `default`.
+ */
 @Serializable
 public data class SettingSpec(
     val key: String,
@@ -152,6 +161,9 @@ public data class SettingOption(val value: String, val title: String)
 public const val SETTING_REGION: String = "region"
 public const val SETTING_CHOICE: String = "choice"
 public const val SETTING_TOGGLE: String = "toggle"
+public const val SETTING_SERVER: String = "server"
+public const val SETTING_TEXT: String = "text"
+public const val SETTING_SECRET: String = "secret"
 
 /** What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO

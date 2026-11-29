@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.checkLockSecret
@@ -91,6 +93,18 @@ class EncryptedBackupTest {
         dst.restoreBackup(dst.previewRestore(bytes, pw), sections = setOf(BackupSection.SECRETS))
         assertNull(dst.db.settings().get("device.net.proxy.user"))
         assertEquals(Attempt.Ok, dst.checkLockSecret("1234"))
+    }
+
+    @Test fun anExtensionSecretTravelsOnlyInAnEncryptedBackup() = runTest {
+        val src = testLibrary()
+        src.db.settings().put(Setting(extensionSecretKey("e", "password"), "pw"))
+        val plain = testLibrary()
+        plain.restoreBackup(plain.previewRestore(src.exportBackup(DEFAULT_BACKUP_SECTIONS)))
+        assertNull(plain.db.settings().get(extensionSecretKey("e", "password")))
+        val dst = testLibrary()
+        dst.restoreBackup(dst.previewRestore(src.exportBackup(all, pw, fast), pw), sections = all)
+        assertEquals("pw", dst.db.settings().get(extensionSecretKey("e", "password")))
+        assertNull(dst.db.settings().get(extensionSettingKey("e", "password")))
     }
 
     @Test fun anUntickedSecretsSectionIsNotRestored() = runTest {

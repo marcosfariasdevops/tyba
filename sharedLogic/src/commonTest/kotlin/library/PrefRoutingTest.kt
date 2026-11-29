@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
@@ -36,6 +37,7 @@ class PrefRoutingTest {
         for (p in AllPrefs.filter { it.scope == PrefScope.SYNCED }) assertEquals(BackupSection.SETTINGS, backupSectionOf(p.key), p.key)
         val secrets = listOf(AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, ProxyUserPref, ProxyPasswordPref)
         for (p in secrets) assertEquals(BackupSection.SECRETS, backupSectionOf(p.key), p.key)
+        assertEquals(BackupSection.SECRETS, backupSectionOf(extensionSecretKey(SAMPLE_ID, "password")))
         assertEquals(BackupSection.PERSONALIZATION, backupSectionOf(ThemeModePref.key))
         assertEquals(BackupSection.NETWORK, backupSectionOf(ProxyPref.key))
         assertEquals(BackupSection.NETWORK, backupSectionOf(relayRoutePref(SAMPLE_ID).key))

@@ -5,6 +5,7 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isExtensionSecretKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
@@ -41,11 +42,11 @@ private val PERSONALIZATION_KEYS = listOf(
 )
 
 /**
- * The backup section a setting travels in (ADR 0085, 0086): Secrets for the proxy login and the app lock, App settings for a synced key,
+ * The backup section a setting travels in (ADR 0085, 0086): Secrets for the proxy login, the app lock and extension secret settings (ADR 0121), App settings for a synced key,
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
-    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS -> BackupSection.SECRETS
+    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || isExtensionSecretKey(key) -> BackupSection.SECRETS
     PrefScope.of(key) == PrefScope.SYNCED -> BackupSection.SETTINGS
     !key.startsWith(DEVICE_PREFIX) -> null
     key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
@@ -505,13 +506,14 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
 
 /**
  * The Secrets section, only ever in an encrypted file (ADR 0086). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code.
+ * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0121).
  */
 @Serializable internal data class BSecrets(
     val proxy: String? = null,
     val proxyLogin: Map<String, String> = emptyMap(),
     val lock: Map<String, String> = emptyMap(),
     val extensionStore: List<BStored> = emptyList(),
+    val extensionSecrets: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -533,6 +535,7 @@ private fun secrets() = backupTable(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
             proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
             lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
+            extensionSecrets = settings.filter { isExtensionSecretKey(it.key) }.associate { it.key to it.value },
             extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
         )
     },
@@ -541,6 +544,7 @@ private fun secrets() = backupTable(
         for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) db.settings().put(Setting(k, v))
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
+    for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) db.settings().put(Setting(k, v))
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)

@@ -37,13 +37,13 @@ public fun interface HttpFetcher {
 
 private const val MAX_REDIRECTS = 5
 
-public class AllowlistedHttp(private val domains: List<String>, private val inner: HttpFetcher) {
+public class AllowlistedHttp(private val domains: List<String>, private val exactHosts: List<String> = emptyList(), private val inner: HttpFetcher) {
     public suspend fun fetch(request: HttpRequest): HttpResponse {
         var req = request
         repeat(MAX_REDIRECTS + 1) {
             // why: the URL is re-serialized from the parse we checked, so the engine cannot read a different host
             val url = runCatching { Url(req.url) }.getOrElse { throw ExtensionRejected("bad url: ${req.url}") }
-            if (!isAllowed(url, domains)) throw ExtensionRejected("host not in manifest domains: ${url.host}")
+            if (!isAllowed(url, domains) && !allowedExactly(url)) throw ExtensionRejected("host not in manifest domains: ${url.host}")
             req = req.copy(url = url.toString())
             val res = inner.fetchWithoutRedirects(req)
             val location = res.headers["location"]
@@ -53,6 +53,9 @@ public class AllowlistedHttp(private val domains: List<String>, private val inne
         }
         throw ExtensionRejected("too many redirects from ${request.url}")
     }
+
+    // why: a server setting's IP literal or single-label host is matched as itself, never as a parent domain (ADR 0121)
+    private fun allowedExactly(url: Url): Boolean = url.protocol.name in setOf("http", "https") && url.host.lowercase().removeSurrounding("[", "]").trimEnd('.') in exactHosts
 }
 
 // why: the QuickJS memory limit does not cover the host side, where the body is held before it reaches the script.

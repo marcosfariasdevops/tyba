@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -14,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
@@ -91,6 +94,15 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
+/** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0121). */
+internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<String, String> {
+    for ((k, v) in settings) {
+        val spec = m.settings.firstOrNull { it.key == k } ?: throw IllegalArgumentException("${m.id} declares no setting $k")
+        if (spec.type == SETTING_SERVER) normalizeServerUrl(v)
+    }
+    return settings
+}
+
 suspend fun record(
     ext: VerifiedExtension,
     call: String,
@@ -103,7 +115,9 @@ suspend fun record(
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings, sourceId = sourceId).use { it.invoke(call, args) }
-    return Recording(call, args, exchanges, output, grants, settings = settings, sourceId = sourceId)
+    // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
+    val kept = settings.filterKeys { k -> ext.manifest.settings.none { it.key == k && it.type == SETTING_SECRET } }
+    return Recording(call, args, exchanges, output, grants, settings = kept, sourceId = sourceId)
 }
 
 private suspend fun recordChat(
@@ -160,7 +174,7 @@ suspend fun recordChatLive(
 
 class ReplayFailure(message: String) : Exception(message)
 
-suspend fun replay(ext: VerifiedExtension, rec: Recording) {
+suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String, String> = emptyMap()) {
     val unused = rec.exchanges.toMutableList()
     // why: an extension's parallel requests (Promise.all) reach this from several threads at once
     val offline = HttpFetcher { req ->
@@ -169,7 +183,7 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording) {
         } ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
         hit.response
     }
-    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings, sourceId = rec.sourceId).use { rt ->
+    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings + settings, sourceId = rec.sourceId).use { rt ->
         val output = rt.invoke(rec.call, rec.args)
         if (output != rec.output) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")
