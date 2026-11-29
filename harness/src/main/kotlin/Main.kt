@@ -22,7 +22,9 @@ private const val USAGE = """usage: tyba-harness <command>
                                             to the extensions that declare the key; a value "@env:NAME" reads environment variable NAME
   record [--grant=<host>]... [--setting=<key>=<value>]... [--source=<id>] <ext-dir> <name> <call> [arg...]
                                             run a call live and save tests/<name>.json ("-" is a null arg);
-                                            secret settings are used but not saved
+                                            secret settings are used but not saved: their literal and URL-encoded values are
+                                            replaced by placeholders, a derived form (base64 Basic header, hash) is not, so read
+                                            the recording before you commit it
   record-chat [--grant=<host>]... [--source=<id>] [--seconds=<n>] [--frames=<file>] <ext-dir> <name> <item-id>
                                             connect to the item's chat and record what arrives for n seconds (default 30),
                                             or parse the frames in <file> instead (one per line, a blank line ends a batch;

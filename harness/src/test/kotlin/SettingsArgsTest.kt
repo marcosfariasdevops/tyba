@@ -48,6 +48,22 @@ class SettingsArgsTest {
         assertTrue("password" in e.message.orEmpty())
     }
 
+    @Test fun redactionCoversWhatEncodeUriComponentLeavesUnescaped() = runTest {
+        val ext = VerifiedExtension(manifest, bundle)
+        val rec = record(ext, "search", listOf("q"), live, settings = mapOf("password" to "hunter2!'(x)~"))
+        val saved = json.encodeToString(rec)
+        assertFalse("hunter2" in saved)
+        replay(ext, rec, mapOf("password" to "hunter2!'(x)~"))
+    }
+
+    @Test fun aSecretInTheOutputOrArgumentsIsRedactedToo() = runTest {
+        val echo = """globalThis.extension = { async search(q) { return { items: [{ id: settings.get("password"), type: "video", title: q, url: "https://example.org/v" }] }; } };"""
+        val ext = VerifiedExtension(manifest, echo)
+        val rec = record(ext, "search", listOf("s3cret"), live, settings = mapOf("password" to "s3cret"))
+        assertFalse("s3cret" in json.encodeToString(rec))
+        replay(ext, rec, mapOf("password" to "s3cret"))
+    }
+
     @Test fun replayAllAppliesASettingOnlyToManifestsThatDeclareIt() = runTest {
         val dir = File(createTempDirectory("ext").toString())
         File(dir, "dist").mkdirs()

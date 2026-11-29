@@ -119,16 +119,24 @@ suspend fun record(
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
     val kept = settings - secrets.keys
-    return Recording(call, args, exchanges.map { it.mapText { t -> redact(t, secrets) } }, output, grants, settings = kept, sourceId = sourceId)
+    val savedOutput = json.parseToJsonElement(redact(json.encodeToString(output), secrets))
+    return Recording(call, args.map { a -> a?.let { redact(it, secrets) } }, exchanges.map { it.mapText { t -> redact(t, secrets) } }, savedOutput, grants, settings = kept, sourceId = sourceId)
 }
 
 private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
 
-/** The ways a secret value can appear in a request: raw, form-encoded (`+` for a space) and percent-encoded (`%20`, what encodeURIComponent writes). */
+/**
+ * The ways a secret value can appear in a request: raw, form-encoded (`+` for a space), percent-encoded (`%20`) and as
+ * encodeURIComponent writes it (which leaves `! ' ( ) ~` as they are). A derived form (base64, a hash) is not covered (ADR 0121).
+ */
 private fun encodings(v: String): List<Pair<String, String>> {
     val form = URLEncoder.encode(v, Charsets.UTF_8)
-    return listOf("" to v, ":form" to form, ":uri" to form.replace("+", "%20"))
+    val uri = form.replace("+", "%20")
+    val js = JS_KEPT.entries.fold(uri) { acc, (escaped, kept) -> acc.replace(escaped, kept) }
+    return listOf("" to v, ":form" to form, ":uri" to uri, ":js" to js).distinctBy { it.second }
 }
+
+private val JS_KEPT = mapOf("%21" to "!", "%27" to "'", "%28" to "(", "%29" to ")", "%7E" to "~")
 
 private fun Exchange.mapText(f: (String) -> String) = Exchange(
     HttpRequest(f(request.url), request.method, request.headers.mapValues { f(it.value) }, request.body?.let(f), request.binary),
@@ -213,9 +221,11 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
         } ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
         hit.response
     }
+    val args = rec.args.map { a -> a?.let { restore(it, values) } }
+    val expected = json.parseToJsonElement(restore(json.encodeToString(rec.output), values))
     ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings + settings, sourceId = rec.sourceId).use { rt ->
-        val output = rt.invoke(rec.call, rec.args)
-        if (output != rec.output) {
+        val output = rt.invoke(rec.call, args)
+        if (output != expected) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")
         }
         if (rec.chatBatches.size != rec.chatOutputs.size) {
