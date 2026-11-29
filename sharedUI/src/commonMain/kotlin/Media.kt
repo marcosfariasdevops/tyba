@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -351,6 +352,7 @@ internal fun Thumbnail(
                 type == ContentType.MUSIC -> Icons.Default.MusicNote
                 type == ContentType.LIVE -> Icons.Default.Sensors
                 type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+                type == ContentType.BOOK -> Icons.Default.AutoStories
                 else -> Icons.Default.PlayArrow
             }
             // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place

@@ -4,6 +4,7 @@
     <string name="browse_type_music">Music</string>
     <string name="browse_type_podcast">Podcasts</string>
     <string name="browse_type_comic">Comics</string>
+    <string name="browse_type_book">Books</string>
     <string name="browse_sources">Sources</string>
     <plurals name="browse_sections">
         <item quantity="one">%1$d section</item>

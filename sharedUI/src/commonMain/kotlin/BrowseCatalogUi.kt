@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -94,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
@@ -166,6 +168,7 @@ internal fun typeIcon(t: ContentType): ImageVector = when (t) {
     ContentType.LIVE -> Icons.Default.LiveTv
     ContentType.MUSIC -> Icons.Default.MusicNote
     ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+    ContentType.BOOK -> Icons.Default.AutoStories
     ContentType.PODCAST -> Icons.Default.Mic
     ContentType.VIDEO -> Icons.Default.VideoLibrary
 }
@@ -179,6 +182,7 @@ internal fun browseTypeName(t: ContentType): String = stringResource(
         ContentType.MUSIC -> Res.string.browse_type_music
         ContentType.PODCAST -> Res.string.browse_type_podcast
         ContentType.COMIC -> Res.string.browse_type_comic
+        ContentType.BOOK -> Res.string.browse_type_book
     },
 )
 
@@ -284,7 +288,7 @@ private const val LIST_SHELF_ROWS = 4
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
 private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
     val n = density?.columns ?: return when (type) {
-        ContentType.COMIC, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
+        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
         else -> if (width < 600.dp) 260.dp else 300.dp
     }
     return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2

@@ -22,6 +22,9 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     /** The comic chapter open in the reader, which covers the app while it is set (ADR 0069). */
     var reading by mutableStateOf<PlayItem?>(null)
 
+    /** The book entry open in the book reader, which covers the app while it is set (ADR 0122). */
+    var readingBook by mutableStateOf<PlayItem?>(null)
+
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
 
@@ -44,7 +47,16 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             Opening.Read -> {
                 expanded = false
                 controller.engine.pause()
+                readingBook = null
                 reading = item
+            }
+
+            // why: the book reader covers the app like the comic reader, and only one reader is ever open
+            Opening.ReadBook -> {
+                expanded = false
+                controller.engine.pause()
+                reading = null
+                readingBook = item
             }
 
             is Opening.SeriesPage -> showSeries(opening)

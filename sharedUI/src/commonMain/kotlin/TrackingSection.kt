@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
@@ -162,7 +163,7 @@ private fun TrackStatus.label(type: ContentType?): StringResource = when (type) 
         TrackStatus.DROPPED -> Res.string.tracking_dropped
     }
 
-    ContentType.COMIC -> when (this) {
+    ContentType.COMIC, ContentType.BOOK -> when (this) {
         TrackStatus.CURRENT -> Res.string.tracking_reading
         TrackStatus.PLANNED -> Res.string.tracking_plan_read
         TrackStatus.COMPLETED -> Res.string.tracking_read
@@ -192,6 +193,7 @@ internal fun trackStatusLabel(status: TrackStatus, type: ContentType?): String =
 
 private fun ContentType.kindLabel(): StringResource = when (this) {
     ContentType.COMIC -> Res.string.tracking_type_comics
+    ContentType.BOOK -> Res.string.tracking_type_books
     ContentType.PODCAST, ContentType.MUSIC -> Res.string.tracking_type_podcasts
     else -> Res.string.tracking_type_series
 }

@@ -389,6 +389,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_mal_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_auto_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_music
@@ -458,6 +459,7 @@ internal class Setting private constructor(
         val trackingScalePodcast = add(SettingsSection.HISTORY, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
         val trackingScaleMusic = add(SettingsSection.HISTORY, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
         val trackingScaleComic = add(SettingsSection.HISTORY, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
+        val trackingScaleBook = add(SettingsSection.HISTORY, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))

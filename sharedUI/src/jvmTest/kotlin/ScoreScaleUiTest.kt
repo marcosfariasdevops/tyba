@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -31,7 +33,7 @@ class ScoreScaleUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { PlaybackSettings(library, SettingsSection.HISTORY) } }
         waitForIdle()
-        listOf("Series and videos", "Podcasts", "Music", "Comics").forEach { onNodeWithText(it).assertExists() }
-        onNodeWithText("5 stars").assertExists()
+        listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
+        onAllNodesWithText("5 stars").assertCountEquals(2)
     }
 }
