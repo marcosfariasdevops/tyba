@@ -144,10 +144,63 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val base = seqBase(this)
                 usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
                     st.bindLong(1, base)
-                    st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
+                    st.bindText(2, jsonList(tables))
                     st.step()
                 }
                 syncCounter(this)
+            }
+        }
+    }
+
+    /**
+     * For a type turned back on after the tombstone lifetime (ADR 0113): this device's live entries of [tables] lose to any peer's row and are
+     * not sent (timestamp 0), and its tombstones of them get new numbers so they still go out.
+     */
+    public suspend fun distrust(tables: Set<String>) {
+        if (tables.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                usePrepared("UPDATE sync_log SET ts = 0 WHERE deleted = 0 AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                    st.bindText(1, jsonList(tables))
+                    st.step()
+                }
+                val base = seqBase(this)
+                usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE deleted = 1 AND tbl IN (SELECT value FROM json_each(?2))") { st ->
+                    st.bindLong(1, base)
+                    st.bindText(2, jsonList(tables))
+                    st.step()
+                }
+                syncCounter(this)
+            }
+        }
+    }
+
+    /**
+     * Removes the rows of [tables] whose entry is still distrusted and was written by another device, once a peer's full pull of them is in:
+     * the peer did not have them, so they were deleted elsewhere. Deleted without tombstones, children first. Returns how many rows went.
+     */
+    internal suspend fun dropDistrusted(tables: Set<String>): Int {
+        if (tables.isEmpty()) return 0
+        return db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                withoutSyncDeletes {
+                    var removed = 0
+                    for (t in Tables.synced.filter { it.name in tables }.asReversed()) {
+                        val cols = columns(this, t.name)
+                        val table = quoted(t.name)
+                        execSQL("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrustedElsewhere("L.")})")
+                        removed += usePrepared("SELECT changes()") { st ->
+                            st.step()
+                            st.getLong(0).toInt()
+                        }
+                    }
+                    // why: entries whose row a cascade already took, or that never had one here
+                    usePrepared("DELETE FROM sync_log WHERE ${distrustedElsewhere("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                        st.bindText(1, jsonList(tables))
+                        st.step()
+                    }
+                    removed
+                }
             }
         }
     }
@@ -407,6 +460,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     internal suspend fun logged(table: String, pk: String): SyncLogEntry? = dao.entry(table, pk)
 }
+
+private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+// why: plan 002.1 drops this condition once a full pull also carries the receiver's own rows; until then this device's own distrusted rows stay
+private const val NOT_OWN = "!= (SELECT device FROM sync_state WHERE id = 0)"
+
+/** A distrusted live entry (ADR 0113) that another device wrote; [prefix] is the log's alias with its dot, or empty. */
+private fun distrustedElsewhere(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0 AND ${prefix}device $NOT_OWN"
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000
