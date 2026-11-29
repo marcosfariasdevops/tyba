@@ -83,6 +83,9 @@ class LinkedTextTest {
         return lib
     }
 
+    // why: a click resolves the link through the extension's QuickJS runtime, which waitForIdle does not wait for (#384)
+    private fun ComposeUiTest.awaitText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     private fun ComposeUiTest.show(lib: Library, text: String, uris: Uris, opened: MutableList<ChannelRoute> = mutableListOf()) = setContent {
         TestHost(lib, shell = testShell(openChannel = { opened += it })) {
             CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, LinkContext(null)) }
@@ -118,10 +121,12 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://www.elsewhere.test/page", uris)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
+        awaitText(s(Res.string.link_dont_ask, "elsewhere.test"))
         onNodeWithText(s(Res.string.link_dont_ask, "elsewhere.test")).performClick()
         onNodeWithText(s(Res.string.link_open)).performClick()
         assertEquals(listOf("https://www.elsewhere.test/page"), uris.opened)
         onNodeWithText("https://www.elsewhere.test/page").performClick()
+        waitUntil(timeoutMillis = 15_000) { uris.opened.size == 2 }
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
     }
 
@@ -131,6 +136,7 @@ class LinkedTextTest {
         val uris = Uris()
         show(lib, "https://elsewhere.test/page", uris)
         onNodeWithText("https://elsewhere.test/page").performClick()
+        awaitText(s(Res.string.common_cancel))
         onNodeWithText(s(Res.string.common_cancel)).performClick()
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
         assertEquals(emptyList(), uris.opened)
