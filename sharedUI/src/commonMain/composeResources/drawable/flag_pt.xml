@@ -11,11 +11,11 @@
         android:pathData="M197 0v342H0V0z"/>
     <path
         android:fillColor="#FFFFFF00"
-        android:pathData="M197.1 107a64 64 0 1 0 0 128 64 64 0 1 0 0-128"/>
+        android:pathData="M133.1 171a64 64 0 1 0 128 0 64 64 0 1 0 -128 0"/>
     <path
         android:fillColor="#FFFF0000"
-        android:pathData="M161.1 139v40c0 19.9 16.1 36 36 36s36-16.1 36-36v-40z"/>
+        android:pathData="M161.1 139v40c0 19.9 16.1 36 36 36s36-16.1 36-36v-40h-72z"/>
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M197.1 191c-6.6 0-12-5.4-12-12v-16h24v16c0 6.6-5.3 12-12 12"/>
+        android:pathData="M197.1 191c-6.6 0-12-5.4-12-12v-16h24v16c0 6.6-5.3 12-12 12z"/>
 </vector>
