@@ -7,12 +7,12 @@ Extensions for self-hosted servers (Jellyfin, Plex, Subsonic, OPDS) need the ser
 
 ## Decision
 - **Three new setting types** (extension API 1.33.0). A host that does not know a type skips it, as before.
-  - `server`: an http(s) URL with an optional port and path. Only a manifest with `userDomains: true` may declare one. Saving it grants its host to the extension, like a user grant, and removing it drops that grant. Here the host may also be an IPv4 or IPv6 literal or a single-label LAN name, matched exactly, never as a parent domain. `settings.get` returns the normalised URL.
+  - `server`: an http(s) URL with an optional port and path. Only a manifest with `userDomains: true` may declare one. A `server` has no manifest `default`: only a value the user saved grants its host, like a user grant, and removing it drops that grant. Here the host may also be an IPv4 or IPv6 literal or a single-label LAN name, matched exactly, never as a parent domain. `settings.get` returns the normalised URL.
   - `text`: one plain line, such as a user name.
   - `secret`: masked input. Its value goes in the Secrets backup section (only in encrypted backups, ADR 0086), never in logs, crash reports or plain backups.
 - **`settings.get` reads all three**; an extension never writes them. An extension that trades a password for a token keeps the token in `store`, which is already secret as a whole (ADR 0086).
 - **Cleartext warning.** The settings screen warns when a `secret` would be sent to an `http` server whose host is not on a private network (RFC 1918, `fc00::/7`, link-local, loopback, `.local` or a single label).
-- The harness takes settings as `--setting=key=value` for `record` and `replay`; `record` leaves `secret` values out of the recording, so `replay` is given them the same way.
+- The harness takes settings as `--setting=key=value` for `record` and `replay`; `record` replaces every `secret` value in the saved requests with `{{secret:<key>}}` and leaves it out of the saved settings; `replay` is given the value the same way and fails on a placeholder it has no value for. A value `@env:NAME` reads the environment variable `NAME`, so a secret need not appear in a process list or shell history.
 
 ## Alternatives
 - **Grants keep scheme and port.** Changes the meaning of every stored grant, and the extension would still need a login field.

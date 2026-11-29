@@ -18,7 +18,8 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """usage: tyba-harness <command>
   replay [--setting=<key>=<value>]... <ext-dir>...
-                                            run every tests/*.json recording offline; --setting gives the values a recording lacks (secrets)
+                                            run every tests/*.json recording offline; --setting gives the values a recording lacks (secrets),
+                                            to the extensions that declare the key; a value "@env:NAME" reads environment variable NAME
   record [--grant=<host>]... [--setting=<key>=<value>]... [--source=<id>] <ext-dir> <name> <call> [arg...]
                                             run a call live and save tests/<name>.json ("-" is a null arg);
                                             secret settings are used but not saved
@@ -121,15 +122,21 @@ private fun usage(): Int {
     return 2
 }
 
-// why: the key is the text between the first and second `=`, the value everything after the second, so a value may hold `=`
-private fun settingsOf(opts: List<String>): Map<String, String> = opts.filter { it.startsWith("--setting=") }.associate { it.removePrefix("--setting=").substringBefore('=') to it.substringAfter('=').substringAfter('=') }
+// why: the key is the text between the first and second `=`, the value everything after the second, so a value may hold `=`; `@env:NAME` reads the environment, keeping a secret out of process lists and shell history
+internal fun settingsOf(opts: List<String>, env: (String) -> String? = System::getenv): Map<String, String> = opts.filter { it.startsWith("--setting=") }.associate {
+    val spec = it.removePrefix("--setting=")
+    val value = spec.substringAfter('=')
+    spec.substringBefore('=') to if (value.startsWith("@env:")) requireNotNull(env(value.removePrefix("@env:"))) { "environment variable ${value.removePrefix("@env:")} is not set" } else value
+}
 
-private suspend fun replayAll(dirs: List<ExtensionDir>, settings: Map<String, String> = emptyMap()): Int {
+internal suspend fun replayAll(dirs: List<ExtensionDir>, settings: Map<String, String> = emptyMap()): Int {
     var failed = 0
     var total = 0
-    for (dir in dirs) {
-        val ext = dir.load()
-        val given = checkedSettings(ext.manifest, settings)
+    val loaded = dirs.map { it to it.load() }
+    val unknown = settings.keys.filter { k -> loaded.none { (_, e) -> e.manifest.settings.any { it.key == k } } }
+    require(unknown.isEmpty()) { "no extension declares setting ${unknown.sorted().joinToString(", ")}" }
+    for ((dir, ext) in loaded) {
+        val given = checkedSettings(ext.manifest, settings.filterKeys { k -> ext.manifest.settings.any { it.key == k } })
         val cases = dir.testsDir.listFiles { f -> f.extension == "json" }.orEmpty().sortedBy { it.name }
         if (cases.isEmpty()) {
             System.err.println("FAIL ${ext.manifest.id}: no recordings in ${dir.testsDir}")

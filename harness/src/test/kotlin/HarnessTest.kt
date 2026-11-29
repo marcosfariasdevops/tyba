@@ -71,6 +71,11 @@ class HarnessTest {
         val secretExt = VerifiedExtension(selfHosted.copy(domains = listOf("example.org")), secretBundle)
         val rec = record(secretExt, "search", listOf("cats"), live, settings = mapOf("password" to "pw"))
         assertTrue("password" !in rec.settings)
+        val saved = json.encodeToString(rec)
+        assertTrue("pw=pw" !in saved && "{{secret:password}}" in saved)
+        val reread = json.decodeFromString<Recording>(saved)
+        assertFailsWith<ReplayFailure> { replay(secretExt, reread) }
+        replay(secretExt, reread, mapOf("password" to "pw"))
         assertFailsWith<ReplayFailure> { replay(secretExt, rec) }
         replay(secretExt, rec, mapOf("password" to "pw"))
     }

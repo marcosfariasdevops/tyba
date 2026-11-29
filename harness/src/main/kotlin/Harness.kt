@@ -30,6 +30,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.io.File
+import java.net.URLEncoder
 import java.security.SecureRandom
 import kotlin.io.encoding.Base64
 
@@ -116,8 +117,36 @@ suspend fun record(
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings, sourceId = sourceId).use { it.invoke(call, args) }
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
-    val kept = settings.filterKeys { k -> ext.manifest.settings.none { it.key == k && it.type == SETTING_SECRET } }
-    return Recording(call, args, exchanges, output, grants, settings = kept, sourceId = sourceId)
+    val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
+    val kept = settings - secrets.keys
+    return Recording(call, args, exchanges.map { it.mapText { t -> redact(t, secrets) } }, output, grants, settings = kept, sourceId = sourceId)
+}
+
+private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
+
+/** The ways a secret value can appear in a request: raw, form-encoded (`+` for a space) and percent-encoded (`%20`, what encodeURIComponent writes). */
+private fun encodings(v: String): List<Pair<String, String>> {
+    val form = URLEncoder.encode(v, Charsets.UTF_8)
+    return listOf("" to v, ":form" to form, ":uri" to form.replace("+", "%20"))
+}
+
+private fun Exchange.mapText(f: (String) -> String) = Exchange(
+    HttpRequest(f(request.url), request.method, request.headers.mapValues { f(it.value) }, request.body?.let(f), request.binary),
+    HttpResponse(f(response.url), response.status, response.headers.mapValues { f(it.value) }, f(response.body)),
+)
+
+/** Swaps each secret value in [text], in every encoding, for its placeholder. */
+private fun redact(text: String, secrets: Map<String, String>): String = secrets.entries.filter { it.value.isNotEmpty() }.fold(text) { t, (k, v) ->
+    encodings(v).sortedByDescending { it.second.length }.fold(t) { acc, (tag, form) -> acc.replace(form, placeholder(k, tag)) }
+}
+
+private val PLACEHOLDER = Regex("""\{\{secret:[^}]*}}""")
+
+/** Swaps each placeholder in [text] for its value in [values]; a placeholder with no value fails the replay. */
+private fun restore(text: String, values: Map<String, String>): String {
+    val out = values.entries.fold(text) { t, (k, v) -> encodings(v).fold(t) { acc, (tag, form) -> acc.replace(placeholder(k, tag), form) } }
+    PLACEHOLDER.find(out)?.let { throw ReplayFailure("recording needs a value for ${it.value}; pass --setting=${it.value.removePrefix("{{secret:").removeSuffix("}}").substringBefore(':')}=<value>") }
+    return out
 }
 
 private suspend fun recordChat(
@@ -175,7 +204,8 @@ suspend fun recordChatLive(
 class ReplayFailure(message: String) : Exception(message)
 
 suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String, String> = emptyMap()) {
-    val unused = rec.exchanges.toMutableList()
+    val values = rec.settings + settings
+    val unused = rec.exchanges.map { it.mapText { t -> restore(t, values) } }.toMutableList()
     // why: an extension's parallel requests (Promise.all) reach this from several threads at once
     val offline = HttpFetcher { req ->
         val hit = synchronized(unused) {
