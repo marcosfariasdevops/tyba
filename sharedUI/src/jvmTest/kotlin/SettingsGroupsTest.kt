@@ -9,7 +9,7 @@ class SettingsGroupsTest {
             CategoryGroup.WATCHING to listOf(SettingsCategory.PLAYBACK, SettingsCategory.DISTRACTIONS),
             CategoryGroup.READING to listOf(SettingsCategory.READER),
             CategoryGroup.LIBRARY to listOf(SettingsCategory.DATA, SettingsCategory.DOWNLOADS, SettingsCategory.UPDATES, SettingsCategory.EXTENSIONS),
-            CategoryGroup.INTEGRATIONS to listOf(SettingsCategory.TRACKERS, SettingsCategory.YOUTUBE),
+            CategoryGroup.INTEGRATIONS to listOf(SettingsCategory.TRACKERS, SettingsCategory.YOUTUBE, SettingsCategory.ANISKIP),
             CategoryGroup.DEVICES to listOf(SettingsCategory.DEVICES),
             CategoryGroup.APP to listOf(SettingsCategory.LANGUAGE, SettingsCategory.APPEARANCE, SettingsCategory.ACCESSIBILITY, SettingsCategory.DATA_SAVER, SettingsCategory.PRIVACY, SettingsCategory.SHORTCUTS),
             CategoryGroup.ABOUT to listOf(SettingsCategory.ABOUT),
@@ -27,5 +27,10 @@ class SettingsGroupsTest {
     @Test fun theYouTubeCategoryHoldsItsThreeSections() = assertEquals(
         listOf(SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD),
         SettingsCategory.YOUTUBE.sections,
+    )
+
+    @Test fun theAniSkipCategoryHoldsItsSection() = assertEquals(
+        listOf(SettingsSection.ANISKIP),
+        SettingsCategory.ANISKIP.sections,
     )
 }

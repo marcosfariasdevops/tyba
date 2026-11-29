@@ -1,0 +1,8 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="settings_aniskip_hint">Tempos de abertura e encerramento de animes, desligado até você ligar</string>
+    <string name="aniskip_enable">Usar o AniSkip</string>
+    <string name="aniskip_enable_hint">Tempos de abertura, encerramento e recapitulação de episódios de anime, enviados pela comunidade</string>
+    <string name="aniskip_privacy">Ligado, o AniSkip recebe o id do MyAnimeList e o número de cada episódio de anime que você assiste de uma obra ligada ao MyAnimeList ou ao AniList. Para uma ligação com o AniList, o AniList é consultado antes para obter o id do MyAnimeList. Somente leitura: nada é enviado.</string>
+    <string name="segment_recap">Recapitulação</string>
+</resources>
