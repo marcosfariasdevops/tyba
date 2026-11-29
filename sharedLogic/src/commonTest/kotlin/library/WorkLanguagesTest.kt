@@ -52,6 +52,10 @@ class WorkLanguagesTest {
         assertEquals(listOf("pt-br"), effectiveWorkLanguages("PT-BR", global, listOf("ja", "pt-br")))
     }
 
+    @Test fun aPickKeepsItsOwnOrder() {
+        assertEquals(listOf("en", "ja"), effectiveWorkLanguages("en,ja", global, listOf("ja", "en")))
+    }
+
     @Test fun aPickTheWorkNoLongerListsFallsBackToTheDefault() {
         assertEquals(listOf("en"), effectiveWorkLanguages("ko", global, listOf("ja", "en")))
     }
