@@ -1,8 +1,8 @@
 ---
-id: 002.4
+id: 003.3
 title: "Settings: the extension page scrolls on Android"
-wave: 002
-depends_on: []
+wave: 003
+depends_on: [002.3]
 ---
 
 ## Goal
@@ -10,7 +10,7 @@ Issue #398. On Android the page of one extension (Settings > Extensions > Instal
 
 ## Scope
 In: find the cause with a failing UI test, fix it in `ExtensionPage.kt` / `ExtensionSettings.kt`.
-Not in: `SettingsScreen.kt` (plan 002.3 owns it in this wave; `SettingsPage` there already scrolls every other category correctly). If the cause turns out to be in `SettingsScreen.kt` or `AdaptiveLayout.kt`, do not edit them: stop, commit the red test as `@Ignore`d with a comment naming the cause, and report it in the pull request description so the orchestrator can schedule it after 002.3.
+Runs after 002.3 (merged), so `SettingsScreen.kt` may be edited if the cause is there; merge the base into the branch first.
 
 ## Files
 - `sharedUI/src/commonMain/kotlin/ExtensionPage.kt`
@@ -63,5 +63,5 @@ tyba-gradle :sharedUI:lintAndroidMain
 
 ## Risks
 - The root cause is not proven by reading code: every layout in the path looks scrollable. If the JVM tests are green, the bug is Android-specific (touch input, nested scroll, insets) and the fix is a best reproduction; say so in the PR and leave "scroll the extension page on a real phone, portrait and landscape" to the final manual test list.
-- If the cause is in `SettingsScreen.kt` (shared `SettingsPage`, the `barScroll` nested-scroll connection, the detail pane), this plan must not edit it (plan 002.3 does): hand it back as described in Scope.
+- If the cause is in `SettingsScreen.kt` (shared `SettingsPage`, the `barScroll` nested-scroll connection, the detail pane), fix it there without undoing 002.3's search focus change.
 - `requestedExtensionPage` is a process-wide state: reset it to null at the start of each test.
