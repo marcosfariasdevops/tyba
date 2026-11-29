@@ -122,9 +122,9 @@
     <string name="series_season_per_group_hint">How many episodes each group holds when the source has no seasons</string>
     <string name="series_organize">Organize in…</string>
     <string name="series_organize_default">Default (%1$s)</string>
-    <string name="series_volume_organize_over_source">Also over the source\'s volumes</string>
-    <string name="series_season_organize_over_source">Also over the source\'s seasons</string>
+    <string name="series_volume_organize_over_source">Also over the source's volumes</string>
+    <string name="series_season_organize_over_source">Also over the source's seasons</string>
     <string name="series_organize_over_source_hint">Use these groups even when the source sends its own</string>
-    <string name="series_volume_organize_own">Your own volumes are shown instead. Restore the source\'s volumes to use these groups.</string>
-    <string name="series_season_organize_own">Your own seasons are shown instead. Restore the source\'s seasons to use these groups.</string>
+    <string name="series_volume_organize_own">Your own volumes are shown instead. Restore the source's volumes to use these groups.</string>
+    <string name="series_season_organize_own">Your own seasons are shown instead. Restore the source's seasons to use these groups.</string>
 </resources>
