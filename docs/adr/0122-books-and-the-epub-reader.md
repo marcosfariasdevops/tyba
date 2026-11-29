@@ -18,7 +18,7 @@ There is no WebView in the app, and the reader has to be one Compose Multiplatfo
 - Inside the app an opened entry is a book document: its title, authors, language, description and reading direction, its chapters in reading order (each a list of blocks), and its table of contents. A block is a heading, a paragraph, a list item, preformatted text, an image or a rule. Its text is a list of runs with marks (bold, italic, underline, strike, code, superscript, subscript, small) and an optional link.
 - Opening, following, the Feed, new-chapter notifications, Updates, tracking (statuses named Reading as for comics, a score scale of its own per [0098](0098-score-scale-per-media-type.md)), groups, smart playlists, backup and sync use the series paths unchanged. Books are not pushed to AniList or MyAnimeList ([0097](0097-anilist-and-myanimelist-write-only-sync.md)).
 - A book entry is read, not played. It never joins the queue, it has no like, dislike or watch later, and it has no audio-only download. Like a comic, it has no bookmarks.
-- Browse has a Books type in its type bar ([0100](0100-browse-by-type.md)), and a book's series page has the same volume shelf as a comic's ([0080](0080-a-comics-volumes-are-a-shelf-of-covers.md), [0114](0114-every-work-is-a-shelf-grouped-by-presets.md)).
+- Browse has a Books type in its type bar ([0100](0100-browse-by-type.md)), and a book's series page has the same volume shelf as a comic's ([0080](0080-comic-volume-shelf.md), [0114](0114-every-work-is-a-shelf-grouped-by-presets.md)).
 
 ### API 1.34.0 (additive)
 - `ContentType.BOOK`. `Manifest.types`, `SourceSpec.types` and `FeedSection.type` may name it.
