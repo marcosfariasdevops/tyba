@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Setting
@@ -50,8 +52,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -75,6 +79,42 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun rss(id: String, type: ContentType = ContentType.PODCAST) = PlayItem(RSS_SOURCE, id, type, "T$id", "https://x/$id.mp3")
+
+/** A queue over [items] whose pointer moves like Queue.kt's, with a gate on the move so a test can interrupt a load between the move and the start. */
+private class GatedSource(val items: List<PlayItem>, var pointer: Int) : NavigationSource {
+    val moved = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    var gateAdvance = false
+    var gateRetreat = false
+
+    override val queue = MutableStateFlow(emptyList<QueueEntry>())
+
+    override suspend fun advanceQueue(): PlayItem? {
+        if (pointer + 1 >= items.size) return null
+        pointer++
+        if (gateAdvance) {
+            moved.complete(Unit)
+            gate.await()
+        }
+        return items[pointer]
+    }
+
+    override suspend fun retreatQueue(playing: PlayItem): PlayItem? {
+        if (gateRetreat) {
+            moved.complete(Unit)
+            // why: the move is already made when the interrupt arrives, so the gate does not observe the cancellation
+            withContext(NonCancellable) { gate.await() }
+        }
+        if (pointer <= 0 || items[pointer].itemId != playing.itemId) return null
+        pointer--
+        return items[pointer]
+    }
+
+    override suspend fun nextEntry(np: NowPlaying): PlayItem? = null
+    override suspend fun previousEntry(np: NowPlaying): PlayItem? = null
+    override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage? = null
+    override suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage? = null
+}
 
 private const val SEG_BUNDLE = """globalThis.extension = {
   detail(id) { return { item: { id, type: "video", title: "D", url: "https://e/" + id }, description: "desc", chapters: [{ title: "Ch", startSeconds: 0 }] }; },
@@ -214,6 +254,78 @@ class ControllerTest {
         c.onState(EngineState(loaded = true, started = true, playing = true, positionMillis = 40_000, durationMillis = 600_000))
         c.onState(EngineState(loaded = true, started = true, playing = false, positionMillis = 41_000, durationMillis = 600_000))
         assertNull(l.row("a"))
+    }
+
+    private suspend fun Library.sql(vararg statements: String) = db.useWriterConnection { tx ->
+        for (statement in statements) tx.usePrepared(statement) { it.step() }
+    }
+
+    private suspend fun Library.failHistoryWrites() = sql(
+        "CREATE TRIGGER fail_history_i BEFORE INSERT ON history BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        "CREATE TRIGGER fail_history_u BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    )
+
+    private suspend fun Library.allowHistoryWrites() = sql("DROP TRIGGER fail_history_i", "DROP TRIGGER fail_history_u")
+
+    // why: the controller's own collector runs onState on the test scheduler; a pause after playing is the tick that records progress
+    private fun TestScope.recordingTick(e: FakeEngine, position: Long) {
+        e.state.update { it.copy(loaded = true, started = true, playing = true, positionMillis = position - 1_000, durationMillis = 600_000) }
+        runCurrent()
+        e.state.update { it.copy(playing = false, positionMillis = position) }
+        runCurrent()
+    }
+
+    @Test fun aDatabaseErrorDoesNotStopProgressSaves() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("a"))
+        runCurrent()
+        l.failHistoryWrites()
+        recordingTick(e, 31_000)
+        l.allowHistoryWrites()
+        recordingTick(e, 41_000)
+        assertEquals(41_000, l.row("a")!!.positionMillis)
+    }
+
+    @Test fun aFailedSaveDoesNotBlockTheNextItem() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("a"))
+        l.failHistoryWrites()
+        c.play(rss("b"))
+        assertEquals("https://x/b.mp3", e.loaded.last().url)
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+    }
+
+    @Test fun anInterruptedNextKeepsThePointerOnThePlayingItem() = runTest {
+        val items = listOf(rss("a"), rss("b"), rss("c"))
+        val source = GatedSource(items, pointer = 0).also { it.gateAdvance = true }
+        val c = PlayerController(testLibrary(), FakeEngine(), backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile(), source)
+        c.play(items[0])
+        val next = backgroundScope.launch { c.next() }
+        source.moved.await()
+        val previous = backgroundScope.launch { c.previous() }
+        runCurrent()
+        source.gate.complete(Unit)
+        next.join()
+        previous.join()
+        assertEquals(items[source.pointer].itemId, c.nowPlaying.value!!.item.itemId)
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
+    }
+
+    @Test fun anInterruptedPreviousKeepsTheBackStackEntry() = runTest {
+        val items = listOf(rss("a"), rss("b"))
+        val source = GatedSource(items, pointer = -1).also { it.gateRetreat = true }
+        val e = FakeEngine()
+        val c = PlayerController(testLibrary(), e, backgroundScope, { "en" }, kotlin.io.path.createTempDirectory().toFile(), source)
+        c.play(items[0])
+        c.play(items[1])
+        val first = backgroundScope.launch { c.previous() }
+        source.moved.await()
+        val second = backgroundScope.launch { c.previous() }
+        runCurrent()
+        source.gate.complete(Unit)
+        first.join()
+        second.join()
+        assertEquals("a", c.nowPlaying.value!!.item.itemId)
     }
 
     @Test fun watchSessionCountsPlayingTimeOnly() = runTest {
