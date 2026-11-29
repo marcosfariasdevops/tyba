@@ -119,7 +119,7 @@ public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
         withTimeoutOrNull(10_000) {
             val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
                 // why: SponsorBlock has no recap category
-                parameter("categories", SegmentCategory.entries.filter { it != SegmentCategory.RECAP }.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
+                parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
             }.bodyAsText()
             parseSponsorBlock(body, id)
         } ?: emptyList()
@@ -245,3 +245,6 @@ public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
         null
     }
 }
+
+/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0118). */
+public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP
