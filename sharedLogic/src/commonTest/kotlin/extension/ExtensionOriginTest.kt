@@ -39,4 +39,13 @@ class ExtensionOriginTest {
         assertEquals(ExtensionOrigin("Mihon", url), idx.extensions[0].origin)
         assertNull(idx.extensions[1].origin)
     }
+
+    @Test fun aMalformedOriginIsDroppedNotTheEntry() {
+        val entry = """{"id":"a","name":"A","version":"1","manifest":"m","bundle":"b","signature":"s"""
+        val idx = parseIndex("""{"publicKey":"k","extensions":[$entry","origin":"mihon"},$entry","origin":{"name":["x"]}}]}""")
+        assertEquals(2, idx.extensions.size)
+        assertNull(idx.extensions[0].origin)
+        assertNull(idx.extensions[1].origin)
+        assertNull(lenientJson.decodeFromString<Manifest>(manifest("[1]")).origin)
+    }
 }

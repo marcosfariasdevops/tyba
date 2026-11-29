@@ -10,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
 public const val API_VERSION: String = "1.31.0"
@@ -74,12 +75,30 @@ public data class Manifest(
     val languages: List<String> = emptyList(),
     val nsfw: Boolean = false,
     val types: List<ContentType> = emptyList(),
+    @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
 )
 
 /** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
 @Serializable
 public data class ExtensionOrigin(val name: String = "", val url: String? = null)
+
+/** Decodes an [ExtensionOrigin] and turns a malformed one into null, so a bad informative key never rejects a manifest or an index entry. */
+public object LenientOriginSerializer : KSerializer<ExtensionOrigin?> {
+    private val inner = ExtensionOrigin.serializer()
+    override val descriptor: SerialDescriptor = inner.descriptor.nullable
+
+    override fun deserialize(decoder: Decoder): ExtensionOrigin? {
+        val json = decoder as? JsonDecoder ?: return inner.deserialize(decoder)
+        val element = json.decodeJsonElement()
+        return runCatching { json.json.decodeFromJsonElement(inner, element) }.getOrNull()
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun serialize(encoder: Encoder, value: ExtensionOrigin?) {
+        if (value == null) encoder.encodeNull() else encoder.encodeSerializableValue(inner, value)
+    }
+}
 
 /**
  * One of several sources an extension offers (API 1.14.0), shown by the host as its own entry in Browse, search and filters.

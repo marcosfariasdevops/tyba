@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ExtensionOrigin
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LenientOriginSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -20,6 +21,7 @@ public data class IndexEntry(
     val bundle: String,
     val signature: String,
     /** Shown in the repo browser only; the signed manifest's origin is what the installed page shows. Never used for install or trust. */
+    @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
 )
 
