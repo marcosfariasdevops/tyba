@@ -94,7 +94,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Check | Android | Desktop |
 |---|---|---|
 | Off by default; with it on, a cold start shows the lock screen and nothing else | [ ] | [ ] |
-| Android: the prompt opens by itself; fingerprint, face and the screen-lock PIN all unlock, on API 26-27, 28-29 and 30+; with no screen lock the switch is disabled with "Set a screen lock first" | [ ] | n/a |
+| Android: the prompt opens by itself; fingerprint, face and the screen-lock PIN all unlock, on API 29 and 30+; with no screen lock the switch is disabled with "Set a screen lock first" | [ ] | n/a |
 | Android: Overview shows no app content while the lock is on (13+: recents snapshot off; 8-12: FLAG_SECURE, and screenshots of the app come out black; the player's own screenshot still saves) | [ ] | n/a |
 | Desktop: setup shows the recovery code once and Done waits for "I saved this code"; the code sets a new PIN and shows a new code; the old code no longer works | n/a | [ ] |
 | Desktop: 5 wrong tries start a 30 s wait that doubles, and a restart keeps it | n/a | [ ] |

@@ -115,3 +115,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0109](0109-android-lint-on-the-kmp-libraries.md) | Android Lint on the KMP libraries, Android target only, no release-feed rules | Accepted |
 | [0110](0110-one-gate-for-every-module.md) | One gate for every module | Accepted |
 | [0111](0111-drop-mstack.md) | Drop mstack | Accepted |
+| [0112](0112-android-10-minimum-for-tls-1-3-sync.md) | Android 10 minimum for TLS 1.3 sync | Accepted |
