@@ -51,9 +51,9 @@ class BrowseViewShelvesTest {
         )
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.count(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().size
+    private fun androidx.compose.ui.test.ComposeUiTest.count(tag: String) = onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    private fun androidx.compose.ui.test.ComposeUiTest.firstWidth(tag: String): Dp = onAllNodesWithTag(tag)[0].getBoundsInRoot().let { it.right - it.left }
+    private fun androidx.compose.ui.test.ComposeUiTest.firstWidth(tag: String): Dp = onAllNodesWithTag(tag, useUnmergedTree = true)[0].getBoundsInRoot().let { it.right - it.left }
 
     private fun set(lib: Library, density: FeedDensity) = runBlocking { lib.setDensity(LayoutScreen.BROWSE, density) }
 
@@ -112,7 +112,7 @@ class BrowseViewShelvesTest {
             waitForIdle()
             val w = firstWidth("card-thumb")
             assertTrue(w >= 200.dp && w <= 260.dp, "card width $w")
-            val tops = onAllNodesWithTag("card-thumb").fetchSemanticsNodes().map { it.boundsInRoot.top }.toSet()
+            val tops = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.top }.toSet()
             assertEquals(1, tops.size, "cards sit in one row")
         }
     }
