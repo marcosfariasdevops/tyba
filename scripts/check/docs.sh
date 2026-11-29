@@ -3,14 +3,14 @@
 # directory of the repo (or that sits next to the Markdown file, as in a skill), must name a file or directory that
 # exists. CHANGELOG.md and the generated About changelog are history and are left out, and so are paths a build or a
 # tool writes (any `build/` directory and the ones in `generated`). Also fails while docs/adr/README.md is not what
-# scripts/adr-index.sh prints. Prints one line per miss and exits 1 if there is any.
+# scripts/check/adr-index.sh prints. Prints one line per miss and exits 1 if there is any.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
 misses=$(mktemp)
 trap 'rm -f "$misses"' EXIT
 
-generated=' .mstack/plans androidApp/src/release/generated '
+generated=' androidApp/src/release/generated '
 tops=$(git ls-files | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
 
 git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' | while IFS= read -r file; do
@@ -53,7 +53,7 @@ git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' | whi
     done
 done | sort -t: -k1,1 -k2,2n > "$misses"
 
-sh scripts/adr-index.sh | cmp -s - docs/adr/README.md || echo "docs/adr/README.md: out of date, run sh scripts/adr-index.sh > docs/adr/README.md" >> "$misses"
+sh scripts/check/adr-index.sh | cmp -s - docs/adr/README.md || echo "docs/adr/README.md: out of date, run sh scripts/check/adr-index.sh > docs/adr/README.md" >> "$misses"
 
 if [ -s "$misses" ]; then
     cat "$misses"

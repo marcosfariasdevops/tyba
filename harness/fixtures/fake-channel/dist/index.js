@@ -1,4 +1,4 @@
-// Deterministic fixture extension for tests and scripts/shots.sh: no network, fixed data, no clock or randomness.
+// Deterministic fixture extension for tests and the :desktopApp:shots render: no network, fixed data, no clock or randomness.
 // Load it in a dev build: `tyba-harness index <out> <key> harness/fixtures/fake-channel`, serve <out> on
 // http://localhost:<port>/ and add http://localhost:<port>/index.json as a repo.
 (() => {

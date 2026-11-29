@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import java.net.URI
 import java.security.MessageDigest
@@ -90,8 +91,19 @@ android {
         versionCode = versionCodeOf(project.version.toString()) * 10
         versionName = project.version.toString()
     }
+    // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
+    // falls back to the debug key, so it installs for a test but never passes for a published APK
+    signingConfigs {
+        create("release") {
+            storeFile = file(providers.environmentVariable("TYBA_APK_KS").orElse("${System.getProperty("user.home")}/.android/debug.keystore").get())
+            storePassword = providers.environmentVariable("TYBA_APK_PASS").orElse("android").get()
+            keyPassword = storePassword
+            keyAlias = providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey").get()
+        }
+    }
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
         }
@@ -128,6 +140,17 @@ androidComponents {
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
             val offset = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)[abi] ?: 0
             out.versionCode.set(versionCodeOf(project.version.toString()) * 10 + offset)
+        }
+        // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
+        if (variant.name == "release") {
+            val apkName = "tyba-${project.version}-android"
+            tasks.register<Sync>("releaseApks") {
+                description = "Copies the signed release APKs to build/apk under their release names."
+                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
+                into(layout.buildDirectory.dir("apk"))
+                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
+                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
+            }
         }
     }
 }

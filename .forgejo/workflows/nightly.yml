@@ -32,7 +32,7 @@ jobs:
           git checkout -q --detach "$ref"
           git log --oneline -1
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
+        run: sh scripts/ci/android-sdk.sh
       # why: Jazzer continues from its corpus, so the corpus lives in the runner's cache and each night starts where the last stopped
       - name: corpus
         run: |
@@ -90,7 +90,7 @@ jobs:
           git checkout -q --detach "$ref"
           git log --oneline -1
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
+        run: sh scripts/ci/android-sdk.sh
       - name: pitest
         run: ./gradlew :sharedLogic:pitest -Ppitest.packages='${{ matrix.packages }}' -Ppitest.threshold=${{ matrix.threshold }}
 

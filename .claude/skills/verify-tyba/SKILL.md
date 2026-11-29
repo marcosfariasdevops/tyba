@@ -1,6 +1,6 @@
 ---
 name: verify-tyba
-description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before `mstack pr open`. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
+description: Drive the Tyba desktop app (Compose Multiplatform, Linux) the way a user does and capture proof. Use it to show that a UI change works in the real App, to reproduce a UI bug, or to check a feature end to end before opening the pull request. Main path is a scripted journey offscreen (real App, seeded fixture library, PNG, semantics tree and library DB as evidence). A second path opens the real Flatpak window on a throwaway data dir, for the window frame, tray and mpv playback.
 ---
 
 # Verify Tyba
@@ -23,7 +23,7 @@ Journey: there is no server. Each run builds, seeds a fresh library and starts a
 ```
 
 - The first run in a fresh worktree compiles for about 1 to 2 minutes. Later runs take 10 to 20 s.
-- The script takes `flock /tmp/tyba-gradle.lock` itself, so it queues behind other agents' builds. Never call `scripts/shots.sh` for this, because it kills every Kotlin daemon on the machine.
+- The script takes `flock /tmp/tyba-gradle.lock` itself, so it queues behind other agents' builds. Use it rather than `./gradlew :desktopApp:shots`, which takes no lock.
 - Ready means `transcript.txt` has its first `journey …` line. The run is over when it prints `PASS` (exit 0) or `FAILED` (exit 1). With no transcript, compilation failed: read `build/verify/<run>/gradle.log`.
 
 Live, real window (from a REPL, await it with a short timeout so it keeps running in the background):

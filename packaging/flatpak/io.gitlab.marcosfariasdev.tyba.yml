@@ -81,7 +81,7 @@ modules:
       - install -Dm644 io.gitlab.marcosfariasdev.tyba.metainfo.xml /app/share/metainfo/io.gitlab.marcosfariasdev.tyba.metainfo.xml
       - install -Dm644 io.gitlab.marcosfariasdev.tyba.svg /app/share/icons/hicolor/scalable/apps/io.gitlab.marcosfariasdev.tyba.svg
     sources:
-      # why: scripts/flatpak.sh puts the app image here (the release one, or the unshrunk one with --fast)
+      # why: scripts/package/flatpak.sh puts the app image here (the release one, or the unshrunk one with --fast)
       - type: dir
         path: ../../build/flatpak-input/tyba
         dest: app
@@ -89,6 +89,6 @@ modules:
       - type: dir
         path: .
         dest: .
-      # why: scripts/metainfo.sh adds the release tags to the metainfo; this copy replaces the one above
+      # why: scripts/package/metainfo.sh adds the release tags to the metainfo; this copy replaces the one above
       - type: file
         path: ../../build/release/io.gitlab.marcosfariasdev.tyba.metainfo.xml

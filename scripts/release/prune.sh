@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: every release carries ~650 MB of packages and the Forgejo disk is small, so only the newest releases are kept;
-# the tags stay, since scripts/version.sh and mstack release read them. sh scripts/prune-releases.sh <api-url> <token> [keep, default 3]
+# the tags stay, since scripts/release/version.sh and scripts/release/tag.sh read them. sh scripts/release/prune.sh <api-url> <token> [keep, default 3]
 set -eu
 api=$1 auth="Authorization: token $2" keep=${3:-3}
 all=$(mktemp)

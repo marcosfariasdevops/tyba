@@ -34,8 +34,8 @@ Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
 ```sh
 ./gradlew :desktopApp:run             # app desktop
 ./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
-sh scripts/flatpak.sh                 # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
-sh scripts/portable.sh                # pacotes de Windows e macOS em build/portable
+sh scripts/package/flatpak.sh                 # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
+sh scripts/package/portable.sh                # pacotes de Windows e macOS em build/portable
 ```
 
 O Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows precisa do `msitools` (`wixl`) e do ImageMagick.

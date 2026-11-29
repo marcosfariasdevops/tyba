@@ -94,7 +94,7 @@ import javax.imageio.ImageIO
 import kotlin.test.AfterTest
 import kotlin.test.Test
 
-/** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh [glob]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
+/** Renders every screen to build/shots/<size>/<name>.png. Run with `./gradlew :desktopApp:shots [-Pshots=<glob>]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
 class PhoneShots : UiShots("phone", 411, 891, 2f)
 class TabletShots : UiShots("tablet", 840, 1100, 1f)
 class DesktopShots : UiShots("desktop", 1440, 900, 1f)
