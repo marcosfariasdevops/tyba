@@ -1,6 +1,6 @@
 # Changelog
 
-Releases after 0.9.0 are in the notes of their `v*` tags (`mstack release`); `scripts/changelog.sh` merges both for Settings > About.
+Releases after 0.9.0 are in the notes of their `v*` tags (`scripts/release.sh`); `scripts/changelog.sh` merges both for Settings > About.
 
 ## 0.9.0 - 2026-11-21
 

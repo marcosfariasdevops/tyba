@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints the changelog Settings > About shows: a section for every version `mstack release` tagged with notes, then CHANGELOG.md.
+# Prints the changelog Settings > About shows: a section for every version `scripts/release.sh` tagged with notes, then CHANGELOG.md.
 # why: only the newest tag of a version (0.10.0 over 0.10.0-alpha.2 over -alpha.1) gets a section, because each one's notes
 # already list every change since the last stable release
 set -eu

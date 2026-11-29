@@ -43,17 +43,14 @@ Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desk
 
 ## Modules
 
-<!-- mstack:begin modules -->
-| module | path | stage | since | flag | notes |
-|---|---|---|---|---|---|
-| `**` | `**` | alpha | 2026-11-19 |  |  |
-| `extension-api` | `extension-api/**` | beta | 2026-11-19 |  |  |
-| `sharedLogic` | `sharedLogic/**` | beta | 2026-11-26 |  |  |
-| `testing` | `testing/**` | beta | 2026-11-26 |  |  |
-| `sharedUI` | `sharedUI/**` | alpha | 2026-11-26 |  |  |
-| `androidApp` | `androidApp/**` | alpha | 2026-11-26 |  |  |
-| `desktopApp` | `desktopApp/**` | alpha | 2026-11-26 |  |  |
-| `harness` | `harness/**` | alpha | 2026-11-26 |  |  |
+| module | path |
+|---|---|
+| `extension-api` | `extension-api/` |
+| `sharedLogic` | `sharedLogic/` |
+| `testing` | `testing/` |
+| `sharedUI` | `sharedUI/` |
+| `androidApp` | `androidApp/` |
+| `desktopApp` | `desktopApp/` |
+| `harness` | `harness/` |
 
-Release channel: **alpha** (the lowest stage among reachable modules).
-<!-- mstack:end modules -->
+Release channel: **alpha** (`scripts/release.sh --channel`).

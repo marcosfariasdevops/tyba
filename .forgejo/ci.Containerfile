@@ -1,5 +1,5 @@
 # why: the check job's tools and the libraries the desktop tests load, installed once instead of on every run
-# (about 95 s a job); scripts/ci-image.sh builds it on the runner's host under the tag .forgejo/workflows/mstack.yml names
+# (about 95 s a job); scripts/ci-image.sh builds it on the runner's host under the tag .forgejo/workflows/ci.yml names
 FROM docker.io/library/eclipse-temurin:25-jdk-noble
 RUN apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends git curl unzip ca-certificates libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 \

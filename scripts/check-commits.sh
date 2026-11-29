@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fails when a commit in the range has a header that is not Conventional Commits. sh scripts/check-commits.sh origin/dev..HEAD
+set -eu
+cd "$(dirname "$0")/.."
+bad=0
+for sha in $(git rev-list --no-merges "$1"); do
+  git log -1 --format=%s "$sha" | sh scripts/commit-header.sh 2>/dev/null || { echo "$(git log -1 --format='%h %s' "$sha")"; bad=1; }
+done
+[ "$bad" = 0 ] || { echo "rewrite these headers as Conventional Commits (scripts/commit-header.sh), e.g. feat(player): seek by chapter (#12)" >&2; exit 1; }
