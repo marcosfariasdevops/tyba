@@ -6,7 +6,13 @@
     "001.3": {
       "status": "merged"
     },
+    "001.4": {
+      "status": "planned"
+    },
     "002.1": {
+      "status": "planned"
+    },
+    "002.2": {
       "status": "planned"
     }
   },
