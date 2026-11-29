@@ -27,7 +27,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Configuration cache | `org.gradle.configuration-cache=true` | A second run with the same inputs skips configuration (about 5 s) |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
-| No work at configuration time | `providers.exec` only for `scripts/version.sh` and `scripts/changelog.sh` (a few `git` calls) | Both are configuration cache inputs, so they rerun on every build to check it. Cheap |
+| No work at configuration time | `providers.exec` only for `scripts/release/version.sh` and `scripts/release/changelog.sh` (a few `git` calls) | Both are configuration cache inputs, so they rerun on every build to check it. Cheap |
 | Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0093); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
 | Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google and the plugin portal | Nothing to resolve again on each build |
 | Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. Measure again once the flaky tests (#274, #276) are fixed |

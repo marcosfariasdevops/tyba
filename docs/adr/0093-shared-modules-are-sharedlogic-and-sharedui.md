@@ -14,7 +14,6 @@ The [recommended KMP structure](https://kotlinlang.org/docs/multiplatform/multip
   - `tyba.jvm` and `tyba.android.application`: the same setup for the desktop app, the harness and the Android app.
 - The JDK and the SDK levels are catalog versions (`jdk`, `android-*`). Compose libraries come from the catalog (`libs.compose.*`). `compose.desktop.currentOs` stays, because it is not deprecated and picks the host's Skia.
 - Modules depend on each other through type-safe project accessors (`projects.sharedLogic`).
-- `scripts/migrate-shared-modules.sh` applies the renames to a branch cut before them.
 
 ## Alternatives
 - **Keep `:core` and `:ui`.** This is what ADR 0064 chose. The split was already right, but the names were the one thing still different from every guide.

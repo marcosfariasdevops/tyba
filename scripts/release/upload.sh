@@ -1,7 +1,7 @@
 #!/bin/sh
 # Uploads files to the Forgejo release of a tag, making the release first when there is none: the tag's notes (the
-# annotated tag message scripts/release.sh writes) are its text, and a -alpha.N or -beta.N tag is a pre-release.
-# sh scripts/upload-release.sh <api-url> <token> <tag> <file>...
+# annotated tag message scripts/release/tag.sh writes) are its text, and a -alpha.N or -beta.N tag is a pre-release.
+# sh scripts/release/upload.sh <api-url> <token> <tag> <file>...
 set -eu
 api=$1 auth="Authorization: token $2" tag=$3
 shift 3

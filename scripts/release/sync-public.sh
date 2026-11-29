@@ -1,9 +1,9 @@
 #!/bin/sh
 # Keeps master, dev and the tags the same on the local Forgejo (origin) and the public GitLab mirror (gitlab): each branch
 # fast-forwards in whichever direction is behind, and tags go both ways. Nothing is forced; a branch that diverged fails
-# the run. scripts/setup-dev.sh --sync-timer runs it every 10 minutes (tyba-sync.timer). sh scripts/sync-public.sh
+# the run. scripts/dev/setup.sh --sync-timer runs it every 10 minutes (tyba-sync.timer). sh scripts/release/sync-public.sh
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 local=${SYNC_LOCAL:-origin} public=${SYNC_PUBLIC:-gitlab}
 git fetch -q "$local"
 git fetch -q "$public"

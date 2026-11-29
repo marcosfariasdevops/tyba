@@ -3,7 +3,7 @@
 Status: accepted, 2026-11-28. Issue #297. Fills the Visual row of [0099](0099-zero-findings-every-standard-rule.md).
 
 ## Context
-Layout regressions at the Material 3 adaptive breakpoints (a pane that no longer fits, a rail that turns into a bar, a dark theme with an unreadable colour) passed every behaviour test. The desktop `UiShots` render the whole app to PNGs for a person to look at, but nothing compares them, they take minutes and `scripts/shots.sh` is not part of `check`.
+Layout regressions at the Material 3 adaptive breakpoints (a pane that no longer fits, a rail that turns into a bar, a dark theme with an unreadable colour) passed every behaviour test. The desktop `UiShots` render the whole app to PNGs for a person to look at, but nothing compares them, they take minutes and `./gradlew :desktopApp:shots` is not part of `check`.
 
 ## Decision
 - `:sharedUI` has `ScreenshotTest` (Roborazzi's Compose Desktop capture). It renders the real `App` over a seeded in-memory library (`Showcase`, a fixed clock) for Feed, Library, Browse and Subscriptions, at 411 dp (compact), 840 dp (medium) and 1440 dp (expanded, with the desktop shell), in light and dark: 24 images.

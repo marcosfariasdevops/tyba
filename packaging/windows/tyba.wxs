@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- scripts/msi.sh builds tyba.msi from this with wixl; the files come from wixl-heat (ComponentGroup AppFiles). -->
+<!-- scripts/package/msi.sh builds tyba.msi from this with wixl; the files come from wixl-heat (ComponentGroup AppFiles). -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <!-- why: UpgradeCode never changes, so a newer MSI replaces the installed version instead of installing beside it -->
   <Product Id="*" Name="Tyba" Language="1033" Version="$(var.Version)" Manufacturer="Tyba"

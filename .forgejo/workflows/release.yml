@@ -31,7 +31,7 @@ jobs:
       - name: tag-on-master
         run: git merge-base --is-ancestor '${{ github.sha }}' origin/master || { echo "release tags must point at a commit on master"; exit 1; }
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
+        run: sh scripts/ci/android-sdk.sh
       - name: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -41,13 +41,13 @@ jobs:
           ks=$(mktemp)
           trap 'rm -f "$ks"' EXIT
           echo "$KEYSTORE_B64" | base64 -d > "$ks"
-          TYBA_APK_KS="$ks" sh scripts/apk.sh dist
+          TYBA_APK_KS="$ks" sh scripts/package/apk.sh dist
       - name: windows-macos
         run: |
-          sh scripts/portable.sh
+          sh scripts/package/portable.sh
           cp build/portable/tyba-*.zip build/portable/tyba-*.msi build/portable/tyba-*.tar.gz dist/
       - name: upload
-        run: sh scripts/upload-release.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
+        run: sh scripts/release/upload.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
 
   # why: Fedora, not the Ubuntu image: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream
   # compose fails; bubblewrap needs the privileged container (the runner allows it)
@@ -75,16 +75,16 @@ jobs:
       - name: tag-on-master
         run: git merge-base --is-ancestor '${{ github.sha }}' origin/master || { echo "release tags must point at a commit on master"; exit 1; }
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
+        run: sh scripts/ci/android-sdk.sh
       - name: linux
         # why: flatpak-builder hard-links between its state dir and build/, so the state dir must be on the workspace's filesystem
         run: |
           export TYBA_FLATPAK_STATE="$PWD/build/flatpak-builder"
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          dbus-run-session sh scripts/flatpak.sh --bundle
-          mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/version.sh)-linux-x64.flatpak"
+          dbus-run-session sh scripts/package/flatpak.sh --bundle
+          mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-x64.flatpak"
       - name: upload
-        run: sh scripts/upload-release.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
+        run: sh scripts/release/upload.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' "$CI_COMMIT_TAG" dist/*
 
   prune:
     needs: [packages, flatpak]
@@ -104,4 +104,4 @@ jobs:
           git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach '${{ github.sha }}'
       - name: prune
-        run: sh scripts/prune-releases.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' 3
+        run: sh scripts/release/prune.sh '${{ github.server_url }}/api/v1/repos/${{ github.repository }}' '${{ github.token }}' 3
