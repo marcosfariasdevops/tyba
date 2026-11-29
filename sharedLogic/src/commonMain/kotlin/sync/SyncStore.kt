@@ -5,7 +5,11 @@ import androidx.room.execSQL
 import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.compareTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -31,7 +35,16 @@ public data class Change(
 )
 
 /** What [SyncStore.apply] did with a batch. */
-public data class Applied(val applied: Int, val skipped: Int, val rejected: Int, val orphansRemoved: Int)
+public data class Applied(
+    val applied: Int,
+    val skipped: Int,
+    val rejected: Int,
+    val orphansRemoved: Int,
+    // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
+    val clockAheadSeq: Long? = null,
+    /** Changes whose row was left without its parent on a page that is not the last; not written, to be applied again with the next page. */
+    val held: List<Change> = emptyList(),
+)
 
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
 internal fun newer(ch: Change, local: SyncLogEntry): Boolean = ch.ts > local.ts || (ch.ts == local.ts && ch.device > local.device)
@@ -79,14 +92,21 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }.filter { !it.startsWith(tag + "_") || it.removePrefix(tag + "_").length != 1 }
         stale.forEach { c.execSQL("DROP TRIGGER IF EXISTS ${quoted(it)}") }
         triggerSql(t, cols).forEach { c.execSQL(it) }
-        val base = c.usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
-            st.step()
-            st.getLong(0)
-        }
+        val base = seqBase(c)
         c.usePrepared(seedSql(t, cols)) { st ->
             st.bindLong(1, base)
             st.step()
         }
+        syncCounter(c)
+    }
+
+    private suspend fun seqBase(c: PooledConnection): Long = c.usePrepared("SELECT $SEQ_BASE") { st ->
+        st.step()
+        st.getLong(0)
+    }
+
+    private suspend fun syncCounter(c: PooledConnection) {
+        c.execSQL("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
     }
 
     private val columnCache = java.util.concurrent.ConcurrentHashMap<String, Columns>()
@@ -138,15 +158,13 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         if (tables.isEmpty()) return
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
-                val base = usePrepared("SELECT COALESCE(MAX(seq), 0) FROM sync_log") { st ->
-                    st.step()
-                    st.getLong(0)
-                }
+                val base = seqBase(this)
                 usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
                     st.bindLong(1, base)
                     st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
                     st.step()
                 }
+                syncCounter(this)
             }
         }
     }
@@ -154,9 +172,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     /**
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0095), and rows left without their
-     * parent (deleted meanwhile) are removed at the end, which logs them as deleted.
+     * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
+     * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
+     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need.
      */
-    public suspend fun apply(changes: List<Change>): Applied = db.useWriterConnection { tx ->
+    public suspend fun apply(changes: List<Change>, last: Boolean = true): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val self = checkNotNull(dao.state()) { "Sync is not started" }
             execSQL("PRAGMA defer_foreign_keys = ON")
@@ -164,7 +184,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var applied = 0
             var skipped = 0
             var rejected = 0
+            var clockAhead: Long? = null
             var newest = self.clock
+            val touched = mutableSetOf<String>()
+            val written = mutableMapOf<Pair<String, String>, Change>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -173,6 +196,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             for (ch in ordered) {
                 if (ch.ts > clock() + MAX_FUTURE_MILLIS) {
                     rejected++
+                    clockAhead = minOf(clockAhead ?: ch.seq, ch.seq)
                     continue
                 }
                 val cols = columns(this, ch.table)
@@ -216,8 +240,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                     stored
                 }
+                execSQL(NEXT_SEQ)
                 usePrepared(
-                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_log), ?6) " +
+                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES (?1, ?2, ?3, ?4, ?5, (SELECT lastSeq FROM sync_state WHERE id = 0), ?6) " +
                         "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = excluded.deleted, seq = excluded.seq, row = excluded.row",
                 ) { st ->
                     st.bindText(1, ch.table)
@@ -229,15 +254,22 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.step()
                 }
                 newest = maxOf(newest, ch.ts)
+                touched += ch.table
+                written[ch.table to pk] = ch
                 applied++
             }
+            // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
+            val removed = removeOrphans(this, touched)
+            val orphansRemoved = if (last) removed.size else 0
+            val held = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= held.size
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
-            mergeSameNamed(this)
-            Applied(applied, skipped, rejected, removeOrphans(this))
+            if (last) mergeSameNamed(this)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
         }
     }
 
@@ -262,15 +294,29 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         st.getText(0)
     }
 
-    private suspend fun removeOrphans(c: PooledConnection): Int {
-        val orphans = c.usePrepared("PRAGMA foreign_key_check") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
-        orphans.distinct().forEach { (table, rowid) ->
+    // why: every FK cascades, so only a table the batch touched can hold a new orphan; the others are not scanned
+    private suspend fun removeOrphans(c: PooledConnection, tables: Set<String>): List<Pair<String, String>> {
+        val orphans = tables.flatMap { table ->
+            c.usePrepared("PRAGMA foreign_key_check(${quoted(table)})") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
+        }.distinct()
+        return orphans.mapNotNull { (table, rowid) ->
+            val key = c.usePrepared("SELECT json_array(" + columns(c, table).pk.joinToString { quoted(it) } + ") FROM ${quoted(table)} WHERE rowid = ?1") { st ->
+                st.bindLong(1, rowid)
+                if (st.step()) st.getText(0) else null
+            }
             c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st ->
                 st.bindLong(1, rowid)
                 st.step()
             }
+            if (key != null) {
+                c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
+                    st.bindText(1, table)
+                    st.bindText(2, key)
+                    st.step()
+                }
+            }
+            key?.let { table to it }
         }
-        return orphans.distinct().size
     }
 
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */
@@ -294,11 +340,32 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO)
                     st.step()
                 }
-                !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
+                if (local) return false
+                if (ch.deleted) return true
+                val row = ch.row?.let { rowParser.parseToJsonElement(it).jsonObject } ?: return false
+                signed(c, row) && followsInstallRules(c, row, key[0].jsonPrimitive.content)
+            }
+
+            // why: a removed device stays removed until it is paired again, so a rename or hello on a member that missed the removal cannot re-admit it
+            "sync_devices" -> ch.deleted || !c.usePrepared("SELECT 1 FROM sync_removed WHERE id = ?1") { st ->
+                st.bindText(1, key[0].jsonPrimitive.content)
+                st.step()
             }
 
             else -> true
         }
+    }
+
+    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0028); keep the two in step
+    private suspend fun followsInstallRules(c: PooledConnection, row: JsonObject, id: String): Boolean {
+        fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
+        val manifest = runCatching { lenientJson.decodeFromString<Manifest>(text("manifest").orEmpty()) }.getOrNull() ?: return false
+        if (manifest.id != id || text("id") != id || text("version") != manifest.version) return false
+        val installed = c.usePrepared("SELECT repoUrl, version FROM extensions WHERE id = ?1") { st ->
+            st.bindText(1, id)
+            if (st.step()) st.getText(0) to st.getText(1) else null
+        } ?: return true
+        return runCatching { installed.first == text("repoUrl") && semver(manifest.version) >= semver(installed.second) }.getOrDefault(false)
     }
 
     private suspend fun repoKey(c: PooledConnection, url: String): String? = c.usePrepared("SELECT publicKey FROM repos WHERE url = ?1") { st ->
@@ -310,8 +377,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
         val repo = text("repoUrl") ?: return false
         val key = repoKey(c, repo) ?: return false
+        val manifest = text("manifest")
+        val code = text("code")
+        val signature = text("signature")
         return runCatching {
-            verifyExtension(decodeKey(key), text("manifest")!!.encodeToByteArray(), text("code")!!.encodeToByteArray(), text("signature")!!)
+            verifyExtension(decodeKey(key), checkNotNull(manifest).encodeToByteArray(), checkNotNull(code).encodeToByteArray(), checkNotNull(signature))
         }.isSuccess
     }
 

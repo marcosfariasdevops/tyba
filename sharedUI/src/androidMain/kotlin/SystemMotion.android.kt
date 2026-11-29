@@ -11,9 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 @Composable
-internal actual fun systemReducedMotion(): Boolean {
+internal actual fun systemReducedMotion(ioDispatcher: CoroutineDispatcher): Boolean {
     val resolver = LocalContext.current.contentResolver
     fun read() = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     var reduced by remember { mutableStateOf(read()) }

@@ -16,6 +16,7 @@
     <string name="devices_update_this">Atualize o tyba neste dispositivo para sincronizar com ele</string>
     <string name="devices_update_peer">Atualize o tyba naquele dispositivo para sincronizar com ele</string>
     <string name="devices_not_paired_there">Aquele dispositivo removeu este; pareie de novo</string>
+    <string name="devices_clock_differs">Relógio diferente deste aparelho; confira a data e a hora</string>
     <string name="devices_vpn_address">Endereço de VPN ou manual</string>
     <string name="devices_vpn_address_hint">Para dispositivos em outra rede: um nome ou IP do Tailscale, ZeroTier ou WireGuard, opcionalmente com :porta. Na mesma Wi-Fi eles se encontram sozinhos.</string>
     <string name="devices_save">Salvar</string>
@@ -26,6 +27,8 @@
     <string name="pair_open">Abra Configurações › Dispositivos › Parear um dispositivo no outro também e escolha-o aqui.</string>
     <string name="pair_searching">Procurando dispositivos nesta rede…</string>
     <string name="pair_address">Ou o endereço dele</string>
+    <string name="pair_link_confirm">Parear com %1$s em %2$s?</string>
+    <string name="pair_link_confirm_action">Parear</string>
     <string name="pair_action">Parear</string>
     <string name="pair_connecting">Conectando a %1$s…</string>
     <string name="pair_compare">%1$s mostra este código?</string>

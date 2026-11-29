@@ -8,13 +8,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.externalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
@@ -24,18 +27,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setGroupMediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -50,18 +57,22 @@ private class Side(
     val idle: MutableStateFlow<Boolean> = MutableStateFlow(false),
     val pingEveryMillis: Long = PING_EVERY_MILLIS,
     val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
+    // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
+    val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
 ) {
-    val library: Library = testLibrary()
-    val store = SyncStore(library.db)
+    val library: Library = testLibrary(clock = { now.get() })
+    val store = SyncStore(library.db, clock = { now.get() })
+    val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
     val caughtUp = Channel<Unit>(Channel.UNLIMITED)
+    val fullPages = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
     val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
     var selection = Selection.ALL
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
         SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
-            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) })
+            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it }, onFullPage = { table, seq -> fullPages += table to seq })
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
@@ -90,75 +101,106 @@ private fun List<Message>.pages() = filterIsInstance<Message.Changes>()
 
 private fun ids(n: Int) = Array(n) { "s$it" }
 
-private suspend fun until(what: () -> Boolean) = withTimeout(5_000) { while (!what()) delay(20) }
+/** Completes once the relay sees a frame [from] A or B matching [match]; install it before the session starts. */
+private fun Pipe.seenFromA(match: (Message) -> Boolean): CompletableDeferred<Unit> {
+    val seen = CompletableDeferred<Unit>()
+    val before = relayFromA
+    relayFromA = { m ->
+        if (match(m)) seen.complete(Unit)
+        before(m)
+    }
+    return seen
+}
+
+private fun Pipe.seenFromB(match: (Message) -> Boolean): CompletableDeferred<Unit> {
+    val seen = CompletableDeferred<Unit>()
+    val before = relayFromB
+    relayFromB = { m ->
+        if (match(m)) seen.complete(Unit)
+        before(m)
+    }
+    return seen
+}
 
 class SyncSessionTest {
-    @Test fun bothSidesTellTheirPace() = runBlocking<Unit> {
+    @Test fun bothSidesTellTheirPace() = runTest {
         val (a, b) = pair()
         val pipe = Pipe()
+        val fromA = pipe.seenFromA { it == Message.Pace(PING_EVERY_MILLIS) }
+        val fromB = pipe.seenFromB { it == Message.Pace(PING_EVERY_MILLIS) }
         connect(a, b, pipe)
         b.awaitCaughtUp()
-        until { Message.Pace(PING_EVERY_MILLIS) in pipe.fromA && Message.Pace(PING_EVERY_MILLIS) in pipe.fromB }
+        fromA.await()
+        fromB.await()
         pipe.cut()
     }
 
-    @Test fun goingIdleSendsTheIdlePace() = runBlocking<Unit> {
+    @Test fun goingIdleSendsTheIdlePace() = runTest {
         val a = Side("a", peer = "b")
         val (_, b) = pair(a)
         val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
         connect(a, b, pipe)
         b.awaitCaughtUp()
         a.idle.value = true
-        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        idlePace.await()
         pipe.cut()
     }
 
-    @Test fun anIdleSideHoldsItsChangesUntilItIsActiveAgain() = runBlocking<Unit> {
+    @Test fun anIdleSideHoldsItsChangesUntilItIsActiveAgain() = runTest {
         val a = Side("a", peer = "b", idleFlushEveryMillis = 60_000)
         val (_, b) = pair(a)
         val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
         connect(a, b, pipe)
         b.awaitCaughtUp()
         a.idle.value = true
-        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        idlePace.await()
         a.add("x")
-        delay(500)
+        // why: the push loop is parked on the idle flush, which is virtual time here and never reaches 60 s
+        runCurrent()
         assertEquals(emptyList(), b.subscriptions())
         a.idle.value = false
-        until { runBlocking { b.subscriptions() } == listOf("x") }
+        b.awaitCaughtUp()
+        assertEquals(listOf("x"), b.subscriptions())
         pipe.cut()
     }
 
-    @Test fun anIdleSideFlushesAfterTheFlushTime() = runBlocking<Unit> {
+    @Test fun anIdleSideFlushesAfterTheFlushTime() = runTest {
         val a = Side("a", peer = "b", idleFlushEveryMillis = 300)
         val (_, b) = pair(a)
         val pipe = Pipe()
+        val idlePace = pipe.seenFromA { it == Message.Pace(IDLE_PING_EVERY_MILLIS) }
         connect(a, b, pipe)
         b.awaitCaughtUp()
         a.idle.value = true
-        until { Message.Pace(IDLE_PING_EVERY_MILLIS) in pipe.fromA }
+        idlePace.await()
         a.add("x")
-        withTimeout(2_000) { while (b.subscriptions() != listOf("x")) delay(20) }
+        advanceTimeBy(200)
+        assertEquals(emptyList(), b.subscriptions())
+        advanceTimeBy(200)
+        b.awaitCaughtUp()
+        assertEquals(listOf("x"), b.subscriptions())
         assertTrue(a.idle.value)
         pipe.cut()
     }
 
-    @Test fun aPaceSetsTheReadTimeout() = runBlocking<Unit> {
+    @Test fun aPaceSetsTheReadTimeout() = runTest {
         val (a, b) = pair()
         val pipe = Pipe()
-        val timeouts = java.util.concurrent.CopyOnWriteArrayList<Int>()
+        val timed = CompletableDeferred<Unit>()
         val inner = pipe.b
         val recording = object : MessageChannel {
             override suspend fun send(m: Message) = inner.send(m)
             override suspend fun receive() = inner.receive()
             override fun close() = inner.close()
             override fun readTimeout(millis: Int) {
-                timeouts += millis
+                if (millis == readTimeoutFor(PING_EVERY_MILLIS)) timed.complete(Unit)
             }
         }
         with(a) { run(pipe.a) }
         with(b) { run(recording) }
-        until { readTimeoutFor(PING_EVERY_MILLIS) in timeouts }
+        timed.await()
         pipe.cut()
     }
 
@@ -166,7 +208,7 @@ class SyncSessionTest {
         assertTrue(readTimeoutFor(IDLE_PING_EVERY_MILLIS) > 2 * IDLE_PING_EVERY_MILLIS)
     }
 
-    @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runBlocking<Unit> {
+    @Test fun aBatchTravelsInPagesAndAppliesOnceTheLastArrives() = runTest {
         val (a, b) = pair()
         a.add(*ids(8))
         val pipe = Pipe()
@@ -183,7 +225,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runBlocking<Unit> {
+    @Test fun groupExclusionsTravelAndLeaveWithTheExcludedGroup() = runTest {
         val (a, b) = pair()
         val study = a.library.createGroup("Study")
         val chill = a.library.createGroup("Chill", rule = GroupRule(setOf(RuleField.NAME), "lofi"), excluded = listOf(study))
@@ -201,7 +243,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aMediaLinkMadeOnOneDeviceReachesTheOtherWithItsMembersAndLeavesWithThem() = runBlocking<Unit> {
+    @Test fun aMediaLinkMadeOnOneDeviceReachesTheOtherWithItsMembersAndLeavesWithThem() = runTest {
         val (a, b) = pair()
         a.add("s0", "s1")
         val manga = NewMember(MemberKey("manga.ext", SubscriptionKind.SERIES, "m1"), "The manga", avatar = "av", url = "http://m")
@@ -227,7 +269,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aGroupsTickedMediaLinkReachesTheOtherDeviceAndLeavesWithTheLink() = runBlocking<Unit> {
+    @Test fun aGroupsTickedMediaLinkReachesTheOtherDeviceAndLeavesWithTheLink() = runTest {
         val (a, b) = pair()
         a.add("s0", "s1")
         val s0 = Subscription("yt", "s0", "s0")
@@ -249,7 +291,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runBlocking<Unit> {
+    @Test fun anExternalIdSetOnOneDeviceReachesTheOtherAndItsRemovalToo() = runTest {
         val (a, b) = pair()
         a.library.setExternalId("tracked|yt|s0", "mal", "42")
         a.library.setExternalId("tracked|yt|s0", "anilist", "7")
@@ -268,7 +310,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aPeerWithNothingNewStillSaysCaughtUp() = runBlocking<Unit> {
+    @Test fun aPeerWithNothingNewStillSaysCaughtUp() = runTest {
         val (a, b) = pair()
         val first = Pipe()
         connect(a, b, first)
@@ -284,7 +326,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aRestartResumesFromTheStoredCursor() = runBlocking<Unit> {
+    @Test fun aRestartResumesFromTheStoredCursor() = runTest {
         val (a, b) = pair()
         a.add("old1", "old2")
         val first = Pipe()
@@ -306,36 +348,130 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aCutMidBatchAppliesNothingAndTheNextConnectionSendsItAllOnce() = runBlocking<Unit> {
-        val (a, b) = pair()
-        a.add(*ids(8))
-        val cutting = Pipe()
+    /** Passes everything but cuts the connection when the [n]th page of changes would go, which is not delivered. */
+    private fun Pipe.cutAtPage(n: Int) {
         var pages = 0
-        cutting.relayFromA = { m ->
-            if (m is Message.Changes && ++pages == 2) {
-                cutting.cut()
+        relayFromA = { m ->
+            if (m is Message.Changes && ++pages == n) {
+                cut()
                 emptyList()
             } else {
                 listOf(m)
             }
         }
+    }
+
+    @Test fun aDroppedConnectionResumesFromTheLastStoredPage() = runTest {
+        val (a, b) = pair()
+        a.add(*ids(10))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
         val (endA, endB) = connect(a, b, cutting)
         assertNull(withTimeout(5_000) { endA.await() })
         assertNull(withTimeout(5_000) { endB.await() })
-        assertEquals(emptyList<String>(), b.subscriptions())
-        assertEquals(0, b.cursor())
+        val second = cutting.fromA.pages()[1]
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(second.upTo, b.cursor())
 
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        assertEquals(ids(8).sorted(), b.subscriptions())
+        assertEquals(listOf(second.upTo), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
+        assertTrue(again.fromA.pages().flatMap { it.changes }.all { it.seq > second.upTo })
+        assertEquals(ids(10).sorted(), b.subscriptions())
         assertEquals(a.store.lastSeq(), b.cursor())
-        val sent = again.fromA.pages().flatMap { it.changes }
-        assertEquals(sent.size, sent.map { it.table to it.pk }.distinct().size)
         again.cut()
     }
 
-    @Test fun aDuplicatedPageChangesNothing() = runBlocking<Unit> {
+    @Test fun eachPageIsCommittedOnItsOwn() = runTest {
+        val (a, b) = pair()
+        a.add(*ids(10))
+        val pipe = Pipe()
+        val stash = java.util.concurrent.CopyOnWriteArrayList<Message>()
+        var pages = 0
+        var releasing = false
+        pipe.relayFromA = { m ->
+            // why: frames after the held page stay behind it, so the peer sees them in order
+            if (!releasing && m is Message.Changes && (++pages >= 3 || stash.isNotEmpty())) {
+                stash += m
+                emptyList()
+            } else {
+                listOf(m)
+            }
+        }
+        connect(a, b, pipe)
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { it.size == 2 * SMALL_PAGE } }
+        assertEquals(2 * SMALL_PAGE, b.subscriptions().size)
+        assertEquals(pipe.fromA.pages()[1].upTo, b.cursor())
+
+        releasing = true
+        stash.toList().forEach { pipe.a.send(it) }
+        b.awaitCaughtUp()
+        assertEquals(ids(10).sorted(), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun aFullPullResumesPerTable() = runTest {
+        val (a, b) = pair()
+        b.selection = without(SyncType.HISTORY)
+        repeat(10) { a.watch("h$it") }
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+        assertEquals(emptyList(), b.watched())
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(2 * SMALL_PAGE, b.watched().size)
+        assertTrue(cutting.fromA.pages().take(2).all { it.fullTable == "history" })
+        val progress = b.fullPages.groupBy({ it.first }, { it.second }).mapValues { (_, seqs) -> seqs.max() }
+        assertEquals(setOf("history"), progress.keys)
+
+        b.selection = Selection.ALL.copy(refetch = HISTORY, refetchTypes = setOf(SyncType.HISTORY), fullFrom = progress)
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        assertEquals(progress, again.fromB.filterIsInstance<Message.Pull>().single().fullFrom)
+        val resumed = again.fromA.pages().first { it.fullTable == "history" }
+        assertTrue(resumed.changes.all { it.seq > progress.getValue("history") })
+        assertEquals(List(10) { "h$it" }.sorted(), b.watched())
+        again.cut()
+    }
+
+    @Test fun aChildBeforeItsParentWaitsForTheNextPage() = runTest {
+        val (a, b) = pair()
+        val playlist = a.library.createPlaylist("Mix")
+        repeat(5) { a.library.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
+        a.library.renamePlaylist(playlist, "Mix 2")
+        val all = a.store.after(0, "b", limit = 1_000)
+        // why: the rename moves the playlist's log entry behind its entries, so the entries come first and the playlist on page 2
+        assertEquals(List(SMALL_PAGE) { "playlist_items" }, all.take(SMALL_PAGE).map { it.table })
+        assertTrue(all.indexOfFirst { it.table == "playlists" } >= SMALL_PAGE)
+
+        val cutting = Pipe()
+        cutting.cutAtPage(2)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(emptyList(), b.library.db.playlists().list().map { it.name })
+        assertTrue(b.cursor() < all.first().seq)
+
+        val again = Pipe()
+        connect(a, b, again)
+        b.awaitCaughtUp()
+        val mix = b.library.db.playlists().list().single { it.name == "Mix 2" }
+        assertEquals(List(5) { "v$it" }.sorted(), b.library.db.playlists().entries(mix.id).map { it.itemId }.sorted())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        again.cut()
+    }
+
+    @Test fun aDuplicatedPageChangesNothing() = runTest {
         val (a, b) = pair()
         a.add(*ids(8))
         b.add("mine")
@@ -348,7 +484,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun changesAndPlaybackKeepFlowWhileConnected() = runBlocking<Unit> {
+    @Test fun changesAndPlaybackKeepFlowWhileConnected() = runTest {
         val (a, b) = pair()
         val pipe = Pipe()
         connect(a, b, pipe)
@@ -369,7 +505,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun aByeEndsTheSessionWithItsReason() = runBlocking<Unit> {
+    @Test fun aByeEndsTheSessionWithItsReason() = runTest {
         val (a, _) = pair()
         a.add("kept here")
         val pipe = Pipe()
@@ -379,7 +515,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runBlocking<Unit> {
+    @Test fun aTypeThatIsOffIsNeitherSentNorApplied() = runTest {
         val (a, b) = pair()
         a.selection = without(SyncType.HISTORY)
         b.selection = without(SyncType.SUBSCRIPTIONS)
@@ -400,7 +536,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun aTableTheReceiverDoesNotTakeIsDroppedEvenWhenSent() = runBlocking<Unit> {
+    @Test fun aTableTheReceiverDoesNotTakeIsDroppedEvenWhenSent() = runTest {
         val (a, b) = pair()
         b.selection = without(SyncType.HISTORY)
         a.watch("ha")
@@ -415,7 +551,7 @@ class SyncSessionTest {
         pipe.cut()
     }
 
-    @Test fun turningATypeBackOnPullsItInFullAndSendsWhatChangedMeanwhile() = runBlocking<Unit> {
+    @Test fun turningATypeBackOnPullsItInFullAndSendsWhatChangedMeanwhile() = runTest {
         val (a, b) = pair()
         b.selection = without(SyncType.HISTORY)
         a.watch("old")
@@ -447,7 +583,7 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun handoffOffSendsNoPlaybackAndIgnoresThePeers() = runBlocking<Unit> {
+    @Test fun handoffOffSendsNoPlaybackAndIgnoresThePeers() = runTest {
         val (a, b) = pair()
         a.selection = without(SyncType.HANDOFF)
         val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
@@ -455,16 +591,17 @@ class SyncSessionTest {
         b.playback.value = RemotePlayback("b", "B", item, 2_000, playing = true, atMillis = 1)
         a.add("still syncs")
         val pipe = Pipe()
+        val bSaidNow = pipe.seenFromB { it is Message.Now }
         connect(a, b, pipe)
         b.awaitCaughtUp()
-        withTimeout(5_000) { while (pipe.fromB.none { it is Message.Now }) kotlinx.coroutines.delay(10) }
+        bSaidNow.await()
         assertTrue(pipe.fromA.filterIsInstance<Message.Now>().all { it.state == null })
         assertNull(a.remote.tryReceive().getOrNull())
         assertEquals(listOf("still syncs"), b.subscriptions())
         pipe.cut()
     }
 
-    @Test fun pausedExchangesNothingAndResumesFromTheCursor() = runBlocking<Unit> {
+    @Test fun pausedExchangesNothingAndResumesFromTheCursor() = runTest {
         val (a, b) = pair()
         a.selection = Selection.PAUSED
         a.add("x")
@@ -490,14 +627,14 @@ class SyncSessionTest {
         resumed.cut()
     }
 
-    @Test fun matchingHellosAreReady() = runBlocking<Unit> {
+    @Test fun matchingHellosAreReady() = runTest {
         val pipe = Pipe()
         val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20)) }
         assertIs<Greeting.Ready>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
         assertEquals("A", assertIs<Greeting.Ready>(other.await()).hello.name)
     }
 
-    @Test fun anotherDatabaseVersionSaysWhichDeviceToUpdate() = runBlocking<Unit> {
+    @Test fun anotherDatabaseVersionSaysWhichDeviceToUpdate() = runTest {
         val pipe = Pipe()
         val older = async { greet(pipe.b, Message.Hello("Old", dbVersion = 19)) }
         val newer = greet(pipe.a, Message.Hello("New", dbVersion = 20))
@@ -507,10 +644,39 @@ class SyncSessionTest {
         assertEquals(Message.Bye(BYE_VERSION), pipe.fromB.last())
     }
 
-    @Test fun anotherProtocolIsAMismatchToo() = runBlocking<Unit> {
+    @Test fun anotherProtocolIsAMismatchToo() = runTest {
         val pipe = Pipe()
         val other = async { greet(pipe.b, Message.Hello("B", dbVersion = 20, protocol = SYNC_PROTOCOL + 1)) }
         assertIs<Greeting.Mismatch>(greet(pipe.a, Message.Hello("A", dbVersion = 20)))
         assertIs<Greeting.Mismatch>(other.await())
+    }
+
+    @Test fun aChangeFromAClockTwoDaysAheadHoldsTheCursorAndArrivesOnceTheClockCatchesUp() = runTest {
+        val a = Side("a", peer = "b")
+        val real = a.now.get()
+        val day = 24L * 60 * 60 * 1000
+        val (_, b) = pair(a)
+        b.library.db.sync().let { it.putState(checkNotNull(it.state()).copy(clock = real + 2 * day)) }
+        b.add("x")
+        val pipe = Pipe()
+        val (da, db) = connect(a, b, pipe)
+        a.awaitCaughtUp()
+        assertTrue(a.cursor() < b.store.lastSeq())
+        assertEquals(emptyList(), a.subscriptions())
+        assertEquals(true, a.clockAhead.last())
+        pipe.cut()
+        withTimeout(5_000) {
+            da.await()
+            db.await()
+        }
+        a.now.set(real + 3 * day)
+        // why: runTest waits for every child, so the second connection must be cut too
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        assertEquals(listOf("x"), a.subscriptions())
+        assertEquals(b.store.lastSeq(), a.cursor())
+        assertEquals(false, a.clockAhead.last())
+        again.cut()
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,7 +59,10 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     // why: ADR 0061, the per-source history is a page in place, like the pages under Extensions; "" is its list, an id a source's page
     var sources by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalSettingFocus.current
-    LaunchedEffect(focus.target) { if (focus.target in PerSourceRows && sources == null) sources = "" }
+    DisposableEffect(focus.target) {
+        if (focus.target in PerSourceRows && sources == null) sources = ""
+        onDispose {}
+    }
     sources?.let { open ->
         HistorySourcesPage(library, open.ifEmpty { null }, { sources = it.orEmpty() }, { sources = null })
         return

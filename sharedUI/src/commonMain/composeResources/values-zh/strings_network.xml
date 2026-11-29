@@ -94,4 +94,7 @@
     <string name="net_tunnel_rotate_hours">每 %1$d 小时</string>
     <string name="net_tunnel_rotate_start">启动时随机选服务器</string>
     <string name="net_tunnel_rotate_start_hint">每次应用启动时，在所选位置内随机选一台服务器。</string>
+    <string name="net_doh_pending">备份或其他设备将解析服务器设为 %1$s。在你允许之前不会使用。</string>
+    <string name="net_doh_pending_use">使用</string>
+    <string name="net_doh_pending_keep">保留当前设置</string>
 </resources>

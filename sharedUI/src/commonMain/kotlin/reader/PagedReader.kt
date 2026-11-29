@@ -189,7 +189,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
     }
 }
 
-/** Drawn over a page slot while its image loads (#253): a portrait box of [ratio] on surfaceContainer with a LoadingIndicator, so a pending single page or spread shows its shape. */
+// why: a portrait box with a LoadingIndicator keeps the shape of a pending single page or spread (#253).
 @Composable
 internal fun PagePlaceholder(ratio: Float, modifier: Modifier = Modifier) {
     Box(

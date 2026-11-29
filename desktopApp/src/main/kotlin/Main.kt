@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
@@ -61,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.outOfMemoryNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayDevices
 import io.gitlab.marcosfariasdev.tyba.sharedui.trayTexts
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -125,7 +126,10 @@ fun main() {
     watchUploads(library, scope, tray, { visibility.looking }) { items ->
         scope.launch {
             visibility.raise()
-            if (items.size == 1) player.open(items[0].toPlayItem()) else feedRequests.tryEmit(Unit)
+            // why: ADR 0017, an item opened from outside waits for the unlock and is dropped if the app goes away again
+            lock.whenOpen {
+                if (items.size == 1) scope.launch { player.open(items[0].toPlayItem()) } else feedRequests.tryEmit(Unit)
+            }
         }
     }
     application {
@@ -191,17 +195,17 @@ fun main() {
         val latestEntries by rememberUpdatedState(entries)
         LaunchedEffect(trayShown, native) {
             if (!trayShown || !native) return@LaunchedEffect
-            val item = withContext(Dispatchers.IO) { runCatching { SniTray.show("Tyba", trayIcon, latestEntries, show) }.getOrNull() }
+            val item = withContext(library.ioDispatcher) { runCatching { SniTray.show("Tyba", trayIcon, latestEntries, show) }.getOrNull() }
             if (item == null) {
                 visibility.nativeTrayLost()
                 return@LaunchedEffect
             }
             try {
-                withContext(Dispatchers.IO) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
+                withContext(library.ioDispatcher) { visibility.announceOnce { title, body -> runCatching { item.notify(title, body) } } }
                 // why: device states and texts change while the tray lives; each change goes out as LayoutUpdated so the host redraws
-                snapshotFlow { latestEntries }.collect { next -> withContext(Dispatchers.IO) { runCatching { item.update(next) } } }
+                snapshotFlow { latestEntries }.collect { next -> withContext(library.ioDispatcher) { runCatching { item.update(next) } } }
             } finally {
-                withContext(NonCancellable + Dispatchers.IO) { item.close() }
+                withContext(NonCancellable + library.ioDispatcher) { item.close() }
             }
         }
         val close: () -> Unit = {
@@ -210,20 +214,24 @@ fun main() {
 
                 CloseAction.Minimize -> state.isMinimized = true
 
-                // why: the video surface goes with the hidden window, so playback stops rather than play unseen
-                CloseAction.Hide -> platform.engine.pause()
+                // why: the video surface goes with the hidden window, so video pauses rather than play unseen; audio does not need it
+                CloseAction.Hide -> if (player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST } != true) platform.engine.pause()
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP
         Window(onCloseRequest = close, visible = visible, state = state, title = "Tyba", icon = icon, undecorated = !decorated, alwaysOnTop = pip, onPreviewKeyEvent = { lockShortcut(lock, it) || windowShortcut(it, keymap, quit, close, { library.refreshLater(RefreshMode.ALL) }, togglePip) }) {
             visibility.focused = LocalWindowInfo.current.isWindowFocused
-            LaunchedEffect(Unit) { Diagnostics.fact("render", window.renderApi.name) }
-            LaunchedEffect(visible, shown.raise) {
+            DisposableEffect(Unit) {
+                Diagnostics.fact("render", window.renderApi.name)
+                onDispose { }
+            }
+            DisposableEffect(visible, shown.raise) {
                 if (visible) {
                     state.isMinimized = false
                     window.toFront()
                     window.requestFocus()
                 }
+                onDispose { }
             }
             LockOnLeave(window, lock)
             PipGeometry(pip, state, platform)

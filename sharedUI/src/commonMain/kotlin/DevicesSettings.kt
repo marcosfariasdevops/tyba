@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_address_vpn
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ok
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_clock_differs
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_connected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_always
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_automatic
@@ -134,6 +135,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_protocol
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_timeout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_version
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_link_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_link_confirm_action
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_no_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_open
@@ -168,16 +171,20 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
     val sync = library.deviceSync
     val overview by remember(sync) { sync.overview() }.collectAsState(null)
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(requestedDevicePage.value) {
+    DisposableEffect(requestedDevicePage.value) {
         requestedDevicePage.value?.let {
             openId = it
             requestedDevicePage.value = null
         }
+        onDispose {}
     }
     val open = overview?.peers?.firstOrNull { it.device.id == openId }
     if (open != null) return DevicePage(library, open) { openId = null }
     // why: the device was removed while its page was open
-    LaunchedEffect(overview, openId) { if (overview != null && openId != null) openId = null }
+    DisposableEffect(overview, openId) {
+        if (overview != null && openId != null) openId = null
+        onDispose {}
+    }
     Section(SettingsSection.THIS_DEVICE, shown) {
         ThisDeviceCard(library)
         LocalBackgroundReach.current?.let {
@@ -300,7 +307,7 @@ private fun ReachableRows(library: Library, reach: BackgroundReach) {
         ) {
             if (!exempt) TextButton({ reach.requestBatteryExemption() }, Modifier.testTag("battery-ask")) { Text(stringResource(Res.string.devices_battery_ask)) }
         }
-        SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openUri(DONT_KILL_MY_APP) })
+        SettingRow(Setting.devicesBatteryHelp, modifier = Modifier.testTag("battery-help"), onClick = { uri.openWeb(DONT_KILL_MY_APP) })
     }
 }
 
@@ -424,6 +431,7 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
     PeerProblem.UPDATE_THIS -> stringResource(Res.string.devices_update_this)
     PeerProblem.UPDATE_PEER -> stringResource(Res.string.devices_update_peer)
     PeerProblem.NOT_PAIRED_THERE -> stringResource(Res.string.devices_not_paired_there)
+    PeerProblem.CLOCK_DIFFERS -> stringResource(Res.string.devices_clock_differs)
     null -> ""
 }
 
@@ -432,7 +440,7 @@ internal fun peerProblem(p: PeerOverview): String = when (p.status.problem) {
 internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
     PeerState.PROBLEM, PeerState.PAUSED -> null
     PeerState.SYNCING, PeerState.CONNECTED -> p.status.address?.let { stringResource(Res.string.devices_connected, it) } ?: stringResource(Res.string.sync_online)
-    PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(p.lastSeenAtMillis!!))
+    PeerState.LAST_SEEN -> stringResource(Res.string.sync_last_seen, relativeTime(checkNotNull(p.lastSeenAtMillis)))
     PeerState.UNREACHABLE -> stringResource(Res.string.devices_unreachable)
     PeerState.NEVER_SEEN -> stringResource(Res.string.sync_never_seen)
 }
@@ -483,9 +491,9 @@ private fun ConnectionRows(library: Library) {
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
 }
 
-/** [link]: a scanned [PairLink] to pair with at once (Android opens tyba with it, ADR 0030). */
+/** [request]: a link the platform pushed (ADR 0030); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once. */
 @Composable
-internal fun PairDialog(library: Library, link: String? = null, onDismiss: () -> Unit) {
+internal fun PairDialog(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
     val scanner = LocalQrScanner.current
     val scope = rememberCoroutineScope()
@@ -497,11 +505,26 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
     val port by sync.boundPort.collectAsState()
     val qr by produceState<PairLink?>(null, port) { value = sync.pairLink() }
     var checking by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    // why: a link opened from outside (a web page, another app) must not start the server and dial without the user's say
+    val asked = remember(request) { request?.takeIf { !it.scanned }?.let { PairLink.parse(it.link) } }
+    var confirmed by remember(request) { mutableStateOf(false) }
+    val started = asked == null || confirmed
+    LaunchedEffect(started) {
+        if (!started) return@LaunchedEffect
         sync.openPairing()
-        if (link != null) sync.pairTo(link)
+        if (request != null && (request.scanned || asked != null)) sync.pairTo(request.link)
     }
     DisposableEffect(Unit) { onDispose { sync.closePairing() } }
+    if (asked != null && !confirmed) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.pair_title), Modifier.semantics { heading() }) },
+            text = { Text(stringResource(Res.string.pair_link_confirm, asked.name, asked.addresses.firstOrNull().orEmpty())) },
+            confirmButton = { FilledTonalButton({ confirmed = true }, Modifier.testTag("pair-confirm")) { Text(stringResource(Res.string.pair_link_confirm_action)) } },
+            dismissButton = { TextButton(onDismiss, Modifier.testTag("pair-cancel")) { Text(stringResource(Res.string.common_cancel)) } },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.pair_title), Modifier.semantics { heading() }) },
@@ -522,7 +545,7 @@ internal fun PairDialog(library: Library, link: String? = null, onDismiss: () ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         others.forEach { f ->
-                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(*f.addresses.toTypedArray(), expect = f.deviceId) } })
+                            SettingRow(f.name, f.host, Modifier.testTag("found-${f.deviceId}"), onClick = { scope.launch { sync.pair(f.addresses, expect = f.deviceId) } })
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(address, { address = it }, Modifier.weight(1f).testTag("pair-address"), label = { Text(stringResource(Res.string.pair_address_or_link)) }, singleLine = true)

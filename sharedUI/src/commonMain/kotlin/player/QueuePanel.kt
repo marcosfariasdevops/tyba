@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,7 +75,10 @@ import org.jetbrains.compose.resources.stringResource
 internal fun SwipeToRemove(onRemove: () -> Unit, content: @Composable () -> Unit) {
     val state = rememberSwipeToDismissBoxState()
     val remove by rememberUpdatedState(onRemove)
-    LaunchedEffect(state.currentValue) { if (state.currentValue != SwipeToDismissBoxValue.Settled) remove() }
+    DisposableEffect(state.currentValue) {
+        if (state.currentValue != SwipeToDismissBoxValue.Settled) remove()
+        onDispose {}
+    }
     val reduce = reduceMotion()
     SwipeToDismissBox(state, backgroundContent = {
         val past = state.targetValue != SwipeToDismissBoxValue.Settled
@@ -143,7 +147,7 @@ fun QueuePanel(
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
                     SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                         MediaRow(
-                            item, { onPlay(e) }, itemMotion().then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                            item, { onPlay(e) }, Modifier.itemMotion(this).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                             status = if (isNow) {
                                 stringResource(Res.string.queue_now_playing)
                             } else if (i == pointer + 1 && pointer >= 0) {

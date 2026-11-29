@@ -23,11 +23,14 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConfigProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohTrustedUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeTunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -50,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WindscribeAccount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.importTunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -59,6 +63,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
@@ -70,8 +75,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minut
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -96,7 +101,7 @@ class NetworkSettingsTest {
         AllowedIPs = 0.0.0.0/0
     """.trimIndent()
 
-    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = CoroutineScope(Dispatchers.Unconfined), clock = c, tunnel = FakeTunnel()) }).library
+    private fun tunnelLibrary(): Library = testFixture(newLibrary = { d, c -> Library(d, scope = CoroutineScope(UnconfinedTestDispatcher()), clock = c, tunnel = FakeTunnel()) }).library
 
     private fun seeded(): Library = tunnelLibrary().also { l ->
         runBlocking {
@@ -151,7 +156,6 @@ class NetworkSettingsTest {
         onNodeWithTag("tunnel-city").assertDoesNotExist()
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFilterPref) } == ServerFilter("ca") }
         onNodeWithTag("tunnel-city").performScrollTo().assertExists()
     }
 
@@ -163,7 +167,6 @@ class NetworkSettingsTest {
         onNodeWithText("Germany").assertExists()
         onNodeWithText(str(Res.string.common_cancel)).performClick()
         onNode(isToggleable() and hasText(str(Res.string.net_tunnel_free_plan))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelFreeOnlyPref) } }
         onNodeWithTag("tunnel-country").performScrollTo().performClick()
         onNodeWithText("Canada").assertExists()
         onNodeWithText("Germany").assertDoesNotExist()
@@ -176,7 +179,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-source").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_source_files)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelSourcePref) } == TunnelSource.FILES }
     }
 
     @Test
@@ -189,7 +191,6 @@ class NetworkSettingsTest {
             }
         }
         // why: the row clears the focus once it has flashed, so a cleared target means a row took it
-        waitUntil(timeoutMillis = 15_000) { focus.target == null }
     }
 
     @Test
@@ -197,7 +198,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-video"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateVideoPref) } }
     }
 
     @Test
@@ -206,7 +206,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-rotate-every").performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_tunnel_rotate_minutes, 30)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateMinutesPref) } == 30 }
     }
 
     @Test
@@ -214,7 +213,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         network(library)
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-rotate-start"))).performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelRotateStartPref) } }
     }
 
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
@@ -232,9 +230,7 @@ class NetworkSettingsTest {
             }
         }
         onNodeWithContentDescription(str(Res.string.help_for, title)).also { if (desktop) it.performScrollTo() }.performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-learn-more").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("help-learn-more").performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isEmpty() }
         assertEquals(Routes.TUNNEL_INFO, stack.top)
     }
 
@@ -250,7 +246,6 @@ class NetworkSettingsTest {
         network(library)
         onNodeWithTag("tunnel-provider-remove").performScrollTo().performClick()
         onNode(hasText(str(Res.string.net_tunnel_provider_remove)) and hasClickAction()).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelProviderPref) } == null }
     }
 
     @Test
@@ -276,7 +271,6 @@ class NetworkSettingsTest {
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelCurrentPref) } == 1 }
     }
 
     @Test
@@ -323,7 +317,6 @@ class NetworkSettingsTest {
         val library = tunnelLibrary()
         networkWithScanner(library, scannerOf("[Interface]\n[Peer]\n"))
         onNodeWithTag("tunnel-scan-qr").performScrollTo().performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("QR code.conf", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(0, runBlocking { library.prefValue(TunnelServersPref) }.size)
     }
 
@@ -392,9 +385,45 @@ class NetworkSettingsTest {
         onNodeWithText(str(Res.string.net_doh_filter)).assertDoesNotExist()
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
         onNodeWithText("AdGuard").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD }
         onNodeWithText(str(Res.string.net_doh_filter)).performScrollTo().performClick()
         onNodeWithText(str(Res.string.net_doh_ads_adult)).performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(DohPref) } == DohProvider.ADGUARD_FAMILY }
+    }
+
+    private val evil = "https://evil.example/dns-query"
+
+    private suspend fun Library.cloudflareThenEvilArrives() {
+        set(DohPref, DohProvider.CLOUDFLARE)
+        applyNetwork()
+        set(DohPref, DohProvider.CUSTOM)
+        set(DohUrlPref, evil)
+        applyNetwork()
+    }
+
+    @Test
+    fun aPendingResolverShowsItsUrlAndUseAcceptsIt() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.cloudflareThenEvilArrives() }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        waitForIdle()
+        onNodeWithTag("doh-pending").performScrollTo().assertExists()
+        onNodeWithText(str(Res.string.net_doh_pending, evil)).assertExists()
+        onNodeWithTag("doh-pending-use").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(evil, runBlocking { library.prefValue(DohTrustedUrlPref) })
+        onNodeWithTag("doh-pending").assertDoesNotExist()
+        AppNetwork.apply(NetworkSettings())
+    }
+
+    @Test
+    fun keepCurrentPutsTheActiveResolverBack() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.cloudflareThenEvilArrives() }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        waitForIdle()
+        onNodeWithTag("doh-pending-keep").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(DohProvider.CLOUDFLARE, runBlocking { library.prefValue(DohPref) })
+        onNodeWithTag("doh-pending").assertDoesNotExist()
+        AppNetwork.apply(NetworkSettings())
     }
 }

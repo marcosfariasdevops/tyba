@@ -108,7 +108,7 @@ aboutLibraries {
     }
 }
 
-val changelog = providers.exec { commandLine("sh", rootProject.file("scripts/changelog.sh").path) }.standardOutput.asText
+val changelog = providers.exec { commandLine("sh", rootProject.file("scripts/release/changelog.sh").path) }.standardOutput.asText
 
 val aboutFiles = tasks.register("aboutFiles") {
     val version = project.version.toString()

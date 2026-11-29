@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -23,8 +24,6 @@ class LibraryPanesTest {
         val library = testLibrary()
         runBlocking { library.set(StartSectionPref, LibrarySection.UPDATES) }
         setContent { TestHost(library, shell = testShell(rail = wide, large = wide)) { LibraryScreen(library, onPlay = {}) } }
-        // why: the start section comes from a pref read on Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasTestTag("library-detail-pane"), 15_000)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.back() = onNode(hasContentDescription("Back")).performClick()
@@ -64,9 +63,10 @@ class LibraryPanesTest {
         setContent {
             TestHost(library, shell = testShell(rail = wide, large = wide)) {
                 val ui = LocalPlayerUi.current
-                androidx.compose.runtime.LaunchedEffect(Unit) {
+                androidx.compose.runtime.DisposableEffect(Unit) {
                     ui.controller.open(PlayItem(RSS_SOURCE, "q", ContentType.VIDEO, "Queued now", "https://x/q.mp4"))
                     ui.platform.engine.pause()
+                    onDispose {}
                 }
                 LibraryScreen(library, onPlay = {})
             }

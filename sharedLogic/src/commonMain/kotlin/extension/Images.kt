@@ -40,9 +40,9 @@ public fun pickImage(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality):
     if (sizes.isEmpty()) return null
     if (q == ImageQuality.ORIGINAL) return sizes.reduce { best, s -> if ((s.width ?: 0) > (best.width ?: 0)) s else best }.url
     val target = kind.targets[q.ordinal]
-    val sized = sizes.filter { it.width != null }
+    val sized = sizes.mapNotNull { s -> s.width?.let { s to it } }
     if (sized.isEmpty()) return sizes.first().url
-    return sized.minWith(compareBy<SizedImage> { kotlin.math.abs(it.width!! - target) }.thenByDescending { it.width }).url
+    return sized.minWith(compareBy<Pair<SizedImage, Int>> { kotlin.math.abs(it.second - target) }.thenByDescending { it.second }).first.url
 }
 
 /** The URLs of [sizes] to try in order: the pick for [q], then each narrower width, widest first, then sizes without a width; empty when [sizes] is. A permanent failure moves to the next. */
@@ -52,7 +52,7 @@ public fun imageLadder(sizes: List<SizedImage>, kind: ImageKind, q: ImageQuality
     val narrower = if (pickWidth == null) {
         emptyList()
     } else {
-        sizes.filter { it.url != pick && it.width != null && it.width!! < pickWidth }.sortedByDescending { it.width }
+        sizes.filter { it.url != pick && it.width?.let { w -> w < pickWidth } == true }.sortedByDescending { it.width }
     }
     val unsized = if (pickWidth == null) sizes.filter { it.url != pick } else sizes.filter { it.width == null }
     return (listOf(pick) + narrower.map { it.url } + unsized.map { it.url }).distinct()

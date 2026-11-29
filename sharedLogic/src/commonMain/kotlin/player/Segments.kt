@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -34,7 +35,7 @@ public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
 
 /** null: the category keeps its default colour. */
-public fun segmentColorPref(c: SegmentCategory): Pref<Long?> = Pref(segmentColorKey(c), PrefScope.SYNCED, null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
+public fun segmentColorPref(c: SegmentCategory): Pref<Long?> = Pref(segmentColorKey(c), PrefScope.SYNCED, null, { checkNotNull(it) { "the colour is set" }.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
 /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
 public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
@@ -49,18 +50,25 @@ public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> = corout
     extensionSegments(item) + sponsorBlock.await()
 }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
-private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> = db.extensions().observeInstalled().first().filter {
-    val m = it.parsedManifest()
-    Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
-}.flatMap { ext ->
-    try {
-        withTimeoutOrNull(10_000) {
-            callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
-        } ?: emptyList()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        emptyList()
+private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> {
+    val matching = db.extensions().observeInstalled().first().filter {
+        val m = it.parsedManifest()
+        Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
+    }
+    return coroutineScope {
+        matching.map { ext ->
+            async {
+                try {
+                    withTimeoutOrNull(10_000) {
+                        callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
+                    } ?: emptyList()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll().flatten()
     }
 }
 

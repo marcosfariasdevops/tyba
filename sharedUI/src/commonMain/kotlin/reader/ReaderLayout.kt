@@ -50,10 +50,9 @@ internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int
     return new.screenOf(old.pageOf(shown)).takeIf { it != shown }
 }
 
-/** The pager page of the end transition page: the one after the last screen. */
 internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
 
-/** Whether a forward turn ([direction] > 0) from pager page [pagerPage] opens the next chapter: only from the end page, with a next chapter and no chapters missing in between. */
+// why: only the end page, with a next chapter and no chapters missing in between, opens the next chapter on a forward turn.
 internal fun turnOpensNext(pagerPage: Int, direction: Int, layout: ReaderLayout, hasNext: Boolean, missing: Int): Boolean = direction > 0 && pagerPage >= endPagerPage(layout) && hasNext && missing == 0
 
 /**

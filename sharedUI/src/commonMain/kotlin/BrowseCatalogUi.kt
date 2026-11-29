@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -121,13 +122,13 @@ internal class CatalogView(
     val provisional: Boolean = false,
 )
 
-/**
- * The session's catalog showing [feedable]. While it loads the view is provisional: drawn from the installed sources, the stored pins and the cached shelf labels,
- * with no edits. The edits run on the session's scope, so a pin made as a page closes still lands.
- */
+// why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
 @Composable
 internal fun rememberCatalogView(library: Library, session: BrowseSession, feedable: List<BrowseSource>): CatalogView {
-    LaunchedEffect(feedable) { session.catalog.show(feedable) }
+    DisposableEffect(feedable) {
+        session.catalog.show(feedable)
+        onDispose {}
+    }
     val pins = rememberPref(library, BrowseShelvesPref).value
     val labelList = rememberPref(library, BrowseShelfLabelsPref).value
     val hidden = rememberPref(library, HideExploreFeedsPref).value

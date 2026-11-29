@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import java.net.URI
 import java.security.MessageDigest
 
@@ -57,6 +59,23 @@ abstract class FetchWireproxy : DefaultTask() {
     }
 }
 
+// why: Android needs a versionCode that grows with every release; X.Y.Z[-alpha.N|-beta.N] maps to ((X*100+Y)*100+Z)*1000+pre, with pre = N
+// for alpha, 400+N for beta and 999 for stable, so a stable build outranks its own prereleases (0.10.0-alpha.19 is 1_000_019).
+// X <= 20 keeps the final `* 10` ABI slot below Int.MAX_VALUE; anything unparseable (0.0.0 without tags) is treated as stable.
+fun versionCodeOf(version: String): Int {
+    val match = Regex("""(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?""").matchEntire(version)
+    val (x, y, z) = (1..3).map { match?.groupValues?.get(it)?.toInt() ?: 0 }
+    require(x <= 20 && y < 100 && z < 100) { "version $version does not fit a versionCode" }
+    val n = match?.groupValues?.get(5)?.toIntOrNull() ?: 0
+    require(n < 400) { "prerelease number of $version does not fit a versionCode" }
+    val pre = when (match?.groupValues?.get(4)) {
+        "alpha" -> n
+        "beta" -> 400 + n
+        else -> 999
+    }
+    return ((x * 100 + y) * 100 + z) * 1000 + pre
+}
+
 val fetchWireproxy = tasks.register<FetchWireproxy>("fetchWireproxy") {
     version = wireproxyVersion
     abis = wireproxyAbis.mapValues { it.value.first }
@@ -69,16 +88,29 @@ android {
     namespace = "io.gitlab.marcosfariasdev.tyba"
     defaultConfig {
         applicationId = "io.gitlab.marcosfariasdev.tyba"
-        versionCode = 1
+        versionCode = versionCodeOf(project.version.toString()) * 10
         versionName = project.version.toString()
+    }
+    // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
+    // falls back to the debug key, so it installs for a test but never passes for a published APK
+    signingConfigs {
+        create("release") {
+            storeFile = file(providers.environmentVariable("TYBA_APK_KS").orElse("${System.getProperty("user.home")}/.android/debug.keystore").get())
+            storePassword = providers.environmentVariable("TYBA_APK_PASS").orElse("android").get()
+            keyPassword = storePassword
+            keyAlias = providers.environmentVariable("TYBA_APK_ALIAS").orElse("androiddebugkey").get()
+        }
     }
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
-            // TODO: signingConfig from a CI variable (keystore + passwords); unsigned until then.
         }
     }
+    // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
+    // configure unless every variant has unit tests that package resources, which broke `./gradlew tasks --all` (#348)
+    testOptions.unitTests.isIncludeAndroidResources = true
     // why: #133, one APK per ABI (the native libraries of the other three are most of the weight) plus the universal one
     splits {
         abi {
@@ -100,9 +132,33 @@ android {
 }
 
 androidComponents {
+    beforeVariants { it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
     onVariants { variant ->
         variant.sources.jniLibs?.addGeneratedSourceDirectory(fetchWireproxy, FetchWireproxy::jniLibs)
+        // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
+        variant.outputs.forEach { out ->
+            val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier
+            val offset = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)[abi] ?: 0
+            out.versionCode.set(versionCodeOf(project.version.toString()) * 10 + offset)
+        }
+        // why: the release names: the universal APK keeps the plain one, each ABI's own APK carries its ABI
+        if (variant.name == "release") {
+            val apkName = "tyba-${project.version}-android"
+            tasks.register<Sync>("releaseApks") {
+                description = "Copies the signed release APKs to build/apk under their release names."
+                from(variant.artifacts.get(SingleArtifact.APK)) { include("*.apk") }
+                into(layout.buildDirectory.dir("apk"))
+                rename("""androidApp-universal-release\.apk""", "$apkName.apk")
+                rename("""androidApp-(.+)-release\.apk""", "$apkName-$1.apk")
+            }
+        }
     }
+}
+
+// why: the release unit tests only exist for Compose Preview (above); androidApp has no unit tests, so `check` keeps the debug one
+// and does not compile the three release variants for nothing
+afterEvaluate {
+    tasks.named("test") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") }) }
 }
 
 // why: generation is manual (an emulator is needed), so release builds never run it; the profile is committed under src/release

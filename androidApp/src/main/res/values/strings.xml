@@ -1,10 +1,8 @@
 <resources>
     <string name="app_name" translatable="false">Tyba</string>
     <string name="download_channel">Downloads</string>
-    <string name="download_notification_title">Downloading %1$d item(s)</string>
     <string name="download_notification_one">Downloading %1$s</string>
     <string name="uploads_channel">New uploads</string>
-    <string name="uploads_summary">%1$d new uploads</string>
     <string name="scan_hint">Point the camera at the pairing QR code</string>
     <string name="scan_hint_wireguard">Point the camera at the WireGuard config QR code</string>
     <string name="scan_permission_denied">Camera permission is needed to scan a QR code</string>
@@ -13,4 +11,13 @@
     <string name="reachable_text">tyba stays in sync with your other devices</string>
     <string name="reachable_paused">Paused: not on an allowed network or battery saver is on</string>
     <string name="reachable_stop">Stop</string>
+    <plurals name="download_notification_title">
+        <item quantity="one">Downloading %1$d item</item>
+        <item quantity="other">Downloading %1$d items</item>
+    </plurals>
+    <plurals name="uploads_summary">
+        <item quantity="one">%1$d new upload</item>
+        <item quantity="other">%1$d new uploads</item>
+    </plurals>
+    <string name="scan_preview_description">Camera view for scanning a QR code</string>
 </resources>

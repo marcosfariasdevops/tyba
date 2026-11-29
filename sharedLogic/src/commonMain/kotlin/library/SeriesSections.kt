@@ -31,7 +31,7 @@ public class SectionPage(
     public val generation: Int = -1,
     public val error: String? = null,
 ) {
-    public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }
+    public val items: List<PlayItem> = walk.items.map { it.toPlayItem(walk.source) }.distinctBy { it.itemId }
     public val next: String? get() = walk.cursor
 }
 
@@ -160,7 +160,8 @@ public class SeriesSections internal constructor(
                 SectionPage(load(empty), generation)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 SectionPage(mutable.value.pages[section.id]?.walk ?: empty, generation, e.errorText())
             }
             putPage(section.id, page)
@@ -180,7 +181,8 @@ public class SeriesSections internal constructor(
                 putPage(sectionId, SectionPage(next(cur.walk), cur.generation))
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 putPage(sectionId, SectionPage(SectionWalk(library, source, cur.walk.ref, cur.walk.items), cur.generation, e.errorText()))
             } finally {
                 paging.remove(sectionId)
@@ -220,7 +222,7 @@ public fun Library.seriesSections(
     source,
     chosenSection,
     chosenVolume,
-    cached = { ref -> cachedSectionEntries(source, ref.seriesId, ref.sectionId!!)?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
+    cached = { ref -> cachedSectionEntries(source, ref.seriesId, checkNotNull(ref.sectionId))?.let { SectionWalk(this, source, ref, it.items, it.nextCursor) } },
     progressOf = { seriesProgress(source, it) },
     shelfOf = { s, series, volume -> seriesShelf(s, source, series, volume, selectable) },
 )

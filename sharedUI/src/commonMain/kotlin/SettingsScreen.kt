@@ -278,6 +278,8 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
+// why: a section shows under a header or alone, and its rows keep their state in prefs, not in the composition
+@Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title
@@ -517,6 +519,8 @@ internal fun SettingsPage(heading: String? = null, content: @Composable ColumnSc
 }
 
 /** A row for something that is not a setting of its own (an item of a list, a status); a setting's row is written from its [Setting]. */
+// why: the hint follows the title positionally at most of the 60 calls, which a modifier before it would break
+@Suppress("ModifierParameter")
 @Composable
 internal fun SettingRow(
     title: String,
@@ -529,6 +533,8 @@ internal fun SettingRow(
 ) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing)
 
 /** The row of [setting], titled and hinted from it; [hint] replaces its hint, and [title] its title, where the row shows a value instead. */
+// why: the hint follows the setting positionally at many calls, which a modifier before it would break
+@Suppress("ModifierParameter")
 @Composable
 internal fun SettingRow(
     setting: Setting,

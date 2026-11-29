@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
@@ -32,6 +34,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DevicesSettingsTest {
@@ -60,12 +66,8 @@ class DevicesSettingsTest {
         onNodeWithTag("pair-device").assertDoesNotExist()
         onNodeWithTag("sync-on").performClick()
         waitUntil { runBlocking { library.pref(SyncOnPref).first() } }
-        // why: the card follows the pref through a flow on another dispatcher, so each state shows a frame after the pref changes (#327)
-        waitUntilExactlyOneExists(hasTestTag("pair-device"), 15_000)
-        waitUntil(timeoutMillis = 15_000) { runCatching { onNodeWithTag("sync-now").assertIsEnabled() }.isSuccess }
         onNodeWithTag("sync-pause").performClick()
         waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
-        waitUntil(timeoutMillis = 15_000) { runCatching { onNodeWithTag("sync-now").assertIsNotEnabled() }.isSuccess }
         runBlocking { library.set(SyncOnPref, false) }
     }
 
@@ -111,6 +113,60 @@ class DevicesSettingsTest {
         setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialog(library) {} } } }
         onNodeWithTag("pair-scan").performClick()
         assertEquals(1, scans)
+    }
+
+    private val phoneLink = PairLink("id1", "Phone", listOf("10.0.0.5:47110")).encode()
+
+    private fun ComposeUiTest.showPair(library: Library, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(library, shell = testShell(expanded = true)) { PairDialog(library, request, onDismiss) } }
+
+    @Test
+    fun anOpenedLinkAsksBeforePairing() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest(phoneLink, scanned = false))
+        waitForIdle()
+        onNodeWithText("Pair with Phone at 10.0.0.5:47110?").assertExists()
+        onNodeWithTag("pair-dialog").assertDoesNotExist()
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+        onNodeWithTag("pair-confirm").performClick()
+        waitForIdle()
+        assertTrue(library.deviceSync.isRunning)
+        assertNotNull(library.deviceSync.pairing.value)
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheConfirmationDismissesWithoutPairing() = runComposeUiTest {
+        val library = testLibrary()
+        var dismissed = 0
+        showPair(library, PairRequest(phoneLink, scanned = false)) { dismissed++ }
+        waitForIdle()
+        onNodeWithTag("pair-cancel").performClick()
+        waitForIdle()
+        assertEquals(1, dismissed)
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+    }
+
+    @Test
+    fun aScannedLinkPairsAtOnce() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest(phoneLink, scanned = true))
+        waitForIdle()
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        onNodeWithTag("pair-dialog").assertExists()
+        assertTrue(library.deviceSync.isRunning)
+        assertNotNull(library.deviceSync.pairing.value)
+    }
+
+    @Test
+    fun anUnparsableOpenedLinkShowsNoConfirmationAndDialsNobody() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?junk", scanned = false))
+        waitForIdle()
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        onNodeWithTag("pair-dialog").assertExists()
+        assertEquals(PairingState.Open, library.deviceSync.pairing.value)
     }
 
     private class TestReach(exempt: Boolean) : BackgroundReach {

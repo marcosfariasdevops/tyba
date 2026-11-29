@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockSecretKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_forgot
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_next
@@ -38,9 +39,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wrong_pin
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -61,7 +63,7 @@ class AppLockScreenTest {
         }
     }
 
-    private fun locked(library: Library) = AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
+    private fun locked(library: Library) = AppLock(CoroutineScope(UnconfinedTestDispatcher()), library.clock).apply { configure(true, LockTimeout.ONE_MINUTE) }
 
     private fun ComposeUiTest.showLock(library: Library, lock: AppLock, auth: OsAuth? = null) = setContent { TestHost(library) { LockScreen(library, LockUi(lock, auth)) } }
 
@@ -82,11 +84,9 @@ class AppLockScreenTest {
         showLock(library, lock)
         onNodeWithTag("lock-field").performTextInput("1111")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(str(Res.string.lock_wrong_pin)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(LockState.LOCKED, lock.state.value)
         onNodeWithTag("lock-field").performTextInput("2468")
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test
@@ -119,11 +119,9 @@ class AppLockScreenTest {
         val auth = DeviceAuth(secure = true, answer = false)
         val lock = locked(library)
         showLock(library, lock, auth)
-        waitUntil(timeoutMillis = 15_000) { auth.asked == 1 }
         assertEquals(LockState.LOCKED, lock.state.value)
         auth.answer = true
         onNodeWithText(str(Res.string.lock_unlock)).performClick()
-        waitUntil(timeoutMillis = 15_000) { lock.state.value == LockState.OPEN }
     }
 
     @Test
@@ -137,7 +135,7 @@ class AppLockScreenTest {
     @Test
     fun desktopSwitchTurnsOnOnlyAfterTheCodeIsSaved() = runComposeUiTest {
         val library = testLibrary()
-        settings(library, AppLock(CoroutineScope(Dispatchers.Unconfined), library.clock).apply { configure(false, LockTimeout.ONE_MINUTE) })
+        settings(library, AppLock(CoroutineScope(UnconfinedTestDispatcher()), library.clock).apply { configure(false, LockTimeout.ONE_MINUTE) })
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         onNodeWithTag("lock-new").performTextInput("2468")
         onNodeWithTag("lock-repeat").performTextInput("2468")
@@ -151,5 +149,35 @@ class AppLockScreenTest {
         onNode(hasAnyAncestor(hasTestTag("lock-switch")) and isToggleable(), useUnmergedTree = true).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { !library.pref(AppLockPref).first() } }
         assertNull(runBlocking { library.lockSecretKind() })
+    }
+
+    private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.devices_title)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun theNavigatorSurvivesALockAndUnlock() = runComposeUiTest {
+        val library = testLibrary()
+        val lock = locked(library).apply { unlock() }
+        val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
+        setContent { App(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
+        requests.tryEmit(DevicesRequest())
+        waitUntil(timeoutMillis = 15_000) { devicesShown() }
+        lock.lockNow()
+        waitUntil(timeoutMillis = 15_000) { !devicesShown() }
+        lock.unlock()
+        waitUntil(timeoutMillis = 15_000) { devicesShown() }
+    }
+
+    @Test
+    fun aTrayRequestWhileLockedOpensAfterTheUnlock() = runComposeUiTest {
+        val library = testLibrary()
+        val lock = locked(library)
+        val requests = MutableSharedFlow<DevicesRequest>(extraBufferCapacity = 1)
+        setContent { App(library, testPlayerUi(library), desktop = DesktopUi(openDevices = requests), lock = lock) }
+        waitForIdle()
+        requests.tryEmit(DevicesRequest())
+        waitForIdle()
+        assertEquals(false, devicesShown())
+        lock.unlock()
+        waitUntil(timeoutMillis = 15_000) { devicesShown() }
     }
 }

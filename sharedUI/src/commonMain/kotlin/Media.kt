@@ -94,7 +94,9 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -282,6 +284,7 @@ internal fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Mo
 
 /** Outline for members-only items; @Composable because it reads the theme's tertiary colour. */
 @Composable
+@ReadOnlyComposable
 internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier = if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
 
 @Composable
@@ -444,6 +447,7 @@ internal fun Thumbnail(
 internal class ItemAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
 @Composable
+@ReadOnlyComposable
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     val shell = LocalShell.current
     // why: an entry's creator line names its series, so that is where it leads
@@ -506,6 +510,7 @@ private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -
  * The playlist chooser opens through [choosePlaylist]; [onQueue] hears each queue change.
  */
 @Composable
+@ReadOnlyComposable
 internal fun rememberPerform(
     actions: ItemActions,
     item: PlayItem,
@@ -519,7 +524,7 @@ internal fun rememberPerform(
         when (val f = actions.perform(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
-            is ItemFeedback.Open -> runCatching { uriHandler.openUri(f.url) }
+            is ItemFeedback.Open -> uriHandler.openWeb(f.url)
             else -> notices.tell(f, { perform(it) }, onQueue)
         }
     }
@@ -983,8 +988,9 @@ internal fun MediaCard(
             Column(Modifier.padding(Spacing.sm)) {
                 Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
                 Row(Modifier.padding(top = Spacing.sm)) {
+                    val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
+                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm))
                     Column(Modifier.weight(1f)) {
                         TitleRow(shown.title)
                         if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1008,6 +1014,8 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
+// why: the row is a list item or a card, never both, and the slot keeps no state of its own
+@Suppress("ContentSlotReused")
 internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
@@ -1089,8 +1097,9 @@ internal fun MediaRow(
             ) {
                 (leading ?: thumb)()
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
-                val avatarShown = creatorAvatar != null && item.creatorName != null
-                if (avatarShown) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                val creatorName = item.creatorName
+                val avatarShown = creatorAvatar != null && creatorName != null
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
@@ -1198,7 +1207,10 @@ internal fun LazyGridScope.pagedTail(
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsState()
-                LaunchedEffect(loaded) { list.nearEnd() }
+                DisposableEffect(loaded) {
+                    list.nearEnd()
+                    onDispose {}
+                }
             }
         }
     } else if (end != ListEnd.NONE) {
@@ -1215,7 +1227,10 @@ internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = 
     val loaded by list.loaded.collectAsState()
     when (end) {
         ListEnd.AUTO -> {
-            LaunchedEffect(loaded) { list.nearEnd() }
+            DisposableEffect(loaded) {
+                list.nearEnd()
+                onDispose {}
+            }
             Spacer(Modifier.fillMaxWidth().height(1.dp))
         }
 
@@ -1367,6 +1382,8 @@ private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: Stri
 
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
+// why: the meta text keeps no state; the row only appears when a flag leads it
+@Suppress("ContentSlotReused")
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
     if (leading == null) {
         Box(modifier) { text() }

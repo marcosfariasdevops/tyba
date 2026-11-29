@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,13 +63,13 @@ public data class PeerOverview(
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */
-internal class PeerRecords(private val library: Library, private val store: SyncStore) {
+internal class PeerRecords(private val library: Library, private val store: SyncStore, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
     private val dao get() = library.db.sync()
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
     private val writesJob = SupervisorJob()
-    private val writes = CoroutineScope(Dispatchers.IO + writesJob)
+    private val writes = CoroutineScope(ioDispatcher + writesJob)
 
     private val _status = MutableStateFlow<Map<String, PeerStatus>>(emptyMap())
     val status: StateFlow<Map<String, PeerStatus>> = _status.asStateFlow()
@@ -90,9 +91,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */
     suspend fun connected(peer: String, dialed: Boolean, address: String?, inboundHost: String?, hello: Message.Hello?) {
-        val p = dao.peer(peer) ?: SyncPeer(peer)
-        val reached = if (dialed) address ?: p.lastAddress else p.lastAddress
-        dao.putPeer(p.copy(lastAddress = reached, dbVersion = DB_VERSION))
+        dao.reached(peer, address.takeIf { dialed }, DB_VERSION)
+        val reached = if (dialed) address ?: dao.peer(peer)?.lastAddress else dao.peer(peer)?.lastAddress
         touch(peer)
         // why: an inbound connection comes from an ephemeral port, so only its host says where the peer is; it is shown, not stored as an address to dial
         val shown = if (dialed) reached else inboundHost ?: reached
@@ -103,7 +103,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** [peer]'s hello says its versions differ from this device's. */
     suspend fun mismatched(peer: String, hello: Message.Hello, problem: PeerProblem, address: String?) {
-        dao.peer(peer)?.let { dao.putPeer(it.copy(dbVersion = hello.dbVersion)) }
+        dao.setDbVersion(peer, hello.dbVersion)
         change(peer) { it.fromHello(hello) }
         touch(peer)
         _status.update { it + (peer to PeerStatus(false, address, problem)) }
@@ -112,6 +112,18 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** [peer] closed the connection saying this device is not in its group. */
     fun notPaired(peer: String) {
         _status.update { it + (peer to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
+    }
+
+    /** A batch from [peer] did ([on]) or did not carry a change dated too far ahead of this clock. */
+    fun clockAhead(peer: String, on: Boolean) {
+        _status.update { s ->
+            val cur = s[peer] ?: PeerStatus(false)
+            when {
+                on -> s + (peer to cur.copy(problem = PeerProblem.CLOCK_DIFFERS))
+                cur.problem == PeerProblem.CLOCK_DIFFERS -> s + (peer to cur.copy(problem = null))
+                else -> s
+            }
+        }
     }
 
     /** [peer] said what it takes. */
@@ -166,13 +178,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** The connection to [peer] ended; [current]: it was the one registered for [peer], not one a newer connection replaced. */
     suspend fun disconnected(peer: String, current: Boolean) {
-        if (current) {
-            _offers.update { it - peer }
-            runCatching { touch(peer) }
-            val last = counts.value[peer]
-            runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
-            counts.update { it - peer }
-        }
+        // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
+        if (!current) return
+        _offers.update { it - peer }
+        runCatching { touch(peer) }
+        val last = counts.value[peer]
+        runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
         _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }

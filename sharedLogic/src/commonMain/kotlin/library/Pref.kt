@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +58,18 @@ internal fun <T> Map<String, String>?.read(p: Pref<T>): T = this?.get(p.key)?.le
 internal val Library.prefsLoaded: Boolean get() = prefRows.value != null
 
 public suspend fun <T> Library.prefValue(p: Pref<T>): T = db.settings().get(p.key)?.let(p.decode) ?: p.default
+
+/** Writes [value] only while [p] still holds [expected], in one write transaction; false when it changed meanwhile. */
+public suspend fun <T> Library.setIf(p: Pref<T>, expected: T, value: T): Boolean = db.useWriterConnection { tx ->
+    tx.immediateTransaction {
+        if (prefValue(p) != expected) {
+            false
+        } else {
+            set(p, value)
+            true
+        }
+    }
+}
 
 /** The default deletes the key. */
 public suspend fun <T> Library.set(p: Pref<T>, value: T) {

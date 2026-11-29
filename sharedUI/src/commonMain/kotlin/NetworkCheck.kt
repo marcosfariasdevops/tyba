@@ -20,9 +20,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,6 +94,8 @@ internal enum class Mark { OK, WARN, FAIL, PENDING }
 
 /** One line of the check: a mark, what was checked and what was found. */
 @Composable
+// why: most of the 20 calls pass detail positionally after the title, which a modifier before it would break
+@Suppress("ModifierParameter")
 internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
         val s = Modifier.size(20.dp)
@@ -117,12 +121,15 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val discovering by sync.discovering.collectAsState()
     val found by sync.found.collectAsState()
     val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     val network = remember(round, port) { localNetwork() }
     val check = remember(sync) { sync.connectionCheck(scope) }
     val st by check.state.collectAsState()
     var typed by remember { mutableStateOf("") }
-    LaunchedEffect(round, devices) { check.start(devices.map { it.id }) }
+    DisposableEffect(round, devices) {
+        check.start(devices.map { it.id })
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.check_title), Modifier.semantics { heading() }) },
@@ -155,7 +162,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                         enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
-                st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
+                st.typed?.let { t ->
+                    val result = t.result
+                    if (result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(result, expected = null)
+                }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },

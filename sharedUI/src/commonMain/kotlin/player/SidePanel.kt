@@ -25,12 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -143,11 +145,13 @@ internal fun SidePanel(
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
-    LaunchedEffect(requestedTab) {
+    val onTabShownNow by rememberUpdatedState(onTabShown)
+    DisposableEffect(requestedTab) {
         requestedTab?.let {
             picked = it
-            onTabShown()
+            onTabShownNow()
         }
+        onDispose {}
     }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {

@@ -25,18 +25,21 @@
     <!-- why: the database holds the proxy password, the sync key and the lock hash; the app's own backup covers the data -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:name=".TybaApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- why: Compose re-reads locale, layout direction, font scale and density from LocalConfiguration, and a recreation would drop a waiting QR-scan callback -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:launchMode="singleTask"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode">
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode|locale|layoutDirection|fontScale|density">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,15 +49,17 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tyba" android:host="pair" />
+                <data android:scheme="tyba" />
+                <data android:host="pair" />
             </intent-filter>
             <!-- why: ADR 0097, AniList and MyAnimeList send the browser back to tyba://anilist-auth and tyba://mal-auth after the sign-in -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tyba" android:host="anilist-auth" />
-                <data android:scheme="tyba" android:host="mal-auth" />
+                <data android:scheme="tyba" />
+                <data android:host="anilist-auth" />
+                <data android:host="mal-auth" />
             </intent-filter>
         </activity>
         <activity
@@ -69,7 +74,9 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/report_paths" />
         </provider>
+        <!-- why: Media3 needs the service exported so the system and media-button intents can start it; any MediaSessionService is exported -->
         <service
+            tools:ignore="ExportedService"
             android:name=".player.PlaybackService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">

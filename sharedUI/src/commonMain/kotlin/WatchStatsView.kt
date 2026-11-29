@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_daily_average
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_hm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_items_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_min
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_no_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_note
@@ -115,6 +117,7 @@ private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Col
 private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
 
 @Composable
+@ReadOnlyComposable
 private fun channelColors(): List<Color> = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) darkChannelColors else lightChannelColors
 
 @Composable
@@ -323,7 +326,7 @@ private fun Timeline(report: StatsReport, wide: Boolean) {
     Box(Modifier.fillMaxWidth().height(if (wide) 200.dp else 140.dp)) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = spacing, verticalAlignment = Alignment.Bottom) {
             bars.forEach { b ->
-                val text = "${b.description}: ${watchTime(b.millis)}"
+                val text = stringResource(Res.string.stats_label_value, b.description, watchTime(b.millis))
                 Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = text }, contentAlignment = Alignment.BottomCenter) {
                     Box(
                         Modifier.fillMaxWidth().fillMaxHeight((b.millis.toFloat() / max).coerceAtLeast(0.02f))

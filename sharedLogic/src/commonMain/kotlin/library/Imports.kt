@@ -14,6 +14,8 @@ import java.io.File
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.cancellation.CancellationException
 
+internal const val BOM: String = "\uFEFF"
+
 public data class ParsedImport(
     val subs: List<Subscription>,
     val groups: List<Pair<String, List<SubKey>>> = emptyList(),
@@ -29,15 +31,15 @@ private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)
 
 private fun csvRows(text: String): List<List<String>> {
     val rows = mutableListOf<List<String>>()
-    var row = mutableListOf<String>()
+    var row = emptyList<String>()
     val cell = StringBuilder()
     var quoted = false
     var i = 0
     fun endRow() {
-        row.add(cell.toString())
+        row += cell.toString()
         cell.clear()
         rows.add(row)
-        row = mutableListOf()
+        row = emptyList()
     }
     while (i < text.length) {
         val c = text[i]
@@ -52,7 +54,7 @@ private fun csvRows(text: String): List<List<String>> {
             quoted -> cell.append(c)
 
             c == ',' -> {
-                row.add(cell.toString())
+                row += cell.toString()
                 cell.clear()
             }
 
@@ -67,13 +69,13 @@ private fun csvRows(text: String): List<List<String>> {
 }
 
 public fun parseTakeout(csv: String): ParsedImport {
-    val rows = csvRows(csv.removePrefix("")).filter { r -> r.any { it.isNotBlank() } }.drop(1)
+    val rows = csvRows(csv.removePrefix(BOM)).filter { r -> r.any { it.isNotBlank() } }.drop(1)
     val subs = rows.mapNotNull { r -> r.getOrNull(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { yt(it, r.getOrNull(2)?.trim()) } }
     return ParsedImport(subs, skipped = rows.size - subs.size)
 }
 
 public fun parseFreeTube(text: String): ParsedImport {
-    val lines = text.removePrefix("").lineSequence().filter { it.isNotBlank() }.mapNotNull {
+    val lines = text.removePrefix(BOM).lineSequence().filter { it.isNotBlank() }.mapNotNull {
         runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull()
     }.toList()
     require(lines.isNotEmpty()) { "not a FreeTube export" }
@@ -103,7 +105,7 @@ public fun parseFreeTube(text: String): ParsedImport {
 }
 
 public fun parseNewPipeJson(json: String): ParsedImport {
-    val arr = runCatching { Json.parseToJsonElement(json).jsonObject["subscriptions"]!!.jsonArray }
+    val arr = runCatching { Json.parseToJsonElement(json).jsonObject.getValue("subscriptions").jsonArray }
         .getOrElse { throw IllegalArgumentException("not a NewPipe export", it) }
     var skipped = 0
     val subs = arr.mapNotNull { e ->
@@ -165,11 +167,18 @@ private fun readNewPipeZip(bytes: ByteArray, maxDbBytes: Long): ParsedImport {
                     subs.add(yt(id, if (st.isNull(3)) null else st.getText(3), if (st.isNull(4)) null else st.getText(4)))
                 }
             }
-            c.prepare("SELECT uid, name FROM feed_group ORDER BY sort_order").use { st ->
-                while (st.step()) groupRows.add(st.getLong(0) to st.getText(1))
+            var groupTables = 0
+            c.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('feed_group', 'feed_group_subscription_join')").use { st ->
+                while (st.step()) groupTables++
             }
-            c.prepare("SELECT group_id, subscription_id FROM feed_group_subscription_join").use { st ->
-                while (st.step()) members.add(st.getLong(0) to st.getLong(1))
+            // why: older NewPipe exports have no groups
+            if (groupTables == 2) {
+                c.prepare("SELECT uid, name FROM feed_group ORDER BY sort_order").use { st ->
+                    while (st.step()) groupRows.add(st.getLong(0) to st.getText(1))
+                }
+                c.prepare("SELECT group_id, subscription_id FROM feed_group_subscription_join").use { st ->
+                    while (st.step()) members.add(st.getLong(0) to st.getLong(1))
+                }
             }
         } finally {
             c.close()
@@ -211,7 +220,7 @@ public sealed interface ImportOutcome {
             UnlockOutcome.Opened(library.previewRestore(bytes, password))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: WrongBackupPassword) {
+        } catch (ignored: WrongBackupPassword) {
             UnlockOutcome.WrongPassword
         } catch (e: BackupRejected) {
             UnlockOutcome.Rejected(e.errorText())
@@ -250,7 +259,8 @@ public suspend fun Library.openFile(name: String, bytes: ByteArray): ImportOutco
     }
 } catch (e: CancellationException) {
     throw e
-} catch (e: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+    // why: the failure is reported, never fatal here; CancellationException is rethrown above
     ImportOutcome.Rejected(e.errorText())
 }
 

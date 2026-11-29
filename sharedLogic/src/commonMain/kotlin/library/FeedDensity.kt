@@ -80,7 +80,7 @@ public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = maxCol
 
 /** Null (the default) so [setDensity] stores every value: CHANNEL and REMOTE_PLAYLIST follow BROWSE only while their own key is unset. */
 public val LayoutScreen.pref: Pref<FeedDensity?>
-    get() = Pref(setting, PrefScope.DEVICE, null, { it!!.encode() }) { parseFeedDensity(it, default) }
+    get() = Pref(setting, PrefScope.DEVICE, null, { checkNotNull(it).encode() }) { parseFeedDensity(it, default) }
 
 public fun Library.density(screen: LayoutScreen): Flow<FeedDensity> {
     val fallback = screen.fallback ?: return pref(screen.pref).map { it ?: screen.default }

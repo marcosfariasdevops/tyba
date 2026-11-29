@@ -49,7 +49,7 @@ public data class Distractions(
 
     public fun hidesTab(tab: CreatorTab): Boolean = (hideShorts && tab == CreatorTab.SHORTS) || (hideLives && tab == CreatorTab.LIVE)
 
-    public fun upNext(detail: Detail?, sourceKey: String = ""): UpNext = UpNext(if (hideUpNext) emptyList() else detail?.related.orEmpty().filterNot { hides(Surface.UP_NEXT, it.candidate(sourceKey)) }, hideUpNext)
+    public fun upNext(detail: Detail?, sourceKey: String = ""): UpNext = UpNext(if (hideUpNext) emptyList() else detail?.related.orEmpty().distinctBy { it.id }.filterNot { hides(Surface.UP_NEXT, it.candidate(sourceKey)) }, hideUpNext)
 }
 
 /** Where an item is listed; decides which of the Distractions rules apply to it (ADR 0026). */

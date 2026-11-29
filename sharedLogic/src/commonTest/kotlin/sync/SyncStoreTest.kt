@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
@@ -16,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
@@ -29,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
@@ -41,6 +44,20 @@ private class Device(val id: String) {
     val library: Library = testLibrary()
     val store = SyncStore(library.db)
     val cursors = mutableMapOf<String, Long>()
+}
+
+/** A row for [id] at [version] signed by [keys]; the manifest names [manifestId] and [manifestVersion] unless a test says otherwise. */
+private fun signedExtension(
+    keys: Keys,
+    repo: String,
+    id: String,
+    version: String,
+    manifestId: String = id,
+    manifestVersion: String = version,
+): InstalledExtension {
+    val code = "globalThis.extension = {}"
+    val m = Json.encodeToString(manifest().copy(id = manifestId, version = manifestVersion))
+    return InstalledExtension(id, repo, "T", version, m, code, keys.sign(m.encodeToByteArray(), code.encodeToByteArray()))
 }
 
 private suspend fun device(id: String) = Device(id).also { it.store.start(id) }
@@ -73,6 +90,68 @@ private suspend fun Device.userPlaylists(name: String) = library.db.playlists().
 private suspend fun Device.entries(playlistId: Long) = library.db.playlists().entries(playlistId).map { it.itemId }
 
 class SyncStoreTest {
+    @Test fun feedRowsForAChannelTheReceiverDoesNotFollowAreNotDeletedOnTheSender() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        val feedOnly = a.store.after(0, "b", tables = setOf("feed_items"))
+        val applied = b.store.apply(feedOnly)
+        assertEquals(1, applied.orphansRemoved)
+        assertEquals(0, b.library.db.feed().list().size)
+        val pk = feedOnly.single().pk
+        assertNull(b.store.logged("feed_items", pk))
+
+        pull(a, b)
+        both(a, b)
+        assertEquals(1, a.library.db.feed().list().size)
+        assertEquals(false, a.store.logged("feed_items", pk)?.deleted)
+    }
+
+    private suspend fun feedChildOfUnknownParent(): Pair<Device, Change> {
+        val a = device("a")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        return device("b") to a.store.after(0, "b", tables = setOf("feed_items")).single()
+    }
+
+    @Test fun aChildWhoseParentIsMissingIsHeldOnAPageThatIsNotTheLast() = runBlocking<Unit> {
+        val (b, child) = feedChildOfUnknownParent()
+        val applied = b.store.apply(listOf(child), last = false)
+        assertEquals(listOf(child), applied.held)
+        assertEquals(0, applied.applied)
+        assertEquals(0, applied.orphansRemoved)
+        assertEquals(0, b.library.db.feed().list().size)
+        assertNull(b.store.logged("feed_items", child.pk))
+        // why: the transaction committed, so the writer is free and a later write goes through
+        b.library.db.subscriptions().upsert(sub("later"))
+        assertEquals(1, b.library.db.subscriptions().list().size)
+    }
+
+    @Test fun aChildWhoseParentIsMissingIsDroppedOnTheLastPage() = runBlocking<Unit> {
+        val (b, child) = feedChildOfUnknownParent()
+        val applied = b.store.apply(listOf(child), last = true)
+        assertEquals(1, applied.orphansRemoved)
+        assertEquals(emptyList(), applied.held)
+        assertEquals(0, b.library.db.feed().list().size)
+        assertNull(b.store.logged("feed_items", child.pk))
+    }
+
+    @Test fun aHeldChildIsAppliedOnceItsParentArrivesWithTheNextPage() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v1", "c1", "c1", ContentType.VIDEO, "V", "u", fetchedAtMillis = 5)))
+        val child = a.store.after(0, "b", tables = setOf("feed_items")).single()
+        val parent = a.store.after(0, "b", tables = setOf("subscriptions")).single()
+        val held = b.store.apply(listOf(child), last = false).held
+        val last = b.store.apply(held + parent, last = true)
+        assertEquals(emptyList(), last.held)
+        assertEquals(0, last.orphansRemoved)
+        assertEquals(1, b.library.db.feed().list().size)
+        assertEquals(1, b.library.db.subscriptions().list().size)
+    }
+
     @Test fun aRowTravelsAndALaterEditWins() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
@@ -178,16 +257,78 @@ class SyncStoreTest {
 
     @Test fun anExtensionNeedsTheSignatureOfItsPinnedRepo() = runBlocking<Unit> {
         val keys = Keys()
-        val m = Json.encodeToString(manifest()).encodeToByteArray()
-        val code = "globalThis.extension = {}".encodeToByteArray()
+        val code = "globalThis.extension = {}"
         val a = device("a")
         val b = device("b")
         a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
-        a.library.db.extensions().upsertInstalled(InstalledExtension("good", "https://repo", "G", "1", m.decodeToString(), code.decodeToString(), keys.sign(m, code)))
-        a.library.db.extensions().upsertInstalled(InstalledExtension("forged", "https://repo", "F", "1", m.decodeToString(), "evil()", keys.sign(m, code)))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "good", "1.0.0"))
+        val forged = signedExtension(keys, "https://repo", "forged", "1.0.0")
+        a.library.db.extensions().upsertInstalled(forged.copy(code = "evil()"))
         val r = pull(b, a)
         assertEquals(listOf("good"), b.library.db.extensions().installedFrom("https://repo").map { it.id })
         assertEquals(1, r.rejected)
+        assertEquals(code, b.library.db.extensions().installed("good")?.code)
+    }
+
+    @Test fun aRowWhoseIdIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "victim", "1.0.0", manifestId = "other"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.extensions().installed("victim"))
+    }
+
+    @Test fun aRowWhoseVersionIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "9.0.0", manifestVersion = "1.0.0"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.extensions().installed("ext"))
+    }
+
+    @Test fun aRowCannotMoveAnInstalledExtensionToAnotherRepo() = runBlocking<Unit> {
+        val k1 = Keys()
+        val k2 = Keys()
+        val a = device("a")
+        val b = device("b")
+        b.library.db.extensions().insertRepos(listOf(Repo("https://r1", Base64.encode(k1.public)), Repo("https://r2", Base64.encode(k2.public))))
+        val mine = signedExtension(k1, "https://r1", "ext", "1.0.0")
+        b.library.db.extensions().upsertInstalled(mine)
+        b.library.db.extensions().addGrants(listOf(Grant("ext", "example.org")))
+        b.library.db.extensions().putStore(StoredValue("ext", "k", "v"))
+        a.library.db.extensions().insertRepos(listOf(Repo("https://r2", Base64.encode(k2.public))))
+        delay(5)
+        a.library.db.extensions().upsertInstalled(signedExtension(k2, "https://r2", "ext", "1.0.0"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertEquals("https://r1", b.library.db.extensions().installed("ext")?.repoUrl)
+        assertEquals(listOf("example.org"), b.library.db.extensions().grantsOf("ext"))
+        assertEquals(listOf("v"), b.library.db.extensions().storeOf("ext").map { it.value })
+    }
+
+    @Test fun aRowOlderThanTheInstalledOneIsRejectedAndANewerOneApplies() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        for (d in listOf(a, b)) d.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        b.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "2.0.0"))
+        // why: the newer write wins, so A writes after B's clock has moved on
+        delay(5)
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "1.0.0"))
+        val old = pull(b, a)
+        assertEquals(1, old.rejected)
+        assertEquals("2.0.0", b.library.db.extensions().installed("ext")?.version)
+        delay(5)
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "ext", "2.1.0"))
+        val newer = pull(b, a)
+        assertEquals(0, newer.rejected)
+        assertEquals("2.1.0", b.library.db.extensions().installed("ext")?.version)
     }
 
     @Test fun aPeerCannotReplaceOrDeleteAManualInstall() = runBlocking<Unit> {
@@ -335,5 +476,76 @@ class SyncStoreTest {
         assertEquals(setOf("c1", "c2"), b.library.db.groups().membersOf(g1).map { it.creatorId }.toSet())
         assertEquals(listOf("v1", "v2"), b.entries(p1))
         assertNull(b.library.db.playlists().get(p2))
+    }
+
+    @Test fun applyReportsTheLowestSeqOfAChangeDatedMoreThanADayAhead() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        b.library.db.subscriptions().upsert(sub("c1"))
+        b.library.db.subscriptions().upsert(sub("c2"))
+        b.library.db.subscriptions().upsert(sub("c3"))
+        val changes = b.store.after(0, "a")
+        val ahead = System.currentTimeMillis() + 2 * MAX_FUTURE_MILLIS
+        val skewed = changes.map { if (it.pk.contains("c2") || it.pk.contains("c3")) it.copy(ts = ahead) else it }
+        val result = a.store.apply(skewed)
+        assertEquals(2, result.rejected)
+        assertEquals(changes.first { it.pk.contains("c2") }.seq, result.clockAheadSeq)
+        assertNull(a.library.db.subscriptions().get("yt", "c2"))
+        assertEquals("c1", a.library.db.subscriptions().get("yt", "c1")?.name)
+        assertNull(a.store.apply(emptyList()).clockAheadSeq)
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgain() = runBlocking<Unit> {
+        val a = device("a")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.subscriptions().upsert(sub("c2"))
+        a.library.db.subscriptions().delete("yt", "c2")
+        val top = a.store.lastSeq()
+        late.prune()
+        assertTrue(a.store.lastSeq() < top)
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterRenumber() = runBlocking<Unit> {
+        val a = device("a")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        a.library.db.subscriptions().upsert(sub("c1"))
+        a.library.db.subscriptions().upsert(sub("c2"))
+        a.library.db.subscriptions().delete("yt", "c2")
+        a.store.renumber(setOf("subscriptions"))
+        val top = a.store.lastSeq()
+        late.prune()
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
+
+    @Test fun aPrunedTopEntryDoesNotGiveItsSeqAgainAfterApply() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val late = SyncStore(a.library.db, clock = { System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000 })
+        b.library.db.subscriptions().upsert(sub("c1"))
+        b.library.db.subscriptions().upsert(sub("c2"))
+        b.library.db.subscriptions().delete("yt", "c2")
+        pull(a, b)
+        val top = a.store.lastSeq()
+        late.prune()
+        a.library.db.subscriptions().upsert(sub("c3"))
+        assertEquals(top + 1, a.store.lastSeq())
+    }
+
+    @Test fun aRemovedDevicesRowIsRefusedButItsDeletionIsApplied() = runBlocking<Unit> {
+        val b = device("b")
+        b.library.db.sync().putRemoval(SyncRemoval("x", 1))
+        val row = """{"id":"x","name":"X","certificate":"c","addedAtMillis":1}"""
+        val r = b.store.apply(listOf(Change("sync_devices", """["x"]""", 5, "a", false, row)))
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.sync().device("x"))
+
+        b.library.db.sync().putDevice(SyncDevice("x", "X", "c", 1))
+        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
+        assertEquals(1, d.applied)
+        assertNull(b.library.db.sync().device("x"))
     }
 }

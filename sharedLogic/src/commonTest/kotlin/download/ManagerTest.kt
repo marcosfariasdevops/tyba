@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -19,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -27,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,17 +37,19 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -54,9 +59,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Room flows run on real time, outside the test scheduler.
-private suspend fun until(cond: suspend () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
-
 private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
 private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
 
@@ -64,7 +66,7 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     var now = 1_000_000L
     val lib = Library(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("mgr").toFile().also { it.deleteOnExit() }
@@ -92,7 +94,18 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
 }
 
+// why: mirrors the cap the manager keeps; the constant is private to its file
+private const val KEPT = 500
+
 class ManagerTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    // why: Room flows run on real time, outside the test scheduler; the timeout only guards a hang
+    private suspend fun <T> Flow<T>.await(p: (T) -> Boolean): T = threads.run { withTimeout(10_000) { first(p) } }
+
     @Test fun manualProgressive() = runTest {
         val t = Env()
         t.bodies["https://m/v.mp4"] = ByteArray(1000) { it.toByte() }
@@ -375,6 +388,46 @@ class ManagerTest {
         assertEquals("ext/1", removed.first().key)
     }
 
+    @Test fun pendingEmitsNothingOnAProgressWrite() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
+        t.m.pending().test {
+            assertTrue(awaitItem())
+            t.dao.setProgress("ext", "1", 1, 2)
+            expectNoEvents()
+            t.m.delete("ext", "1")
+            assertFalse(awaitItem())
+        }
+    }
+
+    @Test fun deleteAllWritesTheRemovedListOnceNewestFirst() = runTest {
+        val t = Env()
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.lib.set(RemovedDownloadsPref, listOf(RemovedDownload("old", "0")))
+        t.lib.pref(RemovedDownloadsPref).test {
+            assertEquals(listOf("old/0"), awaitItem().map { it.key })
+            t.now += 10
+            t.m.deleteAll(t.dao.list())
+            val written = awaitItem()
+            assertEquals(setOf("ext/1", "ext/2", "ext/3"), written.take(3).map { it.key }.toSet())
+            assertEquals("old/0", written.last().key)
+            assertEquals(4, written.size)
+            expectNoEvents()
+        }
+        assertEquals(emptyList(), t.dao.list())
+    }
+
+    @Test fun deleteAllKeepsOnlyTheNewestRemovedEntries() = runTest {
+        val t = Env()
+        t.lib.set(RemovedDownloadsPref, List(KEPT) { RemovedDownload("old", "$it") })
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.m.deleteAll(t.dao.list())
+        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        assertEquals(KEPT, removed.size)
+        assertEquals(setOf("ext/1", "ext/2", "ext/3"), removed.take(3).map { it.key }.toSet())
+        assertEquals("old/${KEPT - 4}", removed.last().key)
+    }
+
     @Test fun lateProgressDoesNotTouchAFinishedRow() = runTest {
         val t = Env()
         t.m.download(item("1"))
@@ -471,14 +524,66 @@ class ManagerTest {
         assertTrue(t.m.runNext())
     }
 
+    @Test fun aFailedCopyOfALaterRowLeavesEveryRowAndTheChosenFolderWhereTheyWere() = runTest {
+        val t = Env()
+        val adir = File(t.dir, "a").apply { mkdirs() }
+        val bdir = File(t.dir, "b").apply { mkdirs() }
+        val first = File(adir, "one.mp4").apply { writeText("1") }
+        val second = File(adir, "two.mp4").apply { writeText("2") }
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.DONE, path = first.path, sizeBytes = 1))
+        t.dao.upsert(item("2").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = second.path, sizeBytes = 1))
+        File(File(bdir, "two.mp4").apply { mkdirs() }, "keep").writeText("x")
+        assertFails { t.m.moveTo(t.m.locations()[1]) }
+        assertEquals(first.path, t.row("1").path)
+        assertEquals(second.path, t.row("2").path)
+        assertTrue(first.exists() && second.exists())
+        assertFalse(File(bdir, "one.mp4").exists(), "the copy of the first row is rolled back")
+        assertEquals(t.m.locations()[0], t.m.currentLocation())
+    }
+
+    @Test fun theConditionalWritesRefuseARowThatIsNoLongerRunning() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.PAUSED))
+        assertEquals(0, t.dao.completeIfRunning("ext", "1", "/p", 5, 9, null, null))
+        assertEquals(0, t.dao.completeChapterIfRunning("ext", "1", "/p", 5, 2, 9))
+        assertEquals(0, t.dao.requeueIfRunning("ext", "1", 1, 9))
+        assertEquals(0, t.dao.failIfRunning("ext", "1", 1, "x"))
+        assertEquals(DownloadStatus.PAUSED, t.row("1").status)
+        assertNull(t.row("1").path)
+    }
+
+    @Test fun theConditionalWritesChangeARunningRow() = runTest {
+        val t = Env()
+        suspend fun running() = t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING, error = "old"))
+        running()
+        assertEquals(1, t.dao.completeIfRunning("ext", "1", "/p", 5, 9, "d", "s"))
+        t.row("1").let {
+            assertEquals(DownloadStatus.DONE, it.status)
+            assertEquals("/p", it.path)
+            assertEquals(5, it.downloadedBytes)
+            assertNull(it.error)
+        }
+        running()
+        assertEquals(1, t.dao.requeueIfRunning("ext", "1", 2, 77))
+        assertEquals(DownloadStatus.QUEUED, t.row("1").status)
+        assertEquals(77, t.row("1").retryAtMillis)
+        running()
+        assertEquals(1, t.dao.failIfRunning("ext", "1", 3, "boom"))
+        assertEquals("boom", t.row("1").error)
+        running()
+        assertEquals(1, t.dao.completeChapterIfRunning("ext", "1", "/f", 8, 4, 9))
+        assertEquals(4, t.row("1").pagesDone)
+        assertEquals(8L, t.row("1").totalBytes)
+    }
+
     @Test fun startRecovers() = runTest {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = Env(scope = scope)
         t.dao.upsert(item("run").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
         t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = File(t.dir, "nope.mp4").path))
         t.m.start()
         t.m.start()
-        until { t.row("run").status == DownloadStatus.DONE && t.row("gone").status == DownloadStatus.MISSING }
+        t.dao.observe().await { rows -> rows.any { it.itemId == "run" && it.status == DownloadStatus.DONE } && rows.any { it.itemId == "gone" && it.status == DownloadStatus.MISSING } }
         scope.cancel()
     }
 
@@ -499,7 +604,7 @@ class ManagerTest {
             }
         }
         listen()
-        until { t.dao.get(RSS_SOURCE, "p") != null }
+        t.dao.observe().await { rows -> rows.any { it.source == RSS_SOURCE && it.itemId == "p" } }
         val r = t.dao.get(RSS_SOURCE, "p")!!
         assertEquals(DownloadKind.ARCHIVE, r.kind)
         assertEquals(480, r.height)

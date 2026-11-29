@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
@@ -129,14 +130,14 @@ public sealed interface HistoryRow {
 /** [rows] (newest first, one day) with each stretch of adjacent comic rows of the same source and series made one [HistoryRow.Run]; everything else stays a [HistoryRow.Single], in order. */
 public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
     val out = mutableListOf<HistoryRow>()
-    var run = mutableListOf<HistoryEntry>()
+    var run = emptyList<HistoryEntry>()
     fun flush() {
         when (run.size) {
             0 -> {}
             1 -> out += HistoryRow.Single(run.first())
             else -> out += HistoryRow.Run(run)
         }
-        run = mutableListOf()
+        run = emptyList()
     }
     for (e in rows) {
         val ref = e.entry
@@ -154,7 +155,7 @@ public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
 }
 
 /** "source/itemId" -> entry, for the feed's watched marks. */
-public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }
+public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().observe().map { all -> all.associateBy { "${it.source}/${it.itemId}" } }.distinctUntilChanged()
 
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {

@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -158,7 +159,7 @@ internal fun <E, W, K> rowTable(
         write(entities)
     } else {
         val local = list().associateBy(key)
-        write(entities.filter { e -> local[key(e)].let { it == null || (rule == MergeRule.NEWER && time!!(e) > time(it)) } })
+        write(entities.filter { e -> local[key(e)].let { it == null || (rule == MergeRule.NEWER && checkNotNull(time)(e) > time(it)) } })
     }
 }
 
@@ -459,19 +460,28 @@ private suspend fun Library.reinstallExtensions(backed: List<BExtension>): List<
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
         if (db.extensions().installed(e.id) != null) continue
-        outcomes += runCatching {
-            if (db.extensions().repo(e.repoUrl) == null) return@runCatching ExtensionRestore(e.id, e.name, false, "repo not trusted")
-            val repo = previewRepo(e.repoUrl)
-            if (repo.key != KeyCheck.Trusted) return@runCatching ExtensionRestore(e.id, e.name, false, "repo key changed")
-            val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
-                ?: return@runCatching ExtensionRestore(e.id, e.name, false, "no longer in its repo")
-            when (val r = install(e.repoUrl, entry, e.domains.toSet())) {
-                InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
-                is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
-            }
-        }.getOrElse { ExtensionRestore(e.id, e.name, false, it.message ?: it::class.simpleName) }
+        outcomes += try {
+            restoreExtension(e)
+        } catch (c: CancellationException) {
+            // why: a cancelled restore stops here instead of recording every remaining extension as failed
+            throw c
+        } catch (@Suppress("TooGenericExceptionCaught") t: Exception) {
+            ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
+        }
     }
     return outcomes
+}
+
+private suspend fun Library.restoreExtension(e: BExtension): ExtensionRestore {
+    if (db.extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
+    val repo = previewRepo(e.repoUrl)
+    if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
+    val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
+        ?: return ExtensionRestore(e.id, e.name, false, "no longer in its repo")
+    return when (val r = install(e.repoUrl, entry, e.domains.toSet())) {
+        InstallResult.Installed -> ExtensionRestore(e.id, e.name, true)
+        is InstallResult.NeedsApproval -> ExtensionRestore(e.id, e.name, false, "needs new domains: ${r.domains.sorted().joinToString()}")
+    }
 }
 
 /** The settings of one [section] by key: the backup's values win for the keys it holds, other keys stay. */

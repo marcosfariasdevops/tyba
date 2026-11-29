@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -17,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.encodeToStream
 import kotlinx.serialization.json.intOrNull
@@ -78,10 +78,10 @@ public interface AutoBackupFolder {
 
 internal const val MAX_BACKUP_BYTES = 512 * 1024 * 1024
 
-public open class BackupRejected(message: String) : Exception(message)
+public open class BackupRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0086). */
-public class WrongBackupPassword : BackupRejected("Wrong password, or the file is damaged")
+public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wrong password, or the file is damaged", cause)
 
 @Serializable internal data class BKey(val source: String, val creatorId: String)
 
@@ -534,7 +534,7 @@ internal suspend fun Library.exportBackup(sections: Set<BackupSection>, password
     require(password == null || password.length >= BACKUP_PASSWORD_MIN) { "a backup password has at least $BACKUP_PASSWORD_MIN characters" }
     require(BackupSection.SECRETS !in sections || password != null) { "secrets go only in an encrypted backup" }
     val gzip = encodeBackup(readBackup(sections))
-    return if (password == null) gzip else withContext(Dispatchers.Default) { encryptBackup(gzip, password, kdf) }
+    return if (password == null) gzip else withContext(defaultDispatcher) { encryptBackup(gzip, password, kdf) }
 }
 
 // why: one read transaction, so a sync batch between the table reads cannot break the cross-references or mix states
@@ -574,41 +574,58 @@ private class LimitedStream(private val target: java.io.OutputStream, private va
     }
 }
 
+// why: an Android heap of 256-512 MB cannot hold a 512 MB backup plus its tree, so the decode cap follows the heap
+internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), Runtime.getRuntime().maxMemory() / 4).toInt()
+
+// why: the inflated JSON is counted as it streams, so a bomb is refused at the cap without ever being held whole
+private class CappedInputStream(private val source: java.io.InputStream, private val maxBytes: Int) : java.io.InputStream() {
+    private var read = 0L
+
+    override fun read(): Int {
+        val b = source.read()
+        if (b >= 0) count(1)
+        return b
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val n = source.read(b, off, len)
+        if (n > 0) count(n)
+        return n
+    }
+
+    private fun count(n: Int) {
+        read += n
+        if (read > maxBytes) throw BackupRejected("Backup is too large")
+    }
+}
+
 /** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0086). */
-internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = MAX_BACKUP_BYTES): DecodedBackup {
+@OptIn(ExperimentalSerializationApi::class)
+internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = backupDecodeCap): DecodedBackup {
     val encrypted = isEncryptedBackup(bytes)
     if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
-    val gzip = if (encrypted) decryptBackup(bytes, password!!) else bytes
-    val text = try {
-        GZIPInputStream(gzip.inputStream()).use { input ->
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(8192)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                if (out.size() + n > maxBytes) throw BackupRejected("Backup is too large")
-                out.write(buf, 0, n)
-            }
-            out.toByteArray().decodeToString()
-        }
-    } catch (e: java.io.IOException) {
-        throw BackupRejected("Not a gzip backup file")
-    }
+    val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
     val root = try {
-        json.parseToJsonElement(text).jsonObject
+        GZIPInputStream(gzip.inputStream()).buffered().use { input ->
+            json.decodeFromStream<JsonElement>(CappedInputStream(input, maxBytes)).jsonObject
+        }
+    } catch (e: BackupRejected) {
+        throw e
+    } catch (e: java.io.IOException) {
+        throw BackupRejected("Not a gzip backup file", e)
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     val version = (root["version"] as? JsonPrimitive)?.intOrNull
     if (version != BACKUP_VERSION) throw BackupRejected("Unsupported backup version $version")
     val read = try {
-        json.decodeFromJsonElement(Backup.serializer(), root)
+        json.decodeFromJsonElement<Backup>(root)
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
     val backup = if (encrypted) {
@@ -623,9 +640,9 @@ internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = 
     val present = try {
         BackupTables.all.mapNotNull { t -> backup.tables[t.name]?.let { t.presentFrom(it) } }
     } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}")
+        throw BackupRejected("Unreadable backup: ${e.message}", e)
     }
     return DecodedBackup(backup, present)
 }
@@ -659,7 +676,8 @@ public suspend fun Library.autoBackupIfDue(folder: AutoBackupFolder): Boolean {
         folder.write(backupFileName(clock()), exportBackup(prefValue(AutoBackupSectionsPref) - BackupSection.SECRETS))
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         set(AutoBackupTriedPref, clock().toString())
         CrashReports.error("autobackup", e)
         throw e

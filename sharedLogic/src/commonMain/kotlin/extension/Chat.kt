@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
@@ -48,9 +49,11 @@ public fun interface ChatConnector {
 public class KtorChatConnector(
     client: () -> HttpClient = {
         appHttpClient {
+            engine { config { dns(PublicOnlyDns(AppNetwork.client.dns)) } }
             // why: a redirect could carry the socket off the manifest domains the URL was checked against
             followRedirects = false
-            install(WebSockets)
+            // why: with the OkHttp engine this is OkHttp's ping, which fails a half-open socket instead of stalling on it
+            install(WebSockets) { pingIntervalMillis = CHAT_PING_INTERVAL_MILLIS }
         }
     },
 ) : ChatConnector {
@@ -82,6 +85,8 @@ public const val CHAT_BATCH_MAX: Int = 100
 public const val CHAT_BUFFER: Int = 500
 public val CHAT_BACKOFF_MILLIS: List<Long> = listOf(1_000, 2_000, 5_000, 10_000, 30_000)
 public const val CHAT_MAX_FAILURES: Int = 8
+public const val CHAT_STABLE_MILLIS: Long = 30_000
+private const val CHAT_PING_INTERVAL_MILLIS = 20_000L
 
 /** Waits for one frame, then takes more for up to [windowMillis] or until [max] frames. Null when the channel closed before any frame. */
 public suspend fun ReceiveChannel<String>.nextBatch(windowMillis: Long = CHAT_BATCH_MILLIS, max: Int = CHAT_BATCH_MAX): List<String>? {
@@ -109,18 +114,24 @@ public sealed interface ChatEvent {
     public data class Unavailable(val reason: String) : ChatEvent
 }
 
-/** Runs chat for [itemId] on [rt] until cancelled or [ChatEvent.Failed]. Does not close [rt]. */
+/**
+ * Runs chat for [itemId] on [rt] until cancelled or [ChatEvent.Failed]. Does not close [rt].
+ * The failure count resets only when a connection stayed open at least [stableMillis] by the clock [now], so a server that sends one frame and closes does not loop forever.
+ */
 public fun chatSession(
     rt: ExtensionRuntime,
     itemId: String,
     connector: ChatConnector,
     backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS,
     maxFailures: Int = CHAT_MAX_FAILURES,
+    stableMillis: Long = CHAT_STABLE_MILLIS,
+    now: () -> Long = { System.currentTimeMillis() },
 ): Flow<ChatEvent> = channelFlow {
     var failures = 0
     while (true) {
         send(ChatEvent.Connecting)
-        var delivered = false
+        var openedAt: Long? = null
+        var stable = false
         var reason = "connection closed"
         try {
             val ep = rt.chat(itemId)
@@ -128,18 +139,19 @@ public fun chatSession(
                 send(ChatEvent.Unavailable(it))
                 return@channelFlow
             }
-            val conn = connector.connect(ep.url!!, ep.binary)
+            val conn = connector.connect(checkNotNull(ep.url) { "chat endpoint has no url" }, ep.binary)
             try {
                 ep.send.forEach { conn.sendFrame(it, ep.binary) }
+                openedAt = now()
                 send(ChatEvent.Connected)
                 while (true) {
                     val batch = conn.frames.nextBatch() ?: break
                     val parsed = rt.chatParse(batch)
                     parsed.reply.forEach { conn.sendFrame(it, ep.binary) }
-                    delivered = true
                     if (parsed.messages.isNotEmpty()) send(ChatEvent.Messages(parsed.messages))
                 }
             } finally {
+                stable = openedAt?.let { now() - it >= stableMillis } == true
                 withContext(NonCancellable) { runCatching { conn.close() } }
             }
         } catch (e: CancellationException) {
@@ -147,10 +159,11 @@ public fun chatSession(
         } catch (e: ChatUrlRejected) {
             send(ChatEvent.Failed(e.message ?: "socket not allowed"))
             return@channelFlow
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             reason = e.errorText()
         }
-        if (delivered) failures = 0
+        if (stable) failures = 0
         failures++
         if (failures > maxFailures) {
             send(ChatEvent.Failed(reason))
@@ -173,5 +186,7 @@ public suspend fun Library.hasChat(source: String, sourceId: String? = null): Bo
 
 /** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
-    callSourceOrNull(source, sourceId) { emitAll(chatSession(it, itemId, chatConnector)) } ?: emit(ChatEvent.Failed(notInstalled(source).message!!))
+    // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute
+    val rt = openRuntime(source, sourceId)
+    if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
 }

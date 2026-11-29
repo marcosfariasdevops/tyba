@@ -72,7 +72,7 @@ private fun animationLabels() = listOf(
 @Composable
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
     val contrast = rememberPref(library, HighContrastPref)
-    val os = systemColorCorrection()
+    val os = systemColorCorrection(library.ioDispatcher)
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
         SwitchRow(Setting.a11yHighContrast, library)

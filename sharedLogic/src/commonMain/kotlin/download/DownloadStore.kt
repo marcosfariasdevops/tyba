@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -40,42 +39,53 @@ internal class DownloadStore(private val library: Library, private val host: Dow
         chapterTempDir(dir, base).deleteRecursively()
     }
 
-    /** Copies a DONE row's managed file and managed sidecars into [target], calls [save] with the updated row, then deletes the old copies. False when there is no managed file to move. */
-    suspend fun move(e: DownloadEntry, target: File, save: suspend (DownloadEntry) -> Unit): Boolean {
-        if (e.path?.let(::File)?.isDirectory == true) return moveChapter(e, target, save)
-        val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: return false
+    /** Copies a DONE row's managed file and managed sidecars into [target] and returns the row for the copies; the originals stay until [deleteOriginals]. Null when there is no managed file to move. */
+    fun copyTo(e: DownloadEntry, target: File): DownloadEntry? {
+        if (e.path?.let(::File)?.isDirectory == true) return copyChapter(e, target)
+        val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: return null
         val copied = mutableListOf<File>()
         fun copy(f: File) = File(target, f.name).also {
             copied += it
             f.copyTo(it, overwrite = true)
         }
-        val subs = decodeSubtitles(e.subtitlesJson)
-        val moved: File
-        val newSubs: List<Subtitle>
         try {
-            moved = copy(old)
-            newSubs = subs.map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = copy(f).path) } ?: s }
-        } catch (t: Throwable) {
+            val moved = copy(old)
+            val newSubs = decodeSubtitles(e.subtitlesJson).map { s -> File(s.url).takeIf { managed(s.url) && it.exists() }?.let { f -> s.copy(url = copy(f).path) } ?: s }
+            return e.copy(path = moved.path, subtitlesJson = encodeSubtitles(newSubs))
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: cleans up, then rethrows the same exception
             copied.forEach { it.delete() }
             throw t
         }
-        save(e.copy(path = moved.path, subtitlesJson = encodeSubtitles(newSubs)))
-        old.delete()
-        subs.zip(newSubs).forEach { (o, n) -> if (o.url != n.url) File(o.url).delete() }
-        return true
     }
 
-    private suspend fun moveChapter(e: DownloadEntry, target: File, save: suspend (DownloadEntry) -> Unit): Boolean {
-        val old = chapterDir(e.path) ?: return false
+    /** Deletes the files [old] points at once [copy] (from [copyTo]) is saved; a sidecar [copyTo] did not copy is left alone. */
+    fun deleteOriginals(old: DownloadEntry, copy: DownloadEntry) {
+        val path = old.path ?: return
+        if (path == copy.path) return
+        File(path).let { if (it.isDirectory) it.deleteRecursively() else it.delete() }
+        subtitleUrlsChanged(old, copy).forEach { File(it).delete() }
+    }
+
+    /** Deletes the copies [copyTo] made for [copy], never the originals of [old]. */
+    fun discardCopy(old: DownloadEntry, copy: DownloadEntry) {
+        val path = copy.path?.takeIf { it != old.path } ?: return
+        File(path).let { if (it.isDirectory) it.deleteRecursively() else it.delete() }
+        decodeSubtitles(copy.subtitlesJson).map { it.url }.filter { it !in decodeSubtitles(old.subtitlesJson).map { s -> s.url } }.forEach { File(it).delete() }
+    }
+
+    private fun subtitleUrlsChanged(old: DownloadEntry, copy: DownloadEntry): List<String> = decodeSubtitles(old.subtitlesJson).zip(decodeSubtitles(copy.subtitlesJson)).filter { (o, n) -> o.url != n.url }.map { it.first.url }
+
+    private fun copyChapter(e: DownloadEntry, target: File): DownloadEntry? {
+        val old = chapterDir(e.path) ?: return null
         val copy = File(target, old.name)
         try {
             old.copyRecursively(copy, overwrite = true)
-        } catch (t: Throwable) {
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) {
+            // why: cleans up, then rethrows the same exception
             copy.deleteRecursively()
             throw t
         }
-        save(e.copy(path = copy.path))
-        old.deleteRecursively()
-        return true
+        return e.copy(path = copy.path)
     }
 }

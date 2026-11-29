@@ -30,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -121,7 +122,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     val suggestions = library.suggestionsSession(scope)
 
     /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
-    var focusRequests by mutableStateOf(0)
+    var focusRequests by mutableIntStateOf(0)
         private set
 
     fun requestFocus() {
@@ -129,7 +130,7 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
     }
 
     /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
-    var highlighted by mutableStateOf(-1)
+    var highlighted by mutableIntStateOf(-1)
 
     /** A screen of Browse is shown at [at]: a search made somewhere else goes. */
     fun enter(at: BrowsePlace) {
@@ -224,6 +225,8 @@ internal class BrowseSession(private val library: Library, val scope: CoroutineS
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
+// why: the page shows its content or the search results, never both, and its state lives in the session
+@Suppress("ContentSlotReused")
 internal fun BrowseFrame(
     library: Library,
     session: BrowseSession,
@@ -236,7 +239,8 @@ internal fun BrowseFrame(
     header: @Composable () -> Unit = {},
     content: @Composable (ShelfEnv) -> Unit,
 ) {
-    // why: before the first frame, so a search from somewhere else never shows for a frame
+    // why: before the first frame, so a search from somewhere else never shows for a frame; an effect would run after it
+    @Suppress("RememberReturnType")
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
     val installed by remember { library.installedExtensions() }.collectAsState(null)
@@ -247,7 +251,10 @@ internal fun BrowseFrame(
     val everything = ss.sources.map { it.key }
     val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
     // why: a page under another one in the back stack can still be composed while it slides away; only the place that is shown sets what the search asks
-    LaunchedEffect(keys) { if (session.place == place) session.search.setScope(keys) }
+    DisposableEffect(keys) {
+        if (session.place == place) session.search.setScope(keys)
+        onDispose {}
+    }
     val view = st.view(false)
     val searching = view.searching
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }

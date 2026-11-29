@@ -187,4 +187,27 @@ class MatchesTest {
         assertTrue(lib.db.matches().list().isEmpty())
         assertEquals(setOf("ya", "pa"), lib.feedKeys())
     }
+
+    @Test fun severalLinksAndMembersGroupTheSameCopiesAsBefore() = runTest {
+        val (lib, a) = linked(od)
+        val bobOd = Subscription("odysee", "@bob", "Bob")
+        lib.db.subscriptions().insertIgnore(listOf(bobOd))
+        val b = lib.newMediaLink(bob.asMember(), bobOd.asMember())
+        val ptB = item(pt, "pb", "Boats", at = t0 + 3 * day)
+        val odA = item(bobOd, "oa", "Rockets explained", at = t0 + day)
+        val loneOd = item(od, "lone", "Rockets explained", at = t0 + day)
+        lib.storeFeed(listOf(ytA, ptA, ytB, ptB, bobA, odA, loneOd))
+        val groups = lib.db.matches().list().map { Triple(it.linkId, it.source, it.itemId) }.toSet()
+        assertEquals(
+            setOf(
+                Triple(a, YOUTUBE_SOURCE, "ya"),
+                Triple(a, "peertube", "pa"),
+                Triple(a, YOUTUBE_SOURCE, "yb"),
+                Triple(a, "peertube", "pb"),
+                Triple(b, "peertube", "ba"),
+                Triple(b, "odysee", "oa"),
+            ),
+            groups,
+        )
+    }
 }

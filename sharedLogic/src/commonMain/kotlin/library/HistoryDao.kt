@@ -5,10 +5,29 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
+
+/** What a card's [ItemStatus] reads of a history row. */
+public data class HistoryStatusRow(val source: String, val itemId: String, val type: ContentType, val positionMillis: Long, val durationMillis: Long?, val finished: Boolean)
+
+/** A channel's newest watch time. */
+public data class ChannelWatch(val source: String, val creatorId: String, val lastWatchedAtMillis: Long)
+
+/** When a downloaded item was last watched. */
+public data class DownloadWatch(val source: String, val itemId: String, val lastWatchedAtMillis: Long)
 
 @Dao
 public interface HistoryDao {
+    @Query("SELECT source, itemId, type, positionMillis, durationMillis, finished FROM history")
+    public fun observeStatus(): Flow<List<HistoryStatusRow>>
+
+    @Query("SELECT source, creatorId, MAX(lastWatchedAtMillis) AS lastWatchedAtMillis FROM history WHERE creatorId IS NOT NULL GROUP BY source, creatorId")
+    public fun observeChannelWatches(): Flow<List<ChannelWatch>>
+
+    @Query("SELECT h.source, h.itemId, h.lastWatchedAtMillis FROM history h JOIN downloads d ON d.source = h.source AND d.itemId = h.itemId")
+    public suspend fun downloadWatches(): List<DownloadWatch>
+
     @Query("SELECT * FROM history ORDER BY lastWatchedAtMillis DESC")
     public fun observe(): Flow<List<HistoryEntry>>
 

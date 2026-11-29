@@ -64,7 +64,7 @@ public class TimedCommentsTrack(
             fetch(from)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             failed = true
             retryAt = clock() + retryMillis
             return false

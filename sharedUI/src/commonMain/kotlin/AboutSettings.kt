@@ -81,7 +81,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
         SettingRow(Setting.diagnostics, onClick = { page = AboutPage.DIAGNOSTICS }) { chevron() }
-        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
+        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openWeb(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -100,10 +100,10 @@ internal fun AboutSettings(shown: SettingsSection?) {
             LibrariesContainer(libraries, Modifier.fillMaxSize(), header = {
                 item { SectionHeader(stringResource(Res.string.about_native)) }
                 NativeProjects.forEach { (name, license, url) ->
-                    item { SettingRow(name, license, onClick = { uri.openUri(url) }) }
+                    item { SettingRow(name, license, onClick = { uri.openWeb(url) }) }
                 }
                 item { SectionHeader(stringResource(Res.string.about_assets)) }
-                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openUri("https://github.com/catamphetamine/country-flag-icons") }) }
+                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openWeb("https://github.com/catamphetamine/country-flag-icons") }) }
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
@@ -136,21 +136,21 @@ internal data class ChangelogRelease(val title: String, val lines: List<String>)
 internal fun parseChangelog(text: String): List<ChangelogRelease> {
     val releases = mutableListOf<ChangelogRelease>()
     var title: String? = null
-    var lines = mutableListOf<String>()
+    val lines = mutableListOf<String>()
     for (line in text.lineSequence()) {
         if (line.startsWith("## ")) {
-            title?.let { releases += ChangelogRelease(it, lines) }
+            title?.let { releases += ChangelogRelease(it, lines.toList()) }
             title = line.removePrefix("## ").trim()
-            lines = mutableListOf()
+            lines.clear()
         } else if (title != null) {
             lines += line
         }
     }
-    title?.let { releases += ChangelogRelease(it, lines) }
+    title?.let { releases += ChangelogRelease(it, lines.toList()) }
     return releases
 }
 
-// why: the changelog is what scripts/changelog.sh builds from CHANGELOG.md and the `mstack release` tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
+// why: the changelog is what scripts/release/changelog.sh builds from CHANGELOG.md and the release tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
 @Composable
 private fun ColumnScope.ChangelogEntries(text: String) {
     val releases = remember(text) { parseChangelog(text) }

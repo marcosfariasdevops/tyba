@@ -26,9 +26,7 @@ internal actual fun systemTheme(): SystemTheme {
 @Composable
 internal actual fun SystemBars(dark: Boolean) {
     val view = LocalView.current
-    var c: Context? = view.context
-    while (c is ContextWrapper && c !is android.app.Activity) c = c.baseContext
-    val activity = c as? android.app.Activity ?: return
+    val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity ?: return
     SideEffect {
         WindowCompat.getInsetsController(activity.window, view).run {
             isAppearanceLightStatusBars = !dark

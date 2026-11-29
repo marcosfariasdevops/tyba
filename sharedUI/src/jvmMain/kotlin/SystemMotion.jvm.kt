@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
@@ -18,23 +18,21 @@ internal fun parseGnomeAnimations(output: String): Boolean? = when (output.trim(
 }
 
 @Composable
-internal actual fun systemReducedMotion(): Boolean {
+internal actual fun systemReducedMotion(ioDispatcher: CoroutineDispatcher): Boolean {
     var reduced by remember { mutableStateOf(false) }
     // why: the Flatpak and non-GNOME desktops may lack gsettings, so missing means "not reduced"
-    LaunchedEffect(Unit) {
-        reduced = withContext(Dispatchers.IO) {
-            try {
-                val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").redirectErrorStream(true).start()
-                if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) {
-                    parseGnomeAnimations(p.inputStream.bufferedReader().readText()) ?: false
-                } else {
-                    p.destroy()
-                    false
-                }
-            } catch (_: Exception) {
-                false
-            }
-        }
-    }
+    LaunchedEffect(ioDispatcher) { reduced = withContext(ioDispatcher) { readReducedMotion() } }
     return reduced
+}
+
+private fun readReducedMotion(): Boolean = try {
+    val p = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "enable-animations").redirectErrorStream(true).start()
+    if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) {
+        parseGnomeAnimations(p.inputStream.bufferedReader().readText()) ?: false
+    } else {
+        p.destroy()
+        false
+    }
+} catch (_: Exception) {
+    false
 }

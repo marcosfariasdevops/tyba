@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
@@ -43,7 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun WorkLanguagesAction(library: Library, source: String, series: Series, onChanged: () -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val pick = rememberPref(library, workLanguagesPref(source, series.id))
-    val global = readingLanguagesFor(rememberPref(library, ReadingLanguagesPref).value, java.util.Locale.getDefault().toLanguageTag())
+    val global = readingLanguagesFor(rememberPref(library, ReadingLanguagesPref).value, Locale.current.toLanguageTag())
     val checked = effectiveWorkLanguages(pick.value, global, series.languages)
     val scope = rememberCoroutineScope()
     fun save(tags: List<String>) {

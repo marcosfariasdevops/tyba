@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
@@ -20,11 +20,13 @@ import kotlin.test.assertTrue
 
 class ActionRunnerTest {
     private fun withScope(body: suspend (CoroutineScope) -> Unit) = runBlocking {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        try {
-            body(scope)
-        } finally {
-            scope.cancel()
+        TestThreads().use { threads ->
+            val scope = threads.scope()
+            try {
+                body(scope)
+            } finally {
+                scope.cancel()
+            }
         }
     }
 

@@ -122,7 +122,7 @@ public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
         } ?: emptyList()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         // why: SponsorBlock answers 404 when no video under the prefix has segments
         emptyList()
     }
@@ -213,7 +213,7 @@ public class BrandingCache(private val library: Library) {
         } ?: Branding(null, null)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         Branding(null, null)
     }
 }
@@ -237,7 +237,7 @@ public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         // why: RYD answers 404 for unknown ids and 400 for invalid ones
         null
     }

@@ -37,10 +37,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The tracker clients of this build; null where a build has none, which reads as "not available". */
+// why: null where a build has no tracker clients, which reads as "not available".
 internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { null }
 
-/** One row per tracker: sign in, wait for the browser, or sign out (ADR 0097). */
+// why: one row per tracker, signing in via the browser (ADR 0097).
 @Composable
 internal fun TrackerRows(library: Library) {
     SettingNote(stringResource(Res.string.trackers_privacy))
@@ -86,7 +86,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         val ok = try {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
                             val receiver = LoopbackRedirect()
-                            uri.openUri(url)
+                            uri.openWeb(url)
                             receiver.await()?.let { library.trackerLogin.complete(it) } is TrackerLoginResult.SignedIn
                         } catch (e: CancellationException) {
                             throw e
@@ -97,7 +97,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         waiting = null
                     }
                 } else {
-                    uri.openUri(url)
+                    uri.openWeb(url)
                 }
             }, Modifier.testTag("tracker-connect-${service.scheme}")) { Text(stringResource(Res.string.trackers_connect)) }
 

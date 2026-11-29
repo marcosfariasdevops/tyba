@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -39,7 +40,10 @@ class PlayerTitleBarTest {
             TestHost(library, desktop = true) {
                 val ui = LocalPlayerUi.current
                 CompositionLocalProvider(LocalWindowControls provides Controls) {
-                    LaunchedEffect(Unit) { ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                    DisposableEffect(Unit) {
+                        ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                        onDispose {}
+                    }
                     ExpandedPlayer(ui, titleBar = true)
                 }
             }

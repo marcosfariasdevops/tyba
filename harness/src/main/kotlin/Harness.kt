@@ -143,7 +143,7 @@ suspend fun recordChatLive(
     grants: List<String> = emptyList(),
     sourceId: String? = null,
 ): Recording = recordChat(ext, itemId, live, grants, sourceId) { rt, ep, add ->
-    val conn = connector.connect(ep.url!!, ep.binary)
+    val conn = connector.connect(checkNotNull(ep.url) { "chat endpoint has no url" }, ep.binary)
     try {
         ep.send.forEach { conn.sendFrame(it, ep.binary) }
         withTimeoutOrNull(seconds * 1000L) {

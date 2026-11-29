@@ -42,6 +42,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -293,7 +295,11 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     if (editing && l != null) EditMembersDialog(library, l, page.members, onAddMember = { addingMember = true }) { editing = false }
     if (addingMember && l != null) AddMemberPicker(library, l) { addingMember = false }
     // why: removing members down to one removes the media link, so the page has nothing left to show
-    LaunchedEffect(loaded) { if (loaded == null) onBack() }
+    val backNow by rememberUpdatedState(onBack)
+    DisposableEffect(loaded) {
+        if (loaded == null) backNow()
+        onDispose {}
+    }
 }
 
 /** The header: avatar, name, total watch time, the member chips (each opens its tab) and the page's actions. */

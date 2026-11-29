@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -49,6 +50,7 @@ import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -138,8 +141,9 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 
-private fun bytes(b: Long): String = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) else "%.0f MB".format(b / 1e6)
+private fun bytes(b: Long): String = if (b >= 1_000_000_000L) "%.1f GB".format(Locale.getDefault(), b / 1e9) else "%.0f MB".format(Locale.getDefault(), b / 1e6)
 
 /** A chapter download's progress by pages; null while the page count is unknown. */
 internal fun pagesFraction(done: Int, count: Int?): Float? = count?.takeIf { it > 0 }?.let { (done.toFloat() / it).coerceIn(0f, 1f) }
@@ -214,7 +218,10 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val series = remember(loaded) { loaded?.let(::seriesDownloads).orEmpty() }
     val selected = series.firstOrNull { it.key == selectedKey }
     // why: deleting a series' last chapter leaves nothing to show, so its detail closes
-    LaunchedEffect(loaded, selected) { if (loaded != null && selectedKey != null && selected == null) selectedKey = null }
+    DisposableEffect(loaded, selected) {
+        if (loaded != null && selectedKey != null && selected == null) selectedKey = null
+        onDispose {}
+    }
     val wide = paneSizeClass(width).atLeastExpanded
 
     if (!wide && selected != null) {
@@ -340,11 +347,11 @@ private val ComicTile = 120.dp
 
 /** A series on the shelf: its cover with the count of done chapters and, while chapters are on their way, a progress ring; then its name and size. */
 @Composable
-private fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .clickable(onClick = onClick).padding(Spacing.sm).testTag("downloads-series-tile"),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(Spacing.sm).testTag("downloads-series-tile"),
     ) {
         Box {
             Thumbnail(s.cover, ContentType.COMIC, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT)

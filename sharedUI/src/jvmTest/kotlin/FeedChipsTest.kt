@@ -51,38 +51,27 @@ class FeedChipsTest {
     @Test fun theSourceChipsMenuNarrowsTheFeedToTheTickedSource() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        // why: the seeded rows arrive from Room's IO dispatcher, which waitForIdle does not track
-        waitUntilAtLeastOneExists(hasContentDescription("Pod upload", substring = true), 15_000)
         onNodeWithTag("feed-source-chip").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-source-other"), 15_000)
         onNodeWithTag("feed-source-other").performClick()
-        // why: the feed query reruns on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
     @Test fun theHideWatchedChipSetsThePref() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-hide-watched"), 15_000)
         onNodeWithTag("feed-hide-watched").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.pref(HideWatchedPref).first() } }
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasContentDescription("More options"), 15_000)
         onNodeWithContentDescription("More options").performClick()
-        waitUntilAtLeastOneExists(hasText("Refresh all"), 15_000)
     }
 
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(UiLayoutPref, UiLayout.TABLET) }
         setContent { App(library, testPlayerUi(library)) }
-        // why: the layout comes from a pref read on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 15_000) { onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")
     }

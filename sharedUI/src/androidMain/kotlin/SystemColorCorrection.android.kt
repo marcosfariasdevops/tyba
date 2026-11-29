@@ -7,17 +7,19 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 private const val ENABLED = "accessibility_display_daltonizer_enabled"
 private const val TYPE = "accessibility_display_daltonizer"
 
 @Composable
-internal actual fun systemColorCorrection(): OsCorrection {
+internal actual fun systemColorCorrection(ioDispatcher: CoroutineDispatcher): OsCorrection {
     val resolver = LocalContext.current.contentResolver
     fun read(): OsCorrection = OsCorrection.Known(
         on = Settings.Secure.getInt(resolver, ENABLED, 0) == 1,
@@ -43,6 +45,7 @@ internal actual fun systemColorCorrection(): OsCorrection {
 }
 
 @Composable
+@ReadOnlyComposable
 internal actual fun rememberOpenSystemColorCorrection(): () -> Boolean {
     val context = LocalContext.current
     return {

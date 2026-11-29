@@ -82,4 +82,25 @@ class SubtitleConvertTest {
         assertEquals(toWebVtt(ass, SubtitleFormat.ASS), conv.text)
         assertFailsWith<SubtitleConversionFailed> { forEngine("junk", null, "https://h/x", STORED_AS_IS) }
     }
+
+    @Test fun jsonTranscriptWithABomConverts() = assertEquals(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n\n",
+        transcriptJsonToWebVtt("\uFEFF" + """{"segments":[{"startTime":1,"endTime":2,"body":"Hi"}]}"""),
+    )
+
+    @Test fun srtCueWithoutABlankLineKeepsTheNextIndexOutOfItsText() = assertEquals(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n\n00:00:03.000 --> 00:00:04.000\nBye\n\n",
+        toWebVtt("1\n00:00:01,000 --> 00:00:02,000\nHello\n2\n00:00:03,000 --> 00:00:04,000\nBye\n", SubtitleFormat.SRT),
+    )
+
+    @Test fun deeplyNestedTtmlReturnsWithTheTextCut() {
+        val depth = 100_000
+        val doc = """<tt xmlns="http://www.w3.org/ns/ttml"><body><div><p begin="1s" end="2s">""" + "<span>".repeat(depth) + "deep" + "</span>".repeat(depth) + "</p></div></body></tt>"
+        val out = try {
+            toWebVtt(doc, SubtitleFormat.TTML)
+        } catch (e: SubtitleConversionFailed) {
+            e.message
+        }
+        assertEquals(false, out?.contains("deep"))
+    }
 }

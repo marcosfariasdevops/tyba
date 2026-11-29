@@ -75,6 +75,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -387,6 +388,7 @@ internal fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shap
 private fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = 16f / 9f) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
+@ReadOnlyComposable
 private fun lineHeight(style: TextStyle): Dp = with(LocalDensity.current) {
     (if (style.lineHeight.isSpecified) style.lineHeight else style.fontSize * 1.4f).toDp()
 }

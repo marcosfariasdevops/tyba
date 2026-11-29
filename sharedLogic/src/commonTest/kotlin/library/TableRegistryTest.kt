@@ -73,7 +73,7 @@ class TableRegistryTest {
         assertEquals(typed.size, typed.toSet().size, "a table is in two types")
         val synced = Tables.all.filter { it.sync is SyncRole.Synced }.map { it.name }
         assertEquals(synced.toSet(), typed.toSet() + Tables.alwaysSynced)
-        assertEquals(setOf("sync_devices"), Tables.alwaysSynced, "only the group travels without a type")
+        assertEquals(setOf("sync_removed", "sync_devices"), Tables.alwaysSynced, "only the group travels without a type")
         for (type in SyncType.entries - SyncType.HANDOFF) assertTrue(Tables.byType.getValue(type).isNotEmpty(), "$type has no table")
         assertEquals(emptyList(), Tables.byType.getValue(SyncType.HANDOFF))
         assertEquals(Tables.synced.map { it.name }, synced, "Tables.synced lists every synced table")

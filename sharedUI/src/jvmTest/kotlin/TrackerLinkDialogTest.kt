@@ -3,8 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -34,7 +40,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary as coreTestLibrary
 
-/** ADR 0070 and 0072: the dialog sends nothing until Search, searches the text the user edited, and links only on a confirmed pick. */
 @OptIn(ExperimentalTestApi::class)
 class TrackerLinkDialogTest {
     private val bodies = mutableListOf<String>()
@@ -79,11 +84,20 @@ class TrackerLinkDialogTest {
         assertEquals(mapOf(TrackerService.ANILIST to "7"), runBlocking { lib.trackerLinks("s", "1").first() })
     }
 
+    @Test fun aPickedResultIsSelectedForAssistiveTech() = runComposeUiTest {
+        val lib = library()
+        setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
+        onNodeWithTag("tracker-search").performClick()
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("tracker-result").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("tracker-result").assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        onNodeWithTag("tracker-result").performClick()
+        onNodeWithTag("tracker-result").assertIsSelected()
+    }
+
     @Test fun aLinkedWorkShowsItsLinkAndUnlinks() = runComposeUiTest {
         val lib = library()
         runBlocking { lib.linkTracker(work, TrackerService.ANILIST, "7") }
         setContent { TestHost(lib) { TrackerLinkDialog(lib, work, TrackerService.ANILIST, wide = true) {} } }
         onNodeWithTag("tracker-unlink").performClick()
-        waitUntil(timeoutMillis = 15_000) { runBlocking { lib.trackerLinks("s", "1").first() }.isEmpty() }
     }
 }

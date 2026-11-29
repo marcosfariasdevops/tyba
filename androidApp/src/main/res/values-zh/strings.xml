@@ -1,9 +1,7 @@
 <resources>
     <string name="download_channel">下载</string>
-    <string name="download_notification_title">正在下载 %1$d 项</string>
     <string name="download_notification_one">正在下载 %1$s</string>
     <string name="uploads_channel">新上传</string>
-    <string name="uploads_summary">%1$d 个新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>
     <string name="scan_hint_wireguard">将相机对准 WireGuard 配置二维码</string>
     <string name="scan_permission_denied">扫描二维码需要相机权限</string>
@@ -12,4 +10,11 @@
     <string name="reachable_text">tyba 与你的其他设备保持同步</string>
     <string name="reachable_paused">已暂停：不在允许的网络上，或已开启省电模式</string>
     <string name="reachable_stop">停止</string>
+    <plurals name="download_notification_title">
+        <item quantity="other">正在下载 %1$d 项</item>
+    </plurals>
+    <plurals name="uploads_summary">
+        <item quantity="other">%1$d 个新上传</item>
+    </plurals>
+    <string name="scan_preview_description">用于扫描二维码的相机画面</string>
 </resources>

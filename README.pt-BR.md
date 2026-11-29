@@ -16,7 +16,7 @@ Cada release tem um pacote para cada plataforma:
 
 | Plataforma | Pacote |
 |---|---|
-| Android 8+ | `tyba-<versão>-android.apk`, ou o APK da ABI do seu aparelho |
+| Android 10+ | `tyba-<versão>-android.apk`, ou o APK da ABI do seu aparelho |
 | Linux | `tyba-<versão>-linux-x64.flatpak` (`flatpak install --user tyba-*.flatpak`) |
 | Windows 10+ (x64) | um instalador `.msi`, ou um `.zip` portátil |
 | macOS 11+ | um `.tar.gz` com o `Tyba.app`, para Apple silicon ou Intel. A reprodução precisa do mpv do Homebrew: `brew install mpv` |
@@ -34,8 +34,8 @@ Precisa do JDK 25 e do Android SDK (`local.properties` com `sdk.dir`).
 ```sh
 ./gradlew :desktopApp:run             # app desktop
 ./gradlew :androidApp:assembleDebug   # APK em androidApp/build/outputs/apk/debug
-sh scripts/flatpak.sh                 # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
-sh scripts/portable.sh                # pacotes de Windows e macOS em build/portable
+sh scripts/package/flatpak.sh                 # gera, instala e roda o Flatpak (--bundle grava build/tyba.flatpak)
+sh scripts/package/portable.sh                # pacotes de Windows e macOS em build/portable
 ```
 
 O Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesktop.Platform//26.08` e `Sdk//26.08`. O MSI de Windows precisa do `msitools` (`wixl`) e do ImageMagick.

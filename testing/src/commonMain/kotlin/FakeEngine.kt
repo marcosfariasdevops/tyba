@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /** Records calls and lets tests drive [state] and [events]; follows the [EngineContract] rules. */
@@ -17,13 +18,30 @@ public class FakeEngine(
     public val seeks: MutableList<Long> = mutableListOf()
     public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
-    public var silenceSkipped: Boolean = false
-    public var volumeNormalized: Boolean = false
-    public var navigation: Pair<Boolean, Boolean> = false to false
+    private val silenceSkippedState = MutableStateFlow(false)
+    private val volumeNormalizedState = MutableStateFlow(false)
+    private val navigationState = MutableStateFlow(false to false)
+    private val loadCountState = MutableStateFlow(0)
+
+    /** The last [setSkipSilence] value; [silenceSkippedFlow] lets a test wait for a change. */
+    public val silenceSkipped: Boolean get() = silenceSkippedState.value
+    public val silenceSkippedFlow: StateFlow<Boolean> get() = silenceSkippedState
+
+    /** The last [setNormalizeVolume] value; [volumeNormalizedFlow] lets a test wait for a change. */
+    public val volumeNormalized: Boolean get() = volumeNormalizedState.value
+    public val volumeNormalizedFlow: StateFlow<Boolean> get() = volumeNormalizedState
+
+    /** The last [setQueueNavigation] pair (has previous, has next); [navigationFlow] lets a test wait for a change. */
+    public val navigation: Pair<Boolean, Boolean> get() = navigationState.value
+    public val navigationFlow: StateFlow<Pair<Boolean, Boolean>> get() = navigationState
+
+    /** How many sources [load] received; [loaded] holds them. */
+    public val loadCount: StateFlow<Int> get() = loadCountState
     private var endedSent = false
 
     override fun load(source: MediaSource) {
         loaded += source
+        loadCountState.value = loaded.size
         endedSent = false
         val old = state.value
         state.value = (loadedState?.invoke(source) ?: EngineState(loaded = true, positionMillis = source.startMillis, live = source.live))
@@ -55,10 +73,10 @@ public class FakeEngine(
     override fun setVolume(volume: Float) = state.update { it.copy(volume = volume, muted = false) }
     override fun setMuted(muted: Boolean) = state.update { it.copy(muted = muted) }
     override fun setSkipSilence(enabled: Boolean) {
-        silenceSkipped = enabled
+        silenceSkippedState.value = enabled
     }
     override fun setNormalizeVolume(enabled: Boolean) {
-        volumeNormalized = enabled
+        volumeNormalizedState.value = enabled
     }
     override fun setMaxHeight(height: Int?) {
         cap = height
@@ -69,7 +87,7 @@ public class FakeEngine(
         frameSteps += forward
     }
     override fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean) {
-        navigation = hasPrevious to hasNext
+        navigationState.value = hasPrevious to hasNext
     }
     override fun release() {}
 }

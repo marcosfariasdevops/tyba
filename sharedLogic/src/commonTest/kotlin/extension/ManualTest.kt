@@ -5,17 +5,19 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
+import java.util.Locale
 import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -26,6 +28,11 @@ import kotlin.test.assertTrue
 private const val CODE = """globalThis.extension = { async uploads(id) { return { items: [] }; } };"""
 
 class ManualTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val manifestBytes = lenientJson.encodeToString(manifest()).encodeToByteArray()
 
     private fun zip(vararg files: Pair<String, String>): ByteArray = ByteArrayOutputStream().also { out ->
@@ -43,7 +50,7 @@ class ManualTest {
             val body = c.encodeToByteArray()
             val h = ByteArray(512)
             n.encodeToByteArray().copyInto(h)
-            "%011o\u0000".format(body.size).encodeToByteArray().copyInto(h, 124)
+            "%011o\u0000".format(Locale.ROOT, body.size).encodeToByteArray().copyInto(h, 124)
             h[156] = '0'.code.toByte()
             "ustar\u0000".encodeToByteArray().copyInto(h, 257)
             out.write(h)
@@ -87,7 +94,7 @@ class ManualTest {
         l.installUnsigned(parseUnsignedExtension(manifestBytes, CODE.encodeToByteArray()), approved = setOf("example.org"))
         val held = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        launch(Dispatchers.IO) {
+        launch(threads.dispatcher) {
             l.db.useWriterConnection { tx ->
                 tx.immediateTransaction {
                     held.complete(Unit)
@@ -118,6 +125,28 @@ class ManualTest {
         assertFailsWith<ExtensionRejected> { readExtensionArchive(zip("manifest.json" to m, "a.js" to CODE, "b.js" to CODE)) }
         assertFailsWith<ExtensionRejected> { readExtensionArchive(CODE.encodeToByteArray()) }
         assertFailsWith<ExtensionRejected> { parseUnsignedExtension("{".encodeToByteArray(), CODE.encodeToByteArray()) }
+    }
+
+    private fun rejection(json: String) = assertFailsWith<ExtensionRejected> { parseUnsignedExtension(json.encodeToByteArray(), CODE.encodeToByteArray()) }.message.orEmpty()
+
+    private fun manifestJson(minApi: String, extra: String = "") = """{"id":"test.ext","name":"T","version":"1.0.0","minApi":"$minApi","domains":["example.org"],"capabilities":["search"$extra]}"""
+
+    @Test fun aNewerManifestReadsAsNeedingAnAppUpdate() {
+        assertTrue("needs API 1.99.0; update the app" in rejection(manifestJson("1.99.0", ",\"teleport\"")))
+        assertTrue("targets API" in rejection(manifestJson("2.0.0", ",\"teleport\"")))
+        assertTrue("bad manifest" in rejection(manifestJson("1.0.0", ",\"teleport\"")))
+    }
+
+    @Test fun nsfwNeedsApi128() {
+        val withNsfw = { api: String -> manifestJson(api).replace("}", ",\"nsfw\":true}") }
+        assertTrue("nsfw needs 1.28.0" in rejection(withNsfw("1.27.0")))
+        parseUnsignedExtension(withNsfw("1.28.0").encodeToByteArray(), CODE.encodeToByteArray())
+    }
+
+    @Test fun typesNeedApi131() {
+        val withTypes = { api: String -> manifestJson(api).replace("}", ",\"types\":[\"video\"]}") }
+        assertTrue("types needs 1.31.0" in rejection(withTypes("1.30.0")))
+        parseUnsignedExtension(withTypes("1.31.0").encodeToByteArray(), CODE.encodeToByteArray())
     }
 
     @Test fun installsRunsAndStaysOutOfBackups() = runBlocking<Unit> {

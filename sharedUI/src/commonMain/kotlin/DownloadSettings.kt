@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -143,7 +144,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
 private fun RemovedPage(library: Library, onBack: () -> Unit) {
     val removed = rememberPref(library, RemovedDownloadsPref)
     var query by rememberSaveable { mutableStateOf("") }
-    var limit by rememberSaveable(query) { mutableStateOf(REMOVED_PAGE) }
+    var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
     val all = removed.value
     SubPage(stringResource(Res.string.dlset_removed_title), onBack) {

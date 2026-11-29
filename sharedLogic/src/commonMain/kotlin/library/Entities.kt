@@ -112,7 +112,10 @@ public data class GroupExclusion(val groupId: Long, val excludedGroupId: Long)
     tableName = "feed_items",
     primaryKeys = ["source", "itemId"],
     foreignKeys = [ForeignKey(Subscription::class, ["source", "creatorId"], ["source", "creatorId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("source", "creatorId"), Index("publishedAtMillis")],
+    indices = [
+        Index("source", "creatorId"), Index("publishedAtMillis"),
+        Index(value = ["publishedAtMillis", "fetchedAtMillis", "source", "itemId"], orders = [Index.Order.DESC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]),
+    ],
 )
 public data class FeedItem(
     override val source: String,

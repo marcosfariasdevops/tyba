@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -120,7 +119,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -181,14 +182,16 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+// why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
+@Suppress("MutableParams")
+fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
-        val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
+        val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
         val uiLayout = look.layout
         val colors = themeColors(look.palette, look.mode, systemTheme())
-        TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion()), look.correction, look.correctionIntensity, wholeApp), colors) {
+        TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(library.ioDispatcher)), look.correction, look.correctionIntensity, wholeApp), colors) {
             SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
             val nav = rememberNavController()
             val reduce = reduceMotion()
@@ -203,8 +206,54 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             }
             val queueFeedback = remember { QueueFeedback() }
             val search = remember { BrowseSession(library, scope) }
-            LaunchedEffect(library) { library.start(backupFolder = autoBackupFolder(library)) }
+            DisposableEffect(library) {
+                library.start(backupFolder = autoBackupFolder(library))
+                onDispose {}
+            }
             val chrome = MaterialTheme.colorScheme.surfaceContainer
+            val overlays = remember(player) { Overlays(player) }
+            val navigator = rememberSaveable(
+                nav,
+                overlays,
+                saver = listSaver(
+                    save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
+                    restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
+                ),
+            ) { Navigator(NavControllerStack(nav), overlays) }
+            // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0108)
+            LaunchedEffect(nav, navigator) { nav.currentBackStackEntryFlow.collect { navigator.onStackChanged() } }
+            // why: ADR 0017, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
+            var pairFromTray by remember { mutableStateOf(false) }
+            // why: the graph is set by the NavHost below the gate, so after an unlock it can lag the state change by a frame
+            val untilShown: suspend () -> Unit = {
+                lock?.state?.first { it == LockState.OPEN }
+                nav.currentBackStackEntryFlow.first()
+            }
+            desktop?.openFeed?.let { openFeed ->
+                LaunchedEffect(openFeed, lock) {
+                    openFeed.collect {
+                        untilShown()
+                        navigator.showFeed()
+                    }
+                }
+            }
+            // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+            desktop?.openDevices?.let { openDevices ->
+                LaunchedEffect(openDevices, lock) {
+                    openDevices.collect {
+                        untilShown()
+                        requestedDevicePage.value = it.deviceId
+                        navigator.openSettings(SettingsCategory.DEVICES)
+                        if (it.pair) pairFromTray = true
+                    }
+                }
+            }
+            LaunchedEffect(library, lock) {
+                library.startupNotices.collect {
+                    untilShown()
+                    notices.show(it, navigator)
+                }
+            }
             val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
             if (pip) {
                 if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
@@ -220,59 +269,41 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                 return@TybaTheme
             }
             val nowPlaying by player.controller.nowPlaying.collectAsState()
-            val overlays = remember(player) { Overlays(player) }
-            val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
+            val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
             val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
             val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
-            val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
-            // why: recomposes on every back-stack change, which the navigator hears about below
-            nav.currentBackStackEntryAsState().value
-            val navigator = rememberSaveable(
-                nav,
-                overlays,
-                saver = listSaver(
-                    save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                    restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
-                ),
-            ) { Navigator(NavControllerStack(nav), overlays) }
-            navigator.onStackChanged()
             DisposableEffect(player, navigator) {
                 player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                 onDispose { player.showSeries = {} }
             }
             // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
-            val screen = screenName(nav.currentBackStackEntry?.destination)
-            LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
+            val screen = screenName(nav.currentBackStackEntryAsState().value?.destination)
+            DisposableEffect(screen) {
+                if (screen != null) Diagnostics.mark("screen $screen")
+                onDispose {}
+            }
             val inSettings = navigator.inSettings
             var showHelp by remember { mutableStateOf(false) }
             var typing by remember { mutableStateOf(false) }
             val keymap = rememberPref(library, ShortcutsPref).value
             if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
-            desktop?.openFeed?.let { openFeed -> LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } } }
-            // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
-            var pairFromTray by remember { mutableStateOf(false) }
-            desktop?.openDevices?.let { openDevices ->
-                LaunchedEffect(openDevices) {
-                    openDevices.collect {
-                        requestedDevicePage.value = it.deviceId
-                        navigator.openSettings(SettingsCategory.DEVICES)
-                        if (it.pair) pairFromTray = true
-                    }
-                }
-            }
             if (pairFromTray) PairDialog(library) { pairFromTray = false }
             // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
-            val scanned = pairLink?.collectAsState()?.value
-            if (pairLink != null && scanned != null) {
-                LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
-                PairDialog(library, scanned) { pairLink.value = null }
+            // why: ADR 0017, the confirmation of an opened link therefore also appears only after the unlock
+            val request = pairLink?.collectAsState()?.value
+            if (pairLink != null && request != null) {
+                DisposableEffect(request) {
+                    navigator.openSettings(SettingsCategory.DEVICES)
+                    onDispose {}
+                }
+                PairDialog(library, request) { pairLink.value = null }
             }
             // why: its exporter reports through Notices, which the content below provides only further down
             CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
             // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-            BoxWithConstraints(
+            Box(
                 Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
                     // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
                     if (KeyRecording.active) return@onPreviewKeyEvent false
@@ -319,7 +350,6 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                 // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
                 val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
                 val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
-                LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
                 LaunchedEffect(player) {
                     Handoff(library, player.controller).run { e ->
                         notices.show(
@@ -330,11 +360,12 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                         )
                     }
                 }
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     if (reopenLanguageSettings) {
                         reopenLanguageSettings = false
                         navigator.openSettings(SettingsCategory.LANGUAGE)
                     }
+                    onDispose {}
                 }
                 val icon: @Composable (Destination) -> Unit = { d ->
                     val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
@@ -391,7 +422,8 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                         if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                     }
                 }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {
@@ -470,6 +502,8 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
 
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
+// why: the icon is a stateless vector; one badge variant is alive at a time
+@Suppress("ContentSlotReused")
 private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {

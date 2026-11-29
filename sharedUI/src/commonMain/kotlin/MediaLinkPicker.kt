@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -170,6 +171,8 @@ private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null 
 // why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// why: the picker is a dialog or a sheet, never both, and its steps keep their state in the caller
+@Suppress("ContentSlotReused")
 internal fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
     if (wide) {
         BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -280,9 +283,15 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
     val keys = ss.sources.map { it.key }
     val search = remember(library) { library.searchSession(scope) }
     val st by search.state.collectAsState()
-    LaunchedEffect(keys) { search.setScope(keys) }
+    DisposableEffect(keys) {
+        search.setScope(keys)
+        onDispose {}
+    }
     // why: the other member is most often the same work or person elsewhere, so the starting title is searched at once
-    LaunchedEffect(search) { search.submit(prefill) }
+    DisposableEffect(search) {
+        search.submit(prefill)
+        onDispose {}
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back), onBack)
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

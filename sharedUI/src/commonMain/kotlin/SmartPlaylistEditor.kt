@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -113,7 +114,7 @@ internal fun SmartPlaylistEditor(library: Library, playlist: Playlist?, onBack: 
     var allChannels by remember { mutableStateOf(start.channels.isEmpty()) }
     var channels by remember { mutableStateOf(start.channels) }
     var types by remember { mutableStateOf(start.types) }
-    val title = remember { mutableStateListOf(*start.title.map { TitleRow(it.op, it.text, it.negate) }.toTypedArray()) }
+    val title = remember { start.title.map { TitleRow(it.op, it.text, it.negate) }.toMutableStateList() }
     var minMinutes by remember { mutableStateOf(minutes(start.minDurationSeconds)) }
     var maxMinutes by remember { mutableStateOf(minutes(start.maxDurationSeconds)) }
     var error by remember { mutableStateOf<String?>(null) }

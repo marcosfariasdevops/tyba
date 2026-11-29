@@ -129,7 +129,8 @@ class SniTray private constructor(private val connection: DBusConnection, privat
             try {
                 connection.exportObject(ITEM_PATH, StatusNotifierItem("tyba", title, pixmaps, onActivate))
                 connection.exportObject(MENU_PATH, dbusMenu)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: cleans up, then rethrows the same exception
                 connection.close()
                 throw e
             }
@@ -145,7 +146,8 @@ class SniTray private constructor(private val connection: DBusConnection, privat
             try {
                 // why: registering by unique name (the watcher looks for /StatusNotifierItem on it) needs no --own-name in the Flatpak, and closing the connection unregisters
                 tray.connection.getRemoteObject(WATCHER, "/StatusNotifierWatcher", StatusNotifierWatcher::class.java).registerStatusNotifierItem(name)
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: cleans up, then rethrows the same exception
                 tray.close()
                 throw e
             }

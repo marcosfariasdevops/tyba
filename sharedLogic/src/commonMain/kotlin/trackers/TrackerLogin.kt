@@ -36,8 +36,9 @@ public class TrackerLogin internal constructor(private val library: Library) {
     /** Starts a sign-in to [service] (replacing one that waits) and returns the authorize URL to open. */
     public fun begin(service: TrackerService, client: TrackerClient): String = when (service) {
         TrackerService.ANILIST -> {
-            pending[service] = Pending(client, null, null)
-            aniListAuthorizeUrl(client.clientId)
+            val state = pkceVerifier()
+            pending[service] = Pending(client, null, state)
+            aniListAuthorizeUrl(client.clientId, state)
         }
 
         TrackerService.MAL -> {
@@ -66,6 +67,7 @@ public class TrackerLogin internal constructor(private val library: Library) {
                     pending.remove(TrackerService.ANILIST)
                     return TrackerLoginResult.Failed(TrackerService.ANILIST, "refused")
                 }
+                if (aniListStateFrom(redirectUrl) != anilist.state) return TrackerLoginResult.Failed(TrackerService.ANILIST, "wrong state")
                 val (token, seconds) = aniListTokenFrom(redirectUrl) ?: return TrackerLoginResult.Failed(TrackerService.ANILIST, "no token")
                 guarded(TrackerService.ANILIST) {
                     val name = AniListClient(library.http).viewerName(token)
@@ -99,7 +101,7 @@ public class TrackerLogin internal constructor(private val library: Library) {
         TrackerLoginResult.SignedIn(service, a.userName)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // why: the exception text can quote the request, so only its type is reported
         TrackerLoginResult.Failed(service, e::class.simpleName ?: "error")
     }

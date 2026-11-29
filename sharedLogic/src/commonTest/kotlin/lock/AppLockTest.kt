@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.lock
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -10,10 +10,16 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class AppLockTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private fun TestScope.lock(enabled: Boolean = true, timeout: LockTimeout = LockTimeout.ONE_MINUTE) = AppLock(backgroundScope) { testScheduler.currentTime }.apply { configure(enabled, timeout) }
 
     @Test fun coldStartLocksOnlyWhenEnabled() = runTest {
@@ -108,5 +114,60 @@ class AppLockTest {
     }
 
     // why: the prefs come from the database on a real dispatcher, so the test scheduler cannot drive them.
-    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T = withContext(Dispatchers.Default) { withTimeout(5_000) { first(until) } }
+    private suspend fun <T> StateFlow<T>.settled(until: (T) -> Boolean): T = withContext(threads.dispatcher) { withTimeout(5_000) { first(until) } }
+
+    @Test fun whenOpenRunsAtOnceWhenOpen() = runTest {
+        var runs = 0
+        lock(enabled = false).whenOpen { runs++ }
+        assertEquals(1, runs)
+    }
+
+    @Test fun whenOpenWaitsForTheUnlockAndRunsOnce() = runTest {
+        var runs = 0
+        val l = lock()
+        l.whenOpen { runs++ }
+        assertEquals(0, runs)
+        l.unlock()
+        l.lockNow()
+        l.unlock()
+        assertEquals(1, runs)
+    }
+
+    @Test fun whenOpenWaitsThroughChecking() = runTest {
+        var runs = 0
+        val l = AppLock(backgroundScope) { 0 }
+        l.whenOpen { runs++ }
+        l.configure(false, LockTimeout.ONE_MINUTE)
+        assertEquals(1, runs)
+    }
+
+    @Test fun latestWhenOpenWins() = runTest {
+        val ran = mutableListOf<Int>()
+        val l = lock()
+        l.whenOpen { ran += 1 }
+        l.whenOpen { ran += 2 }
+        l.unlock()
+        assertEquals(listOf(2), ran)
+    }
+
+    @Test fun goingAwayDropsTheHeldAction() = runTest {
+        var runs = 0
+        val l = lock()
+        l.whenOpen { runs++ }
+        l.away()
+        l.back()
+        l.unlock()
+        assertEquals(0, runs)
+    }
+
+    @Test fun repeatedAwayKeepsTheHeldAction() = runTest {
+        var runs = 0
+        val l = lock().apply { unlock() }
+        l.away()
+        l.lockNow()
+        l.whenOpen { runs++ }
+        l.away()
+        l.unlock()
+        assertEquals(1, runs)
+    }
 }

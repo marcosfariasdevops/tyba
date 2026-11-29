@@ -32,6 +32,7 @@ class MpvEngine internal constructor(
     autoPoll: Boolean,
     private val fetch: (String, Map<String, String>, OkHttpClient?) -> String? = ::fetchText,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nanoTime: () -> Long = System::nanoTime,
     private val proxy: () -> String? = { ProxyBridge.shared.url() },
 ) : PlayerEngine {
@@ -83,6 +84,10 @@ class MpvEngine internal constructor(
     // why: mpv handles loadfile on its own thread, so for a moment after load() it still reports the previous file
     @Volatile private var loadedPath: String? = null
 
+    @Volatile private var failedLoadReported = false
+
+    @Volatile private var liveReopened = false
+
     // why: a reopen keeps the path, so the playlist entry id is what tells the new file from the old one
     @Volatile private var staleEntry: String? = null
 
@@ -104,7 +109,7 @@ class MpvEngine internal constructor(
     @Volatile private var released = false
 
     private val pollJob: Job? = if (autoPoll) {
-        scope.launch(Dispatchers.Default) {
+        scope.launch(defaultDispatcher) {
             while (true) {
                 delay(250)
                 synchronized(pollLock) { if (!released && source != null) runCatching { poll() } }
@@ -123,8 +128,10 @@ class MpvEngine internal constructor(
             loadGeneration++
             started = false
             rendered = false
-            loadedAtNanos = System.nanoTime()
+            loadedAtNanos = nanoTime()
             loadedPath = null
+            failedLoadReported = false
+            liveReopened = false
             pendingMillis = if (source.live) 0 else source.startMillis
             window = null
             anchorNanos = nanoTime()
@@ -152,14 +159,15 @@ class MpvEngine internal constructor(
         source.subtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "")
         set("demuxer-lavf-o", "")
-        val path = if (source.audioUrl != null) edlOf(source.url, source.audioUrl!!) else source.url
-        loadedPath = path
+        val audioUrl = source.audioUrl
+        val path = if (audioUrl != null) edlOf(source.url, audioUrl) else source.url
         staleEntry = prop("playlist/0/id")
         variants = emptyList()
         hlsRate = "max"
         vodMaster = null
         if (source.kind != StreamKind.HLS || source.audioUrl != null) {
             set("hls-bitrate", hlsRate)
+            loadedPath = path
             port.load(path)
             return
         }
@@ -175,6 +183,8 @@ class MpvEngine internal constructor(
                 val media = master?.takeIf { !source.live }?.let { hlsOpenPath(it, source.url, hlsRate, source.audioLanguage, source.audioOnly) }
                 if (media != null) vodMaster = master
                 val open = media ?: path
+                // why: the failed-load grace starts when mpv gets the file, not before a slow master fetch
+                loadedAtNanos = nanoTime()
                 loadedPath = open
                 port.load(open)
             }
@@ -211,7 +221,7 @@ class MpvEngine internal constructor(
         synchronized(stateLock) {
             loadGeneration++
             started = false
-            loadedAtNanos = System.nanoTime()
+            loadedAtNanos = nanoTime()
             pendingMillis = target
             staleEntry = prop("playlist/0/id")
             _state.value = _state.value.copy(started = false, buffering = true, positionMillis = target)
@@ -231,10 +241,23 @@ class MpvEngine internal constructor(
         }
     }
 
+    // why: a failed loadfile leaves mpv idle with no path, so without this the engine would show buffering forever
+    private fun reportFailedLoad(generation: Int) {
+        if (loadedPath == null || prop("idle-active") != "yes" || nanoTime() - loadedAtNanos <= LOAD_FAIL_GRACE_NANOS) return
+        synchronized(stateLock) {
+            if (generation != loadGeneration || failedLoadReported) return
+            failedLoadReported = true
+            _state.value = _state.value.copy(buffering = false, playing = false, error = "mpv could not open the stream")
+        }
+    }
+
     internal fun poll() {
         val generation = loadGeneration
         val src = source ?: return
-        if (prop("path") != loadedPath) return
+        if (prop("path") != loadedPath) {
+            reportFailedLoad(generation)
+            return
+        }
         if (staleEntry != null && prop("playlist/0/id") == staleEntry) return
         val tracks = parseTracks(::prop)
         if (!capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
@@ -291,7 +314,7 @@ class MpvEngine internal constructor(
             if (generation != loadGeneration) return
             if (!started && running) {
                 started = true
-                trace("started after ${(System.nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
+                trace("started after ${(nanoTime() - loadedAtNanos) / 1_000_000}ms at ${posMs}ms")
             }
             if (!rendered && stats.width != null) {
                 rendered = true
@@ -327,6 +350,12 @@ class MpvEngine internal constructor(
                 selectedSubtitle = prop("sid")?.takeIf { it != "no" },
                 stats = stats,
             )
+        }
+        // why: a live stream has no end, so EOF means the connection dropped; reopen once per load instead of freezing
+        if (src.live && eof && !liveReopened) {
+            liveReopened = true
+            restart(posMs) {}
+            return
         }
         if (!eof) endedEmitted = false // a seek back from the end (loop) arms Ended again
         if (eof && !src.live && !endedEmitted) {
@@ -434,7 +463,7 @@ class MpvEngine internal constructor(
         port.close()
     }
 
-    suspend fun screenshot(file: File): Boolean = withContext(Dispatchers.IO) {
+    suspend fun screenshot(file: File): Boolean = withContext(io) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
         repeat(12) {
             if (file.exists()) return@withContext true
@@ -447,5 +476,8 @@ class MpvEngine internal constructor(
 // why: FFmpeg's own default live_start_index
 private const val DEFAULT_LIVE_BACK = 3
 private const val LIVE_EDGE_MILLIS = 10_000L
+
+// why: mpv handles loadfile on its own thread and is idle for a moment after the call
+private const val LOAD_FAIL_GRACE_NANOS = 2_000_000_000L
 
 private fun trace(message: String) = System.err.println("(tyba.player) $message")

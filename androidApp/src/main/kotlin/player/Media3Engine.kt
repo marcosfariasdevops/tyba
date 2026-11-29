@@ -192,8 +192,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             )
             .apply { if (source.live) setLiveConfiguration(MediaItem.LiveConfiguration.Builder().build()) }
             .build()
-        val ms = if (source.audioUrl != null) {
-            MergingMediaSource(factory.createMediaSource(item), factory.createMediaSource(MediaItem.fromUri(source.audioUrl!!)))
+        val audioUrl = source.audioUrl
+        val ms = if (audioUrl != null) {
+            MergingMediaSource(factory.createMediaSource(item), factory.createMediaSource(MediaItem.fromUri(audioUrl)))
         } else {
             factory.createMediaSource(item)
         }

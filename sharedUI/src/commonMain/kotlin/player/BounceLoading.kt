@@ -69,7 +69,7 @@ internal fun stepBounce(s: Bounce, dt: Float, w: Float, h: Float, bw: Float, bh:
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PlayerLoading(modifier: Modifier = Modifier.fillMaxSize()) {
+internal fun PlayerLoading(modifier: Modifier = Modifier) {
     val reduce = reduceMotion()
     var bouncing by remember { mutableStateOf(false) }
     LaunchedEffect(reduce) {
@@ -78,7 +78,7 @@ internal fun PlayerLoading(modifier: Modifier = Modifier.fillMaxSize()) {
             bouncing = true
         }
     }
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         if (!bouncing || reduce) {
             LoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
             return@BoxWithConstraints

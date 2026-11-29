@@ -26,7 +26,7 @@ internal fun File.isChapterDir(): Boolean = isDirectory && File(this, CHAPTER_IN
 
 internal fun readChapterIndex(dir: File): ChapterIndex? = try {
     indexJson.decodeFromString(ChapterIndex.serializer(), File(dir, CHAPTER_INDEX).readText())
-} catch (e: Exception) {
+} catch (ignored: Exception) {
     null
 }
 

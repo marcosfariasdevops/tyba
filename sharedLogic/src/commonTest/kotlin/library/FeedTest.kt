@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
@@ -8,14 +9,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -201,13 +197,13 @@ class FeedTest {
             ) { expectSuccess = true },
         )
         l.db.subscriptions().insertIgnore((0 until n).map { Subscription(RSS_SOURCE, "https://h/$it", "S$it") })
-        val emissions = AtomicInteger()
-        val watch = launch(Dispatchers.Default) { l.feed(none, limit = n).collect { emissions.incrementAndGet() } }
-        assertEquals(n, l.refresh().refreshed)
-        withTimeout(5_000) { l.feed(none, limit = n).first { it.size == n } }
-        delay(300)
-        watch.cancel()
-        assertTrue(emissions.get() <= 2 + n / WRITE_BATCH + 2, "feed emitted ${emissions.get()} times for $n subscriptions")
+        l.feed(none, limit = n).test {
+            assertEquals(n, l.refresh().refreshed)
+            var emissions = 1
+            while (awaitItem().size != n) emissions++
+            expectNoEvents()
+            assertTrue(emissions <= 2 + n / WRITE_BATCH + 2, "feed emitted $emissions times for $n subscriptions")
+        }
         assertTrue(l.db.subscriptions().list().all { it.lastRefreshMillis != null && it.lastError == null })
     }
 

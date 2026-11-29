@@ -162,17 +162,14 @@ internal val TapZones.label: StringResource get() = when (this) {
     TapZones.OFF -> Res.string.reader_tap_off
 }
 
-/** The groups of reader settings, the same in the reader sheet and in Settings > Reader (ADR 0104). */
+// why: the same groups show in the reader sheet and in Settings > Reader (ADR 0104).
 internal enum class ReaderTab(val title: StringResource) {
     READING(Res.string.reader_tab_reading),
     LAYOUT(Res.string.reader_tab_layout),
     DISPLAY(Res.string.reader_tab_display),
 }
 
-/**
- * A reader setting as the open chapter's work sees it: the work's own value, else the default in Settings > Reader. A change is saved
- * for the work; a chapter outside a series has no work, so it changes the default (ADR 0104).
- */
+// why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (ADR 0104).
 @Composable
 internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
     val global = rememberPref(library, default)
@@ -182,10 +179,7 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
 
-/**
- * The reader's settings sheet, in tabs: every change is saved for this work, and Use defaults drops them (ADR 0104). Only what the
- * current mode uses is shown.
- */
+// why: every change is saved for this work and Use defaults drops them (ADR 0104).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onDismiss: () -> Unit) {

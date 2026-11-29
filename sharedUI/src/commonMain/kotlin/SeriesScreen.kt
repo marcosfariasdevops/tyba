@@ -478,9 +478,18 @@ internal fun rememberSeriesBody(
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsState()
     val series = info?.series
-    LaunchedEffect(holder, series) { holder.show(series) }
-    LaunchedEffect(st.chosenSection) { st.chosenSection?.let { savedSection = it } }
-    LaunchedEffect(st.chosenVolume) { st.chosenVolume?.let { savedVolume = it } }
+    DisposableEffect(holder, series) {
+        holder.show(series)
+        onDispose {}
+    }
+    DisposableEffect(st.chosenSection) {
+        st.chosenSection?.let { savedSection = it }
+        onDispose {}
+    }
+    DisposableEffect(st.chosenVolume) {
+        st.chosenVolume?.let { savedVolume = it }
+        onDispose {}
+    }
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
     LaunchedEffect(reload) {
@@ -540,7 +549,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
         }
 
         else -> {
-            items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(checkNotNull(page).items, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
                     play, { open(play) }, layout,
@@ -556,7 +565,10 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
             if (more != null) {
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    LaunchedEffect(more) { b.more(section.id) }
+                    DisposableEffect(more) {
+                        b.more(section.id)
+                        onDispose {}
+                    }
                     Box(Modifier.fillMaxWidth().height(48.dp))
                 }
             }
@@ -573,19 +585,21 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
     val downloads = LocalPlayerUi.current.downloads
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
-    var limit by rememberSaveable { mutableStateOf<Int?>(10) }
+    // why: 0 is "all"; a primitive state avoids boxing a nullable Int
+    var limit by rememberSaveable { mutableIntStateOf(10) }
     val loaded by produceState<Result<List<SeriesChapter>>?>(null, source, seriesId) {
         value = try {
             Result.success(downloads.seriesChapters(source, seriesId, seriesTitle))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             Result.failure(e)
         }
     }
     val chapters = loaded?.getOrNull()
     val pool = chapters?.let { pickChapters(it, set, null) }
-    val picked = chapters?.let { pickChapters(it, set, limit) }.orEmpty()
+    val picked = chapters?.let { pickChapters(it, set, limit.takeIf { n -> n > 0 }) }.orEmpty()
     val label: @Composable (String) -> Unit = { Text(it, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
     ModalBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
@@ -598,11 +612,11 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
                 }
             }
             label(stringResource(Res.string.series_download_count))
-            val limits = listOf(5, 10, 20, null)
+            val limits = listOf(5, 10, 20, 0)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 limits.forEachIndexed { i, v ->
                     SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
-                        Text(v?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
                     }
                 }
             }
@@ -645,7 +659,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
 
-/** One overflow item per signed-in tracker (ADR 0070: linking is the user's choice), worded as a change when [work] is already linked. */
+// why: linking is the user's choice (ADR 0070), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
     val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())

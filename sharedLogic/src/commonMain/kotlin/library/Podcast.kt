@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.sniffSubtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -38,7 +39,7 @@ public fun rankTranscripts(refs: List<TranscriptRef>): List<TranscriptRef> = ref
 
 /** Chapters from a Podcasting 2.0 chapters file, sorted by start; `toc: false` entries are left out. Empty when the text is not one. */
 public fun parseChaptersJson(text: String): List<Chapter> {
-    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix("")) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
+    val list = ((runCatching { Json.parseToJsonElement(text.removePrefix(BOM)) }.getOrNull() as? JsonObject)?.get("chapters") as? JsonArray).orEmpty()
     return list.mapNotNull { c ->
         val o = c as? JsonObject ?: return@mapNotNull null
         if ((o["toc"] as? JsonPrimitive)?.booleanOrNull == false) return@mapNotNull null
@@ -66,7 +67,7 @@ public fun parseVttCues(vtt: String): List<TranscriptCue> {
         cur = null
         buf.clear()
     }
-    for (line in vtt.removePrefix("").lines()) {
+    for (line in vtt.removePrefix(BOM).lines()) {
         val m = vttTime.find(line)
         when {
             m != null -> {
@@ -108,7 +109,14 @@ public data class PodcastExtras(val chapters: List<Chapter>, val transcriptVtt: 
 
 private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 
-private suspend fun Library.fetchText(url: String): String? = runCatching { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()
+private suspend fun Library.fetchText(url: String): String? = try {
+    http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString()
+} catch (e: CancellationException) {
+    // why: a cancelled caller must stop, not get null extras back
+    throw e
+} catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+    null
+}
 
 /** Fetched through the shared client (so the proxy and DoH apply) when the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins. */
 public suspend fun Library.podcastExtras(source: String, itemId: String): PodcastExtras {

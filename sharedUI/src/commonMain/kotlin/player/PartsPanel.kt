@@ -18,7 +18,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,7 +110,11 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
         n.entriesCursor?.let { cursor ->
             item(key = "more", contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                LaunchedEffect(cursor) { onMore() }
+                val onMoreNow by rememberUpdatedState(onMore)
+                DisposableEffect(cursor) {
+                    onMoreNow()
+                    onDispose {}
+                }
                 Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
             }
         }

@@ -49,10 +49,8 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val CHANNEL_STRIP_MAX = 20
 
-/** Hide subscribed channels in search: off shows them, as before. */
 internal val HideSubscribedInSearchPref: Pref<Boolean> = boolPref("search.hideSubscribed", PrefScope.SYNCED, false)
 
-/** [items] without the rows whose creator is one of [subs] (same source and creator id). Rows without a creator stay. */
 internal fun withoutSubscribed(items: List<SourcedItem>, subs: List<Subscription>): List<SourcedItem> {
     val followed = subs.mapTo(HashSet()) { it.source to it.creatorId }
     return items.filterNot { (s, item, _) -> item.creator?.let { (s to it.id) in followed } == true }

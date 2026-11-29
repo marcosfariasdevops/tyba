@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -151,9 +152,10 @@ internal fun CommentsOverlay(track: TimedCommentsTrack?, chat: ChatState?, es: E
 private fun LatestComments(track: TimedCommentsTrack?, chat: ChatState?, es: EngineState, modifier: Modifier) {
     var lines by remember { mutableStateOf(emptyList<Pair<String, Color>>()) }
     if (track != null) {
-        LaunchedEffect(track, es.positionMillis / 1000) {
+        DisposableEffect(track, es.positionMillis / 1000) {
             val t = es.positionMillis / 1000.0
             lines = track.upTo(t, 3).filter { t - it.atSeconds <= 4 }.map { it.text to (parseChatColor(it.color) ?: Color.White) }
+            onDispose {}
         }
     }
     if (chat != null) {

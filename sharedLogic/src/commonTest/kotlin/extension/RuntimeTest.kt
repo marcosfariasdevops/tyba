@@ -1,11 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import kotlinx.coroutines.Dispatchers
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -37,6 +38,11 @@ private val PAGE = """<a class="video" data-id="v1" href="https://example.org/v/
 <a class="video" data-id="v2" href="https://example.org/v/2">Second</a>"""
 
 class RuntimeTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val requests = mutableListOf<String>()
     private val fetcher = HttpFetcher { req ->
         requests += req.url
@@ -62,16 +68,31 @@ class RuntimeTest {
         val hang = HttpFetcher { awaitCancellation() }
         val bundle = "globalThis.extension = { async search() { await http.get(\"https://example.org/hang\"); return { items: [] }; }, async feed() { return new Promise(() => {}); } };"
         ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
-            val e = assertFailsWith<ExtensionRejected> { withContext(Dispatchers.Default) { withTimeout(5_000) { rt.search("x") } } }
+            val e = assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(5_000) { rt.search("x") } } }
             assertEquals("test.ext.search timed out", e.message)
-            assertFails { withContext(Dispatchers.Default) { withTimeout(5_000) { rt.feed() } } }
+            assertFails { withContext(threads.dispatcher) { withTimeout(5_000) { rt.feed() } } }
+        }
+    }
+
+    @Test fun aTimedOutCallLeavesNothingForTheNextOne() = runTest {
+        val hang = HttpFetcher { awaitCancellation() }
+        val bundle = """
+            globalThis.extension = {
+              async search() { globalThis.leftover = "first call"; await http.get("https://example.org/hang"); globalThis.leftover = "after await"; return { items: [] }; },
+              async feed() { return { items: [], nextCursor: String(globalThis.leftover ?? "clean") }; },
+            };
+        """.trimIndent()
+        ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), hang, MemoryStore(), callTimeoutMillis = 200).use { rt ->
+            assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(5_000) { rt.search("x") } } }
+            val page = withContext(threads.dispatcher) { withTimeout(5_000) { rt.feed() } }
+            assertEquals("clean", page.nextCursor)
         }
     }
 
     @Test fun busyLoopIsInterrupted() = runTest {
         val bundle = "globalThis.extension = { async search() { while (true) {} } };"
         ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300).use { rt ->
-            val e = assertFailsWith<ExtensionRejected> { withContext(Dispatchers.Default) { withTimeout(10_000) { rt.search("x") } } }
+            val e = assertFailsWith<ExtensionRejected> { withContext(threads.dispatcher) { withTimeout(10_000) { rt.search("x") } } }
             assertEquals("test.ext.search timed out", e.message)
         }
     }
@@ -79,7 +100,7 @@ class RuntimeTest {
     @Test fun busyLoopAtLoadIsInterrupted() = runTest {
         val bundle = "while (true) {}"
         assertFailsWith<ExtensionRejected> {
-            withContext(Dispatchers.Default) {
+            withContext(threads.dispatcher) {
                 withTimeout(10_000) { ExtensionRuntime.load(VerifiedExtension(manifest(), bundle), HttpFetcher { awaitCancellation() }, MemoryStore(), callTimeoutMillis = 300) }
             }
         }

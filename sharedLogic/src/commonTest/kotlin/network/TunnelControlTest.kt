@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -49,7 +50,7 @@ class TunnelControlTest {
         lib.set(TunnelOnPref, true)
         lib.tunnelControl.reach { it == TunnelState.Up("a") }
         lib.importTunnelServer("b.conf", conf("b.example"))
-        Thread.sleep(300)
+        delay(300)
         assertEquals(listOf("a"), tunnel.started)
     }
 

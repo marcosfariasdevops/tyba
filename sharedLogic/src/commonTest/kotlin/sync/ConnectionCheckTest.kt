@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,18 +12,25 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ConnectionCheckTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private fun ka(a: String) = KnownAddress(a, AddressSource.FOUND)
     private fun ok(a: String) = Probe(a, Reach.REACHABLE, 1)
 
-    private class Fixture(val addresses: Map<String, List<KnownAddress>>, val failing: Boolean = false) {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private class Fixture(val addresses: Map<String, List<KnownAddress>>, dispatcher: CoroutineDispatcher, val failing: Boolean = false) {
+        val scope = CoroutineScope(dispatcher + SupervisorJob())
         val gates = ConcurrentHashMap<String, CompletableDeferred<Probe>>()
         val calls = ConcurrentHashMap<String, Int>()
         val check = ConnectionCheck(
@@ -45,7 +54,7 @@ class ConnectionCheckTest {
     }
 
     private fun run(addresses: Map<String, List<KnownAddress>>, failing: Boolean = false, body: suspend Fixture.() -> Unit) = runBlocking {
-        val f = Fixture(addresses, failing)
+        val f = Fixture(addresses, threads.dispatcher, failing)
         try {
             f.body()
         } finally {
@@ -62,20 +71,20 @@ class ConnectionCheckTest {
         check.start(listOf("d"))
         until { it.devices["d"]?.addresses != null }
         assertTrue(check.state.value.running)
-        assertNull(check.state.value.devices["d"]!!.probes["a1"])
+        assertNull(check.state.value.devices.getValue("d").probes["a1"])
         gate("a1").complete(ok("a1"))
-        until { it.devices["d"]!!.probes["a1"] != null }
+        until { it.devices.getValue("d").probes["a1"] != null }
         assertTrue(check.state.value.running)
         gate("a2").complete(ok("a2"))
         until { !it.running }
-        assertEquals(ok("a1"), check.state.value.devices["d"]!!.probes["a1"])
-        assertEquals(ok("a2"), check.state.value.devices["d"]!!.probes["a2"])
+        assertEquals(ok("a1"), check.state.value.devices.getValue("d").probes["a1"])
+        assertEquals(ok("a2"), check.state.value.devices.getValue("d").probes["a2"])
     }
 
     @Test fun aDeviceWithoutAddressesEndsAtOnce() = run(mapOf("d" to emptyList())) {
         check.start(listOf("d"))
         until { it.devices["d"]?.addresses != null }
-        assertEquals(emptyList(), check.state.value.devices["d"]!!.addresses)
+        assertEquals(emptyList(), check.state.value.devices.getValue("d").addresses)
         assertFalse(check.state.value.running)
     }
 
@@ -88,10 +97,10 @@ class ConnectionCheckTest {
         calledTimes("a1", 2)
         assertTrue(first.isCompleted.not())
         first.complete(ok("late"))
-        assertNull(check.state.value.devices["d"]!!.probes["a1"])
+        assertNull(check.state.value.devices.getValue("d").probes["a1"])
         gate("a1").complete(ok("a1"))
         until { !it.running }
-        assertEquals(ok("a1"), check.state.value.devices["d"]!!.probes["a1"])
+        assertEquals(ok("a1"), check.state.value.devices.getValue("d").probes["a1"])
     }
 
     @Test fun aSlowProbeHoldsOnlyItsOwnLine() = run(mapOf("d1" to listOf(ka("x")), "d2" to listOf(ka("y")))) {
@@ -99,13 +108,13 @@ class ConnectionCheckTest {
         gate("x").complete(ok("x"))
         until { it.devices["d1"]?.done == true }
         assertTrue(check.state.value.running)
-        assertFalse(check.state.value.devices["d2"]!!.done)
+        assertFalse(check.state.value.devices.getValue("d2").done)
     }
 
     @Test fun aFailingProbeEndsTheRound() = run(mapOf("d" to listOf(ka("a1"))), failing = true) {
         check.start(listOf("d"))
         until { !it.running && it.devices["d"]?.addresses != null }
-        assertEquals(Reach.NO_ROUTE, check.state.value.devices["d"]!!.probes["a1"]!!.reach)
+        assertEquals(Reach.NO_ROUTE, assertNotNull(check.state.value.devices.getValue("d").probes.getValue("a1")).reach)
     }
 
     @Test fun resultsAreKeptPerDeviceAndAddress() = run(mapOf("ab" to listOf(ka("c:1")), "a" to listOf(ka("bc:1")))) {
@@ -113,9 +122,9 @@ class ConnectionCheckTest {
         gate("c:1").complete(ok("c:1"))
         gate("bc:1").complete(Probe("bc:1", Reach.REFUSED))
         until { !it.running && it.devices.size == 2 && it.devices.values.all { d -> d.addresses != null } }
-        assertEquals(ok("c:1"), check.state.value.devices["ab"]!!.probes["c:1"])
-        assertEquals(Reach.REFUSED, check.state.value.devices["a"]!!.probes["bc:1"]!!.reach)
-        assertNull(check.state.value.devices["a"]!!.probes["c:1"])
+        assertEquals(ok("c:1"), check.state.value.devices.getValue("ab").probes["c:1"])
+        assertEquals(Reach.REFUSED, assertNotNull(check.state.value.devices.getValue("a").probes.getValue("bc:1")).reach)
+        assertNull(check.state.value.devices.getValue("a").probes["c:1"])
     }
 
     @Test fun aTypedProbeRunsAndClears() = run(emptyMap()) {

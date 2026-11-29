@@ -56,7 +56,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -217,11 +219,11 @@ private val NAME_TAP_GAP = 600.milliseconds
 internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
     val text = @Composable { m: Modifier -> Text(stringResource(Res.string.shell_wordmark), m, style = style, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) }
     if (onHome == null) return text(Modifier)
-    var taps by remember { mutableStateOf(0) }
+    var taps by remember { mutableIntStateOf(0) }
     var last by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
     var meaning by remember { mutableStateOf(false) }
     text(
-        Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed)) {
+        Modifier.clickable(onClickLabel = stringResource(Res.string.nav_feed), role = Role.Button) {
             taps = if (last.elapsedNow() <= NAME_TAP_GAP) taps + 1 else 1
             last = TimeSource.Monotonic.markNow()
             if (taps == 1) onHome()
@@ -246,7 +248,6 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
 internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
-    val st by player.platform.engine.state.collectAsState()
     val scope = rememberCoroutineScope()
     val shape = MaterialTheme.shapes.extraLarge
     val anchorPref = rememberPref(player.library, MiniPlayerAnchorPref)
@@ -272,12 +273,12 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
             if (reduce || card == IntSize.Zero) position.snapTo(to) else position.animateTo(to, spring(stiffness = Spring.StiffnessMediumLow))
         }
         LaunchedEffect(target, card) { if (!dragging) settle(target) }
-        LaunchedEffect(anchor, area) {
+        DisposableEffect(anchor, area) {
             player.floatingLift = with(density) { area.snackbarLift(anchor, Sizes.snackbarMax.roundToPx().coerceAtMost(area.width)).toDp() }
+            onDispose {}
         }
         val labels = MiniPlayerAnchor.entries.map { it to stringResource(it.moveLabel()) }
         val open = stringResource(Res.string.shell_open_player)
-        val loading = stringResource(Res.string.a11y_sr_loading)
         Surface(
             Modifier
                 .offset { position.value.round() }
@@ -337,25 +338,41 @@ internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
                     if (np.audioOnly) AudioOnlyBadge(Modifier.align(Alignment.BottomStart).padding(Spacing.sm))
                     ScrimIcon(Icons.Default.Close, stringResource(Res.string.miniplayer_close), { scope.launch { player.controller.close() } }, Modifier.align(Alignment.TopEnd))
                 }
-                if (!np.live) SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+                if (!np.live) FloatingSeekBar(player)
                 Row(Modifier.padding(start = Spacing.lg, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                         creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
-                    FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
-                        if (st.buffering) {
-                            LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
-                        } else if (st.playing) {
-                            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
-                        } else {
-                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
-                        }
-                    }
+                    FloatingPlayToggle(player)
                     IconAction(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next), { player.controller.perform(PlayerAction.Next) })
                     IconAction(Icons.Default.KeyboardArrowUp, open, { player.expanded = true })
                 }
             }
+        }
+    }
+}
+
+// why: the position ticks several times a second; only this child reads it, so the card around it stays still
+@Composable
+private fun FloatingSeekBar(player: PlayerUi) {
+    val st by player.platform.engine.state.collectAsState()
+    SeekBar(st.positionMillis, st.durationMillis, st.bufferedMillis, emptyList(), emptyList(), player.controller::seekTo, compact = true)
+}
+
+@Composable
+private fun FloatingPlayToggle(player: PlayerUi) {
+    val st by player.platform.engine.state.collectAsState()
+    // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
+    val state by remember { derivedStateOf { st.buffering to st.playing } }
+    val loading = stringResource(Res.string.a11y_sr_loading)
+    FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
+        if (state.first) {
+            LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
+        } else if (state.second) {
+            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+        } else {
+            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
         }
     }
 }

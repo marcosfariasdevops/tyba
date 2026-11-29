@@ -59,7 +59,7 @@ class BackupMappingTest {
         src.db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "sr", "anilist", "r1", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
         val dst = testLibrary()
         val t0 = src.clock()
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreTrustingRepos(src.exportBackup())
 
         assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })

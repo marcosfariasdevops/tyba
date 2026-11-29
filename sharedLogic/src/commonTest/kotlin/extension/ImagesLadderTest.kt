@@ -5,8 +5,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ImagesLadderTest {
-    private fun s(vararg w: Int?) = w.map { SizedImage("u${it ?: "x"}", it) }
-    private val three = s(320, 640, 1280).map { it }
+    private fun s(w: List<Int?>) = w.map { SizedImage("u${it ?: "x"}", it) }
+    private val three = s(listOf(320, 640, 1280)).map { it }
 
     @Test fun mediumPicksThenNarrower() = assertEquals(listOf("u640", "u320"), imageLadder(three, ImageKind.THUMBNAIL, ImageQuality.MEDIUM))
 
