@@ -16,7 +16,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 ## v1 scope
 
 ### Platforms
-- Android 8+ (API 26): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
+- Android 10+ (API 29): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
 - Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s.
 - Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](navigation.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](navigation.md))

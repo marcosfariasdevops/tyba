@@ -153,6 +153,41 @@ class TunnelTest {
         assertTrue(soon { b.sync.tunnels.value.takeIf { it.isEmpty() } }.isEmpty())
     }
 
+    // why: reads the tunnel's upstream until it ends; a read timeout would mean the relaying peer kept the tunnel open
+    private suspend fun assertTunnelEnds(up: Upstream) = threads.run {
+        up.socket.soTimeout = 5_000
+        val read = runCatching { up.input.read() }
+        assertTrue(read.getOrNull() == -1 || read.exceptionOrNull().let { it is java.io.IOException && it !is java.net.SocketTimeoutException }, "tunnel still open: $read")
+    }
+
+    @Test fun `removing a peer closes its tunnels`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val up = a.sync.openTunnel(bid, "media.example", 443)
+        soon { b.sync.tunnels.value[a.id()] }
+        b.sync.remove(a.id())
+        assertTunnelEnds(up)
+        up.socket.close()
+    }
+
+    @Test fun `turning the relay off closes its tunnels`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val up = a.sync.openTunnel(bid, "media.example", 443)
+        soon { b.sync.tunnels.value[a.id()] }
+        b.library.set(RelayOnPref, false)
+        assertTunnelEnds(up)
+        up.socket.close()
+    }
+
     @Test fun `a relay turned off is not offered and refuses tunnels`() = runBlocking<Unit> {
         val a = node("Phone")
         val b = node("Desktop")

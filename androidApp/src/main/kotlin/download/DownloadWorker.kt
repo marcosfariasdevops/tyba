@@ -62,7 +62,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setContentIntent(open)
             .setProgress(if (known) 1000 else 0, if (known) (fraction * 1000).toInt().coerceIn(0, 1000) else 0, !known)
             .build()
-        return ForegroundInfo(NOTIFICATION_ID, n, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        return ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     private companion object {
