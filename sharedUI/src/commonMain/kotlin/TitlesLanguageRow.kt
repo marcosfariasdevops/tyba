@@ -18,9 +18,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
 import org.jetbrains.compose.resources.stringResource
 
-// shortcut: a copy of Language.kt's CAPTION_LANGUAGES; plan 002.1 replaces it with that list
-private val TITLE_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
-
 private const val ROMANIZED = "-ro"
 private val ROMANIZABLE = listOf("ja", "ko", "zh")
 
@@ -31,7 +28,7 @@ internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLang
     val global = rememberPref(library, TitlesLanguagePref)
     val appLabel = stringResource(Res.string.playback_captions_app, displayLanguage(Locale.current.language))
     val originalLabel = stringResource(Res.string.lang_titles_original)
-    val tags = (sourceLanguages + TITLE_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
+    val tags = (sourceLanguages + CAPTION_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
     val current = own.value.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }
     val languages = (tags + listOfNotNull(current)).distinct()
     val names = languages.associateWith { tag ->
