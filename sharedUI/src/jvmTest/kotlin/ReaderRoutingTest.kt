@@ -34,6 +34,20 @@ class ReaderRoutingTest {
         assertNull(ui.controller.nowPlaying.value, "nothing was handed to the player")
     }
 
+    @Test fun aBookEntryOpensTheBookReaderNotThePlayer() {
+        val ui = testPlayerUi(testLibrary())
+        val engine = ui.controller.engine as FakeEngine
+        engine.begin()
+        ui.expanded = true
+        val book = PlayItem("s", "b1", ContentType.BOOK, "Chapter 1", "u")
+        ui.open(book)
+        assertEquals(book, ui.readingBook)
+        assertNull(ui.reading)
+        assertFalse(ui.expanded)
+        assertFalse(engine.state.value.playing, "the book reader covers the app, so playback pauses")
+        assertNull(ui.controller.nowPlaying.value, "nothing was handed to the player")
+    }
+
     @Test fun openingAComicPausesWhatIsPlaying() {
         val ui = testPlayerUi(testLibrary())
         val engine = ui.controller.engine as FakeEngine

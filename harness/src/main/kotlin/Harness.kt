@@ -85,6 +85,7 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "section" -> json.encodeToJsonElement(section(arg(0), arg(1), args.getOrNull(2)))
         "tagged" -> json.encodeToJsonElement(tagged(arg(0), args.getOrNull(1)))
         "pages" -> json.encodeToJsonElement(pages(arg(0)))
+        "book" -> json.encodeToJsonElement(book(arg(0)))
         "comments" -> json.encodeToJsonElement(comments(arg(0), args.getOrNull(1), args.getOrNull(2)?.let { requireNotNull(CommentSort.of(it)) { "comments: unknown sort $it" } }))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
