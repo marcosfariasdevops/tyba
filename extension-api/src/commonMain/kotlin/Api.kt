@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.33.0"
+public const val API_VERSION: String = "1.34.0"
 
 @Serializable
 public enum class Capability {
@@ -165,10 +165,13 @@ public const val SETTING_SERVER: String = "server"
 public const val SETTING_TEXT: String = "text"
 public const val SETTING_SECRET: String = "secret"
 
-/** What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. */
+/**
+ * What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. [BOOK] (API 1.34.0,
+ * serialized `book`) is a work of reflowable text (ADR 0122).
+ */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
-public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC }
+public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC, BOOK }
 
 public object ContentTypeSerializer : KSerializer<ContentType> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
@@ -329,14 +332,14 @@ public fun Series.resolvedReadingMode(): ReadingMode? = ReadingMode.of(readingMo
 /** What a content type calls the sections of a series when the series names no term: part for music, volume for comics, season otherwise. */
 public fun ContentType.defaultSectionTerm(): SectionTerm = when (this) {
     ContentType.MUSIC -> SectionTerm.PART
-    ContentType.COMIC -> SectionTerm.VOLUME
+    ContentType.COMIC, ContentType.BOOK -> SectionTerm.VOLUME
     else -> SectionTerm.SEASON
 }
 
 /** What a content type calls the entries of a series when the series names no term: track for music, chapter for comics, episode otherwise. */
 public fun ContentType.defaultEntryTerm(): EntryTerm = when (this) {
     ContentType.MUSIC -> EntryTerm.TRACK
-    ContentType.COMIC -> EntryTerm.CHAPTER
+    ContentType.COMIC, ContentType.BOOK -> EntryTerm.CHAPTER
     else -> EntryTerm.EPISODE
 }
 
@@ -473,6 +476,14 @@ public data class PageImage(val url: String, val width: Int? = null, val height:
 /** What `pages(itemId)` returns (API 1.26.0): a chapter's [images] in reading order, and [headers] sent with every image request of that chapter. */
 @Serializable
 public data class Pages(val images: List<PageImage>, val headers: Map<String, String> = emptyMap())
+
+/**
+ * What `book(itemId)` returns (API 1.34.0), exactly one of two shapes: [epub], an http(s) URL of an EPUB file holding the whole entry, or
+ * [html], the entry's text as an HTML or XHTML fragment whose relative links and images resolve against [baseUrl]. [headers] go with the
+ * EPUB request and every image request of the entry.
+ */
+@Serializable
+public data class BookContent(val epub: String? = null, val html: String? = null, val baseUrl: String? = null, val headers: Map<String, String> = emptyMap())
 
 @Serializable
 public enum class StreamKind {
