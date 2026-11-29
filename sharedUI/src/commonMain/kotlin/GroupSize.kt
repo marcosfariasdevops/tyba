@@ -108,7 +108,7 @@ internal fun GroupSizeDialog(title: String, presets: List<Int>, value: Int, onPi
 }
 
 @Composable
-private fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
         modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(selected, role = Role.RadioButton, onClick = onClick),
