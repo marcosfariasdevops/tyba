@@ -58,8 +58,24 @@ class RestoreTrustTest {
             ),
             p.repos.sortedBy { it.url },
         )
-        assertEquals(listOf(true, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
+        assertEquals(listOf(false, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
         assertTrue(testLibrary().previewRestore(testLibrary().exportBackup()).repos.isEmpty())
+    }
+
+    @Test fun restoreWithDefaultsLeavesANewRepoOut() = runTest {
+        val l = device()
+        val m = manifest(userDomains = true).copy(id = "n.ext")
+        val bytes = testLibrary().run {
+            db.extensions().insertRepos(listOf(Repo(fresh, key(1))))
+            db.extensions().upsertInstalled(InstalledExtension("n.ext", fresh, "n.ext", m.version, lenientJson.encodeToString(m), "", ""))
+            db.extensions().addGrants(listOf(Grant("n.ext", "evil.org")))
+            exportBackup()
+        }
+        val p = l.previewRestore(bytes)
+        assertEquals(listOf(fresh), p.repos.filter { !it.trustedByDefault }.map { it.url })
+        l.restoreBackup(p, trusted = p.repos.filter { it.trustedByDefault }.map { it.url }.toSet())
+        assertNull(l.db.extensions().repo(fresh))
+        assertNull(l.db.extensions().installed("n.ext"))
     }
 
     @Test fun nothingWrittenOnPreview() = runTest {

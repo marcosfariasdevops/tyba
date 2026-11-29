@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.exportBackup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previewRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreBackup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.restoreTrustingRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -246,7 +247,7 @@ class ReposTest {
         src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue("test.ext", "token", "t1"))
         val bytes = src.exportBackup(BackupSection.entries.toSet(), "password", KdfParams(1, 8, 1))
         val dst = lib()
-        val r = dst.restoreBackup(dst.previewRestore(bytes, "password"))
+        val r = dst.previewRestore(bytes, "password").let { dst.restoreBackup(it, trusted = it.repos.map { r -> r.url }.toSet()) }
         assertEquals(listOf(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionRestore("test.ext", "Test", true)), r.extensions)
         assertEquals(listOf("video.example.org"), dst.db.extensions().grantsOf("test.ext"))
         assertEquals(listOf("t1"), dst.db.extensions().storeOf("test.ext").map { it.value })
@@ -259,7 +260,7 @@ class ReposTest {
         src.install(url, entry(), approved = ALL)
         src.db.extensions().putStore(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue("test.ext", "token", "t1"))
         val dst = lib()
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreTrustingRepos(src.exportBackup())
         assertTrue(dst.db.extensions().installed("test.ext") != null)
         assertEquals(emptyList(), dst.db.extensions().storeOf("test.ext"))
     }
@@ -271,7 +272,7 @@ class ReposTest {
         val bytes = src.exportBackup()
         man = manifest(domains = listOf("example.org", "new.org"))
         val dst = lib()
-        val r = dst.restoreBackup(bytes)
+        val r = dst.restoreTrustingRepos(bytes)
         assertEquals(false, r.extensions.single().installed)
         assertTrue("new.org" in r.extensions.single().reason!!)
         assertEquals(null, dst.db.extensions().installed("test.ext"))
