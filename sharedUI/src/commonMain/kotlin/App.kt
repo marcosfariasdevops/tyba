@@ -184,7 +184,7 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
     AppLanguage(library) {
         DataSaverImageLoader(library, player.downloads)
         val look by remember(library) { library.appearance() }.collectAsState(Appearance())
@@ -290,13 +290,14 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
 
             if (pairFromTray) PairDialog(library) { pairFromTray = false }
             // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
-            val scanned = pairLink?.collectAsState()?.value
-            if (pairLink != null && scanned != null) {
-                DisposableEffect(scanned) {
+            // why: ADR 0017, the confirmation of an opened link therefore also appears only after the unlock
+            val request = pairLink?.collectAsState()?.value
+            if (pairLink != null && request != null) {
+                DisposableEffect(request) {
                     navigator.openSettings(SettingsCategory.DEVICES)
                     onDispose {}
                 }
-                PairDialog(library, scanned) { pairLink.value = null }
+                PairDialog(library, request) { pairLink.value = null }
             }
             // why: its exporter reports through Notices, which the content below provides only further down
             CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
