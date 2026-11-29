@@ -508,13 +508,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 settle()
             }
         }
-        shot("settings-integrations") { settings("Third-party integrations") }
+        shot("settings-integrations") { settings("YouTube extras") }
         shot("settings-integrations-on") { e ->
             e.seed(setting(IntegrationSwitch.SPONSORBLOCK.pref, true), setting(IntegrationSwitch.DEARROW.pref, true))
-            settings("Third-party integrations")
+            settings("YouTube extras")
         }
         shot("settings-integrations-colour") {
-            settings("Third-party integrations")
+            settings("YouTube extras")
             clickDesc("Colour of Sponsor")
         }
         shot("settings-downloads") { settings("Downloads") }
@@ -522,7 +522,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // why: wide-only so the three stay distinct from their category's shot; they scroll to the section that was a page of its own
         if (sizeName != "phone") {
             listOf(
-                Triple("settings-integrations-dearrow", "Third-party integrations", "DeArrow"),
+                Triple("settings-integrations-dearrow", "YouTube extras", "DeArrow"),
                 Triple("settings-downloads-location", "Downloads", "Location"),
                 Triple("settings-extensions-installed", "Extensions", "Installed"),
             ).forEach { (name, category, section) ->
@@ -815,7 +815,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
-            settings("Third-party integrations")
+            settings("YouTube extras")
             scrollToText("Return YouTube Dislike")
             expectText("Show dislike counts")
         }

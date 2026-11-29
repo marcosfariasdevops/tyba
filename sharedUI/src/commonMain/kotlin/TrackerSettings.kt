@@ -116,3 +116,8 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
         )
     }
 }
+
+@Composable
+internal fun TrackerSettings(library: Library, shown: SettingsSection?) {
+    Section(SettingsSection.TRACKERS, shown) { TrackerRows(library) }
+}
