@@ -11,12 +11,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -28,6 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -37,6 +43,7 @@ import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -80,6 +87,10 @@ private suspend fun both(a: Device, b: Device) {
 }
 
 private fun sub(id: String, name: String = id) = Subscription("yt", id, name)
+
+private const val DAY = 24L * 60 * 60 * 1000
+
+private fun watched(id: String, at: Long) = HistoryEntry("yt", id, ContentType.VIDEO, id, "u", lastWatchedAtMillis = at)
 
 private fun item(id: String) = PlayItem("yt", id, ContentType.VIDEO, "Title $id", "https://x/$id")
 
@@ -547,5 +558,35 @@ class SyncStoreTest {
         val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
         assertEquals(1, d.applied)
         assertNull(b.library.db.sync().device("x"))
+    }
+
+    @Test fun prunedHistoryIsNotLoggedAsADelete() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("old", 1_000))
+        a.library.db.partProgress().upsert(PartProgress("yt", "old", "p1", 5, 10, false, 1))
+        pull(b, a)
+        a.library.set(HistoryKeepPref, Retention.DAYS_30)
+        assertEquals(1, a.library.pruneHistory(nowMillis = 400 * DAY))
+        assertNull(a.store.logged("history", """["yt","old"]"""))
+        assertNull(a.store.logged("part_progress", """["yt","old","p1"]"""))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "old"))
+        assertEquals(1, b.library.db.partProgress().forItem("yt", "old").size)
+
+        b.library.db.history().upsert(watched("old", 2_000))
+        pull(a, b)
+        assertEquals(2_000, a.library.db.history().get("yt", "old")?.lastWatchedAtMillis)
+    }
+
+    @Test fun aManualHistoryRemovalStillTravels() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.db.history().upsert(watched("x", 1_000))
+        pull(b, a)
+        assertNotNull(b.library.db.history().get("yt", "x"))
+        a.library.removeFromHistory("yt", "x")
+        pull(b, a)
+        assertNull(b.library.db.history().get("yt", "x"))
     }
 }
