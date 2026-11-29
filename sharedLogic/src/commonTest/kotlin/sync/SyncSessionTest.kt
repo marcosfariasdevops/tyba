@@ -50,6 +50,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val SMALL_PAGE = 3
+private const val HOUR = 3_600_000L
+private const val WEEK = 7 * 24 * HOUR
 
 private class Side(
     val id: String,
@@ -485,7 +487,8 @@ class SyncSessionTest {
     }
 
     @Test fun changesAndPlaybackKeepFlowWhileConnected() = runTest {
-        val (a, b) = pair()
+        val clock = AtomicLong(System.currentTimeMillis())
+        val (a, b) = pair(Side("a", peer = "b", now = clock), Side("b", peer = "a", now = clock))
         val pipe = Pipe()
         connect(a, b, pipe)
         b.awaitCaughtUp()
@@ -502,6 +505,42 @@ class SyncSessionTest {
                 r
             },
         )
+        pipe.cut()
+    }
+
+    @Test fun aPlaybackArrivesDatedByItsAgeOnTheReceiversClock() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get() - WEEK, received.atMillis)
+        assertEquals(WEEK, pipe.fromA.filterIsInstance<Message.Now>().first { it.state != null }.ageMillis)
+        pipe.cut()
+    }
+
+    @Test fun aNowWithoutAgeIsDatedOnArrival() = runTest {
+        val real = System.currentTimeMillis()
+        val bClock = AtomicLong(real)
+        val aClock = AtomicLong(real + HOUR)
+        val (a, b) = pair(Side("a", peer = "b", now = aClock), Side("b", peer = "a", now = bClock))
+        a.playback.value = RemotePlayback("a", "A", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 60_000, playing = false, atMillis = aClock.get() - WEEK)
+        val pipe = Pipe()
+        pipe.relayFromA = { m -> listOf(if (m is Message.Now) m.copy(ageMillis = null) else m) }
+        connect(a, b, pipe)
+        val received = withTimeout(5_000) {
+            var r = b.remote.receive()
+            while (r == null) r = b.remote.receive()
+            r
+        }
+        assertEquals(bClock.get(), received.atMillis)
         pipe.cut()
     }
 
