@@ -10,7 +10,7 @@ cd "$(git rev-parse --show-toplevel)"
 misses=$(mktemp)
 trap 'rm -f "$misses"' EXIT
 
-generated=' .mstack/plans androidApp/src/release/generated '
+generated=' androidApp/src/release/generated '
 tops=$(git ls-files | sed -n 's|^\([^/]*\)/.*|\1|p' | sort -u | tr '\n' ' ')
 
 git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' | while IFS= read -r file; do

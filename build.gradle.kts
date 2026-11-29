@@ -16,11 +16,11 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag `mstack release` makes
+// why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag scripts/release.sh makes
 val appVersion = providers.exec { commandLine("sh", file("scripts/version.sh").path) }.standardOutput.asText.get().trim()
 allprojects { version = appVersion }
 
-// why: one root report (build/reports/kover/report.xml) is the [[coverage]] report mstack reads; androidApp has no JVM tests to measure
+// why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure
 val measured = listOf(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":desktopApp", ":harness")
 dependencies { measured.forEach { kover(project(it)) } }
 
