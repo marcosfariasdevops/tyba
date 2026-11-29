@@ -13,6 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohChoice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderRelays
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProviderServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
@@ -187,6 +190,7 @@ private val samples: Map<String, Any> by lazy {
         TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),
         TunnelRelaysPref.key to ProviderRelays(5, listOf(ProviderServer("a-1", "se", "Sweden", "Gothenburg", "k", "192.0.2.1"))),
         TunnelFilterPref.key to ServerFilter("se"),
+        DohActivePref.key to DohChoice(DohProvider.GOOGLE),
         ArchiveRulesPref.key to listOf(ArchiveRule("s", ContentType.MUSIC, 60, ArchiveAction.MAX_QUALITY, 480)),
         MeteredQualityPref.key to Quality.Max(360),
         MeteredAudioQualityPref.key to AudioQuality.LOW,

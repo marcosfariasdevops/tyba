@@ -41,3 +41,8 @@ Users want to route tyba through Tor, Orbot or a company proxy, and to keep thei
 ## Update (2026-11-26): WireGuard tunnel
 - An optional built-in WireGuard tunnel can replace the proxy as `AppNetwork`'s upstream; while it is on, DoH is used only to resolve the server endpoint.
 - It fails closed like the proxy. See [ADR 0092](0092-wireguard-tunnel.md).
+
+## Amendment (2026-11-28): a custom resolver from elsewhere waits
+- The resolver choice still syncs and is backed up; a preset or Off from a restore or a peer applies at once.
+- A custom URL from a restore or a peer is held as pending: `device.net.doh.active` keeps the resolver in use and `device.net.doh.trusted` holds the custom URL this device accepted. Settings > Network shows the URL with Use and Keep current.
+- A URL typed on this device applies at once.

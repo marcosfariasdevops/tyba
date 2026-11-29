@@ -173,9 +173,9 @@ public fun checkRepoKey(pinned: ByteArray?, presented: ByteArray): KeyCheck = wh
 
 public enum class RepoRestore { NEW, SAME_KEY, OTHER_KEY }
 
-/** A repo in a backup, compared with the key pinned on this device. [trustedByDefault]: NEW and SAME_KEY. */
+/** A repo in a backup, compared with the key pinned on this device. [trustedByDefault]: SAME_KEY only; a new repo needs the user's tick. */
 public data class RestoreRepo(val url: String, val fingerprint: String, val status: RepoRestore) {
-    val trustedByDefault: Boolean get() = status != RepoRestore.OTHER_KEY
+    val trustedByDefault: Boolean get() = status == RepoRestore.SAME_KEY
 }
 
 internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->

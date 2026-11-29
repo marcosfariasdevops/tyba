@@ -20,6 +20,9 @@ import kotlin.test.assertTrue
 
 private val VALID_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
 
+/** Restores [bytes] with every repo it holds ticked, as a user would who accepts them all (a new repo is unticked by default). */
+internal suspend fun Library.restoreTrustingRepos(bytes: ByteArray, mode: RestoreMode = RestoreMode.MERGE): RestoreResult = previewRestore(bytes).let { restoreBackup(it, trusted = it.repos.map { r -> r.url }.toSet(), mode = mode) }
+
 class BackupTest {
     private val a = Subscription(YOUTUBE_SOURCE, "UCa", "A", addedAtMillis = 5, alwaysArchiveSinceMillis = 7)
     private val b = Subscription(RSS_SOURCE, "http://b", "B", url = "http://b", avatar = "av")
@@ -77,7 +80,7 @@ class BackupTest {
         val src = testLibrary()
         fill(src)
         val dst = testLibrary()
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreTrustingRepos(src.exportBackup())
         assertEquals(snapshot(src), snapshot(dst))
         assertNull(dst.db.settings().get("device.x"))
         assertEquals("dark", dst.db.settings().get("theme"))

@@ -94,4 +94,7 @@
     <string name="net_tunnel_rotate_hours">Every %1$d hours</string>
     <string name="net_tunnel_rotate_start">Random server at start</string>
     <string name="net_tunnel_rotate_start_hint">Each time the app starts, pick a random server in the chosen location.</string>
+    <string name="net_doh_pending">A backup or another device set the resolver to %1$s. It is not used until you allow it.</string>
+    <string name="net_doh_pending_use">Use</string>
+    <string name="net_doh_pending_keep">Keep current</string>
 </resources>
