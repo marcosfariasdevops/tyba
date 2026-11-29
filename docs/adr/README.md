@@ -119,3 +119,6 @@ Each record says what was decided and why. A later record that changes one says 
 | [0113](0113-sync-log-follows-the-tables.md) | The sync log follows the tables | Accepted |
 | [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
 | [0115](0115-a-flag-or-badge-for-every-language.md) | A flag or a badge for every language | Accepted |
+| [0116](0116-reading-languages-are-ordered.md) | Reading languages are an ordered list | Accepted |
+| [0117](0117-titles-language-per-source.md) | Titles language per source | Accepted |
+| [0118](0118-aniskip-read-only-opt-in.md) | AniSkip is a read-only, opt-in integration | Accepted |
