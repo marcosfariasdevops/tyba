@@ -339,6 +339,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 !local && (ch.deleted || ch.row?.let { signed(c, rowParser.parseToJsonElement(it).jsonObject) } == true)
             }
 
+            // why: a removed device stays removed until it is paired again, so a rename or hello on a member that missed the removal cannot re-admit it
+            "sync_devices" -> ch.deleted || !c.usePrepared("SELECT 1 FROM sync_removed WHERE id = ?1") { st ->
+                st.bindText(1, key[0].jsonPrimitive.content)
+                st.step()
+            }
+
             else -> true
         }
     }

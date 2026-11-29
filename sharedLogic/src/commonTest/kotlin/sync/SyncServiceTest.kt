@@ -37,8 +37,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) {
-    val library: Library = testLibrary(clock = { System.currentTimeMillis() }, syncHost = host)
+private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) {
+    val library: Library = testLibrary(clock = clock, syncHost = host)
     val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
@@ -78,7 +78,20 @@ class SyncServiceTest {
     }
 
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name)) = Node(name, greetingTimeoutMillis, host).also { nodes += it }
+    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) = Node(name, greetingTimeoutMillis, host, clock).also { nodes += it }
+
+    // why: a node that believes it is in A's group while A does not know it, so A answers every session with Bye("not paired")
+    private suspend fun strangerThatBelievesItIsPaired(clock: () -> Long): Pair<Node, Node> {
+        val a = node("A")
+        val b = node("B")
+        val stranger = node("Stranger", clock = clock)
+        pair(a, b)
+        stranger.sync.start()
+        stranger.library.db.sync().putDevice(SyncDevice(a.id(), "A", a.sync.identity().certificateText, 0))
+        stranger.sync.setAddress(a.id(), a.address())
+        eventually { stranger.sync.status.value[a.id()]?.problem.takeIf { it == PeerProblem.NOT_PAIRED_THERE } }
+        return a to stranger
+    }
 
     @AfterTest fun stop() = runBlocking {
         nodes.forEach { it.sync.stop() }
@@ -249,6 +262,54 @@ class SyncServiceTest {
         stranger.sync.setAddress(a.id(), a.address())
         eventually { stranger.sync.status.value[a.id()]?.problem }
         assertNull(stranger.library.db.subscriptions().get("yt", "secret"))
+    }
+
+    @Test fun aMemberThatSaysNotPairedIsBackedOff() = runBlocking<Unit> {
+        val now = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+        val (a, stranger) = strangerThatBelievesItIsPaired { now.get() }
+        eventually { true.takeIf { !stranger.sync.backoffDue(a.id()) } }
+        now.addAndGet(DIAL_BASE_MILLIS + 1)
+        assertTrue(stranger.sync.backoffDue(a.id()))
+    }
+
+    @Test fun catchUpDoesNotWaitForAMemberThatCannotAnswer() = runBlocking<Unit> {
+        val (_, stranger) = strangerThatBelievesItIsPaired { System.currentTimeMillis() }
+        assertTrue(stranger.sync.awaitCaughtUp(60_000))
+    }
+
+    @Test fun aDeviceRemovedElsewhereIsForgottenHere() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        val c = node("C")
+        pair(a, b)
+        pair(c, b)
+        val cid = c.id()
+        eventually { a.sync.devices().first().firstOrNull { it.id == cid } }
+        eventually { b.sync.status.value[cid]?.takeIf { it.connected } }
+        b.library.set(RefetchPref, mapOf(cid to setOf(SyncType.entries.first())))
+        a.sync.remove(cid)
+        withTimeout(10_000) { b.sync.devices().first { list -> list.none { it.id == cid } } }
+        eventually { b.library.db.sync().removed(cid) }
+        eventually { true.takeIf { cid !in b.sync.status.value && b.library.db.sync().peer(cid) == null } }
+        eventually { true.takeIf { cid !in b.library.prefValue(RefetchPref) && cid !in b.library.prefValue(PeerDetailsPref) } }
+
+        c.sync.rename("Renamed")
+        c.sync.networkChanged()
+        eventually { c.sync.status.value[b.id()]?.problem.takeIf { it == PeerProblem.NOT_PAIRED_THERE } }
+        assertTrue(b.sync.devices().first().none { it.id == cid })
+        assertTrue(a.sync.devices().first().none { it.id == cid })
+    }
+
+    @Test fun nothingSyncsAfterStop() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        eventually { a.sync.status.value[b.id()]?.takeIf { it.connected } }
+        a.sync.stop()
+        b.sync.networkChanged()
+        eventually { true.takeIf { b.sync.status.value[a.id()]?.connected != true } }
+        assertTrue(a.sync.status.value.values.none { it.connected })
+        assertTrue(!a.sync.isRunning)
     }
 
     @Test fun aStrangersBigFrameIsRefusedBeforeItIsRead() = runBlocking<Unit> {

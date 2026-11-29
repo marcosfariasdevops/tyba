@@ -47,3 +47,11 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - Restoring a backup on one device replaces the restored data on every device of the group: the restore is logged as new changes.
 - While sync is on, a device announces its name and id on the local network and listens on its port. A device outside the group can learn that name, nothing else.
 - Sync needs the INTERNET permission (Android has it) and multicast (`CHANGE_WIFI_MULTICAST_STATE`). The Flatpak already has `--share=network`.
+
+## Amendment (2026-11-28): removals are recorded
+
+- Removing a device writes it to the synced `sync_removed` table and deletes its `sync_devices` row.
+- A member refuses a `sync_devices` row for a removed id, so a rename or hello on a member that has not seen the removal cannot bring it back.
+- A member that learns of a removal closes that device's connection and forgets what it stored about it.
+- Pairing with the device again clears the removal.
+- The database version is 41, so every device updates together.

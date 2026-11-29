@@ -91,9 +91,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */
     suspend fun connected(peer: String, dialed: Boolean, address: String?, inboundHost: String?, hello: Message.Hello?) {
-        val p = dao.peer(peer) ?: SyncPeer(peer)
-        val reached = if (dialed) address ?: p.lastAddress else p.lastAddress
-        dao.putPeer(p.copy(lastAddress = reached, dbVersion = DB_VERSION))
+        dao.reached(peer, address.takeIf { dialed }, DB_VERSION)
+        val reached = if (dialed) address ?: dao.peer(peer)?.lastAddress else dao.peer(peer)?.lastAddress
         touch(peer)
         // why: an inbound connection comes from an ephemeral port, so only its host says where the peer is; it is shown, not stored as an address to dial
         val shown = if (dialed) reached else inboundHost ?: reached
@@ -104,7 +103,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** [peer]'s hello says its versions differ from this device's. */
     suspend fun mismatched(peer: String, hello: Message.Hello, problem: PeerProblem, address: String?) {
-        dao.peer(peer)?.let { dao.putPeer(it.copy(dbVersion = hello.dbVersion)) }
+        dao.setDbVersion(peer, hello.dbVersion)
         change(peer) { it.fromHello(hello) }
         touch(peer)
         _status.update { it + (peer to PeerStatus(false, address, problem)) }
@@ -179,13 +178,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** The connection to [peer] ended; [current]: it was the one registered for [peer], not one a newer connection replaced. */
     suspend fun disconnected(peer: String, current: Boolean) {
-        if (current) {
-            _offers.update { it - peer }
-            runCatching { touch(peer) }
-            val last = counts.value[peer]
-            runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
-            counts.update { it - peer }
-        }
+        // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
+        if (!current) return
+        _offers.update { it - peer }
+        runCatching { touch(peer) }
+        val last = counts.value[peer]
+        runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
         _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
