@@ -1,0 +1,6 @@
+<resources>
+    <string name="ext_server_invalid">Informe um endereço que comece com http:// ou https://, como http://192.168.1.10:8096</string>
+    <string name="ext_secret_saved">Salva neste dispositivo. Digite uma nova para substituir.</string>
+    <string name="ext_secret_unset">Não definida</string>
+    <string name="ext_secret_cleartext">%1$s usa http simples, então esta senha trafega pela rede sem criptografia. Use https ou um servidor na sua própria rede.</string>
+</resources>

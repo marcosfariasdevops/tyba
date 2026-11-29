@@ -1,0 +1,93 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_server_invalid
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** ADR 0121: the extension page's server, text and secret fields. */
+@OptIn(ExperimentalTestApi::class)
+class ExtensionSettingFieldsTest {
+    private val manifest = """{"id":"e","name":"Ext","version":"1","minApi":"1.33.0","domains":[],"userDomains":true,"capabilities":[],"settings":[{"key":"server","type":"server","title":"Server"},{"key":"user","type":"text","title":"User name"},{"key":"password","type":"secret","title":"Password"}]}"""
+
+    private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
+
+    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking {
+            db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
+            db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest, "", "sig", 0))
+            if (server != null) library.set(extensionSettingPref("e", "server"), server)
+        }
+        requestedExtensionPage.value = null
+        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, { }, null) } }
+        waitForIdle()
+        onNodeWithText("Ext", substring = true).performClick()
+        waitForIdle()
+        block(library)
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.type(tag: String, text: String) {
+        onNodeWithTag(tag).performScrollTo().performTextInput(text)
+        onNodeWithTag("$tag-save").performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    @Test fun aServerAddressIsNormalisedOnSave() = page { library ->
+        type("ext-setting-server", "HTTP://NAS:8096/")
+        assertEquals("http://nas:8096", runBlocking { library.prefValue(extensionSettingPref("e", "server")) })
+    }
+
+    @Test fun aBadServerAddressShowsTheHintAndSavesNothing() = page { library ->
+        type("ext-setting-server", "nas:8096")
+        onNodeWithText(s(Res.string.ext_server_invalid)).assertIsDisplayed()
+        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "server")) })
+    }
+
+    @Test fun textSavesAndClears() = page { library ->
+        type("ext-setting-user", "alice")
+        assertEquals("alice", runBlocking { library.prefValue(extensionSettingPref("e", "user")) })
+        onNodeWithTag("ext-setting-user-clear").performScrollTo().performClick()
+        waitForIdle()
+        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "user")) })
+    }
+
+    @Test fun aSecretIsStoredOnTheDeviceAndNeverShown() = page { library ->
+        type("ext-setting-password", "hunter2")
+        assertEquals("hunter2", runBlocking { library.prefValue(extensionSecretPref("e", "password")) })
+        assertNull(runBlocking { library.prefValue(extensionSettingPref("e", "password")) })
+        onNodeWithText("hunter2", substring = true).assertDoesNotExist()
+        onNodeWithText(s(Res.string.ext_secret_saved)).assertExists()
+    }
+
+    @Test fun aSecretForAPublicHttpServerIsWarnedAbout() = page(server = "http://media.example.com") {
+        onNodeWithText(s(Res.string.ext_secret_cleartext, "media.example.com")).assertExists()
+    }
+
+    @Test fun aSecretForAPrivateHttpServerIsNotWarnedAbout() = page(server = "http://192.168.1.10:8096") {
+        onNodeWithText(s(Res.string.ext_secret_cleartext, "192.168.1.10:8096")).assertDoesNotExist()
+    }
+}
