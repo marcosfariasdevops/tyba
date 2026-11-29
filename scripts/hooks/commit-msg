@@ -12,7 +12,7 @@ msg=$(mktemp)
 # why: Refs goes before a closing trailer block (Co-Authored-By: ...), so git still reads those lines as trailers
 awk -v ref="Refs #$issue" '
   /^# -* >8 -*$/ { cut = 1 }
-  { line[++n] = $0; if (!cut && $0 !~ /^#/) { last = n; if ($0 ~ /^[A-Za-z-]+: /) { if (!intrailers) start = n; intrailers = 1 } else if ($0 ~ /^[[:space:]]*$/) { blank = n } else { intrailers = 0; start = 0 } } }
+  { line[++n] = $0; if (!cut && $0 !~ /^#/) { last = n; if ($0 ~ /^[A-Za-z-]+: /) { if (!intrailers) start = n; intrailers = 1 } else if ($0 ~ /^[[:space:]]*$/) { blank = n; intrailers = 0; start = 0 } else { intrailers = 0; start = 0 } } }
   END {
     at = (intrailers && start > 1 && blank == start - 1) ? start : last + 1
     for (i = 1; i <= n; i++) {
