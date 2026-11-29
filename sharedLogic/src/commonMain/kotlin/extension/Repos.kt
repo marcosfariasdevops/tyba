@@ -104,7 +104,7 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
         extensionSettings(verified.manifest),
         sourceId = sourceId,
         images = currentImagePrefs().let { if (isHeavyLoad(extensionId)) it.underHeavyLoad() else it },
-        contentLanguage = contentLanguageFor(prefValue(TitlesLanguagePref), java.util.Locale.getDefault().toLanguageTag()),
+        contentLanguage = contentLanguageFor(titlesLanguagePick(prefValue(sourceTitlesLanguagePref(extensionId)), prefValue(TitlesLanguagePref)), java.util.Locale.getDefault().toLanguageTag()),
         filter = ContentFilter(
             maxRating = prefValue(MaxContentRatingPref),
             adultSource = verified.manifest.isAdult(sourceId ?: verified.manifest.defaultSource()),
