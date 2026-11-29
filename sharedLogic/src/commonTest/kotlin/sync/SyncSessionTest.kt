@@ -807,4 +807,24 @@ class SyncSessionTest {
         assertEquals(listOf("v1", "v2", "v3", "v4"), b.entries("Mix"))
         again.cut()
     }
+
+    @Test fun aFullPullAlsoSendsTheReceiversOwnRows() = runTest {
+        val (a, b) = pair()
+        b.add("s1")
+        val first = Pipe()
+        connect(a, b, first)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        first.cut()
+
+        b.selection = Selection.ALL.copy(refetch = SyncType.SUBSCRIPTIONS.tables.toSet())
+        val again = Pipe()
+        connect(a, b, again)
+        a.awaitCaughtUp()
+        b.awaitCaughtUp()
+        val sent = again.fromA.pages().filter { it.fullTable == "subscriptions" }.flatMap { it.changes }
+        assertTrue(sent.any { it.pk == """["yt","s1"]""" && it.device == "b" })
+        assertEquals(listOf("s1"), b.subscriptions())
+        again.cut()
+    }
 }
