@@ -33,7 +33,7 @@ class ApiV33Test {
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(userDomains = false, domains = listOf("example.org"))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("password", "secret", "Password", default = "x")))) }
         assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("user", "text")))) }
-        assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("server", "server", "S", default = "nas:80")))) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("server", "server", "S", default = "http://nas:80")))) }
         requireLoadable(selfHosted().copy(settings = listOf(SettingSpec("c", "color"))))
     }
 

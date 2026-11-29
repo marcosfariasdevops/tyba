@@ -70,7 +70,7 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     m.settings.forEach { s ->
         if (s.type in NEW_SETTING_TYPES && semver(m.minApi) < semver("1.33.0")) throw ExtensionRejected("${m.id}: setting ${s.key} is a ${s.type}, which needs API 1.33.0")
         if (s.type == SETTING_SERVER && !m.userDomains) throw ExtensionRejected("${m.id}: server ${s.key} needs userDomains")
-        if (s.type == SETTING_SERVER && s.default?.let { d -> runCatching { normalizeServerUrl(d) }.isFailure } == true) throw ExtensionRejected("${m.id}: server ${s.key} default is not an http(s) address")
+        if (s.type == SETTING_SERVER && s.default != null) throw ExtensionRejected("${m.id}: server ${s.key} cannot have a default")
         if (s.type == SETTING_SECRET && s.default != null) throw ExtensionRejected("${m.id}: secret ${s.key} cannot have a default")
         if (s.type in TITLED && s.title.isNullOrBlank()) throw ExtensionRejected("${m.id}: setting ${s.key} needs a title")
         if (s.type == SETTING_CHOICE && s.options.isEmpty()) throw ExtensionRejected("${m.id}: choice ${s.key} lists no options")
