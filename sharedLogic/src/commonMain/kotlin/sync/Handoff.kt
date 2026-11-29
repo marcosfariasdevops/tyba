@@ -13,7 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
@@ -50,8 +49,13 @@ private const val CATCH_UP_MILLIS = 3_000L
  * Handoff (ADR 0028): tells the other devices what this one plays, takes up a peer's item paused when nothing plays here,
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
+ * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
  */
-public class Handoff(private val library: Library, private val controller: PlayerController) {
+public class Handoff(
+    private val library: Library,
+    private val controller: PlayerController,
+    private val candidates: Flow<List<RemotePlayback>> = handoffCandidates(library.deviceSync.remote, library.pref(HandoffPref), library.deviceSync.selection.handoff),
+) {
     private val sync get() = library.deviceSync
 
     /** The item taken up from a peer and not played here yet. */
@@ -61,12 +65,6 @@ public class Handoff(private val library: Library, private val controller: Playe
     private var dismissed: String? = null
     private var published: RemotePlayback? = null
     private var storedAt = 0L
-
-    /**
-     * The peer playbacks the last take-up pass looked at, set once that pass is done.
-     * why: a test cannot tell "nothing happened" from "not looked at yet" without it; nothing in production reads it.
-     */
-    internal val evaluated = MutableStateFlow<List<RemotePlayback>?>(null)
 
     private data class Prepared(val key: String, val from: RemotePlayback, val handedOver: Boolean)
 
@@ -80,12 +78,7 @@ public class Handoff(private val library: Library, private val controller: Playe
                 onEvent(HandoffEvent.PlayingElsewhere(who))
             }
         }
-        launch {
-            handoffCandidates(sync.remote, library.pref(HandoffPref), sync.selection.handoff).collect { candidates ->
-                takeUp(candidates)?.let { onEvent(HandoffEvent.Prepared(it)) }
-                evaluated.value = candidates
-            }
-        }
+        launch { candidates.collect { c -> takeUp(c)?.let { onEvent(HandoffEvent.Prepared(it)) } } }
     }
 
     private suspend fun onLocal(np: NowPlaying?, position: Long, playing: Boolean, started: Boolean) {
