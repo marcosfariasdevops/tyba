@@ -26,13 +26,13 @@ internal fun pkMatch(c: Columns, prefix: String = "R."): String = c.pk.withIndex
 internal fun triggerPrefix(table: String): String = "sync_${table}_"
 
 // why: the tag hashes only the columns, so a change to the trigger bodies bumps this to make start() replace the installed triggers
-private const val TRIGGER_FORMAT = 2
+private const val TRIGGER_FORMAT = 3
 
 internal fun triggerTag(table: String, c: Columns): String = triggerPrefix(table) + (c.all.joinToString(",") + "|" + c.pk.joinToString(",") + "|" + TRIGGER_FORMAT).hashCode().toUInt().toString(16)
 
 private const val ACTIVE = "(SELECT applying FROM sync_state WHERE id = 0) = 0"
 private const val NOW_MILLIS = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)"
-private const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, $NOW_MILLIS) WHERE id = 0;"
+internal const val TICK = "UPDATE sync_state SET clock = MAX(clock + 1, $NOW_MILLIS) WHERE id = 0;"
 
 // why: the counter only grows, and the log's own maximum guards a database that predates it, so a pruned top entry's number is never given again
 internal const val NEXT_SEQ = "UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) + 1 WHERE id = 0;"
@@ -62,7 +62,8 @@ private fun logRow(table: String, alias: String, c: Columns, deleted: Boolean): 
 
 /**
  * Insert and update log the row only when its content differs from the logged one, so a refresh that rewrites the same rows sends nothing.
- * Delete logs even while a peer's rows are applied: a delete there cascades to children the peer may never have had.
+ * Delete logs before the row goes, so a parent's tombstone comes before its cascaded children's and a peer sees the parent first (ADR 0113);
+ * it logs even while a peer's rows are applied: a delete there cascades to children the peer may never have had.
  */
 internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {
     val tag = triggerTag(t.name, c)
@@ -73,7 +74,7 @@ internal fun triggerSql(t: SyncedTable, c: Columns): List<String> {
         "CREATE TRIGGER IF NOT EXISTS ${tag}_i AFTER INSERT ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "NEW", c, false)} END",
         "CREATE TRIGGER IF NOT EXISTS ${tag}_m AFTER UPDATE ON $on WHEN $ACTIVE AND ${pkJson("OLD", c)} != ${pkJson("NEW", c)}${t.keepFor("OLD")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "OLD", c, true)} END",
         "CREATE TRIGGER IF NOT EXISTS ${tag}_u AFTER UPDATE ON $on WHEN $ACTIVE AND $changed${t.keepFor("NEW")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "NEW", c, false)} END",
-        "CREATE TRIGGER IF NOT EXISTS ${tag}_d AFTER DELETE ON $on WHEN $started${t.keepFor("OLD")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "OLD", c, true)} END",
+        "CREATE TRIGGER IF NOT EXISTS ${tag}_d BEFORE DELETE ON $on WHEN $started${t.keepFor("OLD")} BEGIN $TICK $NEXT_SEQ ${logRow(t.name, "OLD", c, true)} END",
     )
 }
 

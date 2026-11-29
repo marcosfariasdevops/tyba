@@ -34,6 +34,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -79,6 +81,18 @@ private suspend fun pull(to: Device, from: Device): Applied {
         to.cursors[from.id] = page.last().seq
     }
     return to.store.apply(all)
+}
+
+/** Like [pull], but applies each page of [limit] on its own as a session does, carrying held children to the next page. */
+private suspend fun pullPaged(to: Device, from: Device, limit: Int = 2) {
+    var carried = emptyList<Change>()
+    while (true) {
+        val page = from.store.after(to.cursors[from.id] ?: 0, to.id, limit)
+        if (page.isEmpty()) break
+        val next = from.store.after(page.last().seq, to.id, 1)
+        carried = to.store.apply(carried + page, last = next.isEmpty()).held
+        to.cursors[from.id] = page.last().seq
+    }
 }
 
 private suspend fun both(a: Device, b: Device) {
@@ -618,5 +632,53 @@ class SyncStoreTest {
         a.library.db.subscriptions().upsert(sub("old"))
         a.store.start("a")
         assertEquals(1, a.store.logged("subscriptions", """["yt","old"]""")?.ts)
+    }
+
+    private suspend fun Device.mix(vararg ids: String): Long {
+        val id = library.createPlaylist("Mix")
+        for (v in ids) library.addToPlaylist(id, item(v))
+        return id
+    }
+
+    @Test fun aParentsTombstoneIsLoggedBeforeItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        a.library.deletePlaylist(id)
+        val log = a.store.after(0, "b", limit = 1_000)
+        val parent = log.single { it.table == "playlists" && it.deleted }.seq
+        val children = log.filter { it.table == "playlist_items" && it.deleted }
+        assertEquals(4, children.size)
+        assertTrue(children.all { it.seq > parent })
+    }
+
+    @Test fun aParentEditedAfterItsDeletionElsewhereKeepsItsChildren() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2", "v3", "v4")
+        pull(b, a)
+        a.library.deletePlaylist(id)
+        // why: the triggers stamp with the wall clock; this keeps b's edit later than every tombstone of the cascade
+        delay(20)
+        b.library.renamePlaylist(id, "Kept")
+        pullPaged(b, a)
+        pull(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) {
+            assertEquals("Kept", d.library.db.playlists().get(id)?.name)
+            assertEquals(listOf("v1", "v2", "v3", "v4"), d.entries(id))
+        }
+    }
+
+    @Test fun aChildDeletedAloneStaysDeletedWhenItsParentIsEdited() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val id = a.mix("v1", "v2")
+        pull(b, a)
+        a.library.removeFromPlaylist(id, "yt", "v1")
+        delay(20)
+        b.library.renamePlaylist(id, "Renamed")
+        both(a, b)
+        both(a, b)
+        for (d in listOf(a, b)) assertEquals(listOf("v2"), d.entries(id))
     }
 }

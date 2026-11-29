@@ -210,6 +210,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val local = dao.entry(ch.table, pk)
                 if (local != null && !newer(ch, local)) {
                     skipped++
+                    // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
+                    if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
                     continue
                 }
                 if (!accepts(this, ch, pk)) {
@@ -272,6 +274,36 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+        }
+    }
+
+    /** Logs the rows of every synced table that point at the row of [table] keyed [pk] anew, with this device's next tick and new numbers. */
+    private suspend fun relogChildren(c: PooledConnection, table: String, pk: String) {
+        val parent = columns(c, table)
+        for (t in Tables.synced) {
+            val keys = c.usePrepared("SELECT id, \"from\", \"to\" FROM pragma_foreign_key_list(?1) WHERE \"table\" = ?2") { st ->
+                st.bindText(1, t.name)
+                st.bindText(2, table)
+                buildList { while (st.step()) add(Triple(st.getLong(0), st.getText(1), st.getText(2))) }
+            }.groupBy({ it.first }, { it.second to it.third })
+            if (keys.isEmpty()) continue
+            val cols = columns(c, t.name)
+            for (pairs in keys.values) {
+                c.execSQL(TICK)
+                val base = seqBase(c)
+                val joins = pairs.joinToString("") { (from, to) -> " AND R.${quoted(to)} = C.${quoted(from)}" }
+                c.usePrepared(
+                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) SELECT '${t.name}', ${pkJson("C", cols)}, " +
+                        "(SELECT clock FROM sync_state WHERE id = 0), (SELECT device FROM sync_state WHERE id = 0), 0, ?2 + ROW_NUMBER() OVER (), ${rowJson("C", cols)} " +
+                        "FROM ${quoted(t.name)} C WHERE EXISTS (SELECT 1 FROM ${quoted(table)} R WHERE ${pkMatch(parent)}$joins)${t.keepFor("C")} " +
+                        "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = 0, seq = excluded.seq, row = excluded.row",
+                ) { st ->
+                    st.bindText(1, pk)
+                    st.bindLong(2, base)
+                    st.step()
+                }
+                syncCounter(c)
+            }
         }
     }
 
