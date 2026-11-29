@@ -4,6 +4,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import kotlinx.coroutines.flow.Flow
@@ -64,9 +70,10 @@ public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone",
 /** The mode the user picked for one work; null (the default) means none yet. */
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> = Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
-/** The reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104). */
+/** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104, ADR 0122). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
+    BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref,
 )
 
 /**
