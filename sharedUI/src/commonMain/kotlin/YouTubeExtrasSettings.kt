@@ -89,7 +89,7 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 }
 
 @Composable
-internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
+internal fun YouTubeExtrasSettings(library: Library, shown: SettingsSection?) {
     @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
     val sponsorBlock = rememberPref(library, IntegrationSwitch.SPONSORBLOCK.pref)
     val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
@@ -128,8 +128,6 @@ internal fun IntegrationsSettings(library: Library, shown: SettingsSection?) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
-
-    Section(SettingsSection.TRACKERS, shown) { TrackerRows(library) }
 }
 
 @Composable

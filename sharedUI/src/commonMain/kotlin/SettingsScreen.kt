@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Update
@@ -138,7 +139,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.integrations_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
@@ -168,22 +168,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_distractions_h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_downloads_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_extensions_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_integrations
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_watching
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_integrations_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_language_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_playback_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_privacy_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_reader_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_shortcuts_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_trackers_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_updates_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_youtube_extras_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.youtube_extras_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -192,7 +197,10 @@ import org.jetbrains.compose.resources.stringResource
 /** The named heading a run of categories sits under, on the phone overview and in the wide side list; [ABOUT] has none, its category says it. */
 internal enum class CategoryGroup(val title: StringResource?) {
     WATCHING(Res.string.settings_group_watching),
+    READING(Res.string.settings_group_reading),
     LIBRARY(Res.string.settings_group_library),
+    INTEGRATIONS(Res.string.settings_group_integrations),
+    DEVICES(Res.string.settings_group_devices),
     APP(Res.string.settings_group_app),
     ABOUT(null),
 }
@@ -200,19 +208,20 @@ internal enum class CategoryGroup(val title: StringResource?) {
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val desktopOnly: Boolean = false) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
-    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.WATCHING),
-    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.WATCHING),
     DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
-    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, CategoryGroup.WATCHING),
+    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.READING),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, CategoryGroup.LIBRARY),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, CategoryGroup.LIBRARY),
     UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, CategoryGroup.LIBRARY),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, CategoryGroup.LIBRARY),
+    TRACKERS(Icons.Default.Hub, Res.string.trackers_title, Res.string.settings_trackers_hint, CategoryGroup.INTEGRATIONS),
+    YOUTUBE(Icons.Default.SmartDisplay, Res.string.youtube_extras_title, Res.string.settings_youtube_extras_hint, CategoryGroup.INTEGRATIONS),
+    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.DEVICES),
+    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.APP),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, CategoryGroup.APP),
     ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, CategoryGroup.APP),
     DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, CategoryGroup.APP),
     PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
-    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.APP),
     SHORTCUTS(Icons.Default.Keyboard, Res.string.shortcuts_title, Res.string.settings_shortcuts_hint, CategoryGroup.APP, desktopOnly = true),
     ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT),
     ;
@@ -236,10 +245,10 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     NOTIFICATIONS(SettingsCategory.UPDATES, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.UPDATES, Res.string.autoload_title),
-    SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
-    DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
-    RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
-    TRACKERS(SettingsCategory.INTEGRATIONS, Res.string.trackers_title),
+    SPONSORBLOCK(SettingsCategory.YOUTUBE, Res.string.sponsorblock_title),
+    DEARROW(SettingsCategory.YOUTUBE, Res.string.dearrow_title),
+    RYD(SettingsCategory.YOUTUBE, Res.string.ryd_title),
+    TRACKERS(SettingsCategory.TRACKERS, Res.string.trackers_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
@@ -355,7 +364,8 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
-    SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
+    SettingsCategory.YOUTUBE -> YouTubeExtrasSettings(library, shown)
+    SettingsCategory.TRACKERS -> TrackerSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)
     SettingsCategory.DATA -> DataSettings(library, shown)
