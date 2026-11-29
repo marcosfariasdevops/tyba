@@ -29,7 +29,7 @@ internal const val BYE_NOT_CONNECTED = "not connected"
 /** A tunnel the peer did not open, or a target this device does not relay to; [reason] is the peer's [Message.Bye] reason. */
 public class TunnelException(public val reason: String) : IOException("relay: $reason")
 
-/** True for an address on the public internet: not loopback, unspecified, private, link-local, carrier-grade NAT, unique-local, multicast or broadcast. */
+/** True for an address on the public internet: not loopback, unspecified, private, link-local, carrier-grade NAT, unique-local, multicast or broadcast, nor an IPv6 range that embeds or tunnels to another address (IPv4-compatible `::/96`, `64:ff9b:1::/48`, Teredo `2001::/32`). */
 public fun isPublicAddress(a: InetAddress): Boolean {
     if (a.isLoopbackAddress || a.isAnyLocalAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isMulticastAddress) return false
     val b = a.address
@@ -44,6 +44,10 @@ public fun isPublicAddress(a: InetAddress): Boolean {
         is Inet6Address -> {
             val u = b.map { it.toInt() and 0xff }
             // why: NAT64 (64:ff9b::/96) and 6to4 (2002::/16) carry an IPv4 address that a gateway would dial
+            // why: IPv4-compatible (::/96, deprecated), local-use NAT64 (64:ff9b:1::/48) and Teredo (2001::/32) can reach private hosts, so they are refused outright
+            if (u.subList(0, 12).all { it == 0 }) return false
+            if (u.subList(0, 6) == listOf(0x00, 0x64, 0xff, 0x9b, 0x00, 0x01)) return false
+            if (u.subList(0, 4) == listOf(0x20, 0x01, 0x00, 0x00)) return false
             val nat64 = u[0] == 0x00 && u[1] == 0x64 && u[2] == 0xff && u[3] == 0x9b && u.subList(4, 12).all { it == 0 }
             val embedded = when {
                 nat64 -> b.copyOfRange(12, 16)
@@ -57,18 +61,17 @@ public fun isPublicAddress(a: InetAddress): Boolean {
     }
 }
 
-/**
- * The address a tunnel to [host]:[port] dials: [host] resolved by [lookup], where every address must be public, on a port of [RELAY_PORTS].
- * Throws [TunnelException] otherwise, so a paired device cannot reach this device's own network.
- */
-public fun relayTarget(host: String, port: Int, lookup: (String) -> List<InetAddress>): InetAddress {
+// why: a paired device must not reach this device's own network, so every resolved address must be public, outside [local], and on a port of RELAY_PORTS; TunnelException otherwise
+internal fun relayTarget(host: String, port: Int, lookup: (String) -> List<InetAddress>, local: List<LocalNet> = localNets()): InetAddress {
     if (port !in RELAY_PORTS) throw TunnelException(BYE_REFUSED)
     val all = runCatching { lookup(host) }.getOrElse { throw TunnelException(BYE_UNREACHABLE) }
     // why: one private address among public ones would let a name the requester controls point the tunnel inward
     if (all.isEmpty()) throw TunnelException(BYE_UNREACHABLE)
     if (!all.all(::isPublicAddress)) throw TunnelException(BYE_REFUSED)
+    // why: a global IPv6 prefix of this device's own LAN is still this device's network
+    if (all.any { a -> local.any { it.contains(a) } }) throw TunnelException(BYE_REFUSED)
     return all.first()
 }
 
 /** How a relaying device dials a tunnel's target: checked by [relayTarget], then dialed like the app. A device with a proxy set does not relay. */
-internal fun dialPublic(host: String, port: Int): Upstream = dialLikeApp(relayTarget(host, port, AppNetwork::lookup).hostAddress, port)
+internal fun dialPublic(host: String, port: Int): Upstream = dialLikeApp(relayTarget(host, port, AppNetwork::lookup).hostAddress!!, port)

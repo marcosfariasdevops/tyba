@@ -20,9 +20,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,7 +45,48 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.connectionCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_found
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_none_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_off_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_fail
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_lan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_looking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_lan
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_lan_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_route
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_listening_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_not_tyba
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_ok
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_other_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_other_device
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_qemu_nat
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_qemu_nat_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_reachable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_found
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_last
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_source_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test_address
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_test_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_this_device
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_timed_out
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_unknown_host
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_vpn_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_warn
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_close
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,6 +94,8 @@ internal enum class Mark { OK, WARN, FAIL, PENDING }
 
 /** One line of the check: a mark, what was checked and what was found. */
 @Composable
+// why: most of the 20 calls pass detail positionally after the title, which a modifier before it would break
+@Suppress("ModifierParameter")
 internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
         val s = Modifier.size(20.dp)
@@ -76,12 +121,15 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
     val discovering by sync.discovering.collectAsState()
     val found by sync.found.collectAsState()
     val devices by remember(sync) { sync.devices() }.collectAsState(emptyList())
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     val network = remember(round, port) { localNetwork() }
     val check = remember(sync) { sync.connectionCheck(scope) }
     val st by check.state.collectAsState()
     var typed by remember { mutableStateOf("") }
-    LaunchedEffect(round, devices) { check.start(devices.map { it.id }) }
+    DisposableEffect(round, devices) {
+        check.start(devices.map { it.id })
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.check_title), Modifier.semantics { heading() }) },
@@ -114,7 +162,10 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
                         enabled = typed.isNotBlank() && port != null && st.typed.let { it == null || it.result != null },
                     ) { Text(stringResource(Res.string.check_test)) }
                 }
-                st.typed?.let { t -> if (t.result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(t.result!!, expected = null) }
+                st.typed?.let { t ->
+                    val result = t.result
+                    if (result == null) CheckLine(Mark.PENDING, t.address) else ProbeLine(result, expected = null)
+                }
             }
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.pair_close)) } },
@@ -128,8 +179,7 @@ internal fun NetworkCheckDialog(library: Library, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun CheckHeading(text: String) =
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+private fun CheckHeading(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun NetworkLines(network: List<LocalAddress>) {

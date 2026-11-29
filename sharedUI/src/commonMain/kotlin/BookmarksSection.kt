@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
@@ -42,7 +42,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_by_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_empty
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -66,7 +70,10 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
     var channelKey by rememberSaveable { mutableStateOf<String?>(null) }
     val channel = channels?.firstOrNull { it.key == channelKey }
     // why: deleting the last bookmark of the open channel leaves nothing to show there, so the page closes
-    LaunchedEffect(channel, all) { if (all != null && channelKey != null && channel == null) channelKey = null }
+    DisposableEffect(channel, all) {
+        if (all != null && channelKey != null && channel == null) channelKey = null
+        onDispose {}
+    }
     val scroll = rememberBarScroll()
     val edit = { b: Bookmark -> editing = b }
     val delete = { b: Bookmark ->

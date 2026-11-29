@@ -8,11 +8,9 @@ import kotlin.test.assertTrue
 
 private const val NOW = 400 * DAY_MILLIS
 
-private fun view(creator: String, at: Long, id: String = "$creator-$at") =
-    HistoryEntry("a", id, ContentType.VIDEO, id, "https://x/$id", creatorId = creator, lastWatchedAtMillis = at)
+private fun view(creator: String, at: Long, id: String = "$creator-$at") = HistoryEntry("a", id, ContentType.VIDEO, id, "https://x/$id", creatorId = creator, lastWatchedAtMillis = at)
 
-private fun sub(creator: String, lastCheck: Long? = null, added: Long = 0, error: String? = null) =
-    Subscription("a", creator, creator, addedAtMillis = added, lastRefreshMillis = lastCheck, lastError = error)
+private fun sub(creator: String, lastCheck: Long? = null, added: Long = 0, error: String? = null) = Subscription("a", creator, creator, addedAtMillis = added, lastRefreshMillis = lastCheck, lastError = error)
 
 class SmartUpdatesTest {
     @Test fun tiersComeFromTheNewestView() {

@@ -29,4 +29,5 @@
     <string name="history_device_all">All</string>
     <string name="history_device_this">This device</string>
     <string name="history_device_unknown">Earlier (unknown device)</string>
+    <string name="stats_label_value">%1$s: %2$s</string>
 </resources>

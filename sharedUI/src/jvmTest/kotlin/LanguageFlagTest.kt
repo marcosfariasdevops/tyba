@@ -7,8 +7,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -18,27 +19,71 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+// why: MangaDex's API docs name only ISO 639-1 plus -region and a few exceptions, so this is their union with the tags of issue #390 and MangaDex's language filter
+private const val MANGADEX_TAGS = "ar az be bg bn ca cs cv da de el en eo es es-la et eu fa fi fr ga he hi hr hu hy id it ja ja-ro jv ka kk ko ko-ro la lt lv mn ms my ne nl no pl pt pt-br ro ru sk sl sq sr sv ta te th ti tl tr uk ur uz vi zh zh-hk zh-ro"
 
 @OptIn(ExperimentalTestApi::class)
 class LanguageFlagTest {
     @Test fun aTagMapsToTheCountryOfItsFlag() {
         val cases = mapOf(
             "en" to "US", "pt" to "BR", "pt-PT" to "PT", "pt-br" to "BR", "es-419" to "MX", "es-LA" to "MX",
-            "zh-Hant" to "TW", "zh-HK" to "HK", "zh" to "CN", "ja" to "JP", "en-GB" to "US",
+            "zh-Hant" to "TW", "zh-HK" to "HK", "zh" to "CN", "ja" to "JP", "en-GB" to "GB", "ja-ro" to "JP",
         )
         for ((tag, country) in cases) assertEquals(country, flagCountry(tag), tag)
         assertNull(flagCountry("xx"))
     }
 
-    @Test fun everyBundledFlagDraws() = runDesktopComposeUiTest(400, 800) {
-        val tags = mapOf("US" to "en", "BR" to "pt", "PT" to "pt-PT", "ES" to "es", "MX" to "es-419", "CN" to "zh", "HK" to "zh-HK", "TW" to "zh-Hant", "JP" to "ja", "KR" to "ko", "FR" to "fr", "DE" to "de", "IT" to "it", "RU" to "ru", "SA" to "ar", "IN" to "hi", "ID" to "id", "NL" to "nl", "PL" to "pl", "SE" to "sv", "TH" to "th", "TR" to "tr", "UA" to "uk", "VN" to "vi")
-        setContent { Column { tags.values.forEach { LanguageFlag(it) } } }
-        for (c in tags.keys) onNodeWithTag("language-flag-$c").assertExists()
+    @Test fun everyMangaDexLanguageHasAFlagOrABadge() {
+        for (tag in MANGADEX_TAGS.split(' ')) {
+            when (val mark = flagMark(tag)) {
+                is FlagMark.Country -> assertTrue(mark.code in bundledFlagCodes, tag)
+                is FlagMark.Letters -> assertTrue(mark.text.length in 1..3, tag)
+            }
+        }
     }
 
-    @Test fun anUnknownTagShowsTheGenericIcon() = runDesktopComposeUiTest {
+    @Test fun romanizedTagsKeepTheBaseFlagAndAreMarked() {
+        assertEquals(FlagMark.Country("JP", true), flagMark("ja-ro"))
+        assertEquals(FlagMark.Country("KR", true), flagMark("ko-ro"))
+        assertEquals(FlagMark.Country("CN", true), flagMark("zh-ro"))
+        assertEquals(FlagMark.Country("RO", false), flagMark("ro"))
+    }
+
+    @Test fun languagesWithoutACountryGetLetters() {
+        assertEquals(FlagMark.Letters("LA"), flagMark("la"))
+        assertEquals(FlagMark.Letters("EO"), flagMark("eo"))
+        assertEquals(FlagMark.Letters("CA"), flagMark("ca"))
+    }
+
+    @Test fun anUnknownTagShowsLetters() = runDesktopComposeUiTest {
         setContent { LanguageFlag("xx") }
+        onNodeWithTag("language-flag-letters-XX").assertExists()
+    }
+
+    @Test fun aBlankTagShowsTheGenericIcon() = runDesktopComposeUiTest {
+        setContent { LanguageFlag(null) }
         onNodeWithTag("language-flag-none").assertExists()
+    }
+
+    @Test fun aRomanizedFlagCarriesItsBadgeAndALettersBadgeDraws() = runDesktopComposeUiTest {
+        setContent {
+            Column {
+                LanguageFlag("ja-ro")
+                LanguageFlag("la")
+            }
+        }
+        onNodeWithTag("language-flag-JP").assertExists()
+        onNodeWithTag("language-flag-romanized", useUnmergedTree = true).assertExists()
+        onNodeWithTag("language-flag-letters-LA").assertExists()
+    }
+
+    @Test fun everyBundledFlagDraws() = runDesktopComposeUiTest(400, 800) {
+        for (chunk in bundledFlagCodes.sorted().chunked(40)) {
+            setContent { Column { chunk.forEach { CountryFlag(it, height = 4.dp) } } }
+            for (c in chunk) onNodeWithTag("language-flag-$c").assertExists()
+        }
     }
 
     @Test fun aChapterRowShowsItsFlagAndGroup() = runDesktopComposeUiTest(420, 900) {

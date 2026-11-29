@@ -247,14 +247,12 @@ internal fun themeColors(palette: ThemePalette, mode: ThemeMode, system: SystemT
 }
 
 // why: TonalSpot is what Android 12+ uses for wallpaper colours, so the two platforms look alike
-internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme =
-    dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = PaletteStyle.TonalSpot)
+internal fun seedScheme(seed: Color, dark: Boolean): ColorScheme = dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = PaletteStyle.TonalSpot)
 
 @Composable
-internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalAccessibility provides accessibility) {
-        val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
-            accessibility.matrix?.let(colors::corrected) ?: colors
-        }
-        MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else corrected, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+internal fun TybaTheme(accessibility: Accessibility = Accessibility(), colors: ColorScheme = TybaDark, content: @Composable () -> Unit) = CompositionLocalProvider(LocalAccessibility provides accessibility) {
+    val corrected = remember(colors, accessibility.correction, accessibility.correctionIntensity) {
+        accessibility.matrix?.let(colors::corrected) ?: colors
     }
+    MaterialExpressiveTheme(if (accessibility.highContrast) TybaHighContrast else corrected, if (accessibility.reduceMotion) NoMotion else MotionScheme.expressive(), TybaShapes, TybaTypography, content)
+}

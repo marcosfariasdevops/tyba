@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Settings › Updates › Notifications: tell the user about new uploads from subscriptions; the app also checks for them in the background. */
 public val NewUploadsPref: Pref<Boolean> = boolPref("notify.newUploads", PrefScope.SYNCED, false)
@@ -75,11 +77,12 @@ internal suspend fun Library.notifyingChannels(subs: List<Subscription>): Set<Su
 }
 
 /** Whether any subscription is in the Frequent watch tier now. */
-public fun Library.hasFrequentChannels(): Flow<Boolean> =
-    combine(db.subscriptions().observe(), db.history().observe()) { subs, history ->
-        val tiers = watchTiers(history, clock())
-        subs.any { tiers[it.key]?.tier == WatchTier.FREQUENT }
-    }
+public fun Library.hasFrequentChannels(): Flow<Boolean> = combine(db.subscriptions().observe(), db.history().observeChannelWatches()) { subs, watches ->
+    val now = clock()
+    // why: the same rule as [watchTiers], read off each channel's newest watch instead of every history row
+    val frequent = watches.filter { now - it.lastWatchedAtMillis <= FREQUENT_WINDOW_MILLIS }.map { SubKey(it.source, it.creatorId) }.toSet()
+    subs.any { it.key in frequent }
+}.distinctUntilChanged()
 
 /** Hands [items] to the platform; a failure to post never fails the refresh. */
 internal suspend fun Library.announce(items: List<FeedItem>) {
@@ -88,7 +91,8 @@ internal suspend fun Library.announce(items: List<FeedItem>) {
         onNewUploads?.invoke(items)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        CrashReports.error("new-uploads", e)
         // why: a notification that cannot be posted is lost, the items are still in the feed
     }
 }

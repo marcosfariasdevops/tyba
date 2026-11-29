@@ -49,7 +49,7 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
         runCatching { server.close() }
     }
 
-    private fun serve(client: Socket) = client.use {
+    private fun serve(client: Socket): Unit = client.use {
         client.soTimeout = HEAD_TIMEOUT
         val input = BufferedInputStream(client.getInputStream())
         val out = client.getOutputStream()
@@ -130,17 +130,16 @@ public fun readHead(input: InputStream, max: Int = 64 * 1024): String? {
         if (b < 0) return null
         buf.write(b)
         tail = (tail shl 8 or b) and 0xFFFFFFFF.toInt()
-        if (tail == 0x0D0A0D0A) return buf.toString(Charsets.ISO_8859_1).removeSuffix("\r\n\r\n")
+        if (tail == 0x0D0A0D0A) return String(buf.toByteArray(), Charsets.ISO_8859_1).removeSuffix("\r\n\r\n")
     }
     return null
 }
 
-public fun hostPort(target: String, default: Int): Pair<String, Int> =
-    if (target.startsWith("[")) {
-        target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
-    } else {
-        target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
-    }
+public fun hostPort(target: String, default: Int): Pair<String, Int> = if (target.startsWith("[")) {
+    target.substringBefore(']').removePrefix("[") to (target.substringAfter("]:", "").toIntOrNull() ?: default)
+} else {
+    target.substringBeforeLast(':') to (target.substringAfterLast(':', "").toIntOrNull() ?: default)
+}
 
 /** Opens a connection to [host]:[port] the way [AppNetwork] dials: through its SOCKS or HTTP proxy, or to addresses from its resolver. */
 public fun dialLikeApp(host: String, port: Int): Upstream {

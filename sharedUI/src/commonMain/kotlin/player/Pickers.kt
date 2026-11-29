@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -20,15 +21,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepTimer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollMenu
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_unknown_language
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translate
 import org.jetbrains.compose.resources.stringResource
 
-internal fun displayLanguage(tag: String): String =
-    java.util.Locale.forLanguageTag(tag).getDisplayLanguage().ifEmpty { tag }.replaceFirstChar { it.uppercase() }
+internal fun displayLanguage(tag: String): String = java.util.Locale.forLanguageTag(tag).getDisplayLanguage().ifEmpty { tag }.replaceFirstChar { it.uppercase() }
 
 @Composable
-internal fun languageLabel(tag: String?): String =
-    if (tag.isNullOrBlank()) stringResource(Res.string.pickers_unknown_language) else displayLanguage(tag)
+internal fun languageLabel(tag: String?): String = if (tag.isNullOrBlank()) stringResource(Res.string.pickers_unknown_language) else displayLanguage(tag)
 
 @Composable
 private fun PickerMenu(
@@ -81,7 +83,7 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
 /** Machine-translation targets, the app's language first, then by name. */
 @Composable
 fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
-    val mine = java.util.Locale.getDefault().language
+    val mine = Locale.current.language
     val sorted = languages.map { it to displayLanguage(it) }
         .sortedWith(compareBy<Pair<String, String>> { it.first.substringBefore('-') != mine }.thenBy { it.second })
     PickerMenu(expanded, onDismiss, sorted.map { (tag, name) -> Triple(name, tag == current) { onPick(tag) } })

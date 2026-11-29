@@ -38,14 +38,14 @@ class MihonImportTest {
         val http = HttpClient(
             MockEngine { req ->
                 if (req.url.toString() == "https://repo.example.test/index.min.json") respond(SAMPLE_MIHON_INDEX) else respond("", HttpStatusCode.NotFound)
-            }
+            },
         ) { expectSuccess = true }
         val l = testLibrary(
             http = http,
             extensionHttp = HttpFetcher {
                 requests += it.url
                 HttpResponse(it.url, 404, emptyMap(), "")
-            }
+            },
         )
         val keys = Keys()
         val repo = "https://repo.test/index.json"
@@ -63,8 +63,7 @@ class MihonImportTest {
 
     private suspend fun Library.hosts() = fetchMihonSourceHosts(listOf(MihonRepo("https://repo.example.test", "Example")))
 
-    private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) =
-        MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
+    private suspend fun Library.mapping(preview: MihonPreview, withHosts: Boolean = true, categories: Map<Long, CategoryTarget> = preview.defaultCategoryTargets(), follow: Boolean = true) = MihonMapping(categories, mapOf(1001L to "ms.ext", 2002L to "os.ext"), if (withHosts) hosts().baseUrls else emptyMap(), follow)
 
     private suspend fun Library.preview() = previewMihon(sampleMihonBackup())
 

@@ -37,7 +37,7 @@ class RestoreTrustTest {
                 Repo(LOCAL_REPO, ""),
                 // why: restore must not pin a repo the add-repo flow would refuse
                 Repo("http://plain.test/index.json", key(4)),
-            )
+            ),
         )
         db.extensions().addGrants(grants)
         exportBackup()
@@ -58,8 +58,24 @@ class RestoreTrustTest {
             ),
             p.repos.sortedBy { it.url },
         )
-        assertEquals(listOf(true, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
+        assertEquals(listOf(false, false, true), p.repos.sortedBy { it.url }.map { it.trustedByDefault })
         assertTrue(testLibrary().previewRestore(testLibrary().exportBackup()).repos.isEmpty())
+    }
+
+    @Test fun restoreWithDefaultsLeavesANewRepoOut() = runTest {
+        val l = device()
+        val m = manifest(userDomains = true).copy(id = "n.ext")
+        val bytes = testLibrary().run {
+            db.extensions().insertRepos(listOf(Repo(fresh, key(1))))
+            db.extensions().upsertInstalled(InstalledExtension("n.ext", fresh, "n.ext", m.version, lenientJson.encodeToString(m), "", ""))
+            db.extensions().addGrants(listOf(Grant("n.ext", "evil.org")))
+            exportBackup()
+        }
+        val p = l.previewRestore(bytes)
+        assertEquals(listOf(fresh), p.repos.filter { !it.trustedByDefault }.map { it.url })
+        l.restoreBackup(p, trusted = p.repos.filter { it.trustedByDefault }.map { it.url }.toSet())
+        assertNull(l.db.extensions().repo(fresh))
+        assertNull(l.db.extensions().installed("n.ext"))
     }
 
     @Test fun nothingWrittenOnPreview() = runTest {
@@ -104,7 +120,7 @@ class RestoreTrustTest {
                 Grant("plain.ext", "a.org"),
                 Grant("untrusted.ext", "a.org"),
                 Grant("open.ext", "https://Good.Example.org:1/x"),
-            )
+            ),
         )
         val r = l.restoreBackup(l.previewRestore(bytes))
         assertEquals(3, r.droppedGrants)

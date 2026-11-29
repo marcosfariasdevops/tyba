@@ -15,6 +15,7 @@ import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -23,7 +24,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -54,13 +57,14 @@ internal fun BrowseSearchBar(
     }
     val expand: () -> Unit = { coroutines.launch { state.animateToExpanded() } }
     // why: opening offers past searches and suggestions for the text; closing without a search puts the field back to the results on screen
-    LaunchedEffect(expanded) {
+    DisposableEffect(expanded) {
         if (expanded) {
             session.offer(scope)
         } else {
             session.closeSuggestions()
             if (session.query != session.submitted) session.query = session.submitted
         }
+        onDispose {}
     }
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(

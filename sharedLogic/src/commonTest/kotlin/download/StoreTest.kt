@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.test.runTest
 import java.io.File
 import java.nio.file.Files
@@ -19,15 +20,14 @@ import kotlin.test.assertTrue
 
 class StoreTest {
     private val dir = Files.createTempDirectory("store").toFile().also { it.deleteOnExit() }
-    private val host = FakeHost(dir)
+    private val host = FakeDownloadHost(dir)
     private val a = File(dir, "a").apply { mkdirs() }
     private val b = File(dir, "b").apply { mkdirs() }
     private val outside = File(dir, "elsewhere").apply { mkdirs() }
 
     private val lib = Library(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
     private fun store() = DownloadStore(lib, host)
-    private fun row(path: String?, subs: List<Subtitle> = emptyList()) =
-        DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
+    private fun row(path: String?, subs: List<Subtitle> = emptyList()) = DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
 
     @Test fun managedContainment() {
         val s = store()
@@ -44,17 +44,19 @@ class StoreTest {
         assertTrue(sub.exists())
     }
 
-    @Test fun moveCopiesThenDeletes() = runTest {
+    @Test fun moveCopiesThenDeletes() {
         val f = File(a, "f.mp4").apply { writeText("video") }
         val sub = File(a, "f.en.vtt").apply { writeText("sub") }
-        var saved: DownloadEntry? = null
-        assertTrue(store().move(row(f.path, listOf(Subtitle(sub.path, "en"))), b) { saved = it })
-        assertEquals(File(b, "f.mp4").path, saved!!.path)
+        val old = row(f.path, listOf(Subtitle(sub.path, "en")))
+        val saved = store().copyTo(old, b)!!
+        assertTrue(f.exists(), "the original stays until deleteOriginals")
+        store().deleteOriginals(old, saved)
+        assertEquals(File(b, "f.mp4").path, saved.path)
         assertEquals("video", File(b, "f.mp4").readText())
         assertEquals("sub", File(b, "f.en.vtt").readText())
         assertFalse(f.exists())
         assertFalse(sub.exists())
-        assertFalse(store().move(row(File(outside, "g").path), b) {})
+        assertEquals(null, store().copyTo(row(File(outside, "g").path), b))
     }
 
     @Test fun currentFallsBackAndFollowsChoose() = runTest {

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
@@ -33,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import kotlinx.coroutines.Job
@@ -45,20 +47,23 @@ import kotlinx.coroutines.launch
 private var player: PlayerUi? = null
 
 // why: per process, so a pairing link opened before the Activity is recreated is still shown
-private val pairLink = MutableStateFlow<String?>(null)
+private val pairLink = MutableStateFlow<PairRequest?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0017)
 private var lock: AppLock? = null
 
-// why: BiometricPrompt needs a FragmentActivity
+// why: per process, so the Activity that comes back cancels the grace job an earlier one started
+private var syncOff: Job? = null
+
 private const val SYNC_GRACE_MILLIS = 60_000L
 
+// why: BiometricPrompt needs a FragmentActivity
 class MainActivity : FragmentActivity() {
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     // why: the link goes into the same flow as an opened tyba://pair link, which waits for an unlock and opens the pairing dialog (ADR 0034)
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = it }
+        r.data?.getStringExtra(ScanActivity.EXTRA_TEXT)?.let { pairLink.value = PairRequest(it, scanned = true) }
     }
 
     // why: the config text holds a private key, so it goes to the one waiting caller and is never stored or logged
@@ -70,6 +75,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val lib = AndroidDownloads.library(applicationContext)
         val platform = AndroidPlayerPlatform.get(applicationContext)
         val p = player ?: run {
@@ -130,7 +136,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
-            pairLink.value = uri.toString()
+            pairLink.value = PairRequest(uri.toString(), scanned = false)
             intent.data = null
             return
         }
@@ -138,7 +144,12 @@ class MainActivity : FragmentActivity() {
         val itemId = intent.getStringExtra(AndroidUploads.EXTRA_ITEM) ?: return
         intent.removeExtra(AndroidUploads.EXTRA_SOURCE)
         val lib = AndroidDownloads.library(applicationContext)
-        lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+        val open = {
+            lifecycleScope.launch { lib.feedItem(source, itemId)?.let { player?.open(it.toPlayItem()) } }
+            Unit
+        }
+        // why: ADR 0017, an item opened from a notification waits for the unlock
+        lock?.whenOpen(open) ?: open()
     }
 
     override fun onStart() {
@@ -160,13 +171,13 @@ class MainActivity : FragmentActivity() {
         val lib = AndroidDownloads.library(applicationContext)
         lib.syncHost.onScreen.value = false
         // why: a quick switch to another app keeps the connections; Doze cuts them a while after the app leaves the screen anyway
+        syncOff?.cancel()
         syncOff = MainScope().launch {
             delay(SYNC_GRACE_MILLIS)
             lib.syncHost.deviceSyncAllowed.value = false
         }
     }
 
-    private var syncOff: Job? = null
     private var backgroundReach: AndroidBackgroundReach? = null
 
     // why: Media3's network wake mode already keeps the CPU up for audio; only video needs the screen

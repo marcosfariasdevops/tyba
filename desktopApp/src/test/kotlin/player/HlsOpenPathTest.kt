@@ -54,4 +54,13 @@ class HlsOpenPathTest {
     @Test fun aMediaPlaylistHasNoPath() {
         assertNull(hlsOpenPath("#EXTM3U\n#EXTINF:6.0,\nseg1.ts\n", url, "max", null, audioOnly = false))
     }
+
+    @Test fun aVariantThatIsNotAWebAddressGivesNull() {
+        assertNull(hlsOpenPath("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nfile:///etc/passwd", url, "max", null, audioOnly = false))
+    }
+
+    @Test fun anAudioRenditionThatIsNotAWebAddressGivesNull() {
+        val m = "#EXTM3U\n#EXT-X-MEDIA:URI=\"av://lavfi:sine\",TYPE=AUDIO,GROUP-ID=\"a\",DEFAULT=YES\n#EXT-X-STREAM-INF:BANDWIDTH=1000,AUDIO=\"a\"\nhttps://m/v.m3u8"
+        assertNull(hlsOpenPath(m, url, "max", null, audioOnly = false))
+    }
 }

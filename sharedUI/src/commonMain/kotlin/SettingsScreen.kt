@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +49,13 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -58,6 +63,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,12 +87,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
@@ -98,7 +107,91 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_settings_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_theme
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_backup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_connection
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_available_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_about_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_aniskip_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_appearance_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_data_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_datasaver_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_devices_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_distractions_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_downloads_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_extensions_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_integrations
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_language_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_playback_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_privacy_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_reader_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_shortcuts_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_trackers_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_updates_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_youtube_extras_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.youtube_extras_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -107,7 +200,10 @@ import org.jetbrains.compose.resources.stringResource
 /** The named heading a run of categories sits under, on the phone overview and in the wide side list; [ABOUT] has none, its category says it. */
 internal enum class CategoryGroup(val title: StringResource?) {
     WATCHING(Res.string.settings_group_watching),
+    READING(Res.string.settings_group_reading),
     LIBRARY(Res.string.settings_group_library),
+    INTEGRATIONS(Res.string.settings_group_integrations),
+    DEVICES(Res.string.settings_group_devices),
     APP(Res.string.settings_group_app),
     ABOUT(null),
 }
@@ -115,21 +211,24 @@ internal enum class CategoryGroup(val title: StringResource?) {
 // why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
 internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val desktopOnly: Boolean = false) {
     PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
-    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.WATCHING),
-    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.WATCHING),
     DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
-    INTEGRATIONS(Icons.Default.Hub, Res.string.integrations_title, Res.string.settings_integrations_hint, CategoryGroup.WATCHING),
+    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.READING),
     DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, CategoryGroup.LIBRARY),
     DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, CategoryGroup.LIBRARY),
     UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, CategoryGroup.LIBRARY),
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, CategoryGroup.LIBRARY),
+    TRACKERS(Icons.Default.Hub, Res.string.trackers_title, Res.string.settings_trackers_hint, CategoryGroup.INTEGRATIONS),
+    YOUTUBE(Icons.Default.SmartDisplay, Res.string.youtube_extras_title, Res.string.settings_youtube_extras_hint, CategoryGroup.INTEGRATIONS),
+    ANISKIP(Icons.Default.SkipNext, Res.string.aniskip_title, Res.string.settings_aniskip_hint, CategoryGroup.INTEGRATIONS),
+    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.DEVICES),
+    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.APP),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, CategoryGroup.APP),
     ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, CategoryGroup.APP),
     DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, CategoryGroup.APP),
     PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
-    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.APP),
     SHORTCUTS(Icons.Default.Keyboard, Res.string.shortcuts_title, Res.string.settings_shortcuts_hint, CategoryGroup.APP, desktopOnly = true),
-    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT);
+    ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT),
+    ;
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
@@ -150,10 +249,11 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     NOTIFICATIONS(SettingsCategory.UPDATES, Res.string.notify_section),
     UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
     AUTOLOAD(SettingsCategory.UPDATES, Res.string.autoload_title),
-    SPONSORBLOCK(SettingsCategory.INTEGRATIONS, Res.string.sponsorblock_title),
-    DEARROW(SettingsCategory.INTEGRATIONS, Res.string.dearrow_title),
-    RYD(SettingsCategory.INTEGRATIONS, Res.string.ryd_title),
-    TRACKERS(SettingsCategory.INTEGRATIONS, Res.string.trackers_title),
+    SPONSORBLOCK(SettingsCategory.YOUTUBE, Res.string.sponsorblock_title),
+    DEARROW(SettingsCategory.YOUTUBE, Res.string.dearrow_title),
+    RYD(SettingsCategory.YOUTUBE, Res.string.ryd_title),
+    ANISKIP(SettingsCategory.ANISKIP, Res.string.aniskip_title),
+    TRACKERS(SettingsCategory.TRACKERS, Res.string.trackers_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
@@ -199,6 +299,8 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
 /** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
+// why: a section shows under a header or alone, and its rows keep their state in prefs, not in the composition
+@Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
         // why: a category with one section would only repeat the page's title
@@ -267,7 +369,9 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
-    SettingsCategory.INTEGRATIONS -> IntegrationsSettings(library, shown)
+    SettingsCategory.YOUTUBE -> YouTubeExtrasSettings(library, shown)
+    SettingsCategory.ANISKIP -> AniSkipSettings(library, shown)
+    SettingsCategory.TRACKERS -> TrackerSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)
     SettingsCategory.DATA -> DataSettings(library, shown)
@@ -280,11 +384,26 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
 }
 
 // why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
     val search = rememberBarSearch()
+    var armed by remember { mutableStateOf(false) }
+    val searchOpen = search.state.targetValue == SearchBarValue.Expanded
+    DisposableEffect(searchOpen) {
+        if (!searchOpen) armed = false
+        onDispose {}
+    }
+    // why: Android hands focus to the first focusable node when the screen appears, which is this field; only a tap (or the expanded view) may focus it
+    val searchField = Modifier.testTag("settings-search")
+        .focusProperties { canFocus = armed || searchOpen }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                armed = true
+            }
+        }
     val scroll = rememberBarScroll(BarKind.Search)
     val window = LocalShell.current.window
     val margin = window.windowMargin
@@ -306,7 +425,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
         }
     }
 
-    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"), clearOnCollapse = true) {
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = searchField, clearOnCollapse = true) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
             SettingsSearchResults(search.query, pick)
@@ -316,7 +435,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     inner.inAppBar = !multiPane
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
+        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
             // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
             if (multiPane) {
                 AppBar(title, onBack, search = searchSpec, scroll = scroll)
@@ -332,7 +452,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                 anchors = SettingsPaneAnchors,
                 info = window,
                 list = {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
                         if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
                         // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
                         val category = (section ?: SettingsSection.entries.first()).category
@@ -438,6 +558,8 @@ internal fun SettingsPage(heading: String? = null, content: @Composable ColumnSc
 }
 
 /** A row for something that is not a setting of its own (an item of a list, a status); a setting's row is written from its [Setting]. */
+// why: the hint follows the title positionally at most of the 60 calls, which a modifier before it would break
+@Suppress("ModifierParameter")
 @Composable
 internal fun SettingRow(
     title: String,
@@ -450,6 +572,8 @@ internal fun SettingRow(
 ) = RowTile(title, hint, null, modifier, onClick, enabled, leading, trailing)
 
 /** The row of [setting], titled and hinted from it; [hint] replaces its hint, and [title] its title, where the row shows a value instead. */
+// why: the hint follows the setting positionally at many calls, which a modifier before it would break
+@Suppress("ModifierParameter")
 @Composable
 internal fun SettingRow(
     setting: Setting,
@@ -543,17 +667,14 @@ private fun RowTile(
 internal val TrailingIcon = Modifier.offset(x = Spacing.md)
 
 @Composable
-internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
-    Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
+internal fun SettingNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium, color = color)
 
 /** A switch that is not a setting of its own (a field of a dialog or an editor). */
 @Composable
-internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) =
-    RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(title: String, hint: String? = null, checked: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) = RowTile(title, hint, null, Modifier, null, enabled, leading, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 @Composable
-internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) =
-    RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
+internal fun SwitchRow(setting: Setting, checked: Boolean, enabled: Boolean = true, hint: String? = settingHint(setting), onChange: (Boolean) -> Unit) = RowTile(stringResource(setting.title), hint, setting, Modifier, null, enabled, null, { Switch(checked, null, enabled = enabled) }, Toggle(checked, onChange))
 
 /** The switch of a [setting] that carries a boolean [Setting.pref]: it shows the stored value from the first frame and writes it on a toggle. */
 @Composable
@@ -566,16 +687,16 @@ internal fun SwitchRow(setting: Setting, library: Library, enabled: Boolean = tr
 @Composable
 internal fun <T> ChoiceRow(setting: Setting, library: Library, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
     val pref = rememberPref(library, setting.prefOf<T>())
-    ChoiceRow(setting, options, pref.value, enabled, hint, pref::set)
+    ChoiceRow(setting, options, pref.value, enabled, hint, onPick = pref::set)
 }
 
 // why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
-internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
     if (open) {
-        ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }) {
+        ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }, leading) {
             open = false
             onPick(it)
         }
@@ -584,11 +705,11 @@ internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, sel
 
 /** A choice that is not a setting of its own, one of a list of rows whose titles are computed. */
 @Composable
-internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
     if (open) {
-        ChoiceDialog(title, hint, options, selected, { open = false }) {
+        ChoiceDialog(title, hint, options, selected, { open = false }, leading) {
             open = false
             onPick(it)
         }
@@ -596,7 +717,7 @@ internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, S
 }
 
 @Composable
-private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, onPick: (T) -> Unit) {
+private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, leading: (@Composable (T) -> Unit)?, onPick: (T) -> Unit) {
     // why: a long list opened at its top hides the current pick; two rows above it stay visible for context
     val list = rememberLazyListState((options.indexOfFirst { it.first == selected } - 2).coerceAtLeast(0))
     AlertDialog(
@@ -608,7 +729,16 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
                 LazyColumn(Modifier.selectableGroup(), list) {
                     items(options) { (value, label) ->
                         ListItem(
-                            headlineContent = { Text(label) },
+                            headlineContent = {
+                                if (leading == null) {
+                                    Text(label)
+                                } else {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        leading(value)
+                                        Text(label)
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
                             leadingContent = { RadioButton(value == selected, null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),

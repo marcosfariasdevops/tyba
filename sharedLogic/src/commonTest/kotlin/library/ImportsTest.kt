@@ -48,6 +48,36 @@ class ImportsTest {
     }
 
     @Test
+    fun aByteOrderMarkIsIgnored() = runTest {
+        assertEquals(parseTakeout(takeout).subs.map { it.creatorId }, parseTakeout("\uFEFF" + takeout).subs.map { it.creatorId })
+        assertEquals(parseFreeTube(freeTube).subs.map { it.creatorId }, parseFreeTube("\uFEFF" + freeTube).subs.map { it.creatorId })
+        assertEquals(3, parseFreeTube("\uFEFF" + freeTube).subs.size)
+    }
+
+    @Test
+    fun newPipeZipWithoutGroups() = runTest {
+        val db = File.createTempFile("fixture", ".db")
+        val bytes = try {
+            val c = BundledSQLiteDriver().open(db.path)
+            c.execSQL("CREATE TABLE subscriptions(uid INTEGER PRIMARY KEY, service_id INTEGER, url TEXT, name TEXT, avatar_url TEXT)")
+            c.execSQL("INSERT INTO subscriptions VALUES (1,0,'https://www.youtube.com/channel/UC1','One','a'),(2,0,'https://www.youtube.com/channel/UC2','Two',NULL)")
+            c.close()
+            ByteArrayOutputStream().also { o ->
+                ZipOutputStream(o).use { z ->
+                    z.putNextEntry(ZipEntry("newpipe.db"))
+                    z.write(db.readBytes())
+                    z.closeEntry()
+                }
+            }.toByteArray()
+        } finally {
+            db.delete()
+        }
+        val p = parseNewPipeZip(bytes)
+        assertEquals(listOf("UC1", "UC2"), p.subs.map { it.creatorId })
+        assertEquals(emptyList(), p.groups)
+    }
+
+    @Test
     fun newPipeJson() = runTest {
         val j = """{"app_version":"0.27","subscriptions":[
             {"service_id":0,"url":"https://www.youtube.com/channel/UC1","name":"One"},
@@ -92,7 +122,7 @@ class ImportsTest {
                         z.putNextEntry(ZipEntry("x"))
                         z.closeEntry()
                     }
-                }.toByteArray()
+                }.toByteArray(),
             )
         }
     }

@@ -9,9 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
@@ -37,7 +37,7 @@ class PendingProgressTest {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             clock = { 1_000_000L },
         )
         val mb = lenientJson.encodeToString(manifest())
@@ -50,14 +50,10 @@ class PendingProgressTest {
         return l
     }
 
-    private fun item(id: String, number: Double?, url: String = "https://site.test/chapter/$id/") =
-        Item(id, ContentType.COMIC, "Ch $id", url, entry = number?.let { EntryRef("sr", "Show", "s1", 1, it) })
-    private fun pending(link: String, number: Double? = null, finished: Boolean = true, page: Int = 0, seriesId: String = "sr") =
-        PendingProgress(SRC, seriesId, link, number, "t", finished, page, 5)
-    private fun work(progress: Int = 0, status: TrackStatus = TrackStatus.PAUSED, seriesId: String = "sr") =
-        TrackedWork(SRC, seriesId, ContentType.COMIC, "Show", status = status, progress = progress, addedAtMillis = 1, updatedAtMillis = 1)
-    private fun record(seriesId: String, updated: Long = 10, status: Int = 1) =
-        TrackerRecord(SRC, seriesId, "mal", "99", 7, "Show", "https://mal/99", status, 8.5, 12.0, 30, "2020-01-02", "2021-03-04", updated)
+    private fun item(id: String, number: Double?, url: String = "https://site.test/chapter/$id/") = Item(id, ContentType.COMIC, "Ch $id", url, entry = number?.let { EntryRef("sr", "Show", "s1", 1, it) })
+    private fun pending(link: String, number: Double? = null, finished: Boolean = true, page: Int = 0, seriesId: String = "sr") = PendingProgress(SRC, seriesId, link, number, "t", finished, page, 5)
+    private fun work(progress: Int = 0, status: TrackStatus = TrackStatus.PAUSED, seriesId: String = "sr") = TrackedWork(SRC, seriesId, ContentType.COMIC, "Show", status = status, progress = progress, addedAtMillis = 1, updatedAtMillis = 1)
+    private fun record(seriesId: String, updated: Long = 10, status: Int = 1) = TrackerRecord(SRC, seriesId, "mal", "99", 7, "Show", "https://mal/99", status, 8.5, 12.0, 30, "2020-01-02", "2021-03-04", updated)
 
     @Test fun matchPendingByLinkThenByNumber() {
         val items = listOf(item("a1", 1.0), item("a2", 2.0))

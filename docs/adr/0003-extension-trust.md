@@ -26,3 +26,6 @@ The image loader accepts only http(s) URLs, and local files only under the downl
 
 ## Update (2026-11-27): one official repo
 The app now ships one repo pre-added, `tyba-official-extensions`, limited to own-server and public-domain sources ([0107](0107-official-extension-repo.md)). Every other repo is still added by URL and trusted on first use.
+
+## Update (2026-11-28): links opened outside the app
+A link from an extension, a peer or a backup opens in the system only when it is an http(s) address with a host (`openWeb`). An HLS variant or audio URI from a master playlist must be one too, or mpv opens the master URL instead (#366).

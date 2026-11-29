@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -54,7 +53,38 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_instance
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_all_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_comments_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instance_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_instances_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_domains_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_page_no_domains
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_limit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_limit_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rate_per_minute
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_region
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_region_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_region_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_relay_through
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_instance
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_settings_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,6 +103,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
             Text(stringResource(Res.string.ext_meta, ext.version, origin(ext)), Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OriginBadge(m?.origin)
             if (m != null && m.sources.isNotEmpty()) {
                 val texts = LocalExtensionTexts.current
                 Text(
@@ -87,6 +118,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
         SettingsGroup {
             SearchKeyRows(library, ext.id)
             RateLimitRow(library, ext.id)
+            TitlesLanguageRow(library, ext.id, m?.sources.orEmpty().flatMap { it.languages.orEmpty() }.ifEmpty { m?.languages.orEmpty() })
             RelayRouteRow(library, ext.id)
             CommentsRow(library, ext.id)
             m?.settings.orEmpty().forEach { DeclaredSettingRow(library, ext.id, it) }

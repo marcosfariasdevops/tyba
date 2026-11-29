@@ -136,4 +136,20 @@ class MemoryHistoryTest {
         val out = memoryExport(h.entries(), emptyMap(), now)
         assertTrue(out.endsWith("e ${Instant.parse("2026-11-23T10:00:00Z").toEpochMilli()} app start\ns ${now.toEpochMilli()} rss=1024\n"), out)
     }
+
+    @Test fun writesGoThroughTheWriterInOrderAndTheEntriesAreKeptMeanwhile() {
+        val queued = ArrayDeque<Runnable>()
+        val h = MemoryHistory(file, clock = { now }, writer = { queued.addLast(it) })
+        h.mark(APP_START)
+        tick()
+        h.add(mapOf("rss" to 1L))
+        assertEquals(2, h.entries().size)
+        assertTrue(!file.exists(), "nothing is written on the calling thread")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        assertEquals(h.entries(), MemoryHistory(file).entries())
+        h.clear()
+        assertTrue(file.exists(), "clear deletes through the writer too")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        assertTrue(!file.exists())
+    }
 }

@@ -9,7 +9,47 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_close_window
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_fraction
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_frame_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_frame_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_fullscreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_navigation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_playback
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_seeking
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_group_windows
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_leave
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_lock
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_miniplayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_mute
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_pip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_previous
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_quit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_refresh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_screenshot
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_back10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_back5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_forward10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_seek_forward5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_speed_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_speed_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_subtitles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_theater
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_volume_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_volume_up
 import org.jetbrains.compose.resources.StringResource
 
 /** The keys in effect; [App] provides the user's. */
@@ -81,22 +121,21 @@ internal val ShortcutGroup.title: StringResource get() = when (this) {
 }
 
 /** The caps of [this] as they read on a keyboard: "Ctrl", "Shift", "P". */
-internal fun KeyCombo.caps(): List<String> =
-    listOfNotNull(
-        "Ctrl".takeIf { ctrl },
-        "Alt".takeIf { alt },
-        "Shift".takeIf { shift },
-        when (key) {
-            "left" -> "←"
-            "right" -> "→"
-            "up" -> "↑"
-            "down" -> "↓"
-            "pageup" -> "PgUp"
-            "pagedown" -> "PgDn"
-            "delete" -> "Del"
-            else -> key.replaceFirstChar { it.uppercase() }.let { if (isFunctionKey) it.uppercase() else it }
-        }
-    )
+internal fun KeyCombo.caps(): List<String> = listOfNotNull(
+    "Ctrl".takeIf { ctrl },
+    "Alt".takeIf { alt },
+    "Shift".takeIf { shift },
+    when (key) {
+        "left" -> "←"
+        "right" -> "→"
+        "up" -> "↑"
+        "down" -> "↓"
+        "pageup" -> "PgUp"
+        "pagedown" -> "PgDn"
+        "delete" -> "Del"
+        else -> key.replaceFirstChar { it.uppercase() }.let { if (isFunctionKey) it.uppercase() else it }
+    },
+)
 
 /** "Ctrl+Shift+P". */
 internal fun KeyCombo.text(): String = caps().joinToString("+")

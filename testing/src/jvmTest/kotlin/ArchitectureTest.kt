@@ -11,8 +11,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
 
-    private fun assertNone(rule: String, found: List<String>) =
-        assertTrue(found.isEmpty(), "$rule: $found")
+    private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
 
     private fun KoFunctionDeclaration.where() = "${containingFile.name}: $name"
 
@@ -42,6 +41,13 @@ class ArchitectureTest {
             }
             .map { it.where() }
         assertNone("use pref/set/rememberPref on the Pref instead of these pass-throughs", found)
+    }
+
+    // why: a link from an extension, a peer or a backup must reach the system only through openWeb (ADR 0003); tests override openUri in fakes
+    @Test fun onlyOpenWebOpensAUri() {
+        val dirs = listOf("/src/commonMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+        val found = project.files.filter { f -> dirs.any { f.path.contains(it) } && f.name != "OpenWeb" && f.text.contains(".openUri(") }.map { it.path }
+        assertNone("open links with openWeb, which accepts only web addresses", found)
     }
 
     private fun importsOf(module: String, prefix: String): List<String> {
@@ -83,6 +89,13 @@ class ArchitectureTest {
             if (f.packagee?.name == expected) null else "${f.path.substringAfter("/$module/")}: ${f.packagee?.name}, expected $expected"
         }
         assertNone("a file's directory is its package below the module's base package", found)
+    }
+
+    @Test fun fakesLiveInTheTestingModule() {
+        val found = project.classes(includeNested = true)
+            .filter { it.name.startsWith("Fake") && !it.containingFile.path.contains("/testing/src/") }
+            .map { "${it.containingFile.name}: ${it.name}" }
+        assertNone("a Fake* class belongs in :testing", found)
     }
 
     @Test fun noMockingLibraryIsImported() {

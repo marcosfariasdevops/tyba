@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,7 +35,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_cap_value
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_move_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_move_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_move_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_move_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_moving
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_quality_follow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_all_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -125,7 +144,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
 private fun RemovedPage(library: Library, onBack: () -> Unit) {
     val removed = rememberPref(library, RemovedDownloadsPref)
     var query by rememberSaveable { mutableStateOf("") }
-    var limit by rememberSaveable(query) { mutableStateOf(REMOVED_PAGE) }
+    var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }
     var confirmAll by remember { mutableStateOf(false) }
     val all = removed.value
     SubPage(stringResource(Res.string.dlset_removed_title), onBack) {

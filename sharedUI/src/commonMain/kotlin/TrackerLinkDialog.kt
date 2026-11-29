@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,21 +55,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.linkTracker
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.searchTracker
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.unlinkTracker
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_current
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_min
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_query
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_unlink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The tracker's display name, for titles and links. */
-@Composable
 internal fun trackerName(service: TrackerService): String = if (service == TrackerService.ANILIST) "AniList" else "MyAnimeList"
 
 private const val MAL_MIN_QUERY = 3
 
-/**
- * ADR 0070 and 0072: finds [work] on [service] and links it, only when the user taps Search with the title they confirmed and picks a result.
- * A dialog from medium widths, a bottom sheet on compact ones.
- */
+// why: ADR 0070 and 0072: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
@@ -170,7 +178,7 @@ private fun MatchRow(m: TrackerMatch, on: Boolean, onClick: () -> Unit) {
     val detail = listOfNotNull(m.year?.toString(), m.format, m.total?.toString()).joinToString(" · ")
     ListItem(
         { Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        Modifier.testTag("tracker-result").clip(MaterialTheme.shapes.medium).clickable(onClick = onClick),
+        Modifier.testTag("tracker-result").clip(MaterialTheme.shapes.medium).selectable(selected = on, role = Role.RadioButton, onClick = onClick),
         supportingContent = { Text(listOfNotNull(m.alternative, detail.ifEmpty { null }).joinToString("\n"), maxLines = 3, overflow = TextOverflow.Ellipsis) },
         leadingContent = {
             // why: the cover goes through Coil and the data saver may block it, so the box stays as the placeholder

@@ -1,20 +1,47 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import com.android.build.api.dsl.Lint
+import com.android.build.api.dsl.TestExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinProjectExtension
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 private fun Project.catalogVersion(name: String): Int =
     extensions.getByType<VersionCatalogsExtension>().named("libs").findVersion(name).get().requiredVersion.toInt()
 
-private fun Project.kotlinToolchain() =
+private fun Project.kotlinToolchain() {
+    pluginManager.apply("tyba.detekt")
     extensions.configure<KotlinProjectExtension>("kotlin") { jvmToolchain(catalogVersion("jdk")) }
+    // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
+    tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
+    // why: every test JVM unpacks the SQLite and QuickJS native libraries into java.io.tmpdir and never deletes them; on a host
+    // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350),
+    // so they go to the task's dir under build/; the tests leave their files behind, so each run first empties what the last one left (#413)
+    tasks.withType<Test>().configureEach {
+        val tmp = temporaryDir
+        systemProperty("java.io.tmpdir", tmp.absolutePath)
+        doFirst { tmp.listFiles()?.forEach { it.deleteRecursively() } }
+    }
+}
+
+// why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
+private fun Lint.strictLint(project: Project) {
+    warningsAsErrors = true
+    abortOnError = true
+    lintConfig = project.rootProject.file("config/lint/lint.xml")
+}
+
+// why: runTest and TestScope, the test dispatchers and the Flow test helpers are ExperimentalCoroutinesApi; every test source set uses them
+private const val TEST_OPT_IN = "kotlinx.coroutines.ExperimentalCoroutinesApi"
 
 /** Kotlin Multiplatform with the jvm() target on the catalog's JDK. */
 class KmpPlugin : Plugin<Project> {
@@ -22,7 +49,12 @@ class KmpPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             kotlinToolchain()
-            extensions.configure<KotlinMultiplatformExtension> { jvm() }
+            extensions.configure<KotlinMultiplatformExtension> {
+                jvm()
+                // why: Room's KSP-generated database constructor is an expect/actual class, which is still Beta
+                compilerOptions.freeCompilerArgs.add("-Xexpect-actual-classes")
+                sourceSets.matching { it.name.endsWith("Test") }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+            }
         }
     }
 }
@@ -33,11 +65,16 @@ class KmpLibraryPlugin : Plugin<Project> {
         with(target) {
             apply<KmpPlugin>()
             pluginManager.apply("com.android.kotlin.multiplatform.library")
+            // why: the Kotlin Multiplatform Android library plugin registers no lint task of its own; com.android.lint adds lint to check (#348)
+            pluginManager.apply("com.android.lint")
+            // why: com.android.lint also lints the jvm target, where Room's generated DAOs and the JetBrains AndroidX artifacts read as restricted API; Android Lint is for the Android target (#348)
+            tasks.matching { it.name.startsWith("lint") && "Jvm" in it.name }.configureEach { enabled = false }
             val kotlin = extensions.getByType<KotlinMultiplatformExtension>() as ExtensionAware
             kotlin.extensions.configure<KotlinMultiplatformAndroidLibraryTarget>("android") {
                 namespace = "io.gitlab.marcosfariasdev.tyba." + project.name.lowercase().replace("-", "")
                 compileSdk = catalogVersion("android-compileSdk")
                 minSdk = catalogVersion("android-minSdk")
+                lint { strictLint(project) }
             }
         }
     }
@@ -49,6 +86,9 @@ class JvmPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             kotlinToolchain()
+            extensions.configure<KotlinProjectExtension>("kotlin") {
+                sourceSets.matching { it.name == "test" }.configureEach { languageSettings.optIn(TEST_OPT_IN) }
+            }
         }
     }
 }
@@ -65,7 +105,25 @@ class AndroidApplicationPlugin : Plugin<Project> {
                     minSdk = catalogVersion("android-minSdk")
                     targetSdk = catalogVersion("android-targetSdk")
                 }
+                lint { strictLint(project) }
             }
+        }
+    }
+}
+
+/** An Android test module (the baseline profile generator) with the catalog's SDK levels and JDK, detekt and warnings as errors. */
+class AndroidTestPlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            pluginManager.apply("com.android.test")
+            kotlinToolchain()
+            extensions.configure<TestExtension> {
+                compileSdk = catalogVersion("android-compileSdk")
+                defaultConfig { targetSdk = catalogVersion("android-targetSdk") }
+            }
+            // why: AGP has no lint for a test module, and nothing else compiles it in check, so check compiles one variant for the
+            // compiler's warnings-as-errors (ADR 0110); the generator itself runs on a managed device, outside CI
+            tasks.named("check") { dependsOn("compileNonMinifiedReleaseKotlin") }
         }
     }
 }

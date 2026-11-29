@@ -77,15 +77,13 @@ public fun ProviderAccount.config(server: ProviderServer): WireGuardConfig = whe
 }
 
 /** The servers the tunnel may use now: the stored list through the filter (and the Free plan for Windscribe). */
-public fun ProviderRelays.candidates(account: ProviderAccount?, filter: ServerFilter, freeOnly: Boolean): List<ProviderServer> =
-    if (account == null) emptyList() else servers.matching(filter, freeOnly && account is WindscribeAccount)
+public fun ProviderRelays.candidates(account: ProviderAccount?, filter: ServerFilter, freeOnly: Boolean): List<ProviderServer> = if (account == null) emptyList() else servers.matching(filter, freeOnly && account is WindscribeAccount)
 
 // why: a provider whose filter matches nothing still counts, so requests fail closed instead of leaving directly
-internal fun tunnelWanted(on: Boolean, source: TunnelSource, servers: List<TunnelServer>, account: ProviderAccount?): Boolean =
-    on && when (source) {
-        TunnelSource.FILES -> servers.isNotEmpty()
-        TunnelSource.PROVIDER -> account != null
-    }
+internal fun tunnelWanted(on: Boolean, source: TunnelSource, servers: List<TunnelServer>, account: ProviderAccount?): Boolean = on && when (source) {
+    TunnelSource.FILES -> servers.isNotEmpty()
+    TunnelSource.PROVIDER -> account != null
+}
 
 /** Why a provider could not be added. */
 public enum class ProviderFailure { BAD_ACCOUNT_NUMBER, INVALID_ACCOUNT, TOO_MANY_DEVICES, BAD_CONFIG, NO_PRESHARED_KEY, NO_SERVERS, NETWORK }
@@ -118,8 +116,7 @@ private suspend fun Library.storeProvider(account: ProviderAccount, servers: Lis
     set(TunnelSourcePref, TunnelSource.PROVIDER)
 }
 
-private fun Throwable.listFailure(): ProviderAdd.Failed =
-    if (this is ServerListException) ProviderAdd.Failed(ProviderFailure.NO_SERVERS, message) else ProviderAdd.Failed(ProviderFailure.NETWORK, message)
+private fun Throwable.listFailure(): ProviderAdd.Failed = if (this is ServerListException) ProviderAdd.Failed(ProviderFailure.NO_SERVERS, message) else ProviderAdd.Failed(ProviderFailure.NETWORK, message)
 
 /** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
 public suspend fun Library.addMullvadProvider(accountNumber: String, outside: HttpClient = outsideTunnelHttp): ProviderAdd {
@@ -144,7 +141,7 @@ public suspend fun Library.addMullvadProvider(accountNumber: String, outside: Ht
         fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
         runCatching { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
         return e.listFailure()
@@ -165,7 +162,8 @@ public suspend fun Library.addWindscribeProvider(text: String, outside: HttpClie
         fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         return e.listFailure()
     }
     storeProvider(account, servers)
@@ -182,7 +180,7 @@ public suspend fun Library.removeProvider(outside: HttpClient = outsideTunnelHtt
             true
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             false
         }
     } else {
@@ -208,7 +206,7 @@ public suspend fun Library.refreshProviderRelays(force: Boolean = false): Boolea
         fetchProviderServers(http, account.kind, clock())
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         return false
     }
     storeRelays(servers)

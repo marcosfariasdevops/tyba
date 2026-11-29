@@ -61,13 +61,13 @@ private class DesktopWindowMode(private val window: () -> WindowState?) : Window
     }
 
     // WHY: Main.kt moves and resizes the window on this flag; mpv draws into one surface, so PiP is the main window, not a second one
-    private val _inPip = MutableStateFlow(false)
-    override val inPictureInPicture: StateFlow<Boolean> = _inPip
+    private val _inPictureInPicture = MutableStateFlow(false)
+    override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture
     override fun enterPictureInPicture() {
         if (_fullscreen.value) setFullscreen(false)
-        _inPip.value = true
+        _inPictureInPicture.value = true
     }
     override fun exitPictureInPicture() {
-        _inPip.value = false
+        _inPictureInPicture.value = false
     }
 }

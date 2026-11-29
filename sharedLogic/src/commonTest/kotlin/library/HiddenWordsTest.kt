@@ -148,4 +148,11 @@ class HiddenWordsTest {
         assertTrue(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "an x here", "u").candidate("src")))
         assertFalse(d.hides(Surface.SEARCH, Item("1", ContentType.VIDEO, "fine", "u").candidate("src")))
     }
+
+    @Test fun aCatastrophicRegexIsRefusedAndMatchesQuickly() {
+        val word = HiddenWord("(a+)+$", regex = true)
+        assertFailsWith<IllegalArgumentException> { word.validate() }
+        val took = kotlin.time.measureTime { assertFalse(HiddenMatcher(listOf(word)).matches("a".repeat(40) + "!", null)) }
+        assertTrue(took.inWholeSeconds < 2)
+    }
 }

@@ -202,8 +202,7 @@ public class BrowseCatalog internal constructor(
         update()
     }
 
-    private fun loadedSections(): List<Pair<String, List<FeedSection>>> =
-        shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
+    private fun loadedSections(): List<Pair<String, List<FeedSection>>> = shown.mapNotNull { s -> source(s.key).sections?.getOrNull()?.let { s.key to it } }
 
     private fun defaults(): List<ShelfPin> = defaultPins(loadedSections())
 
@@ -246,8 +245,9 @@ public class BrowseCatalog internal constructor(
 
     private fun nextPage(order: List<String>, urgentOnly: Boolean): ShelfKey? = order.firstNotNullOfOrNull { s ->
         shelves.entries
-            .filter { (k, l) -> k.sourceKey == s && l.queuedAt != null && (!urgentOnly || l.urgent) }
-            .minByOrNull { it.value.queuedAt!! }?.key
+            .filter { (k, l) -> k.sourceKey == s && (!urgentOnly || l.urgent) }
+            .mapNotNull { (k, l) -> l.queuedAt?.let { k to it } }
+            .minByOrNull { it.second }?.first
     }
 
     private fun launchLoad(source: String, load: suspend () -> Unit) {
@@ -267,7 +267,8 @@ public class BrowseCatalog internal constructor(
             Result.success(loadSections(source))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             Result.failure(e)
         }
     }
@@ -277,11 +278,12 @@ public class BrowseCatalog internal constructor(
         val (ext, sid) = parseSourceKey(source)
         loads(key).first = try {
             val page = loadPage(source, section, null)
-            val items = page.items.map { SourcedItem(ext, it, sid) }
+            val items = page.items.map { SourcedItem(ext, it, sid) }.distinctBy { it.item.id }
             FeedState(items, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             FeedState(loading = false, error = e.errorText())
         }
         publish(key)
@@ -386,7 +388,7 @@ public class BrowseCatalog internal constructor(
             flow.value = view(raw)
             val r = raw
             val off = dist?.hideExploreFeeds != false || r == null
-            puller.update(!off && r?.cursor != null, !off && r?.loading == true, if (off) 0 else r?.items?.size ?: 0)
+            puller.update(!off && r.cursor != null, !off && r.loading, if (off) 0 else r.items.size)
         }
 
         private fun more() {
@@ -409,7 +411,8 @@ public class BrowseCatalog internal constructor(
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    // why: the failure is reported, never fatal here; CancellationException is rethrown above
                     r.copy(loading = false, error = e.errorText())
                 }
                 publish()

@@ -30,9 +30,7 @@ public interface ItemRow {
 }
 
 /** The one conversion from a stored row to what the player and the cards take. */
-public fun ItemRow.toPlayItem(): PlayItem =
-    this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails)
+public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails)
 
 /** The playlist row for this item at [position]. */
-public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry =
-    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)
+public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)

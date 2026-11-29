@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -109,7 +110,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_rss
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_always_archive_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_failed_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_group_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_source_missing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_upload_gap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -150,7 +179,10 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
     val hasLinks = !links?.links.isNullOrEmpty()
     // why: the chip is screen-local; with no media link left it must not keep hiding everything
-    LaunchedEffect(hasLinks, links) { if (links != null && !hasLinks) linksOnly = false }
+    DisposableEffect(hasLinks, links) {
+        if (links != null && !hasLinks) linksOnly = false
+        onDispose {}
+    }
     val visible = if (linksOnly) rows?.filterIsInstance<SubscriptionRow.Linked>() else rows
     val latestRows by rememberUpdatedState(visible.orEmpty())
     LaunchedEffect(gridState) {
@@ -179,7 +211,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                         listOf(
                                             RowChip("links", linksOnly, pinned = true) {
                                                 FilterChip(linksOnly, { linksOnly = !linksOnly }, { Text(stringResource(Res.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
-                                            }
+                                            },
                                         ),
                                         divider = true,
                                     )
@@ -402,9 +434,9 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
 }
 
 @Composable
-private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) {
+private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) {
     Column(
-        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ChannelAvatar(sub, Sizes.avatarLarge)
@@ -415,9 +447,9 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 }
 
 @Composable
-private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, gestures: Modifier) = GridListItem(
+private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) = GridListItem(
     headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    modifier = Modifier.testTag("channel-row").then(gestures),
+    modifier = Modifier.testTag("channel-row").then(modifier),
     supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leading = { ChannelAvatar(sub, Sizes.avatar) },
     trailing = categories?.let { { CategoryIcons(it) } },
@@ -425,20 +457,20 @@ private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>
 
 /** A media link in the list: its avatar and name, and each member's source and type icons where a channel shows its source. */
 @Composable
-private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, gestures: Modifier) {
+private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, modifier: Modifier) {
     val line = @Composable {
         Box(Modifier.testTag("link-member-icons")) { MemberIcons(library, c.members.map { it.key to it.member.type }) }
     }
     if (list) {
         GridListItem(
             headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("link-row").then(gestures),
+            modifier = Modifier.testTag("link-row").then(modifier),
             supporting = line,
             leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
         )
     } else {
         Column(
-            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(gestures).padding(Spacing.sm),
+            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }
@@ -449,5 +481,4 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, ge
 }
 
 @Composable
-internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String =
-    sourceName(source, extensions, stringResource(Res.string.source_rss), missing)
+internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing)

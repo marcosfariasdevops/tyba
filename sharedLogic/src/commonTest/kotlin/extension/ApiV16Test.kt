@@ -11,13 +11,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class ApiV16Test {
-    private fun sz(vararg w: Int?) = w.map { SizedImage("u${it ?: "x"}", it) }
-    private val sizes = sz(120, 320, 480, 640, 1280)
+    private fun sz(w: List<Int?>) = w.map { SizedImage("u${it ?: "x"}", it) }
+    private val sizes = sz(listOf(120, 320, 480, 640, 1280))
 
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.16.0"))
         requireLoadable(manifest(minApi = "1.15.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.33.0")) }
     }
 
     @Test fun pick() {
@@ -27,8 +27,8 @@ class ApiV16Test {
         assertEquals("u1280", pickImage(sizes, t, ImageQuality.HIGH))
         assertEquals("u1280", pickImage(sizes, t, ImageQuality.ORIGINAL))
         // tie: AVATAR LOW target 88 is 48 from both 40 and 136
-        assertEquals("u136", pickImage(sz(40, 136), ImageKind.AVATAR, ImageQuality.LOW))
-        assertEquals("ux", pickImage(sz(null, null), t, ImageQuality.HIGH))
+        assertEquals("u136", pickImage(sz(listOf(40, 136)), ImageKind.AVATAR, ImageQuality.LOW))
+        assertEquals("ux", pickImage(sz(listOf(null, null)), t, ImageQuality.HIGH))
         assertNull(pickImage(emptyList(), t, ImageQuality.HIGH))
     }
 
@@ -43,8 +43,7 @@ class ApiV16Test {
     };
     """
 
-    private suspend fun rt(p: ImagePrefs = ImagePrefs()) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.16.0"), code), { error("no http") }, MemoryStore(), images = p)
+    private suspend fun rt(p: ImagePrefs = ImagePrefs()) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.16.0"), code), { error("no http") }, MemoryStore(), images = p)
 
     @Test fun runtimePicks() = runTest {
         rt().use { r ->

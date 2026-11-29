@@ -14,5 +14,4 @@ public val DownloadEntry.key: String get() = downloadKey(source, itemId)
 public fun encodeDetail(d: Detail?): String? = d?.let { json.encodeToString(Detail.serializer(), it) }
 public fun decodeDetail(s: String?): Detail? = s?.let { runCatching { json.decodeFromString(Detail.serializer(), it) }.getOrNull() }
 public fun encodeSubtitles(l: List<Subtitle>): String? = if (l.isEmpty()) null else json.encodeToString(ListSerializer(Subtitle.serializer()), l)
-public fun decodeSubtitles(s: String?): List<Subtitle> =
-    s?.let { runCatching { json.decodeFromString(ListSerializer(Subtitle.serializer()), it) }.getOrNull() }.orEmpty()
+public fun decodeSubtitles(s: String?): List<Subtitle> = s?.let { runCatching { json.decodeFromString(ListSerializer(Subtitle.serializer()), it) }.getOrNull() }.orEmpty()

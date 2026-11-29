@@ -99,6 +99,8 @@ internal class PairingSession(
         val dao = library.db.sync()
         val now = library.clock()
         if (dao.device(me.id) == null) dao.putDevice(SyncDevice(me.id, name(), me.certificateText, now))
+        // why: pairing again with a removed device clears the removal, and the deletion travels to the group
+        dao.deleteRemoval(peer.id)
         dao.putDevice(SyncDevice(peer.id, peer.name, Base64.encode(peer.certificate.encoded), now))
         dao.putPeer((dao.peer(peer.id) ?: SyncPeer(peer.id)).let { if (dialed) it.copy(lastAddress = address) else it })
         library.set(SyncOnPref, true)

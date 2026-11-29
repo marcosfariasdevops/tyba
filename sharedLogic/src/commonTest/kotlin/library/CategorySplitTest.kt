@@ -9,8 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CategorySplitTest {
-    private suspend fun Library.sub(id: String, category: String?) =
-        db.subscriptions().insertIgnore(listOf(Subscription("s", id, id, category = category)))
+    private suspend fun Library.sub(id: String, category: String?) = db.subscriptions().insertIgnore(listOf(Subscription("s", id, id, category = category)))
 
     private suspend fun Library.oldCategory(name: String, category: String, vararg members: String, types: Set<ContentType> = emptySet()): Long {
         val id = db.groups().insert(Group(name = name, position = db.groups().nextPosition(), types = types, autoCategory = category))
@@ -18,8 +17,7 @@ class CategorySplitTest {
         return id
     }
 
-    private suspend fun Library.categoryMembers(category: String) =
-        db.groups().membersOf(db.groups().byAutoCategory(category)!!.id).map { it.creatorId }.toSet()
+    private suspend fun Library.categoryMembers(category: String) = db.groups().membersOf(db.groups().byAutoCategory(category)!!.id).map { it.creatorId }.toSet()
 
     @Test fun untouchedCategoryStaysAndNoNotice() = runBlocking<Unit> {
         val l = testLibrary()

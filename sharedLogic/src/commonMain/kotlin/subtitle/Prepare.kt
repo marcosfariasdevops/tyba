@@ -1,21 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * [subs] made readable for [readable]: a track whose declared or URL format is readable passes through untouched (format filled in);
@@ -30,10 +31,11 @@ public suspend fun prepareSubtitles(
     dir: File,
     parallelism: Int = 4,
     timeoutMillis: Long = 10_000,
+    io: CoroutineDispatcher = Dispatchers.IO,
 ): List<Subtitle> {
     val gate = Semaphore(parallelism)
     return coroutineScope {
-        subs.map { s -> async { gate.withPermit { prepareOne(s, headers, readable, http, dir, timeoutMillis) } } }.awaitAll()
+        subs.map { s -> async { gate.withPermit { withContext(io) { prepareOne(s, headers, readable, http, dir, timeoutMillis) } } } }.awaitAll()
     }
 }
 
@@ -58,21 +60,36 @@ private suspend fun prepareOne(
                 s.withFormat(sniffed)
             } else {
                 dir.mkdirs()
-                cached.writeText(forEngine(text, s.format, s.url, readable).text)
+                // why: an interrupted write must never leave a truncated file that the cache check would reuse
+                val tmp = File(dir, cached.name + ".tmp")
+                try {
+                    tmp.writeText(forEngine(text, s.format, s.url, readable).text)
+                    check(tmp.renameTo(cached)) { "cannot move the converted subtitle into place" }
+                } finally {
+                    tmp.delete()
+                }
                 s.copy(url = cached.path, format = "vtt")
             }
         } ?: s
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         s
     }
 }
 
-private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {
-    url.startsWith("file:") -> File(URI(url)).readText()
-    !url.contains("://") -> File(url).readText()
-    else -> http.get(url) { headers.forEach { (k, v) -> header(k, v) } }.also { check(it.status.isSuccess()) { "HTTP ${it.status.value}" } }.bodyAsText()
+// why: a subtitle is a few hundred KB at most; a larger body is a mistake or an attack and must not be read whole into memory
+private const val MAX_SUBTITLE_BYTES = 10L * 1024 * 1024
+
+private fun readLocal(f: File): String {
+    check(f.length() <= MAX_SUBTITLE_BYTES) { "subtitle file too large" }
+    return f.readText()
 }
 
-private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+private suspend fun read(url: String, headers: Map<String, String>, http: HttpClient): String = when {
+    url.startsWith("file:") -> readLocal(File(URI(url)))
+    !url.contains("://") -> readLocal(File(url))
+    else -> checkNotNull(http.getCapped(url, MAX_SUBTITLE_BYTES, headers)) { "subtitle too large" }.decodeToString()
+}
+
+private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }

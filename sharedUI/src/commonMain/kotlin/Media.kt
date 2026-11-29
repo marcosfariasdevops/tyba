@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -94,7 +95,9 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -164,7 +167,72 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_thumbnail_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_busy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_load_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_download_audio
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_add_to_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_added_to_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_play_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_playing_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hidden_notice
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_mark_unwatched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_mark_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_mark_unread
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_audio_only
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_later
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_more_downloads
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_play_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_queue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_queued
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.item_menu_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_columns_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_fit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_grid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_one
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_also_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.members_only
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_dislike
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_disliked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_like
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_liked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_undislike
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_unlike
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_watch_later_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_already
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_already_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_moved_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_days
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -197,8 +265,7 @@ internal fun relativeTime(millis: Long, now: Long = System.currentTimeMillis()):
 
 /** "Creator · 3h ago", either part optional. */
 @Composable
-internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? =
-    listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
+internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? = listOfNotNull(creator, publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null }
 
 private val BLUR_BACKDROP_PX = Size(64, 64)
 
@@ -211,16 +278,15 @@ internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, conte
 }
 
 @Composable
-internal fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) =
-    BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
+internal fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) = BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
 
 @Composable
 internal fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
 
 /** Outline for members-only items; @Composable because it reads the theme's tertiary colour. */
 @Composable
-internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier =
-    if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
+@ReadOnlyComposable
+internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier = if (on) border(2.dp, MaterialTheme.colorScheme.tertiary, shape) else this
 
 @Composable
 internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
@@ -382,6 +448,7 @@ internal fun Thumbnail(
 internal class ItemAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
 @Composable
+@ReadOnlyComposable
 internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     val shell = LocalShell.current
     // why: an entry's creator line names its series, so that is where it leads
@@ -444,6 +511,7 @@ private suspend fun Notices.tell(f: ItemFeedback, perform: suspend (ItemOffer) -
  * The playlist chooser opens through [choosePlaylist]; [onQueue] hears each queue change.
  */
 @Composable
+@ReadOnlyComposable
 internal fun rememberPerform(
     actions: ItemActions,
     item: PlayItem,
@@ -457,7 +525,7 @@ internal fun rememberPerform(
         when (val f = actions.perform(item, a)) {
             null -> Unit
             ItemFeedback.ChoosePlaylist -> choosePlaylist()
-            is ItemFeedback.Open -> runCatching { uriHandler.openUri(f.url) }
+            is ItemFeedback.Open -> uriHandler.openWeb(f.url)
             else -> notices.tell(f, { perform(it) }, onQueue)
         }
     }
@@ -525,6 +593,7 @@ internal fun ItemMenu(
     extra: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val actions = rememberItemActions()
     val channel = if (creatorLink) creatorLink(item) else null
@@ -539,9 +608,9 @@ internal fun ItemMenu(
     }
     if (expanded) {
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp)) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection) }
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
@@ -562,6 +631,7 @@ private fun ItemMenuBody(
     onDismiss: () -> Unit,
     run: (ItemOffer) -> Unit,
     modifier: Modifier,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
 ) {
     val shown = rememberBranded(item)
     val quick = listOfNotNull(
@@ -604,6 +674,10 @@ private fun ItemMenuBody(
         }
         VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        menuSection?.let {
+            it(onDismiss)
+            HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        }
         extra.forEach { x ->
             MenuRow(x.label, x.icon, x.enabled) {
                 onDismiss()
@@ -722,8 +796,7 @@ private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, m
 }
 
 @Composable
-private fun MenuRow(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
-    DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+private fun MenuRow(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
 
 /** A big round tonal button with a short label; it is one click target named by the action's full label, and lit when the action is on. */
 @Composable
@@ -922,8 +995,9 @@ internal fun MediaCard(
             Column(Modifier.padding(Spacing.sm)) {
                 Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
                 Row(Modifier.padding(top = Spacing.sm)) {
+                    val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && item.creatorName != null && !compact) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(end = Spacing.sm))
+                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm))
                     Column(Modifier.weight(1f)) {
                         TitleRow(shown.title)
                         if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -940,14 +1014,15 @@ internal fun MediaCard(
 internal class CardFact(val icon: ImageVector, val text: String)
 
 @Composable
-private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modifier: Modifier = Modifier) =
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
 
 /** List row: artwork, a two-line title, a meta line and an optional [status] line; [trailing] sits before the overflow button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). */
 @Composable
+// why: the row is a list item or a card, never both, and the slot keeps no state of its own
+@Suppress("ContentSlotReused")
 internal fun MediaRow(
     item: PlayItem,
     onClick: (() -> Unit)?,
@@ -976,6 +1051,8 @@ internal fun MediaRow(
     /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
     onSelect: (() -> Unit)? = null,
     selected: Boolean? = null,
+    /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -992,7 +1069,7 @@ internal fun MediaRow(
         val overflow: @Composable () -> Unit = {
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, menuSection)
             }
         }
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
@@ -1029,8 +1106,9 @@ internal fun MediaRow(
             ) {
                 (leading ?: thumb)()
                 // why: only a card-like row has room for a picture; the edge-to-edge rows of a phone list stay as they were
-                val avatarShown = creatorAvatar != null && item.creatorName != null
-                if (avatarShown && creatorAvatar != null) CardAvatar(item.creatorName!!, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
+                val creatorName = item.creatorName
+                val avatarShown = creatorAvatar != null && creatorName != null
+                if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs))
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(shown.title, Modifier.clearAndSetSemantics {}, style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (meta != null) {
@@ -1051,13 +1129,12 @@ internal fun MediaRow(
                 overflow()
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, menuSection) }
     }
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) =
-    Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null) {
     val list = density.list
@@ -1098,16 +1175,13 @@ internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGr
     LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
 }
 
-internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset, trailing = trailing) }
+internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset, trailing = trailing) }
 
-internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable () -> String) =
-    item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-        Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+internal fun LazyGridScope.sectionNote(key: String, layout: GridLayout, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+    Text(text(), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
-internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) =
-    items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
+internal fun LazyGridScope.loadingSkeletons(layout: GridLayout, count: Int = 12, portrait: Boolean = false) = items(count, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, portrait) else SkeletonCard(layout.large, portrait) }
 
 /** Two rows of skeletons under a page that is loading more. */
 internal fun LazyGridScope.moreSkeletons(layout: GridLayout, portrait: Boolean = false) = loadingSkeletons(layout, layout.columns * if (layout.list) 3 else 2, portrait)
@@ -1142,7 +1216,10 @@ internal fun LazyGridScope.pagedTail(
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsState()
-                LaunchedEffect(loaded) { list.nearEnd() }
+                DisposableEffect(loaded) {
+                    list.nearEnd()
+                    onDispose {}
+                }
             }
         }
     } else if (end != ListEnd.NONE) {
@@ -1154,23 +1231,25 @@ internal fun LazyGridScope.pagedTail(
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
-internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) =
-    item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-        val end by list.end.collectAsState()
-        val loaded by list.loaded.collectAsState()
-        when (end) {
-            ListEnd.AUTO -> {
-                LaunchedEffect(loaded) { list.nearEnd() }
-                Spacer(Modifier.fillMaxWidth().height(1.dp))
+internal fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = Res.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+    val end by list.end.collectAsState()
+    val loaded by list.loaded.collectAsState()
+    when (end) {
+        ListEnd.AUTO -> {
+            DisposableEffect(loaded) {
+                list.nearEnd()
+                onDispose {}
             }
-
-            ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
-                Text(stringResource(if (end == ListEnd.BUSY) Res.string.autoload_busy else label))
-            }
-
-            ListEnd.NONE -> {}
+            Spacer(Modifier.fillMaxWidth().height(1.dp))
         }
+
+        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+            Text(stringResource(if (end == ListEnd.BUSY) Res.string.autoload_busy else label))
+        }
+
+        ListEnd.NONE -> {}
     }
+}
 
 // why: a card has no room for a trailing button, so [primary] leads its menu instead
 @Composable
@@ -1304,15 +1383,16 @@ internal fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (Fee
 }
 
 @Composable
-private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: String, shapes: ToggleButtonShapes, onClick: () -> Unit) =
-    ToggleButton(checked, { onClick() }, Modifier.weight(1f).semantics { role = Role.RadioButton }, shapes = shapes) {
-        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(label, maxLines = 1)
-    }
+private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: String, shapes: ToggleButtonShapes, onClick: () -> Unit) = ToggleButton(checked, { onClick() }, Modifier.weight(1f).semantics { role = Role.RadioButton }, shapes = shapes) {
+    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(label, maxLines = 1)
+}
 
 /** A row's meta text, with [leading] (a flag, say) before it when there is one. */
 @Composable
+// why: the meta text keeps no state; the row only appears when a flag leads it
+@Suppress("ContentSlotReused")
 private fun MetaLine(leading: (@Composable () -> Unit)?, modifier: Modifier = Modifier, text: @Composable () -> Unit) {
     if (leading == null) {
         Box(modifier) { text() }

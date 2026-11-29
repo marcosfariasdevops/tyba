@@ -70,9 +70,8 @@ public fun externalIdOf(url: String): ExternalRef? {
 }
 
 /** The first 5 lowercase hex digits of SHA-256 over "scheme:id" (ADR 0072): what a lookup sends instead of the id. */
-public fun hashPrefix(scheme: String, id: String): String =
-    MessageDigest.getInstance("SHA-256").digest("$scheme:$id".encodeToByteArray())
-        .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
+public fun hashPrefix(scheme: String, id: String): String = MessageDigest.getInstance("SHA-256").digest("$scheme:$id".encodeToByteArray())
+    .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(5)
 
 @Dao
 public interface ExternalIdDao {

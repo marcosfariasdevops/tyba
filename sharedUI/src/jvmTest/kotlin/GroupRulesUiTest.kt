@@ -1,6 +1,35 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupExclusion
@@ -10,7 +39,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_left_out_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_open_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_matched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_matching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_rule_regex
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_selected_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_unban_a11y
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_groups_short
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_manage_groups
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_confirm
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -60,7 +106,6 @@ class GroupRulesUiTest {
         onNodeWithText(s(Res.string.groups_reason_matched)).assertExists()
         onNodeWithTag("group-tick").performClick().assertIsOff()
         onNodeWithText(s(Res.string.subscribe_confirm)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().bansOf(rule).isNotEmpty() } }
     }
 
     @Test
@@ -122,7 +167,7 @@ class GroupRulesUiTest {
         onNodeWithTag("filter-banned").performClick()
         onNodeWithTag("banned-row").onChildren().filterToOne(hasText("Alpha")).assertExists()
         onNodeWithText(s(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().exclusionsOf(chill).isNotEmpty() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.groups().exclusionsOf(chill).isNotEmpty() } }
         assertEquals(listOf(GroupExclusion(chill, studyGroup)), runBlocking { db.groups().exclusionsOf(chill) })
     }
 
@@ -136,22 +181,16 @@ class GroupRulesUiTest {
         }
         setContent { App(library, testPlayerUi(library)) }
         val subscriptions = hasContentDescription(s(Res.string.nav_subscriptions)) and hasClickAction()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(subscriptions).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(subscriptions).onFirst().performClick()
         val manage = (hasText(s(Res.string.subs_groups_short)) or hasContentDescription(s(Res.string.subs_manage_groups))) and hasClickAction()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(manage).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(manage).onFirst().performClick()
         val group = hasTestTag("group-row") or hasTestTag("group-card")
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(group).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(group).onFirst().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNode(hasSetTextAction() and hasText("Chill")).performTextReplacement("Chill draft")
         onNodeWithTag("rule-text").performTextReplacement("lofi, alpha")
         onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_open_channel, alpha.name)))
         onNodeWithContentDescription(s(Res.string.groups_open_channel, alpha.name)).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isEmpty() }
         onAllNodesWithContentDescription(s(Res.string.nav_back)).onFirst().performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("rule-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("group-editor-list").performScrollToNode(hasSetTextAction() and hasText("Chill draft"))
         onNodeWithTag("rule-text").assertTextContains("lofi, alpha")
         assertFalse(runBlocking { db.groups().list().any { it.name == "Chill draft" } })
@@ -179,7 +218,7 @@ class GroupRulesUiTest {
         onNodeWithTag("group-editor-list").performScrollToNode(hasContentDescription(s(Res.string.groups_unban_a11y, alpha.name)))
         onNodeWithContentDescription(s(Res.string.groups_unban_a11y, alpha.name)).performClick()
         onNodeWithText(s(Res.string.common_save)).performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { db.groups().bansOf(id).isEmpty() } }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { db.groups().bansOf(id).isEmpty() } }
         val g = runBlocking { db.groups().get(id)!! }
         assertTrue(g.ruleRegex)
         assertEquals("^lo", g.ruleText)

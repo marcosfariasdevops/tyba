@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -16,7 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -101,31 +104,23 @@ public class TunnelControl internal constructor(private val library: Library, pr
     }
 
     private suspend fun run() {
-        val files = combine(library.pref(TunnelServersPref), library.pref(TunnelCurrentPref)) { servers, current ->
-            // why: only the chosen server restarts the tunnel, so adding or removing another one leaves a running tunnel alone
-            servers.getOrNull(current.coerceAtLeast(0) % servers.size.coerceAtLeast(1))?.let { Target.File(it) }
-        }
-        val provider = combine(
-            library.pref(TunnelProviderPref),
-            library.pref(TunnelRelaysPref),
-            library.pref(TunnelFilterPref),
-            library.pref(TunnelFreeOnlyPref),
-            library.pref(TunnelProviderCurrentPref),
-        ) { account, relays, filter, freeOnly, hostname ->
-            if (account == null) {
+        // why: one snapshot of the rows per emission, so a write to two prefs (relays, then current) is never seen half applied; separate per-pref flows could show the new relay order with the old current and restart the tunnel to another server and back
+        library.prefRows.filterNotNull().map { rows ->
+            if (!rows.read(TunnelOnPref)) {
                 null
+            } else if (rows.read(TunnelSourcePref) == TunnelSource.FILES) {
+                val servers = rows.read(TunnelServersPref)
+                // why: only the chosen server restarts the tunnel, so adding or removing another one leaves a running tunnel alone
+                servers.getOrNull(rows.read(TunnelCurrentPref).coerceAtLeast(0) % servers.size.coerceAtLeast(1))?.let { Target.File(it) }
             } else {
-                // why: current is by hostname, so a reordered relay list leaves a running tunnel alone
-                relays.candidates(account, filter, freeOnly).current(hostname)?.let { Target.Provider(account, it) } ?: Target.NoMatch
-            }
-        }
-        combine(library.pref(TunnelOnPref), library.pref(TunnelSourcePref), files, provider) { on, source, file, prov ->
-            if (!on) {
-                null
-            } else if (source == TunnelSource.FILES) {
-                file
-            } else {
-                prov
+                val account = rows.read(TunnelProviderPref)
+                if (account == null) {
+                    null
+                } else {
+                    // why: current is by hostname, so a reordered relay list leaves a running tunnel alone
+                    rows.read(TunnelRelaysPref).candidates(account, rows.read(TunnelFilterPref), rows.read(TunnelFreeOnlyPref))
+                        .current(rows.read(TunnelProviderCurrentPref))?.let { Target.Provider(account, it) } ?: Target.NoMatch
+                }
             }
         }.distinctUntilChanged().collectLatest { target -> apply(target) }
     }
@@ -173,7 +168,8 @@ public class TunnelControl internal constructor(private val library: Library, pr
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             _route.value = TunnelRoute(null)
             _state.value = TunnelState.Failed(name, e.message ?: "The tunnel did not start")
         }

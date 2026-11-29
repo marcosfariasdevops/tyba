@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
@@ -29,7 +30,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRetryAtPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohTrustedUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
@@ -69,9 +72,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.LastSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerDetailsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RefetchFromPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RefetchPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOffSincePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
@@ -87,13 +92,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 /**
  * Every setting core declares, each with its [Pref.scope]. Families over an enum list every entry; families keyed by
  * an extension or source id appear once, with [SAMPLE_ID]. checkModulePrefs checks this list against the compiled classes.
+ *
+ * The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs].
  */
-/** The functions and extension properties that make a Pref from arguments; their instances are listed in [AllPrefs]. */
 internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref",
-    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountsKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref",
+    "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -113,12 +119,12 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
-        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
+        ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
         TunnelRotateMinutesPref, TunnelRotateStartPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, sourceTitlesLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ShortcutsPref,
-        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +
         SyncType.entries.map { it.onPref } +
         Gesture.entries.map(::gesturePref) +

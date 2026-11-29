@@ -54,21 +54,19 @@ private fun JsonElement?.arr(): JsonArray? = this as? JsonArray
 private fun JsonElement?.text(): String? = (this as? JsonPrimitive)?.content?.takeIf { it != "null" }
 
 // why: providers send flags as booleans or as 0/1 numbers.
-private fun JsonElement?.flag(): Boolean? =
-    when (text()?.lowercase()) {
-        "true", "1" -> true
-        "false", "0" -> false
-        else -> null
-    }
+private fun JsonElement?.flag(): Boolean? = when (text()?.lowercase()) {
+    "true", "1" -> true
+    "false", "0" -> false
+    else -> null
+}
 
-private fun parseRoot(json: String): JsonObject =
-    try {
-        lenientJson.parseToJsonElement(json) as? JsonObject ?: throw ServerListException("Server list is not a JSON object")
-    } catch (e: ServerListException) {
-        throw e
-    } catch (e: Exception) {
-        throw ServerListException("Server list is not valid JSON", e)
-    }
+private fun parseRoot(json: String): JsonObject = try {
+    lenientJson.parseToJsonElement(json) as? JsonObject ?: throw ServerListException("Server list is not a JSON object")
+} catch (e: ServerListException) {
+    throw e
+} catch (e: IllegalArgumentException) {
+    throw ServerListException("Server list is not valid JSON", e)
+}
 
 /** Parses the Mullvad relay list into servers; throws [ServerListException] on an unexpected shape. */
 public fun parseMullvadRelays(json: String): List<ProviderServer> {
@@ -126,23 +124,21 @@ public fun parseWindscribeServers(json: String): List<ProviderServer> {
 }
 
 /** Servers allowed by [filter] (and not premium when [freeOnly]), in list order. */
-public fun List<ProviderServer>.matching(filter: ServerFilter, freeOnly: Boolean = false): List<ProviderServer> =
-    filter {
-        (!freeOnly || !it.premium) &&
-            (
-                filter.country == null ||
-                    (
-                        it.countryCode == filter.country &&
-                            (if (filter.city != null) it.city == filter.city else it.inCountry)
-                        )
-                )
-    }
+public fun List<ProviderServer>.matching(filter: ServerFilter, freeOnly: Boolean = false): List<ProviderServer> = filter {
+    (!freeOnly || !it.premium) &&
+        (
+            filter.country == null ||
+                (
+                    it.countryCode == filter.country &&
+                        (if (filter.city != null) it.city == filter.city else it.inCountry)
+                    )
+            )
+}
 
 /** Countries of the list, sorted by name, each with its distinct sorted cities. */
-public fun List<ProviderServer>.countries(): List<ProviderCountry> =
-    groupBy { it.countryCode }
-        .map { (code, servers) -> ProviderCountry(code, servers.first().country, servers.map { it.city }.distinct().sorted()) }
-        .sortedBy { it.name }
+public fun List<ProviderServer>.countries(): List<ProviderCountry> = groupBy { it.countryCode }
+    .map { (code, servers) -> ProviderCountry(code, servers.first().country, servers.map { it.city }.distinct().sorted()) }
+    .sortedBy { it.name }
 
 /** The server named [hostname], else the first, else null. */
 public fun List<ProviderServer>.current(hostname: String): ProviderServer? = firstOrNull { it.hostname == hostname } ?: firstOrNull()

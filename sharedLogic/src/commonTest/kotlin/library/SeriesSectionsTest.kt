@@ -4,9 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 private const val SECTIONS_SRC = "test.ext"
 private fun entry(id: String) = Item(id, ContentType.PODCAST, id.uppercase(), "u")
 
-// why: a podcast keeps the section tabs (ADR 0093), so the holder pages its sections itself
+// why: a podcast keeps the section tabs (ADR 0103), so the holder pages its sections itself
 private val show = Series("sr", "Show", "u", type = ContentType.PODCAST, sections = listOf(Section("s1", "S1", 1), Section("s2", "S2", 2)))
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,7 +38,8 @@ private class Rig(
     val paging: suspend (SectionWalk) -> SectionWalk = { it },
     val cursor: String? = null,
 ) {
-    val dispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val threads = TestThreads()
+    val dispatcher = threads.dispatcher.limitedParallelism(1)
     val scope = CoroutineScope(dispatcher + SupervisorJob())
     val library = testLibrary()
     val loads = MutableStateFlow(emptyList<String>())
@@ -70,6 +71,7 @@ private class Rig(
         runBlocking(dispatcher) { block() }
     } finally {
         scope.cancel()
+        threads.close()
     }
 }
 
@@ -86,6 +88,15 @@ class SeriesSectionsTest {
             assertEquals(listOf("c0"), page("s1")!!.items.map { it.itemId })
             assertEquals(-1, page("s1")!!.generation)
             gate.complete(Unit)
+            until { it.pages["s1"]?.generation == 0 }
+            assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
+        }
+    }
+
+    @Test
+    fun aRepeatedEntryShowsOnce() {
+        Rig(loader = { _, _ -> listOf(entry("c1"), entry("c1"), entry("c2")) }).run {
+            holder.show(show)
             until { it.pages["s1"]?.generation == 0 }
             assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
         }

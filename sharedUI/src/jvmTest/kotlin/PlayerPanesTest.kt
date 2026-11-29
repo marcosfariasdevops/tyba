@@ -4,7 +4,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -13,7 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -44,10 +43,11 @@ class PlayerPanesTest {
                     onDispose { dispatcher?.removeInput(input) }
                 }
                 systemBack = { input.backCompleted() }
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
                     ui.platform.engine.pause()
                     ui.expanded = true
+                    onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
                 ExpandedPlayer(ui, titleBar = false)
@@ -56,8 +56,7 @@ class PlayerPanesTest {
         waitForIdle()
     }
 
-    private fun SkikoComposeUiTest.panelButton(open: Boolean) =
-        onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
+    private fun SkikoComposeUiTest.panelButton(open: Boolean) = onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
 
     @Test fun onAOnePaneWindowThePanelIsASheetThatBackClosesBeforeThePlayer() = runDesktopComposeUiTest(400, 800) {
         player()

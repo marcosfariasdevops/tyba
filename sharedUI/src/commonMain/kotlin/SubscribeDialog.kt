@@ -40,12 +40,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelFacts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_all_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_reason_matched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_follow_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_groups
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_name_taken
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_new_group
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_no_groups
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subscribe_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-@Composable
 /** [follow]: what confirming does when it is not a channel subscription (a series, ADR 0066); it gets the ticked group ids and the new group names. */
+@Composable
 internal fun SubscribeDialog(
     library: Library,
     source: String,

@@ -27,10 +27,9 @@ public data class ArchiveRule(
     val action: ArchiveAction = ArchiveAction.NEVER,
     val maxHeight: Int? = null,
 ) {
-    public fun matches(item: PlayItem): Boolean =
-        (source == null || source == item.source) &&
-            (type == null || type == item.type) &&
-            (longerThanSeconds == null || (item.durationSeconds ?: return false) > longerThanSeconds)
+    public fun matches(item: PlayItem): Boolean = (source == null || source == item.source) &&
+        (type == null || type == item.type) &&
+        (longerThanSeconds == null || (item.durationSeconds ?: return false) > longerThanSeconds)
 }
 
 /** What the first matching rule makes of an archive request; null = do not archive. */
@@ -56,5 +55,4 @@ public val ArchiveRulesPref: Pref<List<ArchiveRule>> = Pref(
     { Json.encodeToString(rulesCodec, it) },
 ) { runCatching { Json.decodeFromString(rulesCodec, it) }.getOrNull() }
 
-internal suspend fun Library.archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? =
-    if (!item.type.archivable || item.kind == ItemKind.SERIES) null else prefValue(ArchiveRulesPref).plan(item, height, audioOnly)
+internal suspend fun Library.archivePlan(item: PlayItem, height: Int?, audioOnly: Boolean): ArchivePlan? = if (!item.type.archivable || item.kind == ItemKind.SERIES) null else prefValue(ArchiveRulesPref).plan(item, height, audioOnly)

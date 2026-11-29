@@ -12,8 +12,7 @@ class TrustRulesTest {
     private data class Approval(val domains: Set<String>) : Out
     private data object Rejected : Out
 
-    private fun installed(repo: String, version: String, domains: List<String>) =
-        manifest(domains).copy(version = version).let { InstalledExtension(it.id, repo, it.name, it.version, lenientJson.encodeToString(it), "", "") }
+    private fun installed(repo: String, version: String, domains: List<String>) = manifest(domains).copy(version = version).let { InstalledExtension(it.id, repo, it.name, it.version, lenientJson.encodeToString(it), "", "") }
 
     private class Row(val existing: InstalledExtension?, val repo: String, val version: String, val domains: List<String>, val approved: Boolean, val expected: Out)
 

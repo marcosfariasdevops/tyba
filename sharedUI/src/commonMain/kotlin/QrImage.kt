@@ -12,7 +12,7 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import org.jetbrains.compose.resources.decodeToImageBitmap
 
-/** The text of the QR code in an image of [width] by [height] ARGB [argb] pixels, or null when there is none to read (#224). */
+// why: null when there is no code to read (#224).
 internal fun decodeQr(width: Int, height: Int, argb: IntArray): String? {
     val bitmap = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(width, height, argb)))
     val hints = mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE), DecodeHintType.TRY_HARDER to true)
@@ -27,7 +27,7 @@ internal fun decodeQr(width: Int, height: Int, argb: IntArray): String? {
     }
 }
 
-/** The text of the QR code in an image file's [bytes] (PNG, JPEG or WebP), or null when the bytes are no image or hold no code. */
+// why: null when the bytes are no image or hold no code; PNG, JPEG and WebP decode.
 internal fun decodeQrImage(bytes: ByteArray): String? {
     val image: ImageBitmap = try {
         bytes.decodeToImageBitmap()

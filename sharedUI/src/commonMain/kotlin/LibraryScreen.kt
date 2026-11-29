@@ -70,7 +70,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.SwipeToRemove
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.removeWithUndo
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_played
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_now_playing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_removed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -231,9 +249,10 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                 val pointerIsCurrent = current != null && entries.getOrNull(pointer)?.let { it.source == current.source && it.itemId == current.itemId } == true
                 val playedRows = entries.take(if (pointerIsCurrent) pointer else pointer + 1)
                 val upNextRows = entries.upNext()
+                val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
-                        val i = entries.indexOf(e)
+                        val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
@@ -244,7 +263,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                                         player.open(item)
                                     }
                                 },
-                                itemMotion().then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                Modifier.itemMotion(this).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                 actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                                 queueActions = false,
                                 thumbnail = l.thumbnail,

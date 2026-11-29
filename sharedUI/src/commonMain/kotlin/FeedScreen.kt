@@ -43,8 +43,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -82,21 +85,63 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.notices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
-import kotlinx.coroutines.flow.distinctUntilChanged
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_items
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_no_subs
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_open_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_sources_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_heavy_strip_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_show_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
@@ -115,7 +160,7 @@ internal fun duration(s: Long): String {
     val h = s / 3600
     val m = s / 60 % 60
     val sec = s % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    return if (h > 0) "%d:%02d:%02d".format(Locale.getDefault(), h, m, sec) else "%d:%02d".format(Locale.getDefault(), m, sec)
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
@@ -128,6 +173,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     // why: the limit survives recreation, so the scroll position does too
     val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
     val searched = search.query.trim()
+    // why: the filter must reach the pager in this composition, before the grid below reads its items; an effect would run a frame late
+    @Suppress("RememberReturnType")
     remember(pager, filter.selection, searched) { pager.setFilter(filter.selection, searched) }
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
@@ -141,8 +188,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val player = LocalPlayerUi.current
     val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
-    val refreshing by remember(library) { library.updates.map { it.running }.distinctUntilChanged() }.collectAsState(library.updates.value.running)
-    val notices = LocalNotices.current
+    val updates = library.updates.collectAsState()
+    val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.FEED, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
@@ -153,7 +200,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
         }
     }
     val imports by library.subscriptions.imports.collectAsState()
-    var seenImports by rememberSaveable { mutableStateOf(imports) }
+    var seenImports by rememberSaveable { mutableIntStateOf(imports) }
     LaunchedEffect(imports) {
         if (imports == seenImports) return@LaunchedEffect
         seenImports = imports
@@ -180,9 +227,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     fun refresh(mode: RefreshMode) {
         if (refreshing) return
         followNewest = true
-        scope.launch {
-            library.refresh(mode).notices().forEach { notices.show(it, shell.nav) }
-        }
+        library.refreshAndReport(mode)
     }
     fun refresh() = refresh(RefreshMode.SMART)
 
@@ -257,7 +302,13 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     FeedView.ITEMS -> if (current != null && layout != null) {
                         val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
-                        val days = remember(current) { groupByDay(current, LocalDate.now(zone), zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        val today by produceState(dayOf(library, zone), library, zone) {
+                            while (true) {
+                                value = dayOf(library, zone)
+                                delay(untilMidnight(library, zone))
+                            }
+                        }
+                        val days = remember(current, today) { groupByDay(current, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState, margin) {
                             days.forEach { (day, dayItems) ->
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -479,4 +530,11 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
             }
         }
     }
+}
+
+private fun dayOf(library: Library, zone: ZoneId): LocalDate = Instant.ofEpochMilli(library.clock()).atZone(zone).toLocalDate()
+
+private fun untilMidnight(library: Library, zone: ZoneId): Long {
+    val now = Instant.ofEpochMilli(library.clock()).atZone(zone)
+    return (now.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now.toInstant().toEpochMilli()).coerceAtLeast(1)
 }

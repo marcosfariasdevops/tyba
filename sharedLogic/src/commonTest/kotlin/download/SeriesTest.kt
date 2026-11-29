@@ -10,8 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun ch(n: Int, read: Boolean = false, downloaded: Boolean = false) =
-    SeriesChapter(PlayItem("s", "c$n", ContentType.COMIC, "Chapter $n", "u"), read, downloaded)
+private fun ch(n: Int, read: Boolean = false, downloaded: Boolean = false) = SeriesChapter(PlayItem("s", "c$n", ContentType.COMIC, "Chapter $n", "u"), read, downloaded)
 
 private fun ids(l: List<SeriesChapter>) = l.map { it.item.itemId }
 

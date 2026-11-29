@@ -1,0 +1,6 @@
+<resources>
+    <string name="ext_titles_language">Titles language</string>
+    <string name="ext_titles_language_hint">Language this source is asked to show titles and descriptions in</string>
+    <string name="ext_titles_default">Use default (%1$s)</string>
+    <string name="ext_titles_romanized">%1$s (romanized)</string>
+</resources>

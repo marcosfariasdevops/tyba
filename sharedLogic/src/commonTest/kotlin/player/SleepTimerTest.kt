@@ -18,7 +18,7 @@ class SleepTimerTest {
         return e to SleepTimer(e, backgroundScope, { currentTime })
     }
 
-    private suspend fun TestScope.advance(ms: Long) {
+    private fun TestScope.advance(ms: Long) {
         advanceTimeBy(ms)
         runCurrent()
     }

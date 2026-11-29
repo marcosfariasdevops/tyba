@@ -31,7 +31,12 @@ import io.github.vinceglb.filekit.readBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CoverRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCustomCover
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_not_image
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_reset
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_too_large
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString

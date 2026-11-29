@@ -5,11 +5,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -18,6 +20,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -52,20 +56,27 @@ class ScanActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         analysis = Executors.newSingleThreadExecutor()
-        preview = PreviewView(this)
+        preview = PreviewView(this).apply { contentDescription = getString(R.string.scan_preview_description) }
+        val pad = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
         val hint = TextView(this).apply {
             setText(if (wireGuard) R.string.scan_hint_wireguard else R.string.scan_hint)
             setTextColor(Color.WHITE)
             setBackgroundColor(0x99000000.toInt())
-            setPadding(48, 48, 48, 48)
+            setPadding(pad, pad, pad, pad)
             gravity = Gravity.CENTER
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(hint) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(pad + bars.left, pad, pad + bars.right, pad + bars.bottom)
+            insets
         }
         setContentView(
             FrameLayout(this).apply {
                 addView(preview, FrameLayout.LayoutParams(-1, -1))
                 addView(hint, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            }
+            },
         )
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera() else permission.launch(Manifest.permission.CAMERA)
     }

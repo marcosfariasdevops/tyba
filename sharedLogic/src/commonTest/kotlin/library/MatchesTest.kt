@@ -16,8 +16,7 @@ class MatchesTest {
     private val od = Subscription("odysee", "@alice", "Alice")
     private val bob = Subscription("peertube", "bob@pt", "Bob")
 
-    private fun item(sub: Subscription, id: String, title: String, at: Long = t0, duration: Long = 600) =
-        FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
+    private fun item(sub: Subscription, id: String, title: String, at: Long = t0, duration: Long = 600) = FeedItem(sub.source, id, sub.creatorId, sub.name, ContentType.VIDEO, title, "https://x/$id", durationSeconds = duration, publishedAtMillis = at)
 
     private val ytA = item(yt, "ya", "Rockets explained")
     private val ptA = item(pt, "pa", "Rockets Explained!", at = t0 + day, duration = 601)
@@ -187,5 +186,28 @@ class MatchesTest {
         lib.removeFromMediaLink(id, pt.memberKey)
         assertTrue(lib.db.matches().list().isEmpty())
         assertEquals(setOf("ya", "pa"), lib.feedKeys())
+    }
+
+    @Test fun severalLinksAndMembersGroupTheSameCopiesAsBefore() = runTest {
+        val (lib, a) = linked(od)
+        val bobOd = Subscription("odysee", "@bob", "Bob")
+        lib.db.subscriptions().insertIgnore(listOf(bobOd))
+        val b = lib.newMediaLink(bob.asMember(), bobOd.asMember())
+        val ptB = item(pt, "pb", "Boats", at = t0 + 3 * day)
+        val odA = item(bobOd, "oa", "Rockets explained", at = t0 + day)
+        val loneOd = item(od, "lone", "Rockets explained", at = t0 + day)
+        lib.storeFeed(listOf(ytA, ptA, ytB, ptB, bobA, odA, loneOd))
+        val groups = lib.db.matches().list().map { Triple(it.linkId, it.source, it.itemId) }.toSet()
+        assertEquals(
+            setOf(
+                Triple(a, YOUTUBE_SOURCE, "ya"),
+                Triple(a, "peertube", "pa"),
+                Triple(a, YOUTUBE_SOURCE, "yb"),
+                Triple(a, "peertube", "pb"),
+                Triple(b, "peertube", "ba"),
+                Triple(b, "odysee", "oa"),
+            ),
+            groups,
+        )
     }
 }

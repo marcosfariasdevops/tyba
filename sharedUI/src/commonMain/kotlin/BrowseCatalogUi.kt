@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -78,7 +79,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_expand
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_pinned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_more_sections_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_comic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_podcast
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_video
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_unpin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -94,13 +122,13 @@ internal class CatalogView(
     val provisional: Boolean = false,
 )
 
-/**
- * The session's catalog showing [feedable]. While it loads the view is provisional: drawn from the installed sources, the stored pins and the cached shelf labels,
- * with no edits. The edits run on the session's scope, so a pin made as a page closes still lands.
- */
+// why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
 @Composable
 internal fun rememberCatalogView(library: Library, session: BrowseSession, feedable: List<BrowseSource>): CatalogView {
-    LaunchedEffect(feedable) { session.catalog.show(feedable) }
+    DisposableEffect(feedable) {
+        session.catalog.show(feedable)
+        onDispose {}
+    }
     val pins = rememberPref(library, BrowseShelvesPref).value
     val labelList = rememberPref(library, BrowseShelfLabelsPref).value
     val hidden = rememberPref(library, HideExploreFeedsPref).value
@@ -170,8 +198,8 @@ internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPic
                             leadingIcon = { Icon(typeIcon(t), null, Modifier.size(FilterChipDefaults.IconSize)) },
                         )
                     }
-                }
-            )
+                },
+            ),
         ),
         modifier.padding(vertical = Spacing.xs),
     )
@@ -247,15 +275,31 @@ internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
     tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
+/** How many rows of a list shelf show before "See all" (per list column). */
+private const val LIST_SHELF_ROWS = 4
+
+/**
+ * The card width of a grid shelf. Auto (or a View not read yet) keeps the fixed widths; a chosen column count `n` makes `n` cards fit across [width], within 120 to 480dp.
+ */
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
+private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
+    val n = density?.columns ?: return when (type) {
+        ContentType.COMIC, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
+        else -> if (width < 600.dp) 260.dp else 300.dp
+    }
+    return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2
+}
+
+/** A shelf's items: a scrolling row of cards, or a few list rows when Browse's View is a list. */
 @Composable
 private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1) {
-    val margin = LocalGridMargin.current
-    val narrow = type == ContentType.COMIC || type == ContentType.MUSIC
-    val cardW = when {
-        narrow -> if (env.width < 600.dp) 132.dp else 160.dp
-        else -> if (env.width < 600.dp) 260.dp else 300.dp
+    val density = env.density
+    if (density != null && density.list) {
+        ListShelf(feed, type, env, density)
+        return
     }
+    val margin = LocalGridMargin.current
+    val cardW = shelfCardWidth(type, density, env.width)
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), cardW + Spacing.sm * 2, fixedColumns = 1) }
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
@@ -284,8 +328,30 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     }
 }
 
+/** A shelf in list form: the first [LIST_SHELF_ROWS] rows of the Browse list layout, loading rows while the feed is empty. */
+@Composable
+private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity) {
+    val layout = gridLayout(density, env.width)
+    val portrait = type == ContentType.COMIC
+    val pad = if (layout.cardRows) maxOf(0.dp, LocalGridMargin.current - Spacing.sm) else 0.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = pad)) {
+        if (feed.items.isEmpty() && feed.loading) {
+            repeat(LIST_SHELF_ROWS) { SkeletonRow(layout.thumbnail, layout.cardRows, portrait) }
+        } else {
+            feed.items.take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
+                Row(Modifier.fillMaxWidth()) {
+                    chunk.forEach { sourced ->
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env.subs, env.names, env.icons, env.onSubscribe, portrait = portrait, showSource = false) }
+                    }
+                    repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 /**
- * One pinned section as a shelf: header, its first page as a row of cards, loading skeletons and errors in place. [sourceLink] puts the source under the title
+ * One pinned section as a shelf: header, its first page as a row of cards (a few list rows when Browse's View is a list), loading skeletons and errors in place. [sourceLink] puts the source under the title
  * as a link to its page; [pinned] (a source page) adds the pin toggle.
  */
 @Composable
@@ -421,8 +487,8 @@ internal fun SourcePageBody(
                         }
                     },
                     collapseRank = 0,
-                    title = stringResource(Res.string.browse_more_sections_title)
-                )
+                    title = stringResource(Res.string.browse_more_sections_title),
+                ),
             ),
             Modifier.padding(bottom = Spacing.xs),
         )
@@ -451,27 +517,26 @@ internal fun SourcePageBody(
  * source under a header that folds them away. A dialog from medium width, a bottom sheet on compact.
  */
 @Composable
-internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) =
-    PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
-        Column(modifier) {
-            Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
-            var picked by remember { mutableStateOf(initial) }
-            val type = pickedType(types, picked)
-            // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
-            if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
-                if (type == null) {
-                    Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    ManageType(view, type, names, icons)
-                }
+internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) = PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
+    Column(modifier) {
+        Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val types = BROWSE_TYPE_ORDER.filter { t -> view.state.pinsOfType(t).isNotEmpty() }
+        var picked by remember { mutableStateOf(initial) }
+        val type = pickedType(types, picked)
+        // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
+        if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
+        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
+            if (type == null) {
+                Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                ManageType(view, type, names, icons)
             }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
         }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.End) { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } }
     }
+}
 
 @Composable
 private fun ManageType(view: CatalogView, type: ContentType, names: Map<String, String>, icons: Map<String, ByteArray>) {

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -57,7 +58,7 @@ private suspend fun Library.avatarsOf(source: String, found: List<Subscription>,
                 } ?: 0
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (ignored: Exception) {
                 0
             }
         }
@@ -76,7 +77,7 @@ private suspend fun Library.fetchAvatar(rt: ExtensionRuntime, sub: Subscription)
     }
 } catch (e: CancellationException) {
     throw e
-} catch (e: Exception) {
+} catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
     // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
     if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.errorText())
     false
@@ -95,7 +96,9 @@ public fun Library.fetchMissingAvatarsLater(): Job = synchronized(this) {
             fetchMissingAvatars()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: a background pass must not fail its caller; the error log keeps the cause for the user to export
+            CrashReports.error("avatars", e)
             // a failed sweep must not crash the scope; the next run retries
         }
     }.also { avatarJob = it }
@@ -119,7 +122,7 @@ public fun Library.fetchAvatarsOnScreen(onScreen: List<Subscription>): Job? {
                     callSourceOrNull(source) { rt -> for (sub in subs) fetchAvatar(rt, sub) }
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (ignored: Exception) {
                     // why: a source that cannot open now is asked again when the channels come back on screen
                     subs.forEach { avatarsAsked.remove(it.key) }
                 }

@@ -28,6 +28,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -51,7 +52,10 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -63,7 +67,7 @@ internal enum class BarKind { Small, Search, Medium }
 @OptIn(ExperimentalMaterial3Api::class)
 @Stable
 internal class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
-    val connection: NestedScrollConnection get() = (top?.nestedScrollConnection ?: search?.nestedScrollConnection)!!
+    val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
 }
 
 /** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */
@@ -151,9 +155,10 @@ internal fun ScreenSearchBar(
     val expanded = !inline && state.targetValue == SearchBarValue.Expanded
     var wasExpanded by remember { mutableStateOf(false) }
     // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
-    LaunchedEffect(expanded) {
+    DisposableEffect(expanded) {
         if (wasExpanded && !expanded && spec.clearOnCollapse) spec.onQuery("")
         wasExpanded = expanded
+        onDispose {}
     }
     val inputField: @Composable () -> Unit = {
         SearchBarDefaults.InputField(
@@ -162,12 +167,8 @@ internal fun ScreenSearchBar(
             onSearch = { if (inline) focus.clearFocus() else spec.collapse() },
             expanded = expanded,
             onExpandedChange = {
-                if (inline) {
-                    Unit
-                } else if (it) {
-                    scope.launch { state.animateToExpanded() }
-                } else {
-                    spec.collapse()
+                if (!inline) {
+                    if (it) scope.launch { state.animateToExpanded() } else spec.collapse()
                 }
             },
             modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->

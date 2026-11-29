@@ -17,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -54,7 +55,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalAccessibility
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_seek_state
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_description
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.seekbar_moment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_filler
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_interaction
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_intro
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_outro
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_preview
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_recap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_selfpromo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_sponsor
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -70,8 +82,7 @@ private const val HEAT_PLAYED_ALPHA = 0.55f
 private val CARD_MAX_WIDTH = 320.dp
 
 /** The moment whose place on the bar (of [widthPx]) is within [reachPx] of [fraction], the closest one; [frac] gives a time's fraction of the bar. */
-internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? =
-    moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
+internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? = moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
 
 /** What [moment]'s comments say, above the bar in place of the time label: its time and count, then up to 3 comments. */
 @Composable
@@ -125,8 +136,7 @@ internal fun formatTime(ms: Long): String {
 }
 
 /** [chapters] must be sorted by start. */
-internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? =
-    chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
+internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? = chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
 
 /** The chapters' [starts] (fractions of the bar, any order) as contiguous (from, to) spans covering 0..1; starts at or past an end are dropped. */
 internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
@@ -134,8 +144,7 @@ internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
     return cuts.zipWithNext()
 }
 
-internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? =
-    segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
+internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? = segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
 
 internal fun segmentColor(c: SegmentCategory): Color = when (c) {
     SegmentCategory.SPONSOR -> Color(0xFF00D400)
@@ -145,6 +154,7 @@ internal fun segmentColor(c: SegmentCategory): Color = when (c) {
     SegmentCategory.INTERACTION -> Color(0xFFCC00FF)
     SegmentCategory.PREVIEW -> Color(0xFF008FD6)
     SegmentCategory.FILLER -> Color(0xFF7300FF)
+    SegmentCategory.RECAP -> Color(0xFFFF7F50)
 }
 
 internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
@@ -155,6 +165,7 @@ internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
     SegmentCategory.INTERACTION -> Res.string.segment_interaction
     SegmentCategory.PREVIEW -> Res.string.segment_preview
     SegmentCategory.FILLER -> Res.string.segment_filler
+    SegmentCategory.RECAP -> Res.string.segment_recap
 }
 
 @Composable
@@ -181,7 +192,7 @@ fun SeekBar(
 
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var hoverFraction by remember { mutableStateOf<Float?>(null) }
-    var widthPx by remember { mutableStateOf(0) }
+    var widthPx by remember { mutableIntStateOf(0) }
     val shown = dragFraction ?: frac(positionMillis)
 
     val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
@@ -202,9 +213,10 @@ fun SeekBar(
     val rise by animateFloatAsState(if (using && (heat != null || moments.isNotEmpty())) 1f else 0f, tween(if (accessibility.reduceMotion) 0 else HEAT_MILLIS), label = "seek heat")
     fun near(f: Float, widthPx: Float) = nearestMoment(moments, f, widthPx, reachPx, ::frac)
 
-    var m = modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)
-    if (!compact) {
-        m = m.semantics {
+    val gestures = if (compact) {
+        Modifier
+    } else {
+        Modifier.semantics {
             contentDescription = desc
             stateDescription = state
             progressBarRangeInfo = ProgressBarRangeInfo(
@@ -258,7 +270,7 @@ fun SeekBar(
             }
     }
 
-    Box(m) {
+    Box(modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp).then(gestures)) {
         Canvas(Modifier.fillMaxWidth().height(if (compact) 4.dp else 32.dp)) {
             widthPx = size.width.toInt()
             val w = size.width

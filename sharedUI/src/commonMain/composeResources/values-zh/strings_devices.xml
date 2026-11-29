@@ -16,6 +16,7 @@
     <string name="devices_update_this">请在本设备上更新 tyba 后再与其同步</string>
     <string name="devices_update_peer">请在那台设备上更新 tyba 后再与其同步</string>
     <string name="devices_not_paired_there">那台设备已移除本设备；请重新配对</string>
+    <string name="devices_clock_differs">时钟与本设备不一致；请检查日期和时间</string>
     <string name="devices_vpn_address">VPN 或手动地址</string>
     <string name="devices_vpn_address_hint">用于其他网络上的设备：Tailscale、ZeroTier 或 WireGuard 的名称或 IP，可加 :端口。在同一 Wi-Fi 下会自动找到。</string>
     <string name="devices_save">保存</string>
@@ -26,6 +27,9 @@
     <string name="pair_open">在另一台设备上也打开 设置 › 设备 › 配对设备，然后在这里选择它。</string>
     <string name="pair_searching">正在此网络上查找设备…</string>
     <string name="pair_address">或输入它的地址</string>
+    <string name="pair_link_confirm">要与位于 %2$s 的 %1$s 配对吗？</string>
+    <string name="pair_link_confirm_action">配对</string>
+    <string name="pair_link_invalid">此配对链接无效</string>
     <string name="pair_action">配对</string>
     <string name="pair_connecting">正在连接 %1$s…</string>
     <string name="pair_compare">%1$s 显示的是这个代码吗？</string>

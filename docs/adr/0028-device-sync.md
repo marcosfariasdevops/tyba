@@ -1,6 +1,6 @@
 # 0028: Device sync is peer to peer, row by row, with no server
 
-Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46. Amended by [0031](0031-selective-sync.md): each device picks the data types it syncs and can pause. Amended by [0039](0039-history-by-device.md): history and sessions record their device. Amended by [0092](0092-sync-on-battery.md): dial backoff, idle pings and batching, coordinated feed refresh. Amended by [0095](0095-sync-merges-same-named-rows.md): same-named groups, playlists and folders merge into the one with the smaller id.
+Status: accepted, 2026-11-20. Amends [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md). Issue #46. Amended by [0031](0031-selective-sync.md): each device picks the data types it syncs and can pause. Amended by [0039](0039-history-by-device.md): history and sessions record their device. Amended by [0102](0102-sync-on-battery.md): dial backoff, idle pings and batching, coordinated feed refresh. Amended by [0095](0095-sync-merges-same-named-rows.md): same-named groups, playlists and folders merge into the one with the smaller id. Amended by [0113](0113-sync-log-follows-the-tables.md): triggers at open, parent wins keep children, local retention, a type off past the tombstone lifetime re-pulls without trusting its copy.
 
 ## Context
 The PRD has no server and no accounts, and named backups as "the future sync path". Users run tyba on several devices in any mix: two desktops, two phones, a tablet and a computer. Moving from one to another should feel seamless: the item and the queue the desktop was playing wait on the phone, settings match, and a feed the desktop refreshed shows on the phone without fetching it again. A backup file replaces data instead of merging it, and nobody wants to carry one around.
@@ -16,7 +16,7 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - **Identity.** Each device makes an EC P-256 key pair and a self-signed certificate on first use; its id is the SHA-256 fingerprint of the public key.
 - **Pairing** is done once. One device picks the other from the discovered list, or types its address. Both connect over TLS without trusting the other yet, run a commit-then-reveal exchange of nonces bound to both certificates, and show the same 6-digit code. The user confirms on both that the codes match. A man in the middle cannot pick a key that matches a code it learns only after committing. QR codes need a camera library and wait (since [0030](0030-pairing-qr-and-network-check.md): a QR code of a link the system camera opens).
 - **One sync group.** Pairing with any member joins the whole group: the member list (`sync_devices`) is itself synced, so the other members learn the new device. Removing a device deletes it for every member. Every connection after pairing is mutual TLS 1.3 that accepts only certificates in the list.
-- **Extensions follow the group (amends 0003 and 0013).** A paired device is a device the user already trusts, so repos (with their pinned key), installed extensions and grants sync without the restore dialog. An extension row is applied only if its signature verifies against the pinned key of its repo. A repo whose key differs from the one pinned here is not applied. Manual installs (ADR 0009) stay on their device.
+- **Extensions follow the group (amends 0003 and 0013).** A paired device is a device the user already trusts, so repos (with their pinned key), installed extensions and grants sync without the restore dialog. An extension row is applied only if its signature verifies against the pinned key of its repo and it passes the install rules: its id and version are the signed manifest's, it does not move an installed extension to another repo, and it is not older than the installed one. A repo whose key differs from the one pinned here is not applied. Manual installs (ADR 0009) stay on their device.
 
 ### Data
 - **Row-level last writer wins.** SQLite triggers on each synced table write the primary key of every changed row to `sync_log`, with a hybrid timestamp (wall clock in ms, raised past the newest timestamp seen) and the writing device. Deletes stay as tombstones. A row from a peer replaces the local one when its (timestamp, device) is greater. Applying it writes the log entry with the original timestamp, so changes travel on through the group.
@@ -47,3 +47,15 @@ The PRD has no server and no accounts, and named backups as "the future sync pat
 - Restoring a backup on one device replaces the restored data on every device of the group: the restore is logged as new changes.
 - While sync is on, a device announces its name and id on the local network and listens on its port. A device outside the group can learn that name, nothing else.
 - Sync needs the INTERNET permission (Android has it) and multicast (`CHANGE_WIFI_MULTICAST_STATE`). The Flatpak already has `--share=network`.
+
+## Amendment (2026-11-28): removals are recorded
+
+- Removing a device writes it to the synced `sync_removed` table and deletes its `sync_devices` row.
+- A member refuses a `sync_devices` row for a removed id, so a rename or hello on a member that has not seen the removal cannot bring it back.
+- A member that learns of a removal closes that device's connection and forgets what it stored about it.
+- Pairing with the device again clears the removal.
+- The database version is 41, so every device updates together.
+
+## Amendment (2026-11-28): synced extensions follow the install rules
+
+An extension row is applied only if its signature verifies against the pinned key of its repo and it passes the install rules: its id and version are the signed manifest's, it does not move an installed extension to another repo, and it is not older than the installed one (issue #369).

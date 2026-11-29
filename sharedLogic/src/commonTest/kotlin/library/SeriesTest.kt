@@ -11,10 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicInteger
@@ -76,7 +76,7 @@ class SeriesTest {
                 seriesCalls.incrementAndGet()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             clock = clock,
         )
         val mb = lenientJson.encodeToString(manifest())
@@ -380,7 +380,7 @@ class SeriesTest {
     @Test
     fun sectionReadsCountFinishedAndStartedEntriesPerSectionFromHistory() = runBlocking {
         val l = library()
-        fun row(id: String, section: String?, finished: Boolean, series: String = "sr") = HistoryEntry(
+        fun row(id: String, section: String?, finished: Boolean, series: String = "sr", number: Double = id[0] - 'a' + 1.0) = HistoryEntry(
             SOURCE,
             id,
             ContentType.COMIC,
@@ -388,9 +388,9 @@ class SeriesTest {
             "https://example.org/$id",
             lastWatchedAtMillis = 1,
             finished = finished,
-            entry = EntryRef(series, "Show", section, null, 1.0),
+            entry = EntryRef(series, "Show", section, null, number),
         )
-        listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"))
+        listOf(row("a", "v1", true), row("b", "v1", true), row("c", "v2", true), row("d", "v2", false), row("e", null, true), row("f", "v1", true, series = "other"), row("g", "v1", true, number = 1.0))
             .forEach { l.db.history().upsert(it) }
         assertEquals(mapOf("v1" to SectionReads(2, false), "v2" to SectionReads(1, true)), l.sectionReads(SOURCE, "sr").first())
     }

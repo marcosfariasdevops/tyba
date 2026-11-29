@@ -5,7 +5,43 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.*
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemCategory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VideoCategoriesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Watch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enqueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setCategoryHidden
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleBuiltin
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.awt.GradientPaint
 import java.awt.image.BufferedImage
@@ -222,8 +258,8 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
                     path = if (st == DownloadStatus.DONE) "/home/user/.local/share/tyba/downloads/${it.itemId}.mkv" else null,
                     sizeBytes = if (st == DownloadStatus.DONE) 480_000_000L else 0, downloadedBytes = if (st == DownloadStatus.RUNNING || st == DownloadStatus.PAUSED) 150_000_000L else 0,
                     totalBytes = if (i == 7) null else 400_000_000L, error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - i * HOUR,
-                    completedAtMillis = if (st == DownloadStatus.DONE) now - i * HOUR else null
-                )
+                    completedAtMillis = if (st == DownloadStatus.DONE) now - i * HOUR else null,
+                ),
             )
         }
         // why: chapters of the two fake-channel comics in mixed states, so Downloads shows its comics shelf and a series' detail
@@ -254,7 +290,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
                     pageCount = if (st == DownloadStatus.QUEUED || st == DownloadStatus.FAILED) null else 24,
                     error = if (st == DownloadStatus.FAILED) "HTTP 503" else null, createdAtMillis = now - (10 + i) * HOUR, completedAtMillis = if (done) now - (10 + i) * HOUR else null,
                     entry = EntryRef(series, if (series == "cm1") "Fixture Comic" else "Fixture Webtoon", section, if (section == "v2") 2 else 1, n),
-                )
+                ),
             )
         }
     }
@@ -291,12 +327,11 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         }
         install("fake-channel", "Fake Channel", "https://fixtures.example.org/index.json")
         install("fake-sources", "Fake Sources", "https://fixtures-sources.example.org/index.json")
-        f.library.openRuntime("fake-channel")!!.use { check(it.creator("fc-full").tabs.size == 5) }
+        checkNotNull(f.library.openRuntime("fake-channel")) { "fake-channel is not installed" }.use { check(it.creator("fc-full").tabs.size == 5) }
     }
 
     /** Every scenario above, in the order they build on each other. */
-    public fun all(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario =
-        subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures, comicDir)
+    public fun all(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario = subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures, comicDir)
 
     public companion object {
         /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting. */

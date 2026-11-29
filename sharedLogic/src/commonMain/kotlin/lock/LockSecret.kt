@@ -7,7 +7,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -18,7 +17,8 @@ import javax.crypto.spec.PBEKeySpec
 /** What the desktop lock asks for. */
 public enum class SecretKind {
     PIN,
-    PASSWORD;
+    PASSWORD,
+    ;
 
     public fun accepts(secret: String): Boolean = when (this) {
         PIN -> secret.length in PIN_LENGTH && secret.all { it in '0'..'9' }
@@ -114,7 +114,7 @@ public suspend fun Library.setLockSecret(kind: SecretKind, secret: String): Stri
 internal suspend fun Library.setLockSecret(kind: SecretKind, secret: String, iterations: Int): String {
     require(kind.accepts(secret)) { "not a valid ${kind.name.lowercase()}" }
     val code = newRecoveryCode()
-    val (secretHash, codeHash) = withContext(Dispatchers.Default) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
+    val (secretHash, codeHash) = withContext(defaultDispatcher) { hashSecret(secret, iterations) to hashSecret(code, iterations) }
     set(LockSecretPref, secretHash)
     set(LockSecretKindPref, kind)
     set(LockRecoveryPref, codeHash)
@@ -146,7 +146,7 @@ public suspend fun Library.disableLock() {
 private suspend fun Library.attempt(check: () -> Boolean): Attempt {
     val retryAt = prefValue(LockRetryAtPref)
     if (clock() < retryAt) return Attempt.Wait(retryAt)
-    if (withContext(Dispatchers.Default) { check() }) {
+    if (withContext(defaultDispatcher) { check() }) {
         set(LockFailuresPref, 0)
         set(LockRetryAtPref, 0L)
         return Attempt.Ok

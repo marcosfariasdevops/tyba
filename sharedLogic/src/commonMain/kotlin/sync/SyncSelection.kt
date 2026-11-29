@@ -28,6 +28,28 @@ internal val RefetchPref: Pref<Map<String, Set<SyncType>>> = Pref(
     { s -> runCatching { refetchJson.decodeFromString(typesByPeer, s) }.getOrNull()?.mapValues { (_, names) -> names.mapNotNull { n -> SyncType.entries.firstOrNull { it.name == n } }.toSet() } },
 )
 
+private val progressByPeer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Long.serializer()))
+
+/** Per peer id and table, the last `seq` of the full pull from that peer already stored here, so an interrupted full pull resumes. */
+internal val RefetchFromPref: Pref<Map<String, Map<String, Long>>> = Pref(
+    "device.sync.refetch.from",
+    PrefScope.DEVICE,
+    emptyMap(),
+    { m -> refetchJson.encodeToString(progressByPeer, m) },
+    { s -> runCatching { refetchJson.decodeFromString(progressByPeer, s) }.getOrNull() },
+)
+
+private val timeByType = MapSerializer(String.serializer(), Long.serializer())
+
+/** When each type was turned off on this device, by [SyncType.name]; read when it is turned back on (ADR 0113). */
+internal val SyncOffSincePref: Pref<Map<String, Long>> = Pref(
+    "device.sync.offSince",
+    PrefScope.DEVICE,
+    emptyMap(),
+    { m -> refetchJson.encodeToString(timeByType, m) },
+    { s -> runCatching { refetchJson.decodeFromString(timeByType, s) }.getOrNull() },
+)
+
 /**
  * What one session exchanges: the tables this device sends and takes, whether now-playing travels both ways,
  * and the tables to pull in full ([refetchTypes] is what they come from).
@@ -37,6 +59,8 @@ internal data class Selection(
     val handoff: Boolean,
     val refetch: Set<String> = emptySet(),
     val refetchTypes: Set<SyncType> = emptySet(),
+    /** Per table of [refetch], the last `seq` of its full pull already stored. */
+    val fullFrom: Map<String, Long> = emptyMap(),
 ) {
     companion object {
         val ALL = Selection(Tables.synced.map { it.name }.toSet(), handoff = true)
@@ -57,17 +81,35 @@ public class SyncSelection internal constructor(
     private val lock = Mutex()
 
     /**
-     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection
-     * and gives this device's log entries of them new numbers, so what changed here while it was off goes out too.
+     * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection.
+     * After a short time off, this device's log entries of them get new numbers, so what changed here while it was off goes out too.
+     * After longer than the tombstone lifetime, or with no recorded off time, its copy is distrusted instead (ADR 0113): its rows lose
+     * to any peer's and are not sent; the first full pull removes those its peer wrote and no longer has and trusts the rest again. Its
+     * own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean) {
-        if (on && !library.prefValue(type.onPref)) {
+        val wasOn = library.prefValue(type.onPref)
+        val tables = type.tables.toSet()
+        if (on && !wasOn) {
             val peers = members()
-            lock.withLock {
+            val since = lock.withLock {
                 val m = library.prefValue(RefetchPref)
+                val from = library.prefValue(RefetchFromPref)
+                library.set(RefetchFromPref, from.mapValues { (_, t) -> t - tables }.filterValues { it.isNotEmpty() })
                 library.set(RefetchPref, m + peers.associateWith { m[it].orEmpty() + type })
+                val off = library.prefValue(SyncOffSincePref)
+                library.set(SyncOffSincePref, off - type.name)
+                off[type.name]
             }
-            if (store.enabled()) store.renumber(type.tables.toSet())
+            val long = since == null || library.clock() - since > TOMBSTONE_MAX_AGE_MILLIS
+            if (store.enabled()) {
+                if (long) store.distrust(tables) else store.renumber(tables)
+            }
+        } else if (!on && wasOn) {
+            lock.withLock {
+                val off = library.prefValue(SyncOffSincePref)
+                if (type.name !in off) library.set(SyncOffSincePref, off + (type.name to library.clock()))
+            }
         }
         library.set(type.onPref, on)
     }
@@ -87,25 +129,50 @@ public class SyncSelection internal constructor(
         if (library.prefValue(SyncPausedPref)) return Selection.PAUSED
         val on = SyncType.entries.filter { library.prefValue(it.onPref) }.toSet()
         val refetch = library.prefValue(RefetchPref)[peer].orEmpty() intersect on
-        return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, refetch.flatMap { it.tables }.toSet(), refetch)
+        val tables = refetch.flatMap { it.tables }.toSet()
+        val from = library.prefValue(RefetchFromPref)[peer].orEmpty().filterKeys { it in tables }
+        return Selection(on.flatMap { it.tables }.toSet() + Tables.alwaysSynced, SyncType.HANDOFF in on, tables, refetch, from)
     }
 
     /** Drops what [peer] still owed, when it leaves the group. */
     internal suspend fun forget(peer: String) {
-        lock.withLock { library.set(RefetchPref, library.prefValue(RefetchPref) - peer) }
+        lock.withLock {
+            library.set(RefetchPref, library.prefValue(RefetchPref) - peer)
+            library.set(RefetchFromPref, library.prefValue(RefetchFromPref) - peer)
+        }
     }
 
     internal inner class Exchange(private val peer: String, val selection: Selection) {
         private var cleared = selection.refetchTypes.isEmpty()
 
-        /** The peer sent everything it had: the types this exchange pulled in full are done with it. */
-        suspend fun caughtUp() {
-            if (cleared) return
-            cleared = true
+        /** Stores that the full pull of [table] from the peer reached [seq], so the next session starts after it. */
+        suspend fun progressed(table: String, seq: Long) {
             lock.withLock {
-                val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - selection.refetchTypes)) }
-                library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
+                val all = library.prefValue(RefetchFromPref)
+                val mine = all[peer].orEmpty()
+                library.set(RefetchFromPref, all + (peer to (mine + (table to maxOf(mine[table] ?: 0L, seq)))))
             }
+        }
+
+        /**
+         * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
+         * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them. Rows of those types still
+         * distrusted after the pull go when the peer wrote them, and are trusted again otherwise (ADR 0113). The first peer to catch up
+         * settles them all, so a later peer's catch-up finds none left: what it deleted and wrote meanwhile is sent back to it.
+         */
+        suspend fun caughtUp(peerTables: Set<String>) {
+            if (cleared) return
+            val done = selection.refetchTypes.filter { peerTables.containsAll(it.tables) }.toSet()
+            if (done.isEmpty()) return
+            cleared = done.size == selection.refetchTypes.size
+            lock.withLock {
+                val left = library.prefValue(RefetchPref).let { m -> m + (peer to (m[peer].orEmpty() - done)) }
+                library.set(RefetchPref, left.filterValues { it.isNotEmpty() })
+                val all = library.prefValue(RefetchFromPref)
+                val kept = all[peer].orEmpty() - done.flatMap { it.tables }.toSet()
+                library.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
+            }
+            store.settleDistrusted(done.flatMap { it.tables }.toSet(), peer)
         }
     }
 }

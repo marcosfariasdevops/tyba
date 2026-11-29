@@ -13,14 +13,23 @@ public class UnsignedExtension(public val manifest: Manifest, public val manifes
 
 public fun parseUnsignedExtension(manifest: ByteArray, bundle: ByteArray): UnsignedExtension {
     if (bundle.isEmpty()) throw ExtensionRejected("empty bundle")
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
+    val text = strictUtf8(manifest)
+    requireApiOf(text)
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(text) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
     strictUtf8(bundle)
     return UnsignedExtension(m, manifest, bundle)
 }
 
-public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension {
+public fun readExtensionArchive(bytes: ByteArray): UnsignedExtension = try {
+    readArchive(bytes)
+} catch (e: java.io.IOException) {
+    // why: a truncated or corrupt archive (bad CRC, short stream) is untrusted input and reads as a refused extension
+    throw ExtensionRejected("corrupt archive: ${e.message}", e)
+}
+
+private fun readArchive(bytes: ByteArray): UnsignedExtension {
     val files = when {
         bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() -> unzip(bytes)
         bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> untar(GZIPInputStream(ByteArrayInputStream(bytes)).readLimited())

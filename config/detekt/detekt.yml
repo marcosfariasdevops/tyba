@@ -1,0 +1,51 @@
+# ADR 0108: detekt runs the rule sets that find bugs. Everything switched off below says why.
+# Rule sets on, every rule at its default: potential-bugs, exceptions, empty-blocks, coroutines, performance.
+
+style:
+  # why: ktlint owns formatting and line length (ADR 0099); the other style rules are conventions, not bugs
+  active: false
+
+naming:
+  # why: package layout is the KMP layout (ADR 0064), not directory equals package; Composables are PascalCase by design
+  active: false
+
+complexity:
+  # why: complexity is judged in review case by case; a threshold rewards splitting a function, not simplifying it
+  active: false
+
+empty-blocks:
+  EmptyFunctionBlock:
+    # why: an override with no body is how a no-op listener or default is written; a function that is not an override still counts
+    ignoreOverridden: true
+
+Compose:
+  ComposableNaming:
+    # why: naming convention, no bug behind it
+    active: false
+  ParameterNaming:
+    # why: naming convention, no bug behind it
+    active: false
+  ModifierNaming:
+    # why: naming convention, no bug behind it
+    active: false
+  CompositionLocalNaming:
+    # why: naming convention, no bug behind it
+    active: false
+  ComposableParamOrder:
+    # why: parameter order is an API convention, not a bug
+    active: false
+  LambdaParameterEventTrailing:
+    # why: parameter order is an API convention, not a bug
+    active: false
+  MultipleEmitters:
+    # why: a composable that returns a run of settings or form rows is the design of those screens; the caller's Column or SettingsGroup lays the rows out (and numbers the group's tiles), so wrapping each run in a Column would break that
+    active: false
+  ModifierMissing:
+    # why: API convention for reusable components; screen-level composables take no modifier on purpose
+    active: false
+  ModifierWithoutDefault:
+    # why: API convention for reusable components, not a bug
+    active: false
+  CompositionLocalAllowlist:
+    # why: whether a CompositionLocal is good design is a review question; the local does not misbehave
+    active: false

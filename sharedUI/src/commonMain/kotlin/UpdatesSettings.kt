@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
@@ -70,7 +72,54 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateOverview
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_weeks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_close_quits
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_every_hours
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_every_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_chosen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_cadence
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_no_cadence
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_slot
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_days
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_heavy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_hours
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_full
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_last_round
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_next_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_next_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_no_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_fixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_full
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_gap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_pace_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_refresh_now_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_friday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_monday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_saturday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_sunday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_thursday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_tuesday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_slot_wednesday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_source_tiers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_calls
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_stat_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_frequent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_occasional
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -94,11 +143,9 @@ internal val WatchTier.title: StringResource
 
 internal fun count(n: Int): String = NumberFormat.getIntegerInstance().format(n)
 
-internal fun clockTime(millis: Long): String =
-    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+internal fun clockTime(millis: Long): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
-private fun dateTime(millis: Long): String =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
+private fun dateTime(millis: Long): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
 @Composable
 private fun NotificationRows(library: Library) {
@@ -124,12 +171,11 @@ private fun notifyForLabel(f: NotifyFor): String = stringResource(
 )
 
 @Composable
-private fun checkLabel(c: BackgroundCheck): String =
-    if (c.minutes < 60) {
-        pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
-    } else {
-        pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
-    }
+private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
+    pluralStringResource(Res.plurals.notify_every_minutes, c.minutes.toInt(), c.minutes.toInt())
+} else {
+    pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
+}
 
 @Composable
 internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
@@ -200,6 +246,7 @@ private fun SourceCards(library: Library) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun tierColor(tier: WatchTier): Color = when (tier) {
     WatchTier.FREQUENT -> MaterialTheme.colorScheme.primary
     WatchTier.OCCASIONAL -> MaterialTheme.colorScheme.tertiary
@@ -292,17 +339,16 @@ private fun pace(o: SourceOverview): String = when (val l = o.limit) {
     RateLimit.Auto -> if (o.autoGapMillis == 0L) {
         stringResource(Res.string.updates_pace_full)
     } else {
-        stringResource(Res.string.updates_pace_gap, "%.1f".format(o.autoGapMillis / 1000.0))
+        stringResource(Res.string.updates_pace_gap, "%.1f".format(Locale.current.platformLocale, o.autoGapMillis / 1000.0))
     }
 }
 
 @Composable
-internal fun span(millis: Long): String =
-    if (millis >= DAY) {
-        stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
-    } else {
-        stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
-    }
+internal fun span(millis: Long): String = if (millis >= DAY) {
+    stringResource(Res.string.updates_days, ((millis + DAY / 2) / DAY).toInt())
+} else {
+    stringResource(Res.string.updates_hours, ((millis + HOUR / 2) / HOUR).toInt().coerceAtLeast(1))
+}
 
 @Composable
 private fun slotDay(day: DayOfWeek): String = stringResource(
@@ -317,8 +363,7 @@ private fun slotDay(day: DayOfWeek): String = stringResource(
     },
 )
 
-private fun slotTime(minuteOfDay: Int): String =
-    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60))
+private fun slotTime(minuteOfDay: Int): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60))
 
 @Composable
 internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {

@@ -27,7 +27,7 @@ public suspend fun Library.resolvePlaylistLink(url: String): Pair<String, Playli
             callSourceOrNull(ext.id) { rt -> rt.resolvePlaylist(link)?.let { return ext.id to it } }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the extension knew the link but the playlist failed (private, deleted); its reason beats "no extension knows it"
             failure = e
         }
@@ -69,7 +69,7 @@ public suspend fun Library.syncPlaylist(id: Long) {
             db.playlists().insertEntries(
                 items.distinctBy { it.id }.mapIndexed { i, item ->
                     item.toPlayItem(source).toEntry(id, i, addedAt[source to item.id] ?: now)
-                }
+                },
             )
             db.playlists().setSynced(id, now)
             // why: a playlist can mix channels; only guess the owner when the channel page did not say
@@ -116,5 +116,4 @@ public suspend fun Library.clonePlaylist(id: Long, name: String): Long {
     }
 }
 
-internal fun PlayItem.toEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry =
-    PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)
+internal fun PlayItem.toEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)

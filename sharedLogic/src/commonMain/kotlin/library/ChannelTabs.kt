@@ -95,7 +95,7 @@ public class ChannelTabs(
     private fun publish(tab: CreatorTab) {
         val raw = loadedStates.getValue(tab).value
         val page = raw.page
-        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.filterNot { hidden.hides(Surface.CHANNEL_PAGE, it.candidate("")) }, posts = page.posts.filterNot { hidden.hidesPost(it) }), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
+        states.getValue(tab).value = raw.copy(page = page?.copy(items = page.items.distinctBy { it.id }.filterNot { hidden.hides(Surface.CHANNEL_PAGE, it.candidate("")) }, playlists = page.playlists.distinctBy { it.id }, posts = page.posts.distinctBy { it.id }.filterNot { hidden.hidesPost(it) }), loaded = page?.let { it.items.size + it.posts.size } ?: 0)
         syncPuller()
     }
 
@@ -178,7 +178,8 @@ public class ChannelTabs(
                 change(tab) { it.copy(page = page, cursor = next.nextCursor) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
             } finally {
                 change(tab) { it.copy(loading = false, loadingMore = false) }
@@ -187,12 +188,11 @@ public class ChannelTabs(
     }
 }
 
-public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs =
-    ChannelTabs(
-        scope,
-        { read(CacheEntry.channelTab(source, creatorId, it)) },
-        { t, c -> channelTab(source, creatorId, t, c) },
-        distractions(),
-        autoload(AutoloadList.CHANNEL),
-        { sourceBusy(source) },
-    )
+public fun Library.channelTabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs = ChannelTabs(
+    scope,
+    { read(CacheEntry.channelTab(source, creatorId, it)) },
+    { t, c -> channelTab(source, creatorId, t, c) },
+    distractions(),
+    autoload(AutoloadList.CHANNEL),
+    { sourceBusy(source) },
+)

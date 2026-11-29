@@ -1,8 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.*
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -62,5 +81,22 @@ class SettingsSearchScreenTest {
     @Test fun aQueryWithNoMatchSaysSo() = runComposeUiTest {
         search(wide = false, query = "zzzz")
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(Res.string.settings_search_none).replace("%1\$s", "zzzz")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.pickResult(query: String, category: String): SettingsSection? {
+        var opened: SettingsSection? = null
+        search(wide = true, query = query) { opened = it }
+        val result = hasText(query, substring = true) and hasText("— $category", substring = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(result).onFirst().performClick()
+        return opened
+    }
+
+    @Test fun aTrackerRowOpensTheTrackersCategory() = runComposeUiTest {
+        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", "Trackers"))
+    }
+
+    @Test fun aYouTubeExtraRowOpensItsSectionInYouTubeExtras() = runComposeUiTest {
+        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", "YouTube extras"))
     }
 }

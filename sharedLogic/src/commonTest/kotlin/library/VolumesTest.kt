@@ -10,17 +10,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -48,13 +50,18 @@ globalThis.extension = {
   async section() { throw new Error("gone"); } };"""
 
 class VolumesTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val keys = Keys()
 
     private fun library(bundle: String = VOLUMES_BUNDLE): Library {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             clock = { 1_000_000L },
         )
         val mb = lenientJson.encodeToString(manifest())
@@ -68,11 +75,9 @@ class VolumesTest {
     }
 
     private fun section(n: Int) = Section("s$n", "Section $n", n)
-    private fun chapter(id: String, number: Double? = null, section: Int? = null) =
-        Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", entry = EntryRef("sr", "Show", "s", section, number))
+    private fun chapter(id: String, number: Double? = null, section: Int? = null, language: String? = null) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", language = language, entry = EntryRef("sr", "Show", "s", section, number))
     private fun plain(id: String) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id")
-    private fun custom(id: String, position: Int, from: Double? = null, to: Double? = null, ids: List<String> = emptyList()) =
-        CustomVolume(SRC, "sr", id, "Vol $id", position, from, to, ids)
+    private fun custom(id: String, position: Int, from: Double? = null, to: Double? = null, ids: List<String> = emptyList()) = CustomVolume(SRC, "sr", id, "Vol $id", position, from, to, ids)
 
     private fun List<Volume>.ids() = map { it.id }
     private fun Volume.chapters() = itemIds
@@ -93,6 +98,33 @@ class VolumesTest {
     @Test fun noChaptersAndNoOwnVolumesIsEmpty() {
         assertEquals(emptyList(), volumesOf(emptyList(), emptyList(), emptyList(), 10))
         assertEquals(emptyList(), volumesOf(listOf(section(1)), emptyList(), emptyList(), 10))
+    }
+
+    // volumesOf: forced blocks
+
+    @Test fun forcedBlocksReplaceSeveralSections() {
+        val chapters = (1..7).map { chapter("c$it", it.toDouble()) }
+        val v = volumesOf(listOf(section(1), section(2)), chapters, emptyList(), 5, forceBlocks = true)
+        assertEquals(listOf("block:1", "block:2"), v.ids())
+        assertEquals(listOf(5, 2), v.map { it.itemIds.size })
+    }
+
+    @Test fun forcedBlocksReplaceVolumeNumbers() {
+        val chapters = (1..4).map { chapter("c$it", it.toDouble(), section = it) }
+        assertEquals(listOf("volume:1", "volume:2", "volume:3", "volume:4"), volumesOf(emptyList(), chapters, emptyList(), 5).ids())
+        assertEquals(listOf("block:1"), volumesOf(emptyList(), chapters, emptyList(), 5, forceBlocks = true).ids())
+    }
+
+    @Test fun ownVolumesStillWinOverForcedBlocks() {
+        val v = volumesOf(listOf(section(1), section(2)), listOf(chapter("a", 1.0)), listOf(custom("x", 0)), 5, forceBlocks = true)
+        assertEquals(listOf("custom:x", "loose"), v.ids())
+    }
+
+    @Test fun withoutForceTheOrderIsUnchanged() {
+        val sections = listOf(section(1), section(2))
+        val chapters = listOf(chapter("a", 1.0))
+        assertEquals(sourceVolumes(sections), volumesOf(sections, chapters, emptyList(), 5, forceBlocks = false))
+        assertEquals(listOf("volume:1"), volumesOf(emptyList(), listOf(chapter("a", 1.0, section = 1)), emptyList(), 5).ids())
     }
 
     // volumesOf: own volumes
@@ -195,6 +227,19 @@ class VolumesTest {
 
     // volumesOf: blocks
 
+    @Test fun blocksCountEntriesNotTranslations() {
+        val chapters = (1..3).flatMap { n -> listOf(chapter("c$n-en", n.toDouble(), language = "en"), chapter("c$n-ja", n.toDouble(), language = "ja")) }
+        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 2)
+        assertEquals(listOf("block:1", "block:2"), v.ids())
+        assertEquals(listOf("c1-en", "c1-ja", "c2-en", "c2-ja"), v[0].itemIds)
+        assertEquals(listOf("c3-en", "c3-ja"), v[1].itemIds)
+    }
+
+    @Test fun chaptersWithoutANumberAreOneEntryEach() {
+        val v = volumesOf(listOf(section(1)), listOf(chapter("a"), chapter("b"), chapter("c")), emptyList(), 2)
+        assertEquals(listOf(listOf("a", "b"), listOf("c")), v.map { it.itemIds })
+    }
+
     @Test fun chaptersWithoutAnySectionNumberAreChunkedIntoBlocksOfTheGivenSize() {
         val chapters = (1..5).map { chapter("c$it", it.toDouble()) }
         val v = volumesOf(listOf(section(1)), chapters, emptyList(), 2)
@@ -242,11 +287,19 @@ class VolumesTest {
         assertNull(VolumeBlockPref.decode("abc"))
     }
 
-    @Test fun aVideoSeriesBlocksByTwentyFiveEpisodesAndAComicByItsChapterPref() {
-        assertEquals(25, EpisodeBlockPref.default)
+    @Test fun aVideoSeriesBlocksByTwelveEpisodesAndAComicByItsChapterPref() {
+        assertEquals(12, EpisodeBlockPref.default)
         assertEquals(PrefScope.SYNCED, PrefScope.of(EpisodeBlockPref.key))
         assertEquals(VolumeBlockPref, blockPrefOf(ContentType.COMIC))
         assertEquals(EpisodeBlockPref, blockPrefOf(ContentType.VIDEO))
+    }
+
+    @Test fun presetsOfEachKind() {
+        assertEquals(listOf(10, 15, 20), blockPresetsOf(ContentType.COMIC))
+        assertEquals(listOf(12, 13, 24, 26), blockPresetsOf(ContentType.VIDEO))
+        assertTrue((blockPresetsOf(ContentType.COMIC) + blockPresetsOf(ContentType.VIDEO)).all { it in GroupSizeRange })
+        assertTrue(VolumeBlockPref.default in blockPresetsOf(ContentType.COMIC))
+        assertTrue(EpisodeBlockPref.default in blockPresetsOf(ContentType.VIDEO))
     }
 
     @Test fun aStoredBlockSizeRoundTripsAndAnOutOfRangeOneReadsAsTheDefault() = runTest {
@@ -275,7 +328,7 @@ class VolumesTest {
         val l = testLibrary()
         repeat(5) { round ->
             val sid = "sr$round"
-            withContext(Dispatchers.Default) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
+            withContext(threads.dispatcher) { List(40) { i -> async { l.addCustomVolume(SRC, sid, "V$i") } }.awaitAll() }
             assertEquals((0..39).toList(), l.db.customVolumes().list(SRC, sid).map { it.position }.sorted())
         }
     }
@@ -287,7 +340,7 @@ class VolumesTest {
             val ids = (1..40).map { "c$it" }
             val a = l.addCustomVolume(SRC, sid, "A", itemIds = ids)
             val b = l.addCustomVolume(SRC, sid, "B")
-            withContext(Dispatchers.Default) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
+            withContext(threads.dispatcher) { ids.map { id -> async { l.moveToCustomVolume(SRC, sid, b.id, listOf(id)) } }.awaitAll() }
             val stored = l.db.customVolumes().list(SRC, sid).associateBy { it.id }
             assertEquals(ids.toSet(), stored.getValue(b.id).itemIds.toSet())
             assertEquals(emptyList(), stored.getValue(a.id).itemIds)

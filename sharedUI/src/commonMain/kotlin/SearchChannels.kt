@@ -41,15 +41,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_see_all
 import org.jetbrains.compose.resources.stringResource
 
 internal const val CHANNEL_STRIP_MAX = 20
 
-/** Hide subscribed channels in search: off shows them, as before. */
 internal val HideSubscribedInSearchPref: Pref<Boolean> = boolPref("search.hideSubscribed", PrefScope.SYNCED, false)
 
-/** [items] without the rows whose creator is one of [subs] (same source and creator id). Rows without a creator stay. */
 internal fun withoutSubscribed(items: List<SourcedItem>, subs: List<Subscription>): List<SourcedItem> {
     val followed = subs.mapTo(HashSet()) { it.source to it.creatorId }
     return items.filterNot { (s, item, _) -> item.creator?.let { (s to it.id) in followed } == true }

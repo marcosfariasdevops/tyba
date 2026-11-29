@@ -4,12 +4,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -59,5 +63,14 @@ class SettingsListDetailTest {
         assertEquals(SettingsSection.DISTRACTIONS, section)
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
+    }
+
+    @Test fun theOverviewGroupsTheCategoriesUnderTheirHeaders() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, null, {}, null) } }
+        waitForIdle()
+        listOf("Watching", "Reading", "Library", "Third-party integrations", "Devices", "App", "Trackers", "YouTube extras").forEach { text ->
+            onAllNodesWithText(text).onFirst().assertExists()
+        }
     }
 }

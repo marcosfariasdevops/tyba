@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -124,7 +125,36 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerLinks
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_plain
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_change
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -204,7 +234,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
             if (shelfState != null && shelfState.selected.isNotEmpty()) {
-                ChapterSelectionBar(body.words, shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
+                ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
             } else {
                 AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                     series?.takeIf { it.languages.size >= 2 }?.let { s ->
@@ -226,6 +256,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             OverflowItem(stringResource(body.words.new), Icons.Default.Add, enabled = series != null) {
                                 close()
                                 volumeDialog = VolumeDialog.Create()
+                            }
+                        }
+                        if (body.shelved) {
+                            OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune, enabled = series != null) {
+                                close()
+                                volumeDialog = VolumeDialog.Organize
                             }
                         }
                         if (body.shelved && shelfState?.custom?.isNotEmpty() == true) {
@@ -300,13 +336,13 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
                 val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
-                // why: ADR 0080, 0093, from a medium pane the shelf and the chosen volume's entries sit side by side
-                val volumePanes = body.shelved && (shelfState?.volumes?.size ?: 0) > 1 && paneSizeClass(mainWidth).atLeastMedium
+                // why: ADR 0080, 0103, 0114, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
+                val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
                     refreshing = true
                     reload++
                 }) {
-                    if (volumePanes && shelfState != null) {
+                    if (volumePanes) {
                         ShelfPanes(body, shelfState, mainWidth, if (beside) null else ({ w -> header(Spacing.sm, w, true, false) }), { player.open(it) }, volumeActions)
                     } else {
                         MediaGrid(layout) {
@@ -401,7 +437,7 @@ internal class SeriesBody(
     val info: SeriesInfo?,
     /** The series opens in the reader (a comic). */
     val comic: Boolean,
-    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0093). */
+    /** Its sections are a shelf: a comic's volumes (ADR 0080) or a video series' seasons (ADR 0103). */
     val shelved: Boolean,
     val sections: List<Section>,
     val section: Section?,
@@ -411,7 +447,7 @@ internal class SeriesBody(
     val select: (String) -> Unit,
     /** Loads section [String]'s next page; a failure keeps what was loaded and shows its error. */
     val more: (String) -> Unit,
-    /** The shelf (ADR 0088, 0093); null for a series that is not shelved, and until the series is known. */
+    /** The shelf (ADR 0088, 0103); null for a series that is not shelved, and until the series is known. */
     val shelf: SeriesShelf? = null,
     val shelfState: ShelfState? = null,
     /** The page can act on picked chapters (a media link's series tab cannot). */
@@ -450,9 +486,18 @@ internal fun rememberSeriesBody(
     DisposableEffect(holder) { onDispose { holder.close() } }
     val st by holder.state.collectAsState()
     val series = info?.series
-    LaunchedEffect(holder, series) { holder.show(series) }
-    LaunchedEffect(st.chosenSection) { st.chosenSection?.let { savedSection = it } }
-    LaunchedEffect(st.chosenVolume) { st.chosenVolume?.let { savedVolume = it } }
+    DisposableEffect(holder, series) {
+        holder.show(series)
+        onDispose {}
+    }
+    DisposableEffect(st.chosenSection) {
+        st.chosenSection?.let { savedSection = it }
+        onDispose {}
+    }
+    DisposableEffect(st.chosenVolume) {
+        st.chosenVolume?.let { savedVolume = it }
+        onDispose {}
+    }
     val settled by rememberUpdatedState(onSettled)
     val firstReload = remember(source, seriesId) { reload }
     LaunchedEffect(reload) {
@@ -512,7 +557,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
         }
 
         else -> {
-            items(page!!.items, key = { it.itemId }, contentType = { "entry" }) { play ->
+            items(checkNotNull(page).items, key = { it.itemId }, contentType = { "entry" }) { play ->
                 val seen = b.progress[play.itemId]
                 MediaEntry(
                     play, { open(play) }, layout,
@@ -525,10 +570,13 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
                 )
             }
             val more = page.next
-            if (more != null && section != null) {
+            if (more != null) {
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    LaunchedEffect(more) { b.more(section.id) }
+                    DisposableEffect(more) {
+                        b.more(section.id)
+                        onDispose {}
+                    }
                     Box(Modifier.fillMaxWidth().height(48.dp))
                 }
             }
@@ -537,7 +585,7 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 }
 
 /**
- * The entry picker of a shelved series (#150, ADR 0093): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
+ * The entry picker of a shelved series (#150, ADR 0103): which chapters or episodes (unread, read or all) and how many, over every entry of the series, skipping
  * the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -545,19 +593,21 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
 private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: String, seriesTitle: String, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
     val downloads = LocalPlayerUi.current.downloads
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
-    var limit by rememberSaveable { mutableStateOf<Int?>(10) }
+    // why: 0 is "all"; a primitive state avoids boxing a nullable Int
+    var limit by rememberSaveable { mutableIntStateOf(10) }
     val loaded by produceState<Result<List<SeriesChapter>>?>(null, source, seriesId) {
         value = try {
             Result.success(downloads.seriesChapters(source, seriesId, seriesTitle))
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             Result.failure(e)
         }
     }
     val chapters = loaded?.getOrNull()
     val pool = chapters?.let { pickChapters(it, set, null) }
-    val picked = chapters?.let { pickChapters(it, set, limit) }.orEmpty()
+    val picked = chapters?.let { pickChapters(it, set, limit.takeIf { n -> n > 0 }) }.orEmpty()
     val label: @Composable (String) -> Unit = { Text(it, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
     ModalBottomSheet(onDismiss) {
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
@@ -570,11 +620,11 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
                 }
             }
             label(stringResource(Res.string.series_download_count))
-            val limits = listOf(5, 10, 20, null)
+            val limits = listOf(5, 10, 20, 0)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 limits.forEachIndexed { i, v ->
                     SegmentedButton(limit == v, { limit = v }, SegmentedButtonDefaults.itemShape(i, limits.size)) {
-                        Text(v?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
+                        Text(v.takeIf { it > 0 }?.toString() ?: pool?.let { stringResource(Res.string.series_download_all_count, it.size) } ?: stringResource(Res.string.common_all), maxLines = 1)
                     }
                 }
             }
@@ -617,7 +667,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, source: String, seriesId: S
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)
 
-/** One overflow item per signed-in tracker (ADR 0070: linking is the user's choice), worded as a change when [work] is already linked. */
+// why: linking is the user's choice (ADR 0070), so each signed-in tracker gets an item, worded as a change when the work is already linked.
 @Composable
 private fun TrackerLinkItems(library: Library, work: TrackedWork, onPick: (TrackerService) -> Unit) {
     val links by remember(library, work.source, work.seriesId) { library.trackerLinks(work.source, work.seriesId) }.collectAsState(emptyMap())

@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,14 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_go
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_no_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import org.jetbrains.compose.resources.stringResource
 
 /** A small dialog for a bookmark's note; saving with the note empty is allowed, so a bookmark is one tap. */
@@ -49,7 +57,10 @@ internal fun BookmarkNoteDialog(title: String, initial: String, onSave: (String)
         onDismiss()
         onSave(note)
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    DisposableEffect(Unit) {
+        focus.requestFocus()
+        onDispose {}
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

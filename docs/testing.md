@@ -4,20 +4,21 @@ How Tyba finds bugs, and which tool to reach for. Why: [ADR 0099](adr/0099-zero-
 
 ## Before you commit
 ```sh
-./gradlew spotlessApply                 # ktlint, every standard rule
-./gradlew :<module>:jvmTest             # the tests of the module you changed
-mstack check
+./gradlew spotlessApply                                # ktlint, every standard rule
+./gradlew :<module>:jvmTest --tests '*FooTest'         # only the tests you changed or wrote
 ```
-CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on every pull request.
+CI is the only gate: it runs the full gate (`.forgejo/workflows/ci.yml`: the commit lint, gitleaks, `scripts/check/docs.sh` and `./gradlew --continue check coverageRatchet`) once, on every pull request, with the same checks for every module ([ADR 0110](adr/0110-one-gate-for-every-module.md)). The nightly workflow (`.forgejo/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page. The hooks run only the checks that take seconds, so don't run the gate or a whole module's tests locally.
 
 ## Static checks
 | Check | Run | Fix |
 |---|---|---|
 | Compiler warnings (errors) | any compile | Use the replacement API; `@Suppress` only where none exists, with a `why:` comment |
 | ktlint | `./gradlew spotlessCheck` | `./gradlew spotlessApply`, then the rest by hand |
-| detekt | `./gradlew detekt` | Fix the code; no baseline |
-| Android Lint | `./gradlew :androidApp:lint` | Fix the code; no baseline |
+| detekt | `./gradlew detekt` plus the type-resolved tasks (`detektMainJvm`, `detektTestJvm`, `detektMainAndroid`, `detektMain`, `detektTest`, `detektDebug`, ...; all part of `check`, Android app debug variants only) | The plain task skips every rule that needs types, so `check` runs both. Rule sets potential-bugs, exceptions, empty-blocks, coroutines and performance, plus the Compose correctness rules ([0108](adr/0108-detekt-finds-bugs-not-style.md)); style, naming and complexity are off. Fix the code; no baseline. A broad catch of a boundary takes `@Suppress("TooGenericExceptionCaught")` with a `why:`, and rethrows `CancellationException` first. A hard-coded dispatcher is injected as a parameter that defaults to it (`InjectDispatcher`) |
+| Android Lint, warnings as errors (`check` runs it) | `./gradlew :androidApp:lint :sharedLogic:lint :sharedUI:lint :extension-api:lint` | Fix the code; no baseline. A finding inside a dependency jar that no code of ours can fix goes in `config/lint/lint.xml` with a `why:` comment ([0109](adr/0109-android-lint-on-the-kmp-libraries.md)) |
 | Konsist | part of `jvmTest` | Move the code where the rule says |
+
+Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and `extension-api` (`com.android.lint` from `tyba.kmp.library`). In these libraries that means `commonMain` and `androidMain` as Android code. Their jvm target is not linted, and neither are the four rules that compare the catalog with the newest releases ([0109](adr/0109-android-lint-on-the-kmp-libraries.md)).
 
 ## Which test to write
 | You are testing | Write | Where |
@@ -26,24 +27,43 @@ CI runs the full gate (`./gradlew check koverXmlReport` and `mstack check`) on e
 | A `Flow` or `StateFlow` | Turbine (`flow.test { awaitItem() }`) | `src/commonTest` |
 | A parser, a codec, a round-trip | A kotest-property test over generated input | `src/commonTest` |
 | A screen's behaviour | `runComposeUiTest` (v2), by text, content description or test tag | `sharedUI/src/jvmTest` |
-| A screen's look | Roborazzi at compact, medium and expanded widths | `sharedUI/src/jvmTest` |
+| A screen's look | `ScreenshotTest` (Roborazzi) at compact, medium and expanded widths, light and dark | `sharedUI/src/jvmTest/kotlin/screenshots` |
 | A whole user flow on desktop | A verify-tyba journey (`.claude/skills/verify-tyba`) | `.claude/skills/verify-tyba/journeys` |
 | Android start-up and jank | Macrobenchmark (`./gradlew :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest`) | `baselineprofile` |
 | Code that reads untrusted input | A Jazzer fuzz test | the module's `jvmTest` |
 
+## Screen goldens
+`./gradlew :sharedUI:verifyScreenshots` (part of `check`, [ADR 0107](adr/0107-screenshot-goldens.md)) renders Feed, Library, Browse and Subscriptions at 411, 840 and 1440 dp, light and dark, and compares them with `sharedUI/src/jvmTest/screenshots/golden`. A failure writes the reference, the new image and a diff to `sharedUI/build/outputs/roborazzi`. After an intended change to a screen run `./gradlew :sharedUI:recordScreenshots`, look at the changed PNGs and commit them. To cover another screen add a test to `ScreenshotTest` that calls `every("name") { ...navigate... }`. Fonts, zone, locale and clock are pinned (`screenshots/fonts.conf`, the task's JVM arguments), so a golden is the same on every machine; `UiShots` (`./gradlew :desktopApp:shots`) remains the tool for looking at every screen by eye, it compares nothing.
+
+## Fuzz tests
+`sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, and subtitles. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
+
+In the normal `:sharedLogic:jvmTest` run (CI) Jazzer only replays the seeds in `sharedLogic/src/jvmTest/resources/<package>/<Class>Inputs/<method>/`, which takes seconds. To add a regression seed, copy the `crash-<sha>` file Jazzer writes into `sharedLogic` after a finding into that directory with a descriptive name, then fix the bug. Add a seed for each new input format a target should reach.
+
 No mocking libraries: write a fake in `testing` that behaves like the real thing.
+
+### Flows and properties
+- Turbine: `flow.test { assertEquals(a, awaitItem()); ...; ensureAllEventsConsumed() }` inside `runTest`. It waits on what the flow emits, so a test does not poll, yield in a loop or collect into a list by hand.
+- kotest-property runs inside `kotlin.test` (no Kotest runner): `checkAll(props(), Arb.string()) { ... }` inside `runTest`. `props()` (`sharedLogic/src/commonTest/kotlin/Property.kt`) fixes the seed and the iteration count, so a CI failure repeats locally and the test time stays flat. Keep the count low (25 to 60) when each iteration builds a `Library`.
+- Good properties: `decode(encode(x)) == x`, a parser fed any bytes or text only throws its own rejection type, and a value only the signer or the key holder could make is refused when changed. Examples: `PrefPropertyTest`, `BackupPropertyTest`, `OpmlPropertyTest`, `BridgePropertyTest`, `KeymapPropertyTest`.
 
 ## Hunting a bug
 1. Reproduce it in a failing test at the lowest layer that shows it (unit, then UI, then journey).
 2. Fix the code until the test passes, and keep the test.
-3. For a flaky test, run it in a loop (`./gradlew :<module>:jvmTest --tests <Test> --rerun`) and look for real time, unconfined dispatchers or shared state.
+3. Do not add a `waitUntil` for a row or pref Room loads. `testDatabase()` (`testing`) opens Room with `Dispatchers.Unconfined` as its query context, so a query, a write and the invalidation that re-runs a flow all run on the caller and `waitForIdle()` covers them; assert right after `setContent` and `waitForIdle()`. A `waitUntil` stays only for work the UI starts on its own, such as a network search, a recovery-code round trip or a clock-driven animation, and it states that cause in a `why:` comment. A new Room-backed screen test builds its library with `testLibrary()` and no wait; if it is flaky, the database was opened another way (`Room.databaseBuilder` without `setQueryCoroutineContext`) and that is the bug.
+4. For a flaky test, run it in a loop (`./gradlew :<module>:jvmTest --tests <Test> --rerun`) and look for real time, unconfined dispatchers or shared state.
 
 At runtime:
 - Coroutines: run with `-Dkotlinx.coroutines.debug` and use the IntelliJ coroutine view for stuck or leaked jobs.
 - Android: StrictMode and LeakCanary are on in debug builds; use the Layout Inspector (recomposition counts), the Database Inspector and the Profiler.
 - Desktop: JFR and JDK Mission Control for CPU, memory and threads.
 
-## On demand
-- Mutation testing: `./gradlew :sharedLogic:pitest`. It shows code the tests run but do not check.
-- Long fuzzing runs: Jazzer with a time budget (see #300).
-- Coverage: `./gradlew koverHtmlReport`; the stage thresholds are in `mstack.toml`.
+## Nightly
+- Mutation testing: `./gradlew :sharedLogic:pitest` runs PIT on the jvm target and writes `sharedLogic/build/reports/pitest/index.html`. It shows code the tests run but do not check. The nightly workflow runs it by package group, each with a threshold of killed mutants (`-Ppitest.threshold`, in the workflow's matrix) that fails the group below it; raise a group's threshold when its score rises. `library.*` and `rest` are informational (threshold 0) until their first score, and `sync.*` is not run because its mutation run does not finish (below). Narrow it with `-Ppitest.packages=subtitle.*,lock.*` (packages under `io.gitlab.marcosfariasdev.tyba.sharedlogic`). A full run on `sharedLogic` takes over 25 minutes on a shared machine, so run it by package. `HandoffTest` and `LoopbackRedirectTest` run in PIT like every other test (#339): their coverage run passes in one JVM, but their real sockets make every hanging mutant a slow TIMED_OUT, so `sync.*` takes 40 minutes or more. Run them one test class at a time with `-Ppitest.targetTests='*HandoffTest'`.
+  - `trackers.*` (4.5 minutes, includes `LoopbackRedirectTest`): 1432 mutants, 650 killed (45%), test strength 51%, line coverage 94%.
+  - `player.*` (42 minutes, includes `player.ControllerTest`): 5335 mutants, 2687 killed (50%), test strength 55%, line coverage 97%.
+  - `sync.*` with `-Ppitest.targetTests='*HandoffTest'`: the coverage run is green; the mutation run did not finish in 90 minutes (680+ timed-out mutants), so it has no score.
+  - First score (`subtitle.*,lock.*,crash.*`, 2 minutes): 1084 mutants, 604 killed (56%), test strength 59%, line coverage 97%.
+- Shrunk release builds: the `release-builds` job builds the unsigned R8 Android APKs (`./gradlew :androidApp:assembleRelease`) and the ProGuard desktop jars (`./gradlew :desktopApp:proguardReleaseJars`), then a smoke test starts the shrunk desktop jars under Xvfb for 45 seconds and fails on a missing class or member (`ClassNotFoundException`, `NoClassDefFoundError`, `NoSuchMethodError` and the like) or a JVM crash. The pull request gate does not run them, so a shrink break fails a night rather than a release.
+- Long fuzzing runs: `./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'`, every night in the nightly workflow, where the corpus lives in the runner's `/ci-cache`. `-Pfuzz` sets `JAZZER_FUZZ=1`, so every `@FuzzTest` mutates inputs for `FUZZ_TIME` (`sharedLogic/src/jvmTest/kotlin/fuzz/Untrusted.kt`, 30 seconds per target; Jazzer reads the budget from the annotation, so change the constant for a longer run). Each target is its own class (Jazzer runs one fuzz test per JVM), so the fuzz run forks a JVM per class; run one target with `--tests '*DecodeBackupFuzzTest'`. Jazzer keeps its corpus in the module's `.cifuzz-corpus` directory (ignored by git), so each run continues from the last.
+- Coverage: `./gradlew koverHtmlReport` for the report. `./gradlew coverageRatchet` (in CI) fails when a module's line or branch coverage drops below its floor in `config/coverage/floors.properties`. Raise the floor in the change that lifts the coverage; never lower it. Generated code (Compose resources, Room's implementations) is not counted.

@@ -207,7 +207,7 @@ class MediaLinksTest {
                 FeedItem(anime.source, "ep", anime.creatorId, "Alice: the anime", ContentType.VIDEO, "ep", "u", publishedAtMillis = 5),
                 FeedItem(yt.source, "mid", yt.creatorId, "Alice", ContentType.VIDEO, "mid", "u", publishedAtMillis = 3),
                 FeedItem(yt2.source, "bob", yt2.creatorId, "Bob", ContentType.VIDEO, "bob", "u", publishedAtMillis = 9),
-            )
+            ),
         )
         assertEquals(listOf("ep", "mid", "old"), lib.mediaLinkUploads(id).first().map { it.itemId })
     }
@@ -228,7 +228,7 @@ class MediaLinksTest {
                 FeedItem(yt.source, "v1", yt.creatorId, "Alice", ContentType.VIDEO, "v1", "u", publishedAtMillis = 3),
                 FeedItem(pt.source, "v2", pt.creatorId, "alice", ContentType.VIDEO, "v2", "u", publishedAtMillis = 2),
                 FeedItem(yt2.source, "v3", yt2.creatorId, "Bob", ContentType.VIDEO, "v3", "u", publishedAtMillis = 1),
-            )
+            ),
         )
         suspend fun ids() = lib.feed(FeedFilter(groupId = g)).first().map { it.itemId }
         assertEquals(listOf("v1"), ids())
@@ -285,8 +285,7 @@ class MediaLinksTest {
     @Test fun statsCountAChannelUnderItsLink() = runTest {
         val lib = seeded()
         val id = lib.newMediaLink(yt.asMember(), pt.asMember())
-        fun s(source: String, item: String, creator: String?, start: Long, watched: Long) =
-            WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
+        fun s(source: String, item: String, creator: String?, start: Long, watched: Long) = WatchSession(source, item, ContentType.VIDEO, item, creator, creator, start, start + watched, watched)
         val stats = watchStats(
             listOf(
                 s(yt.source, "a", yt.creatorId, 0, 60_000),

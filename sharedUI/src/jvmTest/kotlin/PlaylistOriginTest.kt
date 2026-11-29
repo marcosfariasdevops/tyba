@@ -6,11 +6,16 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_local
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.origin_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import org.jetbrains.compose.resources.getString
@@ -32,14 +37,14 @@ class PlaylistOriginTest {
         val local = runBlocking { getString(Res.string.origin_local) }
         val syncedPrefix = runBlocking { getString(Res.string.origin_synced, "", "").substringBefore(" · ") }
         setContent { TestHost(lib) { PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) } }
-        waitForIdle()
+        waitUntilAtLeastOneExists(hasContentDescription("S, ", substring = true), 10_000)
         onNode(hasContentDescription("S, ", substring = true)).performClick()
         waitForIdle()
         onNodeWithText("Chan").assertExists()
         onNode(hasText(syncedPrefix, substring = true)).assertExists()
         onNodeWithText(rename).assertDoesNotExist()
         onNodeWithContentDescription(back).performClick()
-        waitForIdle()
+        waitUntilAtLeastOneExists(hasContentDescription("L, ", substring = true), 10_000)
         onNode(hasContentDescription("L, ", substring = true)).performClick()
         waitForIdle()
         onNodeWithText(local).assertExists()

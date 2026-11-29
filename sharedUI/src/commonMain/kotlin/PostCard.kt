@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -40,7 +41,12 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_poll_votes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_comments
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_image
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_show_more
 import org.jetbrains.compose.resources.stringResource
 
 /** A read-only community post; the card opens the post's page in the browser. */
@@ -49,7 +55,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
     val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    OutlinedCard({ runCatching { uri.openUri(post.url) } }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
+    OutlinedCard({ uri.openWeb(post.url) }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
@@ -90,7 +96,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(c.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            c.votePercent?.let { Text("%.0f%%".format(it), style = MaterialTheme.typography.bodySmall, color = muted) }
+                            c.votePercent?.let { Text("%.0f%%".format(Locale.current.platformLocale, it), style = MaterialTheme.typography.bodySmall, color = muted) }
                         }
                         c.votePercent?.let { LinearProgressIndicator({ (it / 100).toFloat().coerceIn(0f, 1f) }, Modifier.fillMaxWidth()) }
                     }

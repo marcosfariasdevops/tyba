@@ -35,7 +35,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +100,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.visibleLocalChannelItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_playlist_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_local_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribers
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_community
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_live
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_playlists
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_shorts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_tab_videos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_uploads
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_part_of
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -136,6 +162,7 @@ private fun CreatorTab.label() = stringResource(
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
 @Composable
+@ReadOnlyComposable
 private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
 
 /** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
@@ -339,8 +366,9 @@ internal fun rememberChannelBody(library: Library, source: String, creatorId: St
     val more by holder.more.collectAsState()
     val tabs by holder.tabs.collectAsState()
     val uploads = info.uploads
-    LaunchedEffect(holder, info) {
+    DisposableEffect(holder, info) {
         info?.takeIf { it.uploads == ChannelUploads.REMOTE }?.let { holder.setTabs(it.tabs, CreatorTab.entries.firstOrNull { it.name == savedTab }) }
+        onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsState().value
     val state = tab?.let { holder.state(it).collectAsState().value }
@@ -391,7 +419,7 @@ internal fun LazyGridScope.channelBody(
                             Modifier.padding(horizontal = Spacing.md),
                             maxLines = 1,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (t == b.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (t == b.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

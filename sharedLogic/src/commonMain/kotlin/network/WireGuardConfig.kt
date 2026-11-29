@@ -34,8 +34,7 @@ private const val DEFAULT_KEEPALIVE = 25
 
 private fun validKey(text: String): Boolean = runCatching { Base64.getDecoder().decode(text).size == 32 }.getOrDefault(false)
 
-private fun Map<String, List<String>>.list(key: String): List<String> =
-    this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+private fun Map<String, List<String>>.list(key: String): List<String> = this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
 
 /**
  * Reads a wg-quick style file with one peer. Keys the tunnel does not use (PostUp, PreDown, Table, SaveConfig, ListenPort and the rest)
@@ -44,23 +43,28 @@ private fun Map<String, List<String>>.list(key: String): List<String> =
 public fun parseWireGuardConfig(name: String, text: String): WireGuardConfig {
     if (text.toByteArray().size > MAX_CONFIG_BYTES) throw WireGuardConfigException(ConfigProblem.TOO_LARGE)
     var seenInterface = false
-    var current: MutableMap<String, MutableList<String>>? = null
+    var section: String? = null
     val iface = mutableMapOf<String, MutableList<String>>()
     val peers = mutableListOf<MutableMap<String, MutableList<String>>>()
+    fun current() = when (section) {
+        "interface" -> iface
+        "peer" -> peers.last()
+        else -> null
+    }
     for (raw in text.lineSequence()) {
         val line = raw.substringBefore('#').substringBefore(';').trim()
         if (line.isEmpty()) continue
         if (line.startsWith("[") && line.endsWith("]")) {
-            current = when (line.substring(1, line.length - 1).trim().lowercase()) {
-                "interface" -> iface.also { seenInterface = true }
-                "peer" -> mutableMapOf<String, MutableList<String>>().also { peers += it }
+            section = when (line.substring(1, line.length - 1).trim().lowercase()) {
+                "interface" -> "interface".also { seenInterface = true }
+                "peer" -> "peer".also { peers += mutableMapOf<String, MutableList<String>>() }
                 else -> null
             }
             continue
         }
         val eq = line.indexOf('=')
         if (eq < 0) continue
-        current?.getOrPut(line.substring(0, eq).trim().lowercase()) { mutableListOf() }?.add(line.substring(eq + 1).trim())
+        current()?.getOrPut(line.substring(0, eq).trim().lowercase()) { mutableListOf() }?.add(line.substring(eq + 1).trim())
     }
     if (!seenInterface) throw WireGuardConfigException(ConfigProblem.NO_INTERFACE)
     val privateKey = iface["privatekey"]?.firstOrNull()?.takeIf { it.isNotEmpty() } ?: throw WireGuardConfigException(ConfigProblem.NO_PRIVATE_KEY)
@@ -101,7 +105,7 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
  */
 internal fun WireGuardConfig.wireproxyConfig(endpoint: InetAddress, socksPort: Int, user: String, password: String): String {
-    val host = endpoint.hostAddress.substringBefore('%')
+    val host = endpoint.hostAddress!!.substringBefore('%')
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
@@ -132,8 +136,7 @@ public fun looksLikeWireGuardConfig(text: String): Boolean {
 }
 
 /** A file name for a config read from a QR code (#224): the peer's endpoint host plus ".conf", or "QR code.conf" when [text] does not parse. */
-public fun qrServerName(text: String): String =
-    runCatching { parseWireGuardConfig("", text).peer.endpointHost + ".conf" }.getOrDefault("QR code.conf")
+public fun qrServerName(text: String): String = runCatching { parseWireGuardConfig("", text).peer.endpointHost + ".conf" }.getOrDefault("QR code.conf")
 
 /** A name for a server imported from [fileName]: the file name without ".conf", at most 64 characters, unique among [taken]. */
 public fun serverName(fileName: String, taken: Collection<String>): String {

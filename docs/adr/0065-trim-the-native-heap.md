@@ -20,5 +20,5 @@ So most of the growth was glibc holding on to freed memory, in the arenas of thr
 
 ## Consequences
 - Linux builds give freed native memory back within 30 s; the cost is a few ms of a background thread every 30 s.
-- Only glibc can trim: on Windows and macOS HotSpot turns the flag off and logs a warning line at start. `scripts/portable.sh`, which builds only those two, leaves it out.
+- Only glibc can trim: on Windows and macOS HotSpot turns the flag off and logs a warning line at start. `scripts/package/portable.sh`, which builds only those two, leaves it out.
 - The about 400 MB native and 380 MB JVM baseline that remains is not growth; shrinking it (Skia's caches, decoded images, metaspace) is separate work.

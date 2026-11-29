@@ -19,16 +19,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_connect
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_disconnect
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_disconnect_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_disconnect_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_not_connected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_sign_in_again
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_signed_in
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_waiting
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The tracker clients of this build; null where a build has none, which reads as "not available". */
+// why: null where a build has no tracker clients, which reads as "not available".
 internal val LocalTrackerConfig = staticCompositionLocalOf<TrackerConfig?> { null }
 
-/** One row per tracker: sign in, wait for the browser, or sign out (ADR 0097). */
+// why: one row per tracker, signing in via the browser (ADR 0097).
 @Composable
 internal fun TrackerRows(library: Library) {
     SettingNote(stringResource(Res.string.trackers_privacy))
@@ -74,7 +86,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         val ok = try {
                             // why: the receiver binds before the browser opens, so the redirect cannot arrive early
                             val receiver = LoopbackRedirect()
-                            uri.openUri(url)
+                            uri.openWeb(url)
                             receiver.await()?.let { library.trackerLogin.complete(it) } is TrackerLoginResult.SignedIn
                         } catch (e: CancellationException) {
                             throw e
@@ -85,7 +97,7 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
                         waiting = null
                     }
                 } else {
-                    uri.openUri(url)
+                    uri.openWeb(url)
                 }
             }, Modifier.testTag("tracker-connect-${service.scheme}")) { Text(stringResource(Res.string.trackers_connect)) }
 
@@ -103,4 +115,9 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
             onDismiss = { confirm = false },
         )
     }
+}
+
+@Composable
+internal fun TrackerSettings(library: Library, shown: SettingsSection?) {
+    Section(SettingsSection.TRACKERS, shown) { TrackerRows(library) }
 }

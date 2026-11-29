@@ -55,8 +55,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackingStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.stats_label_value
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_completed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_entries
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_lists
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_mean
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_rated
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_rated_mean
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_scores
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_works
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats_years
 import org.jetbrains.compose.resources.stringResource
+import java.util.Locale
 
 /**
  * ADR 0070, #147: Statistics. Four figures as tiles, the lists as a donut beside its legend, then how scores spread and works
@@ -229,8 +243,9 @@ private fun Columns(values: List<Pair<String, Int>>, height: Dp = 160.dp) {
     Column {
         Row(Modifier.fillMaxWidth().height(height), verticalAlignment = Alignment.Bottom) {
             values.forEach { (label, n) ->
+                val text = stringResource(Res.string.stats_label_value, label, n.toString())
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = "$label: $n" },
+                    Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) { contentDescription = text },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
                 ) {
@@ -261,9 +276,9 @@ private fun percent(n: Int, total: Int): String = if (total == 0) "0%" else "${1
 /** The mean in the scale's own terms, with one decimal where the scale has whole steps. */
 private fun meanScore(mean: Double, scale: ScoreScale): String = when (scale) {
     ScoreScale.POINT_100 -> mean.toInt().toString()
-    ScoreScale.STARS_5 -> "%.1f".format(mean / 20)
+    ScoreScale.STARS_5 -> "%.1f".format(Locale.getDefault(), mean / 20)
     ScoreScale.FACES_3 -> scale.format(mean.toInt())
-    else -> "%.1f".format(mean / 10)
+    else -> "%.1f".format(Locale.getDefault(), mean / 10)
 }
 
 @Composable

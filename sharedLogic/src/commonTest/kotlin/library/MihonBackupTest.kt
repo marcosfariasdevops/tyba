@@ -11,8 +11,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MihonBackupTest {
-    private fun ext(id: String, name: String = id, domains: List<String> = emptyList(), sources: List<String> = emptyList()) =
-        ExtensionDomains(id, name, domains, sources)
+    private fun ext(id: String, name: String = id, domains: List<String> = emptyList(), sources: List<String> = emptyList()) = ExtensionDomains(id, name, domains, sources)
 
     @Test fun readsTheFieldsTheImportNeeds() {
         val b = decodeMihonBackup(sampleMihonBackup())
@@ -73,6 +72,10 @@ class MihonBackupTest {
         val out = ByteArrayOutputStream()
         GZIPOutputStream(out).use { it.write(ByteArray(64) { 0xFF.toByte() }) }
         assertFailsWith<BackupRejected> { decodeMihonBackup(out.toByteArray()) }
+    }
+
+    @Test fun aTruncatedGzipHeaderIsRejected() {
+        for (n in 2..17) assertFailsWith<BackupRejected> { decodeMihonBackup(byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(n - 2)) }
     }
 
     @Test fun aFileTooLargeIsRejected() {

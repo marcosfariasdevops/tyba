@@ -14,5 +14,5 @@ JetBrains changed the default Kotlin Multiplatform project structure to match AG
 - **Keep `:android` and `:desktop`.** They work, but every guide and new project now uses the `*App` names, so the build looks different from the documentation.
 
 ## Consequences
-- The build, scripts, CI, the Flatpak manifest, the skills and the READMEs name the new modules. Feature plans in `docs/features` and earlier ADRs keep the old names as they were written.
-- The release APKs come out as `androidApp-<abi>-release-unsigned.apk`. `scripts/dist.sh` renames them to `tyba-<version>-android-<abi>.apk` as before.
+- The build, scripts, CI, the Flatpak manifest, the skills and the READMEs name the new modules. Feature plans (since removed, #305) and earlier ADRs keep the old names as they were written.
+- The release APKs come out as `androidApp-<abi>-release-unsigned.apk`. The release script renames them to `tyba-<version>-android-<abi>.apk` as before.

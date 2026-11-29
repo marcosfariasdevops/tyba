@@ -1,6 +1,6 @@
 # 0038: Android can stay reachable in the background
 
-Status: accepted, 2026-11-22. Amends [0028](0028-device-sync.md). Issue #73. Amended by [0092](0092-sync-on-battery.md): lighter locks, network policy and battery saver.
+Status: accepted, 2026-11-22. Amends [0028](0028-device-sync.md). Issue #73. Amended by [0102](0102-sync-on-battery.md): lighter locks, network policy and battery saver.
 
 ## Context
 ADR 0028 runs sync on Android only while the app is on screen (and a minute after) and before each background new-upload check, because Doze does not let an app keep a listening socket. That suits a phone that only follows the desktop. It does not suit a tablet or a spare phone left at home as the always-on member of the group, nor a phone that should relay a source for another device (ADR 0037).

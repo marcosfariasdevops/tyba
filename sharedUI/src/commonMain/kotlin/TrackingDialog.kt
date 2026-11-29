@@ -64,6 +64,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
@@ -71,8 +72,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +104,42 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.withTags
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_date_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_follow_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_no_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_notes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_less
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeats_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_started
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_add_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_1
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_2
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_3
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_4
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_6
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_7
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_8
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_word_9
 import org.jetbrains.compose.resources.stringResource
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -200,7 +236,7 @@ internal fun LibraryDialog(
             }
         }
     } else {
-        ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Column(content = body) }
+        ModalBottomSheet(onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) { Column(content = body) }
     }
     picking?.let { started ->
         DatePick((if (started) row.startedOn else row.finishedOn) ?: today, { picking = null }) { d ->
@@ -381,7 +417,7 @@ private fun ScoreSlider(score: Int?, scale: ScoreScale, onChange: (Int?) -> Unit
     )
     if (max <= 10) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {}) {
-            (0..max).forEach { i ->
+            for (i in 0..max) {
                 Text(
                     if (i == 0) "–" else i.toString(),
                     Modifier.weight(1f),
@@ -452,8 +488,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     }
 }
 
-private fun formatDate(iso: String): String =
-    runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
+private fun formatDate(iso: String): String = runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

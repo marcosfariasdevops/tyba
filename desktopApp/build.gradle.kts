@@ -13,6 +13,8 @@ plugins {
 dependencies {
     implementation(projects.sharedUI)
     implementation(compose.desktop.currentOs)
+    // why: decodeToSvgPainter draws the window icon, now that loadSvgPainter is deprecated
+    implementation(libs.compose.components.resources)
     // why: compose.desktop.currentOs no longer brings the Swing Main dispatcher, so the app crashed at startup
     implementation(libs.coroutines.swing)
     // why: mpv_kmp's Gradle plugin only bundles host libmpv; the Flatpak builds libmpv into /app/lib instead.
@@ -26,7 +28,7 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
-    // why: UiShots (scripts/shots.sh) renders the real App offscreen with an in-memory Room library
+    // why: UiShots (:desktopApp:shots) renders the real App offscreen with an in-memory Room library
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.room.runtime)
     testImplementation(libs.coroutines.test)
@@ -37,7 +39,7 @@ dependencies {
     testImplementation(libs.bouncycastle)
 }
 
-// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (scripts/shots.sh)
+// why: UiShots needs a display-less render of ~60 frames; keep it out of `check`, run it with `./gradlew :desktopApp:shots` (-Pshots=<glob> for some)
 tasks.test {
     filter.excludeTestsMatching("*.shots.*")
     filter.excludeTestsMatching("*.verify.*")
@@ -71,7 +73,7 @@ tasks.register<Test>("journey") {
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
-// the rest is what :desktopApp:suggestRuntimeModules lists. scripts/portable.sh links the same list.
+// the rest is what :desktopApp:suggestRuntimeModules lists. scripts/package/portable.sh links the same list.
 // why: jdk.management registers the DiagnosticCommand MBean the memory diagnostics read native memory tracking through, and without jdk.jfr
 // JDK 25 exposes only jfrConfigure on it (ADR 0063)
 val runtimeModules = listOf("java.desktop", "java.instrument", "java.management", "java.sql", "jdk.jfr", "jdk.management", "jdk.security.auth", "jdk.unsupported")
@@ -128,7 +130,7 @@ val proguardJdk = tasks.register("proguardJdk") {
     doLast {
         out.get().asFile.writeText(
             dir.get().asFile.listFiles()!!.filter { it.name.endsWith(".jmod") }.sorted()
-                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n"
+                .joinToString("\n") { "-libraryjars '${it.absolutePath}'(!**.jar;!module-info.class)" } + "\n",
         )
     }
 }
@@ -164,10 +166,10 @@ compose.desktop {
         jvmArgs("-Djna.library.path=/app/lib", "-Dmpv.kmp.native.dir=/app/lib")
         // why: with no cap the heap grows to a quarter of RAM and never gives it back (1.9-3 GB measured, #8); 512m held at 2000 subscriptions
         // with no OOM, so 768m leaves headroom for image decodes. The periodic GC and free ratios return idle heap to the OS.
-        // Keep scripts/portable.sh (which bypasses jvmArgs) in step.
+        // Keep scripts/package/portable.sh (which bypasses jvmArgs) in step.
         jvmArgs("-Xmx768m", "-XX:G1PeriodicGCInterval=60000", "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=30", "-XX:+UseCompactObjectHeaders")
         // why: glibc keeps memory that Skia, Coil, QuickJS and mpv free, so resident size climbed to 1.3 GB and stayed after playback closed;
-        // a malloc_trim every 30 s gave back 50-230 MB each time (ADR 0065). Only glibc trims, so scripts/portable.sh (Windows, macOS) leaves it out.
+        // a malloc_trim every 30 s gave back 50-230 MB each time (ADR 0065). Only glibc trims, so scripts/package/portable.sh (Windows, macOS) leaves it out.
         jvmArgs("-XX:TrimNativeHeapInterval=30000")
         // why: JDK 25 warns on, and a later JDK blocks, native calls (System.loadLibrary from bundled SQLite, JNA, Skiko) without it
         jvmArgs("--enable-native-access=ALL-UNNAMED")
@@ -189,7 +191,7 @@ compose.desktop {
     }
 }
 
-// scripts/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
+// scripts/package/portable.sh: the release jars for another OS, with that OS's Skia in place of this host's, and a runtime linked from that
 // OS's jmods (jpackage builds only for its own OS)
 val jlink = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(libs.versions.jdk.get().toInt()) }.map { it.metadata.installationPath.file("bin/jlink") }
 mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64"), "macos-x64" to ("mac" to "x64")).forEach { (target, jdk) ->
@@ -228,9 +230,9 @@ mapOf("windows-x64" to ("windows" to "x64"), "macos-arm64" to ("mac" to "aarch64
                 listOf(
                     "--module-path", modulePath.get().asFile.path, "--add-modules", modules.joinToString(","),
                     // why: --strip-debug also strips native symbols with this host's objcopy, which cannot read Windows or macOS binaries
-                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path
+                    "--strip-java-debug-attributes", "--no-header-files", "--no-man-pages", "--output", out.get().asFile.path,
                 )
-            }
+            },
         )
     }
 }

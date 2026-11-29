@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -7,16 +8,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Builtin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemAction.Download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,7 +36,7 @@ class ItemActionsTest {
 
     private fun off() = BuiltinPlaylist.entries.map { Builtin(it, false) }
 
-    private fun actions(lib: Library) = ItemActions(lib, DownloadManager(lib, FakeHost(Files.createTempDirectory("ia").toFile())))
+    private fun actions(lib: Library) = ItemActions(lib, DownloadManager(lib, FakeDownloadHost(Files.createTempDirectory("ia").toFile())))
 
     @Test fun downloadOfferTable() {
         val single = DownloadChoice.Single(Stream("u", StreamKind.PROGRESSIVE))
@@ -201,20 +199,13 @@ class ItemActionsTest {
 
     @Test fun stateFollowsLibrary() = runTest {
         val lib = testLibrary()
-        val seen = mutableListOf<ItemState>()
-        backgroundScope.launch { lib.itemState(item(), ItemContext.Menu(channel = false)).toList(seen) }
-        suspend fun await(n: Int) {
-            while (seen.size < n) yield()
+        lib.itemState(item(), ItemContext.Menu(channel = false)).test {
+            assertEquals(ItemState(), awaitItem())
+            lib.toggleBuiltin(BuiltinPlaylist.LIKED, item())
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED)), awaitItem())
+            lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
+            assertEquals(ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED)), awaitItem())
+            ensureAllEventsConsumed()
         }
-        await(1)
-        lib.toggleBuiltin(BuiltinPlaylist.LIKED, item())
-        await(2)
-        lib.db.downloads().upsert(row(DownloadStatus.QUEUED))
-        await(3)
-        yield()
-        assertEquals(
-            listOf(ItemState(), ItemState(setOf(BuiltinPlaylist.LIKED)), ItemState(setOf(BuiltinPlaylist.LIKED), row(DownloadStatus.QUEUED))),
-            seen.toList(),
-        )
     }
 }

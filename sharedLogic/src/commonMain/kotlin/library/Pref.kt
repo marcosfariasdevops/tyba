@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -9,7 +11,8 @@ import kotlinx.coroutines.flow.stateIn
 /** Where a setting lives: [DEVICE] stays on this device (backups neither export nor restore it); [SYNCED] travels in backups. */
 public enum class PrefScope {
     DEVICE,
-    SYNCED;
+    SYNCED,
+    ;
 
     public companion object {
         /** The scope of a stored row, read from its key, so rows without a [Pref] (older or unknown keys) follow the same rule. */
@@ -44,15 +47,29 @@ public fun <T> Library.pref(p: Pref<T>): Flow<T> = db.settings().observe(p.key).
  * Use [pref] where no frame is drawn. The default stands only until the library has loaded its rows, which the first call starts.
  */
 public fun <T> Library.prefState(p: Pref<T>): StateFlow<T> {
-    fun read(rows: Map<String, String>?): T = rows?.get(p.key)?.let(p.decode) ?: p.default
+    fun read(rows: Map<String, String>?): T = rows.read(p)
     // why: WhileSubscribed, so a screen that is gone does not keep a collector on the rows
     return prefRows.map(::read).stateIn(scope, SharingStarted.WhileSubscribed(5_000), read(prefRows.value))
 }
+
+internal fun <T> Map<String, String>?.read(p: Pref<T>): T = this?.get(p.key)?.let(p.decode) ?: p.default
 
 /** Whether [prefState] reads the stored values; the first call starts loading them. */
 internal val Library.prefsLoaded: Boolean get() = prefRows.value != null
 
 public suspend fun <T> Library.prefValue(p: Pref<T>): T = db.settings().get(p.key)?.let(p.decode) ?: p.default
+
+/** Writes [value] only while [p] still holds [expected], in one write transaction; false when it changed meanwhile. */
+public suspend fun <T> Library.setIf(p: Pref<T>, expected: T, value: T): Boolean = db.useWriterConnection { tx ->
+    tx.immediateTransaction {
+        if (prefValue(p) != expected) {
+            false
+        } else {
+            set(p, value)
+            true
+        }
+    }
+}
 
 /** The default deletes the key. */
 public suspend fun <T> Library.set(p: Pref<T>, value: T) {
@@ -66,7 +83,6 @@ public fun stringPref(key: String, scope: PrefScope, default: String = ""): Pref
 /** Null (the default) deletes the key. */
 public fun optionalStringPref(key: String, scope: PrefScope): Pref<String?> = Pref(key, scope, null, { it.orEmpty() }) { it }
 
-public inline fun <reified E : Enum<E>> enumPref(key: String, scope: PrefScope, default: E): Pref<E> =
-    Pref(key, scope, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
+public inline fun <reified E : Enum<E>> enumPref(key: String, scope: PrefScope, default: E): Pref<E> = Pref(key, scope, default, { it.name }) { v -> enumValues<E>().firstOrNull { it.name == v } }
 
 public val Pref<*>.deviceOnly: Boolean get() = scope == PrefScope.DEVICE

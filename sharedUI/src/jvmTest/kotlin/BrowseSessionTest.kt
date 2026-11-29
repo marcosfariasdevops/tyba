@@ -1,12 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BrowseSessionTest {
-    private fun session() = BrowseSession(testLibrary(), CoroutineScope(Dispatchers.Unconfined))
+    private fun session() = BrowseSession(testLibrary(), CoroutineScope(UnconfinedTestDispatcher()))
 
     @Test fun enteringAnotherPlaceDropsTheSearchOfTheFirst() {
         val s = session()

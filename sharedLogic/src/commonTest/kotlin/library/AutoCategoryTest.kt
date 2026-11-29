@@ -1,17 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,12 +41,11 @@ class AutoCategoryTest {
         db.feed().upsertAll(
             newestFirst.mapIndexed { i, c ->
                 FeedItem("test.ext", "$id:$c:$i", id, id, ContentType.VIDEO, c, "u", publishedAtMillis = (newestFirst.size - i).toLong())
-            }
+            },
         )
     }
 
-    private suspend fun Library.groupOf(id: String) =
-        db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
+    private suspend fun Library.groupOf(id: String) = db.groups().listMembers().filter { it.creatorId == id }.map { m -> db.groups().get(m.groupId)!!.name }
 
     @Test fun aSubscriptionRemovedBeforeTheFlushIsNotFiled() = runBlocking<Unit> {
         val l = library()
@@ -205,14 +200,14 @@ class AutoCategoryTest {
         val l = library(on = false, videos = true)
         val n = 120
         l.subWith("a", *Array(n) { if (it % 3 == 0) "Music" else "Gaming" })
-        val emissions = AtomicInteger()
-        val watch = launch(Dispatchers.Default) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).collect { emissions.incrementAndGet() } }
-        l.categorizePending()
-        assertEquals(n, l.db.itemCategories().observe().first().size)
-        withTimeout(5_000) { l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).first { it.size == n * 2 / 3 } }
-        delay(300)
-        watch.cancel()
-        assertTrue(emissions.get() <= 2 + n / WRITE_BATCH + 2, "feed emitted ${emissions.get()} times for $n items")
+        l.feed(FeedFilter(categories = setOf("Gaming")), limit = n).test {
+            l.categorizePending()
+            assertEquals(n, l.db.itemCategories().observe().first().size)
+            var emissions = 1
+            while (awaitItem().size != n * 2 / 3) emissions++
+            expectNoEvents()
+            assertTrue(emissions <= 2 + n / WRITE_BATCH + 2, "feed emitted $emissions times for $n items")
+        }
         assertEquals(listOf("Gaming", "Music"), l.feedCategories().first())
     }
 

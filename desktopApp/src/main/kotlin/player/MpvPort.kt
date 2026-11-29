@@ -45,10 +45,21 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
     }
 
     override fun get(name: String) = ready.let { mpv.getProperty(name) }
-    override fun set(name: String, value: String) { ready; mpv.setProperty(name, value) }
-    override fun command(c: String) { ready; mpv.commandString(c) }
-    override fun load(path: String) { ready; mpv.load(path) }
-    override fun stop() { mpv.stop() }
+    override fun set(name: String, value: String) {
+        ready
+        mpv.setProperty(name, value)
+    }
+    override fun command(c: String) {
+        ready
+        mpv.commandString(c)
+    }
+    override fun load(path: String) {
+        ready
+        mpv.load(path)
+    }
+    override fun stop() {
+        mpv.stop()
+    }
     override fun close() {
         renderer.release()
         local.close()

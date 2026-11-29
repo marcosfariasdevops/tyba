@@ -126,9 +126,9 @@ public fun matchGroups(items: List<FeedItem>): List<List<FeedItem>> {
     val groups = ArrayList<MutableList<Norm>>()
     var open = 0
     for (c in sorted) {
-        val p = c.published!!
+        val p = checkNotNull(c.published)
         // why: sorted by date, so a group whose first item is older than the window can take nothing more
-        while (open < groups.size && p - groups[open][0].published!! > MATCH_PUBLISHED_MILLIS) open++
+        while (open < groups.size && p - checkNotNull(groups[open][0].published) > MATCH_PUBLISHED_MILLIS) open++
         var joined = false
         for (i in open until groups.size) {
             val g = groups[i]
@@ -281,9 +281,8 @@ public fun seriesCandidates(subscriptions: List<Subscription>, links: MediaLinks
  * A series' content type: the most common type of its feed [items], else the type cached on its member rows in [links]; null when
  * neither knows (Subscription has no type of its own).
  */
-public fun seriesType(series: Subscription, items: List<FeedItem>, links: MediaLinks): ContentType? =
-    items.groupingBy { it.type }.eachCount().maxByOrNull { it.value }?.key
-        ?: links.of(series.memberKey).firstNotNullOfOrNull { l -> l.members.firstOrNull { it.key == series.memberKey }?.member?.type }
+public fun seriesType(series: Subscription, items: List<FeedItem>, links: MediaLinks): ContentType? = items.groupingBy { it.type }.eachCount().maxByOrNull { it.value }?.key
+    ?: links.of(series.memberKey).firstNotNullOfOrNull { l -> l.members.firstOrNull { it.key == series.memberKey }?.member?.type }
 
 /**
  * [pair] (from [seriesCandidates]) as a suggestion, its types [typeA] and [typeB] ([seriesType]): on one source only when both types

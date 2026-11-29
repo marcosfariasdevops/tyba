@@ -12,9 +12,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -52,6 +52,10 @@ class WorkLanguagesTest {
         assertEquals(listOf("pt-br"), effectiveWorkLanguages("PT-BR", global, listOf("ja", "pt-br")))
     }
 
+    @Test fun aPickKeepsItsOwnOrder() {
+        assertEquals(listOf("en", "ja"), effectiveWorkLanguages("en,ja", global, listOf("ja", "en")))
+    }
+
     @Test fun aPickTheWorkNoLongerListsFallsBackToTheDefault() {
         assertEquals(listOf("en"), effectiveWorkLanguages("ko", global, listOf("ja", "en")))
     }
@@ -71,7 +75,7 @@ class WorkLanguagesTest {
         val l = Library(
             testDatabase(),
             extensionHttp = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "{}") },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
         )
         val mb = lenientJson.encodeToString(manifest())
         runBlocking {

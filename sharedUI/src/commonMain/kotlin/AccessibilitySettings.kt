@@ -41,7 +41,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_animations_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_cc_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_double
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_hc_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_intensity_light
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_intensity_medium
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_intensity_strong
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_mac_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_on_any
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_os_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_cc_scope_whole
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -54,7 +72,7 @@ private fun animationLabels() = listOf(
 @Composable
 internal fun AccessibilitySettings(library: Library, shown: SettingsSection?) {
     val contrast = rememberPref(library, HighContrastPref)
-    val os = systemColorCorrection()
+    val os = systemColorCorrection(library.ioDispatcher)
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
         SwitchRow(Setting.a11yHighContrast, library)

@@ -10,7 +10,7 @@ import okhttp3.OkHttpClient
  * A loopback HTTP proxy on this device whose every connection is a tunnel through the peer [deviceId] (ADR 0037).
  * A connection fails while that peer is not connected or does not relay; it never goes out directly.
  */
-public class RelayProxy internal constructor(public val deviceId: String, public val deviceName: String, private val proxy: LoopbackProxy) {
+public class RelayProxy(public val deviceId: String, public val deviceName: String, private val proxy: LoopbackProxy) {
     /** The proxy URL with its login, for mpv's http-proxy and ffmpeg's http_proxy. */
     public val url: String get() = proxy.address()
 

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class ApiV17Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.17.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.33.0")) }
     }
 
     private val code = """
@@ -31,8 +31,7 @@ class ApiV17Test {
     };
     """
 
-    private suspend fun rt(c: String = code, sources: List<SourceSpec> = emptyList()) =
-        ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.17.0").copy(sources = sources), c), { error("no http") }, MemoryStore())
+    private suspend fun rt(c: String = code, sources: List<SourceSpec> = emptyList()) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.17.0").copy(sources = sources), c), { error("no http") }, MemoryStore())
 
     @Test fun resolvesEachKind() = runTest {
         rt().use { r ->

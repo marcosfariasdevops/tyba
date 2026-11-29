@@ -9,11 +9,12 @@ import kotlin.test.assertTrue
 
 class OAuthTest {
     @Test fun aniListAuthorizeUrlCarriesClientAndTokenType() {
-        val url = Url(aniListAuthorizeUrl("abc"))
+        val url = Url(aniListAuthorizeUrl("abc", "st"))
         assertEquals("anilist.co", url.host)
         assertEquals("/api/v2/oauth/authorize", url.encodedPath)
         assertEquals("abc", url.parameters["client_id"])
         assertEquals("token", url.parameters["response_type"])
+        assertEquals("st", url.parameters["state"])
     }
 
     @Test fun malAuthorizeUrlCarriesPkcePlain() {
@@ -31,7 +32,7 @@ class OAuthTest {
     @Test fun verifierLengthAndAlphabet() {
         val v = pkceVerifier()
         assertTrue(v.length in 43..128)
-        assertTrue(v.all { it.isLetterOrDigit() && it.code < 128 || it in "-._~" })
+        assertTrue(v.all { (it.isLetterOrDigit() && it.code < 128) || it in "-._~" })
         assertNotEquals(v, pkceVerifier())
     }
 
@@ -39,6 +40,11 @@ class OAuthTest {
         val tail = "#access_token=abc&token_type=Bearer&expires_in=31536000"
         assertEquals("abc" to 31536000L, aniListTokenFrom(TrackerRedirects.DESKTOP + tail))
         assertEquals("abc" to 31536000L, aniListTokenFrom(TrackerRedirects.ANILIST_ANDROID + tail))
+    }
+
+    @Test fun aniListStateFromFragment() {
+        assertEquals("s1", aniListStateFrom(TrackerRedirects.DESKTOP + "#access_token=abc&state=s1"))
+        assertNull(aniListStateFrom(TrackerRedirects.DESKTOP + "#access_token=abc"))
     }
 
     @Test fun aniListTokenAbsent() {

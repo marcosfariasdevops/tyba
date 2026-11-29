@@ -39,7 +39,7 @@ class BackupMappingTest {
             DownloadEntry(
                 "rss", "d", ContentType.MUSIC, "D", "http://d", "dc", "dn", "dt", 41, DownloadKind.ARCHIVE, DownloadStatus.DONE, true, 720, true, file.path, 42,
                 downloadedBytes = 43, totalBytes = 44, attempts = 3, retryAtMillis = 45, error = "e", detailJson = "{1}", subtitlesJson = "[2]", createdAtMillis = 46, completedAtMillis = 47, thumbnails = SIZES,
-            )
+            ),
         )
         src.db.playlists().insert(Playlist(name = "Synced", createdAtMillis = 51, remoteSource = "youtube", remoteId = "PL", syncedAtMillis = 52, remoteCreatorId = "uc", remoteCreatorName = "own", remoteCreatorAvatar = "http://av"))
         src.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("rss", "pi", ContentType.MUSIC, "PI", "http://pi", "pc", "pn", "pt", 61, thumbnails = SIZES))
@@ -59,7 +59,7 @@ class BackupMappingTest {
         src.db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "sr", "anilist", "r1", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
         val dst = testLibrary()
         val t0 = src.clock()
-        dst.restoreBackup(src.exportBackup())
+        dst.restoreTrustingRepos(src.exportBackup())
 
         assertEquals(src.db.subscriptions().list().map { it.copy(lastRefreshMillis = null, lastError = null) }, dst.db.subscriptions().list())
         assertEquals(src.db.groups().list().map { it.copy(id = 0) }, dst.db.groups().list().map { it.copy(id = 0) })

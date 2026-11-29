@@ -54,7 +54,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.entry_chapter_short
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_unknown
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_matches
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_paused_notice
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_collapse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_run_expand
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_tab_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_today
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_yesterday
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -238,9 +259,9 @@ private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
     e.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
 )
 
-private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${r.latest.entry!!.seriesId}/${r.latest.itemId}"
+private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${checkNotNull(r.latest.entry).seriesId}/${r.latest.itemId}"
 
-/** "1–5, 8": [numbers] sorted, those within 1.0 of each other joined as ranges with an en dash; unknown numbers are left out. */
+// why: chapters within 1.0 of each other read as one range ("1–5, 8"); unknown numbers are left out.
 internal fun chapterRangesText(numbers: List<Double?>): String {
     val sorted = numbers.filterNotNull().distinct().sorted()
     if (sorted.isEmpty()) return ""
@@ -260,7 +281,6 @@ internal fun chapterRangesText(numbers: List<Double?>): String {
     return ranges.joinToString(", ") { (a, b) -> if (a == b) entryNumberText(a) else "${entryNumberText(a)}–${entryNumberText(b)}" }
 }
 
-/** A run's label ("Ch. 1–5, 8 · 6 chapters" when it has gaps) and the latest chapter's page, beside its cover. */
 @Composable
 private fun runFacts(r: HistoryRow.Run): List<CardFact> {
     val numbers = r.entries.map { it.entry?.number }

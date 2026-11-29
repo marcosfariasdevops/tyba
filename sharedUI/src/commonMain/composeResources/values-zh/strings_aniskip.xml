@@ -1,0 +1,8 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="settings_aniskip_hint">动漫的片头和片尾时间，开启前保持关闭</string>
+    <string name="aniskip_enable">使用 AniSkip</string>
+    <string name="aniskip_enable_hint">由社区提供的动漫剧集片头、片尾和前情回顾时间</string>
+    <string name="aniskip_privacy">开启后，对于关联到 MyAnimeList 或 AniList 的作品，AniSkip 会收到你播放的每一集动漫的 MyAnimeList ID 和集数。对于 AniList 关联，会先向 AniList 查询 MyAnimeList ID。只读：不会提交任何内容。</string>
+    <string name="segment_recap">前情回顾</string>
+</resources>

@@ -17,3 +17,6 @@ Switches for Shorts and lives do not cover what a user wants gone for taste or s
 
 ## Out of scope
 A per-group or scheduled hiding, hiding by source, a count of hidden items.
+
+## Update (2026-11-28): regex time budget
+A regex with a quantified group that holds a quantifier is refused when saved; a stored regex is matched within about 50 ms per title and counts as no match when it runs out (#370).

@@ -62,25 +62,25 @@ public fun Library.commentSurfaces(source: String, sourceId: String?, live: Bool
                         !all -> SurfaceOff.GLOBAL_SWITCH
                         !one -> SurfaceOff.SOURCE_SWITCH
                         else -> null
-                    }
+                    },
                 ),
                 chat = Surface(
                     when {
                         !chat -> SurfaceOff.UNSUPPORTED
                         !live -> SurfaceOff.LIVE
                         else -> null
-                    }
+                    },
                 ),
                 timed = Surface(
                     when {
                         !timed -> SurfaceOff.UNSUPPORTED
                         live -> SurfaceOff.LIVE
                         else -> null
-                    }
+                    },
                 ),
                 belowSwitch = all,
                 sourceSwitch = one,
             )
-        }
+        },
     )
 }

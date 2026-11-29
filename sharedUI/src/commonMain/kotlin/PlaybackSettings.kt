@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,15 +37,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.QualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SkipSilencePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_app
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_scope_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_trusted_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val QUALITY_HEIGHTS = listOf(2160, 1440, 1080, 720, 480, 360, 240, 144)
 
 @Composable
-internal fun qualityOptions(): List<Pair<Quality, String>> =
-    listOf(Quality.Auto to stringResource(Res.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
+internal fun qualityOptions(): List<Pair<Quality, String>> = listOf(Quality.Auto to stringResource(Res.string.pickers_auto)) + QUALITY_HEIGHTS.map { Quality.Max(it) to "${it}p" }
 
 @Composable
 internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
@@ -52,7 +59,10 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
     // why: ADR 0061, the per-source history is a page in place, like the pages under Extensions; "" is its list, an id a source's page
     var sources by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalSettingFocus.current
-    LaunchedEffect(focus.target) { if (focus.target in PerSourceRows && sources == null) sources = "" }
+    DisposableEffect(focus.target) {
+        if (focus.target in PerSourceRows && sources == null) sources = ""
+        onDispose {}
+    }
     sources?.let { open ->
         HistorySourcesPage(library, open.ifEmpty { null }, { sources = it.orEmpty() }, { sources = null })
         return

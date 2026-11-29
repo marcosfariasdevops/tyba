@@ -16,7 +16,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_high
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_low
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_medium
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_quality_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_same
 import org.jetbrains.compose.resources.stringResource
 
 private fun ImageKind.setting(metered: Boolean): Setting = when (this) {
@@ -41,8 +49,7 @@ internal fun audioQualityOptions(): List<Pair<AudioQuality, String>> = listOf(
 )
 
 @Composable
-private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>> =
-    listOf<Pair<T?, String>>(null to stringResource(Res.string.datasaver_same)) + options
+private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>> = listOf<Pair<T?, String>>(null to stringResource(Res.string.datasaver_same)) + options
 
 @Composable
 internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {

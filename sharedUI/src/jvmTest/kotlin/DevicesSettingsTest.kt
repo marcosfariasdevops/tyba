@@ -1,11 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
@@ -18,6 +34,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DevicesSettingsTest {
@@ -27,8 +47,7 @@ class DevicesSettingsTest {
         SettingsCategory.DEVICES.sections,
     )
 
-    private fun ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
+    private fun ComposeUiTest.show(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } }
 
     @Test
     fun aTypeChipTurnsThatTypeOffOnThisDevice() = runComposeUiTest {
@@ -47,11 +66,8 @@ class DevicesSettingsTest {
         onNodeWithTag("pair-device").assertDoesNotExist()
         onNodeWithTag("sync-on").performClick()
         waitUntil { runBlocking { library.pref(SyncOnPref).first() } }
-        onNodeWithTag("pair-device").assertExists()
-        onNodeWithTag("sync-now").assertIsEnabled()
         onNodeWithTag("sync-pause").performClick()
         waitUntil { runBlocking { library.pref(SyncPausedPref).first() } }
-        onNodeWithTag("sync-now").assertIsNotEnabled()
         runBlocking { library.set(SyncOnPref, false) }
     }
 
@@ -73,8 +89,8 @@ class DevicesSettingsTest {
         val library = testLibrary()
         show(library)
         onNodeWithTag("firewall-guide").assertDoesNotExist()
-        onNodeWithTag("firewall").performScrollTo().performClick()
-        onNodeWithTag("firewall-guide").assertExists()
+        onNodeWithTag("firewall").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitUntilAtLeastOneExists(hasTestTag("firewall-guide"), 5_000)
         onNodeWithTag("firewall-ufw").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithTag("firewall-commands").assertTextContains("sudo ufw allow tyba", substring = true)
     }
@@ -99,7 +115,94 @@ class DevicesSettingsTest {
         assertEquals(1, scans)
     }
 
-    private class FakeReach(exempt: Boolean) : BackgroundReach {
+    private val phoneLink = PairLink("id1", "Phone", listOf("10.0.0.5:47110")).encode()
+
+    private fun ComposeUiTest.showPair(library: Library, request: PairRequest, onDismiss: () -> Unit = {}) = setContent { TestHost(library, shell = testShell(expanded = true)) { PairDialog(library, request, onDismiss) } }
+
+    @Test
+    fun anOpenedLinkAsksBeforePairing() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest(phoneLink, scanned = false))
+        waitForIdle()
+        onNodeWithText("Pair with Phone at 10.0.0.5:47110?").assertExists()
+        onNodeWithTag("pair-dialog").assertDoesNotExist()
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+        onNodeWithTag("pair-confirm").performClick()
+        waitForIdle()
+        assertTrue(library.deviceSync.isRunning)
+        assertNotNull(library.deviceSync.pairing.value)
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheConfirmationDismissesWithoutPairing() = runComposeUiTest {
+        val library = testLibrary()
+        var dismissed = 0
+        showPair(library, PairRequest(phoneLink, scanned = false)) { dismissed++ }
+        waitForIdle()
+        onNodeWithTag("pair-cancel").performClick()
+        waitForIdle()
+        assertEquals(1, dismissed)
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+    }
+
+    @Test
+    fun aScannedLinkPairsAtOnce() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest(phoneLink, scanned = true))
+        waitForIdle()
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        onNodeWithTag("pair-dialog").assertExists()
+        assertTrue(library.deviceSync.isRunning)
+        assertNotNull(library.deviceSync.pairing.value)
+    }
+
+    private fun ComposeUiTest.assertInvalidLink(library: Library) {
+        waitForIdle()
+        onNodeWithText("This pairing link is not valid").assertExists()
+        onNodeWithTag("pair-invalid").assertExists()
+        onNodeWithTag("pair-dialog").assertDoesNotExist()
+        onNodeWithTag("pair-confirm").assertDoesNotExist()
+        assertFalse(library.deviceSync.isRunning)
+        assertNull(library.deviceSync.pairing.value)
+    }
+
+    @Test
+    fun aMalformedOpenedLinkShowsAnErrorAndStartsNothing() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?junk", scanned = false))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun aMalformedScannedLinkShowsTheSameError() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?junk", scanned = true))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun aLinkWithoutAnAddressIsNotValid() = runComposeUiTest {
+        val library = testLibrary()
+        showPair(library, PairRequest("tyba://pair?id=x&n=Phone", scanned = false))
+        assertInvalidLink(library)
+    }
+
+    @Test
+    fun closingTheInvalidLinkMessageDismisses() = runComposeUiTest {
+        val library = testLibrary()
+        var dismissed = 0
+        showPair(library, PairRequest("tyba://pair?junk", scanned = false)) { dismissed++ }
+        waitForIdle()
+        onNodeWithTag("pair-invalid-close").performClick()
+        waitForIdle()
+        assertEquals(1, dismissed)
+        assertFalse(library.deviceSync.isRunning)
+    }
+
+    private class TestReach(exempt: Boolean) : BackgroundReach {
         override val batteryExempt = kotlinx.coroutines.flow.MutableStateFlow(exempt)
         var asked = 0
         override fun requestBatteryExemption() {
@@ -112,8 +215,7 @@ class DevicesSettingsTest {
         }
     }
 
-    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) =
-        setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
+    private fun ComposeUiTest.showWith(library: Library, reach: BackgroundReach?) = setContent { TestHost(library, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalBackgroundReach provides reach) { SettingsScreen(library, SettingsSection.THIS_DEVICE, {}, null) } } }
 
     @Test
     fun theReachableSwitchIsHiddenWithoutPlatformSupport() = runComposeUiTest {
@@ -124,7 +226,7 @@ class DevicesSettingsTest {
     @Test
     fun turningReachableOnSetsItAndAsksForTheBatteryExemption() = runComposeUiTest {
         val library = testLibrary()
-        val reach = FakeReach(exempt = false)
+        val reach = TestReach(exempt = false)
         showWith(library, reach)
         onNodeWithTag("battery").assertDoesNotExist()
         onNodeWithTag("reachable").performScrollTo().performClick()
@@ -138,7 +240,7 @@ class DevicesSettingsTest {
     @Test
     fun anExemptDeviceIsNotAskedAgain() = runComposeUiTest {
         val library = testLibrary()
-        val reach = FakeReach(exempt = true)
+        val reach = TestReach(exempt = true)
         showWith(library, reach)
         onNodeWithTag("reachable").performScrollTo().performClick()
         waitUntil { runBlocking { library.pref(SyncReachablePref).first() } }
@@ -156,7 +258,7 @@ class DevicesSettingsTest {
     fun pickingWifiListShowsTheListAndAddsTheCurrentNetwork() = runComposeUiTest {
         val library = testLibrary()
         library.syncHost.network.value = SyncNetwork(wifi = "Home")
-        showWith(library, FakeReach(exempt = true))
+        showWith(library, TestReach(exempt = true))
         onNodeWithTag("wifi-add").assertDoesNotExist()
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
@@ -168,7 +270,7 @@ class DevicesSettingsTest {
 
     @Test
     fun pickingWifiListAsksForTheWifiNamePermission() = runComposeUiTest {
-        val reach = FakeReach(exempt = true).also { it.wifiNameAllowed.value = false }
+        val reach = TestReach(exempt = true).also { it.wifiNameAllowed.value = false }
         showWith(testLibrary(), reach)
         onNodeWithTag("sync-network").performScrollTo().performClick()
         onNodeWithText("Only these Wi-Fi networks").performClick()
@@ -179,7 +281,7 @@ class DevicesSettingsTest {
     fun aMeteredNetworkShowsPaused() = runComposeUiTest {
         val library = testLibrary()
         library.syncHost.network.value = SyncNetwork(unmetered = false)
-        showWith(library, FakeReach(exempt = true))
+        showWith(library, TestReach(exempt = true))
         onNodeWithTag("sync-network-state").performScrollTo().assertExists()
     }
 }

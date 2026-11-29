@@ -19,10 +19,8 @@ import kotlin.test.assertTrue
 
 class SelectionTest {
     private val item = PlayItem("s", "1", ContentType.VIDEO, "T", "http://x/rss", creatorName = "C")
-    private fun s(url: String, kind: StreamKind, h: Int? = null, br: Long? = null, lang: String? = null) =
-        Stream(url, kind, height = h, bitrate = br, language = lang)
-    private fun build(vararg st: Stream, q: Quality = DEFAULT_QUALITY, lang: String? = null, audioOnly: Boolean = false, live: Boolean = false, start: Long = 5) =
-        buildSource(item, Streams(st.toList(), live = live), q, lang, audioOnly, start)
+    private fun s(url: String, kind: StreamKind, h: Int? = null, br: Long? = null, lang: String? = null) = Stream(url, kind, height = h, bitrate = br, language = lang)
+    private fun build(vararg st: Stream, q: Quality = DEFAULT_QUALITY, lang: String? = null, audioOnly: Boolean = false, live: Boolean = false, start: Long = 5) = buildSource(item, Streams(st.toList(), live = live), q, lang, audioOnly, start)
 
     @Test fun dashPreferredAndCapped() {
         val m = build(s("hls", StreamKind.HLS), s("dash", StreamKind.DASH))
@@ -39,7 +37,7 @@ class SelectionTest {
                 s("pt-48", StreamKind.AUDIO_ONLY, br = 48_000, lang = "pt"),
                 s("pt-128", StreamKind.AUDIO_ONLY, br = 128_000, lang = "pt"),
                 s("pt-160", StreamKind.AUDIO_ONLY, br = 160_000, lang = "pt"),
-            )
+            ),
         )
         fun audio(q: AudioQuality) = buildSource(item, streams, DEFAULT_QUALITY, "pt", false, 0, audioQuality = q).audioUrl
         assertEquals("pt-160", audio(AudioQuality.HIGH))

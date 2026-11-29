@@ -28,7 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -76,23 +76,25 @@ import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.Scenario
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.setMain
 import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
+import kotlin.test.AfterTest
 import kotlin.test.Test
 
-/** Renders every screen to build/shots/<size>/<name>.png. Run with `sh scripts/shots.sh [glob]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
+/** Renders every screen to build/shots/<size>/<name>.png. Run with `./gradlew :desktopApp:shots [-Pshots=<glob>]` (excluded from `check`). One subclass per size so Gradle runs them in parallel forks. */
 class PhoneShots : UiShots("phone", 411, 891, 2f)
 class TabletShots : UiShots("tablet", 840, 1100, 1f)
 class DesktopShots : UiShots("desktop", 1440, 900, 1f)
@@ -108,6 +110,7 @@ private typealias Steps = ComposeUiTest.(Env) -> Unit
 
 @OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
 abstract class UiShots(private val sizeName: String, private val w: Int, private val h: Int, private val density: Float) {
+    private val threads = TestThreads()
     private val out = File(System.getProperty("shots.dir") ?: "build/shots")
 
     // why: one fork per size, so each owns its thumbnails dir and seed DB (no write races); thumbnails sit under the library cache folder, the only local place the image loader reads
@@ -139,6 +142,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
     }
 
+    @AfterTest fun closeThreads() = threads.close()
+
     private fun env(seed: Boolean): Env {
         val db = if (seed) Room.databaseBuilder<TybaDatabase>(seedDb.copyTo(File.createTempFile("render", ".db", work), overwrite = true).path).setDriver(BundledSQLiteDriver()).build() else testDatabase()
         val platform = ShotsPlatform()
@@ -146,8 +151,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             db,
             platform.engine,
             FakeDownloadHost(listOf(DownloadLocation("/home/user/.local/share/tyba/downloads"), DownloadLocation("/home/user/Videos/tyba"))),
-            CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            newLibrary = { d, clock -> Library(d, scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
+            threads.scope(),
+            newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
         // why: App runs start-up once per library; its feed refresh has no network and would pop a "feeds failed" snackbar into every shot
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
@@ -218,8 +223,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
     }
 
     private fun item(s: String, id: String) = PlayItem(s, id, ContentType.VIDEO, "Playing now: a fairly long title that should wrap", "https://x/$id", "c1", "Linus Tech Notes", thumbs.thumb(3))
-    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) =
-        PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
+    private fun fcItem(id: String, title: String = "Item $id", type: ContentType = ContentType.VIDEO, entry: EntryRef? = null) = PlayItem("fake-channel", id, type, title, "https://fake-channel.example.com/watch/$id", "fc-full", "Fake Channel", entry = entry)
 
     private fun density(d: FeedDensity, screen: LayoutScreen = LayoutScreen.FEED): Steps = { e ->
         runBlocking { e.library.setDensity(screen, d) }
@@ -244,8 +248,8 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
 
     @Test
     fun all() {
-        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; Unconfined makes any thread count
-        Dispatchers.setMain(Dispatchers.Unconfined)
+        // why: the test thread is not the Swing EDT, and navigation's lifecycle insists on the main thread; an unconfined Main makes any thread count
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         shot("feed-auto")
         listOf(
             "feed-1" to FeedDensity(columns = 1),
@@ -440,7 +444,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // ADR 0080: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // ADR 0100: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")
@@ -504,13 +508,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 settle()
             }
         }
-        shot("settings-integrations") { settings("Third-party integrations") }
+        shot("settings-integrations") { settings("YouTube extras") }
         shot("settings-integrations-on") { e ->
             e.seed(setting(IntegrationSwitch.SPONSORBLOCK.pref, true), setting(IntegrationSwitch.DEARROW.pref, true))
-            settings("Third-party integrations")
+            settings("YouTube extras")
         }
         shot("settings-integrations-colour") {
-            settings("Third-party integrations")
+            settings("YouTube extras")
             clickDesc("Colour of Sponsor")
         }
         shot("settings-downloads") { settings("Downloads") }
@@ -518,7 +522,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         // why: wide-only so the three stay distinct from their category's shot; they scroll to the section that was a page of its own
         if (sizeName != "phone") {
             listOf(
-                Triple("settings-integrations-dearrow", "Third-party integrations", "DeArrow"),
+                Triple("settings-integrations-dearrow", "YouTube extras", "DeArrow"),
                 Triple("settings-downloads-location", "Downloads", "Location"),
                 Triple("settings-extensions-installed", "Extensions", "Installed"),
             ).forEach { (name, category, section) ->
@@ -811,7 +815,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
-            settings("Third-party integrations")
+            settings("YouTube extras")
             scrollToText("Return YouTube Dislike")
             expectText("Show dislike counts")
         }

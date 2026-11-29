@@ -42,6 +42,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,7 +101,36 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setPreferredSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unfollowMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.match_play_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_add_member
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_continue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_edit_members
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_follow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_gone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_member_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_member_failed_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_member_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_not_followed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_recent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_recent_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference_note
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unfollow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unlink
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unlink_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_unlink_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_up
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
@@ -264,7 +295,11 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     if (editing && l != null) EditMembersDialog(library, l, page.members, onAddMember = { addingMember = true }) { editing = false }
     if (addingMember && l != null) AddMemberPicker(library, l) { addingMember = false }
     // why: removing members down to one removes the media link, so the page has nothing left to show
-    LaunchedEffect(loaded) { if (loaded == null) onBack() }
+    val backNow by rememberUpdatedState(onBack)
+    DisposableEffect(loaded) {
+        if (loaded == null) backNow()
+        onDispose {}
+    }
 }
 
 /** The header: avatar, name, total watch time, the member chips (each opens its tab) and the page's actions. */

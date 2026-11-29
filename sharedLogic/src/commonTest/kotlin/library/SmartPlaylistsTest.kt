@@ -10,8 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SmartPlaylistsTest {
-    private fun feed(id: String, title: String, creator: String = "a", duration: Long? = 600, published: Long = id.hashCode().toLong(), type: ContentType = ContentType.VIDEO) =
-        FeedItem("rss", id, creator, "C$creator", type, title, "http://$id", durationSeconds = duration, publishedAtMillis = published)
+    private fun feed(id: String, title: String, creator: String = "a", duration: Long? = 600, published: Long = id.hashCode().toLong(), type: ContentType = ContentType.VIDEO) = FeedItem("rss", id, creator, "C$creator", type, title, "http://$id", durationSeconds = duration, publishedAtMillis = published)
 
     private suspend fun Library.subscribed(vararg creators: String) {
         for (c in creators) db.subscriptions().upsert(Subscription("rss", c, "C$c"))
@@ -45,6 +44,12 @@ class SmartPlaylistsTest {
         assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "(")))) }
         assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(title = listOf(TitleCondition(TitleOp.CONTAINS, " ")))) }
         assertFailsWith<IllegalArgumentException> { lib.createSmartPlaylist("S", SmartRules(minDurationSeconds = 10, maxDurationSeconds = 5)) }
+    }
+
+    @Test fun aNegatedRegexKeepsWhatDoesNotMatch() {
+        val m = SmartRules(title = listOf(TitleCondition(TitleOp.REGEX, "^ep", negate = true))).matcher()
+        assertTrue(m.matches("rss", "a", ContentType.VIDEO, "Trailer", 1))
+        assertFalse(m.matches("rss", "a", ContentType.VIDEO, "EP 3", 1))
     }
 
     @Test fun aStoredInvalidRegexMatchesNothingAndNeverBreaksAStore() = runTest {
@@ -124,7 +129,7 @@ class SmartPlaylistsTest {
                 feed("3", "Vlog 2", published = 3),
                 feed("4", "Hardcore 4", published = 4),
                 feed("1", "Hardcore 1", published = 0).copy(source = "yt"),
-            )
+            ),
         )
         assertEquals(listOf("rss" to "1", "yt" to "1", "rss" to "4"), lib.db.playlists().entries(a).map { it.source to it.itemId })
         assertEquals(listOf(0, 1, 2), lib.db.playlists().entries(a).map { it.position })

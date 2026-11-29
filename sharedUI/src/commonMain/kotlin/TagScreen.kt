@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,7 +42,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_tag_open
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.stringResource
 
@@ -97,7 +101,10 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(route) { load(more = false) }
+    DisposableEffect(route) {
+        load(more = false)
+        onDispose {}
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -133,7 +140,10 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
                         if (items != null) {
                             item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                                LaunchedEffect(more) { load(more = true) }
+                                DisposableEffect(more) {
+                                    load(more = true)
+                                    onDispose {}
+                                }
                                 Box(Modifier.fillMaxWidth().height(48.dp))
                             }
                         }

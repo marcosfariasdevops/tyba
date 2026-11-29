@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 
 /** How long a history row is kept after it was last watched (ADR 0043). */
 public enum class Retention(public val days: Int?) {
@@ -19,8 +20,7 @@ public val HistoryKeepPref: Pref<Retention> = enumPref("history.keep", PrefScope
 public fun historyRecordPref(source: String): Pref<Boolean> = boolPref("history.source.$source.record", PrefScope.SYNCED, true)
 
 /** [source]'s own retention; null (the default) follows [HistoryKeepPref]. */
-public fun historyKeepPref(source: String): Pref<Retention?> =
-    Pref("history.source.$source.keep", PrefScope.SYNCED, null, { it?.name.orEmpty() }) { v -> Retention.entries.firstOrNull { it.name == v } }
+public fun historyKeepPref(source: String): Pref<Retention?> = Pref("history.source.$source.keep", PrefScope.SYNCED, null, { it?.name.orEmpty() }) { v -> Retention.entries.firstOrNull { it.name == v } }
 
 /** The source's own retention when it has one, else the global one. */
 public fun effectiveRetention(global: Retention, perSource: Retention?): Retention = perSource ?: global
@@ -32,7 +32,8 @@ internal suspend fun Library.recordsHistory(source: String): Boolean = !prefValu
 
 /**
  * Deletes the history rows older than their source's effective retention, with their part progress; watch sessions stay.
- * The deletes are ordinary row deletes, so sync carries them like a manual clear. Returns how many rows went.
+ * Retention is local to each device (ADR 0113): the deletes leave no tombstone, so a peer keeps its rows; a later edit from a peer
+ * brings a row back and the next prune takes it again. A manual removal or clear still travels. Returns how many rows went.
  */
 public suspend fun Library.pruneHistory(nowMillis: Long = clock()): Int {
     val global = prefValue(HistoryKeepPref)
@@ -42,12 +43,14 @@ public suspend fun Library.pruneHistory(nowMillis: Long = clock()): Int {
     // why: one write transaction, so observers see one change instead of two per row
     return db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            var removed = 0
-            for ((source, cutoff) in cutoffs) {
-                db.partProgress().deleteOfHistoryOlderThan(source, cutoff)
-                removed += db.history().deleteOlderThan(source, cutoff)
+            withoutSyncDeletes {
+                var removed = 0
+                for ((source, cutoff) in cutoffs) {
+                    db.partProgress().deleteOfHistoryOlderThan(source, cutoff)
+                    removed += db.history().deleteOlderThan(source, cutoff)
+                }
+                removed
             }
-            removed
         }
     }
 }

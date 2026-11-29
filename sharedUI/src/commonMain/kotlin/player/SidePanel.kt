@@ -25,12 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +67,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberUpNext
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_sr_chapter_go
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chat
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_episodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_parts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_transcript_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.titleRes
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -104,10 +118,9 @@ internal fun panelTabs(
 )
 
 /** The tab to show: [picked] while visible, else CHAT if visible, else QUEUE, else UP_NEXT, else the first. */
-internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab =
-    picked?.takeIf { it in tabs }
-        ?: listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
-        ?: tabs.first()
+internal fun shownTab(tabs: List<PanelTab>, picked: PanelTab?): PanelTab = picked?.takeIf { it in tabs }
+    ?: listOf(PanelTab.CHAT, PanelTab.PARTS, PanelTab.QUEUE, PanelTab.UP_NEXT).firstOrNull { it in tabs }
+    ?: tabs.first()
 
 @Composable
 internal fun SidePanel(
@@ -132,11 +145,13 @@ internal fun SidePanel(
     val related = upNext.items
     val tabs = panelTabs(chapters.isNotEmpty(), related.isNotEmpty(), entries.isNotEmpty(), comments.tab, partPosition(n) != null || showsEntries(n), upNext.hidden, n.transcript.isNotEmpty(), !isLive(n), bookmarks.isNotEmpty())
     var picked by rememberSaveable { mutableStateOf<PanelTab?>(null) }
-    LaunchedEffect(requestedTab) {
+    val onTabShownNow by rememberUpdatedState(onTabShown)
+    DisposableEffect(requestedTab) {
         requestedTab?.let {
             picked = it
-            onTabShown()
+            onTabShownNow()
         }
+        onDispose {}
     }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
@@ -223,8 +238,7 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
 }
 
 /** End of chapter [i] in ms: the next chapter's start, else [durationMillis], else null. */
-internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: Long?): Long? =
-    chapters.getOrNull(i + 1)?.let { (it.startSeconds * 1000).toLong() } ?: durationMillis
+internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: Long?): Long? = chapters.getOrNull(i + 1)?.let { (it.startSeconds * 1000).toLong() } ?: durationMillis
 
 @Composable
 private fun ChapterList(
@@ -293,8 +307,7 @@ private fun ChapterList(
 /** The index of the cue playing at [positionMillis] (the last one that started), or -1 before the first. [cues] must be sorted by start. */
 internal fun cueAt(positionMillis: Long, cues: List<TranscriptCue>): Int = cues.indexOfLast { it.startMillis <= positionMillis }
 
-internal fun searchCues(cues: List<TranscriptCue>, query: String): List<TranscriptCue> =
-    query.trim().takeIf { it.isNotEmpty() }?.let { q -> cues.filter { it.text.contains(q, ignoreCase = true) } } ?: cues
+internal fun searchCues(cues: List<TranscriptCue>, query: String): List<TranscriptCue> = query.trim().takeIf { it.isNotEmpty() }?.let { q -> cues.filter { it.text.contains(q, ignoreCase = true) } } ?: cues
 
 @Composable
 private fun TranscriptList(cues: List<TranscriptCue>, positionMillis: Long, onSeek: (Long) -> Unit, modifier: Modifier) {

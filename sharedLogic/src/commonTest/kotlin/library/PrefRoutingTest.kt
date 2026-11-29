@@ -51,7 +51,7 @@ class PrefRoutingTest {
                 "settings":{"device.theme.mode":"\"DARK\"","a.synced":"1"},
                 "personalization":{"device.lock.secret":"x","${IdentityPref.key}":"y","theme":"z","device.theme.mode":"\"DARK\""},
                 "network":{"device.net.proxy.user":"u"}}}""",
-            )
+            ),
         )
         assertEquals("1", lib.db.settings().get("a.synced"))
         assertEquals("\"DARK\"", lib.db.settings().get(ThemeModePref.key))

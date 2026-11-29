@@ -16,3 +16,9 @@ public fun contentLanguageFor(pick: String, appTag: String): String = when (pick
     "", APP_LANGUAGE -> appTag
     else -> pick
 }
+
+/** One source's override of [TitlesLanguagePref] (ADR 0117): empty follows it, otherwise the same values ([APP_LANGUAGE], [ORIGINAL_TEXT] or a tag). */
+public fun sourceTitlesLanguagePref(extensionId: String): Pref<String> = stringPref("content.source.$extensionId.titlesLanguage", PrefScope.SYNCED)
+
+/** The pick a source runs with: its own when set, else the global one. */
+public fun titlesLanguagePick(sourcePick: String, globalPick: String): String = sourcePick.ifEmpty { globalPick }

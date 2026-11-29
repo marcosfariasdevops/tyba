@@ -70,7 +70,7 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
                         interaction++
                     }
                 }
-            }
+            },
         ) {
             platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             AnimatedVisibility(visible || !es.playing, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {

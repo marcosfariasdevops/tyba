@@ -22,7 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FixedShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
 import org.jetbrains.compose.resources.stringResource
 
 /** Every app and player shortcut, grouped, with the keys in effect under [keymap]. */

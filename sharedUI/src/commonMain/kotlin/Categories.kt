@@ -34,7 +34,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_activism
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_animals
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_art
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_comedy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_education
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_entertainment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_film
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_food
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_gaming
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_howto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_kids
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_music
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_news
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_people
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_sports
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_tech
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_travel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_vehicles
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -86,8 +104,7 @@ internal fun feedSectionIcon(title: String): ImageVector {
 }
 
 @Composable
-internal fun categoryLabelOrSourceName(category: String): String =
-    LocalExtensionTexts.current.anySource(category) ?: CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
+internal fun categoryLabelOrSourceName(category: String): String = LocalExtensionTexts.current.anySource(category) ?: CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
 
 @Composable
 internal fun CategoryChip(category: String, selected: Boolean, onClick: () -> Unit) = FilterChip(

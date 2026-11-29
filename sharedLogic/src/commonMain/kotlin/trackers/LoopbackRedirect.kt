@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,13 +19,13 @@ import java.net.Socket
  * The desktop's redirect target (ADR 0097): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
  * that the browser reaches after the sign-in. [port] 0 picks a free one. Throws [IOException] from the constructor when the port is taken.
  */
-public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT) : Closeable {
+public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : Closeable {
     private val sockets: List<ServerSocket>
 
     /** The port the sockets are bound to. */
     public val port: Int
     private val result = CompletableDeferred<String?>()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     init {
         val first = bound(port, "127.0.0.1")
@@ -93,6 +94,8 @@ public class LoopbackRedirect(port: Int = TrackerRedirects.LOOPBACK_PORT) : Clos
         out.write(bytes)
         out.flush()
     }
+
+    internal val isClosed: Boolean get() = sockets.all { it.isClosed }
 
     /** The redirect URL the browser reached (a `/callback` URL on [port]), or null after [timeoutMillis] or when closed. Closes the sockets either way. */
     public suspend fun await(timeoutMillis: Long = 5 * 60_000): String? = try {

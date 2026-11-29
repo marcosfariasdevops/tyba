@@ -17,11 +17,7 @@ public data class HiddenWord(val text: String, val regex: Boolean = false, val i
     public fun validate() {
         require(text.isNotBlank()) { "The hidden word is empty" }
         if (regex) {
-            try {
-                Regex(text)
-            } catch (e: IllegalArgumentException) {
-                throw IllegalArgumentException("Invalid regex: $text")
-            }
+            regexProblem(text)?.let { throw IllegalArgumentException("Invalid regex: $text: $it") }
         }
     }
 }
@@ -56,8 +52,8 @@ public class HiddenMatcher(words: List<HiddenWord>) {
     private val compiled = words.mapNotNull { w ->
         if (w.text.isBlank()) return@mapNotNull null
         if (w.regex) {
-            val r = runCatching { Regex(w.text, RegexOption.IGNORE_CASE) }.getOrNull() ?: return@mapNotNull null
-            Compiled(w.inChannel) { r.containsMatchIn(it) }
+            val r = userRegexOrNull(w.text) ?: return@mapNotNull null
+            Compiled(w.inChannel) { r.foundIn(it) }
         } else {
             val needle = fold(w.text.trim())
             Compiled(w.inChannel) { containsWord(fold(it), needle) }
@@ -66,8 +62,7 @@ public class HiddenMatcher(words: List<HiddenWord>) {
 
     public val isEmpty: Boolean get() = compiled.isEmpty()
 
-    public fun matches(title: String, channelName: String?): Boolean =
-        compiled.any { it.test(title) || (it.inChannel && channelName != null && it.test(channelName)) }
+    public fun matches(title: String, channelName: String?): Boolean = compiled.any { it.test(title) || (it.inChannel && channelName != null && it.test(channelName)) }
 }
 
 private fun containsWord(haystack: String, needle: String): Boolean {
@@ -119,6 +114,5 @@ public suspend fun Library.hideChannel(channel: HiddenChannel) {
 public suspend fun Library.unhideChannel(key: SubKey): Unit = set(HiddenChannelsPref, prefValue(HiddenChannelsPref).filterNot { it.key == key })
 
 /** Whether "Hide this channel" is offered: not subscribed (unsubscribing is the tool there) and not hidden already. */
-public fun Library.canHideChannel(source: String, creatorId: String): Flow<Boolean> =
-    combine(subscriptions.of(source, creatorId), pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
-        .distinctUntilChanged()
+public fun Library.canHideChannel(source: String, creatorId: String): Flow<Boolean> = combine(subscriptions.of(source, creatorId), pref(HiddenChannelsPref)) { sub, hidden -> sub == null && hidden.none { it.key == SubKey(source, creatorId) } }
+    .distinctUntilChanged()

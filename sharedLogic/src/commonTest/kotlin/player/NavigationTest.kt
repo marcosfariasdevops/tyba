@@ -47,11 +47,9 @@ private class ListSource(var rows: List<QueueEntry> = emptyList(), var next: Pla
     override suspend fun moreEntries(np: NowPlaying, ref: EntryRef): EntriesPage? = null
 }
 
-private fun parts(index: Int, count: Int) =
-    NowPlaying(item("v"), loading = false, detail = Detail(listItem("v"), parts = (1..count).map { Part("p$it", "$it") }), partIndex = index)
+private fun parts(index: Int, count: Int) = NowPlaying(item("v"), loading = false, detail = Detail(listItem("v"), parts = (1..count).map { Part("p$it", "$it") }), partIndex = index)
 
-private fun entries(playing: String, ids: List<String>, section: Int = 1, last: Boolean = false) =
-    NowPlaying(item(playing), loading = false, entryRef = EntryRef("sr", "Show", "s$section", section), entries = ids.map(::listItem), lastEntry = last)
+private fun entries(playing: String, ids: List<String>, section: Int = 1, last: Boolean = false) = NowPlaying(item(playing), loading = false, entryRef = EntryRef("sr", "Show", "s$section", section), entries = ids.map(::listItem), lastEntry = last)
 
 class NavigationTest {
     private class Case(

@@ -17,9 +17,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
@@ -48,10 +50,13 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
 
 private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
 
+/** Whether [url] is an http(s) address with a host: the only kind an extension, a peer or a backup may hand to a player or the system. */
+public fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url)
+
 /** What an extension may hand the players (ADR 0003): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
 internal fun Streams.fromExtension(): Streams {
-    if (streams.any { !WEB_URL.containsMatchIn(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
-    return copy(subtitles = subtitles.filter { WEB_URL.containsMatchIn(it.url) }.map { s -> if (s.translateUrl != null && !WEB_URL.containsMatchIn(s.translateUrl!!)) s.copy(translateUrl = null) else s })
+    if (streams.any { !isWebUrl(it.url) }) throw ExtensionRejected("The source returned a stream that is not a web address")
+    return copy(subtitles = subtitles.filter { isWebUrl(it.url) }.map { s -> if (s.translateUrl?.let { isWebUrl(it) } == false) s.copy(translateUrl = null) else s })
 }
 
 private const val EXTRAS_TIMEOUT_MILLIS = 8_000L
@@ -62,9 +67,11 @@ private suspend fun Library.podcastMedia(item: PlayItem): ResolvedMedia {
     val base = podcastStreams(item)
     val vtt = extras?.transcriptVtt
     val track = vtt?.let {
-        val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
-        val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(b) }
-        val f = File(dir, "$name.vtt").apply { writeText(it) }
+        val f = withContext(ioDispatcher) {
+            val dir = File(cacheDir, TRANSCRIPTS_DIR).apply { mkdirs() }
+            val name = MessageDigest.getInstance("SHA-1").digest(item.itemId.encodeToByteArray()).joinToString("") { b -> "%02x".format(Locale.ROOT, b) }
+            File(dir, "$name.vtt").apply { writeText(it) }
+        }
         Subtitle(f.path, "und", "Transcript", format = "vtt")
     }
     val detail = extras?.chapters?.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }

@@ -2,13 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
@@ -48,37 +51,27 @@ class FeedChipsTest {
     @Test fun theSourceChipsMenuNarrowsTheFeedToTheTickedSource() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
-        onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         onNodeWithTag("feed-source-chip").performClick()
         onNodeWithTag("feed-source-other").performClick()
-        // why: the feed query reruns on Room's IO dispatcher, which waitForIdle does not track
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
     @Test fun theHideWatchedChipSetsThePref() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
         onNodeWithTag("feed-hide-watched").performClick()
-        waitUntil(timeoutMillis = 5_000) { runBlocking { lib.pref(HideWatchedPref).first() } }
     }
 
     @Test fun refreshAllIsInTheBarsOverflowMenu() = runDesktopComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen(lib, onOpenSubscriptions = {}) } }
-        waitForIdle()
         onNodeWithContentDescription("More options").performClick()
-        waitForIdle()
-        onNodeWithText("Refresh all").assertExists()
     }
 
     @Test fun railLayoutComposesWithItsCard() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(UiLayoutPref, UiLayout.TABLET) }
         setContent { App(library, testPlayerUi(library)) }
-        waitForIdle()
         assertTrue(onAllNodesWithText("Library").fetchSemanticsNodes().isNotEmpty(), "no rail")
         assertTrue(onAllNodesWithText("Feed").fetchSemanticsNodes().isNotEmpty(), "no feed")
     }

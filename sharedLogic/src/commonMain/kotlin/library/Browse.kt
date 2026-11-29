@@ -16,15 +16,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-public suspend fun Library.search(source: String, query: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
-    callSource(source, sourceId) { it.search(query, cursor) }
+public suspend fun Library.search(source: String, query: String, cursor: String? = null, sourceId: String? = null): Page<Item> = callSource(source, sourceId) { it.search(query, cursor) }
 
 /** The source's feed sections; one unnamed section (id "") for an extension without them (API 1.0-1.4). */
-public suspend fun Library.feeds(source: String, sourceId: String? = null): List<FeedSection> =
-    callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
+public suspend fun Library.feeds(source: String, sourceId: String? = null): List<FeedSection> = callSource(source, sourceId) { rt -> rt.feeds().ifEmpty { listOf(FeedSection("", "")) } }
 
-public suspend fun Library.feed(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item> =
-    callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
+public suspend fun Library.feed(source: String, section: String, cursor: String? = null, sourceId: String? = null): Page<Item> = callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
 public data class SourcedItem(val source: String, val item: Item, val sourceId: String? = null) {
     val key: String get() = sourceKey(source, sourceId)
@@ -42,8 +39,7 @@ public fun <T> interleave(lists: List<List<T>>): List<T> {
 }
 
 /** Explore's All view: every source's list, newest first by publish or live start time; undated items last, still interleaved by source. */
-public fun newestFirst(lists: List<List<SourcedItem>>): List<SourcedItem> =
-    interleave(lists).sortedByDescending { it.item.publishedAtMillis ?: Long.MIN_VALUE }
+public fun newestFirst(lists: List<List<SourcedItem>>): List<SourcedItem> = interleave(lists).sortedByDescending { it.item.publishedAtMillis ?: Long.MIN_VALUE }
 
 internal fun <K> dedupe(items: List<SourcedItem>, key: (SourcedItem) -> K): List<SourcedItem> {
     val kept = LinkedHashMap<K, SourcedItem>()
@@ -67,7 +63,8 @@ internal suspend fun Library.fetchSearch(query: String, targets: List<Pair<Strin
                 SourceResult(s, ext, sid, page.items, page.nextCursor, null)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 SourceResult(s, ext, sid, emptyList(), null, e.errorText())
             }
         }
@@ -104,11 +101,10 @@ public suspend fun Library.searchAll(query: String, sources: List<String>, curso
     )
 }
 
-public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem =
-    PlayItem(
-        source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly,
-        sourceId = sourceId, entry = entry, kind = kind, stats = stats, unavailable = unavailable, thumbnails = thumbnails,
-    )
+public fun Item.toPlayItem(source: String, sourceId: String? = null): PlayItem = PlayItem(
+    source, id, type, title, url, creator?.id, creator?.name, thumbnail, durationSeconds, membersOnly = membersOnly,
+    sourceId = sourceId, entry = entry, kind = kind, stats = stats, unavailable = unavailable, thumbnails = thumbnails,
+)
 
 // why: without fetching uploads now, a new subscription shows nothing in the feed until the next full refresh
 public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
@@ -124,7 +120,8 @@ public suspend fun Library.subscribe(source: String, creator: CreatorRef) {
         null
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         e.errorText()
     }
     db.subscriptions().setRefreshed(source, creator.id, now, error)
@@ -137,7 +134,7 @@ private suspend fun Library.fetchDetails(rt: ExtensionRuntime, source: String, c
         storeDetails(source, creatorId, rt.creator(creatorId))
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         return
     }
 }

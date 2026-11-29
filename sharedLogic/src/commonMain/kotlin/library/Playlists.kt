@@ -21,24 +21,21 @@ internal suspend fun Library.ensureBuiltins() {
 
 /** Built-ins first (LIKED, DISLIKED, WATCH_LATER), then user playlists oldest first. */
 // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-public fun Library.playlists(): Flow<List<PlaylistSummary>> =
-    combine(db.playlists().observe(), db.playlists().observeAllEntries()) { ps, es ->
-        val byList = es.groupBy { it.playlistId }
-        ps.map { p ->
-            val items = byList[p.id].orEmpty()
-            PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
-        }
-    }.onStart { ensureBuiltins() }
+public fun Library.playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), db.playlists().observeAllEntries()) { ps, es ->
+    val byList = es.groupBy { it.playlistId }
+    ps.map { p ->
+        val items = byList[p.id].orEmpty()
+        PlaylistSummary(p, items.size, items.sortedBy { it.position }.take(PREVIEW_COUNT))
+    }
+}.onStart { ensureBuiltins() }
 
 public fun Library.playlistEntries(id: Long): Flow<List<PlaylistEntry>> = db.playlists().observeEntries(id)
 
-public fun Library.playlistsContaining(item: PlayItem): Flow<Set<Long>> =
-    db.playlists().observeContaining(item.source, item.itemId).map { it.toSet() }
+public fun Library.playlistsContaining(item: PlayItem): Flow<Set<Long>> = db.playlists().observeContaining(item.source, item.itemId).map { it.toSet() }
 
-public fun Library.builtinsContaining(item: PlayItem): Flow<Set<BuiltinPlaylist>> =
-    combine(db.playlists().observe(), playlistsContaining(item)) { ps, ids ->
-        ps.filter { it.id in ids }.mapNotNull { it.builtin }.toSet()
-    }
+public fun Library.builtinsContaining(item: PlayItem): Flow<Set<BuiltinPlaylist>> = combine(db.playlists().observe(), playlistsContaining(item)) { ps, ids ->
+    ps.filter { it.id in ids }.mapNotNull { it.builtin }.toSet()
+}
 
 public suspend fun Library.builtinPlaylist(b: BuiltinPlaylist): Playlist {
     ensureBuiltins()

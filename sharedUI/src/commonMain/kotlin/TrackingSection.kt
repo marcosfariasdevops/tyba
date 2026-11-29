@@ -52,12 +52,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,7 +90,53 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackedWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.trackingStats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_current
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_library_heading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listened
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_paused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_listen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_plan_watch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_planned
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_relistening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_repeating
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rereading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_rewatching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_100
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_10d
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_3
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_5
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_score
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_updated
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_podcasts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_type_series
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -159,7 +207,6 @@ internal val ScoreScale.label: StringResource get() = when (this) {
 /** "3/12", or "3" while the total is not known. */
 internal fun TrackedWork.progressText(): String = total?.let { "$progress/$it" } ?: progress.toString()
 
-@Composable
 internal fun scoreText(score: Int, scale: ScoreScale): String = when (scale) {
     ScoreScale.STARS_5 -> "★".repeat(scale.format(score).toInt())
     ScoreScale.FACES_3 -> listOf("☹", "😐", "☺")[scale.format(score).toInt() - 1]
@@ -204,8 +251,7 @@ internal fun ColumnScope.TrackingListItems(library: Library, selected: TrackStat
 }
 
 @Composable
-private fun ListHeading(text: String) =
-    Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+private fun ListHeading(text: String) = Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
 private enum class TrackSort(val label: StringResource) {
     UPDATED(Res.string.tracking_sort_updated),
@@ -221,7 +267,12 @@ private enum class TrackSort(val label: StringResource) {
 @Composable
 internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?, width: Dp, bar: SectionBar, onTag: (String?) -> Unit) {
     val rows by remember { library.trackedWorks() }.collectAsState(null)
-    LaunchedEffect(rows, tag) { if (tag != null && rows != null && tag !in trackTags(rows!!)) onTag(null) }
+    val onTagNow by rememberUpdatedState(onTag)
+    DisposableEffect(rows, tag) {
+        val current = rows
+        if (tag != null && current != null && tag !in trackTags(current)) onTagNow(null)
+        onDispose {}
+    }
     var typeName by rememberSaveable { mutableStateOf<String?>(null) }
     var tagStatusName by rememberSaveable(tag) { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf(false) }

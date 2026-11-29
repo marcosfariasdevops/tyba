@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,7 +55,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_playlist_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlist_remote_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -69,7 +78,7 @@ internal data class RemotePlaylistRoute(
     val itemCount: Long = -1L,
     val creatorId: String? = null,
     val creatorName: String? = null,
-    val creatorAvatar: String? = null
+    val creatorAvatar: String? = null,
 ) : PushedRoute
 
 @Composable
@@ -95,7 +104,10 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
             }
         }
     }
-    LaunchedEffect(route) { load(more = false) }
+    DisposableEffect(route) {
+        load(more = false)
+        onDispose {}
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth

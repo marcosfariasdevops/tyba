@@ -10,16 +10,15 @@ import kotlin.test.assertIs
 
 /** Runs of chapters in History (#252). */
 class HistoryRunsTest {
-    private fun ch(series: String, n: Int, source: String = "s", at: Long = 1000L - n, type: ContentType = ContentType.COMIC, ref: Boolean = true) =
-        HistoryEntry(
-            source,
-            "$series-$n",
-            type,
-            "$series $n",
-            "u",
-            lastWatchedAtMillis = at,
-            entry = if (ref) EntryRef(series, series, null, 1, n.toDouble()) else null,
-        )
+    private fun ch(series: String, n: Int, source: String = "s", at: Long = 1000L - n, type: ContentType = ContentType.COMIC, ref: Boolean = true) = HistoryEntry(
+        source,
+        "$series-$n",
+        type,
+        "$series $n",
+        "u",
+        lastWatchedAtMillis = at,
+        entry = if (ref) EntryRef(series, series, null, 1, n.toDouble()) else null,
+    )
 
     @Test fun adjacentChaptersOfOneComicAreOneRun() {
         val rows = collapseRuns(listOf(ch("a", 3), ch("a", 2), ch("a", 1)))

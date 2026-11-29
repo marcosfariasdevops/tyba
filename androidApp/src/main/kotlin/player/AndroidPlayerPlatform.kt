@@ -1,15 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.player
 
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.media.AudioManager
-import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Rational
@@ -26,11 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,10 +48,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.lang.ref.WeakReference
 
-class AndroidPlayerPlatform private constructor(private val context: Context) : PlayerPlatform {
+class AndroidPlayerPlatform private constructor(
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : PlayerPlatform {
     val media3 = Media3Engine(context)
     override val engine = media3
 
@@ -128,8 +131,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             window(if (shown && s != null && !(system && mayWrite())) s.coerceAtLeast(MIN_WINDOW_BRIGHTNESS) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE)
         }
 
-        override fun systemVolume(): Float =
-            stepsToLevel(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
+        override fun systemVolume(): Float = stepsToLevel(audio.getStreamVolume(AudioManager.STREAM_MUSIC), audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
 
         override fun setSystemVolume(level: Float) {
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, levelToSteps(level, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0)
@@ -138,7 +140,7 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         override fun requestSystemBrightness(): Boolean {
             if (mayWrite()) return true
             runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, ("package:" + context.packageName).toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             return false
         }
@@ -148,28 +150,22 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
 
     private suspend fun saveFrame(): String? {
         val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
-        return withContext(Dispatchers.IO) {
+        return withContext(ioDispatcher) {
             runCatching {
                 val now = System.currentTimeMillis()
                 val name = screenshotName(now)
                 val png = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-                if (Build.VERSION.SDK_INT >= 29) {
-                    val r = context.contentResolver
-                    val values = ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/tyba")
-                        put(MediaStore.Images.Media.IS_PENDING, 1)
-                    }
-                    val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
-                    r.openOutputStream(uri)!!.use { it.write(png) }
-                    r.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
-                    "Pictures/tyba/$name"
-                } else {
-                    // shortcut: pre-Android-10 screenshots stay in app storage, add WRITE_EXTERNAL_STORAGE if users ask
-                    val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "tyba").apply { mkdirs() }
-                    File(dir, freeScreenshotName(now) { File(dir, it).exists() }).also { it.writeBytes(png) }.path
+                val r = context.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/tyba")
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
+                val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching null
+                checkNotNull(r.openOutputStream(uri)) { "no output stream for $uri" }.use { it.write(png) }
+                r.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+                "Pictures/tyba/$name"
             }.getOrNull()
         }
     }
@@ -177,8 +173,8 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
     private inner class AndroidWindowMode : WindowMode {
         private val _fullscreen = MutableStateFlow(false)
         override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
-        private val _inPip = MutableStateFlow(false)
-        override val inPictureInPicture: StateFlow<Boolean> = _inPip.asStateFlow()
+        private val _inPictureInPicture = MutableStateFlow(false)
+        override val inPictureInPicture: StateFlow<Boolean> = _inPictureInPicture.asStateFlow()
         var activity = WeakReference<ComponentActivity>(null)
             private set
 
@@ -189,13 +185,14 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
             val h = s.stats.height ?: 9
             val ratio = Rational(w, h).toFloat().coerceIn(1f / 2.39f, 2.39f)
             val b = PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+            activity.get()?.window?.decorView?.let { v -> b.setSourceRectHint(Rect().also { v.getGlobalVisibleRect(it) }) }
             if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(videoPlaying(s))
             return b.build()
         }
 
         fun attach(activity: ComponentActivity) {
             this.activity = WeakReference(activity)
-            activity.addOnPictureInPictureModeChangedListener { _inPip.value = it.isInPictureInPictureMode }
+            activity.addOnPictureInPictureModeChangedListener { _inPictureInPicture.value = it.isInPictureInPictureMode }
             if (Build.VERSION.SDK_INT < 31) {
                 activity.addOnUserLeaveHintListener {
                     val s = engine.state.value
@@ -229,10 +226,12 @@ class AndroidPlayerPlatform private constructor(private val context: Context) : 
         // why: a window brightness of 0 turns some screens fully off
         private const val MIN_WINDOW_BRIGHTNESS = 0.01f
 
-        @Volatile private var instance: AndroidPlayerPlatform? = null
-        fun get(context: Context): AndroidPlayerPlatform =
-            instance ?: synchronized(this) {
-                instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
-            }
+        // why: the instance only holds the application context, which lives as long as the process
+        @SuppressLint("StaticFieldLeak")
+        @Volatile
+        private var instance: AndroidPlayerPlatform? = null
+        fun get(context: Context): AndroidPlayerPlatform = instance ?: synchronized(this) {
+            instance ?: AndroidPlayerPlatform(context.applicationContext).also { instance = it }
+        }
     }
 }

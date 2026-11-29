@@ -1,4 +1,5 @@
 import org.gradle.api.provider.MapProperty
+import org.gradle.process.CommandLineArgumentProvider
 import java.util.Properties
 
 plugins {
@@ -31,7 +32,14 @@ kotlin {
             implementation(projects.testing)
             implementation(libs.kotlin.test)
             implementation(libs.coroutines.test)
+            implementation(libs.turbine)
+            implementation(libs.kotest.property)
             implementation(libs.ktor.client.mock)
+        }
+        jvmTest.dependencies {
+            implementation(libs.jazzer.junit)
+            implementation(libs.junit.jupiter)
+            runtimeOnly(libs.junit.platform.launcher)
         }
     }
 }
@@ -81,9 +89,85 @@ val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generat
 
 kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
 
+// why: Jazzer's @FuzzTest needs the JUnit Platform, so kotlin.test must bind to JUnit 5 here; :testing still pins the JUnit 4 variant for the other modules
+configurations.configureEach {
+    resolutionStrategy.capabilitiesResolution.withCapability("org.jetbrains.kotlin:kotlin-test-framework-impl") {
+        select(candidates.first { "junit5" in (it.variantName ?: "") || "junit5" in it.id.displayName })
+    }
+}
+
+tasks.named<Test>("jvmTest") {
+    useJUnitPlatform()
+    // why: without -Pfuzz Jazzer only replays the committed seeds (seconds); with it each @FuzzTest mutates inputs for its time budget
+    if (providers.gradleProperty("fuzz").isPresent) {
+        environment("JAZZER_FUZZ", "1")
+        // why: Jazzer runs one fuzz test per JVM and skips the rest, so each class gets its own
+        forkEvery = 1
+        outputs.upToDateWhen { false }
+    }
+}
+
 room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
+}
+
+// why: info.solidsoft.pitest only registers its tasks on the java and Android plugins, so it does nothing on a Kotlin Multiplatform module; this runs PIT's command line over the jvm target instead
+val pitest = configurations.create("pitest") { isCanBeConsumed = false }
+
+dependencies {
+    pitest(libs.pitest.command.line)
+    pitest(libs.pitest.junit5)
+    pitest(libs.junit.jupiter.engine)
+    pitest(libs.junit.platform.launcher)
+}
+
+/** PIT's arguments for the jvm target: the classes it mutates, the tests it runs and the classpath of both. */
+class PitestArguments(
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val classpath: FileCollection,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val sources: FileCollection,
+    @get:Input val packages: List<String>,
+    @get:Input val tests: String,
+    @get:Input val threshold: Int,
+    @get:Internal val reportDir: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf(
+        "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
+        "--targetTests", tests,
+        "--classPath", classpath.files.joinToString(","),
+        "--sourceDirs", sources.files.joinToString(","),
+        "--reportDir", reportDir.path,
+        "--outputFormats", "HTML,XML",
+        "--timestampedReports", "false",
+        "--threads", "2",
+        "--jvmArgs", "-Xmx768m,-Djava.io.tmpdir=${reportDir.parentFile.parentFile.resolve("tmp/pitest").apply { mkdirs() }.path}",
+        "--mutationThreshold", threshold.toString(),
+    )
+}
+
+// why: Mutation testing, too slow for check, so the nightly workflow runs it (ADR 0110): `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*]
+// [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`; below the threshold's percentage of killed mutants it fails. Reports to build/reports/pitest.
+tasks.register<JavaExec>("pitest") {
+    group = "verification"
+    description = "Mutates :sharedLogic's jvm classes and reports the mutants its jvmTest tests do not kill."
+    val jvm = kotlin.jvm()
+    val main = jvm.compilations.getByName("main")
+    val test = jvm.compilations.getByName("test")
+    classpath = pitest
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    dependsOn(test.compileTaskProvider)
+    val reportDir = layout.buildDirectory.dir("reports/pitest").get().asFile
+    jvmArgs("-Xmx768m")
+    argumentProviders.add(
+        PitestArguments(
+            classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
+            sources = files(kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs, kotlin.sourceSets.getByName("jvmMain").kotlin.srcDirs),
+            packages = providers.gradleProperty("pitest.packages").orElse("*").get().split(","),
+            tests = providers.gradleProperty("pitest.targetTests").orElse("io.gitlab.marcosfariasdev.tyba.sharedlogic.*").get(),
+            threshold = providers.gradleProperty("pitest.threshold").orElse("0").get().toInt(),
+            reportDir = reportDir,
+        ),
+    )
 }

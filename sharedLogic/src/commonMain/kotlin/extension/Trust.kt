@@ -115,9 +115,8 @@ internal suspend fun dropRepo(dao: ExtensionDao, url: String) {
     dao.deleteRepo(url)
 }
 
-public fun normalizeDomain(input: String): String =
-    input.trim().lowercase().substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
-        .substringBefore(':').trimEnd('.')
+public fun normalizeDomain(input: String): String = input.trim().lowercase().substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+    .substringBefore(':').trimEnd('.')
 
 public suspend fun Library.addGrant(extensionId: String, input: String) {
     val ext = db.extensions().installed(extensionId) ?: throw ExtensionRejected("$extensionId is not installed")
@@ -130,8 +129,7 @@ internal fun acceptGrant(m: Manifest, input: String): String = normalizeDomain(i
 /** The stored grants [m] may use: the grantable ones, in order; the rest are ignored (a manifest update can drop userDomains). */
 public fun usableGrants(m: Manifest, grants: List<String>): List<String> = grants.filter { runCatching { requireGrantable(m, it) }.isSuccess }
 
-public suspend fun Library.removeGrant(extensionId: String, domain: String): Unit =
-    db.extensions().removeGrant(extensionId, normalizeDomain(domain))
+public suspend fun Library.removeGrant(extensionId: String, domain: String): Unit = db.extensions().removeGrant(extensionId, normalizeDomain(domain))
 
 public fun requireDomain(domain: String) {
     if (!DOMAIN.matches(domain)) throw ExtensionRejected("bad domain: $domain")
@@ -142,8 +140,7 @@ public fun requireGrantable(m: Manifest, domain: String) {
     requireDomain(domain)
 }
 
-public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> =
-    update.domains.toSet() - installed?.domains.orEmpty().toSet()
+public fun domainsNeedingApproval(installed: Manifest?, update: Manifest): Set<String> = update.domains.toSet() - installed?.domains.orEmpty().toSet()
 
 /** True when [host] is one of [domains] or a subdomain of one; case and a trailing dot are ignored. */
 public fun hostAllowed(host: String, domains: List<String>): Boolean {
@@ -176,9 +173,9 @@ public fun checkRepoKey(pinned: ByteArray?, presented: ByteArray): KeyCheck = wh
 
 public enum class RepoRestore { NEW, SAME_KEY, OTHER_KEY }
 
-/** A repo in a backup, compared with the key pinned on this device. [trustedByDefault]: NEW and SAME_KEY. */
+/** A repo in a backup, compared with the key pinned on this device. [trustedByDefault]: SAME_KEY only; a new repo needs the user's tick. */
 public data class RestoreRepo(val url: String, val fingerprint: String, val status: RepoRestore) {
-    val trustedByDefault: Boolean get() = status != RepoRestore.OTHER_KEY
+    val trustedByDefault: Boolean get() = status == RepoRestore.SAME_KEY
 }
 
 internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->

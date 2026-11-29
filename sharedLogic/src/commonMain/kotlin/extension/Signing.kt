@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ExtensionOrigin
+import io.gitlab.marcosfariasdev.tyba.extensionapi.LenientOriginSerializer
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -18,6 +20,9 @@ public data class IndexEntry(
     val manifest: String,
     val bundle: String,
     val signature: String,
+    /** Shown in the repo browser only; the signed manifest's origin is what the installed page shows. Never used for install or trust. */
+    @Serializable(with = LenientOriginSerializer::class)
+    val origin: ExtensionOrigin? = null,
 )
 
 public class VerifiedExtension(public val manifest: Manifest, public val code: String)
@@ -26,24 +31,21 @@ internal val lenientJson = Json { ignoreUnknownKeys = true }
 
 public fun parseIndex(json: String): RepoIndex = lenientJson.decodeFromString(json)
 
-public fun decodeKey(base64: String): ByteArray =
-    Base64.decode(base64).also { if (it.size != Ed25519.PUBLIC_KEY_SIZE) throw ExtensionRejected("bad repo key") }
+public fun decodeKey(base64: String): ByteArray = Base64.decode(base64).also { if (it.size != Ed25519.PUBLIC_KEY_SIZE) throw ExtensionRejected("bad repo key") }
 
 internal fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
 // why: hashing each file first gives a fixed-length message, so no split point between the two files is ambiguous
 public fun signedMessage(manifest: ByteArray, bundle: ByteArray): ByteArray = sha256(manifest) + sha256(bundle)
 
-public fun fingerprint(key: ByteArray): String =
-    sha256(key).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.chunked(4).joinToString(":")
+public fun fingerprint(key: ByteArray): String = sha256(key).take(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.chunked(4).joinToString(":")
 
 // why: the signature covers raw bytes but the database keeps text; lossy decoding would store text that never verifies again
-internal fun strictUtf8(bytes: ByteArray): String =
-    try {
-        bytes.decodeToString(throwOnInvalidSequence = true)
-    } catch (_: CharacterCodingException) {
-        throw ExtensionRejected("not valid UTF-8")
-    }
+internal fun strictUtf8(bytes: ByteArray): String = try {
+    bytes.decodeToString(throwOnInvalidSequence = true)
+} catch (_: CharacterCodingException) {
+    throw ExtensionRejected("not valid UTF-8")
+}
 
 public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: ByteArray, signatureBase64: String): VerifiedExtension {
     val sig = runCatching { Base64.decode(signatureBase64) }.getOrNull()
@@ -51,7 +53,9 @@ public fun verifyExtension(repoKey: ByteArray, manifest: ByteArray, bundle: Byte
     if (sig?.size != Ed25519.SIGNATURE_SIZE || !Ed25519.verify(sig, 0, repoKey, 0, msg, 0, msg.size)) {
         throw ExtensionRejected("signature check failed")
     }
-    val m = runCatching { lenientJson.decodeFromString<Manifest>(strictUtf8(manifest)) }
+    val text = strictUtf8(manifest)
+    requireApiOf(text)
+    val m = runCatching { lenientJson.decodeFromString<Manifest>(text) }
         .getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") }
     requireLoadable(m)
     return VerifiedExtension(m, strictUtf8(bundle))

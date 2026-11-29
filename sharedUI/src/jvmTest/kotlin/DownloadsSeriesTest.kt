@@ -1,5 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
@@ -13,15 +27,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: ContentType = ContentType.COMIC, number: Double? = 1.0, size: Long = 0, error: String? = null) =
-    DownloadEntry(
-        "s", id, type, "Title $id", "u", kind = DownloadKind.MANUAL, status = status, sizeBytes = size, error = error, createdAtMillis = 1,
-        entry = number?.let { EntryRef("A", "Series A", "v1", 1, it) },
-    )
+private fun row(id: String, status: DownloadStatus = DownloadStatus.DONE, type: ContentType = ContentType.COMIC, number: Double? = 1.0, size: Long = 0, error: String? = null) = DownloadEntry(
+    "s", id, type, "Title $id", "u", kind = DownloadKind.MANUAL, status = status, sizeBytes = size, error = error, createdAtMillis = 1,
+    entry = number?.let { EntryRef("A", "Series A", "v1", 1, it) },
+)
 
 private fun words(s: SeriesDownloads) = SeriesWords("${s.done} of ${s.rows.size}", "${s.active} left", "${s.failed} failed")
 
+@OptIn(ExperimentalTestApi::class)
 class DownloadsSeriesTest {
+    @Test fun aSelectedTileIsSelectedForAssistiveTech() = runComposeUiTest {
+        val series = seriesDownloads(listOf(row("1"))).single()
+        var picked by mutableStateOf(false)
+        setContent { TestHost(testLibrary()) { SeriesTile(series, picked, Modifier) { picked = true } } }
+        onNodeWithTag("downloads-series-tile").assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        onNodeWithTag("downloads-series-tile").performClick()
+        onNodeWithTag("downloads-series-tile").assertIsSelected()
+    }
+
     @Test fun summaryNamesSizeLeftAndFailed() {
         val s = seriesDownloads(
             listOf(row("1", size = 300_000_000), row("2", size = 289_000_000), row("3", DownloadStatus.RUNNING, number = 3.0), row("4", DownloadStatus.FAILED, number = 4.0)),

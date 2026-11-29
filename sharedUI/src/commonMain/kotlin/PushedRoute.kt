@@ -22,8 +22,7 @@ private inline fun <reified T : PushedRoute> kind(name: String) = PushedKind(T::
 internal val pushedKinds: List<PushedKind<*>> = listOf(kind<ChannelRoute>("channel"), kind<SeriesRoute>("series"), kind<MediaLinkRoute>("mediaLink"), kind<RemotePlaylistRoute>("remotePlaylist"), kind<TagRoute>("tag"), kind<BrowseSourceRoute>("browseSource"), kind<BrowseSectionRoute>("browseSection"), kind<BrowseResultsRoute>("browseResults"))
 
 /** The page's name for diagnostics: a pushed kind's own name, else the top-level route's. Never carries an id or a title. */
-internal fun screenName(destination: NavDestination?): String? =
-    destination?.let { d -> pushedKinds.firstOrNull { it.matches(d) }?.name ?: d.route?.let(::topLevelScreenName) }
+internal fun screenName(destination: NavDestination?): String? = destination?.let { d -> pushedKinds.firstOrNull { it.matches(d) }?.name ?: d.route?.let(::topLevelScreenName) }
 
 /** A top-level route's first segment, so `feed/subscriptions` is `feed`. */
 internal fun topLevelScreenName(route: String): String = route.substringBefore('/').substringBefore('?')

@@ -42,7 +42,29 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_archive
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_audio
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_max
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_max_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_action_never
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_any
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_any_length
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_dialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_down
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_everything
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_length
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_longer_h
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_longer_min
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_then
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_type
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_up
 import org.jetbrains.compose.resources.stringResource
 
 private val RULE_TYPES = ContentType.entries.filter { it.archivable }

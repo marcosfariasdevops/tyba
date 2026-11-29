@@ -6,6 +6,7 @@ import coil3.Extras
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import coil3.disk.DiskCache
 import coil3.getExtra
 import coil3.intercept.Interceptor
@@ -29,29 +30,29 @@ internal val ContentImage: Extras.Key<Boolean> = Extras.Key(default = false)
 
 // why: images come from stored URLs all over the app, so the data saver's "don't load images" is enforced in the loader, not at each AsyncImage
 private class CacheOnlyWhileBlocked(private val blocked: StateFlow<Boolean>) : Interceptor {
-    override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
-        if (!blocked.value || chain.request.getExtra(ContentImage)) {
-            chain.proceed()
-        } else {
-            chain.withRequest(chain.request.newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()).proceed()
-        }
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (!blocked.value || chain.request.getExtra(ContentImage)) {
+        chain.proceed()
+    } else {
+        chain.withRequest(chain.request.newBuilder().networkCachePolicy(CachePolicy.DISABLED).build()).proceed()
+    }
 }
 
 /** Refuses an image URL that is not http(s) or a file under [roots]; the result is a [BlockedImageUrl] error, shown as a broken image. */
 internal class OnlyAllowedImages(private val roots: () -> List<File>) : Interceptor {
-    override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
-        if (imageAllowed(chain.request.data, roots())) {
-            chain.proceed()
-        } else {
-            ErrorResult(null, chain.request, BlockedImageUrl(chain.request.data.toString()))
-        }
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult = if (imageAllowed(chain.request.data, roots())) {
+        chain.proceed()
+    } else {
+        ErrorResult(null, chain.request, BlockedImageUrl(chain.request.data.toString()))
+    }
 }
 
 /** Sets the app's image loader. Local files load only from the download folders of [downloads] and the app cache. */
+@OptIn(DelicateCoilApi::class)
 @Composable
 internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) {
     val blocked = remember(library) { library.networkImagesBlocked().stateIn(library.scope, SharingStarted.Eagerly, false) }
-    // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway
+    // why: setSingletonImageLoaderFactory throws once any earlier AsyncImage created the default singleton (process-wide, so in the test JVM); setUnsafe replaces it, and in the app this is the first call anyway; remember and not an effect, so it is set before the first AsyncImage composes
+    @Suppress("RememberReturnType")
     remember(library) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context)

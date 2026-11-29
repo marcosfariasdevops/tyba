@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
@@ -68,8 +71,7 @@ internal class RefreshWrites(private val lib: Library, private val roundAt: Long
  * [RefreshMode.ALL] every one. Progress counts the due ones. Smart updates off: every subscription, as before.
  * Per source the round decides heavy load and stores the source's stats; a source limit stops that source until its retry.
  */
-public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult =
-    refreshing.round(mode, trigger, onProgress)
+public suspend fun Library.refresh(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER, onProgress: (RefreshProgress) -> Unit = {}): RefreshResult = refreshing.round(mode, trigger, onProgress)
 
 /** Starts a [refresh] in [Library.scope] unless one is running; a failure is dropped (the next round retries). */
 public fun Library.refreshLater(mode: RefreshMode = RefreshMode.SMART, trigger: RefreshTrigger = RefreshTrigger.USER): Job? = refreshing.later(mode, trigger)
@@ -112,15 +114,32 @@ internal class Refresh(private val lib: Library) {
             val result = try {
                 withContext(own) {
                     // why: a feed another device refreshed a moment ago arrives first, so the smart refresh skips those channels
-                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) runCatching { lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS) }
+                    if (lib.prefValue(SyncOnPref) && lib.deviceSync.isRunning) {
+                        try {
+                            lib.deviceSync.catchUp(REFRESH_SYNC_WAIT_MILLIS)
+                        } catch (e: CancellationException) {
+                            // why: a stop or a cancelled caller must end the round, not be read as a failed catch-up
+                            throw e
+                        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
+                            // why: the catch-up only helps the smart refresh skip channels, so a failure must not stop the round
+                        }
+                    }
                     if (lib.prefValue(SyncOnPref) && lib.prefValue(SyncType.FEED.onPref)) {
                         val id = lib.deviceSync.identity().id
                         val now = lib.clock()
-                        val held = lib.db.refreshLease().get()
-                        if (!leaseAllows(held, id, now, trigger, lib.onBattery.value, lib.prefValue(BackgroundCheckPref).minutes * 60_000)) {
-                            return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
-                        }
-                        claim = RefreshLease(0, id, now, now + LEASE_MILLIS, held?.finishedAtMillis).also { lib.db.refreshLease().put(it) }
+                        val onBattery = lib.onBattery.value
+                        val intervalMillis = lib.prefValue(BackgroundCheckPref).minutes * 60_000
+                        // why: read, check and put in one write transaction, so two rounds on this device cannot both see a free lease and claim it
+                        claim = lib.db.useWriterConnection { tx ->
+                            tx.immediateTransaction {
+                                val held = lib.db.refreshLease().get()
+                                if (leaseAllows(held, id, now, trigger, onBattery, intervalMillis)) {
+                                    RefreshLease(0, id, now, now + LEASE_MILLIS, held?.finishedAtMillis).also { lib.db.refreshLease().put(it) }
+                                } else {
+                                    null
+                                }
+                            }
+                        } ?: return@withContext RefreshResult(0, emptyMap(), 0, leftToPeer = true)
                     }
                     val all = lib.db.subscriptions().list()
                     val plan = planRound(all, lib.channelSignals(), lib.clock(), mode, lib.prefValue(SmartUpdatesPref))
@@ -158,7 +177,8 @@ internal class Refresh(private val lib: Library) {
                 round(mode, trigger) {}
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                CrashReports.error("refresh", e)
                 // why: a failed background round is dropped; the next round retries
             }
         }
@@ -172,7 +192,8 @@ internal class Refresh(private val lib: Library) {
             null
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
             e.errorText()
         }
         RefreshWrites(lib).run {
@@ -195,18 +216,18 @@ internal class Refresh(private val lib: Library) {
                     round(RefreshMode.SMART, RefreshTrigger.USER) {}
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                    CrashReports.error("refresh", e)
                     // why: a failed retry waits for the next round
                 }
-            }
+            },
         )?.takeIf { it !== self }?.cancel()
     }
 }
 
 private suspend fun Library.rssUploads(sub: Subscription): List<FeedItem> = fetchFeed(sub.creatorId).items
 
-private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> =
-    if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
+private suspend fun Library.uploadsOf(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) seriesFeed(rt, sub, clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, clock()) }
 
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
@@ -251,8 +272,7 @@ private class Round(
         onProgress(p)
     }
 
-    private fun heavyProgress(): Map<String, RefreshProgress> =
-        heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
+    private fun heavyProgress(): Map<String, RefreshProgress> = heavy.associateWith { s -> tallies[s]?.let { RefreshProgress(it.attempted, it.total) } ?: RefreshProgress(0, 0) }
 
     private suspend fun ok(sub: Subscription, items: List<FeedItem>) {
         writes.add(sub, items, null)
@@ -279,7 +299,8 @@ private class Round(
                             ok(sub, lib.rssUploads(sub))
                         } catch (e: CancellationException) {
                             throw e
-                        } catch (e: Exception) {
+                        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                            // why: the failure is reported, never fatal here; CancellationException is rethrown above
                             fail(sub, e.errorText())
                         }
                     }
@@ -324,7 +345,7 @@ private class Round(
                 }
                 fetched = emptyList()
             }) { rt, sub -> fetched = lib.uploadsOf(rt, sub) }
-        } catch (e: SourceLimited) {
+        } catch (ignored: SourceLimited) {
             // why: the rest of the source keeps its state and is due again in the retry round
         }
     }

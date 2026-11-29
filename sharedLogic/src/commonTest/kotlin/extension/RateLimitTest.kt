@@ -10,16 +10,15 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class RateLimitTest {
-    private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) =
-        RateLimitedHttp(
-            { req ->
-                starts += currentTime
-                HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "")
-            },
-            "ext",
-            limit,
-            Pacers { currentTime },
-        )
+    private fun TestScope.http(limit: RateLimit, statuses: MutableList<Int>, starts: MutableList<Long>, headers: Map<String, String> = emptyMap()) = RateLimitedHttp(
+        { req ->
+            starts += currentTime
+            HttpResponse(req.url, statuses.removeFirstOrNull() ?: 200, headers, "")
+        },
+        "ext",
+        limit,
+        Pacers { currentTime },
+    )
 
     @Test fun parsesStoredText() {
         assertEquals(RateLimit.Auto, RateLimit.parse(null))
@@ -51,6 +50,15 @@ class RateLimitTest {
         val gaps = starts.zipWithNext { a, b -> b - a }
         assertEquals(500L, gaps.first())
         assertEquals(375L, gaps.last())
+    }
+
+    @Test fun autoDoesNotRetryAPost() = runTest {
+        val starts = mutableListOf<Long>()
+        val h = http(RateLimit.Auto, mutableListOf(429), starts, mapOf("retry-after" to "2"))
+        assertEquals(429, h.fetchWithoutRedirects(HttpRequest("https://a.example/", method = "POST")).status)
+        assertEquals(1, starts.size)
+        h.fetchWithoutRedirects(HttpRequest("https://a.example/"))
+        assertEquals(2000L, starts.last())
     }
 
     @Test fun autoGivesUpOnLongWaits() = runTest {

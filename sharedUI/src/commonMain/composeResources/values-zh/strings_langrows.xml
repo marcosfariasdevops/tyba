@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="langrows_languages">语言</string>
+    <string name="langrows_more_flags">+%1$d</string>
+    <string name="langrows_flags">语言：%1$s</string>
+    <string name="langrows_read">已读</string>
+    <string name="langrows_watched">已看</string>
+</resources>

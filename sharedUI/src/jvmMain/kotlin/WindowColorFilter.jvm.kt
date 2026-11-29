@@ -1,8 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import org.jetbrains.skia.ImageFilter
@@ -10,7 +9,7 @@ import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
 // why: Skiko 0.150 exposes ColorFilter.sRGBToLinearGamma but no linear-to-sRGB counterpart, so the whole chain (sRGB to linear, matrix, linear to sRGB) is one SkSL shader instead of composed color filters
-private const val Sksl = """
+private const val SKSL = """
 uniform shader src;
 uniform float3 r0;
 uniform float3 r1;
@@ -33,18 +32,26 @@ half4 main(float2 p) {
 }
 """
 
-private val effect by lazy { RuntimeEffect.makeForShader(Sksl) }
+private val effect by lazy { RuntimeEffect.makeForShader(SKSL) }
+
+// why: a few matrices exist at a time (the user's setting, its intensity); the effect is built once per matrix, not on every draw
+private val filters = HashMap<List<Float>, RenderEffect>()
+
+private fun filterFor(matrix: List<Float>): RenderEffect = synchronized(filters) {
+    if (filters.size > MAX_FILTERS) filters.clear()
+    filters.getOrPut(matrix) {
+        val b = RuntimeShaderBuilder(effect)
+        b.uniform("r0", matrix[0], matrix[1], matrix[2])
+        b.uniform("r1", matrix[3], matrix[4], matrix[5])
+        b.uniform("r2", matrix[6], matrix[7], matrix[8])
+        ImageFilter.makeRuntimeShader(b, "src", null).asComposeRenderEffect()
+    }
+}
+
+private const val MAX_FILTERS = 8
 
 internal actual fun Modifier.colorCorrection(matrix: FloatArray?): Modifier {
     if (matrix == null) return this
-    return composed {
-        val filter = remember(matrix.toList()) {
-            val b = RuntimeShaderBuilder(effect)
-            b.uniform("r0", matrix[0], matrix[1], matrix[2])
-            b.uniform("r1", matrix[3], matrix[4], matrix[5])
-            b.uniform("r2", matrix[6], matrix[7], matrix[8])
-            ImageFilter.makeRuntimeShader(b, "src", null).asComposeRenderEffect()
-        }
-        graphicsLayer { renderEffect = filter }
-    }
+    val key = matrix.toList()
+    return graphicsLayer { renderEffect = filterFor(key) }
 }

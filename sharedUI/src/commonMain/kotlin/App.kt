@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.luminance
@@ -107,11 +105,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_active
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable_reason
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -172,279 +182,309 @@ private class NavControllerStack(private val nav: NavHostController) : NavStack 
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<String?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) =
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
-        AppLanguage(library) {
-            DataSaverImageLoader(library, player.downloads)
-            val look by remember(library) { library.appearance() }.collectAsState(Appearance())
-            val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection())
-            val uiLayout = look.layout
-            val colors = themeColors(look.palette, look.mode, systemTheme())
-            TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion()), look.correction, look.correctionIntensity, wholeApp), colors) {
-                SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
-                val nav = rememberNavController()
-                val reduce = reduceMotion()
-                val scope = rememberCoroutineScope()
-                val notices = remember { Notices(SnackbarHostState(), scope) }
-                // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (ADR 0069)
-                LaunchedEffect(player.blocked) {
-                    val item = player.blocked ?: return@LaunchedEffect
-                    player.blocked = null
-                    val reason = item.unavailable?.takeIf { it.isNotBlank() }
-                    notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
-                }
-                val queueFeedback = remember { QueueFeedback() }
-                val search = remember { BrowseSession(library, scope) }
-                LaunchedEffect(library) { library.start(backupFolder = autoBackupFolder(library)) }
-                val chrome = MaterialTheme.colorScheme.surfaceContainer
-                val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
-                if (pip) {
-                    if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
-                    return@TybaTheme
-                }
-                val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
-                val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
-                // why: ADR 0017, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
-                if (lockUi != null && lockState != LockState.OPEN) {
-                    CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
-                        if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                    }
-                    return@TybaTheme
-                }
-                val nowPlaying by player.controller.nowPlaying.collectAsState()
-                val overlays = remember(player) { Overlays(player) }
-                val downloads by remember { player.downloads.downloads() }.collectAsState(emptyList())
-                val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
-                val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
-                val activeDownloads = downloads.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }
-                // why: recomposes on every back-stack change, which the navigator hears about below
-                nav.currentBackStackEntryAsState().value
-                val navigator = rememberSaveable(
-                    nav,
-                    overlays,
-                    saver = listSaver(
-                        save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), (it[1] as String?)?.let(SettingsSection::valueOf)) },
-                    )
-                ) { Navigator(NavControllerStack(nav), overlays) }
-                navigator.onStackChanged()
-                DisposableEffect(player, navigator) {
-                    player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
-                    onDispose { player.showSeries = {} }
-                }
-                // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
-                val screen = screenName(nav.currentBackStackEntry?.destination)
-                LaunchedEffect(screen) { if (screen != null) Diagnostics.mark("screen $screen") }
-                val inSettings = navigator.inSettings
-                var showHelp by remember { mutableStateOf(false) }
-                var typing by remember { mutableStateOf(false) }
-                val keymap = rememberPref(library, ShortcutsPref).value
-                if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
-
-                desktop?.openFeed?.let { openFeed -> LaunchedEffect(openFeed) { openFeed.collect { navigator.showFeed() } } }
-                // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
-                var pairFromTray by remember { mutableStateOf(false) }
-                desktop?.openDevices?.let { openDevices ->
-                    LaunchedEffect(openDevices) {
-                        openDevices.collect {
-                            requestedDevicePage.value = it.deviceId
-                            navigator.openSettings(SettingsCategory.DEVICES)
-                            if (it.pair) pairFromTray = true
-                        }
+// why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
+@Suppress("MutableParams")
+fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, trackers: TrackerConfig? = null) = CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalTrackerConfig provides trackers) {
+    AppLanguage(library) {
+        DataSaverImageLoader(library, player.downloads)
+        val look by remember(library) { library.appearance() }.collectAsState(Appearance())
+        val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(library.ioDispatcher))
+        val uiLayout = look.layout
+        val colors = themeColors(look.palette, look.mode, systemTheme())
+        TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(library.ioDispatcher)), look.correction, look.correctionIntensity, wholeApp), colors) {
+            SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
+            val nav = rememberNavController()
+            val reduce = reduceMotion()
+            val scope = rememberCoroutineScope()
+            val notices = remember { Notices(SnackbarHostState(), scope) }
+            // why: an entry a source lists as unavailable never opens; its reason comes from the one place everything opens through (ADR 0069)
+            LaunchedEffect(player.blocked) {
+                val item = player.blocked ?: return@LaunchedEffect
+                player.blocked = null
+                val reason = item.unavailable?.takeIf { it.isNotBlank() }
+                notices.show(if (reason != null) getString(Res.string.series_unavailable_reason, reason) else getString(Res.string.series_unavailable))
+            }
+            val queueFeedback = remember { QueueFeedback() }
+            val search = remember { BrowseSession(library, scope) }
+            DisposableEffect(library) {
+                library.start(backupFolder = autoBackupFolder(library))
+                onDispose {}
+            }
+            val chrome = MaterialTheme.colorScheme.surfaceContainer
+            val overlays = remember(player) { Overlays(player) }
+            val navigator = rememberSaveable(
+                nav,
+                overlays,
+                saver = listSaver(
+                    save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
+                    restore = { Navigator(NavControllerStack(nav), overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::valueOf)) },
+                ),
+            ) { Navigator(NavControllerStack(nav), overlays) }
+            // why: the navigator hears of back-stack changes from an effect, not from a state write during composition (ADR 0108)
+            LaunchedEffect(nav, navigator) { nav.currentBackStackEntryFlow.collect { navigator.onStackChanged() } }
+            // why: ADR 0017, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
+            var pairFromTray by remember { mutableStateOf(false) }
+            // why: the graph is set by the NavHost below the gate, so after an unlock it can lag the state change by a frame
+            val untilShown: suspend () -> Unit = {
+                lock?.state?.first { it == LockState.OPEN }
+                nav.currentBackStackEntryFlow.first()
+            }
+            desktop?.openFeed?.let { openFeed ->
+                LaunchedEffect(openFeed, lock) {
+                    openFeed.collect {
+                        untilShown()
+                        navigator.showFeed()
                     }
                 }
-                if (pairFromTray) PairDialog(library) { pairFromTray = false }
-                // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
-                val scanned = pairLink?.collectAsState()?.value
-                if (pairLink != null && scanned != null) {
-                    LaunchedEffect(scanned) { navigator.openSettings(SettingsCategory.DEVICES) }
-                    PairDialog(library, scanned) { pairLink.value = null }
+            }
+            // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+            desktop?.openDevices?.let { openDevices ->
+                LaunchedEffect(openDevices, lock) {
+                    openDevices.collect {
+                        untilShown()
+                        requestedDevicePage.value = it.deviceId
+                        navigator.openSettings(SettingsCategory.DEVICES)
+                        if (it.pair) pairFromTray = true
+                    }
                 }
-                // why: its exporter reports through Notices, which the content below provides only further down
-                CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
+            }
+            LaunchedEffect(library, lock) {
+                library.startupNotices.collect {
+                    untilShown()
+                    notices.show(it, navigator)
+                }
+            }
+            val pip by player.platform.windowMode.inPictureInPicture.collectAsState()
+            if (pip) {
+                if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                return@TybaTheme
+            }
+            val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }
+            val lockState = lock?.state?.collectAsState()?.value ?: LockState.OPEN
+            // why: ADR 0017, the UI leaves composition while locked (dialogs and popups too); nav lives above, so unlocking returns to the same screen
+            if (lockUi != null && lockState != LockState.OPEN) {
+                CompositionLocalProvider(LocalWindowControls provides desktop?.window) {
+                    if (lockState == LockState.LOCKED) LockScreen(library, lockUi) else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                }
+                return@TybaTheme
+            }
+            val nowPlaying by player.controller.nowPlaying.collectAsState()
+            val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsState(0)
+            val deArrow by remember { library.deArrowConfig() }.collectAsState(null)
+            val unreadUpdates by remember(library) { library.unreadUpdates() }.collectAsState(0)
+            DisposableEffect(player, navigator) {
+                player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
+                onDispose { player.showSeries = {} }
+            }
+            // why: the route's name only, with no ids or titles, so a pasted memory report says where the user was and nothing about what they watched
+            val screen = screenName(nav.currentBackStackEntryAsState().value?.destination)
+            DisposableEffect(screen) {
+                if (screen != null) Diagnostics.mark("screen $screen")
+                onDispose {}
+            }
+            val inSettings = navigator.inSettings
+            var showHelp by remember { mutableStateOf(false) }
+            var typing by remember { mutableStateOf(false) }
+            val keymap = rememberPref(library, ShortcutsPref).value
+            if (showHelp) ShortcutsDialog(keymap) { showHelp = false }
 
-                // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
-                BoxWithConstraints(
-                    Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
-                        // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
-                        if (KeyRecording.active) return@onPreviewKeyEvent false
-                        // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
-                        if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
+            if (pairFromTray) PairDialog(library) { pairFromTray = false }
+            // why: held in the flow, not in composition, so a link that arrives while the app is locked waits for the unlock
+            // why: ADR 0017, the confirmation of an opened link therefore also appears only after the unlock
+            val request = pairLink?.collectAsState()?.value
+            if (pairLink != null && request != null) {
+                DisposableEffect(request) {
+                    navigator.openSettings(SettingsCategory.DEVICES)
+                    onDispose {}
+                }
+                PairDialog(library, request) { pairLink.value = null }
+            }
+            // why: its exporter reports through Notices, which the content below provides only further down
+            CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
+
+            // why: ADR 0015, one filter at the window root so images and the video drawn in Compose are corrected too
+            Box(
+                Modifier.fillMaxSize().mouseNavigation(navigator).onFocusChanged { typing = it.hasFocus }.onPreviewKeyEvent { e ->
+                    // why: a focused field or an open player panel may be taking text, so only the Ctrl shortcuts act there; the player owns plain keys while it is expanded
+                    if (KeyRecording.active) return@onPreviewKeyEvent false
+                    // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
+                        overlays.closeAll()
+                        navigator.select(Destination.Browse)
+                        search.requestFocus()
+                        return@onPreviewKeyEvent true
+                    }
+                    val action = e.appShortcut(typing || overlays.anyOpen, keymap) ?: return@onPreviewKeyEvent false
+                    val go = { d: Destination ->
+                        overlays.closeAll()
+                        navigator.select(d)
+                    }
+                    when (action) {
+                        AppShortcut.OpenSettings -> {
                             overlays.closeAll()
-                            navigator.select(Destination.Browse)
-                            search.requestFocus()
-                            return@onPreviewKeyEvent true
+                            navigator.openSettings()
                         }
-                        val action = e.appShortcut(typing || overlays.anyOpen, keymap) ?: return@onPreviewKeyEvent false
-                        val go = { d: Destination ->
-                            overlays.closeAll()
-                            navigator.select(d)
+
+                        AppShortcut.GoFeed -> go(Destination.Feed)
+
+                        AppShortcut.GoLibrary -> go(Destination.Library)
+
+                        AppShortcut.GoBrowse -> go(Destination.Browse)
+
+                        AppShortcut.ToggleMiniPlayer -> if (player.expanded) {
+                            player.expanded = false
+                        } else if (nowPlaying != null) {
+                            player.expanded = true
                         }
-                        when (action) {
-                            AppShortcut.OpenSettings -> {
-                                overlays.closeAll()
-                                navigator.openSettings()
-                            }
 
-                            AppShortcut.GoFeed -> go(Destination.Feed)
+                        AppShortcut.ShowShortcuts -> showHelp = true
 
-                            AppShortcut.GoLibrary -> go(Destination.Library)
-
-                            AppShortcut.GoBrowse -> go(Destination.Browse)
-
-                            AppShortcut.ToggleMiniPlayer -> if (player.expanded) {
-                                player.expanded = false
-                            } else if (nowPlaying != null) {
-                                player.expanded = true
-                            }
-
-                            AppShortcut.ShowShortcuts -> showHelp = true
-
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        true
-                    },
-                ) {
-                    val adaptive = currentWindowAdaptiveInfoV2()
-                    val suite = navigationSuiteType(uiLayout, adaptive)
-                    val rail = suite.isRail
-                    // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
-                    val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
-                    val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
-                    LaunchedEffect(library) { library.startupNotices.collect { notices.show(it, navigator) } }
-                    LaunchedEffect(player) {
-                        Handoff(library, player.controller).run { e ->
-                            notices.show(
-                                when (e) {
-                                    is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)
-                                    is HandoffEvent.PlayingElsewhere -> getString(Res.string.handoff_playing_on, e.deviceName)
-                                },
-                            )
-                        }
+                        else -> return@onPreviewKeyEvent false
                     }
-                    LaunchedEffect(Unit) {
-                        if (reopenLanguageSettings) {
-                            reopenLanguageSettings = false
-                            navigator.openSettings(SettingsCategory.LANGUAGE)
-                        }
+                    true
+                },
+            ) {
+                val adaptive = currentWindowAdaptiveInfoV2()
+                val suite = navigationSuiteType(uiLayout, adaptive)
+                val rail = suite.isRail
+                // why: a bar across a tablet-wide window is mostly empty, so there the mini-player is the desktop's card; an explicit mode picks it regardless of width
+                val floatingPlayer = if (uiLayout == UiLayout.AUTO) adaptive.atLeastMedium else rail
+                val shell = remember(navigator, suite, adaptive) { Shell(navigator, suite, adaptive) }
+                LaunchedEffect(player) {
+                    Handoff(library, player.controller).run { e ->
+                        notices.show(
+                            when (e) {
+                                is HandoffEvent.Prepared -> getString(Res.string.handoff_from, e.deviceName)
+                                is HandoffEvent.PlayingElsewhere -> getString(Res.string.handoff_playing_on, e.deviceName)
+                            },
+                        )
                     }
-                    val icon: @Composable (Destination) -> Unit = { d ->
-                        val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                        if (d == Destination.Library) {
-                            LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
-                        } else {
-                            navIcon()
-                        }
+                }
+                DisposableEffect(Unit) {
+                    if (reopenLanguageSettings) {
+                        reopenLanguageSettings = false
+                        navigator.openSettings(SettingsCategory.LANGUAGE)
                     }
-                    val content: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier) {
-                            Box(Modifier.weight(1f)) {
-                                Surface(Modifier.fillMaxSize()) {
-                                    NavHost(
-                                        nav,
-                                        startDestination = Routes.FEED,
-                                        enterTransition = { navEnter(reduce) },
-                                        exitTransition = { navExit(reduce) },
-                                        popEnterTransition = { navEnter(reduce) },
-                                        popExitTransition = { navExit(reduce) },
-                                    ) {
-                                        val back = navigator::back
-                                        composable(Routes.FEED) {
-                                            FeedScreen(
-                                                library,
-                                                onOpenSubscriptions = navigator::openSubscriptions,
-                                                onSearchSources = { q ->
-                                                    search.submit(q, BrowsePlace.Home)
-                                                    navigator.showSearch()
-                                                },
-                                            )
-                                        }
-                                        composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
-                                        composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
-                                        composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
-                                        composable(Routes.BROWSE) { BrowseScreen(library, search) }
-                                        composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                                        composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<TagRoute> { entry -> TagScreen(library, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(library, search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(library, search, entry.toRoute(), onBack = back) }
-                                        composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
-                                        composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
-                                        composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
-                                        composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
+                    onDispose {}
+                }
+                val icon: @Composable (Destination) -> Unit = { d ->
+                    val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
+                    if (d == Destination.Library) {
+                        LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
+                    } else {
+                        navIcon()
+                    }
+                }
+                val content: @Composable (Modifier) -> Unit = { modifier ->
+                    Column(modifier) {
+                        Box(Modifier.weight(1f)) {
+                            Surface(Modifier.fillMaxSize()) {
+                                NavHost(
+                                    nav,
+                                    startDestination = Routes.FEED,
+                                    enterTransition = { navEnter(reduce) },
+                                    exitTransition = { navExit(reduce) },
+                                    popEnterTransition = { navEnter(reduce) },
+                                    popExitTransition = { navExit(reduce) },
+                                ) {
+                                    val back = navigator::back
+                                    composable(Routes.FEED) {
+                                        FeedScreen(
+                                            library,
+                                            onOpenSubscriptions = navigator::openSubscriptions,
+                                            onSearchSources = { q ->
+                                                search.submit(q, BrowsePlace.Home)
+                                                navigator.showSearch()
+                                            },
+                                        )
                                     }
+                                    composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
+                                    composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
+                                    composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
+                                    composable(Routes.BROWSE) { BrowseScreen(library, search) }
+                                    composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
+                                    composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
+                                    composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
+                                    composable<RemotePlaylistRoute> { entry -> RemotePlaylistScreen(library, entry.toRoute(), onBack = back) }
+                                    composable<TagRoute> { entry -> TagScreen(library, entry.toRoute(), onBack = back) }
+                                    composable<BrowseSourceRoute> { entry -> BrowseSourceScreen(library, search, entry.toRoute(), onBack = back) }
+                                    composable<BrowseSectionRoute> { entry -> BrowseSectionScreen(library, search, entry.toRoute(), onBack = back) }
+                                    composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
+                                    composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
+                                    composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
+                                    composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
                                 }
-                                // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
-                                if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
-                                if (floatingPlayer) FloatingPlayer(player, Modifier)
                             }
-                            if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
+                            // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
+                            if (!overlays.anyOpen) NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter).padding(bottom = player.floatingLift))
+                            if (floatingPlayer) FloatingPlayer(player, Modifier)
                         }
+                        if (!floatingPlayer && nowPlaying != null && !overlays.anyOpen) MiniPlayer(player)
                     }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides BrandingContext(library, deArrow), LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
-                        val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
-                        NavigationSuiteScaffold(
-                            navigationItems = {
-                                for (d in Destination.entries) {
-                                    NavigationSuiteItem(
-                                        selected = navigator.highlighted(d),
-                                        onClick = { navigator.select(d) },
-                                        icon = { icon(d) },
-                                        label = { label(stringResource(d.label)) },
-                                        navigationSuiteType = suite,
-                                    )
-                                }
+                }
+                val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                    val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
+                    NavigationSuiteScaffold(
+                        navigationItems = {
+                            for (d in Destination.entries) {
                                 NavigationSuiteItem(
-                                    selected = inSettings,
-                                    onClick = navigator::selectSettings,
-                                    icon = { SettingsNavIcon(inSettings) },
-                                    label = { label(stringResource(Res.string.nav_settings)) },
+                                    selected = navigator.highlighted(d),
+                                    onClick = { navigator.select(d) },
+                                    icon = { icon(d) },
+                                    label = { label(stringResource(d.label)) },
                                     navigationSuiteType = suite,
                                 )
-                            },
-                            navigationSuiteType = suite,
-                            navigationSuiteColors = NavigationSuiteDefaults.colors(
-                                shortNavigationBarContainerColor = chrome,
-                                wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = chrome),
-                            ),
-                            containerColor = chrome,
-                            // why: the destinations and Settings sit as one group in the middle of the rail
-                            navigationItemVerticalArrangement = Arrangement.Center,
-                        ) {
-                            if (rail) {
-                                // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
-                                val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
-                                // why: ADR 0045, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
-                                Column(Modifier.fillMaxSize()) {
-                                    if (desktop?.window != null) {
-                                        WindowButtonStrip()
-                                    } else {
-                                        Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
-                                    }
-                                    Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            }
+                            NavigationSuiteItem(
+                                selected = inSettings,
+                                onClick = navigator::selectSettings,
+                                icon = { SettingsNavIcon(inSettings) },
+                                label = { label(stringResource(Res.string.nav_settings)) },
+                                navigationSuiteType = suite,
+                            )
+                        },
+                        navigationSuiteType = suite,
+                        navigationSuiteColors = NavigationSuiteDefaults.colors(
+                            shortNavigationBarContainerColor = chrome,
+                            wideNavigationRailColors = WideNavigationRailDefaults.colors(containerColor = chrome),
+                        ),
+                        containerColor = chrome,
+                        // why: the destinations and Settings sit as one group in the middle of the rail
+                        navigationItemVerticalArrangement = Arrangement.Center,
+                    ) {
+                        if (rail) {
+                            // why: with a rail nothing else keeps the mini-player and lists clear of the system navigation bar
+                            val navInsets = Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
+                            // why: ADR 0045, the content is a rounded card on the chrome; the desktop window buttons sit in the chrome above it, without a title bar
+                            Column(Modifier.fillMaxSize()) {
+                                if (desktop?.window != null) {
+                                    WindowButtonStrip()
+                                } else {
+                                    Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top)).height(Spacing.sm))
                                 }
-                            } else {
-                                Column(Modifier.fillMaxSize()) {
-                                    WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
-                                    content(Modifier.weight(1f))
-                                }
+                                Box(Modifier.weight(1f).padding(end = Spacing.sm, bottom = Spacing.sm).clip(MaterialTheme.shapes.large)) { content(Modifier.fillMaxSize().then(navInsets)) }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxSize()) {
+                                WindowTitleBar(onHome = { navigator.select(Destination.Feed) })
+                                content(Modifier.weight(1f))
                             }
                         }
-                        if (player.expanded && nowPlaying != null) {
-                            BackHandler(enabled = true) { overlays.closeAll() }
-                            ExpandedPlayer(player, desktop?.window != null)
-                            // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
-                            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
-                        }
-                        // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
-                        ReaderScreen(player)
                     }
+                    if (player.expanded && nowPlaying != null) {
+                        BackHandler(enabled = true) { overlays.closeAll() }
+                        ExpandedPlayer(player, desktop?.window != null)
+                        // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
+                    }
+                    // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
+                    ReaderScreen(player)
                 }
             }
         }
     }
+}
 
 /** The expanded player page. One fixed composition shape, so toggling fullscreen never recreates the video surface. */
 @Composable
@@ -462,6 +502,8 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean) {
 
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
+// why: the icon is a stateless vector; one badge variant is alive at a time
+@Suppress("ContentSlotReused")
 private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {

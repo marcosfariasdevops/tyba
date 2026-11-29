@@ -17,7 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
@@ -34,7 +34,7 @@ class ListDetailTest {
     private var systemBack: () -> Unit = {}
     private var selection: String? = null
     private var detailKey: String? = "unset"
-    private var backs = mutableListOf<(() -> Unit)?>()
+    private val backs = mutableListOf<(() -> Unit)?>()
 
     @Composable
     private fun SystemBack(content: @Composable () -> Unit) {
@@ -91,8 +91,7 @@ class ListDetailTest {
     @Test fun onePaneDetailBackClearsTheSelection() = runDesktopComposeUiTest(400, 800) {
         setContent { Host(start = "a") }
         waitUntilAtLeastOneExists(hasTestTag("detail-back"))
-        assertNotNull(backs.last())
-        runOnIdle { backs.last()!!() }
+        runOnIdle { assertNotNull(backs.last())() }
         waitUntilAtLeastOneExists(list)
         assertNull(selection)
     }

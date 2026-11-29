@@ -67,7 +67,7 @@ class PeerRecordsTest {
         records.offered("p", Message.Offer(true))
         now = 4_000
         records.disconnected("p", current = false)
-        assertEquals(false, peer().status.connected)
+        assertEquals(true, peer().status.connected)
         assertEquals(1_000L, peer().lastSeenAtMillis)
         assertTrue(peer().relays)
     }
@@ -77,7 +77,7 @@ class PeerRecordsTest {
         records.connected("p", true, "a:1", null, Message.Hello("Phone", DB_VERSION, app = "1"))
         records.offered("p", Message.Offer(true))
         records.tunnelOpened("p")
-        records.heard("p", null)
+        records.heard("p", playback(atMillis = 5, playing = true))
         records.sentUpTo("p", 4, setOf("queue"))
         records.idle()
         library.db.sync().putPeer(SyncPeer("p", cursor = 7, lastSeenAtMillis = 2))
@@ -88,10 +88,26 @@ class PeerRecordsTest {
         assertTrue(library.prefValue(LastSeenPref).isEmpty())
         assertTrue(library.prefValue(PeerDetailsPref).isEmpty())
         assertTrue(records.status.value.isEmpty() && records.offers.value.isEmpty() && records.tunnels.value.isEmpty() && records.remote.value.isEmpty())
+        assertNull(records.heard("p", playback(atMillis = 6, playing = true)))
         // why: the closing connection reports after the peer is forgotten, and must not bring it back
         records.disconnected("p", current = false)
         assertTrue(records.status.value.isEmpty())
         assertTrue(records.overview("me").first().isEmpty())
+    }
+
+    @Test fun aPlaybackIsKeptAsItArrived() = runBlocking<Unit> {
+        records.heard("p", playback(atMillis = 123, playing = false))
+        assertEquals(123L, records.remote.value["p"]?.atMillis)
+    }
+
+    @Test fun aReconnectComparesWithWhatThePeerToldBeforeIt() = runBlocking<Unit> {
+        member()
+        records.connected("p", true, "a:1", null, null)
+        assertNull(records.heard("p", playback(atMillis = 1, playing = true)))
+        records.disconnected("p", current = true)
+        assertEquals(false, records.remote.value["p"]?.playing)
+        records.connected("p", true, "a:1", null, null)
+        assertEquals(true, records.heard("p", playback(atMillis = 2, playing = true))?.playing)
     }
 
     @Test fun aNonMemberIsNotRecorded() = runBlocking<Unit> {
@@ -166,8 +182,7 @@ class PeerRecordsTest {
     }
 
     @Test fun theStateTable() {
-        fun p(status: PeerStatus, lastSeen: Long? = null, toSend: Long? = null) =
-            PeerOverview(SyncDevice("d", "Phone", "pk", 0), status, lastSeen, null, toSend)
+        fun p(status: PeerStatus, lastSeen: Long? = null, toSend: Long? = null) = PeerOverview(SyncDevice("d", "Phone", "pk", 0), status, lastSeen, null, toSend)
         val table = listOf(
             p(PeerStatus(true, toReceive = 5, problem = PeerProblem.UPDATE_PEER)) to PeerState.PROBLEM,
             p(PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE), lastSeen = 3) to PeerState.PROBLEM,
@@ -187,3 +202,5 @@ class PeerRecordsTest {
         assertEquals(PeerState.PAUSED, SyncOverview(true, listOf(table[0].first), emptyList(), 0).stateOf(table[0].first))
     }
 }
+
+private fun playback(atMillis: Long, playing: Boolean) = RemotePlayback("p", "Phone", WireItem("yt", "v", io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType.VIDEO, "V", "u"), 1_000, playing, atMillis)

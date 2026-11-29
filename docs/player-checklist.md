@@ -1,12 +1,15 @@
 # Player manual checklist
 
-Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/features/player/grill.md` §9.
+Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in the app lists them ([navigation](navigation.md#keyboard-shortcuts)).
 
 ## How to run
 
-- Desktop: `sh scripts/flatpak.sh`.
+- Desktop: `sh scripts/package/flatpak.sh`.
 - Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :androidApp:installDebug`.
-- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; the public test streams named in `spikes/desktop-player-mpv/src/main/kotlin/Main.kt` (GPAC separate A/V, Akamai DASH, Unified Streaming live HLS), reached through a dev extension or a local fixture.
+- Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
+  - separate A/V (GPAC): video `https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4`, audio `.../mp4-onDemand-aaclc_high.mp4` in the same folder;
+  - DASH (Akamai): `https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd`;
+  - live HLS (Unified Streaming): `https://demo.unified-streaming.com/k8s/live/stable/scte35.isml/.m3u8`.
 
 ## Core cases
 
@@ -91,7 +94,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `docs/f
 | Check | Android | Desktop |
 |---|---|---|
 | Off by default; with it on, a cold start shows the lock screen and nothing else | [ ] | [ ] |
-| Android: the prompt opens by itself; fingerprint, face and the screen-lock PIN all unlock, on API 26-27, 28-29 and 30+; with no screen lock the switch is disabled with "Set a screen lock first" | [ ] | n/a |
+| Android: the prompt opens by itself; fingerprint, face and the screen-lock PIN all unlock, on API 29 and 30+; with no screen lock the switch is disabled with "Set a screen lock first" | [ ] | n/a |
 | Android: Overview shows no app content while the lock is on (13+: recents snapshot off; 8-12: FLAG_SECURE, and screenshots of the app come out black; the player's own screenshot still saves) | [ ] | n/a |
 | Desktop: setup shows the recovery code once and Done waits for "I saved this code"; the code sets a new PIN and shows a new code; the old code no longer works | n/a | [ ] |
 | Desktop: 5 wrong tries start a 30 s wait that doubles, and a restart keeps it | n/a | [ ] |

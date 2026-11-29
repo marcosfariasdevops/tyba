@@ -31,8 +31,6 @@ public suspend fun Library.unlinkTracker(work: TrackedWork, service: TrackerServ
 }
 
 /** The tracker ids [source]/[seriesId] is linked to, by service. */
-public fun Library.trackerLinks(source: String, seriesId: String): Flow<Map<TrackerService, String>> =
-    externalIds(LocalKeys.tracked(source, seriesId)).map { rows -> trackerLinksOf(rows) }
+public fun Library.trackerLinks(source: String, seriesId: String): Flow<Map<TrackerService, String>> = externalIds(LocalKeys.tracked(source, seriesId)).map { rows -> trackerLinksOf(rows) }
 
-private fun trackerLinksOf(rows: List<ExternalId>): Map<TrackerService, String> =
-    TrackerService.entries.mapNotNull { s -> rows.firstOrNull { it.scheme == s.scheme }?.let { s to it.id } }.toMap()
+private fun trackerLinksOf(rows: List<ExternalId>): Map<TrackerService, String> = TrackerService.entries.mapNotNull { s -> rows.firstOrNull { it.scheme == s.scheme }?.let { s to it.id } }.toMap()

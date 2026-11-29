@@ -42,6 +42,7 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
     private var timeout = LockTimeout.ONE_MINUTE
     private var awaySince: Long? = null
     private var timer: Job? = null
+    private var held: (() -> Unit)? = null
 
     /** The first call settles CHECKING; turning the lock on later leaves the app open, since the user is here. */
     public fun configure(enabled: Boolean, timeout: LockTimeout) {
@@ -51,16 +52,36 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
             !enabled -> {
                 timer?.cancel()
                 _state.value = LockState.OPEN
+                release()
             }
 
             _state.value == LockState.CHECKING -> _state.value = LockState.LOCKED
         }
     }
 
+    /**
+     * Runs [action] now when open, else holds it until the unlock (latest wins; leaving the app again drops it).
+     * Why: ADR 0017, nothing new starts from outside while locked, and what already plays keeps playing.
+     */
+    public fun whenOpen(action: () -> Unit) {
+        if (_state.value == LockState.OPEN) {
+            action()
+        } else {
+            held = action
+        }
+    }
+
+    private fun release() {
+        val action = held ?: return
+        held = null
+        action()
+    }
+
     /** The app left the screen: Activity stopped, window minimised or unfocused. Repeated calls keep the first time. */
     public fun away() {
         if (awaySince != null) return
         awaySince = now()
+        held = null
         if (!_enabled.value) return
         if (timeout.millis == 0L) {
             lockNow()
@@ -86,7 +107,9 @@ public class AppLock(private val scope: CoroutineScope, private val now: () -> L
     }
 
     public fun unlock() {
-        if (_state.value == LockState.LOCKED) _state.value = LockState.OPEN
+        if (_state.value != LockState.LOCKED) return
+        _state.value = LockState.OPEN
+        release()
     }
 }
 

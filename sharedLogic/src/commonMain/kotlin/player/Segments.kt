@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.aniSkipSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.sponsorBlockSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -14,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -34,8 +36,7 @@ public fun Library.segmentActions(): Flow<Map<SegmentCategory, SegmentAction>> {
 public fun segmentColorKey(c: SegmentCategory): String = "segments.${c.name.lowercase()}.color"
 
 /** null: the category keeps its default colour. */
-public fun segmentColorPref(c: SegmentCategory): Pref<Long?> =
-    Pref(segmentColorKey(c), PrefScope.SYNCED, null, { it!!.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
+public fun segmentColorPref(c: SegmentCategory): Pref<Long?> = Pref(segmentColorKey(c), PrefScope.SYNCED, null, { checkNotNull(it) { "the colour is set" }.toString(16).padStart(8, '0').uppercase() }) { it.toLongOrNull(16) }
 
 /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
 public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
@@ -43,28 +44,35 @@ public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
     return combine(cats.map { pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
 }
 
-/** Segments for [item] from SponsorBlock (when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
+/** Segments for [item] from SponsorBlock and AniSkip (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
  *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
 public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
     val sponsorBlock = async { sponsorBlockSegments(item) }
-    extensionSegments(item) + sponsorBlock.await()
+    val aniSkip = async { aniSkipSegments(item) }
+    extensionSegments(item) + sponsorBlock.await() + aniSkip.await()
 }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
-private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> =
-    db.extensions().observeInstalled().first().filter {
+private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> {
+    val matching = db.extensions().observeInstalled().first().filter {
         val m = it.parsedManifest()
         Capability.SEGMENTS in m.capabilities && item.source in m.segmentSources
-    }.flatMap { ext ->
-        try {
-            withTimeoutOrNull(10_000) {
-                callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
-            } ?: emptyList()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            emptyList()
-        }
     }
+    return coroutineScope {
+        matching.map { ext ->
+            async {
+                try {
+                    withTimeoutOrNull(10_000) {
+                        callSourceOrNull(ext.id) { it.segments(item.source, item.itemId, item.url) }
+                    } ?: emptyList()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (ignored: Exception) {
+                    emptyList()
+                }
+            }
+        }.awaitAll().flatten()
+    }
+}
 
 public sealed interface SkipDecision {
     public data object None : SkipDecision

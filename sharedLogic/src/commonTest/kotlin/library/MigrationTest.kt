@@ -355,6 +355,67 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v38To39KeepsSyncState() = runBlocking<Unit> {
+        val file = fileAt(38) {
+            execSQL("INSERT INTO sync_state (id, device, clock, applying) VALUES (0, 'dev', 42, 0)")
+            for (i in 1..7) {
+                execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('yt', 'c$i', 'C$i', 1)")
+                execSQL("INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) VALUES ('subscriptions', '[\"yt\",\"c$i\"]', 1, 'dev', 0, $i, '{}')")
+            }
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val state = checkNotNull(db.sync().state())
+        assertEquals("dev", state.device)
+        // why: a log entry that only lacks keys is renumbered at open, never re-stamped, so the clock stays
+        assertEquals(42L, state.clock)
+        assertTrue(state.lastSeq >= 7)
+        val store = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore(db)
+        store.start("dev")
+        val before = store.lastSeq()
+        db.subscriptions().upsert(Subscription("yt", "next", "Next"))
+        assertEquals(before + 1, store.lastSeq())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v39To40KeepsTheFeed() = runBlocking<Unit> {
+        val ids = listOf("a" to 100L, "b" to 300L, "c" to 300L, "d" to 200L, "e" to null, "f" to null)
+        val file = fileAt(39) {
+            for (s in 0..1) execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('s$s', 'c', 'C', 1)")
+            for ((i, p) in ids.withIndex()) {
+                val published = p.second?.toString() ?: "NULL"
+                execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis, publishedAtMillis) VALUES ('s${i % 2}', '${p.first}', 'c', 'C', 'VIDEO', 't', 'u', ${10 - i}, $published)")
+            }
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val rows = db.feed().observe().first()
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), rows.map { it.itemId })
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v40To41AddsSyncRemovals() = runBlocking<Unit> {
+        val file = fileAt(40) {
+            execSQL("INSERT INTO sync_devices (id, name, certificate, addedAtMillis) VALUES ('d', 'Phone', 'c', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("d"), db.sync().devices().map { it.id })
+        assertEquals(emptyList(), db.sync().removals())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v41To42AddsSeriesGrouping() = runBlocking<Unit> {
+        val file = fileAt(41) {
+            execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('rss', 's', 'v', 'Vol', 0, '[]', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("v"), db.customVolumes().listAll().map { it.id })
+        assertEquals(emptyList(), db.seriesGrouping().listAll())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

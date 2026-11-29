@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -47,6 +48,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +65,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Shortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.keyName
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_edit_help
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_fixed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_needs_modifier
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_press
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_replace
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_taken_fixed
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -168,14 +182,20 @@ private fun KeyChips(keymap: Keymap, shortcut: Shortcut, editor: Editor, save: (
         if (editor.recording == Recording(shortcut, null)) {
             Recorder(keymap, editor, save)
         } else {
+            val add = stringResource(Res.string.shortcuts_add)
+            // why: the drawn box stays 28 dp; the touch target around it is the 48 dp minimum
             Box(
-                Modifier.testTag("key-add-${shortcut.name}").size(28.dp).clip(MaterialTheme.shapes.small).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                    .clickable {
+                Modifier.testTag("key-add-${shortcut.name}").sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClickLabel = add) {
                         editor.refusal = null
                         editor.recording = Recording(shortcut, null)
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Add, stringResource(Res.string.shortcuts_add), Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) {
+                Box(Modifier.size(28.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, add, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 }

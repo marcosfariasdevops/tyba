@@ -35,7 +35,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_category
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_likes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_published
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stat_views
 import org.jetbrains.compose.resources.stringResource
 
 private class Stat(val icon: ImageVector, val value: String, val label: String)

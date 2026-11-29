@@ -37,7 +37,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.mikepenz.aboutlibraries.ui.compose.produceLibraries
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_assets
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_gradle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_libraries
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_license
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_native
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_version
 import org.jetbrains.compose.resources.stringResource
 
 internal const val SOURCE_URL = "https://gitlab.com/marcosFariasDev/tyba"
@@ -56,8 +63,7 @@ private val NativeProjects = listOf(
 private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 
 @Composable
-private fun aboutFile(name: String): String? =
-    produceState<String?>(null) { value = runCatching { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
+private fun aboutFile(name: String): String? = produceState<String?>(null) { value = runCatching { Res.readBytes("files/about/$name").decodeToString() }.getOrDefault("") }.value
 
 @Composable
 internal fun AboutSettings(shown: SettingsSection?) {
@@ -75,7 +81,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
         SettingRow(Setting.aboutLicense, onClick = { page = AboutPage.LICENSE }) { chevron() }
         SettingRow(Setting.aboutLibraries, onClick = { page = AboutPage.LIBRARIES }) { chevron() }
         SettingRow(Setting.diagnostics, onClick = { page = AboutPage.DIAGNOSTICS }) { chevron() }
-        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openUri(SOURCE_URL) }) {
+        SettingRow(Setting.aboutSource, SOURCE_URL.removePrefix("https://"), onClick = { uri.openWeb(SOURCE_URL) }) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -94,10 +100,10 @@ internal fun AboutSettings(shown: SettingsSection?) {
             LibrariesContainer(libraries, Modifier.fillMaxSize(), header = {
                 item { SectionHeader(stringResource(Res.string.about_native)) }
                 NativeProjects.forEach { (name, license, url) ->
-                    item { SettingRow(name, license, onClick = { uri.openUri(url) }) }
+                    item { SettingRow(name, license, onClick = { uri.openWeb(url) }) }
                 }
                 item { SectionHeader(stringResource(Res.string.about_assets)) }
-                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openUri("https://github.com/catamphetamine/country-flag-icons") }) }
+                item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openWeb("https://github.com/catamphetamine/country-flag-icons") }) }
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }
@@ -109,21 +115,19 @@ internal fun AboutSettings(shown: SettingsSection?) {
 }
 
 @Composable
-internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
-                AppBar(title, onClose)
-                content()
-            }
+internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxSize()) {
+            AppBar(title, onClose)
+            content()
         }
     }
+}
 
 @Composable
-internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
-    }
+internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
+}
 
 /** One "## version - date" section of CHANGELOG.md: its [title] and the raw lines below it. */
 internal data class ChangelogRelease(val title: String, val lines: List<String>)
@@ -132,21 +136,21 @@ internal data class ChangelogRelease(val title: String, val lines: List<String>)
 internal fun parseChangelog(text: String): List<ChangelogRelease> {
     val releases = mutableListOf<ChangelogRelease>()
     var title: String? = null
-    var lines = mutableListOf<String>()
+    val lines = mutableListOf<String>()
     for (line in text.lineSequence()) {
         if (line.startsWith("## ")) {
-            title?.let { releases += ChangelogRelease(it, lines) }
+            title?.let { releases += ChangelogRelease(it, lines.toList()) }
             title = line.removePrefix("## ").trim()
-            lines = mutableListOf()
+            lines.clear()
         } else if (title != null) {
             lines += line
         }
     }
-    title?.let { releases += ChangelogRelease(it, lines) }
+    title?.let { releases += ChangelogRelease(it, lines.toList()) }
     return releases
 }
 
-// why: the changelog is what scripts/changelog.sh builds from CHANGELOG.md and the `mstack release` tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
+// why: the changelog is what scripts/release/changelog.sh builds from CHANGELOG.md and the release tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
 @Composable
 private fun ColumnScope.ChangelogEntries(text: String) {
     val releases = remember(text) { parseChangelog(text) }

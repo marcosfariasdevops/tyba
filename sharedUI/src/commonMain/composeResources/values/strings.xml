@@ -50,6 +50,9 @@
     <string name="chips_more_filter_one">1 more filter</string>
     <string name="chips_more_filters">%1$d more filters</string>
     <string name="settings_group_watching">Watching</string>
+    <string name="settings_group_reading">Reading</string>
+    <string name="settings_group_integrations">Third-party integrations</string>
+    <string name="settings_group_devices">Devices</string>
     <string name="settings_group_library">Library</string>
     <string name="settings_group_app">App</string>
     <string name="settings_search">Search settings</string>

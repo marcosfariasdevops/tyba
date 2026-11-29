@@ -42,16 +42,13 @@ public data class TabPage(
     val nextCursor: String? = null,
 )
 
-private fun Creator.toInfo(source: String, avatarFallback: String? = null) =
-    ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
+private fun Creator.toInfo(source: String, avatarFallback: String? = null) = ChannelInfo(source, id, name, url, avatar ?: avatarFallback, banner, description, subscribers, hasUploads = true, tabs = tabs.ifEmpty { listOf(CreatorTab.VIDEOS) }, tags = tags)
 
 /** The cached header, or null. hasUploads = true, tabs from the cached Creator (VIDEOS when it had none). */
-public suspend fun Library.cachedChannelInfo(source: String, creatorId: String): ChannelInfo? =
-    read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
+public suspend fun Library.cachedChannelInfo(source: String, creatorId: String): ChannelInfo? = read(CacheEntry.channelHeader(source, creatorId))?.value?.toInfo(source)?.copy(creatorId = creatorId)
 
 /** The cached first page of [tab], or null. */
-public suspend fun Library.cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? =
-    read(CacheEntry.channelTab(source, creatorId, tab))?.value
+public suspend fun Library.cachedTab(source: String, creatorId: String, tab: CreatorTab): TabPage? = read(CacheEntry.channelTab(source, creatorId, tab))?.value
 
 /** Fetches one page; VIDEOS -> uploads(), SHORTS/LIVE -> tabItems(), PLAYLISTS -> playlists(), COMMUNITY -> posts(). With cursor == null the result replaces the cached first page. ExtensionRejected when the extension is not installed. */
 public suspend fun Library.channelTab(source: String, creatorId: String, tab: CreatorTab, cursor: String? = null): TabPage {
@@ -77,8 +74,7 @@ private suspend fun Library.countAsCheck(source: String, creatorId: String, item
 }
 
 /** One page of a source playlist (opened from the Playlists tab); not cached. */
-public suspend fun Library.remotePlaylist(source: String, playlistId: String, cursor: String? = null): Page<Item> =
-    callSource(source) { it.playlist(playlistId, cursor) }
+public suspend fun Library.remotePlaylist(source: String, playlistId: String, cursor: String? = null): Page<Item> = callSource(source) { it.playlist(playlistId, cursor) }
 
 public suspend fun Library.supportsCreator(source: String): Boolean {
     if (source == RSS_SOURCE) return false
@@ -87,7 +83,7 @@ public suspend fun Library.supportsCreator(source: String): Boolean {
         Capability.CREATOR in ext.parsedManifest().capabilities
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         false
     }
 }
@@ -111,15 +107,14 @@ public suspend fun Library.channelInfo(source: String, creatorId: String, fallba
         c.toInfo(source, local.avatar).copy(creatorId = creatorId)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         val msg = e.errorText()
         cached?.value?.copy(error = msg)
             ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
     }
 }
 
-public suspend fun Library.channelUploads(source: String, creatorId: String, cursor: String? = null): Page<Item> =
-    callSource(source) { it.uploads(creatorId, cursor) }
+public suspend fun Library.channelUploads(source: String, creatorId: String, cursor: String? = null): Page<Item> = callSource(source) { it.uploads(creatorId, cursor) }
 
-public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> =
-    db.feed().observeByCreator(source, creatorId)
+public fun Library.localChannelItems(source: String, creatorId: String): Flow<List<FeedItem>> = db.feed().observeByCreator(source, creatorId)

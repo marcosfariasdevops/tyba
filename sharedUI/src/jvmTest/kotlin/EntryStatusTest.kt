@@ -3,15 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import kotlin.test.Test
 
 class EntryStatusTest {
-    private fun chapter(stats: ItemStats? = null, unavailable: String? = null) =
-        PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u", stats = stats, unavailable = unavailable)
+    private fun chapter(stats: ItemStats? = null, unavailable: String? = null) = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u", stats = stats, unavailable = unavailable)
 
     @OptIn(ExperimentalTestApi::class)
     @Test

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +33,10 @@ internal fun parseSettingChanged(line: String): Pair<String, String>? {
     return if (m.groupValues[1] == NAMESPACE) m.groupValues[2] to m.groupValues[3] else null
 }
 
-private val PORTAL = arrayOf("--session", "--dest", "org.freedesktop.portal.Desktop", "--object-path", "/org/freedesktop/portal/desktop")
+private val PORTAL = listOf("--session", "--dest", "org.freedesktop.portal.Desktop", "--object-path", "/org/freedesktop/portal/desktop")
 
-private fun gdbus(vararg args: String): String? = try {
-    val p = ProcessBuilder("gdbus", *args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+private fun gdbus(args: List<String>): String? = try {
+    val p = ProcessBuilder(listOf("gdbus") + args).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     if (p.waitFor(2, TimeUnit.SECONDS) && p.exitValue() == 0) {
         p.inputStream.bufferedReader().readText()
     } else {
@@ -47,7 +48,7 @@ private fun gdbus(vararg args: String): String? = try {
 }
 
 private fun readOne(key: String): String? {
-    fun call(method: String) = gdbus("call", *PORTAL, "--method", "org.freedesktop.portal.Settings.$method", NAMESPACE, key)
+    fun call(method: String) = gdbus(listOf("call") + PORTAL + listOf("--method", "org.freedesktop.portal.Settings.$method", NAMESPACE, key))
     return call("ReadOne") ?: call("Read")
 }
 
@@ -57,16 +58,16 @@ internal fun readPortalAppearance(): PortalAppearance = PortalAppearance(
 )
 
 // why: gdbus from the runtime instead of a DBus library (ADR 0001 addendum, 001.2); start-up read plus the signal, so an accent change shows without a restart
-internal fun portalAppearance(): Flow<PortalAppearance> = callbackFlow {
+internal fun portalAppearance(ioDispatcher: CoroutineDispatcher = Dispatchers.IO): Flow<PortalAppearance> = callbackFlow {
     var current = readPortalAppearance()
     send(current)
     val process = try {
-        ProcessBuilder("gdbus", "monitor", *PORTAL).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        ProcessBuilder(listOf("gdbus", "monitor") + PORTAL).redirectError(ProcessBuilder.Redirect.DISCARD).start()
     } catch (_: Exception) {
         null
     }
     if (process != null) {
-        launch(Dispatchers.IO) {
+        launch(ioDispatcher) {
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
@@ -84,4 +85,4 @@ internal fun portalAppearance(): Flow<PortalAppearance> = callbackFlow {
         }
     }
     awaitClose { process?.destroy() }
-}.distinctUntilChanged().flowOn(Dispatchers.IO)
+}.distinctUntilChanged().flowOn(ioDispatcher)

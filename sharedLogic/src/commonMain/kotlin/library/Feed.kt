@@ -26,8 +26,7 @@ public data class FeedFilter(
     val frequencies: Set<UploadFrequency> = emptySet(),
 )
 
-public fun Group.includes(source: String, member: Boolean): Boolean =
-    (allChannels || member) && (sources.isEmpty() || source in sources)
+public fun Group.includes(source: String, member: Boolean): Boolean = (allChannels || member) && (sources.isEmpty() || source in sources)
 
 /** How many items the feed shows at first; the screen asks for this many more each time it scrolls near the end. */
 public const val FEED_PAGE: Int = 200
@@ -71,7 +70,7 @@ private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow
                 val kept = rows.filterNot { d.hides(Surface.FEED, it.candidate()) }
                 if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
             }
-        }
+        },
     )
 }
 
@@ -86,6 +85,8 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val noGroup = group == null
     val allChannels = group?.allChannels ?: true
     val members = scope.members
+    val memberSources = members.map { it.substringBefore(Char(31)) }.distinct()
+    val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
     val types = filter.types.map { it.name }
@@ -101,8 +102,7 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
 }
 
 // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> =
-    feedRows(filter, text, scope, mode, d, hideWatched, limit).settled()
+private fun Library.feedQuery(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = feedRows(filter, text, scope, mode, d, hideWatched, limit).settled()
 
 // why: a refresh and every applied sync batch write feed_items many times; each write re-reads the page and recomposes the grid.
 // The first read of a query (a new filter or setting) stays immediate.
@@ -118,17 +118,17 @@ private fun Library.feedRows(filter: FeedFilter, text: String, scope: GroupScope
     val dao = db.feed()
     when {
         categories.isEmpty() -> dao.observeFiltered(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
         )
 
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
 
         else -> dao.observeFilteredByItemCategory(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
     }

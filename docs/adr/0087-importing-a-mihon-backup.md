@@ -1,6 +1,6 @@
 # 0087: Importing a Mihon backup: a mapping step, and progress kept until the chapters load
 
-Status: accepted, 2026-11-25. Issue #173. Builds on [0070](0070-tracking-lists.md), [0072](0072-media-graph-service.md), [0084](0084-tracked-work-tags.md) and [0085](0085-backup-sections-and-merge.md); keeps [0003](0003-extension-trust.md) and [0013](0013-restore-asks-which-repos-to-trust.md).
+Status: accepted, 2026-11-25. Issue #173. Builds on [0070](0070-tracking-lists.md), [0072](0072-media-graph-service.md), [0084](0084-tracked-work-tags.md) and [0085](0085-backup-sections-and-merge.md); keeps [0003](0003-extension-trust.md) and [0013](0013-restore-repo-trust.md).
 
 ## Context
 People move to Tyba from Mihon with years of library: works in categories, read chapters, a page in an unfinished one, tracker links. A Mihon backup (`.tachibk`) is a gzip'd protobuf. It names a work's source only by a numeric id and a name, and a chapter by its link and number. Tyba keys a work by an installed extension and that extension's series id, and an entry by an item id that only the source's chapter list gives. Loading every work's chapter list at import would call each source hundreds of times at once.

@@ -14,12 +14,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -63,7 +64,54 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_black
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_gray
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_theme
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bg_white
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_height
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_screen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit_width
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_large
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap_small
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_ltr
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_rtl
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_vertical
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_one
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_two
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_as_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_saved_for_work
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_edges
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_inverted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_use_defaults
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_center
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_right
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start_hint
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -114,17 +162,14 @@ internal val TapZones.label: StringResource get() = when (this) {
     TapZones.OFF -> Res.string.reader_tap_off
 }
 
-/** The groups of reader settings, the same in the reader sheet and in Settings > Reader (ADR 0094). */
+// why: the same groups show in the reader sheet and in Settings > Reader (ADR 0104).
 internal enum class ReaderTab(val title: StringResource) {
     READING(Res.string.reader_tab_reading),
     LAYOUT(Res.string.reader_tab_layout),
     DISPLAY(Res.string.reader_tab_display),
 }
 
-/**
- * A reader setting as the open chapter's work sees it: the work's own value, else the default in Settings > Reader. A change is saved
- * for the work; a chapter outside a series has no work, so it changes the default (ADR 0094).
- */
+// why: a change is saved for the work; a chapter outside a series has no work, so it changes the default (ADR 0104).
 @Composable
 internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, chapter: PlayItem): PrefState<T> {
     val global = rememberPref(library, default)
@@ -134,10 +179,7 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
     return remember(value, work) { PrefState(value) { work.set(it) } }
 }
 
-/**
- * The reader's settings sheet, in tabs: every change is saved for this work, and Use defaults drops them (ADR 0094). Only what the
- * current mode uses is shown.
- */
+// why: every change is saved for this work and Use defaults drops them (ADR 0104).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onDismiss: () -> Unit) {
@@ -147,7 +189,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     // why: a desktop sheet has no back gesture and grows past the middle of the window, so it gets its own close button
     val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }

@@ -7,7 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalWindowInfo
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -53,8 +53,7 @@ internal fun parseRegQuery(output: String, exitCode: Int): OsCorrection {
     if (exitCode != 0) {
         return if (output.contains("unable to find", ignoreCase = true)) OsCorrection.Known(false, null) else OsCorrection.Unknown
     }
-    fun dword(name: String): Int? =
-        Regex("""\b$name\s+REG_DWORD\s+0x([0-9a-fA-F]+)""").find(output)?.groupValues?.get(1)?.toIntOrNull(16)
+    fun dword(name: String): Int? = Regex("""\b$name\s+REG_DWORD\s+0x([0-9a-fA-F]+)""").find(output)?.groupValues?.get(1)?.toIntOrNull(16)
     val active = dword("Active")
         ?: return if (output.contains("ColorFiltering", ignoreCase = true)) OsCorrection.Known(false, null) else OsCorrection.Unknown
     val type = when (dword("FilterType")) {
@@ -97,12 +96,12 @@ private fun readSystemCorrection(): OsCorrection {
 }
 
 @Composable
-internal actual fun systemColorCorrection(): OsCorrection {
+internal actual fun systemColorCorrection(ioDispatcher: CoroutineDispatcher): OsCorrection {
     var state by remember { mutableStateOf<OsCorrection>(OsCorrection.Loading) }
     val focused = LocalWindowInfo.current.isWindowFocused
     // why: the OS setting is changed in another window, so re-read whenever this one regains focus
-    LaunchedEffect(focused) {
-        if (focused) state = withContext(Dispatchers.IO) { readSystemCorrection() }
+    LaunchedEffect(focused, ioDispatcher) {
+        if (focused) state = withContext(ioDispatcher) { readSystemCorrection() }
     }
     return state
 }

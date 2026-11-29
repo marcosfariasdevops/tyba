@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,15 +55,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CustomVolume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -102,16 +102,94 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPrefOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.blockPresetsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearCustomVolumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveToCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateCustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_badge
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_cover_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_load_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_queued
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_skipped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_unread
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_which
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_change_episodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_load_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_queued
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_skipped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_summary
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_unwatched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_download_which
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_episodes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_finished_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_move
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_organize_over_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_organize_own
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_range_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_rename_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_restore_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_seasons
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_selected
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_selection_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_change_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_change_cover
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_download
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_finished_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_from
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_move
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_name
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_new
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_organize_over_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_organize_own
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_range_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_rename
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_rename_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_restore_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volumes
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.PluralStringResource
@@ -119,9 +197,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0080, 0093, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
+// why: ADR 0080, 0103, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
 
-/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0093). */
+/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0103). */
 internal class ShelfWords(
     val shelf: StringResource,
     val entries: PluralStringResource,
@@ -141,7 +219,8 @@ internal class ShelfWords(
     val restore: StringResource,
     val restoreBody: StringResource,
     val move: StringResource,
-    val perGroup: StringResource,
+    val overSource: StringResource,
+    val ownNote: StringResource,
     val pickTitle: StringResource,
     val pickWhich: StringResource,
     val pickUnfinished: StringResource,
@@ -159,7 +238,7 @@ internal class ShelfWords(
             Res.string.series_volume_download, Res.string.series_volume_new, Res.string.series_volume_edit, Res.string.series_volume_rename_title,
             Res.string.series_volume_change_chapters, Res.string.series_volume_delete, Res.string.series_volume_options, Res.string.series_volume_other,
             Res.string.series_volume_from, Res.string.series_volume_to, Res.string.series_volume_range_hint, Res.string.series_volume_restore,
-            Res.string.series_volume_restore_body, Res.string.series_volume_move, Res.string.series_volume_per_group,
+            Res.string.series_volume_restore_body, Res.string.series_volume_move, Res.string.series_volume_organize_over_source, Res.string.series_volume_organize_own,
             Res.string.series_download_title, Res.string.series_download_which, Res.string.series_download_unread, Res.string.series_download_read,
             Res.string.series_download_none, Res.string.series_download_skipped, Res.string.series_download_load_failed, Res.plurals.series_download_summary,
             Res.string.series_download_failed, Res.plurals.series_download_queued,
@@ -169,7 +248,7 @@ internal class ShelfWords(
             Res.string.series_season_download, Res.string.series_season_new, Res.string.series_season_edit, Res.string.series_season_rename_title,
             Res.string.series_season_change_episodes, Res.string.series_season_delete, Res.string.series_season_options, Res.string.series_season_other,
             Res.string.series_season_from, Res.string.series_season_to, Res.string.series_season_range_hint, Res.string.series_season_restore,
-            Res.string.series_season_restore_body, Res.string.series_season_move, Res.string.series_season_per_group,
+            Res.string.series_season_restore_body, Res.string.series_season_move, Res.string.series_season_organize_over_source, Res.string.series_season_organize_own,
             Res.string.series_season_download_title, Res.string.series_season_download_which, Res.string.series_season_download_unwatched,
             Res.string.series_season_download_watched, Res.string.series_season_download_none, Res.string.series_season_download_skipped,
             Res.string.series_season_download_load_failed, Res.plurals.series_season_download_summary,
@@ -195,7 +274,7 @@ internal sealed interface VolumeDialog {
     data class Edit(val volume: CustomVolume) : VolumeDialog
     data class Rename(val volume: CustomVolume) : VolumeDialog
     data object Move : VolumeDialog
-    data object BlockSize : VolumeDialog
+    data object Organize : VolumeDialog
     data object Restore : VolumeDialog
 }
 
@@ -204,16 +283,16 @@ internal class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDi
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
-/** A shelved series' volumes as one page: the shelf in a row (from two volumes), then the chosen volume's chapters. */
+/** A shelved series' volumes as one page: the shelf in a row, then the chosen volume's chapters. */
 internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val st = b.shelfState
     if (b.info == null || st == null) return loadingSkeletons(layout, 6)
-    if (st.volumes.isEmpty()) {
+    if (st.noEntries) {
         return item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
         }
     }
-    if (st.volumes.size > 1) item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout.inset, actions) }
+    item(key = "shelf", span = { GridItemSpan(maxLineSpan) }, contentType = "shelf") { VolumeShelf(b, st, layout.inset, actions) }
     volumeChapters(b, st, layout, open, actions)
 }
 
@@ -385,25 +464,23 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
     when {
         v.complete == null -> loadingSkeletons(layout, 6)
 
-        v.chapters.isEmpty() -> if (failure.isEmpty()) {
+        v.entries.isEmpty() -> if (failure.isEmpty()) {
             item(key = "empty/${v.id}", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(Icons.AutoMirrored.Filled.MenuBook, stringResource(b.terms.entry.emptyRes()), Modifier.heightIn(max = 320.dp))
             }
         }
 
         else -> {
-            items(v.chapters, key = { "${v.id}/${it.id}" }, contentType = { "chapter" }) { chapter ->
-                val play = chapter.toPlayItem(b.source)
-                if (b.comic) {
-                    ChapterRow(b, st, play, chapter.publishedAtMillis, chapter.group, chapter.language) { open(play) }
-                } else {
-                    EpisodeRow(b, st, play, chapter.publishedAtMillis, chapter.language) { open(play) }
-                }
+            items(v.entries, key = { "${v.id}/${it.key}" }, contentType = { "chapter" }) { entry ->
+                if (b.comic) ChapterRow(b, st, entry, open) else EpisodeRow(b, st, entry, open)
             }
             if (v.more) {
                 item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                    LaunchedEffect(v.chapters.size) { b.shelf?.more(v.id) }
+                    DisposableEffect(v.chapters.size) {
+                        b.shelf?.more(v.id)
+                        onDispose {}
+                    }
                     Box(Modifier.fillMaxWidth().height(48.dp))
                 }
             }
@@ -451,11 +528,9 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                             actions.delete(custom)
                         }
                     }
-                    if (v.volume.kind == VolumeKind.BLOCK) {
-                        OverflowItem(stringResource(b.words.perGroup), Icons.Default.Tune) {
-                            open = false
-                            actions.show(VolumeDialog.BlockSize)
-                        }
+                    OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune) {
+                        open = false
+                        actions.show(VolumeDialog.Organize)
                     }
                     OverflowItem(stringResource(b.words.new), Icons.Default.Add) {
                         open = false
@@ -469,14 +544,17 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
 
 /** A chapter as a list row led by its number, dimmed and checked once read; its menu is the item menu of any row. */
 @Composable
-private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, group: String?, language: String?, onClick: () -> Unit) {
+private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
+    val shown = entry.shown
+    val play = shown.toPlayItem(b.source)
+    val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
-    val picked = play.itemId in st.selected
+    val picked = entry.itemIds.any { it in st.selected }
     val reading = seen != null && !seen.finished
     val tone = when {
         reading -> MaterialTheme.colorScheme.primary
@@ -484,10 +562,10 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
         else -> MaterialTheme.colorScheme.onSurface
     }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
+        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(language?.let(::languageName), group, pageProgress(seen), publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
-        metaLeading = language?.let { { LanguageFlag(it) } },
+        meta = listOfNotNull(shown.language?.let(::languageName), shown.group, pageProgress(seen), shown.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
+        metaLeading = entryFlags(entry),
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         watched = read, downloaded = status.downloaded, creatorLink = false,
@@ -497,35 +575,53 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedA
                 if (read) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
             }
         },
-        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(play.itemId) } },
+        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
+        menuSection = languagesSection(entry, b.source, comic = true, open),
         trailing = { if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(Res.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant) },
     )
 }
 
 /** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0093). */
 @Composable
-private fun EpisodeRow(b: SeriesBody, st: ShelfState, play: PlayItem, publishedAtMillis: Long?, language: String?, onClick: () -> Unit) {
+private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
+    val shown = entry.shown
+    val play = shown.toPlayItem(b.source)
+    val onClick = { open(play) }
     val library = LocalPlayerUi.current.library
     val status by remember(library, play.source, play.itemId) { library.itemStatus(play.source, play.itemId) }.collectAsState(library.itemStatusNow(play.source, play.itemId))
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
-    val picked = play.itemId in st.selected
+    val picked = entry.itemIds.any { it in st.selected }
     MediaRow(
-        play, if (shelf != null && selecting) ({ shelf.toggle(play.itemId) }) else onClick,
+        play, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, language?.let(::languageName), publishedAtMillis?.let { relativeTime(it) })
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, shown.language?.let(::languageName), shown.publishedAtMillis?.let { relativeTime(it) })
             .joinToString(" · ").ifEmpty { null },
-        metaLeading = language?.let { { LanguageFlag(it) } },
+        metaLeading = entryFlags(entry),
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         progress = seen?.takeIf { !it.finished }?.progress?.fraction,
         watched = status.watched, downloaded = status.downloaded, creatorLink = false,
         badge = if (play.unavailable != null) stringResource(Res.string.series_unavailable) else null,
-        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(play.itemId) } },
+        onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
+        menuSection = languagesSection(entry, b.source, comic = false, open),
     )
+}
+
+/** The flags a row's meta line leads with: the strip for a many-language entry, else the one flag as before. */
+private fun entryFlags(entry: EntryTranslations): (@Composable () -> Unit)? = if (entry.languages.size > 1) {
+    { LanguageFlags(entry.languages) }
+} else {
+    entry.shown.language?.let { { LanguageFlag(it) } }
+}
+
+private fun languagesSection(entry: EntryTranslations, source: String, comic: Boolean, open: (PlayItem) -> Unit): (@Composable ColumnScope.(() -> Unit) -> Unit)? = if (entry.translations.size > 1) {
+    { dismiss -> EntryLanguagesSection(entry, source, comic, dismiss, open) }
+} else {
+    null
 }
 
 /** The bar of a selection of chapters: Material's contextual top bar, with a close button and the move action. */
@@ -548,23 +644,6 @@ internal fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> U
         windowInsets = barInsets(),
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     )
-}
-
-/** The sizes a block of chapters can take on the series page. */
-internal val ChaptersPerGroupOptions: List<Int> = listOf(5, 10, 20, 25, 50)
-
-/** The choice of how many chapters a block of a source without volumes holds (the reader's settings and a block's menu). */
-@Composable
-internal fun ChaptersPerGroup(value: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, titled: Boolean = true, words: ShelfWords = ShelfWords.COMIC) {
-    val options = ChaptersPerGroupOptions
-    Column(modifier.fillMaxWidth()) {
-        if (titled) Text(stringResource(words.perGroup), style = MaterialTheme.typography.titleSmall)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
-            options.forEachIndexed { i, o ->
-                SegmentedButton(o == value, { onPick(o) }, SegmentedButtonDefaults.itemShape(i, options.size)) { Text(o.toString(), maxLines = 1) }
-            }
-        }
-    }
 }
 
 /** The dialog [dialog] names, if any; [change] opens another or closes with null. */
@@ -619,13 +698,17 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
             dismissButton = { TextButton(close) { Text(stringResource(Res.string.common_cancel)) } },
         )
 
-        VolumeDialog.BlockSize -> {
-            val perGroup = rememberPref(library, blockPrefOf(body.info?.series?.type ?: ContentType.COMIC))
-            AlertDialog(
-                onDismissRequest = close,
-                title = { Text(stringResource(words.perGroup)) },
-                text = { ChaptersPerGroup(perGroup.value, perGroup::set, titled = false, words = words) },
-                confirmButton = { TextButton(close) { Text(stringResource(Res.string.common_done)) } },
+        VolumeDialog.Organize -> {
+            val type = body.info?.series?.type ?: ContentType.COMIC
+            OrganizeDialog(
+                words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
+                ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
+                onSave = { size, overSource ->
+                    scope.launch { if (size == null) library.clearSeriesGrouping(source, seriesId) else library.setSeriesGrouping(source, seriesId, size, overSource) }
+                },
+                onNewVolume = { change(VolumeDialog.Create()) },
+                onRestore = { change(VolumeDialog.Restore) },
+                onDismiss = close,
             )
         }
 

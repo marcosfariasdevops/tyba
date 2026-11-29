@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  pull_request:
+  # why: dev only merges branches that are up to date with it, so the pull request run already tested the merged tree (#344)
+  push:
+    branches: [master]
+
+jobs:
+  check:
+    runs-on: docker
+    container:
+      # why: built on the runner's host by scripts/ci/image.sh (git, curl, gitleaks and the desktop test libraries)
+      image: localhost/tyba-ci:2
+    env:
+      ANDROID_HOME: /ci-cache/android-sdk
+      # why: the job's daemon dies with its container, so its registry stays in the container and not in the shared Gradle home.
+      # One worker and the Kotlin compiler inside the Gradle daemon (no separate Kotlin daemon) keep two test JVMs from running
+      # at once, so the job fits the runner's 6 GB container cap (#314, #417, docs/build-performance.md)
+      GRADLE_OPTS: >-
+        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
+        -Dorg.gradle.workers.max=1
+        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
+    steps:
+      # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
+      - name: checkout
+        run: |
+          server='${{ github.server_url }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*' '+refs/pull/*/head:refs/remotes/pull/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
+          git checkout -q --detach '${{ github.sha }}'
+      # why: the checks that take seconds run first, so a bad commit message, a leaked secret or a dead doc link fails
+      # before the 15-minute build
+      - name: commits
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/commits.sh "origin/$BASE_REF..HEAD"
+      - name: secrets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ '${{ github.event_name }}' = pull_request ]; then
+            gitleaks git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .
+          else
+            gitleaks dir --no-banner --redact .
+          fi
+      - name: docs
+        run: sh scripts/check/docs.sh
+      - name: android-sdk
+        run: sh scripts/ci/android-sdk.sh
+      # why: --continue reports every failing task in one run, and coverageRatchet holds each module to its coverage floor (ADR 0110)
+      - name: gradle
+        run: ./gradlew --continue check coverageRatchet

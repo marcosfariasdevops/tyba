@@ -1,6 +1,6 @@
 # 0088: Volumes when the source has none, and volumes of your own
 
-Status: accepted, 2026-11-25. Amends [0080](0080-comic-volume-shelf.md). Issue #190.
+Status: accepted, 2026-11-25. Amends [0080](0080-comic-volume-shelf.md). Issue #190. Amended by [0114](0114-every-work-is-a-shelf-grouped-by-presets.md): presets, a per-work size and forced blocks.
 
 ## Context
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,8 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
@@ -55,7 +57,42 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.extensionRepos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.grants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_repo
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_already_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_approve_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_fingerprint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_from_origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_install
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_key_mismatch
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_origin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_meta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_source_order_entry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_trust_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_update
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_updates_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
 import kotlinx.coroutines.CancellationException
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -63,12 +100,10 @@ import org.jetbrains.compose.resources.stringResource
 
 internal data class Available(val repoUrl: String, val entry: IndexEntry)
 
-internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> =
-    previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
-        previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
+internal fun offersFrom(previews: List<RepoPreview>): Pair<List<Available>, List<String>> = previews.filter { it.key != KeyCheck.Mismatch }.flatMap { p -> p.index.extensions.map { Available(p.url, it) } } to
+    previews.filter { it.key == KeyCheck.Mismatch }.map { it.url }
 
-internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? =
-    if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
+internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
 // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
@@ -114,7 +149,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                 library.previewRepo(repo.url)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 loadError = e.errorText()
                 null
             }
@@ -125,16 +161,20 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     }
 
     // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
-    LaunchedEffect(requestedExtensionPage.value) {
+    DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
             pageName = ExtPage.INSTALLED.name
             openId = it
             requestedExtensionPage.value = null
         }
+        onDispose {}
     }
     val open = installed.firstOrNull { it.id == openId }
     // why: the extension was uninstalled while its page was open
-    LaunchedEffect(open) { if (open == null) openId = null }
+    DisposableEffect(open) {
+        if (open == null) openId = null
+        onDispose {}
+    }
 
     fun doInstall(repoUrl: String, entry: IndexEntry, approved: Set<String>) = r.run {
         when (val res = library.install(repoUrl, entry, approved)) {
@@ -229,11 +269,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             ExtPage.ADD -> SubPage(stringResource(Res.string.ext_add_title), { pageName = null }) {
                 Section(SettingsSection.AVAILABLE, null) {
                     status()
-                    available.forEach { a ->
-                        SettingRow(a.entry.name, stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), leading = { Avatar(a.entry.name) }) {
-                            FilledTonalButton(enabled = !r.busy, onClick = { doInstall(a.repoUrl, a.entry, emptySet()) }) { Text(stringResource(Res.string.ext_install)) }
-                        }
-                    }
+                    available.forEach { a -> AvailableRow(a, r.busy) { doInstall(a.repoUrl, a.entry, emptySet()) } }
                     if (!loaded) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     if (loaded && available.isEmpty()) {
                         SettingNote(
@@ -242,8 +278,8 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                                     repos.isEmpty() -> Res.string.ext_no_repos
                                     installed.isEmpty() -> Res.string.ext_none_offered
                                     else -> Res.string.ext_none_available
-                                }
-                            )
+                                },
+                            ),
                         )
                     }
                 }
@@ -322,3 +358,16 @@ internal fun host(url: String) = url.substringAfter("://").substringBefore('/')
 
 @Composable
 internal fun origin(ext: InstalledExtension): String = if (ext.isLocal) stringResource(Res.string.ext_manual_origin) else host(ext.repoUrl)
+
+/** One extension a repo offers: name, "version · host" (and "· From <origin>"), a link to the origin when it has one, and Install. */
+@Composable
+internal fun AvailableRow(a: Available, busy: Boolean, onInstall: () -> Unit) {
+    val uri = LocalUriHandler.current
+    val name = a.entry.origin.shownName()
+    val from = name?.let { stringResource(Res.string.ext_from_origin, it) }
+    val url = a.entry.origin.webUrl()
+    SettingRow(a.entry.name, availableHint(stringResource(Res.string.ext_meta, a.entry.version, host(a.repoUrl)), from), leading = { Avatar(a.entry.name) }) {
+        if (from != null && url != null) IconAction(Icons.AutoMirrored.Filled.OpenInNew, from, { uri.openWeb(url) }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        FilledTonalButton(enabled = !busy, onClick = onInstall) { Text(stringResource(Res.string.ext_install)) }
+    }
+}

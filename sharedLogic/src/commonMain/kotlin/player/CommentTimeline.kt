@@ -59,8 +59,7 @@ public fun commentHeat(comments: List<Comment>, durationMillis: Long, bins: Int)
 }
 
 /** The bin of [ms] among [bins] spread from 0 to [durationMillis], the last bin standing at the end. */
-public fun binOf(ms: Long, durationMillis: Long, bins: Int): Int =
-    (ms.coerceIn(0, durationMillis).toDouble() / durationMillis * (bins - 1)).toInt().coerceIn(0, bins - 1)
+public fun binOf(ms: Long, durationMillis: Long, bins: Int): Int = (ms.coerceIn(0, durationMillis).toDouble() / durationMillis * (bins - 1)).toInt().coerceIn(0, bins - 1)
 
 /** Fewer comments naming a time than this draw no heat curve, only the moments (#251). */
 public const val HEAT_MIN_COMMENTS: Int = 3

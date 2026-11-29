@@ -88,7 +88,7 @@ class CommentTimelineTest {
                 it[78] = 1f
                 it[82] = 1f
             },
-            3f
+            3f,
         )
         assertEquals(1, peaks(s))
         assertEquals(80, s.indices.maxByOrNull { s[it] })

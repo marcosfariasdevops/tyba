@@ -163,6 +163,16 @@ class PrefTest {
         assertFalse(ColorCorrectionScopePref.deviceOnly)
     }
 
+    @Test fun setIfWritesOnlyWhileTheValueIsUnchanged() = runTest {
+        val p = stringPref("device.k", PrefScope.DEVICE, "d")
+        val lib = testLibrary()
+        lib.set(p, "one")
+        assertTrue(lib.setIf(p, "one", "two"))
+        assertEquals("two", lib.prefValue(p))
+        assertFalse(lib.setIf(p, "one", "three"))
+        assertEquals("two", lib.prefValue(p))
+    }
+
     @Test fun deleteSyncedKeepsDeviceKeys() = runTest {
         val lib = testLibrary()
         lib.db.settings().put(Setting("device.x", "1"))

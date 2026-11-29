@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -31,11 +33,12 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -44,6 +47,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.encoding.Base64
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -73,8 +77,6 @@ private fun chapter(id: String) = PlayItem(SOURCE, id, ContentType.COMIC, "Chapt
 
 private fun pagesOf(id: String, n: Int) = Pages(List(n) { PageImage("http://img/$id/${it + 1}.png", 100 + it, 200) }, mapOf("Referer" to "http://ref/"))
 
-private suspend fun until(cond: suspend () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!cond()) delay(10) } }
-
 private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null) {
     var now = 1_000_000L
     val keys = Keys()
@@ -85,11 +87,11 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
             sourceCalls.incrementAndGet()
             HttpResponse(it.url, 200, emptyMap(), "{}")
         },
-        scope = CoroutineScope(Dispatchers.Unconfined),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
     )
     val dir: File = Files.createTempDirectory("chapter").toFile().also { it.deleteOnExit() }
-    val host = FakeHost(dir)
+    val host = FakeDownloadHost(dir)
     val requests = mutableListOf<Pair<String, String?>>()
     val failing = mutableSetOf<String>()
     val bodies = mutableMapOf<String, ByteArray>()
@@ -104,7 +106,7 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
                 val b = bodies[u] ?: u.encodeToByteArray()
                 respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
             }
-        }
+        },
     )
     val m: DownloadManager
 
@@ -127,6 +129,14 @@ private class ChapterEnv(bundle: String = BUNDLE, scope: CoroutineScope? = null)
 }
 
 class ChapterTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
+    // why: Room flows run on real time, outside the test scheduler; the timeout only guards a hang
+    private suspend fun <T> Flow<T>.await(p: (T) -> Boolean): T = threads.run { withTimeout(10_000) { first(p) } }
+
     @Test fun downloadsEveryPageInOrderIntoOneFolder() = runBlocking<Unit> {
         val t = ChapterEnv()
         t.pagesFn = { pagesOf("c1", 3) }
@@ -276,11 +286,11 @@ class ChapterTest {
     }
 
     @Test fun startMarksADoneChapterWithoutItsFolderMissing() = runBlocking<Unit> {
-        val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        val scope = CoroutineScope(threads.dispatcher + SupervisorJob())
         val t = ChapterEnv(scope = scope)
         t.dao.upsert(DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = File(t.a, "nope").path, pagesDone = 2, pageCount = 2, createdAtMillis = 1))
         t.m.start()
-        until { t.row("c1").status == DownloadStatus.MISSING }
+        t.dao.observe().await { rows -> rows.any { it.itemId == "c1" && it.status == DownloadStatus.MISSING } }
         scope.cancel()
     }
 
@@ -370,16 +380,17 @@ class ChapterTest {
         val b = File(t.dir, "b").apply { mkdirs() }
         t.a.mkdirs()
         val ok = folder(t.a, "ok", true)
-        var saved: DownloadEntry? = null
-        assertTrue(store(t).move(folderRow(ok.path), b) { saved = it })
-        assertEquals(File(b, "ok").path, saved!!.path)
+        val row = folderRow(ok.path)
+        val saved = store(t).copyTo(row, b)!!
+        store(t).deleteOriginals(row, saved)
+        assertEquals(File(b, "ok").path, saved.path)
         assertTrue(File(b, "ok/pages.json").isFile && File(b, "ok/1.png").isFile)
         assertFalse(ok.exists())
         val noIndex = folder(t.a, "noindex", false)
-        assertFalse(store(t).move(folderRow(noIndex.path), b) {})
+        assertNull(store(t).copyTo(folderRow(noIndex.path), b))
         assertTrue(noIndex.isDirectory)
         val elsewhere = folder(outside, "ch", true)
-        assertFalse(store(t).move(folderRow(elsewhere.path), b) {})
+        assertNull(store(t).copyTo(folderRow(elsewhere.path), b))
         assertTrue(elsewhere.isDirectory)
     }
 }

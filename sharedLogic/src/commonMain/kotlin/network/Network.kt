@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
@@ -13,11 +14,12 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.engine.okhttp.OkHttpConfig
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -68,7 +70,8 @@ public enum class DohService(public val brand: String?) {
     ADGUARD("AdGuard"),
     CLEANBROWSING("CleanBrowsing"),
     OPENDNS("OpenDNS"),
-    CUSTOM(null);
+    CUSTOM(null),
+    ;
 
     /** The presets of this service, its default first; one entry for services with no variants. */
     public val variants: List<DohProvider> get() = DohProvider.entries.filter { it.service == this }
@@ -115,6 +118,42 @@ public val ProxyPasswordPref: Pref<String> = stringPref("device.net.proxy.passwo
 public val DohPref: Pref<DohProvider> = enumPref("net.doh", PrefScope.SYNCED, DohProvider.OFF)
 public val DohUrlPref: Pref<String> = stringPref("net.doh.url", PrefScope.SYNCED)
 
+/** The custom resolver this device uses or accepted: [url] is set only for [DohProvider.CUSTOM]. */
+public data class DohChoice(val provider: DohProvider, val url: String = "") {
+    /** The stored form: the preset's name, or `CUSTOM <url>`. */
+    public fun encode(): String = if (provider == DohProvider.CUSTOM) "CUSTOM $url" else provider.name
+
+    public companion object {
+        /** Reads [text] written by [encode]; null when it is not one. */
+        public fun decode(text: String): DohChoice? {
+            if (text.startsWith("CUSTOM ")) return parseDohUrl(text.removePrefix("CUSTOM "))?.let { DohChoice(DohProvider.CUSTOM, it) }
+            return DohProvider.entries.firstOrNull { it.name == text && it != DohProvider.CUSTOM }?.let(::DohChoice)
+        }
+    }
+}
+
+/** The custom URL this device accepted (typed here or confirmed); null until first seeded, "" for none. Device-only so a backup or a peer cannot set it. */
+public val DohTrustedUrlPref: Pref<String?> = optionalStringPref("device.net.doh.trusted", PrefScope.DEVICE)
+
+/** The resolver this device actually uses; null until first seeded. */
+public val DohActivePref: Pref<DohChoice?> = Pref("device.net.doh.active", PrefScope.DEVICE, null, { it?.encode().orEmpty() }, DohChoice::decode)
+
+/** What [resolveDoh] decided: the resolver to [use] and the custom URL waiting for the user, if any. */
+public data class DohResolution(val use: DohChoice, val pending: String?)
+
+/**
+ * A preset or Off applies as wanted; a custom URL applies only when it is the [trusted] one, else the [active] resolver stays and the URL is pending.
+ */
+public fun resolveDoh(wanted: DohProvider, wantedUrl: String, trusted: String?, active: DohChoice?): DohResolution {
+    if (wanted != DohProvider.CUSTOM) return DohResolution(DohChoice(wanted), null)
+    val url = parseDohUrl(wantedUrl)
+    return if (url != null && url == trusted) {
+        DohResolution(DohChoice(wanted, url), null)
+    } else {
+        DohResolution(active ?: DohChoice(DohProvider.OFF), wantedUrl)
+    }
+}
+
 /** A request or tunnel the proxy refused for its credentials: a 407, or a SOCKS5 login it rejected. */
 public class ProxyAuthException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -123,8 +162,7 @@ public fun IOException.isProxyAuthFailure(): Boolean = this is ProxyAuthExceptio
     message?.let { (it.contains("SOCKS", true) && it.contains("authentication failed", true)) || it.contains("Failed to authenticate with proxy", true) || it.contains("No acceptable methods", true) } == true
 
 /** An https URL a custom resolver may use; null when it is not one. */
-public fun parseDohUrl(text: String): String? =
-    text.trim().toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()
+public fun parseDohUrl(text: String): String? = text.trim().toHttpUrlOrNull()?.takeIf { it.isHttps && it.host.isNotEmpty() }?.toString()
 
 public data class NetworkSettings(
     val proxy: ProxySetting? = null,
@@ -222,7 +260,7 @@ public object AppNetwork {
                     tunnelHooks?.switchAfterBlock()
                     ensureTunnel()
                 },
-            )
+            ),
         )
         .addInterceptor(proxyAuthGuard)
         .dns { host -> lookup(host) }
@@ -312,8 +350,7 @@ private val IPV4 = Regex("""(\d{1,3})(\.\d{1,3}){3}""")
 private val IPV6 = Regex("""\[?[0-9a-fA-F:.]*:[0-9a-fA-F:.]*]?""")
 
 // why: only a literal is parsed here, so `InetAddress.getByName` never falls back to a DNS query
-internal fun isIpLiteral(host: String): Boolean =
-    IPV4.matches(host) && host.split('.').all { it.toInt() <= 255 } || IPV6.matches(host)
+internal fun isIpLiteral(host: String): Boolean = (IPV4.matches(host) && host.split('.').all { it.toInt() <= 255 }) || IPV6.matches(host)
 
 private val LOCAL_SUFFIXES = listOf(".localhost", ".local", ".lan", ".internal", ".home.arpa")
 
@@ -336,18 +373,28 @@ public val outsideTunnelHttp: HttpClient by lazy {
     }
 }
 
-/** GETs [url] and reads at most [max] bytes: null when the body is larger, [IllegalArgumentException] on a status other than 2xx. */
-internal suspend fun HttpClient.getCapped(url: String, max: Long): ByteArray? = prepareGet(url).execute { res ->
+// why: reads at most [max] bytes with [headers]; null when the body is larger, IllegalArgumentException on a status other than 2xx
+internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<String, String> = emptyMap()): ByteArray? = prepareGet(url) { headers.forEach { (k, v) -> header(k, v) } }.execute { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@execute null
-    res.bodyAsChannel().readRemaining(max + 1).readByteArray().takeIf { it.size <= max }
+    res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
 }
 
 /** Reads the stored settings into [AppNetwork] once; call before the first request. */
 public suspend fun Library.applyNetwork() {
     // why: a tunnel that is on starts as "not up", so the first request cannot leave directly while it connects
     val tunnel = if (tunnelWanted(prefValue(TunnelOnPref), prefValue(TunnelSourcePref), prefValue(TunnelServersPref), prefValue(TunnelProviderPref))) TunnelRoute(null) else null
-    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), prefValue(DohPref), prefValue(DohUrlPref), tunnel))
+    seedDoh()
+    val doh = resolveDoh(prefValue(DohPref), prefValue(DohUrlPref), prefValue(DohTrustedUrlPref), prefValue(DohActivePref)).use
+    AppNetwork.apply(NetworkSettings(prefValue(ProxyPref)?.withLogin(prefValue(ProxyUserPref), prefValue(ProxyPasswordPref)), doh.provider, doh.url, tunnel))
+}
+
+// why: an install that already had a custom resolver keeps it; only what arrives later is held
+private suspend fun Library.seedDoh() {
+    val wanted = prefValue(DohPref)
+    val url = prefValue(DohUrlPref)
+    if (prefValue(DohTrustedUrlPref) == null) set(DohTrustedUrlPref, if (wanted == DohProvider.CUSTOM) parseDohUrl(url).orEmpty() else "")
+    if (prefValue(DohActivePref) == null) set(DohActivePref, resolveDoh(wanted, url, prefValue(DohTrustedUrlPref), null).use)
 }
 
 private fun ProxySetting.withLogin(user: String, password: String) = copy(user = user, password = password)
@@ -364,13 +411,15 @@ public suspend fun Library.storedProxy(): ProxySetting? = prefValue(ProxyPref)?.
 
 /** Keeps [AppNetwork] on the stored settings as they change. */
 public fun Library.watchNetwork(): Job = scope.launch {
+    // why: the resolver in use is remembered, so a custom URL that arrives later has one to fall back to
+    launch { dohResolution().collect { if (it.pending == null && prefValue(DohActivePref) != it.use) set(DohActivePref, it.use) } }
     // why: the control's route starts empty, so a tunnel that is on counts as "not up" until it has a route and never as off
     val wanted = combine(pref(TunnelOnPref), pref(TunnelSourcePref), pref(TunnelServersPref), pref(TunnelProviderPref), ::tunnelWanted).distinctUntilChanged()
     val tunnel = combine(wanted, tunnelControl.route) { on, route -> if (on) route ?: TunnelRoute(null) else null }
     combine(
-        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), pref(DohPref), pref(DohUrlPref)) { proxy, user, password, doh, url ->
-            NetworkSettings(proxy?.withLogin(user, password), doh, url)
+        combine(pref(ProxyPref), pref(ProxyUserPref), pref(ProxyPasswordPref), dohResolution()) { proxy, user, password, doh ->
+            NetworkSettings(proxy?.withLogin(user, password), doh.use.provider, doh.use.url)
         },
-        tunnel
+        tunnel,
     ) { settings, route -> settings.copy(tunnel = route) }.collect(AppNetwork::apply)
 }

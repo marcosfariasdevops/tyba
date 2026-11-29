@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 
 internal const val PLAYER_MAX_HEIGHT_FRACTION = 0.85f
@@ -17,3 +19,6 @@ internal fun playerVideoHeight(width: Dp, height: Dp, theater: Boolean = false):
     if (width <= 0.dp || height <= 0.dp) return 0.dp
     return minOf(width * 9f / 16f, if (theater) height else height * PLAYER_MAX_HEIGHT_FRACTION)
 }
+
+/** The window is under Material's medium height (480dp): a phone in landscape. The player page then drops its frame so the video can use the whole width (#399). */
+internal val WindowAdaptiveInfo.compactHeight: Boolean get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)

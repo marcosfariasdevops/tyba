@@ -12,7 +12,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0092). */
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0102). */
 public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
 
@@ -37,22 +37,36 @@ public sealed interface Message {
         val platform: String? = null,
     ) : Message
 
-    /** Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version. */
+    /**
+     * Send me your changes of [tables] after [after], and those of [full] from the start. [handoff]: whether the sender takes now-playing; null from an older version.
+     * [fullFrom]: per table, the last `seq` of that table's full pull this side already stored; the sender starts each table after it.
+     */
     @Serializable
     @SerialName("pull")
-    public data class Pull(val after: Long, val tables: List<String>, val full: List<String> = emptyList(), val handoff: Boolean? = null) : Message
+    public data class Pull(
+        val after: Long,
+        val tables: List<String>,
+        val full: List<String> = emptyList(),
+        val handoff: Boolean? = null,
+        val fullFrom: Map<String, Long> = emptyMap(),
+    ) : Message
 
     /**
-     * A page of changes; [more]: further pages follow right away, so the receiver applies them together.
+     * A page of changes; [more]: further pages follow; each page is applied on its own.
      * [remaining]: how many changes the pages still to come of this batch carry, for a progress bar.
+     * [fullTable]: set on a full-pull page, the one table it carries.
      */
     @Serializable
     @SerialName("changes")
-    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0) : Message
+    public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0, val fullTable: String? = null) : Message
 
+    /**
+     * What the sender plays. [ageMillis]: how long before sending [RemotePlayback.atMillis] was, on the sender's clock; the receiver dates
+     * the playback that long before its own now. Null from a version before it was sent: the receiver dates it on arrival.
+     */
     @Serializable
     @SerialName("now")
-    public data class Now(val state: RemotePlayback?) : Message
+    public data class Now(val state: RemotePlayback?, val ageMillis: Long? = null) : Message
 
     @Serializable
     @SerialName("commit")
@@ -125,7 +139,7 @@ public data class WireItem(
 
 public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
 
-/** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
+/** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the clock of the device that holds it (the sender's when sent, the receiver's once received, see [Message.Now]). */
 @Serializable
 public data class RemotePlayback(
     val deviceId: String,

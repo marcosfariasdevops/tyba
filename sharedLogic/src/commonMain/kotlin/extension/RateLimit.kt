@@ -99,6 +99,8 @@ public class Pacers(private val now: () -> Long = { System.nanoTime() / 1_000_00
     public fun autoGap(extensionId: String): Long = map.entries.filter { it.key.first == extensionId }.maxOfOrNull { it.value.autoGap } ?: 0
 }
 
+private fun String.isRetryable(): Boolean = uppercase() in setOf("GET", "HEAD", "OPTIONS")
+
 private fun HttpResponse.refused(): Boolean = status == 429 || status == 503
 
 public class RateLimitedHttp(
@@ -119,8 +121,8 @@ public class RateLimitedHttp(
             val res = inner.fetchWithoutRedirects(request)
             pacers.count(extensionId, res.refused())
             val wait = pacer.waitAskedBy(limit, res) ?: return res
-            // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout
-            if (limit != RateLimit.Auto || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res
+            // why: only Auto retries, and only a short wait, so a call still fits the 30 s call timeout; only a safe method, since a POST may already have taken effect
+            if (limit != RateLimit.Auto || !request.method.isRetryable() || attempt++ >= RETRIES || wait > MAX_RETRY_WAIT_MILLIS) return res
         }
     }
 }

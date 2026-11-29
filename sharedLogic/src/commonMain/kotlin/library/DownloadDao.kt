@@ -7,8 +7,24 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** The key of a finished download. */
+public data class DoneKey(val source: String, val itemId: String)
+
+/** The status and kind of a download that is running or queued. */
+public data class ActiveDownload(val status: DownloadStatus, val kind: DownloadKind)
+
 @Dao
 public interface DownloadDao {
+    @Query("SELECT source, itemId FROM downloads WHERE status = 'DONE'")
+    public fun observeDoneKeys(): Flow<List<DoneKey>>
+
+    @Query("SELECT DISTINCT status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
+    public fun observeActive(): Flow<List<ActiveDownload>>
+
+    /** Bytes of the archive files that count against the cap (see [isEvictable]). */
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM downloads WHERE kind = 'ARCHIVE' AND pinned = 0 AND status = 'DONE'")
+    public suspend fun archiveUsedBytes(): Long
+
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis DESC")
     public fun observe(): Flow<List<DownloadEntry>>
 
@@ -41,6 +57,37 @@ public interface DownloadDao {
 
     @Query("UPDATE downloads SET status = 'PAUSED' WHERE source = :source AND itemId = :itemId AND status IN ('QUEUED', 'RUNNING')")
     public suspend fun pause(source: String, itemId: String): Int
+
+    /** Marks a RUNNING media row DONE with its file; returns the rows changed (0 when a pause or delete got in first, so the artifact is the caller's to discard). */
+    @Query(
+        "UPDATE downloads SET status = 'DONE', path = :path, sizeBytes = :sizeBytes, downloadedBytes = :sizeBytes, completedAtMillis = :completedAtMillis, " +
+            "detailJson = :detailJson, subtitlesJson = :subtitlesJson, error = NULL WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'",
+    )
+    public suspend fun completeIfRunning(
+        source: String,
+        itemId: String,
+        path: String,
+        sizeBytes: Long,
+        completedAtMillis: Long,
+        detailJson: String?,
+        subtitlesJson: String?,
+    ): Int
+
+    /** Marks a RUNNING chapter row DONE with its folder; returns the rows changed (0 when it is no longer RUNNING). */
+    @Query(
+        "UPDATE downloads SET status = 'DONE', path = :path, sizeBytes = :sizeBytes, downloadedBytes = :sizeBytes, totalBytes = :sizeBytes, " +
+            "pagesDone = :pageCount, pageCount = :pageCount, completedAtMillis = :completedAtMillis, error = NULL " +
+            "WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'",
+    )
+    public suspend fun completeChapterIfRunning(source: String, itemId: String, path: String, sizeBytes: Long, pageCount: Int, completedAtMillis: Long): Int
+
+    /** Puts a RUNNING row back to QUEUED for a retry at [retryAtMillis]; returns the rows changed (0 when it is no longer RUNNING). */
+    @Query("UPDATE downloads SET status = 'QUEUED', attempts = :attempts, retryAtMillis = :retryAtMillis WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
+    public suspend fun requeueIfRunning(source: String, itemId: String, attempts: Int, retryAtMillis: Long): Int
+
+    /** Marks a RUNNING row FAILED with [error]; returns the rows changed (0 when it is no longer RUNNING). */
+    @Query("UPDATE downloads SET status = 'FAILED', attempts = :attempts, error = :error WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
+    public suspend fun failIfRunning(source: String, itemId: String, attempts: Int, error: String?): Int
 
     @Query("UPDATE downloads SET pinned = :pinned WHERE source = :source AND itemId = :itemId")
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean)

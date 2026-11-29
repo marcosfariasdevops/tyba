@@ -4,11 +4,17 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val FEED = """<?xml version="1.0"?>
 <rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Pod</title>
@@ -73,8 +79,8 @@ class PodcastTest {
                         "/small.json" -> respond("""{"chapters":[{"startTime":0,"title":"Intro"}]}""")
                         else -> respond(vtt)
                     }
-                }
-            ) { expectSuccess = true }
+                },
+            ) { expectSuccess = true },
         )
         lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
         fun row(id: String, chapters: String, transcript: String) = FeedItem(
@@ -88,5 +94,34 @@ class PodcastTest {
         val small = lib.podcastExtras(RSS_SOURCE, "small")
         assertEquals(listOf("Intro"), small.chapters.map { it.title })
         assertNotNull(small.transcriptVtt)
+    }
+
+    @Test fun aByteOrderMarkIsIgnored() {
+        val json = """{"chapters":[{"startTime":1,"title":"A"}]}"""
+        assertEquals(parseChaptersJson(json), parseChaptersJson("\uFEFF" + json))
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
+        assertEquals(parseVttCues(vtt), parseVttCues("\uFEFF" + vtt))
+        assertEquals(1, parseVttCues("\uFEFF" + vtt).size)
+    }
+
+    @Test fun cancellingPodcastExtrasWhileTheFetchHangsCancelsTheCaller() = runBlocking<Unit> {
+        val asked = CompletableDeferred<Unit>()
+        val lib = testLibrary(
+            HttpClient(
+                MockEngine {
+                    asked.complete(Unit)
+                    awaitCancellation()
+                },
+            ) { expectSuccess = true },
+        )
+        lib.db.subscriptions().upsert(Subscription(RSS_SOURCE, "https://p/feed", "Pod"))
+        lib.db.feed().upsertAll(listOf(FeedItem(RSS_SOURCE, "i", "https://p/feed", "Pod", ContentType.PODCAST, "i", "https://p/i", chaptersUrl = "https://p/i.json")))
+        var extras: PodcastExtras? = null
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { extras = lib.podcastExtras(RSS_SOURCE, "i") }
+        withTimeout(10_000) { asked.await() }
+        job.cancel()
+        withTimeout(10_000) { job.join() }
+        assertTrue(job.isCancelled)
+        assertNull(extras)
     }
 }

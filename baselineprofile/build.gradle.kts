@@ -1,16 +1,13 @@
 plugins {
-    alias(libs.plugins.android.test)
+    id("tyba.android.test")
     alias(libs.plugins.baselineprofile)
 }
 
-kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
-
 android {
     namespace = "io.gitlab.marcosfariasdev.tyba.baselineprofile"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
     defaultConfig {
-        minSdk = 28
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // why: Macrobenchmark and baseline profile generation need API 28
+        minSdk = 29
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     targetProjectPath = ":androidApp"

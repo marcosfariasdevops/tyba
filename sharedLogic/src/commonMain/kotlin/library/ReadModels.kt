@@ -38,8 +38,7 @@ public data class GroupedSubscriptions(
     public fun followedOf(ids: Collection<Long>): Set<SubKey> = ids.mapNotNull(links::byId).flatMapTo(LinkedHashSet()) { l -> l.followed.map { it.key } }
 
     /** What a rule looks at for [sub]: its own name, description, tags and item categories; never a media link's (ADR 0071). */
-    public fun factsOf(sub: Subscription): ChannelFacts =
-        ChannelFacts(listOf(sub.name), sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
+    public fun factsOf(sub: Subscription): ChannelFacts = ChannelFacts(listOf(sub.name), sub.description, sub.tagList, channelCategories[sub.key].orEmpty())
 
     /** The subscriptions [rule] matches, before any source narrowing. */
     public fun matching(rule: GroupRule): Set<SubKey> = subscriptions.filter { rule.matches(factsOf(it)) }.mapTo(HashSet()) { it.key }
@@ -125,8 +124,7 @@ public data class GroupedSubscriptions(
 }
 
 /** The name to show for [source]: [rssLabel] for RSS, else the installed extension's name, else [missing] (the id unless the screen has its own "missing" text). */
-public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source): String =
-    if (source == RSS_SOURCE) rssLabel else extensions.firstOrNull { it.id == source }?.name ?: missing
+public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source): String = if (source == RSS_SOURCE) rssLabel else extensions.firstOrNull { it.id == source }?.name ?: missing
 
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }
@@ -147,8 +145,7 @@ public fun Library.groupedSubscriptions(): Flow<GroupedSubscriptions> {
 /** Each channel's item categories (non-blank), kept up to date. */
 public fun Library.channelCategories(): Flow<Map<SubKey, Set<String>>> = db.itemCategories().observeByCreator().map(::categoriesByChannel)
 
-private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<String>> =
-    rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { (_, cs) -> cs.toSet() }
+private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<String>> = rows.groupBy({ SubKey(it.source, it.creatorId) }, { it.category }).mapValues { (_, cs) -> cs.toSet() }
 
 /** [groupedSubscriptions] read once, through the DAOs, so it can run inside a write transaction. */
 internal suspend fun Library.groupModel(): GroupedSubscriptions {

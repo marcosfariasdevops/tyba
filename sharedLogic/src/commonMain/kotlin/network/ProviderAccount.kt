@@ -16,7 +16,6 @@ public sealed interface ProviderAccount {
 }
 
 @SerialName("mullvad")
-/** A Mullvad account with this device registered on it. */
 @Serializable
 public data class MullvadAccount(
     val accountNumber: String,
@@ -33,7 +32,6 @@ public data class MullvadAccount(
 }
 
 @SerialName("windscribe")
-/** A Windscribe account imported from a generated WireGuard config. */
 @Serializable
 public data class WindscribeAccount(
     val privateKey: String,

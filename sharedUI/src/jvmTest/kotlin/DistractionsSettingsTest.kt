@@ -1,6 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.ui.test.*
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.distractions
@@ -28,6 +37,5 @@ class DistractionsSettingsTest {
     }
 
     @Test
-    fun playbackNoLongerHoldsTheCommentsSwitch() =
-        assertEquals(listOf(SettingsSection.DISTRACTIONS), SettingsCategory.DISTRACTIONS.sections)
+    fun playbackNoLongerHoldsTheCommentsSwitch() = assertEquals(listOf(SettingsSection.DISTRACTIONS), SettingsCategory.DISTRACTIONS.sections)
 }

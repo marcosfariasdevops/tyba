@@ -156,7 +156,7 @@ public fun mediaLinks(links: List<MediaLink>, members: List<MediaLinkMember>, su
         links.sortedWith(compareBy<MediaLink>({ it.createdAtMillis }, { it.id })).mapNotNull { l ->
             val ms = grouped[l.id].orEmpty().sortedBy { it.position }
             if (ms.size >= 2) MediaLinkView(l, ms.map { MemberView(it, subs[it.key]) }) else null
-        }
+        },
     )
 }
 
@@ -237,18 +237,15 @@ public interface MediaLinkDao {
     public suspend fun prune()
 }
 
-internal fun Library.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> =
-    combine(db.mediaLinks().observe(), db.mediaLinks().observeMembers()) { l, m -> l to m }
+internal fun Library.linkRows(): Flow<Pair<List<MediaLink>, List<MediaLinkMember>>> = combine(db.mediaLinks().observe(), db.mediaLinks().observeMembers()) { l, m -> l to m }
 
 /** Every media link with its members, kept up to date. */
-public fun Library.mediaLinks(): Flow<MediaLinks> =
-    combine(linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
+public fun Library.mediaLinks(): Flow<MediaLinks> = combine(linkRows(), db.subscriptions().observe()) { (l, m), subs -> mediaLinks(l, m, subs) }
 
 /** Media link [id]; null once it is gone. */
 public fun Library.mediaLink(id: Long): Flow<MediaLinkView?> = mediaLinks().map { it.byId(id) }.distinctUntilChanged()
 
-private fun NewMember.row(linkId: Long, position: Int) =
-    MediaLinkMember(linkId, key.source, key.kind, key.refId, name, avatar, url, type, position)
+private fun NewMember.row(linkId: Long, position: Int) = MediaLinkMember(linkId, key.source, key.kind, key.refId, name, avatar, url, type, position)
 
 /**
  * Makes a new media link of [a] and [b] and returns its id: named after [a], with [a]'s avatar. Never merges with an existing one, so
@@ -351,14 +348,12 @@ public fun subscriptionRows(shown: List<Subscription>, links: MediaLinks, unfilt
 }
 
 /** The subscriptions behind the [rows] whose key is in [onScreen]: a single row's subscription, a link row's followed members, in row order. */
-public fun subscriptionsOnScreen(rows: List<SubscriptionRow>, onScreen: Set<Any?>): List<Subscription> =
-    rows.filter { it.key in onScreen }.flatMap { r ->
-        when (r) {
-            is SubscriptionRow.Single -> listOf(r.subscription)
-            is SubscriptionRow.Linked -> r.link.followed
-        }
+public fun subscriptionsOnScreen(rows: List<SubscriptionRow>, onScreen: Set<Any?>): List<Subscription> = rows.filter { it.key in onScreen }.flatMap { r ->
+    when (r) {
+        is SubscriptionRow.Single -> listOf(r.subscription)
+        is SubscriptionRow.Linked -> r.link.followed
     }
+}
 
 /** The feed items of media link [id]'s followed members, of any kind, newest first, Distractions applied. */
-public fun Library.mediaLinkUploads(id: Long): Flow<List<FeedItem>> =
-    combine(db.mediaLinks().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }
+public fun Library.mediaLinkUploads(id: Long): Flow<List<FeedItem>> = combine(db.mediaLinks().observeUploads(id), distractions()) { items, d -> items.filterNot { d.hides(Surface.MEDIA_LINK_PAGE, it.candidate()) } }

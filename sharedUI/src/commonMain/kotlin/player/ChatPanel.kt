@@ -44,7 +44,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_connecting
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_latest
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_reconnecting
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chat_waiting
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -125,9 +131,10 @@ private fun ChatRow(m: ChatMessage) {
     }
     val text = buildAnnotatedString {
         m.badges.forEach { b ->
-            if (b.image != null) {
-                image("b:${b.image}", b.image!!, b.name, 1.2f)
-                appendInlineContent("b:${b.image}")
+            val badgeImage = b.image
+            if (badgeImage != null) {
+                image("b:$badgeImage", badgeImage, b.name, 1.2f)
+                appendInlineContent("b:$badgeImage")
             } else {
                 withStyle(SpanStyle(fontSize = 11.sp, background = label)) { append(b.name) }
             }

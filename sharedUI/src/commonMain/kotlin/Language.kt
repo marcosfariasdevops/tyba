@@ -26,7 +26,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.displayLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_order_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_audio_original
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_captions_app
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
 
@@ -34,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 internal const val LANGUAGE_SETTING = "device.language"
 
 // why: the languages most platforms caption, translate or dub into; the app's own language is always offered first
-private val CAPTION_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
+internal val CAPTION_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
 
 // why: native names, so someone stuck in a language they cannot read still finds their own
 internal val Languages = listOf("en" to "English", "pt-BR" to "Português (Brasil)", "zh-CN" to "简体中文")
@@ -81,6 +88,7 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
             Setting.langTitle,
             listOf<Pair<String?, String>>(null to stringResource(Res.string.lang_system)) + Languages,
             tag,
+            leading = { code -> if (code != null) LanguageFlag(code, height = 16.dp) },
         ) { picked ->
             reopenLanguageSettings = picked != tag
             language.set(picked)
@@ -97,29 +105,23 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
     }
     Section(SettingsSection.CAPTIONS, shown) {
         val captions = rememberPref(library, CaptionsLanguagePref)
-        val app = java.util.Locale.getDefault().language
+        val app = Locale.current.language
         val options = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app))) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.playbackCaptions, options, captions.value) { captions.set(it) }
     }
     Section(SettingsSection.TITLES, shown) {
         val titles = rememberPref(library, TitlesLanguagePref)
-        val app = java.util.Locale.getDefault().language
+        val app = Locale.current.language
         val options = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original)) +
             CAPTION_LANGUAGES.map { it to displayLanguage(it) }.sortedBy { it.second }
         ChoiceRow(Setting.titlesLanguage, options, titles.value.ifEmpty { APP_LANGUAGE }) { titles.set(it) }
     }
     Section(SettingsSection.READING, shown) {
         val reading = rememberPref(library, ReadingLanguagesPref)
-        val picked = readingLanguagesFor(reading.value, java.util.Locale.getDefault().toLanguageTag())
+        val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
         SettingRow(Setting.readingLanguages)
-        // why: the picked languages first, in the order the source is asked for them, then the rest by name
-        val rest = CAPTION_LANGUAGES.filter { it !in picked }.sortedBy { displayLanguage(it) }
-        for (code in picked + rest) {
-            val on = code in picked
-            SwitchRow(languageName(code), checked = on, enabled = !(on && picked.size == 1), leading = { LanguageFlag(code, height = 16.dp) }) { now ->
-                reading.set((if (now) picked + code else picked - code).joinToString(","))
-            }
-        }
+        SettingNote(stringResource(Res.string.lang_order_hint))
+        LanguageOrderRows(all = (picked + CAPTION_LANGUAGES).distinct(), picked = picked, tagPrefix = "reading-language") { reading.set(it.joinToString(",")) }
     }
 }

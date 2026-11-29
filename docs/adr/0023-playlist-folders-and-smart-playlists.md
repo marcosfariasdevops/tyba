@@ -16,3 +16,6 @@ Users with many playlists want to group them, and want playlists that fill thems
 
 ## Out of scope
 Nested folders, rules over channels the user does not follow, rules on description, tags or publish date, OR between title conditions (a regex covers it).
+
+## Update (2026-11-28): regex time budget
+A regex with a quantified group that holds a quantifier is refused when saved; a stored regex is matched within about 50 ms per title and counts as no match when it runs out (#370). A negated regex condition keeps the titles it does not match.

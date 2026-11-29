@@ -77,9 +77,13 @@ private fun srt(t: String): List<Cue> {
         cur = null
         buf.clear()
     }
-    for (line in t.lines()) {
+    val lines = t.lines()
+    for ((i, line) in lines.withIndex()) {
         val m = srtTime.find(line)
         when {
+            // why: a cue not followed by a blank line is followed by the next cue's index, which is not text
+            cur != null && m == null && line.isNotBlank() && line.trim().all { it.isDigit() } && lines.getOrNull(i + 1)?.let { srtTime.containsMatchIn(it) } == true -> flush()
+
             m != null -> {
                 flush()
                 val s = clockMs(m.groupValues[1])
@@ -96,8 +100,7 @@ private fun srt(t: String): List<Cue> {
     return out
 }
 
-private fun srtText(s: String) =
-    esc(s.replace(braceTag, "")).replace(Regex("&lt;(/?[ibu])&gt;", RegexOption.IGNORE_CASE), "<$1>")
+private fun srtText(s: String) = esc(s.replace(braceTag, "")).replace(Regex("&lt;(/?[ibu])&gt;", RegexOption.IGNORE_CASE), "<$1>")
 
 // ASS/SSA
 
@@ -158,11 +161,15 @@ private fun ttmlTime(s: String, frameRate: Double, tickRate: Double): Long? {
     return ms.roundToLong()
 }
 
-private fun ttmlText(n: Node, sb: StringBuilder) {
+// why: a nested document must not overflow the stack; text deeper than this is dropped
+private const val TTML_MAX_DEPTH = 64
+
+private fun ttmlText(n: Node, sb: StringBuilder, depth: Int = 0) {
     when {
+        depth > TTML_MAX_DEPTH -> Unit
         n is TextNode -> sb.append(n.text().replace(Regex("\\s+"), " "))
         n is Element && n.tagName().substringAfter(':').equals("br", true) -> sb.append('\n')
-        else -> n.childNodes().forEach { ttmlText(it, sb) }
+        else -> n.childNodes().forEach { ttmlText(it, sb, depth + 1) }
     }
 }
 
@@ -199,7 +206,7 @@ private fun bcc(t: String): List<Cue> {
 
 /** WebVTT for a Podcasting 2.0 JSON transcript (`segments` of startTime, endTime, body, speaker); a missing endTime runs to the next start. Throws SubtitleConversionFailed when nothing parses. */
 public fun transcriptJsonToWebVtt(text: String): String {
-    val segments = ((runCatching { Json.parseToJsonElement(text.removePrefix("")) }.getOrNull() as? JsonObject)?.get("segments") as? JsonArray).orEmpty()
+    val segments = ((runCatching { Json.parseToJsonElement(text.removePrefix("\uFEFF")) }.getOrNull() as? JsonObject)?.get("segments") as? JsonArray).orEmpty()
     val raw = segments.mapNotNull { c ->
         val o = c as? JsonObject ?: return@mapNotNull null
         val s = (o["startTime"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null

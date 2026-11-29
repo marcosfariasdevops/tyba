@@ -10,7 +10,7 @@ import kotlin.test.assertFailsWith
 class ApiV21Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.21.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.32.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.33.0")) }
     }
 
     @Test fun commentSortsNeedApi121() {
@@ -31,13 +31,12 @@ class ApiV21Test {
     private val code = "globalThis.extension = { comments: (id, cursor, sort, source) => ({ items: [{ id: \"c\", text: id + \"|\" + cursor + \"|\" + sort + \"|\" + source }] }) };"
     private val oldCode = "globalThis.extension = { comments: (id, cursor, source) => ({ items: [{ id: \"c\", text: id + \"|\" + cursor + \"|\" + source }] }) };"
 
-    private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) =
-        ExtensionRuntime.load(
-            VerifiedExtension(manifest(minApi = "1.21.0").copy(commentSorts = sorts, sources = sources), c),
-            { error("no http") },
-            MemoryStore(),
-            sourceId = sourceId,
-        )
+    private suspend fun rt(c: String, sorts: List<String>, sources: List<SourceSpec> = emptyList(), sourceId: String? = null) = ExtensionRuntime.load(
+        VerifiedExtension(manifest(minApi = "1.21.0").copy(commentSorts = sorts, sources = sources), c),
+        { error("no http") },
+        MemoryStore(),
+        sourceId = sourceId,
+    )
 
     @Test fun theChosenOrderIsPassedBeforeTheSource() = runTest {
         rt(code, listOf("top", "newest"), listOf(SourceSpec("main", "Main"))).use {

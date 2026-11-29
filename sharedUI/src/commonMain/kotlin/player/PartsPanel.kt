@@ -18,7 +18,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,12 +44,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.playRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_part_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import org.jetbrains.compose.resources.stringResource
 
 /** (1-based index, count) of the playing part when the item has 2+ parts, else null. */
-internal fun partPosition(n: NowPlaying): Pair<Int, Int>? =
-    n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
+internal fun partPosition(n: NowPlaying): Pair<Int, Int>? = n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
 
 /** "Part 3 of 12" / "Episode 3 of 12". */
 @Composable
@@ -105,7 +110,11 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
         n.entriesCursor?.let { cursor ->
             item(key = "more", contentType = "more") {
                 // why: coming into view pulls the next page, and again when it lands while the footer is still in view
-                LaunchedEffect(cursor) { onMore() }
+                val onMoreNow by rememberUpdatedState(onMore)
+                DisposableEffect(cursor) {
+                    onMoreNow()
+                    onDispose {}
+                }
                 Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
             }
         }

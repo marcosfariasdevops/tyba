@@ -37,14 +37,14 @@ public suspend fun Library.seriesInfo(source: String, seriesId: String): SeriesI
         SeriesInfo(source, s, sub != null)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText())
     }
 }
 
-/** The cached first page of a section's entries, or null. */
-public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? =
-    read(CacheEntry.section(source, seriesId, sectionId))?.value
+/** The cached first page of a section's entries, translations of a chapter in the reading-language order, or null. */
+public suspend fun Library.cachedSectionEntries(source: String, seriesId: String, sectionId: String): Page<Item>? = read(CacheEntry.section(source, seriesId, sectionId))?.value?.let { it.copy(items = it.items.inLanguageOrder(languageOrder(source, seriesId))) }
 
 /** One page of a section's entries in order; with [cursor] null the result replaces the cached first page. */
 public suspend fun Library.sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String? = null): Page<Item> {
@@ -52,7 +52,7 @@ public suspend fun Library.sectionEntries(source: String, seriesId: String, sect
     val page = callSource(source) { it.section(seriesId, sectionId, cursor, languages) }
     if (cursor == null) write(CacheEntry.section(source, seriesId, sectionId), page)
     applyPendingSafely(source, seriesId, EntryRef(seriesId, db.tracked().get(source, seriesId)?.title.orEmpty(), sectionId), page.items)
-    return page
+    return page.copy(items = page.items.inLanguageOrder(languageOrder(source, seriesId)))
 }
 
 /** Follows [series] as a SERIES subscription, ticks [groupIds] and [newGroups] like subscribe does, and stores its latest section's first page in the feed at once. Returns the created group ids. */
@@ -70,7 +70,8 @@ public suspend fun Library.followSeries(source: String, series: Series, groupIds
         null
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         e.errorText()
     }
     db.subscriptions().setRefreshed(source, series.id, now, error)
@@ -98,7 +99,8 @@ private suspend fun Library.applyPendingSafely(source: String, seriesId: String,
         applyPendingProgress(source, seriesId, ref, items)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         println("(tyba.import) applying pending progress of $seriesId failed: ${e.errorText()}")
     }
 }
@@ -126,10 +128,9 @@ public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
  * or when the source fails: the page then offers to play the first entry. Emits again when the series' history changes.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-public fun Library.seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> =
-    db.history().observeLastOfSeries(source, seriesId)
-        .distinctUntilChanged { a, b -> a?.itemId == b?.itemId && a?.finished == b?.finished }
-        .mapLatest { last -> last?.let { continueAfter(it) } }
+public fun Library.seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?> = db.history().observeLastOfSeries(source, seriesId)
+    .distinctUntilChanged { a, b -> a?.itemId == b?.itemId && a?.finished == b?.finished }
+    .mapLatest { last -> last?.let { continueAfter(it) } }
 
 private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
     if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
@@ -138,7 +139,8 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
         nextEntry(last.source, ref, last.itemId)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+        // why: the failure is reported, never fatal here; CancellationException is rethrown above
         println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
         null
     }
@@ -149,15 +151,14 @@ private suspend fun Library.continueAfter(last: HistoryEntry): SeriesContinue? {
 public data class SectionReads(val finished: Int, val started: Boolean)
 
 /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
-public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> =
-    db.history().observeOfSeries(source, seriesId).map { rows ->
-        rows.filter { it.entry?.sectionId != null }.groupBy { it.entry!!.sectionId!! }
-            .mapValues { (_, l) -> SectionReads(l.count { it.finished }, l.any { !it.finished }) }
-    }
+public fun Library.sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
+    rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
+        // why: an entry read in two languages is one finished entry (ADR 0119)
+        .mapValues { (_, l) -> SectionReads(l.filter { it.finished }.distinctBy { it.entry?.number ?: it.itemId }.size, l.any { !it.finished }) }
+}
 
 /** Watched and progress of [itemIds] of [source], by item id; an item never played is absent. */
-public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> =
-    db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
+public fun Library.seriesProgress(source: String, itemIds: List<String>): Flow<Map<String, HistoryEntry>> = db.history().observeOf(source, itemIds).map { rows -> rows.associateBy { it.itemId } }
 
 /** Whether [source] lists works by tag (API 1.30.0), so a series' tags can open them. */
 public suspend fun Library.browsesTags(source: String): Boolean = callSourceOrNull(source) { it.hasTagged() } ?: false

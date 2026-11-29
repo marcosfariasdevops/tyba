@@ -45,7 +45,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.members_only_player
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_age
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_age_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_bot
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_bot_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_details
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_hide_details
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_members
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_network
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_network_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_other
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_region
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_region_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_error_unavailable_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_retry
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,8 +81,7 @@ private val PROBLEM_WORDS = listOf(
 )
 
 /** The source's message without the script's stack lines or a leading "Error: ". */
-internal fun errorDetails(error: String): String =
-    error.lineSequence().filterNot { it.trimStart().startsWith("at ") }.joinToString("\n").trim().removePrefix("Error: ").trim()
+internal fun errorDetails(error: String): String = error.lineSequence().filterNot { it.trimStart().startsWith("at ") }.joinToString("\n").trim().removePrefix("Error: ").trim()
 
 /** The kind of [error]; a members-only item that fails is [PlaybackProblem.MEMBERS] unless the message says something more specific. */
 internal fun playbackProblem(error: String, membersOnly: Boolean = false): PlaybackProblem {
@@ -133,7 +150,7 @@ internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onR
                     Text(stringResource(Res.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
                 if (url.isNotBlank()) {
-                    OutlinedButton({ runCatching { uri.openUri(url) } }) {
+                    OutlinedButton({ uri.openWeb(url) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
                         Text(stringResource(Res.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
                     }

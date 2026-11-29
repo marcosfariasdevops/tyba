@@ -1,8 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -11,7 +17,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -29,8 +36,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ShortcutsSettingsTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) =
-        setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.show(library: Library) = setContent { TestHost(library, desktop = true, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.SHORTCUTS, {}, null) } }
 
     private fun Library.keymap() = runBlocking { pref(ShortcutsPref).first() }
 
@@ -52,6 +58,14 @@ class ShortcutsSettingsTest {
     @Test fun onlyTheDesktopListsTheCategory() {
         assertTrue(SettingsCategory.SHORTCUTS.desktopOnly)
         assertFalse(SettingsCategory.ABOUT.desktopOnly)
+    }
+
+    @Test fun theAddBoxIsAButtonWithAFullTouchTarget() = runDesktopComposeUiTest(1100, 900) {
+        show(testLibrary())
+        onNodeWithTag("key-add-Quit").performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
     }
 
     @Test fun listsEveryActionUnderItsGroupWithItsKeys() = runDesktopComposeUiTest(1100, 900) {

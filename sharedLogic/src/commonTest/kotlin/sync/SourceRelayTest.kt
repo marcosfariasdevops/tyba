@@ -12,15 +12,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.encodeToString
-import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -38,19 +38,6 @@ private const val BUNDLE = """globalThis.extension = { async uploads(id) {
   return { items: [] };
 } };"""
 
-/** Peers that relay as told, and fetch with the answer given, recording each request's url. */
-private class FakePeers(var relaying: List<String> = listOf(PEER), var status: Int = 200) : RelayPeers {
-    val fetched = CopyOnWriteArrayList<String>()
-    override fun relaying(source: String) = relaying
-    override fun relays(deviceId: String) = deviceId in relaying
-    override suspend fun name(deviceId: String) = "Desktop"
-    override suspend fun proxy(deviceId: String) = RelayProxy(deviceId, "Desktop", LoopbackProxy { _, _ -> throw IOException("unused") })
-    override suspend fun fetcher(deviceId: String) = HttpFetcher {
-        fetched += it.url
-        HttpResponse(it.url, status, emptyMap(), "")
-    }
-}
-
 class SourceRelayTest {
     private val direct = CopyOnWriteArrayList<String>()
     private var directStatus = 403
@@ -62,7 +49,7 @@ class SourceRelayTest {
                 direct += it.url
                 HttpResponse(it.url, directStatus, emptyMap(), "")
             },
-            scope = CoroutineScope(Dispatchers.Unconfined),
+            scope = CoroutineScope(UnconfinedTestDispatcher()),
             relayPeers = peers,
         )
         val keys = Keys()

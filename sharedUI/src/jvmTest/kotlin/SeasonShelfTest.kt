@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** ADR 0093: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
+/** ADR 0103: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
 @OptIn(ExperimentalTestApi::class)
 class SeasonShelfTest {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
@@ -34,7 +34,15 @@ globalThis.extension = {
 
     private val db = testDatabase()
 
-    private fun library(): Library {
+    // why: one section of one season, the case that used to show a plain list
+    private val oneSeasonCode = """
+const ep = (n) => ({ id: "e1-" + n, type: "video", title: "Episode 1-" + n, url: "https://v.test/1/" + n,
+  entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "s1", section: 1, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "s1", title: "", number: 1, entryCount: 3 } ] }; },
+  async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
+
+    private fun library(code: String = this.code): Library {
         val lib = testLibrary(db)
         val mb = """{"id":"v.ext","name":"V","version":"1.0.0","minApi":"1.26.0","domains":["v.test"],"capabilities":["detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("v.test")) }
@@ -67,6 +75,20 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+    }
+
+    @Test fun theOnlySeasonIsStillAShelf() = runDesktopComposeUiTest(420, 900) {
+        val lib = library(oneSeasonCode)
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("volume-volume:1"), 5_000)
+        onNodeWithTag("volume-volume:1").assertIsSelected()
+    }
+
+    @Test fun oneSeasonOnAWidePageUsesThePanes() = runDesktopComposeUiTest(1300, 900) {
+        val lib = library(oneSeasonCode)
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("v.ext", "a"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesArePanesSideBySide() = runDesktopComposeUiTest(1300, 900) {

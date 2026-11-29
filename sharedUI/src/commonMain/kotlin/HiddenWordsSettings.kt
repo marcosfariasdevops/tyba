@@ -30,7 +30,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addHiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeHiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unhideChannel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_channels_unhide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_field
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_invalid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_kind_channel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_kind_regex
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_regex
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.hidden_words_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,7 +87,7 @@ internal fun HiddenWordsSettings(library: Library) {
                     try {
                         library.addHiddenWord(HiddenWord(text, regex, inChannel))
                         text = ""
-                    } catch (e: IllegalArgumentException) {
+                    } catch (ignored: IllegalArgumentException) {
                         invalid = true
                     }
                 }

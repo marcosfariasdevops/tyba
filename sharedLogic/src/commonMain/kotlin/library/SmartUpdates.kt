@@ -28,16 +28,15 @@ public data class Watch(val tier: WatchTier, val score: Double)
 public val UNWATCHED: Watch = Watch(WatchTier.RARE, 0.0)
 
 /** Watch tiers per channel from [history]: Frequent = watched in the last 30 days, Occasional = within 6 months, Rare = the rest (absent from the map). */
-public fun watchTiers(history: List<HistoryEntry>, now: Long): Map<SubKey, Watch> =
-    history.filter { it.creatorId != null }.groupBy { SubKey(it.source, it.creatorId!!) }.mapValues { (_, views) ->
-        val newest = now - views.maxOf { it.lastWatchedAtMillis }
-        val tier = when {
-            newest <= FREQUENT_WINDOW_MILLIS -> WatchTier.FREQUENT
-            newest <= OCCASIONAL_WINDOW_MILLIS -> WatchTier.OCCASIONAL
-            else -> WatchTier.RARE
-        }
-        Watch(tier, views.sumOf { 0.5.pow((now - it.lastWatchedAtMillis).coerceAtLeast(0) / SCORE_HALF_LIFE_MILLIS) })
+public fun watchTiers(history: List<HistoryEntry>, now: Long): Map<SubKey, Watch> = history.mapNotNull { h -> h.creatorId?.let { SubKey(h.source, it) to h } }.groupBy({ it.first }, { it.second }).mapValues { (_, views) ->
+    val newest = now - views.maxOf { it.lastWatchedAtMillis }
+    val tier = when {
+        newest <= FREQUENT_WINDOW_MILLIS -> WatchTier.FREQUENT
+        newest <= OCCASIONAL_WINDOW_MILLIS -> WatchTier.OCCASIONAL
+        else -> WatchTier.RARE
     }
+    Watch(tier, views.sumOf { 0.5.pow((now - it.lastWatchedAtMillis).coerceAtLeast(0) / SCORE_HALF_LIFE_MILLIS) })
+}
 
 /** A channel's typical gap between uploads (the median gap) and when it last uploaded. */
 public data class UploadCadence(val typicalGapMillis: Long, val lastUploadMillis: Long)
@@ -120,8 +119,7 @@ public fun nextSlotCheckAt(lastCheck: Long?, lastUpload: Long?, slot: WeeklySlot
 }
 
 /** [nextSlotCheckAt] when the channel has a weekly [slot], else the gap-based [nextCheckAt] from its [cadence]. */
-public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?, slot: WeeklySlot?, zone: ZoneId = ZoneId.systemDefault()): Long =
-    if (slot != null) nextSlotCheckAt(lastCheck, cadence?.lastUploadMillis, slot, zone) else nextCheckAt(lastCheck, cadence)
+public fun nextCheckAt(lastCheck: Long?, cadence: UploadCadence?, slot: WeeklySlot?, zone: ZoneId = ZoneId.systemDefault()): Long = if (slot != null) nextSlotCheckAt(lastCheck, cadence?.lastUploadMillis, slot, zone) else nextCheckAt(lastCheck, cadence)
 
 /** SMART checks each channel by its upload cadence; ALL ("Refresh all") checks every subscription, still paced. */
 public enum class RefreshMode { SMART, ALL }
@@ -182,8 +180,7 @@ internal const val SOURCE_LIMIT_PREFIX = "source-limit@"
 public fun sourceLimitError(retryAt: Long): String = SOURCE_LIMIT_PREFIX + retryAt
 
 /** When a channel stopped by a source limit is retried; null when it was not. */
-public fun Subscription.sourceLimitRetryAt(): Long? =
-    lastError?.takeIf { it.startsWith(SOURCE_LIMIT_PREFIX) }?.removePrefix(SOURCE_LIMIT_PREFIX)?.toLongOrNull()
+public fun Subscription.sourceLimitRetryAt(): Long? = lastError?.takeIf { it.startsWith(SOURCE_LIMIT_PREFIX) }?.removePrefix(SOURCE_LIMIT_PREFIX)?.toLongOrNull()
 
 /** The last refresh failed (a source limit is not a failure). */
 public val Subscription.failed: Boolean get() = lastError != null && sourceLimitRetryAt() == null

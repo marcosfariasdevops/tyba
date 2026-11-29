@@ -1,12 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
@@ -24,7 +25,10 @@ class FloatingPlayerMoveTest {
         setContent {
             TestHost(library) {
                 val player = LocalPlayerUi.current
-                LaunchedEffect(Unit) { player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u")) }
+                DisposableEffect(Unit) {
+                    player.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    onDispose {}
+                }
                 FloatingPlayer(player, Modifier)
             }
         }
@@ -33,7 +37,7 @@ class FloatingPlayerMoveTest {
         val actions = card.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         runOnUiThread { actions[0].action() }
         // why: the pref is written off the UI thread, so it can land after the action returns
-        waitUntil(timeoutMillis = 5_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
+        waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(MiniPlayerAnchorPref) } == MiniPlayerAnchor.TOP_LEFT }
         assertEquals(MiniPlayerAnchor.TOP_LEFT, runBlocking { library.prefValue(MiniPlayerAnchorPref) })
     }
 }

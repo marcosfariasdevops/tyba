@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -43,7 +44,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_desktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_phone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_interface_tablet
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_dark
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_light
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_mode_system
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_dynamic
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_palette_tyba
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.close_minimizes_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.close_minimizes_tray_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_grid
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.layout_list
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,6 +88,7 @@ internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
         InterfaceRow(library)
         LibraryStartRow(library)
         if (LocalDesktop.current) CloseRow(library)
+        GroupSizeRow(Setting.seriesEpisodesPerGroup, library, EpisodeBlockPresets)
         SettingNote(stringResource(Res.string.appearance_layout_hint))
         LayoutScreen.entries.forEach { LayoutRow(library, it) }
     }

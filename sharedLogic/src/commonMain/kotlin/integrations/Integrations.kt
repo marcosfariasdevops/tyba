@@ -37,6 +37,7 @@ public enum class IntegrationServer(public val key: String, public val default: 
     DEARROW("integrations.dearrow.server", "https://sponsor.ajay.app"),
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails_server", "https://dearrow-thumb.ajay.app"),
     RYD("integrations.ryd.server", "https://returnyoutubedislikeapi.com"),
+    ANISKIP("integrations.aniskip.server", "https://api.aniskip.com"),
 }
 
 /** An on/off setting with its default. */
@@ -47,6 +48,7 @@ public enum class IntegrationSwitch(public val key: String, public val default: 
     DEARROW_THUMBNAILS("integrations.dearrow.thumbnails", true),
     DEARROW_RANDOM_FRAME("integrations.dearrow.random_frame", false),
     RYD("integrations.ryd.enabled", false),
+    ANISKIP("integrations.aniskip.enabled", false),
 }
 
 public val IntegrationSwitch.pref: Pref<Boolean> get() = boolPref(key, PrefScope.SYNCED, default)
@@ -89,8 +91,7 @@ public fun youtubeVideoId(url: String): String? {
     return id?.takeIf { YOUTUBE_ID.matches(it) }
 }
 
-internal fun hashPrefix(videoId: String): String =
-    sha256(videoId.encodeToByteArray()).take(2).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+internal fun hashPrefix(videoId: String): String = sha256(videoId.encodeToByteArray()).take(2).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
 private val json = Json { ignoreUnknownKeys = true }
 
@@ -117,13 +118,14 @@ public suspend fun Library.sponsorBlockSegments(item: PlayItem): List<Segment> {
     return try {
         withTimeoutOrNull(10_000) {
             val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
-                parameter("categories", SegmentCategory.entries.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
+                // why: SponsorBlock has no recap category
+                parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
             }.bodyAsText()
             parseSponsorBlock(body, id)
         } ?: emptyList()
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         // why: SponsorBlock answers 404 when no video under the prefix has segments
         emptyList()
     }
@@ -159,8 +161,6 @@ public fun Library.deArrowConfig(): Flow<DeArrowConfig?> = combine(
 // why: DeArrow marks words that must keep their case with a leading '>'
 private val KEEP_CASE = Regex("(^|\\s)>(\\S)")
 
-/** The branding for [videoId] out of a hash-prefix response. Only the top submission counts, and only when locked or not voted down. */
-
 /** [t] seconds with a decimal point and at most 3 decimals, as the thumbnail server needs ("10.0", "12.5"; "10" answers 400). */
 internal fun deArrowTime(t: Double): String {
     val ms = (t * 1000).roundToLong()
@@ -168,9 +168,9 @@ internal fun deArrowTime(t: Double): String {
     return "${ms / 1000}.$frac"
 }
 
-internal fun deArrowThumbnailUrl(server: String, videoId: String, time: Double) =
-    "$server/api/v1/getThumbnail?videoID=$videoId&time=${deArrowTime(time)}&generateNow=true"
+internal fun deArrowThumbnailUrl(server: String, videoId: String, time: Double) = "$server/api/v1/getThumbnail?videoID=$videoId&time=${deArrowTime(time)}&generateNow=true"
 
+/** The branding for [videoId] out of a hash-prefix response. Only the top submission counts, and only when locked or not voted down. */
 internal fun parseBranding(body: String, videoId: String, config: DeArrowConfig, durationSeconds: Long? = null): Branding {
     val v = json.decodeFromString<Map<String, DaVideo>>(body)[videoId] ?: return Branding(null, null)
     val t = v.titles.firstOrNull { it.locked || it.votes >= 0 }
@@ -216,7 +216,7 @@ public class BrandingCache(private val library: Library) {
         } ?: Branding(null, null)
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         Branding(null, null)
     }
 }
@@ -227,8 +227,7 @@ public data class Votes(val likes: Long?, val dislikes: Long?)
 @Serializable private class RydVotes(val likes: Long? = null, val dislikes: Long? = null)
 
 /** The counts in a `/votes` response, or null when it has neither. */
-internal fun parseVotes(body: String): Votes? =
-    json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
+internal fun parseVotes(body: String): Votes? = json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
 
 /** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0008). */
 public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
@@ -241,8 +240,11 @@ public suspend fun Library.dislikeVotes(item: PlayItem): Votes? {
         }
     } catch (e: CancellationException) {
         throw e
-    } catch (e: Exception) {
+    } catch (ignored: Exception) {
         // why: RYD answers 404 for unknown ids and 400 for invalid ones
         null
     }
 }
+
+/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0118). */
+public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP

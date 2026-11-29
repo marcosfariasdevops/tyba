@@ -50,12 +50,10 @@ internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int
     return new.screenOf(old.pageOf(shown)).takeIf { it != shown }
 }
 
-/** The pager page of the end transition page: the one after the last screen. */
 internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
 
-/** Whether a forward turn ([direction] > 0) from pager page [pagerPage] opens the next chapter: only from the end page, with a next chapter and no chapters missing in between. */
-internal fun turnOpensNext(pagerPage: Int, direction: Int, layout: ReaderLayout, hasNext: Boolean, missing: Int): Boolean =
-    direction > 0 && pagerPage >= endPagerPage(layout) && hasNext && missing == 0
+// why: only the end page, with a next chapter and no chapters missing in between, opens the next chapter on a forward turn.
+internal fun turnOpensNext(pagerPage: Int, direction: Int, layout: ReaderLayout, hasNext: Boolean, missing: Int): Boolean = direction > 0 && pagerPage >= endPagerPage(layout) && hasNext && missing == 0
 
 /**
  * Pairs [sizes] (null while a page's size is unknown; such a page pairs like a portrait one) into screens. Without [spread] every page is
@@ -136,5 +134,4 @@ internal class ColumnLayout(val items: List<ColumnItem>) {
     fun pageAt(index: Int): Int = items.getOrNull(index)?.page ?: items.lastOrNull()?.page ?: 0
 }
 
-internal fun columnLayout(sizes: List<PageSize?>, columnPx: Int): ColumnLayout =
-    ColumnLayout(sizes.flatMapIndexed { page, size -> sliceCount(size, columnPx).let { n -> (0 until n).map { ColumnItem(page, it, n) } } })
+internal fun columnLayout(sizes: List<PageSize?>, columnPx: Int): ColumnLayout = ColumnLayout(sizes.flatMapIndexed { page, size -> sliceCount(size, columnPx).let { n -> (0 until n).map { ColumnItem(page, it, n) } } })

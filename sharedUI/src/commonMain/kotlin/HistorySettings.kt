@@ -23,7 +23,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.historyRecordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_clear_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_30
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_7
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_90
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_forever
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_keep_year
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_per_source
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_source_on
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_changed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_default
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_sources_search
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
@@ -129,9 +146,8 @@ private fun HistorySourceRows(library: Library, ext: InstalledExtension) {
 }
 
 // why: a source counts as changed once it stops recording or keeps its own retention
-private fun Library.historySourcesChanged(ids: List<String>): Flow<Int> =
-    if (ids.isEmpty()) {
-        flowOf(0)
-    } else {
-        combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
-    }
+private fun Library.historySourcesChanged(ids: List<String>): Flow<Int> = if (ids.isEmpty()) {
+    flowOf(0)
+} else {
+    combine(ids.map { id -> combine(pref(historyRecordPref(id)), pref(historyKeepPref(id))) { record, keep -> !record || keep != null } }) { it.count { c -> c } }
+}

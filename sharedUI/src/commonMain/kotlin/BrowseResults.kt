@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,7 +38,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_search_everywhere
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all_n
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -83,7 +93,10 @@ internal fun SearchResults(
     }
     // why: loading more pages also sets loading, so the indicator shows only for a pull
     var pulled by remember { mutableStateOf(false) }
-    LaunchedEffect(st.loading) { if (!st.loading) pulled = false }
+    DisposableEffect(st.loading) {
+        if (!st.loading) pulled = false
+        onDispose {}
+    }
     RefreshBox(pulled && st.loading, {
         pulled = true
         session.submit(st.searched)

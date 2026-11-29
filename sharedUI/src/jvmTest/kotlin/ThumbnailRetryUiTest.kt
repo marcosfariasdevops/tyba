@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -20,17 +20,23 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
+import kotlinx.coroutines.delay
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class)
+@OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
 class ThumbnailRetryUiTest {
     private val requested = CopyOnWriteArrayList<String>()
+    private val threads = TestThreads()
 
     // why: the fake loader is process-wide and would make every later test in this JVM fail setSingletonImageLoaderFactory
-    @kotlin.test.AfterTest fun resetLoader() = SingletonImageLoader.reset()
+    @kotlin.test.AfterTest fun resetLoader() {
+        SingletonImageLoader.reset()
+        threads.close()
+    }
 
     /** Fails every URL but "ok" with [code]; serves a 1x1 bitmap for "ok". */
     private fun fakeLoader(code: Int) = SingletonImageLoader.setUnsafe { context ->
@@ -45,7 +51,7 @@ class ThumbnailRetryUiTest {
                     } else {
                         ErrorResult(null, chain.request, HttpException(NetworkResponse(code = code)))
                     }
-                }
+                },
             )
         }.build()
     }
@@ -68,9 +74,9 @@ class ThumbnailRetryUiTest {
             }
         }
         mainClock.advanceTimeBy(500)
-        Thread.sleep(500)
+        threads.run { delay(500) }
         mainClock.advanceTimeBy(2_500)
-        Thread.sleep(300)
+        threads.run { delay(300) }
         mainClock.advanceTimeBy(500)
         assertEquals(1, requested.size)
     }

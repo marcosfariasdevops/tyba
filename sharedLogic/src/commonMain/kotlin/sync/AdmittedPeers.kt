@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +53,7 @@ internal class AdmittedPeers(
     port: Flow<Int?>,
     /** How a tunnel's target is dialed on this device. */
     private val tunnelDial: (String, Int) -> Upstream,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** Runs after a batch of a peer's changes is applied, with the tables it touched. */
     onApplied: suspend (Set<String>) -> Unit = {},
 ) {
@@ -67,7 +69,7 @@ internal class AdmittedPeers(
             Message.Offer(on && allowed && !routed, exts.map { it.id }.sorted(), p ?: 0)
         }.distinctUntilChanged()
 
-    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0092)
+    // why: off screen with nothing playing, the connection pings slowly and sends changes in batches (ADR 0102)
     private val idle: Flow<Boolean> = combine(library.syncHost.onScreen, local) { on, p -> !on && p?.playing != true }
     private val session = SyncSession(store, dao, library.clock, local, offer, idle = idle, onApplied = onApplied)
 
@@ -76,24 +78,32 @@ internal class AdmittedPeers(
         local.value = p
     }
 
-    /** Runs the sync session with [peerId] over [channel] until it ends; [current]: this is still the connection registered for the peer. */
-    suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean) {
-        dao.device(peerId)?.takeIf { it.name != hello.name && hello.name.isNotBlank() }?.let { dao.putDevice(it.copy(name = hello.name)) }
+    /** Runs the sync session with [peerId] over [channel] until it ends and returns the peer's Bye reason, if it ended with one; [current]: this is still the connection registered for the peer. */
+    suspend fun sync(channel: MessageChannel, peerId: String, hello: Message.Hello, current: () -> Boolean): String? {
+        // why: an update, not a write of the row, so a device removed meanwhile is not brought back
+        if (hello.name.isNotBlank() && dao.device(peerId)?.name != hello.name) dao.renameDevice(peerId, hello.name)
         val exchange = selection.exchange(peerId)
+        var peerTakes = emptySet<String>()
         val bye = session.run(
             channel, peerId, exchange.selection,
             onCaughtUp = {
+                exchange.caughtUp(peerTakes)
                 records.caughtUp(peerId)
-                exchange.caughtUp()
             },
             onRemote = { heard(peerId, it) },
             onIncoming = { received, remaining -> records.incoming(peerId, received, remaining) },
             onSent = { upTo, tables -> records.sentUpTo(peerId, upTo, tables) },
             onOffer = { o -> if (current()) records.offered(peerId, o) },
-            onPull = { p -> records.pulled(peerId, p) },
+            onPull = { p ->
+                peerTakes = p.tables.toSet()
+                records.pulled(peerId, p)
+            },
             onCount = { sent, received -> records.counted(peerId, sent, received) },
+            onClockAhead = { records.clockAhead(peerId, it) },
+            onFullPage = { table, seq -> exchange.progressed(table, seq) },
         )
         if (bye == BYE_NOT_PAIRED) records.notPaired(peerId)
+        return bye
     }
 
     /**
@@ -116,12 +126,12 @@ internal class AdmittedPeers(
         }
         records.tunnelOpened(peerId)
         try {
-            val up = withContext(Dispatchers.IO) {
+            val up = withContext(ioDispatcher) {
                 try {
                     tunnelDial(request.host, request.port)
                 } catch (e: TunnelException) {
                     null.also { channel.send(Message.Bye(e.reason)) }
-                } catch (e: java.io.IOException) {
+                } catch (ignored: java.io.IOException) {
                     null.also { channel.send(Message.Bye(BYE_UNREACHABLE)) }
                 }
             } ?: return
@@ -135,7 +145,7 @@ internal class AdmittedPeers(
         }
     }
 
-    // why: [RemotePlayback.atMillis] is read on the sender's clock; on arrival it becomes this device's, so a position can be carried forward here
+    // why: a playing peer that reconnects did not start playing; [PeerRecords.heard] answers with what it told before the disconnect
     private fun heard(peer: String, received: RemotePlayback?) {
         val before = records.heard(peer, received)
         if (received != null && received.playing && before?.playing != true && local.value?.playing == true) paused.update { it + 1 }

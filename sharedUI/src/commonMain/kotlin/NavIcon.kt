@@ -33,7 +33,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
             0f at 300
             -1.5f at 380
             0f at 450
-        }
+        },
     ),
 
     /** The shelf tips on its base, as if a title were pulled out (degrees). */
@@ -45,7 +45,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
             -14f at 150 using FastOutSlowInEasing
             6f at 320
             0f at 500
-        }
+        },
     ),
 
     /** The compass swings left, then right, and settles on north (degrees). */
@@ -59,7 +59,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
             -12f at 500
             5f at 640
             0f at 800
-        }
+        },
     ),
 
     /** The gear turns half a revolution while it fills; half a turn of a gear looks like no turn, so it ends where it began (degrees). */
@@ -97,7 +97,7 @@ internal fun NavIcon(outlined: ImageVector, filled: ImageVector, selected: Boole
 
                 NavMotion.COMPASS, NavMotion.SPIN -> rotationZ = move.value
             }
-        }
+        },
     ) {
         if (fill < 1f) Icon(outlined, null)
         if (fill > 0f) Icon(filled, null, Modifier.drawWithContent { clipRect(top = size.height * (1f - fill)) { this@drawWithContent.drawContent() } })

@@ -117,13 +117,24 @@ class ChannelTabsTest {
         runCurrent()
         val s = f.tabs.state(VIDEOS).value
         assertEquals(listOf("1", "2", "3"), s.page!!.items.map { it.id })
-        assertEquals(listOf("p"), s.page!!.playlists.map { it.id })
-        assertEquals(listOf("q"), s.page!!.posts.map { it.id })
+        assertEquals(listOf("p"), s.page.playlists.map { it.id })
+        assertEquals(listOf("q"), s.page.posts.map { it.id })
         assertNull(s.cursor)
         assertEquals(listOf<Pair<CreatorTab, String?>>(VIDEOS to null, VIDEOS to "p2"), f.calls)
         f.tabs.loadMore()
         runCurrent()
         assertEquals(2, f.calls.size)
+    }
+
+    @Test fun aFirstPageWithRepeatedIdsPublishesEachOnce() = runTest {
+        val f = Fixture(this)
+        f.fetcher = { _, _ -> TabPage(listOf(item("1"), item("1")), listOf(PlaylistRef("p", "p", "u"), PlaylistRef("p", "p", "u")), listOf(Post("q", "u"), Post("q", "u"))) }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        val page = f.tabs.state(VIDEOS).value.page!!
+        assertEquals(listOf("1"), page.items.map { it.id })
+        assertEquals(listOf("p"), page.playlists.map { it.id })
+        assertEquals(listOf("q"), page.posts.map { it.id })
     }
 
     @Test fun loadMoreIgnoredWhileLoading() = runTest {

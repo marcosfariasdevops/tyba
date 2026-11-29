@@ -2,12 +2,23 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private val REPO_KEY = kotlin.io.encoding.Base64.encode(ByteArray(32) { it.toByte() })
@@ -24,6 +35,7 @@ internal suspend fun Library.seedEveryTable(tag: String) {
     db.externalIds().putAll(listOf(ExternalId("rss:c1$tag", "anilist", "1", ExternalIdOrigin.USER, true, 9)))
     db.tracked().insertAll(listOf(TrackedWork("rss", "s$tag", ContentType.COMIC, "T$tag", addedAtMillis = 1, updatedAtMillis = 5)))
     db.customVolumes().upsertAll(listOf(CustomVolume("rss", "s$tag", "v$tag", "V$tag", 0, updatedAtMillis = 5)))
+    db.seriesGrouping().upsertAll(listOf(SeriesGrouping("rss", "s$tag", 15, true, 5)))
     db.pendingProgress().insertAll(listOf(PendingProgress("rss", "s$tag", "/c/1", 1.5, "C1", true, 3, 81)))
     db.trackerRecords().upsertAll(listOf(TrackerRecord("rss", "s$tag", "anilist", "r$tag", 5, "T", "http://t", 2, 7.5, 12.0, 30, "2020-01-02", "2021-03-04", 82)))
     db.history().upsert(HistoryEntry("rss", "h$tag", ContentType.VIDEO, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
@@ -54,6 +66,7 @@ private val rows: Map<String, suspend Library.() -> Set<Any>> = mapOf(
     "externalIds" to { db.externalIds().list().map { it.copy(updatedAtMillis = 0) }.toSet() },
     "tracked" to { db.tracked().list().toSet() },
     "customVolumes" to { db.customVolumes().listAll().toSet() },
+    "seriesGrouping" to { db.seriesGrouping().listAll().toSet() },
     "pendingProgress" to { db.pendingProgress().list().toSet() },
     "trackerRecords" to { db.trackerRecords().list().toSet() },
     "history" to { db.history().list().toSet() },
@@ -81,10 +94,9 @@ class BackupTablesTest {
 
     private fun byName(name: String) = BackupTables.all.first { it.name == name }
 
-    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> =
-        rows.keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
-            runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
-        }
+    private suspend fun both(check: suspend (name: String, mode: RestoreMode) -> Unit): List<String> = rows.keys.flatMap { name -> RestoreMode.entries.map { mode -> name to mode } }.mapNotNull { (name, mode) ->
+        runCatching { check(name, mode) }.exceptionOrNull()?.let { "$name $mode: ${it.message}" }
+    }
 
     private suspend fun srcAndDst(): Pair<Library, Library> = testLibrary().also { it.seedEveryTable("a") } to testLibrary().also { it.seedEveryTable("b") }
 
@@ -111,7 +123,7 @@ class BackupTablesTest {
             val (src, dst) = srcAndDst()
             val bLibrary = testLibrary().also { it.seedEveryTable("b") }
             val table = byName(name)
-            dst.restoreBackup(src.exportBackup(), mode)
+            dst.restoreTrustingRepos(src.exportBackup(), mode)
             val project = rows.getValue(name)
             val expected = if (mode == RestoreMode.MERGE || table.replaceKeepsLocal) src.project(project) + bLibrary.project(project) else src.project(project)
             assertEquals(expected, dst.project(project))
@@ -180,6 +192,19 @@ class BackupTablesTest {
         assertEquals(mapOf("v" to "Old", "w" to "New"), dst.db.customVolumes().listAll().associate { it.id to it.title })
     }
 
+    @Test fun seriesGroupingMergesByTheNewerUpdate() = runTest {
+        fun grouping(id: String, size: Int, at: Long) = SeriesGrouping("rss", id, size, false, at)
+        val src = testLibrary()
+        src.db.seriesGrouping().upsertAll(listOf(grouping("a", 10, 5), grouping("b", 20, 20)))
+        val dst = testLibrary()
+        dst.db.seriesGrouping().upsertAll(listOf(grouping("a", 15, 10)))
+        val bytes = src.exportBackup()
+        dst.restoreBackup(bytes, RestoreMode.MERGE)
+        assertEquals(mapOf("a" to 15, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
+        dst.restoreBackup(bytes, RestoreMode.REPLACE)
+        assertEquals(mapOf("a" to 10, "b" to 20), dst.db.seriesGrouping().listAll().associate { it.seriesId to it.blockSize })
+    }
+
     private suspend fun Library.link(name: String, vararg refs: String, at: Long = 0): Long {
         val id = db.mediaLinks().insert(MediaLink(name = name, createdAtMillis = at))
         db.mediaLinks().addMembers(refs.mapIndexed { i, r -> MediaLinkMember(id, "rss", SubscriptionKind.SERIES, r, r, position = i) })
@@ -217,5 +242,33 @@ class BackupTablesTest {
         val members = dst.db.mediaLinks().members(grouped).map { it.refId }.toSet()
         assertEquals(setOf("c", "d"), members)
         assertTrue(first != second)
+    }
+
+    @Test fun cancellingTheRestoreWhileAnExtensionReinstallsEndsItWithoutFailingTheRest() = runBlocking<Unit> {
+        val requested = mutableListOf<String>()
+        val second = CompletableDeferred<Unit>()
+        val http = HttpClient(
+            MockEngine { req ->
+                requested += req.url.host
+                if (req.url.host == "r2.test") {
+                    second.complete(Unit)
+                    awaitCancellation()
+                }
+                respond("", HttpStatusCode.InternalServerError)
+            },
+        ) { expectSuccess = true }
+        val lib = testLibrary(http)
+        val repos = (1..3).map { "https://r$it.test/index.json" }
+        lib.db.extensions().insertRepos(repos.map { Repo(it, REPO_KEY) })
+        val list = repos.mapIndexed { i, r -> """{"id":"e$i","repoUrl":"$r","name":"E$i","version":"1.0.0"}""" }.joinToString(",")
+        val bytes = gzip("""{"version":5,"createdAtMillis":1,"sections":["EXTENSIONS"],"tables":{"extensions":[$list]}}""")
+        var result: RestoreResult? = null
+        val restore = launch(start = CoroutineStart.UNDISPATCHED) { result = lib.restoreBackup(bytes) }
+        withTimeout(10_000) { second.await() }
+        restore.cancel()
+        withTimeout(10_000) { restore.join() }
+        assertTrue(restore.isCancelled)
+        assertNull(result, "a cancelled restore must not return outcomes")
+        assertEquals(listOf("r1.test", "r2.test"), requested)
     }
 }

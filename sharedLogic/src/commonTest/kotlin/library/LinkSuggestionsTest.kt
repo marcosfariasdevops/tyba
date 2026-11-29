@@ -15,8 +15,7 @@ class LinkSuggestionsTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L
 
-    private fun item(source: String, id: String, title: String, duration: Long? = 600, at: Long? = t0, creator: String = "c-$source") =
-        FeedItem(source, id, creator, "Alice", ContentType.VIDEO, title, "https://$source/$id", durationSeconds = duration, publishedAtMillis = at)
+    private fun item(source: String, id: String, title: String, duration: Long? = 600, at: Long? = t0, creator: String = "c-$source") = FeedItem(source, id, creator, "Alice", ContentType.VIDEO, title, "https://$source/$id", durationSeconds = duration, publishedAtMillis = at)
 
     @Test fun normalizeFoldsCaseDiacriticsPunctuationAndWhitespace() {
         assertEquals("cafe creme", normalizeText("  Café   Crème! "))
@@ -150,8 +149,7 @@ class LinkSuggestionsTest {
         entry = EntryRef(sub.creatorId, sub.name, null, null, number),
     )
 
-    private fun videoRun(sub: Subscription, prefix: String, offsetMillis: Long = 0) =
-        (1..3).map { i -> item(sub.source, "$prefix$i", "Talk number $i", at = t0 + i * day + offsetMillis, creator = sub.creatorId) }
+    private fun videoRun(sub: Subscription, prefix: String, offsetMillis: Long = 0) = (1..3).map { i -> item(sub.source, "$prefix$i", "Talk number $i", at = t0 + i * day + offsetMillis, creator = sub.creatorId) }
 
     private fun pairs(found: List<LinkSuggestion>) = found.map { setOf(it.a.key, it.b.key) }.toSet()
 

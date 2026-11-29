@@ -14,7 +14,7 @@ usage() { sed -n '4,8p' "$0" >&2; exit 2; }
 if [ "$1" = install ]; then
   cd "$root"
   [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
-  exec flock /tmp/tyba-gradle.lock sh scripts/flatpak.sh --no-run
+  exec flock /tmp/tyba-gradle.lock sh scripts/package/flatpak.sh --no-run
 fi
 [ $# -ge 2 ] || usage
 dir="$root/build/verify/live-$2"

@@ -12,8 +12,7 @@ import kotlin.test.assertTrue
 class WatchSessionsTest {
     private val day = 24 * 60 * 60 * 1000L
     private fun item(id: String, creator: String? = "c1", name: String? = "One") = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", creator, name)
-    private fun session(id: String, creator: String?, start: Long, watched: Long, name: String? = creator) =
-        WatchSession("rss", id, ContentType.VIDEO, "T$id", creator, name, start, start + watched, watched)
+    private fun session(id: String, creator: String?, start: Long, watched: Long, name: String? = creator) = WatchSession("rss", id, ContentType.VIDEO, "T$id", creator, name, start, start + watched, watched)
 
     @Test fun meterCountsOnlyAdvancingTimeAndCapsGaps() {
         val m = WatchMeter(maxStepMillis = 5_000)

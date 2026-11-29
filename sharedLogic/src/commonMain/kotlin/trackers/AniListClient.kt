@@ -58,6 +58,13 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
         }
     }
 
+    /** The MyAnimeList id of AniList anime [anilistId], or null when AniList has none or [anilistId] is not a number. No token needed. */
+    public suspend fun malId(anilistId: String): String? {
+        val id = anilistId.toIntOrNull() ?: return null
+        val data = call(null, MAL_ID, buildJsonObject { put("id", id) })
+        return (data["Media"] as? JsonObject).intText("idMal")
+    }
+
     /** Writes [entry] to the list entry of media [mediaId] (a number as text), creating it when absent. */
     public suspend fun save(token: String, mediaId: String, entry: TrackerEntry) {
         val id = mediaId.toIntOrNull() ?: throw IllegalArgumentException("AniList media id is not a number: $mediaId")
@@ -85,19 +92,23 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
                 setBody(body.toString())
             }.bodyAsText()
         } catch (e: ResponseException) {
-            if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("AniList refused the token")
-            throw e
+            if (e.response.status == HttpStatusCode.Unauthorized) throw TrackerAuthException("AniList refused the token", e)
+            throw TrackerApiException(e.message.orEmpty(), e.response.status.value, e)
         }
         val root = Json.parseToJsonElement(text).jsonObject
         val errors = root["errors"] as? JsonArray
         if (!errors.isNullOrEmpty()) {
-            val message = (errors.first() as? JsonObject).text("message") ?: "AniList error"
-            throw TrackerAuthException(message)
+            val objects = errors.mapNotNull { it as? JsonObject }
+            val message = objects.firstOrNull().text("message") ?: "AniList error"
+            val unauthorized = objects.any { it["status"]?.intValue() == HttpStatusCode.Unauthorized.value || it.text("message").equals("Invalid token", ignoreCase = true) }
+            if (unauthorized) throw TrackerAuthException(message)
+            throw TrackerApiException(message, objects.firstOrNull()?.get("status")?.intValue())
         }
         return root["data"] as? JsonObject ?: JsonObject(emptyMap())
     }
 
     private companion object {
+        const val MAL_ID = "query (\$id: Int) { Media(id: \$id, type: ANIME) { idMal } }"
         const val SEARCH =
             "query (\$q: String, \$type: MediaType) { Page(perPage: 10) { media(search: \$q, type: \$type) " +
                 "{ id title { romaji english } coverImage { medium } format startDate { year } episodes chapters } } }"
@@ -110,6 +121,8 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
 }
 
 private fun JsonObject?.text(key: String): String? = (this?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+
+private fun JsonObject?.intText(key: String): String? = this?.get(key)?.intValue()?.toString()
 
 private fun JsonElement.intValue(): Int? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.intOrNull
 

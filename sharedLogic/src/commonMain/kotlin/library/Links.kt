@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -48,7 +47,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
         lock.withLock { cache[key] }?.let { return it }
         val lookup = library.scope.async { lookup(url, context) }
         // why: the limit is wall-clock time, also under a test's virtual clock, and a stuck extension must not hold the tap
-        val result = withContext(Dispatchers.Default) { withTimeoutOrNull(limitMillis) { lookup.await() } }
+        val result = withContext(library.defaultDispatcher) { withTimeoutOrNull(limitMillis) { lookup.await() } }
         if (result == null) {
             lookup.cancel()
             return LinkResolution.Unclaimed
@@ -80,7 +79,8 @@ public class LinkResolver(private val library: Library, private val limitMillis:
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 if (failure == null) failure = LinkResolution.Failed(ext.id, e.errorText())
             }
         }

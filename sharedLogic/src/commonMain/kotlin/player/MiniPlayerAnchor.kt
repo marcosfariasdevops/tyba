@@ -11,7 +11,8 @@ public enum class MiniPlayerAnchor(public val left: Boolean, public val row: Int
     MIDDLE_LEFT(true, 1),
     MIDDLE_RIGHT(false, 1),
     BOTTOM_LEFT(true, 2),
-    BOTTOM_RIGHT(false, 2);
+    BOTTOM_RIGHT(false, 2),
+    ;
 
     public val bottom: Boolean get() = row == 2
 }
@@ -50,13 +51,12 @@ public fun MiniPlayerArea.spot(a: MiniPlayerAnchor): MiniPlayerSpot {
 }
 
 /** The anchor whose spot is closest to where the card was let go. */
-public fun MiniPlayerArea.nearest(x: Float, y: Float): MiniPlayerAnchor =
-    MiniPlayerAnchor.entries.minBy { a ->
-        val s = spot(a)
-        val dx = s.x - x
-        val dy = s.y - y
-        dx * dx + dy * dy
-    }
+public fun MiniPlayerArea.nearest(x: Float, y: Float): MiniPlayerAnchor = MiniPlayerAnchor.entries.minBy { a ->
+    val s = spot(a)
+    val dx = s.x - x
+    val dy = s.y - y
+    dx * dx + dy * dy
+}
 
 /** How far the bottom-centred snackbar of [snackbarWidth] must rise to clear a card resting at [a]; 0 when they do not overlap. */
 public fun MiniPlayerArea.snackbarLift(a: MiniPlayerAnchor, snackbarWidth: Int): Int {

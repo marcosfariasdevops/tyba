@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
@@ -62,13 +64,13 @@ public data class PeerOverview(
  * [PeerDetailsPref]) and what lives only while a connection does (status, offers, counts, tunnels, what it plays). The service reports
  * what happens to a connection; this turns it into the peers' part of [SyncOverview] and forgets a peer in one call.
  */
-internal class PeerRecords(private val library: Library, private val store: SyncStore) {
+internal class PeerRecords(private val library: Library, private val store: SyncStore, ioDispatcher: CoroutineDispatcher = Dispatchers.IO) {
     private val dao get() = library.db.sync()
     private val lock = Mutex()
 
     // why: the writes that follow a message must not hold up reading the next one, so they run here; [idle] waits for them
     private val writesJob = SupervisorJob()
-    private val writes = CoroutineScope(Dispatchers.IO + writesJob)
+    private val writes = CoroutineScope(ioDispatcher + writesJob)
 
     private val _status = MutableStateFlow<Map<String, PeerStatus>>(emptyMap())
     val status: StateFlow<Map<String, PeerStatus>> = _status.asStateFlow()
@@ -78,6 +80,9 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     val tunnels: StateFlow<Map<String, Int>> = _tunnels.asStateFlow()
     private val _remote = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
     val remote: StateFlow<Map<String, RemotePlayback>> = _remote.asStateFlow()
+
+    /** What each peer last told it plays, as told: a disconnect does not change it, so a reconnect is not taken for a start. */
+    private val told = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
 
     /** Changes sent to and received from each connected peer in its connection now. */
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
@@ -90,9 +95,8 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** A connection to [peer] is admitted. [dialed] with [address]: this side dialed it there; else [inboundHost] is where it came from. */
     suspend fun connected(peer: String, dialed: Boolean, address: String?, inboundHost: String?, hello: Message.Hello?) {
-        val p = dao.peer(peer) ?: SyncPeer(peer)
-        val reached = if (dialed) address ?: p.lastAddress else p.lastAddress
-        dao.putPeer(p.copy(lastAddress = reached, dbVersion = DB_VERSION))
+        dao.reached(peer, address.takeIf { dialed }, DB_VERSION)
+        val reached = if (dialed) address ?: dao.peer(peer)?.lastAddress else dao.peer(peer)?.lastAddress
         touch(peer)
         // why: an inbound connection comes from an ephemeral port, so only its host says where the peer is; it is shown, not stored as an address to dial
         val shown = if (dialed) reached else inboundHost ?: reached
@@ -103,7 +107,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** [peer]'s hello says its versions differ from this device's. */
     suspend fun mismatched(peer: String, hello: Message.Hello, problem: PeerProblem, address: String?) {
-        dao.peer(peer)?.let { dao.putPeer(it.copy(dbVersion = hello.dbVersion)) }
+        dao.setDbVersion(peer, hello.dbVersion)
         change(peer) { it.fromHello(hello) }
         touch(peer)
         _status.update { it + (peer to PeerStatus(false, address, problem)) }
@@ -112,6 +116,18 @@ internal class PeerRecords(private val library: Library, private val store: Sync
     /** [peer] closed the connection saying this device is not in its group. */
     fun notPaired(peer: String) {
         _status.update { it + (peer to PeerStatus(false, problem = PeerProblem.NOT_PAIRED_THERE)) }
+    }
+
+    /** A batch from [peer] did ([on]) or did not carry a change dated too far ahead of this clock. */
+    fun clockAhead(peer: String, on: Boolean) {
+        _status.update { s ->
+            val cur = s[peer] ?: PeerStatus(false)
+            when {
+                on -> s + (peer to cur.copy(problem = PeerProblem.CLOCK_DIFFERS))
+                cur.problem == PeerProblem.CLOCK_DIFFERS -> s + (peer to cur.copy(problem = null))
+                else -> s
+            }
+        }
     }
 
     /** [peer] said what it takes. */
@@ -145,12 +161,10 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         counts.update { m -> m[peer]?.let { (s, r) -> m + (peer to (s + sent to r + received)) } ?: m }
     }
 
-    /** [peer] told what it plays (null: nothing); returns what it told before. */
+    /** [peer] told what it plays (null: nothing); returns what it told before, also across a disconnect. */
     fun heard(peer: String, received: RemotePlayback?): RemotePlayback? {
-        val before = _remote.value[peer]
-        val state = received?.copy(atMillis = library.clock())
-        _remote.update { if (state == null) it - peer else it + (peer to state) }
-        return before
+        _remote.update { if (received == null) it - peer else it + (peer to received) }
+        return told.getAndUpdate { if (received == null) it - peer else it + (peer to received) }[peer]
     }
 
     fun tunnelOpened(peer: String) {
@@ -166,13 +180,13 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     /** The connection to [peer] ended; [current]: it was the one registered for [peer], not one a newer connection replaced. */
     suspend fun disconnected(peer: String, current: Boolean) {
-        if (current) {
-            _offers.update { it - peer }
-            runCatching { touch(peer) }
-            val last = counts.value[peer]
-            runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
-            counts.update { it - peer }
-        }
+        // why: a replaced connection ends after the one that replaced it is up, which must keep showing as connected
+        if (!current) return
+        _offers.update { it - peer }
+        runCatching { touch(peer) }
+        val last = counts.value[peer]
+        runCatching { change(peer) { d -> d.copy(connectedAtMillis = library.clock(), sent = last?.first ?: d.sent, received = last?.second ?: d.received) } }
+        counts.update { it - peer }
         _remote.update { m -> m[peer]?.let { m + (peer to it.copy(playing = false)) } ?: m }
         // why: a peer forgotten while its connection closes must not get a status again
         _status.update { m -> m[peer]?.let { m + (peer to it.copy(connected = false, received = 0, toReceive = 0)) } ?: m }
@@ -202,6 +216,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
         }
         _status.update { it - peer }
         _remote.update { it - peer }
+        told.update { it - peer }
         _offers.update { it - peer }
         _tunnels.update { it - peer }
         counts.update { it - peer }
@@ -234,8 +249,7 @@ internal class PeerRecords(private val library: Library, private val store: Sync
 
     private class Live(val status: Map<String, PeerStatus>, val tunnels: Map<String, Int>, val offers: Map<String, Message.Offer>, val counts: Map<String, Pair<Long, Long>>, val details: Map<String, PeerDetails>)
 
-    private fun PeerDetails.fromHello(h: Message.Hello?): PeerDetails =
-        if (h == null) this else copy(app = h.app?.take(MAX_PEER_TEXT), platform = h.platform?.take(MAX_PEER_TEXT), protocol = h.protocol)
+    private fun PeerDetails.fromHello(h: Message.Hello?): PeerDetails = if (h == null) this else copy(app = h.app?.take(MAX_PEER_TEXT), platform = h.platform?.take(MAX_PEER_TEXT), protocol = h.protocol)
 
     /** Changes what is stored about [peer], a member of the group. */
     private suspend fun change(peer: String, change: (PeerDetails) -> PeerDetails) = lock.withLock {

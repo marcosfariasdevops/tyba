@@ -122,7 +122,8 @@ public enum class ScoreScale(public val steps: List<Int>) {
     STARS_5((1..5).map { it * 20 }),
 
     // why: the scores AniList stores for its three faces
-    FACES_3(listOf(35, 60, 85));
+    FACES_3(listOf(35, 60, 85)),
+    ;
 
     /** The stored score as this scale writes it: "7", "7.5", "75", "4", or 1-3 for the faces. */
     public fun format(score: Int): String = when (this) {
@@ -219,7 +220,10 @@ public fun TrackedWork.withStatus(status: TrackStatus, today: String): TrackedWo
 }
 
 /** The number of entries of a series when every season says how many it has; null otherwise. */
-public fun Series.totalEntries(): Int? = if (sections.isEmpty() || sections.any { it.entryCount == null }) null else sections.sumOf { it.entryCount!! }
+public fun Series.totalEntries(): Int? {
+    if (sections.isEmpty()) return null
+    return sections.sumOf { it.entryCount ?: return null }
+}
 
 internal fun Series.isLast(ref: EntryRef): Boolean {
     val last = sections.lastOrNull() ?: return false
@@ -241,7 +245,7 @@ internal fun nextTracked(row: TrackedWork?, fresh: TrackedWork, progress: Int, f
         if (r.status == TrackStatus.CURRENT && r.startedOn == null) r = r.copy(startedOn = today)
         val total = r.total
         val ended = r.ongoing == false && total != null
-        if (r.status == TrackStatus.CURRENT && ended && progress >= total!!) r = r.withStatus(TrackStatus.COMPLETED, today)
+        if (r.status == TrackStatus.CURRENT && ended && progress >= total) r = r.withStatus(TrackStatus.COMPLETED, today)
         if (r.status == TrackStatus.REPEATING && ended && finishedLast) r = r.withStatus(TrackStatus.COMPLETED, today)
     }
     return if (r == row) row else r.copy(updatedAtMillis = now)
@@ -278,13 +282,13 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
     val sessions = db.watchSessions().list().groupBy { ItemKey(it.source, it.itemId) }
     val tracked = db.tracked().list().map { SubKey(it.source, it.seriesId) }.toSet()
     fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toString()
-    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, it.entry!!.seriesId) }
+    val watched = db.history().list().filter { it.entry != null }.groupBy { SubKey(it.source, checkNotNull(it.entry).seriesId) }
     for ((key, rows) in watched) {
         if (key in tracked || rows.none { it.finished }) continue
         val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
         val last = rows.maxOf { it.lastWatchedAtMillis }
         val series = read(CacheEntry.series(key.source, key.creatorId))?.value
-        val ref = rows.first().entry!!
+        val ref = checkNotNull(rows.first().entry)
         val fresh = series?.let { newTracked(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = rows.count { it.finished }
         val total = fresh.total
@@ -297,7 +301,7 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
                 finishedOn = if (done) date(last) else null,
                 addedAtMillis = now,
                 updatedAtMillis = now,
-            )
+            ),
         )
     }
     for (s in db.subscriptions().list()) {
@@ -307,8 +311,8 @@ public suspend fun Library.seedTrackingOnce(zone: ZoneId = ZoneId.systemDefault(
         db.tracked().upsert(
             TrackedWork(
                 s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now
-            )
+                total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now,
+            ),
         )
     }
     set(TrackingSeededPref, true)

@@ -240,4 +240,11 @@ class GroupsTest {
         lib.updateGroup(g.copy(allChannels = false), listOf(b.key))
         assertEquals(listOf(b.key), lib.db.groups().membersOf(id).map { SubKey(it.source, it.creatorId) })
     }
+
+    @Test fun aCatastrophicRegexIsRefusedAndMatchesQuickly() {
+        val rule = GroupRule(setOf(RuleField.NAME), "(a+)+$", regex = true)
+        assertNotNull(rule.error)
+        val took = kotlin.time.measureTime { assertFalse(rule.matches(ChannelFacts(listOf("a".repeat(40) + "!")))) }
+        assertTrue(took.inWholeSeconds < 2)
+    }
 }

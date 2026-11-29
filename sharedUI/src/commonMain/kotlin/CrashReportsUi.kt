@@ -26,7 +26,22 @@ import io.github.vinceglb.filekit.dialogs.compose.rememberFileSaverLauncher
 import io.github.vinceglb.filekit.write
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.*
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_delete_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_dismiss
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_share
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_prompt_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_reports_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_save_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.crash_share_all
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -57,7 +72,7 @@ internal fun rememberExporter(): (Export) -> Unit {
             sharer.share("${export.baseName}.${export.extension}", export.mime, export.bytes)
         } else {
             pending = export
-            saver.launch(export.baseName, export.extension)
+            saver.launch(export.baseName, defaultExtension = export.extension)
         }
     }
 }

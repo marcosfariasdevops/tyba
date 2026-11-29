@@ -2,16 +2,20 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -27,14 +31,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private class Peers(val id: String) {
+private class Peers(val id: String, members: List<String> = emptyList()) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
     val store = SyncStore(library.db)
     val records = PeerRecords(library, store)
     val dialed = CopyOnWriteArrayList<Pair<String, Int>>()
     val opened = CopyOnWriteArrayList<Socket>()
     private val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
-    val admitted = AdmittedPeers(library, store, SyncSelection(library, store) { emptyList() }, records, flowOf(null), tunnelDial = { h, p ->
+    val selection = SyncSelection(library, store) { members }
+    val admitted = AdmittedPeers(library, store, selection, records, flowOf(null), tunnelDial = { h, p ->
         dialed += h to p
         val s = Socket(InetAddress.getLoopbackAddress(), server.localPort).also { opened += it }
         server.accept()
@@ -58,10 +63,14 @@ private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
 }
 
 class AdmittedPeersTest {
+    private val threads = TestThreads(MAX_TUNNELS + 8)
     private val all = mutableListOf<Peers>()
-    private fun peers(id: String) = Peers(id).also { all += it }
+    private fun peers(id: String, members: List<String> = emptyList()) = Peers(id, members).also { all += it }
 
-    @AfterTest fun close() = all.forEach { it.close() }
+    @AfterTest fun close() {
+        all.forEach { it.close() }
+        threads.close()
+    }
 
     private val request = Message.Tunnel("media.example", 443)
 
@@ -120,14 +129,14 @@ class AdmittedPeersTest {
             reply({
                 it.library.set(RelayOnPref, true)
                 it.library.syncHost.relayAllowed.value = false
-            })
+            }),
         )
         assertEquals(
             Message.Bye(BYE_PROXY_SET) to 1,
             reply({
                 it.library.set(RelayOnPref, true)
                 it.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
-            })
+            }),
         )
     }
 
@@ -136,7 +145,7 @@ class AdmittedPeersTest {
         p.member("peer")
         p.library.set(RelayOnPref, true)
         val release = CompletableDeferred<Unit>()
-        val held = (1..MAX_TUNNELS).map { async(Dispatchers.Default) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
+        val held = (1..MAX_TUNNELS).map { async(threads.dispatcher) { p.admitted.serveTunnel("peer", request, Pipe().b, admit = {}) { release.await() } } }
         soon { p.records.tunnels.value["peer"]?.takeIf { it == MAX_TUNNELS } }
         val pipe = Pipe()
         p.admitted.serveTunnel("peer", request, pipe.b, admit = {}) { error("no bridge") }
@@ -168,7 +177,7 @@ class AdmittedPeersTest {
             x.library.db.sync().putPeer(SyncPeer(other))
         }
         val pipe = Pipe()
-        val scope = CoroutineScope(Dispatchers.Default)
+        val scope = CoroutineScope(threads.dispatcher)
         val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
         scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
         scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
@@ -182,5 +191,99 @@ class AdmittedPeersTest {
         assertEquals(pauses + 1, b.admitted.pauseRequests.value)
         pipe.cut()
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test fun aReconnectWhileBothPlayPausesNeither() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        suspend fun settle(positionA: Long, positionB: Long) {
+            a.admitted.publish(RemotePlayback("a", "A", item, positionA, playing = true, atMillis = System.currentTimeMillis()))
+            b.admitted.publish(RemotePlayback("b", "B", item, positionB, playing = true, atMillis = System.currentTimeMillis()))
+            soon { b.records.remote.value["a"]?.takeIf { it.positionMillis == positionA } }
+            soon { a.records.remote.value["b"]?.takeIf { it.positionMillis == positionB } }
+        }
+        a.admitted.publish(RemotePlayback("a", "A", item, 1_000, playing = true, atMillis = System.currentTimeMillis()))
+        b.admitted.publish(RemotePlayback("b", "B", item, 2_000, playing = true, atMillis = System.currentTimeMillis()))
+        val first = Pipe()
+        val jobs = listOf(
+            scope.launch { a.admitted.sync(first.a, "b", hello("B")) { true } },
+            scope.launch { b.admitted.sync(first.b, "a", hello("A")) { true } },
+        )
+        settle(1_500, 2_500)
+        val pa = a.admitted.pauseRequests.value
+        val pb = b.admitted.pauseRequests.value
+        first.cut()
+        jobs.forEach { it.cancel() }
+        a.records.disconnected("b", current = true)
+        b.records.disconnected("a", current = true)
+        assertEquals(false, a.records.remote.value["b"]?.playing)
+        assertEquals(false, b.records.remote.value["a"]?.playing)
+        val second = Pipe()
+        scope.launch { a.admitted.sync(second.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(second.b, "a", hello("A")) { true } }
+        settle(3_000, 4_000)
+        assertEquals(pa, a.admitted.pauseRequests.value)
+        assertEquals(pb, b.admitted.pauseRequests.value)
+        second.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test fun aWeekOldPausedPlaybackIsDatedAWeekBack() = runBlocking<Unit> {
+        val week = 7 * 24 * 3_600_000L
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val pipe = Pipe()
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        b.admitted.publish(RemotePlayback("b", "B", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = false, atMillis = System.currentTimeMillis() - week))
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        val heard = soon { a.records.remote.value["b"] }
+        val age = System.currentTimeMillis() - heard.atMillis
+        assertTrue(age >= week && age < week + 10_000)
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    private suspend fun repull(pausedPeer: Boolean): Map<String, Set<SyncType>> = coroutineScope {
+        val a = peers("a", listOf("b"))
+        val b = peers("b")
+        for (p in listOf(a, b)) p.store.start(p.id)
+        a.member("b")
+        b.member("a")
+        a.library.db.sync().putPeer(SyncPeer("b"))
+        b.library.db.sync().putPeer(SyncPeer("a"))
+        a.selection.setSyncs(SyncType.FEED, false)
+        a.selection.setSyncs(SyncType.FEED, true)
+        b.library.set(SyncPausedPref, pausedPeer)
+        a.records.connected("b", dialed = true, address = null, inboundHost = null, hello = null)
+        val pipe = Pipe()
+        val sessions = listOf(
+            async(threads.dispatcher) { a.admitted.sync(pipe.a, "b", Message.Hello("a", io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION)) { true } },
+            async(threads.dispatcher) { b.admitted.sync(pipe.b, "a", Message.Hello("b", io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION)) { true } },
+        )
+        soon { a.records.status.value["b"]?.takeIf { it.caughtUp } }
+        pipe.cut()
+        withTimeout(5_000) { sessions.forEach { it.await() } }
+        a.library.prefValue(RefetchPref)
+    }
+
+    @Test fun aPeerWithSyncPausedLeavesTheRepullOwed() = runBlocking<Unit> {
+        assertEquals(mapOf("b" to setOf(SyncType.FEED)), repull(pausedPeer = true))
+    }
+
+    @Test fun aPeerThatTakesTheTypeClearsTheRepull() = runBlocking<Unit> {
+        assertEquals(emptyMap(), repull(pausedPeer = false))
     }
 }
