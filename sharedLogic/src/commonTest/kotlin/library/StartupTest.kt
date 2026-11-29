@@ -9,19 +9,21 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 private class RecordingFolder(val written: MutableList<String>) : AutoBackupFolder {
     override suspend fun write(name: String, bytes: ByteArray) {
@@ -82,26 +84,30 @@ class StartupTest {
         assertEquals(1_000_000L, l.db.subscriptions().list().single().lastRefreshMillis)
     }
 
-    @Test fun startsOncePerLibrary() = startupTest { scope ->
+    @Test fun startsOncePerLibrary() = runTest {
         val now = AtomicLong(0)
         val l = testLibrary(clock = { now.addAndGet(AutoBackupInterval.HOURS_24.millis) })
         l.set(AutoBackupFolderPref, "f")
-        val written = CopyOnWriteArrayList<String>()
+        val written = mutableListOf<String>()
         val folder = RecordingFolder(written)
-        l.start(scope, backupFolder = folder)
-        l.start(scope, backupFolder = folder)
-        withTimeout(10_000) { while (written.isEmpty()) delay(10) }
-        delay(300)
+        l.start(backgroundScope, backupFolder = folder)
+        l.start(backgroundScope, backupFolder = folder)
+        runCurrent()
+        assertEquals(1, written.size)
+        advanceTimeBy(30.minutes)
         assertEquals(1, written.size)
     }
 
-    @Test fun autoBackupWaitsForAFolder() = startupTest { scope ->
+    @Test fun autoBackupWaitsForAFolder() = runTest {
         val l = testLibrary()
-        val written = CopyOnWriteArrayList<String>()
-        l.start(scope, 20.milliseconds, RecordingFolder(written))
-        delay(300)
+        val written = mutableListOf<String>()
+        l.start(backgroundScope, 20.milliseconds, RecordingFolder(written))
+        runCurrent()
+        advanceTimeBy(300)
         assertTrue(written.isEmpty())
         l.set(AutoBackupFolderPref, "f")
-        withTimeout(10_000) { while (written.isEmpty()) delay(10) }
+        advanceTimeBy(20)
+        runCurrent()
+        assertEquals(1, written.size)
     }
 }
