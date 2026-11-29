@@ -74,6 +74,10 @@ class MihonBackupTest {
         assertFailsWith<BackupRejected> { decodeMihonBackup(out.toByteArray()) }
     }
 
+    @Test fun aTruncatedGzipHeaderIsRejected() {
+        for (n in 2..17) assertFailsWith<BackupRejected> { decodeMihonBackup(byteArrayOf(0x1f, 0x8b.toByte()) + ByteArray(n - 2)) }
+    }
+
     @Test fun aFileTooLargeIsRejected() {
         val bytes = tachibk { repeat(100) { message(106) { string(1, "https://repo.example.test/" + "x".repeat(30)) } } }
         assertFailsWith<BackupRejected> { decodeMihonBackup(bytes, maxBytes = 1024) }
