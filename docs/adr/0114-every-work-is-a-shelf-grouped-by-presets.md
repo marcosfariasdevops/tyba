@@ -1,6 +1,6 @@
 # 0114: Every work with entries is a shelf, grouped by presets or per work
 
-Status: accepted, 2026-11-29. Amends [0080](0080-comic-volume-shelf.md), [0088](0088-volumes-without-source-support-and-own-volumes.md) and [0103](0103-season-shelf.md). Issue #387.
+Status: accepted, 2026-11-29. Amends [0080](0080-comic-volume-shelf.md), [0088](0088-volumes-without-source-support-and-own-volumes.md) and [0103](0103-season-shelf.md). Issue #387. Amended by [0119](0119-one-row-per-entry.md): one row per entry.
 
 ## Context
 - A source of one section, or a work of one volume, showed a plain list (the consequence of ADR 0080, shelf only from `size > 1`), so the page looked different by source.
