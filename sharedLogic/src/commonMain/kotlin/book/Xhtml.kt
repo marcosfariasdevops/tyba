@@ -36,7 +36,7 @@ private class Ctx(
     val marks: Set<TextMark> = emptySet(),
     val caption: Boolean = false,
     val listDepth: Int = 0,
-    val item: Item? = null,
+    val item: ListMark? = null,
 ) {
     fun copy(
         indent: Int = this.indent,
@@ -44,11 +44,11 @@ private class Ctx(
         marks: Set<TextMark> = this.marks,
         caption: Boolean = this.caption,
         listDepth: Int = this.listDepth,
-        item: Item? = this.item,
+        item: ListMark? = this.item,
     ) = Ctx(indent, centered, marks, caption, listDepth, item)
 }
 
-private class Item(val marker: String, val depth: Int) {
+private class ListMark(val marker: String, val depth: Int) {
     var used = false
 }
 
@@ -238,7 +238,7 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
     }
 
     private fun listItem(el: Element, marker: String, ctx: Ctx) {
-        walk(el, ctx.copy(listDepth = ctx.listDepth + 1, item = Item(marker, ctx.listDepth)))
+        walk(el, ctx.copy(listDepth = ctx.listDepth + 1, item = ListMark(marker, ctx.listDepth)))
     }
 
     private fun preformatted(el: Element) {
