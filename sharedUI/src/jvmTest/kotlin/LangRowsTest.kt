@@ -1,0 +1,132 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customVolumes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** ADR 0119: one row per chapter, every language's flag on it, and the translations listed in its menu. */
+@OptIn(ExperimentalTestApi::class)
+class LangRowsTest {
+    // why: two sections, so the series page does not walk the pages of the first; v1's second page adds a translation to chapter 2
+    private val code = """
+const ch = (id, n, language, group) => ({ id, type: "comic", title: "Ch " + (n < 10 ? "0" : "") + n, url: "https://c.test/" + id, language, group,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume",
+    sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 2 }, { id: "v2", title: "Volume 2", number: 2, entryCount: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (sectionId === "v2") return { items: [ { id: "s1", type: "comic", title: "Ch 09", url: "https://c.test/s1", language: "pt-BR",
+      entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v2", section: 2, number: 9 } } ] };
+    if (cursor) return { items: [ ch("c2-en", 2, "en", null) ] };
+    return { items: [ ch("c1-ja", 1, "ja", null), ch("c1-en", 1, "en", "EN Scans"), ch("c1-pt", 1, "pt-BR", "Scans BR"), ch("c1-ko", 1, "ko", null), ch("c2-ja", 2, "ja", null) ], nextCursor: "2" };
+  } };"""
+
+    private fun library(): Library {
+        val lib = testLibrary(testDatabase())
+        val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.28.0","domains":["c.test"],"capabilities":["detail"]}"""
+        runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
+        runBlocking { lib.set(ReadingLanguagesPref, "pt,en,ja,ko") }
+        return lib
+    }
+
+    private fun ComposeUiTest.open(lib: Library) {
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+    }
+
+    private fun chapter(n: Int) = hasContentDescription("Ch 0$n", substring = true)
+    private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
+    private fun ComposeUiTest.count(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().size
+    private fun ComposeUiTest.description(m: SemanticsMatcher) = onAllNodes(m).fetchSemanticsNodes().single().config[SemanticsProperties.ContentDescription].joinToString()
+
+    @Test fun oneRowPerChapterWithEveryFlag() = runDesktopComposeUiTest(420, 2000) {
+        open(library())
+        // why: the source's first load runs on the JS runtime
+        waitFor(chapter(1))
+        waitForIdle()
+        assertEquals(1, count(chapter(1)))
+        val text = description(chapter(1))
+        assertTrue("Portuguese (Brazil)" in text, text)
+        // why: the list item merges its own descendants, so the flag strip's description is a node under the row's, not part of it
+        assertEquals(1, count(hasContentDescription("Languages: Portuguese (Brazil), English, Japanese, Korean")))
+        onNodeWithTag("entry-flags-more", useUnmergedTree = true).assertTextEquals("+1")
+    }
+
+    @Test fun aLaterPageJoinsTheRow() = runDesktopComposeUiTest(420, 2000) {
+        open(library())
+        waitFor(chapter(2))
+        // why: the footer pulls the second page when it comes into view, which is a JS call
+        waitUntil(timeoutMillis = 10_000) { count(hasContentDescription("Languages: English, Japanese")) == 1 }
+        assertEquals(1, count(chapter(2)))
+    }
+
+    @Test fun theMenuListsEveryTranslation() = runDesktopComposeUiTest(420, 2000) {
+        open(library())
+        waitFor(chapter(1))
+        waitForIdle()
+        onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
+        waitFor(hasText("Languages"))
+        for (id in listOf("c1-pt", "c1-en", "c1-ja", "c1-ko")) waitFor(hasTestTag("entry-language-$id"))
+        waitFor(hasText("English · EN Scans"))
+    }
+
+    @Test fun aSingleTranslationLooksAsBefore() = runDesktopComposeUiTest(420, 2000) {
+        open(library())
+        waitFor(hasTestTag("volume-v2"))
+        onNodeWithTag("volume-v2").performClick()
+        waitFor(chapter(9))
+        waitForIdle()
+        assertEquals(0, count(hasTestTag("entry-flags")))
+        onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(9))).onFirst().performClick()
+        waitForIdle()
+        assertEquals(0, onAllNodesWithTag("entry-language-s1").fetchSemanticsNodes().size)
+        assertEquals(0, count(hasText("Languages")))
+    }
+
+    @Test fun selectingARowSelectsEveryTranslation() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library()
+        open(lib)
+        waitFor(chapter(1))
+        waitForIdle()
+        onNode(chapter(1)).performTouchInput { longClick() }
+        waitFor(hasText("1 selected"))
+        waitFor(hasText("Move to volume") and hasClickAction())
+        onNode(hasText("Move to volume") and hasClickAction()).performClick()
+        waitFor(hasText("New volume") and hasClickAction())
+        onNode(hasText("New volume") and hasClickAction()).performClick()
+        waitFor(hasTestTag("volume-title"))
+        onNodeWithTag("volume-title").performTextInput("Picks")
+        onNode(hasText("Save") and hasClickAction()).performClick()
+        waitUntilDoesNotExist(hasTestTag("chapter-selection"), 10_000)
+        val ids = runBlocking { lib.customVolumes("c.ext", "m").first() }.single().itemIds
+        assertTrue(ids.containsAll(listOf("c1-ja", "c1-en", "c1-pt", "c1-ko")), ids.toString())
+    }
+}
