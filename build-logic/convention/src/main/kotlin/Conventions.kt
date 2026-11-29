@@ -24,8 +24,13 @@ private fun Project.kotlinToolchain() {
     // why: a new compiler warning fails the build (#291); every main, test and Android compilation of the module goes through a compilation task
     tasks.withType<KotlinCompilationTask<*>>().configureEach { compilerOptions.allWarningsAsErrors.set(true) }
     // why: every test JVM unpacks the SQLite and QuickJS native libraries into java.io.tmpdir and never deletes them; on a host
-    // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350), so they go to the task's dir under build/
-    tasks.withType<Test>().configureEach { systemProperty("java.io.tmpdir", temporaryDir.absolutePath) }
+    // whose /tmp is RAM (tmpfs) 4 GB of copies piled up and OOM-killed the CI job (#350),
+    // so they go to the task's dir under build/; the tests leave their files behind, so each run first empties what the last one left (#413)
+    tasks.withType<Test>().configureEach {
+        val tmp = temporaryDir
+        systemProperty("java.io.tmpdir", tmp.absolutePath)
+        doFirst { tmp.listFiles()?.forEach { it.deleteRecursively() } }
+    }
 }
 
 // why: ADR 0099, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
