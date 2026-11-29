@@ -34,8 +34,8 @@ Windows 和 macOS 的安装包没有签名，首次打开时系统会弹出警�
 ```sh
 ./gradlew :desktopApp:run             # 桌面应用
 ./gradlew :androidApp:assembleDebug   # APK 位于 androidApp/build/outputs/apk/debug
-sh scripts/flatpak.sh                 # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
-sh scripts/portable.sh                # Windows 和 macOS 安装包，输出到 build/portable
+sh scripts/package/flatpak.sh                 # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
+sh scripts/package/portable.sh                # Windows 和 macOS 安装包，输出到 build/portable
 ```
 
 构建 Flatpak 需要 `org.flatpak.Builder` 以及 `org.freedesktop.Platform//26.08` 和 `Sdk//26.08` 运行时。构建 Windows MSI 需要 `msitools`（`wixl`）和 ImageMagick。

@@ -16,8 +16,8 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag scripts/release.sh makes
-val appVersion = providers.exec { commandLine("sh", file("scripts/version.sh").path) }.standardOutput.asText.get().trim()
+// why: the one app version (Settings > About, Android versionName, desktop packages) is the release tag scripts/release/tag.sh makes
+val appVersion = providers.exec { commandLine("sh", file("scripts/release/version.sh").path) }.standardOutput.asText.get().trim()
 allprojects { version = appVersion }
 
 // why: one root report (build/reports/kover/report.xml) is the report coverageRatchet reads; androidApp has no JVM tests to measure

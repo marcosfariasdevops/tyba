@@ -10,7 +10,7 @@ jobs:
   check:
     runs-on: docker
     container:
-      # why: built on the runner's host by scripts/ci-image.sh (git, curl, gitleaks and the desktop test libraries)
+      # why: built on the runner's host by scripts/ci/image.sh (git, curl, gitleaks and the desktop test libraries)
       image: localhost/tyba-ci:2
     env:
       ANDROID_HOME: /ci-cache/android-sdk
@@ -37,7 +37,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: sh scripts/check-commits.sh "origin/$BASE_REF..HEAD"
+        run: sh scripts/check/commits.sh "origin/$BASE_REF..HEAD"
       - name: secrets
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -48,9 +48,9 @@ jobs:
             gitleaks dir --no-banner --redact .
           fi
       - name: docs
-        run: sh scripts/check-docs.sh
+        run: sh scripts/check/docs.sh
       - name: android-sdk
-        run: sh scripts/ci-android-sdk.sh
+        run: sh scripts/ci/android-sdk.sh
       # why: --continue reports every failing task in one run, and coverageRatchet holds each module to its coverage floor (ADR 0110)
       - name: gradle
         run: ./gradlew --continue check coverageRatchet

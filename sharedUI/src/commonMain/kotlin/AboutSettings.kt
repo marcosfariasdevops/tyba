@@ -150,7 +150,7 @@ internal fun parseChangelog(text: String): List<ChangelogRelease> {
     return releases
 }
 
-// why: the changelog is what scripts/changelog.sh builds from CHANGELOG.md and the release tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
+// why: the changelog is what scripts/release/changelog.sh builds from CHANGELOG.md and the release tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
 @Composable
 private fun ColumnScope.ChangelogEntries(text: String) {
     val releases = remember(text) { parseChangelog(text) }

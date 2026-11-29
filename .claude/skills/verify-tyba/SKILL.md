@@ -23,7 +23,7 @@ Journey: there is no server. Each run builds, seeds a fresh library and starts a
 ```
 
 - The first run in a fresh worktree compiles for about 1 to 2 minutes. Later runs take 10 to 20 s.
-- The script takes `flock /tmp/tyba-gradle.lock` itself, so it queues behind other agents' builds. Never call `scripts/shots.sh` for this, because it kills every Kotlin daemon on the machine.
+- The script takes `flock /tmp/tyba-gradle.lock` itself, so it queues behind other agents' builds. Use it rather than `./gradlew :desktopApp:shots`, which takes no lock.
 - Ready means `transcript.txt` has its first `journey …` line. The run is over when it prints `PASS` (exit 0) or `FAILED` (exit 1). With no transcript, compilation failed: read `build/verify/<run>/gradle.log`.
 
 Live, real window (from a REPL, await it with a short timeout so it keeps running in the background):

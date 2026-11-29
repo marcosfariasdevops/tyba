@@ -53,4 +53,4 @@ Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desk
 | `desktopApp` | `desktopApp/` |
 | `harness` | `harness/` |
 
-Release channel: **alpha** (`scripts/release.sh --channel`).
+Release channel: **alpha** (`scripts/release/tag.sh --channel`).

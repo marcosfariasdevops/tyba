@@ -1,11 +1,11 @@
 #!/bin/sh
 # Sets up a machine to work on tyba, idempotently: installs tea (the Gitea and Forgejo CLI), adds its logins for the
 # author account and the review bot from git's credential helper, enables the hooks, and with --sync-timer installs the
-# user timer that runs scripts/sync-public.sh every 10 minutes.
-#   sh scripts/setup-dev.sh [--sync-timer]
+# user timer that runs scripts/release/sync-public.sh every 10 minutes.
+#   sh scripts/dev/setup.sh [--sync-timer]
 # Env: TYBA_REVIEW_USER (default mstack-bot), the Forgejo account the reviewer agent posts as.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 repo=$(pwd)
 sync_timer=0
 [ "${1:-}" = --sync-timer ] && sync_timer=1
@@ -68,7 +68,7 @@ Description=Sync tyba's master, dev and tags between the local Forgejo and GitLa
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh $repo/scripts/sync-public.sh
+ExecStart=/bin/sh $repo/scripts/release/sync-public.sh
 UNIT
   cat > "$units/tyba-sync.timer" <<UNIT
 [Unit]

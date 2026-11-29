@@ -1,14 +1,14 @@
 #!/bin/sh
 # why: jpackage's MSI needs Windows and WiX, so wixl (msitools) builds it on Linux from the portable folder portable.sh stages.
-# sh scripts/msi.sh <staged windows folder> <out.msi>
+# sh scripts/package/msi.sh <staged windows folder> <out.msi>
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 STAGE=$1 OUT=$2
 command -v wixl >/dev/null || { echo "msi.sh: wixl not found; install msitools (sudo dnf install msitools)" >&2; exit 1; }
 
-VERSION=$(sh scripts/version.sh)
+VERSION=$(sh scripts/release/version.sh)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
-. scripts/windows-jvm-args.sh
+. scripts/package/windows-jvm-args.sh
 WORK=build/msi
 ARGS="$(windows_jvm_args '[INSTALLDIR]' | sed 's/.*/"&"/' | tr '\n' ' ')-cp \"[INSTALLDIR]app\\*\" $MAIN"
 rm -rf "$WORK" && mkdir -p "$WORK"

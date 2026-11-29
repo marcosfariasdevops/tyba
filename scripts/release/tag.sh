@@ -1,19 +1,19 @@
 #!/bin/sh
 # Tags the next release from the Conventional Commits since the last tags, on master, as an annotated tag whose message
-# holds the release notes (scripts/changelog.sh reads them back for Settings > About, upload-release.sh for the Forgejo
+# holds the release notes (scripts/release/changelog.sh reads them back for Settings > About, upload-release.sh for the Forgejo
 # release). Pushing the tag runs .forgejo/workflows/release.yml.
-#   sh scripts/release.sh [--dry-run] [--push] [--channel alpha|beta|stable]
+#   sh scripts/release/tag.sh [--dry-run] [--push] [--channel alpha|beta|stable]
 # The version: feat bumps the minor, fix and perf the patch, a breaking change the major (the minor while below 1.0),
 # from the last stable tag; alpha and beta add -<channel>.N, counting up from the tags of that version.
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 dry=0 push=0 channel=alpha
 while [ $# -gt 0 ]; do
   case $1 in
     --dry-run) dry=1 ;;
     --push) push=1 ;;
     --channel) channel=$2; shift ;;
-    *) echo "usage: sh scripts/release.sh [--dry-run] [--push] [--channel alpha|beta|stable]" >&2; exit 2 ;;
+    *) echo "usage: sh scripts/release/tag.sh [--dry-run] [--push] [--channel alpha|beta|stable]" >&2; exit 2 ;;
   esac
   shift
 done

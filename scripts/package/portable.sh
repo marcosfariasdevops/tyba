@@ -1,16 +1,16 @@
 #!/bin/sh
 # why: jpackage (MSI/DMG) runs only on its own OS, so this Linux host builds portable packages instead: the app's release jars with
-# the target's Skia, a runtime jlinked from the target's Temurin jmods and a launcher (Windows also gets libmpv, and an MSI from the same files: scripts/msi.sh). sh scripts/portable.sh [windows-x64|macos-arm64|macos-x64]...
+# the target's Skia, a runtime jlinked from the target's Temurin jmods and a launcher (Windows also gets libmpv, and an MSI from the same files: scripts/package/msi.sh). sh scripts/package/portable.sh [windows-x64|macos-arm64|macos-x64]...
 set -eu
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 export PATH="$HOME/.local/bin:$PATH"
 export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local/bin/java")")")}"
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 
 TARGETS="${*:-windows-x64 macos-arm64 macos-x64}"
-VERSION=$(sh scripts/version.sh)
+VERSION=$(sh scripts/release/version.sh)
 MAIN=io.gitlab.marcosfariasdev.tyba.desktop.MainKt
-. scripts/windows-jvm-args.sh
+. scripts/package/windows-jvm-args.sh
 # why: shinchiro's build is the usual libmpv for Windows; pinned by hash so a re-tagged release cannot slip in
 MPV_WIN=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261111/mpv-dev-x86_64-20261111-git-bcde6b93cc.7z
 MPV_WIN_SHA=273c079b11ea5575822f972756f4c9a71149a5c10130353abeb8586738938452
@@ -56,7 +56,7 @@ for t in $TARGETS; do
       printf '@echo off\r\nset NMT=\r\nif exist "%%USERPROFILE%%\\.local\\share\\tyba\\diagnostics\\native-tracking" set NMT=-XX:NativeMemoryTracking=summary\r\nstart "" "%%~dp0runtime\\bin\\javaw.exe" %%NMT%% %s-cp "%%~dp0app\\*" %s\r\n' "$jvm_args" "$MAIN" > "$stage/tyba.bat"
       (cd "$OUT" && rm -f "$name.zip" && zip -qr "$name.zip" "$name")
       echo "$OUT/$name.zip"
-      sh scripts/msi.sh "$stage" "$OUT/$name.msi" ;;
+      sh scripts/package/msi.sh "$stage" "$OUT/$name.msi" ;;
     macos-*)
       app="$stage/Tyba.app/Contents"
       mkdir -p "$app/MacOS"

@@ -4,7 +4,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 
 ## How to run
 
-- Desktop: `sh scripts/flatpak.sh`.
+- Desktop: `sh scripts/package/flatpak.sh`.
 - Android: `ANDROID_HOME=${ANDROID_HOME:-$HOME/.local/opt/android-sdk} ./gradlew :androidApp:installDebug`.
 - Media: a PeerTube repo from `tyba-extensions` for extension items; an RSS podcast feed for MP3; these public test streams, reached through a dev extension or a local fixture:
   - separate A/V (GPAC): video `https://download.tsi.telecom-paristech.fr/gpac/DASH_CONFORMANCE/TelecomParisTech/mp4-onDemand/mp4-onDemand-h264bl_hd.mp4`, audio `.../mp4-onDemand-aaclc_high.mp4` in the same folder;
