@@ -190,6 +190,11 @@ internal object BackupTables {
             key = { Triple(it.source, it.seriesId, it.id) }, time = { it.updatedAtMillis }, deleteAll = { db.customVolumes().deleteAll() }, write = { db.customVolumes().upsertAll(it) },
         ),
         rowTable(
+            "seriesGrouping", BackupSection.TITLES, "series_grouping", BSeriesGrouping.serializer(), MergeRule.NEWER,
+            list = { db.seriesGrouping().listAll() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
+            key = { it.source to it.seriesId }, time = { it.updatedAtMillis }, deleteAll = { db.seriesGrouping().deleteAll() }, write = { db.seriesGrouping().upsertAll(it) },
+        ),
+        rowTable(
             "pendingProgress", BackupSection.TITLES, "pending_progress", BPending.serializer(), MergeRule.UNION,
             list = { db.pendingProgress().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.seriesId, it.chapterUrl) }, time = null, deleteAll = { db.pendingProgress().deleteAll() }, write = { db.pendingProgress().insertIgnore(it) },

@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
@@ -42,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -196,6 +198,22 @@ class SyncStoreTest {
         b.library.db.subscriptions().upsert(sub("c1", "Renamed on b"))
         pull(a, b)
         assertEquals("Renamed on b", a.library.db.subscriptions().get("yt", "c1")?.name)
+    }
+
+    @Test fun aWorksGroupingTravels() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        a.library.setSeriesGrouping("rss", "s", 15, false)
+        pull(b, a)
+        assertEquals(15, b.library.db.seriesGrouping().listAll().single().blockSize)
+
+        b.library.setSeriesGrouping("rss", "s", 20, true)
+        pull(a, b)
+        assertEquals(20 to true, a.library.db.seriesGrouping().listAll().single().let { it.blockSize to it.overSource })
+
+        a.library.clearSeriesGrouping("rss", "s")
+        pull(b, a)
+        assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
