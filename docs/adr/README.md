@@ -122,3 +122,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0116](0116-reading-languages-are-ordered.md) | Reading languages are an ordered list | Accepted |
 | [0117](0117-titles-language-per-source.md) | Titles language per source | Accepted |
 | [0118](0118-aniskip-read-only-opt-in.md) | AniSkip is a read-only, opt-in integration | Accepted |
+| [0119](0119-one-row-per-entry.md) | One row per entry, with every translation's flag | Accepted |
