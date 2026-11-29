@@ -10,7 +10,6 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.media.AudioManager
 import android.os.Build
-import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Rational
@@ -32,7 +31,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -50,7 +48,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.lang.ref.WeakReference
 
 class AndroidPlayerPlatform private constructor(

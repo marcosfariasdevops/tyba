@@ -231,7 +231,8 @@ public class SyncService(
     }
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val lifecycle = Mutex()
-    private var running: Job? = null
+
+    @Volatile private var running: Job? = null
 
     @Volatile private var runScope: CoroutineScope? = null
     private var server: SSLServerSocket? = null
