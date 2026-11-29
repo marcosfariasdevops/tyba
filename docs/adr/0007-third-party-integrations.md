@@ -1,6 +1,6 @@
 # 0007: SponsorBlock and DeArrow are built-in, opt-in integrations
 
-Status: accepted, 2026-11-18. Amends [0002](0002-extension-format.md) (the `segments` hook stays) and the PRD's "segment provider extension hook".
+Status: accepted, 2026-11-18. Amends [0002](0002-extension-format.md) (the `segments` hook stays) and the PRD's "segment provider extension hook". Extended by [0118](0118-aniskip-read-only-opt-in.md): AniSkip.
 
 ## Context
 [SponsorBlock](https://sponsor.ajay.app) (skip segments) and [DeArrow](https://dearrow.ajay.app) (crowd-sourced titles and thumbnails) are public, CC BY-NC-SA crowd databases keyed by YouTube video id. They are not content sources and they do not scrape. Shipping them as extensions would need a new `branding` capability and per-extension settings UI, for what are two HTTP calls.

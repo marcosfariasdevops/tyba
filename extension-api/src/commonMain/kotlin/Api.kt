@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.31.0"
+public const val API_VERSION: String = "1.32.0"
 
 @Serializable
 public enum class Capability {
@@ -543,6 +543,10 @@ public enum class SegmentCategory {
 
     @SerialName("filler")
     FILLER,
+
+    /** A recap of earlier episodes (API 1.32.0). */
+    @SerialName("recap")
+    RECAP,
 }
 
 @Serializable

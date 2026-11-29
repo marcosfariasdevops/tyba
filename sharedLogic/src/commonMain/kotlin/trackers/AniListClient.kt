@@ -58,6 +58,13 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
         }
     }
 
+    /** The MyAnimeList id of AniList anime [anilistId], or null when AniList has none or [anilistId] is not a number. No token needed. */
+    public suspend fun malId(anilistId: String): String? {
+        val id = anilistId.toIntOrNull() ?: return null
+        val data = call(null, MAL_ID, buildJsonObject { put("id", id) })
+        return (data["Media"] as? JsonObject).intText("idMal")
+    }
+
     /** Writes [entry] to the list entry of media [mediaId] (a number as text), creating it when absent. */
     public suspend fun save(token: String, mediaId: String, entry: TrackerEntry) {
         val id = mediaId.toIntOrNull() ?: throw IllegalArgumentException("AniList media id is not a number: $mediaId")
@@ -101,6 +108,7 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
     }
 
     private companion object {
+        const val MAL_ID = "query (\$id: Int) { Media(id: \$id, type: ANIME) { idMal } }"
         const val SEARCH =
             "query (\$q: String, \$type: MediaType) { Page(perPage: 10) { media(search: \$q, type: \$type) " +
                 "{ id title { romaji english } coverImage { medium } format startDate { year } episodes chapters } } }"
@@ -113,6 +121,8 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
 }
 
 private fun JsonObject?.text(key: String): String? = (this?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+
+private fun JsonObject?.intText(key: String): String? = this?.get(key)?.intValue()?.toString()
 
 private fun JsonElement.intValue(): Int? = (this as? JsonPrimitive)?.takeIf { it !is JsonNull }?.intOrNull
 

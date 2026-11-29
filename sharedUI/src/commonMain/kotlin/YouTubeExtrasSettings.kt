@@ -131,8 +131,8 @@ internal fun YouTubeExtrasSettings(library: Library, shown: SettingsSection?) {
 }
 
 @Composable
-private fun SegmentRows(library: Library) {
-    SegmentCategory.entries.forEach { c ->
+internal fun SegmentRows(library: Library, categories: List<SegmentCategory> = SegmentCategory.entries) {
+    categories.forEach { c ->
         val label = stringResource(segmentLabel(c))
         val action = rememberPref(library, segmentActionPref(c))
         val color = rememberPref(library, segmentColorPref(c))
@@ -209,7 +209,7 @@ private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Uni
 
 /** A server URL field: Save applies it, Reset goes back to [default]. [onSave] returns false for a URL it refused. */
 @Composable
-private fun ServerField(label: String, current: String, default: String, enabled: Boolean, onSave: suspend (String) -> Boolean) {
+internal fun ServerField(label: String, current: String, default: String, enabled: Boolean, onSave: suspend (String) -> Boolean) {
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var bad by remember { mutableStateOf(false) }

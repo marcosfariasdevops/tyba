@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Translate
@@ -110,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_settings_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_theme
@@ -160,6 +162,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_about_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_aniskip_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_appearance_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_data_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_datasaver_hint
@@ -216,6 +219,7 @@ internal enum class SettingsCategory(val icon: ImageVector, val title: StringRes
     EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, CategoryGroup.LIBRARY),
     TRACKERS(Icons.Default.Hub, Res.string.trackers_title, Res.string.settings_trackers_hint, CategoryGroup.INTEGRATIONS),
     YOUTUBE(Icons.Default.SmartDisplay, Res.string.youtube_extras_title, Res.string.settings_youtube_extras_hint, CategoryGroup.INTEGRATIONS),
+    ANISKIP(Icons.Default.SkipNext, Res.string.aniskip_title, Res.string.settings_aniskip_hint, CategoryGroup.INTEGRATIONS),
     DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.DEVICES),
     LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.APP),
     APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, CategoryGroup.APP),
@@ -248,6 +252,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SPONSORBLOCK(SettingsCategory.YOUTUBE, Res.string.sponsorblock_title),
     DEARROW(SettingsCategory.YOUTUBE, Res.string.dearrow_title),
     RYD(SettingsCategory.YOUTUBE, Res.string.ryd_title),
+    ANISKIP(SettingsCategory.ANISKIP, Res.string.aniskip_title),
     TRACKERS(SettingsCategory.TRACKERS, Res.string.trackers_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
@@ -365,6 +370,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
     SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
     SettingsCategory.YOUTUBE -> YouTubeExtrasSettings(library, shown)
+    SettingsCategory.ANISKIP -> AniSkipSettings(library, shown)
     SettingsCategory.TRACKERS -> TrackerSettings(library, shown)
     SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
     SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)

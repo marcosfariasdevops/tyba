@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.aniSkipSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.sponsorBlockSegments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -43,11 +44,12 @@ public fun Library.segmentColors(): Flow<Map<SegmentCategory, Long>> {
     return combine(cats.map { pref(segmentColorPref(it)) }) { values -> cats.zip(values).mapNotNull { (c, v) -> v?.let { c to it } }.toMap() }
 }
 
-/** Segments for [item] from SponsorBlock (when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
+/** Segments for [item] from SponsorBlock and AniSkip (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
  *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
 public suspend fun Library.fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
     val sponsorBlock = async { sponsorBlockSegments(item) }
-    extensionSegments(item) + sponsorBlock.await()
+    val aniSkip = async { aniSkipSegments(item) }
+    extensionSegments(item) + sponsorBlock.await() + aniSkip.await()
 }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
 private suspend fun Library.extensionSegments(item: PlayItem): List<Segment> {

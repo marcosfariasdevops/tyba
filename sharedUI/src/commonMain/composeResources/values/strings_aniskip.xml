@@ -1,0 +1,8 @@
+<resources>
+    <string name="aniskip_title">AniSkip</string>
+    <string name="settings_aniskip_hint">Intro and outro times for anime, off until you turn it on</string>
+    <string name="aniskip_enable">Use AniSkip</string>
+    <string name="aniskip_enable_hint">Crowd-sourced opening, ending and recap times for anime episodes</string>
+    <string name="aniskip_privacy">When on, AniSkip gets the MyAnimeList id and episode number of each anime episode you play from a work linked to MyAnimeList or AniList. For an AniList link, AniList is asked for the MyAnimeList id first. Read only: nothing is submitted.</string>
+    <string name="segment_recap">Recap</string>
+</resources>
