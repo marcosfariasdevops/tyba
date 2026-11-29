@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
@@ -349,7 +350,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_summary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_trigger
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_season_per_group_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_volume_per_group_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_reset_all_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_hint
@@ -467,7 +471,7 @@ internal class Setting private constructor(
         val readerMode = add(SettingsSection.READER_READING, Res.string.reader_mode, pref = ReadingModePref)
         val readerTapZones = add(SettingsSection.READER_READING, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, pref = TapZonesPref)
         val readerSkipRead = add(SettingsSection.READER_READING, Res.string.reader_skip_read, Res.string.reader_skip_read_hint, pref = SkipReadPref)
-        val readerPerGroup = add(SettingsSection.READER_READING, Res.string.series_volume_per_group, pref = VolumeBlockPref)
+        val readerPerGroup = add(SettingsSection.READER_READING, Res.string.series_volume_per_group, Res.string.series_volume_per_group_hint, pref = VolumeBlockPref)
         val readerGap = add(SettingsSection.READER_LAYOUT, Res.string.reader_gap, pref = PageGapPref)
         val readerPerScreen = add(SettingsSection.READER_LAYOUT, Res.string.reader_per_screen, pref = PagesPerScreenPref)
         val readerFit = add(SettingsSection.READER_LAYOUT, Res.string.reader_fit, pref = PageFitPref)
@@ -555,6 +559,7 @@ internal class Setting private constructor(
         val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
         val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
         val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref)
+        val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenDownloads = add(SettingsSection.LAYOUT, Res.string.appearance_screen_downloads, searchOnly = Res.string.appearance_layout_hint)

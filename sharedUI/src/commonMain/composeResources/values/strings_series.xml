@@ -114,4 +114,10 @@
         <item quantity="one">%1$d episode</item>
         <item quantity="other">%1$d episodes</item>
     </plurals>
+    <string name="series_group_custom">Custom</string>
+    <string name="series_group_custom_value">Custom: %1$d</string>
+    <string name="series_group_custom_label">Number per group</string>
+    <string name="series_group_custom_hint">From 5 to 100</string>
+    <string name="series_volume_per_group_hint">How many chapters each group holds when the source has no volumes</string>
+    <string name="series_season_per_group_hint">How many episodes each group holds when the source has no seasons</string>
 </resources>
