@@ -40,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -102,8 +103,8 @@ class ManagerTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
-    // why: Room flows run on real time, outside the test scheduler
-    private suspend fun until(cond: suspend () -> Boolean) = threads.run { withTimeout(5_000) { while (!cond()) delay(10) } }
+    // why: Room flows run on real time, outside the test scheduler; the timeout only guards a hang
+    private suspend fun <T> Flow<T>.await(p: (T) -> Boolean): T = threads.run { withTimeout(10_000) { first(p) } }
 
     @Test fun manualProgressive() = runTest {
         val t = Env()
@@ -582,7 +583,7 @@ class ManagerTest {
         t.dao.upsert(item("gone").toDownloadEntry(DownloadKind.MANUAL, false, null, 2).copy(status = DownloadStatus.DONE, path = File(t.dir, "nope.mp4").path))
         t.m.start()
         t.m.start()
-        until { t.row("run").status == DownloadStatus.DONE && t.row("gone").status == DownloadStatus.MISSING }
+        t.dao.observe().await { rows -> rows.any { it.itemId == "run" && it.status == DownloadStatus.DONE } && rows.any { it.itemId == "gone" && it.status == DownloadStatus.MISSING } }
         scope.cancel()
     }
 
@@ -603,7 +604,7 @@ class ManagerTest {
             }
         }
         listen()
-        until { t.dao.get(RSS_SOURCE, "p") != null }
+        t.dao.observe().await { rows -> rows.any { it.source == RSS_SOURCE && it.itemId == "p" } }
         val r = t.dao.get(RSS_SOURCE, "p")!!
         assertEquals(DownloadKind.ARCHIVE, r.kind)
         assertEquals(480, r.height)

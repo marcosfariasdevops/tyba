@@ -35,7 +35,8 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withContext
@@ -133,8 +134,8 @@ class ChapterTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
-    // why: Room flows run on real time, outside the test scheduler
-    private suspend fun until(cond: suspend () -> Boolean) = threads.run { withTimeout(5_000) { while (!cond()) delay(10) } }
+    // why: Room flows run on real time, outside the test scheduler; the timeout only guards a hang
+    private suspend fun <T> Flow<T>.await(p: (T) -> Boolean): T = threads.run { withTimeout(10_000) { first(p) } }
 
     @Test fun downloadsEveryPageInOrderIntoOneFolder() = runBlocking<Unit> {
         val t = ChapterEnv()
@@ -289,7 +290,7 @@ class ChapterTest {
         val t = ChapterEnv(scope = scope)
         t.dao.upsert(DownloadEntry(SOURCE, "c1", ContentType.COMIC, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = File(t.a, "nope").path, pagesDone = 2, pageCount = 2, createdAtMillis = 1))
         t.m.start()
-        until { t.row("c1").status == DownloadStatus.MISSING }
+        t.dao.observe().await { rows -> rows.any { it.itemId == "c1" && it.status == DownloadStatus.MISSING } }
         scope.cancel()
     }
 
