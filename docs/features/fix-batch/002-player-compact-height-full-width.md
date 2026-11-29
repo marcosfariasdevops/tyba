@@ -118,7 +118,7 @@ In `docs/adr/0073-player-back-in-the-video-bar.md` append to the `Status:` line 
 tyba-gradle :sharedUI:jvmTest --tests '*PlayerCompactHeightTest*' --tests '*PlayerPanesTest*' --tests '*PlayerTitleBarTest*' --tests '*PlayerLayoutTest*' --tests '*VideoSurfaceIdentityTest*'
 tyba-gradle :sharedUI:lintAndroidMain
 tyba-gradle :sharedUI:detekt :sharedUI:detektMainJvm
-sh scripts/check/docs.sh
+sh scripts/check/adr-index.sh | diff - docs/adr/README.md
 ```
 
 ## Risks

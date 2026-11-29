@@ -141,7 +141,7 @@ Commit: `fix(sync): a full pull also sends the receiver's own rows` (body: `Refs
 ```sh
 tyba-gradle :sharedLogic:jvmTest --tests '*SyncStoreTest*' --tests '*SyncSessionTest*' --tests '*SyncInstallTest*' --tests '*SyncSelectionTest*' --tests '*SyncServiceTest*'
 tyba-gradle :sharedLogic:detekt :sharedLogic:detektMainJvm
-sh scripts/check/docs.sh
+sh scripts/check/adr-index.sh | diff - docs/adr/README.md
 ```
 
 ## Risks

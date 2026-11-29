@@ -310,7 +310,7 @@ Commit: `docs(adr): 0113 the sync log follows the tables` (last commit: ends wit
 tyba-gradle :sharedLogic:jvmTest --tests '*SyncStoreTest*' --tests '*SyncInstallTest*' --tests '*SyncSelectionTest*' --tests '*SyncSessionTest*' --tests '*SyncServiceTest*' --tests '*HistoryRetentionTest*' --tests '*MigrationTest*' --tests '*PrefTest*' --tests '*TableRegistryTest*'
 tyba-gradle :testing:jvmTest --tests '*ArchitectureTest*'
 tyba-gradle :sharedLogic:detekt :sharedLogic:detektMainJvm
-sh scripts/check/docs.sh
+sh scripts/check/adr-index.sh | diff - docs/adr/README.md
 ```
 
 ## Risks
