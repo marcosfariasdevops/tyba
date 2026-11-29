@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -24,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -185,7 +185,7 @@ private fun KeyChips(keymap: Keymap, shortcut: Shortcut, editor: Editor, save: (
             val add = stringResource(Res.string.shortcuts_add)
             // why: the drawn box stays 28 dp; the touch target around it is the 48 dp minimum
             Box(
-                Modifier.testTag("key-add-${shortcut.name}").minimumInteractiveComponentSize().clip(MaterialTheme.shapes.small)
+                Modifier.testTag("key-add-${shortcut.name}").sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Button, onClickLabel = add) {
                         editor.refusal = null
                         editor.recording = Recording(shortcut, null)
