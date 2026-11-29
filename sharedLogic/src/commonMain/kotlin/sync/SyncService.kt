@@ -532,7 +532,8 @@ public class SyncService(
             }
             // why: compared with what this round saw, so a device added while the round ran is dialed at once, not a round later
             val notConnected = peers.map { it.id }.filter { !sessions.containsKey(it) }
-            val wait = backoff.nextDueIn(notConnected)?.coerceIn(1_000, dialEveryMillis) ?: dialEveryMillis
+            // why: a dial interval under a second (the tests use 100 ms) would leave coerceIn an empty range, which throws and ends this loop
+            val wait = backoff.nextDueIn(notConnected)?.coerceIn(minOf(1_000, dialEveryMillis), dialEveryMillis) ?: dialEveryMillis
             withTimeoutOrNull(wait) { merge(discovery.found.filter { it != seenFound }, dao.observeDevices().filter { it != all }, kick.receiveAsFlow()).first() }
         }
     }
