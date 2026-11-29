@@ -1,0 +1,4 @@
+<resources>
+    <string name="ext_official_repo_name">Tyba 官方扩展</string>
+    <string name="ext_official_repo_hint">适用于你自己运行的服务器和公有领域媒体的来源。在你选择之前不会安装任何内容。</string>
+</resources>

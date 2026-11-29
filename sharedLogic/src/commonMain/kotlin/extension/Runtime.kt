@@ -281,11 +281,12 @@ public class ExtensionRuntime private constructor(
                 else -> throw ExtensionRejected("${ext.manifest.id}: unknown source $sourceId")
             }
             val grants = usableGrants(ext.manifest, grantedDomains)
-            val allowed = ext.manifest.domains + grants
-            val guarded = AllowlistedHttp(allowed, http)
             val declared = ext.manifest.settings.map { it.key }.toSet()
             val defaults = ext.manifest.settings.mapNotNull { s -> s.default?.let { s.key to it } }.toMap()
-            val picked = defaults + settings.filterKeys { it in declared }
+            val picked = normalizedSettings(ext.manifest, defaults + settings.filterKeys { it in declared })
+            val server = serverGrants(ext.manifest, picked)
+            val allowed = ext.manifest.domains + grants + server.domains
+            val guarded = AllowlistedHttp(allowed, server.exact, http)
             val languages = CallLanguages(filter.readingLanguages)
             val build: suspend () -> QuickJs = { newContext(ext, guarded, store, grants, picked, contentLanguage, filter, languages, dispatcher, callTimeoutMillis) }
             return ExtensionRuntime(ext.manifest, build(), build, dispatcher, callTimeoutMillis, allowed, source, images, filter, languages)

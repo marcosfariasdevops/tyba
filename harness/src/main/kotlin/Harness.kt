@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -14,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendFrame
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
@@ -27,6 +30,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.io.File
+import java.net.URLEncoder
 import java.security.SecureRandom
 import kotlin.io.encoding.Base64
 
@@ -91,6 +95,15 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
     }
 }
 
+/** [settings] given on the command line, checked against the manifest: an unknown key or a `server` value that does not normalise is an error. Returned unchanged; the runtime normalises (ADR 0121). */
+internal fun checkedSettings(m: Manifest, settings: Map<String, String>): Map<String, String> {
+    for ((k, v) in settings) {
+        val spec = m.settings.firstOrNull { it.key == k } ?: throw IllegalArgumentException("${m.id} declares no setting $k")
+        if (spec.type == SETTING_SERVER) normalizeServerUrl(v)
+    }
+    return settings
+}
+
 suspend fun record(
     ext: VerifiedExtension,
     call: String,
@@ -103,7 +116,45 @@ suspend fun record(
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
     val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings, sourceId = sourceId).use { it.invoke(call, args) }
-    return Recording(call, args, exchanges, output, grants, settings = settings, sourceId = sourceId)
+    // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
+    val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
+    val kept = settings - secrets.keys
+    val savedOutput = json.parseToJsonElement(redact(json.encodeToString(output), secrets))
+    return Recording(call, args.map { a -> a?.let { redact(it, secrets) } }, exchanges.map { it.mapText { t -> redact(t, secrets) } }, savedOutput, grants, settings = kept, sourceId = sourceId)
+}
+
+private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
+
+/**
+ * The ways a secret value can appear in a request: raw, form-encoded (`+` for a space), percent-encoded (`%20`) and as
+ * encodeURIComponent writes it (which leaves `! ' ( ) ~` as they are). A derived form (base64, a hash) is not covered (ADR 0121).
+ */
+private fun encodings(v: String): List<Pair<String, String>> {
+    val form = URLEncoder.encode(v, Charsets.UTF_8)
+    val uri = form.replace("+", "%20")
+    val js = JS_KEPT.entries.fold(uri) { acc, (escaped, kept) -> acc.replace(escaped, kept) }
+    return listOf("" to v, ":form" to form, ":uri" to uri, ":js" to js).distinctBy { it.second }
+}
+
+private val JS_KEPT = mapOf("%21" to "!", "%27" to "'", "%28" to "(", "%29" to ")", "%7E" to "~")
+
+private fun Exchange.mapText(f: (String) -> String) = Exchange(
+    HttpRequest(f(request.url), request.method, request.headers.mapValues { f(it.value) }, request.body?.let(f), request.binary),
+    HttpResponse(f(response.url), response.status, response.headers.mapValues { f(it.value) }, f(response.body)),
+)
+
+/** Swaps each secret value in [text], in every encoding, for its placeholder. */
+private fun redact(text: String, secrets: Map<String, String>): String = secrets.entries.filter { it.value.isNotEmpty() }.fold(text) { t, (k, v) ->
+    encodings(v).sortedByDescending { it.second.length }.fold(t) { acc, (tag, form) -> acc.replace(form, placeholder(k, tag)) }
+}
+
+private val PLACEHOLDER = Regex("""\{\{secret:[^}]*}}""")
+
+/** Swaps each placeholder in [text] for its value in [values]; a placeholder with no value fails the replay. */
+private fun restore(text: String, values: Map<String, String>): String {
+    val out = values.entries.fold(text) { t, (k, v) -> encodings(v).fold(t) { acc, (tag, form) -> acc.replace(placeholder(k, tag), form) } }
+    PLACEHOLDER.find(out)?.let { throw ReplayFailure("recording needs a value for ${it.value}; pass --setting=${it.value.removePrefix("{{secret:").removeSuffix("}}").substringBefore(':')}=<value>") }
+    return out
 }
 
 private suspend fun recordChat(
@@ -160,8 +211,9 @@ suspend fun recordChatLive(
 
 class ReplayFailure(message: String) : Exception(message)
 
-suspend fun replay(ext: VerifiedExtension, rec: Recording) {
-    val unused = rec.exchanges.toMutableList()
+suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String, String> = emptyMap()) {
+    val values = rec.settings + settings
+    val unused = rec.exchanges.map { it.mapText { t -> restore(t, values) } }.toMutableList()
     // why: an extension's parallel requests (Promise.all) reach this from several threads at once
     val offline = HttpFetcher { req ->
         val hit = synchronized(unused) {
@@ -169,9 +221,11 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording) {
         } ?: throw ReplayFailure("unrecorded request: ${req.method} ${req.url}")
         hit.response
     }
-    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings, sourceId = rec.sourceId).use { rt ->
-        val output = rt.invoke(rec.call, rec.args)
-        if (output != rec.output) {
+    val args = rec.args.map { a -> a?.let { restore(it, values) } }
+    val expected = json.parseToJsonElement(restore(json.encodeToString(rec.output), values))
+    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings + settings, sourceId = rec.sourceId).use { rt ->
+        val output = rt.invoke(rec.call, args)
+        if (output != expected) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")
         }
         if (rec.chatBatches.size != rec.chatOutputs.size) {

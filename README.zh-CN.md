@@ -2,7 +2,7 @@
 
 [English](README.md) · [Português (Brasil)](README.pt-BR.md) · 简体中文
 
-一个集视频、直播、播客和漫画于一体的应用。它本身不带任何内容来源：来源由你添加的仓库中的签名扩展提供。支持 Android、Linux、Windows 和 macOS，使用 Kotlin 和 Compose Multiplatform 开发。
+一个集视频、直播、播客和漫画于一体的应用。它本身不带任何内容来源：来源由签名扩展提供：官方仓库（你自己的服务器和公有领域媒体）已预先添加，你也可以添加其他仓库。支持 Android、Linux、Windows 和 macOS，使用 Kotlin 和 Compose Multiplatform 开发。
 
 - 按时间排序的订阅动态，支持分组和筛选，没有推荐算法。
 - 播放器支持章节、片段跳过、播放队列、后台音频和画中画，另有漫画阅读器。
@@ -25,7 +25,7 @@ Windows 和 macOS 的安装包没有签名，首次打开时系统会弹出警�
 
 ## 扩展
 
-在 设置 › 扩展 中添加仓库。也可以在“手动安装”中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 文件，或直接粘贴两者。手动安装的扩展没有签名，也不会自动更新（[ADR 0009](docs/adr/0009-manual-install.md)）。
+官方仓库已在 设置 › 扩展 › 仓库 中；可在那里添加其他仓库。也可以在“手动安装”中自行安装：选择包含 `manifest.json` 和 `.js` 包的 `.zip`、`.jar`、`.tar` 或 `.tar.gz` 文件，或直接粘贴两者。手动安装的扩展没有签名，也不会自动更新（[ADR 0009](docs/adr/0009-manual-install.md)）。
 
 ## 构建
 

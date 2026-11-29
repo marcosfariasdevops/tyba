@@ -5,6 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -65,12 +68,19 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     m.settings.forEach { if (!SETTING_KEY.matches(it.key)) throw ExtensionRejected("${m.id}: bad setting key: ${it.key}") }
     if (m.settings.map { it.key }.toSet().size != m.settings.size) throw ExtensionRejected("${m.id}: duplicate setting key")
     m.settings.forEach { s ->
-        if (s.type in setOf(SETTING_CHOICE, SETTING_TOGGLE) && s.title.isNullOrBlank()) throw ExtensionRejected("${m.id}: setting ${s.key} needs a title")
+        if (s.type in NEW_SETTING_TYPES && semver(m.minApi) < semver("1.33.0")) throw ExtensionRejected("${m.id}: setting ${s.key} is a ${s.type}, which needs API 1.33.0")
+        if (s.type == SETTING_SERVER && !m.userDomains) throw ExtensionRejected("${m.id}: server ${s.key} needs userDomains")
+        if (s.type == SETTING_SERVER && s.default != null) throw ExtensionRejected("${m.id}: server ${s.key} cannot have a default")
+        if (s.type == SETTING_SECRET && s.default != null) throw ExtensionRejected("${m.id}: secret ${s.key} cannot have a default")
+        if (s.type in TITLED && s.title.isNullOrBlank()) throw ExtensionRejected("${m.id}: setting ${s.key} needs a title")
         if (s.type == SETTING_CHOICE && s.options.isEmpty()) throw ExtensionRejected("${m.id}: choice ${s.key} lists no options")
         if (s.type == SETTING_CHOICE && s.default != null && s.options.none { it.value == s.default }) throw ExtensionRejected("${m.id}: choice ${s.key} default is not an option")
     }
     m.strings.keys.forEach { if (!LANGUAGE_TAG.matches(it)) throw ExtensionRejected("${m.id}: bad language tag in strings: $it") }
 }
+
+private val TITLED = setOf(SETTING_CHOICE, SETTING_TOGGLE, SETTING_SERVER, SETTING_TEXT, SETTING_SECRET)
+private val NEW_SETTING_TYPES = setOf(SETTING_SERVER, SETTING_TEXT, SETTING_SECRET)
 
 private val SOURCE_ID = Regex("[a-z][a-z0-9-]{0,31}")
 

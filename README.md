@@ -2,7 +2,7 @@
 
 English · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md)
 
-One app for video, live, podcasts and comics. It has no sources of its own: they come from signed extensions in a repo you add. For Android, Linux, Windows and macOS, in Kotlin with Compose Multiplatform.
+One app for video, live, podcasts and comics. It has no sources of its own: they come from signed extensions: the official repo (your own servers and public-domain media) is pre-added, and you can add others. For Android, Linux, Windows and macOS, in Kotlin with Compose Multiplatform.
 
 - One chronological feed of your subscriptions, with groups and filters, and no recommendation algorithm.
 - A player with chapters, skip segments, a queue, background audio and picture-in-picture, and a comic reader.
@@ -25,7 +25,7 @@ The Windows and macOS packages are not signed, so the system warns the first tim
 
 ## Extensions
 
-Add a repo in Settings › Extensions. Or install one by hand under Install manually: a `.zip`, `.jar`, `.tar` or `.tar.gz` with `manifest.json` and the bundle `.js`, or both pasted. Manual installs are not signed and do not update ([ADR 0009](docs/adr/0009-manual-install.md)).
+The official repo is already in Settings › Extensions › Repositories; add others there. Or install one by hand under Install manually: a `.zip`, `.jar`, `.tar` or `.tar.gz` with `manifest.json` and the bundle `.js`, or both pasted. Manual installs are not signed and do not update ([ADR 0009](docs/adr/0009-manual-install.md)).
 
 ## Build
 
