@@ -15,8 +15,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
@@ -29,20 +31,25 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-private class Player(name: String, val scope: CoroutineScope, now: AtomicLong, private val dispatcher: CoroutineDispatcher) {
+private class Player(name: String, val scope: CoroutineScope, now: AtomicLong, private val dispatcher: CoroutineDispatcher, private val feed: Channel<List<RemotePlayback>>? = null) {
     val library: Library = testLibrary(clock = { now.get() }, syncHost = SyncHost(deviceName = name))
     val engine = FakeEngine()
     val controller = PlayerController(library, engine, scope)
     val events = MutableStateFlow<List<HandoffEvent>>(emptyList())
     val handed = MutableStateFlow<List<String>>(emptyList())
-    private val handoff = Handoff(library, controller)
+    private val handoff = if (feed == null) Handoff(library, controller) else Handoff(library, controller, feed.consumeAsFlow())
     init {
         controller.unplayable = UnplayableSink { id -> handed.update { it + id.itemId } }
     }
     fun startHandoff() = scope.launch(dispatcher) { handoff.run { e -> events.update { it + e } } }
 
-    /** Suspends until a take-up pass that saw a peer playback matching [what] is done. */
-    suspend fun evaluated(what: (RemotePlayback) -> Boolean) = withTimeout(GUARD_MILLIS) { handoff.evaluated.first { c -> c?.any(what) == true } }
+    /** Hands [candidates] to the take-up and returns once it has looked at them: the empty list after them is taken only when that pass is done. */
+    suspend fun lookAt(vararg candidates: RemotePlayback) = withTimeout(GUARD_MILLIS) {
+        val f = checkNotNull(feed)
+        f.send(candidates.toList())
+        f.send(emptyList())
+    }
+
     suspend fun address() = "127.0.0.1:${library.deviceSync.boundPort.first { it != null }}"
 }
 
@@ -50,6 +57,8 @@ private class Player(name: String, val scope: CoroutineScope, now: AtomicLong, p
 private const val GUARD_MILLIS = 30_000L
 
 private suspend fun <T, R : Any> StateFlow<T>.await(pick: (T) -> R?): R = withTimeout(GUARD_MILLIS) { mapNotNull(pick).first() }
+
+private fun from(item: PlayItem, position: Long = 0, playing: Boolean = false, at: Long) = RemotePlayback("other", "Tablet", item.toWire(), position, playing, at)
 
 private fun episode(id: String) = PlayItem(RSS_SOURCE, id, ContentType.PODCAST, "Episode $id", "https://x/$id.mp3", durationSeconds = 3_600)
 
@@ -79,6 +88,12 @@ class HandoffTest {
         a.startHandoff()
         b.startHandoff()
         return a to b
+    }
+
+    /** A player fed candidates directly: no pairing, so no TLS. */
+    private suspend fun fed(): Player = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1), Channel()).also {
+        players += it
+        it.startHandoff()
     }
 
     @Test fun theIdleDeviceTakesUpThePeersItemPausedAndCatchesUpOnPlay() = runBlocking<Unit> {
@@ -115,57 +130,50 @@ class HandoffTest {
     }
 
     @Test fun aClosedTakeUpIsNotPreparedAgain() = runBlocking<Unit> {
-        val (a, b) = pairedPair()
-        a.controller.play(episode("e1"))
-        a.engine.seekTo(600_000)
+        val b = fed()
+        b.lookAt(from(episode("e1"), 600_000, at = now.get()))
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e1" && !n.loading } }
         b.events.await { it.firstOrNull() }
         b.controller.close()
         b.controller.nowPlaying.await { if (it == null) true else null }
-        a.engine.seekTo(700_000)
-        b.evaluated { it.positionMillis >= 700_000 }
+        b.lookAt(from(episode("e1"), 700_000, at = now.get() + 5_000))
         assertEquals(null, b.controller.nowPlaying.value)
         assertEquals(1, b.events.value.count { it is HandoffEvent.Prepared })
 
-        a.controller.play(episode("e2"))
+        b.lookAt(from(episode("e2"), at = now.get()))
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e2" } }
         assertEquals(2, b.events.await { it.takeIf { e -> e.count { x -> x is HandoffEvent.Prepared } == 2 } }.size)
     }
 
     @Test fun aHandedOffComicGoesToTheOpenerNotTheEngine() = runBlocking<Unit> {
-        val (_, b) = pairedPair()
+        val b = fed()
         val comic = PlayItem(RSS_SOURCE, "ch1", ContentType.COMIC, "Chapter", "https://x/ch1", durationSeconds = 20)
         val at = now.get() + 1_000
-        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at))
+        b.lookAt(from(comic, 3, at = at))
         b.handed.await { it.firstOrNull() }
         assertEquals(HandoffEvent.Prepared("Tablet"), b.events.await { it.firstOrNull() })
-        // a second look at the same comic, later: the pass must be done before "handed once" means anything
-        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at + 1_000))
-        b.evaluated { it.atMillis == at + 1_000 }
+        b.lookAt(from(comic, 3, at = at + 1_000))
         assertEquals(listOf("ch1"), b.handed.value)
         assertEquals(null, b.controller.nowPlaying.value)
         assertEquals(1, b.events.value.count { it is HandoffEvent.Prepared })
     }
 
     @Test fun aHandedOffComicIsHandedOnceWhenStateChangesAfterwards() = runBlocking<Unit> {
-        val (_, b) = pairedPair()
+        val b = fed()
         val comic = PlayItem(RSS_SOURCE, "ch1", ContentType.COMIC, "Chapter", "https://x/ch1", durationSeconds = 20)
         val at = now.get() + 1_000
-        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at))
+        b.lookAt(from(comic, 3, at = at))
         b.handed.await { it.firstOrNull() }
         b.engine.setVolume(0.5f)
-        b.library.set(HandoffPref, RemotePlayback("other", "Tablet", comic.toWire(), 3, false, at + 1_000))
-        b.evaluated { it.atMillis == at + 1_000 }
+        b.lookAt(from(comic, 3, at = at + 1_000))
         assertEquals(listOf("ch1"), b.handed.value)
         assertEquals(1, b.events.value.count { it is HandoffEvent.Prepared })
     }
 
     @Test fun aDeviceThatPlaysKeepsItsOwnItem() = runBlocking<Unit> {
-        val (a, b) = pairedPair()
+        val b = fed()
         b.controller.play(episode("mine"))
-        a.controller.play(episode("theirs"))
-        b.library.deviceSync.remote.await { r -> r.values.firstOrNull { it.item.itemId == "theirs" } }
-        b.evaluated { it.item.itemId == "theirs" }
+        b.lookAt(from(episode("theirs"), playing = true, at = now.get()))
         assertEquals("mine", b.controller.nowPlaying.value?.item?.itemId)
         assertTrue(b.events.value.none { it is HandoffEvent.Prepared })
     }
