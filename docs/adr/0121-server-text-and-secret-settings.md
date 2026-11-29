@@ -11,8 +11,8 @@ Extensions for self-hosted servers (Jellyfin, Plex, Subsonic, OPDS) need the ser
   - `text`: one plain line, such as a user name.
   - `secret`: masked input. Its value goes in the Secrets backup section (only in encrypted backups, ADR 0086), never in logs, crash reports or plain backups.
 - **`settings.get` reads all three**; an extension never writes them. An extension that trades a password for a token keeps the token in `store`, which is already secret as a whole (ADR 0086).
-- **Cleartext warning.** The settings screen warns when a `secret` would be sent to an `http` server whose host is not on a private network (RFC 1918, `fc00::/7`, link-local, `.local` or a single label).
-- The harness takes settings as `--setting key=value` for `record` and `replay`.
+- **Cleartext warning.** The settings screen warns when a `secret` would be sent to an `http` server whose host is not on a private network (RFC 1918, `fc00::/7`, link-local, loopback, `.local` or a single label).
+- The harness takes settings as `--setting=key=value` for `record` and `replay`; `record` leaves `secret` values out of the recording, so `replay` is given them the same way.
 
 ## Alternatives
 - **Grants keep scheme and port.** Changes the meaning of every stored grant, and the extension would still need a login field.
