@@ -51,7 +51,7 @@ Split it again if the runner gets more slots and the memory for them.
 
 ### Memory
 
-The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". So the job runs with two workers and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon.
+The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". The runner now caps the container at 6 GB (`--memory=6g --memory-swap=6g`), so the job, not the machine, runs out: with two workers the daemon (3.2 GB) was killed while `:sharedLogic:jvmTest` and `:sharedUI:jvmTest` ran side by side (#417). So the job runs with one worker and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon.
 
 `./gradlew --no-build-cache --rerun-tasks check koverXmlReport` in the CI image (2026-11-27, peak anonymous memory of the container, sampled every second):
 

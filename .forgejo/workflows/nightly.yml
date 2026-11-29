@@ -17,7 +17,7 @@ jobs:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: >-
         -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.workers.max=1
         -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
@@ -52,7 +52,7 @@ jobs:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: >-
         -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.workers.max=1
         -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     strategy:
       # why: one group at a time; the runner host is shared with the pull request checks
@@ -104,7 +104,7 @@ jobs:
       ANDROID_HOME: /ci-cache/android-sdk
       GRADLE_OPTS: >-
         -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.workers.max=1
         -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       - name: checkout
