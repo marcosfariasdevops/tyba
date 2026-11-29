@@ -100,6 +100,33 @@ class VolumesTest {
         assertEquals(emptyList(), volumesOf(listOf(section(1)), emptyList(), emptyList(), 10))
     }
 
+    // volumesOf: forced blocks
+
+    @Test fun forcedBlocksReplaceSeveralSections() {
+        val chapters = (1..7).map { chapter("c$it", it.toDouble()) }
+        val v = volumesOf(listOf(section(1), section(2)), chapters, emptyList(), 5, forceBlocks = true)
+        assertEquals(listOf("block:1", "block:2"), v.ids())
+        assertEquals(listOf(5, 2), v.map { it.itemIds.size })
+    }
+
+    @Test fun forcedBlocksReplaceVolumeNumbers() {
+        val chapters = (1..4).map { chapter("c$it", it.toDouble(), section = it) }
+        assertEquals(listOf("volume:1", "volume:2", "volume:3", "volume:4"), volumesOf(emptyList(), chapters, emptyList(), 5).ids())
+        assertEquals(listOf("block:1"), volumesOf(emptyList(), chapters, emptyList(), 5, forceBlocks = true).ids())
+    }
+
+    @Test fun ownVolumesStillWinOverForcedBlocks() {
+        val v = volumesOf(listOf(section(1), section(2)), listOf(chapter("a", 1.0)), listOf(custom("x", 0)), 5, forceBlocks = true)
+        assertEquals(listOf("custom:x", "loose"), v.ids())
+    }
+
+    @Test fun withoutForceTheOrderIsUnchanged() {
+        val sections = listOf(section(1), section(2))
+        val chapters = listOf(chapter("a", 1.0))
+        assertEquals(sourceVolumes(sections), volumesOf(sections, chapters, emptyList(), 5, forceBlocks = false))
+        assertEquals(listOf("volume:1"), volumesOf(emptyList(), listOf(chapter("a", 1.0, section = 1)), emptyList(), 5).ids())
+    }
+
     // volumesOf: own volumes
 
     @Test fun ownVolumesAreListedByPositionWithTheirTitleAndIndexNumber() {

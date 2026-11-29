@@ -113,4 +113,11 @@
     <string name="series_group_custom_hint">5 到 100</string>
     <string name="series_volume_per_group_hint">来源没有分卷时每组包含的章节数</string>
     <string name="series_season_per_group_hint">来源没有分季时每组包含的集数</string>
+    <string name="series_organize">分组方式…</string>
+    <string name="series_organize_default">默认（%1$s）</string>
+    <string name="series_volume_organize_over_source">也替换来源的分卷</string>
+    <string name="series_season_organize_over_source">也替换来源的分季</string>
+    <string name="series_organize_over_source_hint">即使来源自带分组也使用这些分组</string>
+    <string name="series_volume_organize_own">当前显示的是你自己的分卷。恢复来源分卷后才会使用这些分组。</string>
+    <string name="series_season_organize_own">当前显示的是你自己的分季。恢复来源分季后才会使用这些分组。</string>
 </resources>

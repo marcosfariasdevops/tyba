@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -139,6 +140,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
@@ -254,6 +256,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                             OverflowItem(stringResource(body.words.new), Icons.Default.Add, enabled = series != null) {
                                 close()
                                 volumeDialog = VolumeDialog.Create()
+                            }
+                        }
+                        if (body.shelved) {
+                            OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune, enabled = series != null) {
+                                close()
+                                volumeDialog = VolumeDialog.Organize
                             }
                         }
                         if (body.shelved && shelfState?.custom?.isNotEmpty() == true) {

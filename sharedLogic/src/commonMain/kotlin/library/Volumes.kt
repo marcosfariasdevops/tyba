@@ -82,11 +82,13 @@ public fun blockPresetsOf(type: ContentType): List<Int> = if (type == ContentTyp
 public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.COMIC) VolumeBlockPref else EpisodeBlockPref
 
 /**
- * The volumes of a comic. With several sections and no own volumes: the source's sections as they are (ADR 0080, [sourceVolumes]).
- * Otherwise the user's volumes, else one per section number the chapters carry, else blocks of [blockSize] by chapter number.
+ * The volumes of a comic (ADR 0114). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
+ * the source sends; then the source's sections as they are when there are several (ADR 0080, [sourceVolumes]), else one volume per section number the chapters carry,
+ * else blocks of [blockSize].
  */
-public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int): List<Volume> {
-    if (sections.size > 1 && custom.isEmpty()) return sourceVolumes(sections)
+public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
+    val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
+    if (sections.size > 1 && custom.isEmpty() && !forced) return sourceVolumes(sections)
     if (custom.isNotEmpty()) {
         val ordered = custom.sortedBy { it.position }
         val owned = ordered.map { it.itemIds.toSet() }
@@ -107,7 +109,7 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
     if (chapters.isEmpty()) return emptyList()
-    if (chapters.any { it.entry?.section != null }) {
+    if (!forced && chapters.any { it.entry?.section != null }) {
         val numbers = chapters.mapNotNull { it.entry?.section }.distinct().sorted()
         val out = numbers.map { n -> Volume("volume:$n", VolumeKind.NUMBERED, null, n, chapters.filter { it.entry?.section == n }.map { it.id }) }
         val loose = chapters.filter { it.entry?.section == null }.map { it.id }

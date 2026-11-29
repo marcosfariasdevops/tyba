@@ -405,6 +405,17 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v41To42AddsSeriesGrouping() = runBlocking<Unit> {
+        val file = fileAt(41) {
+            execSQL("INSERT INTO custom_volumes (source, seriesId, id, title, position, itemIds, updatedAtMillis) VALUES ('rss', 's', 'v', 'Vol', 0, '[]', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        assertEquals(listOf("v"), db.customVolumes().listAll().map { it.id })
+        assertEquals(emptyList(), db.seriesGrouping().listAll())
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

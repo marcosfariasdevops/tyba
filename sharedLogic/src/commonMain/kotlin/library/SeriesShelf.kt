@@ -84,6 +84,10 @@ public data class ShelfState(
     val selected: List<String> = emptyList(),
     /** History of every chapter the shelf knows, by item id. */
     val progress: Map<String, HistoryEntry> = emptyMap(),
+    /** The work's own grouping (ADR 0114); null when it follows the global setting. */
+    val grouping: SeriesGrouping? = null,
+    /** The global per-group size pref's value, for the Organize dialog's "Default" label. */
+    val blockSize: Int = VolumeBlockPref.default,
 ) {
     /** The work has no chapters at all: every volume is known and empty. */
     val noEntries: Boolean get() = volumes.isEmpty() || volumes.all { it.complete == true && it.chapters.isEmpty() && !it.more }
@@ -94,6 +98,7 @@ private class ShelfPage(val walk: SectionWalk, val generation: Int, val error: S
 private data class Raw(
     val custom: List<CustomVolume> = emptyList(),
     val blockSize: Int = VolumeBlockPref.default,
+    val grouping: SeriesGrouping? = null,
     val continuing: PlayItem? = null,
     val reads: Map<String, SectionReads> = emptyMap(),
     val progress: Map<String, HistoryEntry> = emptyMap(),
@@ -130,6 +135,7 @@ public class SeriesShelf internal constructor(
     init {
         scope.launch { library.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
         scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
+        scope.launch { library.seriesGrouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
         scope.launch { library.seriesContinue(source, series.id).collect { c -> raw.update { it.copy(continuing = c?.item) } } }
         scope.launch { library.sectionReads(source, series.id).collect { r -> raw.update { it.copy(reads = r) } } }
         scope.launch {
@@ -203,8 +209,10 @@ public class SeriesShelf internal constructor(
 
     private fun refOf(s: Section) = EntryRef(series.id, series.title, s.id, s.number)
 
-    // why: ADR 0088, a source's sections are used as they are; a single section or the user's own volumes need every chapter
-    private fun needsWalk(r: Raw): Boolean = series.sections.size <= 1 || r.custom.isNotEmpty()
+    // why: ADR 0088, a source's sections are used as they are; a single section, the user's own volumes or blocks forced over the sections need every chapter
+    private fun needsWalk(r: Raw): Boolean = series.sections.size <= 1 || r.custom.isNotEmpty() || forced(r)
+
+    private fun forced(r: Raw): Boolean = r.grouping?.overSource == true
 
     private fun knownIds(r: Raw): List<String> = (series.sections.flatMap { s -> r.pages[s.id]?.walk?.items.orEmpty() } + r.walked.orEmpty()).map { it.id }.distinct()
 
@@ -274,7 +282,7 @@ public class SeriesShelf internal constructor(
         val walked = if (needed && r.walk != ShelfWalk.FAILED) r.walked else null
         val volumes = when {
             !needed || walked == null -> sourceVolumes(sections)
-            else -> volumesOf(sections, walked, r.custom, r.blockSize).ifEmpty { sourceVolumes(sections) }
+            else -> volumesOf(sections, walked, r.custom, r.grouping?.blockSize ?: r.blockSize, forced(r)).ifEmpty { sourceVolumes(sections) }
         }
         val byId = walked.orEmpty().associateBy { it.id }
         val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId) }
@@ -285,7 +293,7 @@ public class SeriesShelf internal constructor(
             ?: shelf.firstOrNull()
         val first = (sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().firstOrNull { it.openable }) ?: walked.orEmpty().firstOrNull { it.openable }
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress,
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize,
         )
     }
 
