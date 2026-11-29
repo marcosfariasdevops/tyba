@@ -38,6 +38,8 @@ public data class Applied(
     val orphansRemoved: Int,
     // why: the lowest seq among changes rejected for a timestamp over a day ahead of this clock, so the cursor can stop before it; null when none
     val clockAheadSeq: Long? = null,
+    /** Changes whose row was left without its parent on a page that is not the last; not written, to be applied again with the next page. */
+    val held: List<Change> = emptyList(),
 )
 
 /** Last writer wins: the later timestamp, then the greater device id, so every device picks the same row. */
@@ -167,8 +169,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
      * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0095), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
+     * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
+     * next page, and nothing is merged, since a merge could delete a parent that a later page's children need.
      */
-    public suspend fun apply(changes: List<Change>): Applied = db.useWriterConnection { tx ->
+    public suspend fun apply(changes: List<Change>, last: Boolean = true): Applied = db.useWriterConnection { tx ->
         tx.immediateTransaction {
             val self = checkNotNull(dao.state()) { "Sync is not started" }
             execSQL("PRAGMA defer_foreign_keys = ON")
@@ -179,6 +183,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var clockAhead: Long? = null
             var newest = self.clock
             val touched = mutableSetOf<String>()
+            val written = mutableMapOf<Pair<String, String>, Change>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
                 .groupBy { it.table to it.pk }.values.map { same -> same.maxWith(compareBy<Change>({ it.ts }, { it.device })) }
@@ -246,17 +251,21 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 }
                 newest = maxOf(newest, ch.ts)
                 touched += ch.table
+                written[ch.table to pk] = ch
                 applied++
             }
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
-            val orphansRemoved = removeOrphans(this, touched)
+            val removed = removeOrphans(this, touched)
+            val orphansRemoved = if (last) removed.size else 0
+            val held = if (last) emptyList() else removed.mapNotNull { written[it] }
+            applied -= held.size
             usePrepared("UPDATE sync_state SET applying = 0, clock = MAX(clock, ?1) WHERE id = 0") { st ->
                 st.bindLong(1, newest)
                 st.step()
             }
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
-            mergeSameNamed(this)
-            Applied(applied, skipped, rejected, orphansRemoved, clockAhead)
+            if (last) mergeSameNamed(this)
+            Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
         }
     }
 
@@ -282,11 +291,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     // why: every FK cascades, so only a table the batch touched can hold a new orphan; the others are not scanned
-    private suspend fun removeOrphans(c: PooledConnection, tables: Set<String>): Int {
+    private suspend fun removeOrphans(c: PooledConnection, tables: Set<String>): List<Pair<String, String>> {
         val orphans = tables.flatMap { table ->
             c.usePrepared("PRAGMA foreign_key_check(${quoted(table)})") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
         }.distinct()
-        orphans.forEach { (table, rowid) ->
+        return orphans.mapNotNull { (table, rowid) ->
             val key = c.usePrepared("SELECT json_array(" + columns(c, table).pk.joinToString { quoted(it) } + ") FROM ${quoted(table)} WHERE rowid = ?1") { st ->
                 st.bindLong(1, rowid)
                 if (st.step()) st.getText(0) else null
@@ -302,8 +311,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.step()
                 }
             }
+            key?.let { table to it }
         }
-        return orphans.size
     }
 
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */

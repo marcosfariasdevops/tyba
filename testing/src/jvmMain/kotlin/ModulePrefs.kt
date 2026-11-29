@@ -208,6 +208,7 @@ private val samples: Map<String, Any> by lazy {
         workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID).key to PageGap.LARGE,
         DeviceNamePref.key to "Desk",
         "device.sync.refetch" to mapOf("peer" to setOf(SyncType.HISTORY, SyncType.FEED)),
+        "device.sync.refetch.from" to mapOf("peer" to mapOf("history" to 5L)),
         "device.sync.seen" to mapOf("peer" to 1_234L),
         "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
         relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
