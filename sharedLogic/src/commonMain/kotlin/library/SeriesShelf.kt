@@ -5,7 +5,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -63,6 +66,8 @@ public data class ShelfVolume(
     val started: Boolean,
     /** The cover art: a source section's thumbnail, else its first chapter's; null means the series poster. Own covers are the UI's (ADR 0081). */
     val art: String?,
+    /** Its chapters as rows: the translations of one entry together, over every page loaded so far (ADR 0119). */
+    val entries: List<EntryTranslations>,
 ) {
     val id: String get() = volume.id
 }
@@ -89,6 +94,12 @@ public data class ShelfState(
     /** The global per-group size pref's value, for the Organize dialog's "Default" label. */
     val blockSize: Int = VolumeBlockPref.default,
 ) {
+    /** Rows picked: an entry counts once however many of its translations are selected. */
+    val selectedEntries: Int get() {
+        val picked = selected.toSet()
+        return open?.entries?.count { e -> e.itemIds.any { it in picked } } ?: 0
+    }
+
     /** The work has no chapters at all: every volume is known and empty. */
     val noEntries: Boolean get() = volumes.isEmpty() || volumes.all { it.complete == true && it.chapters.isEmpty() && !it.more }
 }
@@ -108,6 +119,7 @@ private data class Raw(
     val walkError: String? = null,
     val chosen: String? = null,
     val selected: List<String> = emptyList(),
+    val languages: List<String> = emptyList(),
 )
 
 /**
@@ -133,6 +145,11 @@ public class SeriesShelf internal constructor(
     public val state: StateFlow<ShelfState> = raw.map { shelfOf(it) }.stateIn(scope, SharingStarted.Eagerly, shelfOf(raw.value))
 
     init {
+        scope.launch {
+            combine(library.pref(workLanguagesPref(source, series.id)), library.pref(ReadingLanguagesPref)) { _, _ -> library.languageOrder(source, series.id, series.languages) }
+                .distinctUntilChanged()
+                .collect { o -> raw.update { it.copy(languages = o) } }
+        }
         scope.launch { library.customVolumes(source, series.id).collect { c -> raw.update { it.copy(custom = c) } } }
         scope.launch { library.pref(blockPrefOf(series.type)).collect { b -> raw.update { it.copy(blockSize = b) } } }
         scope.launch { library.seriesGrouping(source, series.id).collect { g -> raw.update { it.copy(grouping = g) } } }
@@ -189,6 +206,15 @@ public class SeriesShelf internal constructor(
     public fun toggle(itemId: String) {
         if (!selectable) return
         raw.update { it.copy(selected = if (itemId in it.selected) it.selected - itemId else it.selected + itemId) }
+    }
+
+    /** Picks or unpicks every translation of [entry]; does nothing when the shelf is not selectable. */
+    public fun toggle(entry: EntryTranslations) {
+        if (!selectable) return
+        raw.update {
+            val ids = entry.itemIds
+            it.copy(selected = if (ids.any { id -> id in it.selected }) it.selected - ids.toSet() else it.selected + ids.filter { id -> id !in it.selected })
+        }
     }
 
     public fun clearSelection() {
@@ -291,7 +317,9 @@ public class SeriesShelf internal constructor(
             // why: a series opens on the volume holding the entry to continue, the way a reader picks up a book where they left it
             ?: resume?.let { c -> shelf.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == c.entry?.sectionId else c.itemId in it.volume.itemIds } }
             ?: shelf.firstOrNull()
-        val first = (sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().firstOrNull { it.openable }) ?: walked.orEmpty().firstOrNull { it.openable }
+        // why: Read starts with the first translation in the language order (ADR 0119), from the first page, else the walk
+        val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
+        val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
             shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize,
         )
@@ -312,16 +340,17 @@ public class SeriesShelf internal constructor(
             VolumeKind.BLOCK -> VolumeTitle.Range(if (numbers.isEmpty()) (v.number ?: 1).toString() else chapterRanges(numbers))
             VolumeKind.LOOSE -> VolumeTitle.Other
         }
-        val count = if (isSource) (if (complete == true) chapters.size else section?.entryCount) else v.itemIds.size
+        val entries = chapters.byEntry(r.languages)
+        val count = if (isSource) (if (complete == true) entries.size else section?.entryCount) else entries.size
         val (finished, started) = if (isSource) {
-            r.reads[v.id].let { (it?.finished ?: 0) to (it?.started == true) }
+            r.reads[v.id].let { (it?.finished ?: 0).let { f -> if (count != null) minOf(f, count) else f } to (it?.started == true) }
         } else {
-            v.itemIds.count { r.progress[it]?.finished == true } to v.itemIds.any { r.progress[it]?.finished == false }
+            entries.count { r.progress[it.shown.id]?.finished == true } to entries.any { r.progress[it.shown.id]?.finished == false }
         }
         return ShelfVolume(
             v, title, custom, chapters, complete, page?.walk?.cursor != null, page?.error, count,
             numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },
-            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail,
+            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries,
         )
     }
 }
