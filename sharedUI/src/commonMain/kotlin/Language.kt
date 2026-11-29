@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 internal const val LANGUAGE_SETTING = "device.language"
 
 // why: the languages most platforms caption, translate or dub into; the app's own language is always offered first
-private val CAPTION_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
+internal val CAPTION_LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "sv", "th", "tr", "uk", "vi", "zh")
 
 // why: native names, so someone stuck in a language they cannot read still finds their own
 internal val Languages = listOf("en" to "English", "pt-BR" to "Português (Brasil)", "zh-CN" to "简体中文")
