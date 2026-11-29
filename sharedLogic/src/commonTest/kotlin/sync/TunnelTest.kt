@@ -11,7 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -35,32 +37,26 @@ import kotlin.test.assertTrue
 private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
     val sync = if (dial == null) {
-        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
+        SyncService(library, platformName = name, port = 0)
     } else {
-        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
+        SyncService(library, platformName = name, port = 0, tunnelDial = dial)
     }
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
 
-private suspend fun <T> soon(block: suspend () -> T?): T = withTimeout(10_000) {
-    while (true) {
-        block()?.let { return@withTimeout it }
-        kotlinx.coroutines.delay(50)
-    }
-    @Suppress("UNREACHABLE_CODE")
-    error("unreachable")
-}
+// why: guards the wait on an event; pairing and the first connect run real TLS on loopback, which is slow on a loaded machine
+private suspend fun <T, R : Any> StateFlow<T>.await(pick: (T) -> R?): R = withTimeout(30_000) { mapNotNull(pick).first() }
 
 private suspend fun pair(a: RelayNode, b: RelayNode) {
     b.sync.openPairing()
     a.sync.pair(b.address())
-    val codeA = soon { a.sync.pairing.value as? PairingState.Compare }
-    val codeB = soon { b.sync.pairing.value as? PairingState.Compare }
+    val codeA = a.sync.pairing.await { it as? PairingState.Compare }
+    val codeB = b.sync.pairing.await { it as? PairingState.Compare }
     a.sync.answer(codeA.peerId, true)
     b.sync.answer(codeB.peerId, true)
-    soon { a.sync.pairing.value as? PairingState.Paired }
-    soon { b.sync.pairing.value as? PairingState.Paired }
+    a.sync.pairing.await { it as? PairingState.Paired }
+    b.sync.pairing.await { it as? PairingState.Paired }
 }
 
 /** A server that answers every connection by sending back what it reads, reversed in blocks of four bytes. */
@@ -137,7 +133,8 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val aid = a.id()
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val up = a.sync.openTunnel(bid, "media.example", 443)
         up.socket.use { s ->
             threads.run {
@@ -145,12 +142,12 @@ class TunnelTest {
                 s.getOutputStream().flush()
                 assertEquals("dcbazyxw", String(up.input.readNBytes(8)))
             }
-            assertEquals(1, soon { b.sync.tunnels.value[a.id()] })
+            assertEquals(1, b.sync.tunnels.await { it[aid] })
             assertEquals(1, b.sync.overview().first { o -> o.peers.any { it.tunnels == 1 } }.peers.single().tunnels)
             assertTrue(a.sync.overview().first { o -> o.peers.any { it.relays } }.peers.single().relays)
         }
         assertEquals("media.example" to 443, dialed)
-        assertTrue(soon { b.sync.tunnels.value.takeIf { it.isEmpty() } }.isEmpty())
+        assertTrue(b.sync.tunnels.await { it.takeIf { m -> m.isEmpty() } }.isEmpty())
     }
 
     // why: reads the tunnel's upstream until it ends; a read timeout would mean the relaying peer kept the tunnel open
@@ -166,9 +163,10 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val aid = a.id()
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val up = a.sync.openTunnel(bid, "media.example", 443)
-        soon { b.sync.tunnels.value[a.id()] }
+        b.sync.tunnels.await { it[aid] }
         b.sync.remove(a.id())
         assertTunnelEnds(up)
         up.socket.close()
@@ -180,9 +178,10 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        val aid = a.id()
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val up = a.sync.openTunnel(bid, "media.example", 443)
-        soon { b.sync.tunnels.value[a.id()] }
+        b.sync.tunnels.await { it[aid] }
         b.library.set(RelayOnPref, false)
         assertTunnelEnds(up)
         up.socket.close()
@@ -194,9 +193,9 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         b.library.syncHost.relayAllowed.value = false
-        soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> !o.relay } }
         assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
         assertEquals(null, dialed)
     }
@@ -207,9 +206,9 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         b.library.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "127.0.0.1", 9050))
-        soon { a.sync.offers.value[bid]?.takeIf { !it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> !o.relay } }
         assertEquals(BYE_RELAY_OFF, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "media.example", 443) }.reason)
         assertEquals(null, dialed)
     }
@@ -220,7 +219,7 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "127.0.0.1", 443) }.reason)
         assertEquals(BYE_REFUSED, assertFailsWith<TunnelException> { a.sync.openTunnel(bid, "localhost", 443) }.reason)
     }
@@ -242,7 +241,7 @@ class TunnelTest {
         b.library.set(RelayOnPref, true)
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid]?.takeIf { it.relay } }
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
         val relay = a.sync.relayProxy(bid)
         assertEquals("Desktop", relay.deviceName)
         val body = threads.run { relay.okHttp.newCall(Request.Builder().url("http://feeds.example/a?b=1").build()).execute().use { it.body.string() } }
@@ -257,7 +256,7 @@ class TunnelTest {
         val b = node("Desktop")
         pair(a, b)
         val bid = b.id()
-        soon { a.sync.offers.value[bid] }
+        a.sync.offers.await { it[bid] }
         val relay = a.sync.relayProxy(bid)
         threads.run {
             assertFailsWith<java.io.IOException> { relay.okHttp.newCall(Request.Builder().url("https://media.example/x").build()).execute() }
