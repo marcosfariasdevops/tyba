@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -58,6 +61,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,12 +85,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
@@ -361,11 +368,26 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
 }
 
 // why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(library: Library, section: SettingsSection?, onSection: (SettingsSection?) -> Unit, onBack: (() -> Unit)?) {
     val title = stringResource(Res.string.nav_settings)
     val search = rememberBarSearch()
+    var armed by remember { mutableStateOf(false) }
+    val searchOpen = search.state.targetValue == SearchBarValue.Expanded
+    DisposableEffect(searchOpen) {
+        if (!searchOpen) armed = false
+        onDispose {}
+    }
+    // why: Android hands focus to the first focusable node when the screen appears, which is this field; only a tap (or the expanded view) may focus it
+    val searchField = Modifier.testTag("settings-search")
+        .focusProperties { canFocus = armed || searchOpen }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                armed = true
+            }
+        }
     val scroll = rememberBarScroll(BarKind.Search)
     val window = LocalShell.current.window
     val margin = window.windowMargin
@@ -387,7 +409,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
         }
     }
 
-    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = Modifier.testTag("settings-search"), clearOnCollapse = true) {
+    val searchSpec = search.spec(stringResource(Res.string.settings_search), fieldModifier = searchField, clearOnCollapse = true) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
             SettingsSearchResults(search.query, pick)
@@ -397,7 +419,8 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     inner.inAppBar = !multiPane
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
+        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
             // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
             if (multiPane) {
                 AppBar(title, onBack, search = searchSpec, scroll = scroll)
@@ -413,7 +436,7 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                 anchors = SettingsPaneAnchors,
                 info = window,
                 list = {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
                         if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
                         // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
                         val category = (section ?: SettingsSection.entries.first()).category

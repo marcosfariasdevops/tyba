@@ -46,7 +46,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0040](0040-linked-creator-matching.md) | Linked creators suggest links, show one copy per video and prefer a source | Accepted |
 | [0041](0041-content-language.md) | Titles and descriptions in a preferred language | Accepted |
 | [0042](0042-group-exclusions.md) | A rule group can leave out the channels of other groups | Accepted |
-| [0043](0043-history-retention.md) | History retention and per-source recording | Accepted |
+| [0043](0043-history-retention.md) | History retention and per-source recording | Accepted, partly superseded |
 | [0044](0044-player-gesture-levels.md) | Fullscreen gestures by thirds, and app-only or system levels | Accepted |
 | [0045](0045-feed-view-button-and-rail-card.md) | One View button on the feed, and a rounded content card in the rail layout | Accepted |
 | [0046](0046-material3-adaptive-feed-first.md) | Material 3 Adaptive, feed first | Accepted |
@@ -116,3 +116,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0110](0110-one-gate-for-every-module.md) | One gate for every module | Accepted |
 | [0111](0111-drop-mstack.md) | Drop mstack | Accepted |
 | [0112](0112-android-10-minimum-for-tls-1-3-sync.md) | Android 10 minimum for TLS 1.3 sync | Accepted |
+| [0113](0113-sync-log-follows-the-tables.md) | The sync log follows the tables | Accepted |

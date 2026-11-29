@@ -29,6 +29,7 @@
     <string name="pair_address">Or its address</string>
     <string name="pair_link_confirm">Pair with %1$s at %2$s?</string>
     <string name="pair_link_confirm_action">Pair</string>
+    <string name="pair_link_invalid">This pairing link is not valid</string>
     <string name="pair_action">Pair</string>
     <string name="pair_connecting">Connecting to %1$s…</string>
     <string name="pair_compare">Does %1$s show this code?</string>

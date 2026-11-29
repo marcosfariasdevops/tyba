@@ -46,6 +46,35 @@ class FeedDensityTest {
     }
 
     @Test
+    fun aPhoneGridFitsTwoColumns() {
+        assertEquals(2, maxColumns(false, 360))
+        assertEquals(2, maxColumns(false, 300))
+        assertEquals(1, maxColumns(false, 299))
+        assertEquals(1, maxColumns(false, 100))
+        assertEquals(2, maxColumns(false, 411))
+        assertEquals(6, maxColumns(false, 1360))
+    }
+
+    @Test
+    fun aPhoneKeepsAChosenSecondColumn() {
+        assertEquals(2, feedColumns(grid(2), 360))
+        assertEquals(2, feedColumns(grid(4), 360))
+        assertEquals(1, feedColumns(grid(1), 360))
+        assertEquals(1, feedColumns(grid(3), 100))
+    }
+
+    @Test
+    fun everyScreenFitsTwoColumnsOnAPhone() {
+        for (screen in LayoutScreen.entries) assertTrue(screen.maxColumnsFor(false, 360) >= 2, screen.name)
+    }
+
+    @Test
+    fun aPhoneListStaysOneColumn() {
+        assertEquals(1, maxColumns(true, 360))
+        assertEquals(1, maxColumns(true, 411))
+    }
+
+    @Test
     fun roundTripsAndReadsTheOldNames() {
         listOf(FeedDensity.AUTO, FeedDensity.LIST, grid(3), list(2)).forEach { assertEquals(it, parseFeedDensity(it.encode())) }
         assertEquals(FeedDensity.LIST, parseFeedDensity("LIST"))

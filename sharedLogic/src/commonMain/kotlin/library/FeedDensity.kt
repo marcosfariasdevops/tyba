@@ -67,8 +67,16 @@ public fun parseFeedDensity(value: String?, default: FeedDensity = FeedDensity.A
     return FeedDensity(mode == "LIST", columns)
 }
 
-/** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp, list rows no narrower than ~360dp. */
-public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int = if (list) (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST) else (widthDp / minCardDp).coerceIn(1, FEED_MAX_GRID)
+/** The narrowest window, in dp, that still fits two grid columns: every phone, in portrait too. */
+public const val FEED_TWO_COLUMN_DP: Int = 300
+
+/** The most columns that stay comfortable in [widthDp]: cards no narrower than ~200dp but two columns from 300dp, list rows no narrower than ~360dp. */
+public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CARD_DP): Int = if (list) {
+    (widthDp / LIST_MIN_COLUMN_DP).coerceIn(1, FEED_MAX_LIST)
+} else {
+    // why: a phone in portrait is 360-412dp wide; two compact cards fit, so the column slider must not vanish there (#396)
+    (widthDp / minCardDp).coerceIn(if (widthDp >= FEED_TWO_COLUMN_DP) 2 else 1, FEED_MAX_GRID)
+}
 
 /** Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns]. */
 public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))

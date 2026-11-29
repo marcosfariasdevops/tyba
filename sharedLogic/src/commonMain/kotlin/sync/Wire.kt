@@ -60,9 +60,13 @@ public sealed interface Message {
     @SerialName("changes")
     public data class Changes(val changes: List<Change>, val more: Boolean, val upTo: Long, val remaining: Long = 0, val fullTable: String? = null) : Message
 
+    /**
+     * What the sender plays. [ageMillis]: how long before sending [RemotePlayback.atMillis] was, on the sender's clock; the receiver dates
+     * the playback that long before its own now. Null from a version before it was sent: the receiver dates it on arrival.
+     */
     @Serializable
     @SerialName("now")
-    public data class Now(val state: RemotePlayback?) : Message
+    public data class Now(val state: RemotePlayback?, val ageMillis: Long? = null) : Message
 
     @Serializable
     @SerialName("commit")
@@ -135,7 +139,7 @@ public data class WireItem(
 
 public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails)
 
-/** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the sender's clock. */
+/** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the clock of the device that holds it (the sender's when sent, the receiver's once received, see [Message.Now]). */
 @Serializable
 public data class RemotePlayback(
     val deviceId: String,

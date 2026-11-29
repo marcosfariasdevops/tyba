@@ -193,6 +193,69 @@ class AdmittedPeersTest {
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
+    @Test fun aReconnectWhileBothPlayPausesNeither() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        suspend fun settle(positionA: Long, positionB: Long) {
+            a.admitted.publish(RemotePlayback("a", "A", item, positionA, playing = true, atMillis = System.currentTimeMillis()))
+            b.admitted.publish(RemotePlayback("b", "B", item, positionB, playing = true, atMillis = System.currentTimeMillis()))
+            soon { b.records.remote.value["a"]?.takeIf { it.positionMillis == positionA } }
+            soon { a.records.remote.value["b"]?.takeIf { it.positionMillis == positionB } }
+        }
+        a.admitted.publish(RemotePlayback("a", "A", item, 1_000, playing = true, atMillis = System.currentTimeMillis()))
+        b.admitted.publish(RemotePlayback("b", "B", item, 2_000, playing = true, atMillis = System.currentTimeMillis()))
+        val first = Pipe()
+        val jobs = listOf(
+            scope.launch { a.admitted.sync(first.a, "b", hello("B")) { true } },
+            scope.launch { b.admitted.sync(first.b, "a", hello("A")) { true } },
+        )
+        settle(1_500, 2_500)
+        val pa = a.admitted.pauseRequests.value
+        val pb = b.admitted.pauseRequests.value
+        first.cut()
+        jobs.forEach { it.cancel() }
+        a.records.disconnected("b", current = true)
+        b.records.disconnected("a", current = true)
+        assertEquals(false, a.records.remote.value["b"]?.playing)
+        assertEquals(false, b.records.remote.value["a"]?.playing)
+        val second = Pipe()
+        scope.launch { a.admitted.sync(second.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(second.b, "a", hello("A")) { true } }
+        settle(3_000, 4_000)
+        assertEquals(pa, a.admitted.pauseRequests.value)
+        assertEquals(pb, b.admitted.pauseRequests.value)
+        second.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test fun aWeekOldPausedPlaybackIsDatedAWeekBack() = runBlocking<Unit> {
+        val week = 7 * 24 * 3_600_000L
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val pipe = Pipe()
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DB_VERSION) }
+        b.admitted.publish(RemotePlayback("b", "B", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 1_000, playing = false, atMillis = System.currentTimeMillis() - week))
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        val heard = soon { a.records.remote.value["b"] }
+        val age = System.currentTimeMillis() - heard.atMillis
+        assertTrue(age >= week && age < week + 10_000)
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
     private suspend fun repull(pausedPeer: Boolean): Map<String, Set<SyncType>> = coroutineScope {
         val a = peers("a", listOf("b"))
         val b = peers("b")

@@ -123,7 +123,7 @@ internal class SyncSession(
     /**
      * Runs the session with [peerId] over [channel] until the connection ends, exchanging what [selection] allows.
      * [onCaughtUp]: a batch of the peer's changes is applied and stored; the first one means this side has what the peer had when it
-     * connected (and the tables it asked in full). [onRemote]: the peer told what it plays. [onIncoming]: a page arrived, with how many
+     * connected (and the tables it asked in full). [onRemote]: the peer told what it plays, dated on this clock. [onIncoming]: a page arrived, with how many
      * changes of the batch came so far and how many still follow. [onSent]: this side sent the peer everything of [Selection.tables]
      * the peer takes, up to that `seq`. [onPull]: the peer said what it takes. [onCount]: changes sent to and applied from the peer, as they go.
      * [onFullPage]: a page of a full pull was stored: the table and the last `seq` of it that is stored, to resume from.
@@ -159,7 +159,7 @@ internal class SyncSession(
                 }
             }
             // why: a peer may still hold what this device played before handoff was turned off here
-            val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it)) } else channel.send(Message.Now(null)) }
+            val live = launch { if (selection.handoff) playback.collect { channel.send(Message.Now(it, it?.let { p -> (clock() - p.atMillis).coerceAtLeast(0) })) } else channel.send(Message.Now(null)) }
             val offers = launch { offer.collect { channel.send(it) } }
             channel.send(Message.Pull(peers.peer(peerId)?.cursor ?: 0, selection.tables.sorted(), selection.refetch.sorted(), selection.handoff, selection.fullFrom))
             try {
@@ -234,7 +234,8 @@ internal class SyncSession(
 
                 is Message.Pace -> channel.readTimeout(readTimeoutFor(m.pingEveryMillis))
 
-                is Message.Now -> if (selection.handoff) onRemote(m.state)
+                // why: the sender's clock may differ; its age, not its date, says how old the playback is
+                is Message.Now -> if (selection.handoff) onRemote(m.state?.let { s -> s.copy(atMillis = clock() - (m.ageMillis ?: 0L).coerceAtLeast(0)) })
 
                 is Message.Offer -> onOffer(m)
 
@@ -261,10 +262,11 @@ internal class SyncSession(
                     var from = asked.fullFrom[table] ?: 0L
                     val later = order.drop(i + 1).toSet()
                     while (true) {
-                        val page = store.after(from, peerId, pageSize, setOf(table))
+                        // why: a full pull replaces the receiver's copy of a type (ADR 0113), so it also carries the rows the receiver wrote itself
+                        val page = store.after(from, EVERY_DEVICE, pageSize, setOf(table))
                         if (page.isEmpty()) break
                         from = page.last().seq
-                        val left = store.count(from, peerId, setOf(table)) + store.count(0, peerId, later) + store.count(after, peerId, tables)
+                        val left = store.count(from, EVERY_DEVICE, setOf(table)) + store.count(0, EVERY_DEVICE, later) + store.count(after, peerId, tables)
                         channel.send(Message.Changes(page, more = true, upTo = after, remaining = left, fullTable = table))
                         onCount(page.size, 0)
                     }
@@ -288,3 +290,6 @@ internal class SyncSession(
         }
     }
 }
+
+/** Leaves out no device's changes, since no device id is empty. */
+private const val EVERY_DEVICE = ""

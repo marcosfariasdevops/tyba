@@ -137,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_failed_version
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_link_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_link_confirm_action
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_link_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_no_match
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_open
@@ -491,7 +492,7 @@ private fun ConnectionRows(library: Library) {
     if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
 }
 
-/** [request]: a link the platform pushed (ADR 0030); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once. */
+/** [request]: a link the platform pushed (ADR 0030); an opened one asks "Pair with ...?" before the server starts and dials, a scanned one pairs at once; a link that cannot be read shows an error and starts nothing. */
 @Composable
 internal fun PairDialog(library: Library, request: PairRequest? = null, onDismiss: () -> Unit) {
     val sync = library.deviceSync
@@ -506,15 +507,26 @@ internal fun PairDialog(library: Library, request: PairRequest? = null, onDismis
     val qr by produceState<PairLink?>(null, port) { value = sync.pairLink() }
     var checking by remember { mutableStateOf(false) }
     // why: a link opened from outside (a web page, another app) must not start the server and dial without the user's say
-    val asked = remember(request) { request?.takeIf { !it.scanned }?.let { PairLink.parse(it.link) } }
+    val link = remember(request) { request?.let { PairLink.parse(it.link) } }
+    val invalid = request != null && link == null
+    val asked = link.takeIf { request?.scanned == false }
     var confirmed by remember(request) { mutableStateOf(false) }
-    val started = asked == null || confirmed
+    val started = !invalid && (asked == null || confirmed)
     LaunchedEffect(started) {
         if (!started) return@LaunchedEffect
         sync.openPairing()
         if (request != null && (request.scanned || asked != null)) sync.pairTo(request.link)
     }
     DisposableEffect(Unit) { onDispose { sync.closePairing() } }
+    if (invalid) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(Res.string.pair_title), Modifier.semantics { heading() }) },
+            text = { Text(stringResource(Res.string.pair_link_invalid), Modifier.testTag("pair-invalid")) },
+            confirmButton = { TextButton(onDismiss, Modifier.testTag("pair-invalid-close")) { Text(stringResource(Res.string.pair_close)) } },
+        )
+        return
+    }
     if (asked != null && !confirmed) {
         AlertDialog(
             onDismissRequest = onDismiss,

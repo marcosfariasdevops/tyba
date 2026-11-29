@@ -77,27 +77,10 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 } else {
                     check(s.device == deviceId) { "This database already syncs as ${s.device}" }
                 }
-                for (t in Tables.synced) install(this, t)
+                installSync(syncSql())
                 mergeSameNamed(this)
             }
         }
-    }
-
-    private suspend fun install(c: PooledConnection, t: SyncedTable) {
-        val cols = columns(c, t.name)
-        val tag = triggerTag(t.name, cols)
-        val stale = c.usePrepared("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?1 ESCAPE '\\'") { st ->
-            st.bindText(1, triggerPrefix(t.name).replace("_", "\\_") + "%")
-            buildList { while (st.step()) add(st.getText(0)) }
-        }.filter { !it.startsWith(tag + "_") || it.removePrefix(tag + "_").length != 1 }
-        stale.forEach { c.execSQL("DROP TRIGGER IF EXISTS ${quoted(it)}") }
-        triggerSql(t, cols).forEach { c.execSQL(it) }
-        val base = seqBase(c)
-        c.usePrepared(seedSql(t, cols)) { st ->
-            st.bindLong(1, base)
-            st.step()
-        }
-        syncCounter(c)
     }
 
     private suspend fun seqBase(c: PooledConnection): Long = c.usePrepared("SELECT $SEQ_BASE") { st ->
@@ -161,10 +144,79 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val base = seqBase(this)
                 usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE tbl IN (SELECT value FROM json_each(?2))") { st ->
                     st.bindLong(1, base)
-                    st.bindText(2, kotlinx.serialization.json.JsonArray(tables.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString())
+                    st.bindText(2, jsonList(tables))
                     st.step()
                 }
                 syncCounter(this)
+            }
+        }
+    }
+
+    /**
+     * For a type turned back on after the tombstone lifetime (ADR 0113): this device's live entries of [tables] lose to any peer's row and are
+     * not sent (timestamp 0), and its tombstones of them get new numbers so they still go out.
+     */
+    public suspend fun distrust(tables: Set<String>) {
+        if (tables.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                usePrepared("UPDATE sync_log SET ts = 0 WHERE deleted = 0 AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                    st.bindText(1, jsonList(tables))
+                    st.step()
+                }
+                val base = seqBase(this)
+                usePrepared("UPDATE sync_log SET seq = seq + ?1 WHERE deleted = 1 AND tbl IN (SELECT value FROM json_each(?2))") { st ->
+                    st.bindLong(1, base)
+                    st.bindText(2, jsonList(tables))
+                    st.step()
+                }
+                syncCounter(this)
+            }
+        }
+    }
+
+    /**
+     * Settles the rows of [tables] whose entry is still distrusted, once [peer]'s full pull of them is in (ADR 0113). The pull carries every
+     * row the peer has, this device's own included, so a row [peer] wrote last and did not send was deleted by its author and goes, without
+     * a tombstone, children first. Every other distrusted row (written here or by a third device) has no proof it was deleted and is trusted
+     * again: it gets this device's next tick and new numbers, as a local edit would, so it goes out to every peer. Returns how many rows went.
+     */
+    internal suspend fun settleDistrusted(tables: Set<String>, peer: String): Int {
+        if (tables.isEmpty()) return 0
+        return db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                withoutSyncDeletes {
+                    var removed = 0
+                    val synced = Tables.synced.filter { it.name in tables }
+                    for (t in synced.asReversed()) {
+                        val cols = columns(this, t.name)
+                        val table = quoted(t.name)
+                        usePrepared("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrusted("L.")} AND L.device = ?1)") { st ->
+                            st.bindText(1, peer)
+                            st.step()
+                        }
+                        removed += usePrepared("SELECT changes()") { st ->
+                            st.step()
+                            st.getLong(0).toInt()
+                        }
+                    }
+                    execSQL(TICK)
+                    val base = seqBase(this)
+                    for (t in synced) {
+                        val cols = columns(this, t.name)
+                        execSQL(
+                            "UPDATE sync_log SET ts = (SELECT clock FROM sync_state WHERE id = 0), device = (SELECT device FROM sync_state WHERE id = 0), seq = seq + $base " +
+                                "WHERE tbl = '${t.name}' AND ${distrusted("")} AND pk IN (SELECT ${pkJson("R", cols)} FROM ${quoted(t.name)} R)",
+                        )
+                    }
+                    syncCounter(this)
+                    // why: entries whose row a cascade already took, or that never had one here
+                    usePrepared("DELETE FROM sync_log WHERE ${distrusted("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                        st.bindText(1, jsonList(tables))
+                        st.step()
+                    }
+                    removed
+                }
             }
         }
     }
@@ -208,6 +260,8 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                 val local = dao.entry(ch.table, pk)
                 if (local != null && !newer(ch, local)) {
                     skipped++
+                    // why: the peer deleted a row this device edited later; the cascade's child tombstones that follow would empty it, so its children are logged anew to win over them
+                    if (ch.deleted && !local.deleted) relogChildren(this, ch.table, pk)
                     continue
                 }
                 if (!accepts(this, ch, pk)) {
@@ -226,9 +280,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     }
                     null
                 } else {
+                    val present = runCatching { rowParser.parseToJsonElement(ch.row ?: "{}").jsonObject.keys }.getOrNull()
+                    if (present == null) {
+                        rejected++
+                        continue
+                    }
                     // why: a row that breaks a unique index other than the key (or a NOT NULL) is skipped, not fatal to the batch
                     val wrote = runCatching {
-                        usePrepared(upsertSql(ch.table, cols)) { st ->
+                        usePrepared(upsertSql(ch.table, cols, present)) { st ->
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
@@ -270,6 +329,36 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             // why: after the peer's rows and with the triggers on, so a same-named row it brought is merged here and the merge travels back
             if (last) mergeSameNamed(this)
             Applied(applied, skipped, rejected, orphansRemoved, clockAhead, held)
+        }
+    }
+
+    /** Logs the rows of every synced table that point at the row of [table] keyed [pk] anew, with this device's next tick and new numbers. */
+    private suspend fun relogChildren(c: PooledConnection, table: String, pk: String) {
+        val parent = columns(c, table)
+        for (t in Tables.synced) {
+            val keys = c.usePrepared("SELECT id, \"from\", \"to\" FROM pragma_foreign_key_list(?1) WHERE \"table\" = ?2") { st ->
+                st.bindText(1, t.name)
+                st.bindText(2, table)
+                buildList { while (st.step()) add(Triple(st.getLong(0), st.getText(1), st.getText(2))) }
+            }.groupBy({ it.first }, { it.second to it.third })
+            if (keys.isEmpty()) continue
+            val cols = columns(c, t.name)
+            for (pairs in keys.values) {
+                c.execSQL(TICK)
+                val base = seqBase(c)
+                val joins = pairs.joinToString("") { (from, to) -> " AND R.${quoted(to)} = C.${quoted(from)}" }
+                c.usePrepared(
+                    "INSERT INTO sync_log (tbl, pk, ts, device, deleted, seq, row) SELECT '${t.name}', ${pkJson("C", cols)}, " +
+                        "(SELECT clock FROM sync_state WHERE id = 0), (SELECT device FROM sync_state WHERE id = 0), 0, ?2 + ROW_NUMBER() OVER (), ${rowJson("C", cols)} " +
+                        "FROM ${quoted(t.name)} C WHERE EXISTS (SELECT 1 FROM ${quoted(table)} R WHERE ${pkMatch(parent)}$joins)${t.keepFor("C")} " +
+                        "ON CONFLICT (tbl, pk) DO UPDATE SET ts = excluded.ts, device = excluded.device, deleted = 0, seq = excluded.seq, row = excluded.row",
+                ) { st ->
+                    st.bindText(1, pk)
+                    st.bindLong(2, base)
+                    st.step()
+                }
+                syncCounter(c)
+            }
         }
     }
 
@@ -392,6 +481,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     internal suspend fun logged(table: String, pk: String): SyncLogEntry? = dao.entry(table, pk)
 }
+
+private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+/** A distrusted live entry (ADR 0113); [prefix] is the log's alias with its dot, or empty. */
+private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000
