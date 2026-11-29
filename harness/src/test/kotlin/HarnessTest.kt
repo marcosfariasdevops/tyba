@@ -2,9 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.harness
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
@@ -51,6 +53,41 @@ class HarnessTest {
         assertTrue("unrecorded request" in e.message.orEmpty())
         val changed = VerifiedExtension(MANIFEST, BUNDLE.replace("title: q", "title: q + '!'"))
         assertFailsWith<ReplayFailure> { replay(changed, rec) }
+    }
+
+    private val selfHosted = Manifest(
+        "test.self",
+        "Self",
+        "1.0.0",
+        "1.33.0",
+        emptyList(),
+        setOf(Capability.SEARCH),
+        userDomains = true,
+        settings = listOf(SettingSpec("server", "server", "Server"), SettingSpec("password", "secret", "Password")),
+    )
+
+    @Test fun aSecretSettingStaysOutOfTheRecordingAndReplayTakesIt() = runTest {
+        val secretBundle = """globalThis.extension = { async search(q) { const r = await http.get("https://example.org/s?pw=" + settings.get("password")); return { items: [{ id: r.body, type: "video", title: q, url: "https://example.org/v" }] }; } };"""
+        val secretExt = VerifiedExtension(selfHosted.copy(domains = listOf("example.org")), secretBundle)
+        val rec = record(secretExt, "search", listOf("cats"), live, settings = mapOf("password" to "pw"))
+        assertTrue("password" !in rec.settings)
+        assertFailsWith<ReplayFailure> { replay(secretExt, rec) }
+        replay(secretExt, rec, mapOf("password" to "pw"))
+    }
+
+    @Test fun aServerSettingGrantsItsHostWhileRecording() = runTest {
+        val serverBundle = """globalThis.extension = { async search(q) { const r = await http.get(settings.get("server") + "/s?q=" + q); return { items: [{ id: r.body, type: "video", title: q, url: "https://example.org/v" }] }; } };"""
+        val serverExt = VerifiedExtension(selfHosted, serverBundle)
+        val rec = record(serverExt, "search", listOf("cats"), live, settings = mapOf("server" to "http://nas:8096"))
+        assertEquals("http://nas:8096/s?q=cats", rec.exchanges.single().request.url)
+        replay(serverExt, rec)
+    }
+
+    @Test fun checkedSettingsRefusesUnknownKeysAndBadServers() {
+        val ok = mapOf("server" to "http://nas:8096", "password" to "pw")
+        assertEquals(ok, checkedSettings(selfHosted, ok))
+        assertFailsWith<IllegalArgumentException> { checkedSettings(selfHosted, mapOf("other" to "x")) }
+        assertFailsWith<ExtensionRejected> { checkedSettings(selfHosted, mapOf("server" to "nas:8096")) }
     }
 
     @Test fun segmentsFixtureRecordsAndReplays() = runTest {
