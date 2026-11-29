@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OfficialRepoRemovedPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -61,6 +63,22 @@ class StartupTest {
         val notices = withTimeout(10_000) { l.startupNotices.take(3).toList() }
         assertEquals(listOf(StartupNotice.CategoriesSplit, StartupNotice.RefreshFailed(1), StartupNotice.NoExtension(1)), notices)
         assertEquals(null, l.db.groups().get(edited)!!.autoCategory)
+    }
+
+    @Test fun theOfficialRepoIsPreAddedAtStart() = startupTest { scope ->
+        val l = testLibrary()
+        l.start(scope, backupFolder = MemoryBackupFolder())
+        val repos = withTimeout(10_000) { l.db.extensions().observeRepos().first { it.isNotEmpty() } }
+        assertEquals(listOf(OFFICIAL_REPO_URL), repos.map { it.url })
+    }
+
+    @Test fun aRemovedOfficialRepoIsNotAddedAtStart() = startupTest { scope ->
+        val l = testLibrary()
+        l.set(OfficialRepoRemovedPref, true)
+        l.start(scope, backupFolder = MemoryBackupFolder())
+        // the seed is the first step of the start-up job: once the tracking seed after it has run, the official seed has run too
+        withTimeout(10_000) { l.pref(TrackingSeededPref).first { it } }
+        assertEquals(emptyList(), l.db.extensions().listRepos())
     }
 
     @Test fun aRefreshReportedFromAScreenOutlivesTheScreen() = startupTest { screen ->

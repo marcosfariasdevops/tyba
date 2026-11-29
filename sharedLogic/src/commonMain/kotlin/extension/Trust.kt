@@ -5,11 +5,17 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BGrant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
@@ -25,6 +31,30 @@ private val DOMAIN = Regex("localhost|([a-z0-9-]+\\.)+[a-z0-9-]+")
 
 // why: extensions.repoUrl is a foreign key to repos, so manual installs hang off a keyless row that is never fetched (ADR 0009)
 public const val LOCAL_REPO: String = "local:"
+
+/**
+ * The official extension repo (ADR 0120): pre-added with this pinned key, so it never asks for trust on first use.
+ * The key is release-critical: rotating it means an app release.
+ */
+public const val OFFICIAL_REPO_URL: String = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
+
+/** The Ed25519 public key (base64) of [OFFICIAL_REPO_URL]; see ADR 0120. */
+public const val OFFICIAL_REPO_KEY: String = "YWMBT5N16kYiNiggoVWeCOisk4KEmsg5DGfS5k+fG6E="
+
+// why: a removal is the user's choice on this device and must survive upgrades; device-scoped, so neither synced nor backed up
+internal val OfficialRepoRemovedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}repos.officialRemoved", PrefScope.DEVICE, false)
+
+/** Adds the official repo unless the user removed it; an existing row is kept. */
+public suspend fun Library.seedOfficialRepo() {
+    if (prefValue(OfficialRepoRemovedPref)) return
+    db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, clock())))
+}
+
+/** Re-adds the official repo after the user removed it. */
+public suspend fun Library.addOfficialRepo() {
+    set(OfficialRepoRemovedPref, false)
+    seedOfficialRepo()
+}
 
 public val Repo.isLocal: Boolean get() = url == LOCAL_REPO
 public val InstalledExtension.isLocal: Boolean get() = repoUrl == LOCAL_REPO
@@ -47,7 +77,7 @@ public suspend fun Library.trustRepo(preview: RepoPreview) {
     when (preview.key) {
         KeyCheck.Mismatch -> throw ExtensionRejected("repo key changed; remove and re-add the repo")
         is KeyCheck.FirstUse -> db.extensions().insertRepos(listOf(Repo(preview.url, preview.index.publicKey, clock())))
-        KeyCheck.Trusted -> {}
+        KeyCheck.Trusted -> if (preview.url == OFFICIAL_REPO_URL && db.extensions().repo(preview.url) == null) addOfficialRepo()
     }
 }
 
@@ -107,6 +137,7 @@ internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
 
 public suspend fun Library.removeRepo(url: String): Unit = db.useWriterConnection { tx ->
     tx.immediateTransaction { dropRepo(db.extensions(), url) }
+    if (url == OFFICIAL_REPO_URL) set(OfficialRepoRemovedPref, true)
 }
 
 // the FK cascades the repo's extensions and their store
@@ -183,6 +214,8 @@ internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo>
     // why: a backup is untrusted input; an http or odd-shaped url must not be pinned by "trusted by default"
     if (runCatching { normalizeRepoUrl(r.url) }.getOrNull() != r.url) return@mapNotNull null
     val presented = runCatching { decodeKey(r.publicKey) }.getOrNull() ?: return@mapNotNull null
+    // why: a backup is untrusted input and must not pin another key for the official URL
+    if (r.url == OFFICIAL_REPO_URL && !presented.contentEquals(decodeKey(OFFICIAL_REPO_KEY))) return@mapNotNull null
     val pinned = db.extensions().repo(r.url)?.publicKey?.let(::decodeKey)
     val status = when (checkRepoKey(pinned, presented)) {
         is KeyCheck.FirstUse -> RepoRestore.NEW
