@@ -72,7 +72,8 @@ class SyncServiceTest {
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
         (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
-            soTimeout = 5_000
+            // why: room for five TLS handshakes on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
+            soTimeout = 10_000
             startHandshake()
         }
     }
