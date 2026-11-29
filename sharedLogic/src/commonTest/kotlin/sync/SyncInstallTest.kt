@@ -19,6 +19,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private fun open(file: File): TybaDatabase = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
@@ -69,6 +70,23 @@ class SyncInstallTest {
         val id = db.playlists().insert(Playlist(name = "New"))
         val entry = assertNotNull(SyncStore(db).logged("playlists", "[$id]"))
         assertTrue(checkNotNull(entry.row).contains(""""name":"New""""))
+        db.close()
+        file.delete()
+    }
+
+    @Test fun aMissingSyncedTableRollsTheInstallBackWithoutFailingTheOpen() = runBlocking<Unit> {
+        val file = File.createTempFile("tyba-sync", ".db").also { it.delete() }
+        val first = open(file)
+        SyncStore(first).start("a")
+        first.dropTriggers("playlists")
+        first.exec("DROP TABLE custom_volumes")
+        first.close()
+
+        val db = open(file)
+        val id = db.playlists().insert(Playlist(name = "New"))
+        assertEquals("New", db.playlists().get(id)?.name)
+        // why: the install stopped at the missing table and was rolled back, so the playlists triggers are still missing
+        assertNull(SyncStore(db).logged("playlists", "[$id]"))
         db.close()
         file.delete()
     }

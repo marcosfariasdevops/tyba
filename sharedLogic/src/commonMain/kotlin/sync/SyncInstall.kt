@@ -136,11 +136,18 @@ internal fun installSyncOnOpen(connection: SQLiteConnection) {
         runBlocking { installSync(connection.syncSql()) }
         connection.execSQL("RELEASE sync_install")
     } catch (e: SQLiteException) {
-        // why: the open must not fail over this; SyncStore.start installs again
-        connection.execSQL("ROLLBACK TO sync_install")
-        connection.execSQL("RELEASE sync_install")
-        CrashReports.error("sync-install", e)
+        rollBackInstall(connection, e)
+    } catch (e: IllegalStateException) {
+        // why: columns() checks that each synced table exists
+        rollBackInstall(connection, e)
     }
+}
+
+/** Undoes a failed [installSyncOnOpen] and logs [e]; the open must not fail over it, since SyncStore.start installs again. */
+private fun rollBackInstall(connection: SQLiteConnection, e: Exception) {
+    connection.execSQL("ROLLBACK TO sync_install")
+    connection.execSQL("RELEASE sync_install")
+    CrashReports.error("sync-install", e)
 }
 
 /** Installs the sync triggers when the database opens, before any write, so a migration's rebuilt tables log from the first write (#361). */
