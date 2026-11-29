@@ -264,7 +264,7 @@ class SyncSelectionTest {
         assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$id]" && it.deleted })
     }
 
-    @Test fun theFullPullDropsWhatThePeerDidNotSend() = runTest {
+    @Test fun theFullPullDropsOnlyWhatThePeerWroteAndDidNotSend() = runTest {
         val sw = started()
         val peer = testLibrary()
         val peerStore = SyncStore(peer.db).also { it.start("peer") }
@@ -285,9 +285,60 @@ class SyncSelectionTest {
         assertNull(sw.library.db.playlists().get(p2))
         assertNull(sw.store.logged("playlists", "[$p2]"))
         assertTrue(sw.store.after(0, "x", limit = 1_000).none { it.pk == "[$p2]" })
-        // why: a full pull also carries this device's own rows (ADR 0113), so its own row the peer did not send was deleted elsewhere too
-        assertNull(sw.library.db.playlists().get(p3))
-        assertNull(sw.store.logged("playlists", "[$p3]"))
+        // why: no proof the peer deleted a row this device wrote, so it is trusted again and sent rather than lost (ADR 0113)
+        assertEquals("P3", sw.library.db.playlists().get(p3)?.name)
+        assertTrue(sw.playlistEntry(p3).ts > 0)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$p3]" && !it.deleted })
+    }
+
+    @Test fun aFreshEmptyPeersFullPullDeletesNothingAndGetsTheRows() = runTest {
+        val sw = started()
+        val mine = sw.library.createPlaylist("Mine")
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+        val before = sw.playlistEntry(mine)
+        assertEquals(0, before.ts)
+
+        sw.selection.exchange("peer").caughtUp(everything)
+
+        assertEquals("Mine", sw.library.db.playlists().get(mine)?.name)
+        val after = sw.playlistEntry(mine)
+        assertEquals("me", after.device)
+        assertTrue(after.ts > 0)
+        assertTrue(after.seq > before.seq)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$mine]" })
+    }
+
+    @Test fun aThirdDevicesRowIsKeptAndSentAgain() = runTest {
+        val sw = started()
+        val third = testLibrary()
+        val thirdStore = SyncStore(third.db).also { it.start("third") }
+        val p = third.createPlaylist("Theirs")
+        sw.store.apply(thirdStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+
+        sw.selection.exchange("peer").caughtUp(everything)
+
+        assertEquals("Theirs", sw.library.db.playlists().get(p)?.name)
+        assertEquals("me", sw.playlistEntry(p).device)
+        assertTrue(sw.store.after(0, "third", limit = 1_000).any { it.table == "playlists" && it.pk == "[$p]" })
+    }
+
+    @Test fun onlyTheFirstPeerToCatchUpSettlesTheDistrustedRows() = runTest {
+        val sw = Switches(members = listOf("peer", "other")).also { it.store.start("me") }
+        val other = testLibrary()
+        val otherStore = SyncStore(other.db).also { it.start("other") }
+        val p = other.createPlaylist("FromOther")
+        sw.store.apply(otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
+        sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
+
+        sw.selection.exchange("peer").caughtUp(everything)
+        val settled = sw.playlistEntry(p)
+        sw.selection.exchange("other").caughtUp(everything)
+
+        // why: re-trusted at the first catch-up, the row no longer counts as the other peer's, so its catch-up keeps it and sends it back
+        assertEquals("FromOther", sw.library.db.playlists().get(p)?.name)
+        assertEquals(settled, sw.playlistEntry(p))
+        assertTrue(sw.of("other").refetchTypes.isEmpty())
     }
 
     @Test fun anOwnRowThePeerSendsBackStays() = runTest {

@@ -84,7 +84,8 @@ public class SyncSelection internal constructor(
      * Turns [type] on or off on this device. Turning it back on re-pulls its tables in full from every member at the next connection.
      * After a short time off, this device's log entries of them get new numbers, so what changed here while it was off goes out too.
      * After longer than the tombstone lifetime, or with no recorded off time, its copy is distrusted instead (ADR 0113): its rows lose
-     * to any peer's and are not sent, and the full pull removes those the peer no longer has; its own deletions still go out.
+     * to any peer's and are not sent; the first full pull removes those its peer wrote and no longer has and trusts the rest again. Its
+     * own deletions still go out.
      */
     public suspend fun setSyncs(type: SyncType, on: Boolean) {
         val wasOn = library.prefValue(type.onPref)
@@ -156,7 +157,8 @@ public class SyncSelection internal constructor(
         /**
          * The peer sent everything it had: the types this exchange pulled in full are done with it, when [peerTables] (what the peer takes)
          * covered all of a type's tables. A peer with sync paused takes none, so it sent nothing of them. Rows of those types still
-         * distrusted after the pull were deleted elsewhere and go (ADR 0113).
+         * distrusted after the pull go when the peer wrote them, and are trusted again otherwise (ADR 0113). The first peer to catch up
+         * settles them all, so a later peer's catch-up finds none left: what it deleted and wrote meanwhile is sent back to it.
          */
         suspend fun caughtUp(peerTables: Set<String>) {
             if (cleared) return
@@ -170,7 +172,7 @@ public class SyncSelection internal constructor(
                 val kept = all[peer].orEmpty() - done.flatMap { it.tables }.toSet()
                 library.set(RefetchFromPref, (all + (peer to kept)).filterValues { it.isNotEmpty() })
             }
-            store.dropDistrusted(done.flatMap { it.tables }.toSet())
+            store.settleDistrusted(done.flatMap { it.tables }.toSet(), peer)
         }
     }
 }

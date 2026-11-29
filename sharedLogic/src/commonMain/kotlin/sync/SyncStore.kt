@@ -176,24 +176,40 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Removes the rows of [tables] whose entry is still distrusted, once a peer's full pull of them is in: the pull carries every row the peer
-     * has, this device's own included, so the rest were deleted elsewhere. Deleted without tombstones, children first. Returns how many rows went.
+     * Settles the rows of [tables] whose entry is still distrusted, once [peer]'s full pull of them is in (ADR 0113). The pull carries every
+     * row the peer has, this device's own included, so a row [peer] wrote last and did not send was deleted by its author and goes, without
+     * a tombstone, children first. Every other distrusted row (written here or by a third device) has no proof it was deleted and is trusted
+     * again: it gets this device's next tick and new numbers, as a local edit would, so it goes out to every peer. Returns how many rows went.
      */
-    internal suspend fun dropDistrusted(tables: Set<String>): Int {
+    internal suspend fun settleDistrusted(tables: Set<String>, peer: String): Int {
         if (tables.isEmpty()) return 0
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 withoutSyncDeletes {
                     var removed = 0
-                    for (t in Tables.synced.filter { it.name in tables }.asReversed()) {
+                    val synced = Tables.synced.filter { it.name in tables }
+                    for (t in synced.asReversed()) {
                         val cols = columns(this, t.name)
                         val table = quoted(t.name)
-                        execSQL("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrusted("L.")})")
+                        usePrepared("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrusted("L.")} AND L.device = ?1)") { st ->
+                            st.bindText(1, peer)
+                            st.step()
+                        }
                         removed += usePrepared("SELECT changes()") { st ->
                             st.step()
                             st.getLong(0).toInt()
                         }
                     }
+                    execSQL(TICK)
+                    val base = seqBase(this)
+                    for (t in synced) {
+                        val cols = columns(this, t.name)
+                        execSQL(
+                            "UPDATE sync_log SET ts = (SELECT clock FROM sync_state WHERE id = 0), device = (SELECT device FROM sync_state WHERE id = 0), seq = seq + $base " +
+                                "WHERE tbl = '${t.name}' AND ${distrusted("")} AND pk IN (SELECT ${pkJson("R", cols)} FROM ${quoted(t.name)} R)",
+                        )
+                    }
+                    syncCounter(this)
                     // why: entries whose row a cascade already took, or that never had one here
                     usePrepared("DELETE FROM sync_log WHERE ${distrusted("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
                         st.bindText(1, jsonList(tables))
