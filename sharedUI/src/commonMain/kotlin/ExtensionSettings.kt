@@ -42,7 +42,9 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoPreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.fingerprint
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
@@ -250,16 +252,17 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                             val p = library.previewRepo(input)
                             when (p.key) {
                                 is KeyCheck.FirstUse -> firstUse = p
-                                KeyCheck.Trusted -> message = Res.string.ext_already_added
+                                KeyCheck.Trusted -> if (repos.none { it.url == p.url }) library.trustRepo(p) else message = Res.string.ext_already_added
                                 KeyCheck.Mismatch -> message = Res.string.ext_key_mismatch
                             }
                         }
                     }
                     message?.let { SettingNote(stringResource(it), if (it == Res.string.ext_key_mismatch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant) }
                     status()
+                    if (repos.none { it.url == OFFICIAL_REPO_URL }) OfficialRepoOffer(r.busy) { r.run { library.addOfficialRepo() } }
                     if (repos.isEmpty()) SettingNote(stringResource(Res.string.ext_no_repos))
                     repos.forEach { repo ->
-                        SettingRow(repo.url, stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
+                        SettingRow(repoTitle(repo.url), stringResource(Res.string.ext_fingerprint, repo.fingerprint())) {
                             IconAction(Icons.Default.Delete, stringResource(Res.string.ext_remove), { removeRepoUrl = repo.url }, TrailingIcon, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

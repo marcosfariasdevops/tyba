@@ -8,7 +8,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 
 ## Principles
 
-- **No built-in sources.** The app has no scraping code and no default repo. Users add extension repos. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md))
+- **No built-in sources.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. ([ADR 0002](adr/0002-extension-format.md), [0003](adr/0003-extension-trust.md), [0120](adr/0120-official-extension-repo.md))
 - **No required server.** All data stays on the user's devices unless the user turns on the optional media graph service ([ADR 0072](adr/0072-media-graph-service.md)): no telemetry, and an account only for that service. Device sync goes straight between them ([ADR 0028](adr/0028-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About; the app offers to share the last one after a crash and never sends anything itself.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.

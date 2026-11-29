@@ -1,0 +1,4 @@
+<resources>
+    <string name="ext_official_repo_name">Extensões oficiais do Tyba</string>
+    <string name="ext_official_repo_hint">Fontes para servidores que você mantém e mídia em domínio público. Nada é instalado até você escolher.</string>
+</resources>
