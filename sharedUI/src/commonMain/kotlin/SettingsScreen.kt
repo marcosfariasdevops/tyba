@@ -681,16 +681,16 @@ internal fun SwitchRow(setting: Setting, library: Library, enabled: Boolean = tr
 @Composable
 internal fun <T> ChoiceRow(setting: Setting, library: Library, options: List<Pair<T, String>>, enabled: Boolean = true, hint: String? = settingHint(setting)) {
     val pref = rememberPref(library, setting.prefOf<T>())
-    ChoiceRow(setting, options, pref.value, enabled, hint, pref::set)
+    ChoiceRow(setting, options, pref.value, enabled, hint, onPick = pref::set)
 }
 
 // why: Android's single-choice setting shows the current value as the row's status and offers the choices as radio buttons in a dialog; [hint] explains them there
 @Composable
-internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, hint: String? = settingHint(setting), leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(setting, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
     if (open) {
-        ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }) {
+        ChoiceDialog(stringResource(setting.title), hint, options, selected, { open = false }, leading) {
             open = false
             onPick(it)
         }
@@ -699,11 +699,11 @@ internal fun <T> ChoiceRow(setting: Setting, options: List<Pair<T, String>>, sel
 
 /** A choice that is not a setting of its own, one of a list of rows whose titles are computed. */
 @Composable
-internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
+internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, leading: (@Composable (T) -> Unit)? = null, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, options.firstOrNull { it.first == selected }?.second, onClick = { open = true }, enabled = enabled)
     if (open) {
-        ChoiceDialog(title, hint, options, selected, { open = false }) {
+        ChoiceDialog(title, hint, options, selected, { open = false }, leading) {
             open = false
             onPick(it)
         }
@@ -711,7 +711,7 @@ internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, S
 }
 
 @Composable
-private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, onPick: (T) -> Unit) {
+private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, leading: (@Composable (T) -> Unit)?, onPick: (T) -> Unit) {
     // why: a long list opened at its top hides the current pick; two rows above it stay visible for context
     val list = rememberLazyListState((options.indexOfFirst { it.first == selected } - 2).coerceAtLeast(0))
     AlertDialog(
@@ -723,7 +723,16 @@ private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T,
                 LazyColumn(Modifier.selectableGroup(), list) {
                     items(options) { (value, label) ->
                         ListItem(
-                            headlineContent = { Text(label) },
+                            headlineContent = {
+                                if (leading == null) {
+                                    Text(label)
+                                } else {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        leading(value)
+                                        Text(label)
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
                             leadingContent = { RadioButton(value == selected, null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
