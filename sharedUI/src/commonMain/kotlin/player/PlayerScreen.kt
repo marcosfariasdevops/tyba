@@ -358,7 +358,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
             } else {
                 val drawVideo: @Composable (Modifier) -> Unit = { m ->
                     Box(
-                        m.background(Color.Black)
+                        m.testTag("player-video").background(Color.Black)
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {
@@ -454,10 +454,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                     snapshotFlow { expansion.currentAnchor }.collect { a -> SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
                 }
                 // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
-                val framed = !fullscreen
-                Column(Modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
-                    if (framed) {
-                        if (titleBar) WindowButtonStrip() else Spacer(Modifier.height(Spacing.sm))
+                val paged = !fullscreen
+                // why: #399, a phone in landscape gives the video the whole width; the frame is for windows with room
+                val framed = paged && !window.compactHeight
+                Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
+                    if (paged) {
+                        if (titleBar) {
+                            WindowButtonStrip()
+                        } else if (framed) {
+                            Spacer(Modifier.height(Spacing.sm))
+                        }
                     }
                     SidePaneScaffold(
                         directive = directive,
@@ -480,16 +486,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                                 if (fullscreen) {
                                     video(Modifier.fillMaxSize())
                                 } else {
-                                    Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) {
-                                        val inner = Spacing.md
-                                        val videoHeight = playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater)
+                                    Surface(Modifier.fillMaxSize(), shape = if (framed) MaterialTheme.shapes.large else RectangleShape) {
+                                        val inner = if (framed) Spacing.md else 0.dp
+                                        val videoHeight = if (framed) playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater) else playerVideoHeight(maxWidth, maxHeight, theater = true)
                                         // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
                                         val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
                                         SideEffect { sheetHeight = below }
-                                        val videoWidth = minOf(maxWidth - inner * 2, videoHeight * 16f / 9f)
+                                        val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
                                         Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            video(Modifier.height(videoHeight).width(videoWidth).clip(MaterialTheme.shapes.large))
-                                            if (n != null) Details(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth())
+                                            video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
+                                            if (n != null) Details(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)))
                                         }
                                     }
                                 }
@@ -497,7 +503,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                         },
                         side = {
                             val levitated = !multiPane
-                            Surface(Modifier.fillMaxSize(), shape = if (levitated) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
+                            Surface(Modifier.fillMaxSize(), shape = if (levitated || !framed) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
                                 BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
                                     if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, bookmarks, s::addBookmark, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
                                 }
