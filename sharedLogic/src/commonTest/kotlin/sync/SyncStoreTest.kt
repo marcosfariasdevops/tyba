@@ -465,7 +465,7 @@ class SyncStoreTest {
         assertNull(b.library.db.sync().device("x"))
 
         b.library.db.sync().putDevice(SyncDevice("x", "X", "c", 1))
-        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", 9, "a", true, null)))
+        val d = b.store.apply(listOf(Change("sync_devices", """["x"]""", System.currentTimeMillis() + 60_000, "a", true, null)))
         assertEquals(1, d.applied)
         assertNull(b.library.db.sync().device("x"))
     }

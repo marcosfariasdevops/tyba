@@ -22,3 +22,7 @@ Sync keeps sockets open, pings every 30 s, redials absent members and holds Wi-F
 - Every device must update together (protocol 4, database 38).
 - Changes from an idle phone can arrive up to 2 min late.
 - A VPN-only member needs a manual address.
+
+## Amendment (2026-11-28): a short failed session is a failed dial
+
+- A dialed session that ends in a `Bye` or an error within 30 s counts as a failed dial for the backoff; a member whose status shows a version mismatch or "not paired there" is not waited for by a catch-up.
