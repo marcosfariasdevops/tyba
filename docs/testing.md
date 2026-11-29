@@ -7,7 +7,7 @@ How Tyba finds bugs, and which tool to reach for. Why: [ADR 0099](adr/0099-zero-
 ./gradlew spotlessApply                                # ktlint, every standard rule
 ./gradlew :<module>:jvmTest --tests '*FooTest'         # only the tests you changed or wrote
 ```
-CI is the only gate: it runs the full gate (`./gradlew --continue check coverageRatchet` and `mstack check`) once, on every pull request, with the same checks for every module ([ADR 0110](adr/0110-one-gate-for-every-module.md)). The nightly workflow (`.forgejo/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page. The hooks run only the checks that take seconds, so don't run the gate, a whole module's tests or `mstack check` locally.
+CI is the only gate: it runs the full gate (`.forgejo/workflows/ci.yml`: the commit lint, gitleaks, `scripts/check-docs.sh` and `./gradlew --continue check coverageRatchet`) once, on every pull request, with the same checks for every module ([ADR 0110](adr/0110-one-gate-for-every-module.md)). The nightly workflow (`.forgejo/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page. The hooks run only the checks that take seconds, so don't run the gate or a whole module's tests locally.
 
 ## Static checks
 | Check | Run | Fix |

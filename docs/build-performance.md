@@ -22,7 +22,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Recent Gradle, JDK and plugins | Gradle 9.9, JDK 25 toolchain, current AGP and Kotlin | Kept current with the catalog |
 | Parallel execution | `org.gradle.parallel=true` | Modules build at the same time |
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
-| Daemon | Default (on) | CI keeps one daemon per job, so `mstack check` reuses the `check` the job ran first |
+| Daemon | Default (on) | CI runs one Gradle call per job, so the daemon ends with its container |
 | Build cache | `org.gradle.caching=true`, local cache only | One machine runs the builds and the CI runner. CI keeps its Gradle home in the `forgejo-ci-cache` volume (`GRADLE_USER_HOME=/ci-cache/gradle`), so its cache lasts between jobs |
 | Configuration cache | `org.gradle.configuration-cache=true` | A second run with the same inputs skips configuration (about 5 s) |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
@@ -41,17 +41,17 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs `./gradlew --continue check coverageRatchet` and then `mstack check` in the same daemon. It stays one job:
+One check job runs the commit lint, gitleaks and the doc check, then `./gradlew --continue check coverageRatchet`. It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
-- `mstack / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
+- `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
 - With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
 
 Split it again if the runner gets more slots and the memory for them.
 
 ### Memory
 
-The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". So the job runs with two workers and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/mstack.yml`); local builds keep four workers and the Kotlin daemon.
+The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". So the job runs with two workers and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon.
 
 `./gradlew --no-build-cache --rerun-tasks check koverXmlReport` in the CI image (2026-11-27, peak anonymous memory of the container, sampled every second):
 
