@@ -327,12 +327,50 @@ class SyncServiceTest {
         }
     }
 
-    @Test fun connectionsBeyondTheUnadmittedLimitAreClosed() = runBlocking<Unit> {
+    @Test fun aFullAddressLosesItsOldestSilentConnection() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
-        val idle = List(4) { stranger(b) }
-        assertFails { stranger(b).inputStream.read().also { check(it != -1) } }
-        idle.forEach { it.close() }
+        val silent = List(MAX_UNADMITTED_PER_HOST) { stranger(b) }
+        val newest = stranger(b)
+        threads.run {
+            assertIs<Message.Hello>(SocketChannel(newest).receive())
+            // why: the oldest connection first gets B's hello, then B closes it; a read timeout would mean B kept it
+            val oldest = silent.first()
+            val ended = generateSequence { runCatching { oldest.inputStream.read() } }.first { it.isFailure || it.getOrNull() == -1 }
+            assertTrue(ended.exceptionOrNull().let { it == null || (it is IOException && it !is SocketTimeoutException) }, "still open: $ended")
+        }
+        (silent + newest).forEach { runCatching { it.close() } }
+    }
+
+    @Test fun aStrangersHelloCarriesOnlyTheName() = runBlocking<Unit> {
+        val b = node("B", host = SyncHost(deviceName = "B", description = "Android 16 · Pixel", appVersion = "1.2.3"))
+        b.sync.start()
+        val socket = stranger(b)
+        val hello = threads.run { SocketChannel(socket).receive() }
+        assertIs<Message.Hello>(hello)
+        assertEquals("B", hello.name)
+        assertNull(hello.app)
+        assertNull(hello.platform)
+        socket.close()
+    }
+
+    @Test fun onlyTls13IsAccepted() = runBlocking<Unit> {
+        val b = node("B")
+        b.sync.start()
+        val port = b.sync.boundPort.first { it != null }!!
+        threads.run {
+            val old = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            old.soTimeout = 5_000
+            old.enabledProtocols = arrayOf("TLSv1.2")
+            assertFails { old.startHandshake() }
+            old.close()
+            val current = syncTls(DeviceIdentity.generate()).socketFactory.createSocket("127.0.0.1", port) as SSLSocket
+            current.soTimeout = 5_000
+            current.enabledProtocols = arrayOf("TLSv1.3")
+            current.startHandshake()
+            assertEquals("TLSv1.3", current.session.protocol)
+            current.close()
+        }
     }
 
     @Test fun aSecondPairingDuringAnExchangeIsRefusedAndTheFirstCompletes() = runBlocking<Unit> {

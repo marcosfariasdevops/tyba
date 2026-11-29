@@ -53,7 +53,6 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
@@ -121,12 +120,46 @@ public data class SyncOverview(
 
 private const val READ_TIMEOUT_MILLIS = 90_000
 
-// why: until a peer is admitted it holds one of MAX_UNADMITTED slots, so a silent stranger must lose it quickly
+// why: until a peer is admitted it holds an unadmitted slot (per address and overall), so a silent stranger must lose it quickly
 private const val GREETING_TIMEOUT_MILLIS = 15_000
 private const val PAIRING_TIMEOUT_MILLIS = 180_000
 private const val CONNECT_TIMEOUT_MILLIS = 4_000
 private const val PRUNE_EVERY_MILLIS = 6 * 60 * 60 * 1000L
-private const val MAX_UNADMITTED = 4
+
+/** How many connections one remote address may hold before it is admitted; a new one beyond it evicts that address's oldest. */
+internal const val MAX_UNADMITTED_PER_HOST = 4
+
+/** How many connections all addresses together may hold before they are admitted; a new one beyond it evicts the oldest. */
+internal const val MAX_UNADMITTED = 16
+
+/**
+ * The connections that have not been admitted yet, oldest first. A new one takes a slot and, when its address or the whole device is
+ * full, evicts the oldest holder (so a silent host cannot lock the user's own devices out). Safe from any thread.
+ */
+internal class UnadmittedSlots(private val perHost: Int = MAX_UNADMITTED_PER_HOST, private val overall: Int = MAX_UNADMITTED) {
+    /** One held slot; [close] ends its connection. */
+    class Slot(val host: String, val close: () -> Unit)
+
+    private val held = ArrayList<Slot>()
+
+    /** Takes a slot for a connection from [host], closing the holders it evicts. */
+    fun hold(host: String, close: () -> Unit): Slot {
+        val slot = Slot(host, close)
+        val evicted = synchronized(held) {
+            val out = ArrayList<Slot>()
+            while (held.count { it.host == host } >= perHost) out += held.removeAt(held.indexOfFirst { it.host == host })
+            while (held.size >= overall) out += held.removeAt(0)
+            held += slot
+            out
+        }
+        evicted.forEach { it.close() }
+        return slot
+    }
+
+    fun release(slot: Slot) {
+        synchronized(held) { held.remove(slot) }
+    }
+}
 
 /** "host", "host:port", "[v6]:port" or "[v6]"; null when it is not one. */
 public fun parseAddress(text: String, defaultPort: Int = SYNC_PORT): InetSocketAddress? {
@@ -210,7 +243,7 @@ public class SyncService(
     /** Peers whose connection [syncNow] closed; their end dials again at once. */
     private val restarting = ConcurrentHashMap.newKeySet<String>()
     private val records = PeerRecords(library, store, ioDispatcher)
-    private val unadmitted = AtomicInteger()
+    private val unadmitted = UnadmittedSlots()
 
     private val _boundPort = MutableStateFlow<Int?>(null)
 
@@ -227,7 +260,7 @@ public class SyncService(
 
     /** Tunnels open through this device now, by the peer that asked for them. */
     public val tunnels: StateFlow<Map<String, Int>> = records.tunnels
-    private val tunnelSockets = ConcurrentHashMap.newKeySet<SSLSocket>()
+    private val tunnelSockets = ConcurrentHashMap<String, MutableSet<SSLSocket>>()
     private val relayProxies = ConcurrentHashMap<String, RelayProxy>()
     private val pairingSession = PairingSession(library, ::name)
     public val pairing: StateFlow<PairingState?> = pairingSession.state
@@ -264,7 +297,7 @@ public class SyncService(
             if (running?.isActive == true) return
             store.start(me.id)
             val tls = syncTls(me)
-            val s = (runCatching { tls.serverSocketFactory.createServerSocket(port) }.getOrNull() ?: tls.serverSocketFactory.createServerSocket(0)) as SSLServerSocket
+            val s = runCatching { tls.syncServerSocket(port) }.getOrNull() ?: tls.syncServerSocket(0)
             s.needClientAuth = true
             server = s
             _boundPort.value = s.localPort
@@ -279,6 +312,7 @@ public class SyncService(
                         delay(PRUNE_EVERY_MILLIS)
                     }
                 }
+                launch { closeTunnelsWhenRelayEnds() }
                 launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
             }
             running = job
@@ -297,7 +331,7 @@ public class SyncService(
             server = null
             _boundPort.value = null
             sessions.values.forEach { it.close() }
-            tunnelSockets.forEach { runCatching { it.close() } }
+            closeTunnels { true }
             job.cancelAndJoin()
             runCatching { discovery.stop() }
             _discovering.value = false
@@ -399,9 +433,23 @@ public class SyncService(
         forgetDevice(deviceId)
     }
 
+    /** Closes the tunnel sockets of the peers [peer] accepts. */
+    private fun closeTunnels(peer: (String) -> Boolean) {
+        tunnelSockets.forEach { (id, sockets) -> if (peer(id)) sockets.forEach { runCatching { it.close() } } }
+    }
+
+    // why: a tunnel opened while the relay was on must not outlive the switch or the platform's ban (Android leaves an unmetered network)
+    private suspend fun closeTunnelsWhenRelayEnds() {
+        combine(library.pref(RelayOnPref), library.syncHost.relayAllowed) { on, allowed -> on && allowed }
+            .distinctUntilChanged()
+            .filter { !it }
+            .collect { closeTunnels { true } }
+    }
+
     /** Drops everything this device holds of [id], which left the group here or on another member: its session, relay proxy, stored details and what it still owed. */
     private suspend fun forgetDevice(id: String) {
         sessions.remove(id)?.close()
+        closeTunnels { it == id }
         relayProxies.remove(id)?.close()
         records.forget(id)
         backoff.reset(id)
@@ -492,13 +540,10 @@ public class SyncService(
             } catch (ignored: SocketException) {
                 return
             }
-            if (unadmitted.incrementAndGet() > MAX_UNADMITTED) {
-                unadmitted.decrementAndGet()
-                runCatching { socket.close() }
-                continue
-            }
             val handlers = runScope
-            val c = Connection(socket, dialed = false, ioDispatcher) { unadmitted.decrementAndGet() }
+            val held = AtomicReference<UnadmittedSlots.Slot?>()
+            val c = Connection(socket, dialed = false, ioDispatcher) { held.get()?.let(unadmitted::release) }
+            held.set(unadmitted.hold(socket.inetAddress?.hostAddress.orEmpty().substringBefore('%')) { c.close() })
             if (handlers == null) c.close() else handlers.launch { handle(c, pairing = false, expect = null, address = null) }
         }
     }
@@ -553,7 +598,7 @@ public class SyncService(
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
         val resolved = InetSocketAddress(target.hostString, target.port)
         if (resolved.isUnresolved) return@withContext Probe(address, Reach.UNKNOWN_HOST)
-        val socket = syncTls(identity()).socketFactory.createSocket() as SSLSocket
+        val socket = syncTls(identity()).syncSocket()
         try {
             val started = System.nanoTime()
             try {
@@ -601,7 +646,7 @@ public class SyncService(
     private suspend fun connect(target: InetSocketAddress): Connection? = withContext(ioDispatcher) {
         runCatching {
             val tls = syncTls(identity())
-            val socket = tls.socketFactory.createSocket() as SSLSocket
+            val socket = tls.syncSocket()
             try {
                 socket.connect(InetSocketAddress(target.hostString, target.port), CONNECT_TIMEOUT_MILLIS)
                 socket.soTimeout = READ_TIMEOUT_MILLIS
@@ -637,7 +682,15 @@ public class SyncService(
             c.peerId = deviceIdOf(c.peerCert)
             if (!greets(c.peerId, me.id, expect)) return
             val pairingOpen = pairingSession.acceptsRequest
-            val mine = Message.Hello(name(), DB_VERSION, pairing = if (c.dialed) pairing else pairingOpen, app = library.syncHost.appVersion, platform = library.syncHost.description)
+            // why: ADR 0028, a device outside the group learns the name and nothing else; app and platform go to members only
+            val knownMember = dao.device(c.peerId) != null
+            val mine = Message.Hello(
+                name(),
+                DB_VERSION,
+                pairing = if (c.dialed) pairing else pairingOpen,
+                app = library.syncHost.appVersion.takeIf { knownMember },
+                platform = library.syncHost.description.takeIf { knownMember },
+            )
             val greeting = greet(c.channel, mine) ?: return
             val hello = when (greeting) {
                 is Greeting.Tunnel -> null
@@ -713,7 +766,8 @@ public class SyncService(
 
     /** Hands a tunnel request to [peers]; the socket is closed by [stop] while it is open, and carries the bytes once the target is dialed. */
     private suspend fun relay(c: Connection, t: Message.Tunnel) {
-        tunnelSockets += c.socket
+        val mine = tunnelSockets.computeIfAbsent(c.peerId) { ConcurrentHashMap.newKeySet() }
+        mine += c.socket
         try {
             peers.serveTunnel(c.peerId, t, c.channel, admit = c::admit) { up ->
                 withContext(ioDispatcher) {
@@ -722,7 +776,7 @@ public class SyncService(
                 }
             }
         } finally {
-            tunnelSockets -= c.socket
+            mine -= c.socket
         }
     }
 
