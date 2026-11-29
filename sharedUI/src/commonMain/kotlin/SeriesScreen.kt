@@ -234,7 +234,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
             if (shelfState != null && shelfState.selected.isNotEmpty()) {
-                ChapterSelectionBar(body.words, shelfState.selected.size, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
+                ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }) { volumeDialog = VolumeDialog.Move }
             } else {
                 AppBar(series?.title ?: route.title.orEmpty(), onBack = onBack, scroll = scroll) {
                     series?.takeIf { it.languages.size >= 2 }?.let { s ->

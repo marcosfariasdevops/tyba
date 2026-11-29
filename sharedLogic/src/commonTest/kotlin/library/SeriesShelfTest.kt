@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
@@ -56,6 +57,24 @@ globalThis.extension = {
     { id: "v1", title: "Volume 1", number: 1, entryCount: 2 },
     { id: "v2", title: "$secondTitle", number: 2, entryCount: 3 } ] }; },
   async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
+
+    // why: chapter 1 and 2 of v1 come in translations over two pages (c2-en and c2-pt arrive on the second), v2 has one; [single] leaves only v1 so the shelf walks
+    private fun translationsCode(single: Boolean = false) = """
+const ch = (id, v, n, language) => ({ id, type: "comic", title: id, url: "https://c.test/" + id, language,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v" + v, section: v, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sections: [
+    { id: "v1", title: "Volume 1", number: 1, entryCount: 2 }${if (single) {
+        ""
+    } else {
+        """,
+    { id: "v2", title: "Volume 2", number: 2, entryCount: 1 }"""
+    }} ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (sectionId === "v2") return { items: [ch("c3-en", 2, 3, "en")] };
+    if (cursor) return { items: [ch("c2-en", 1, 2, "en"), ch("c2-pt", 1, 2, "pt-br")] };
+    return { items: [ch("c1-ja", 1, 1, "ja"), ch("c1-en", 1, 1, "en"), ch("c2-ja", 1, 2, "ja")], nextCursor: "2" };
+  } };"""
 
     private fun library(code: String): Library {
         val lib = testLibrary(db = db)
@@ -239,5 +258,60 @@ globalThis.extension = {
         val first = make(null, false).until { s -> s.walk == ShelfWalk.DONE && s.volumes.first().finished == 2 }.volume("block:1")
         assertTrue(first.started)
         assertEquals(10, first.count)
+    }
+
+    @Test fun translationsOfAChapterAreOneEntryInTheLanguageOrder() = run(translationsCode()) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        val open = make(null, false).until { s -> s.open?.entries?.firstOrNull()?.shown?.id == "c1-en" }.open
+        assertNotNull(open)
+        assertEquals(2, open.entries.size)
+    }
+
+    @Test fun aLaterPageJoinsTheEntryAlreadyShown() = run(translationsCode()) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        val s = make(null, false)
+        s.until { it.open?.entries?.size == 2 }
+        s.more("v1")
+        val open = s.until { st -> st.open?.entries?.getOrNull(1)?.translations?.size == 3 }.open
+        assertNotNull(open)
+        assertEquals(2, open.entries.size)
+        assertEquals(listOf("c2-pt", "c2-en", "c2-ja"), open.entries[1].itemIds)
+        assertEquals("c2-pt", open.entries[1].shown.id)
+    }
+
+    @Test fun togglingAnEntrySelectsEveryTranslation() = run(translationsCode()) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        val s = make(null, true)
+        s.until { it.open?.entries?.size == 2 }
+        s.more("v1")
+        val entry2 = s.until { st -> st.open?.entries?.getOrNull(1)?.translations?.size == 3 }.open!!.entries[1]
+        s.toggle(entry2)
+        val picked = s.until { it.selected.size == 3 }
+        assertEquals(entry2.itemIds.toSet(), picked.selected.toSet())
+        assertEquals(1, picked.selectedEntries)
+        s.toggle(entry2)
+        assertEquals(emptyList(), s.until { it.selected.isEmpty() }.selected)
+    }
+
+    @Test fun changingTheOrderReordersTheRows() = run(translationsCode()) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        val s = make(null, false)
+        s.until { it.open?.entries?.firstOrNull()?.shown?.id == "c1-en" }
+        lib.set(ReadingLanguagesPref, "ja,en,pt")
+        s.until { it.open?.entries?.firstOrNull()?.shown?.id == "c1-ja" }
+    }
+
+    @Test fun countAndReadsArePerEntry() = run(translationsCode(single = true)) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        history("c1-en", true, "v1")
+        val v = make(null, false).until { st -> st.walk == ShelfWalk.DONE && st.volumes.firstOrNull()?.let { it.finished == 1 && it.count == 2 } == true }.volumes.first()
+        assertEquals(2, v.count)
+        assertEquals(1, v.finished)
+    }
+
+    @Test fun readStartsWithTheFirstLanguage() = run(translationsCode()) { lib, _, make ->
+        lib.set(ReadingLanguagesPref, "pt,en,ja")
+        val s = make(null, false).until { it.first?.id == "c1-en" }
+        assertEquals("c1-en", s.first?.id)
     }
 }

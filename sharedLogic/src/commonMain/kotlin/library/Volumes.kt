@@ -84,7 +84,7 @@ public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.C
 /**
  * The volumes of a comic (ADR 0114). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
  * the source sends; then the source's sections as they are when there are several (ADR 0080, [sourceVolumes]), else one volume per section number the chapters carry,
- * else blocks of [blockSize].
+ * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0119).
  */
 public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
     val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
@@ -116,7 +116,14 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
         return if (loose.isEmpty()) out else out + Volume("loose", VolumeKind.LOOSE, null, null, loose)
     }
     val sorted = chapters.sortedWith(compareBy(nullsLast()) { it.entry?.number })
-    return sorted.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.map { it.id }) }
+    val entries = ArrayList<MutableList<Item>>()
+    var lastKey: String? = null
+    for (c in sorted) {
+        val key = c.entry?.number?.let { "entry:${c.entry?.sectionId}:$it" }
+        if (key != null && key == lastKey) entries.last() += c else entries += mutableListOf(c)
+        lastKey = key
+    }
+    return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
 }
 
 /** The source's sections as they are (ADR 0080): one SOURCE volume per section, with no item ids (its chapters are paged per section). */

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -592,6 +593,7 @@ internal fun ItemMenu(
     extra: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val actions = rememberItemActions()
     val channel = if (creatorLink) creatorLink(item) else null
@@ -606,9 +608,9 @@ internal fun ItemMenu(
     }
     if (expanded) {
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl)) }
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp)) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection) }
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
@@ -629,6 +631,7 @@ private fun ItemMenuBody(
     onDismiss: () -> Unit,
     run: (ItemOffer) -> Unit,
     modifier: Modifier,
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
 ) {
     val shown = rememberBranded(item)
     val quick = listOfNotNull(
@@ -671,6 +674,10 @@ private fun ItemMenuBody(
         }
         VoteAndDownload(offered, run)
         HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        menuSection?.let {
+            it(onDismiss)
+            HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+        }
         extra.forEach { x ->
             MenuRow(x.label, x.icon, x.enabled) {
                 onDismiss()
@@ -1044,6 +1051,8 @@ internal fun MediaRow(
     /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
     onSelect: (() -> Unit)? = null,
     selected: Boolean? = null,
+    /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
+    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -1060,7 +1069,7 @@ internal fun MediaRow(
         val overflow: @Composable () -> Unit = {
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, menuSection)
             }
         }
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
@@ -1120,7 +1129,7 @@ internal fun MediaRow(
                 overflow()
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, menuSection) }
     }
 }
 

@@ -75,7 +75,7 @@ class VolumesTest {
     }
 
     private fun section(n: Int) = Section("s$n", "Section $n", n)
-    private fun chapter(id: String, number: Double? = null, section: Int? = null) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", entry = EntryRef("sr", "Show", "s", section, number))
+    private fun chapter(id: String, number: Double? = null, section: Int? = null, language: String? = null) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id", language = language, entry = EntryRef("sr", "Show", "s", section, number))
     private fun plain(id: String) = Item(id = id, type = ContentType.VIDEO, title = id, url = "https://example.org/$id")
     private fun custom(id: String, position: Int, from: Double? = null, to: Double? = null, ids: List<String> = emptyList()) = CustomVolume(SRC, "sr", id, "Vol $id", position, from, to, ids)
 
@@ -226,6 +226,19 @@ class VolumesTest {
     }
 
     // volumesOf: blocks
+
+    @Test fun blocksCountEntriesNotTranslations() {
+        val chapters = (1..3).flatMap { n -> listOf(chapter("c$n-en", n.toDouble(), language = "en"), chapter("c$n-ja", n.toDouble(), language = "ja")) }
+        val v = volumesOf(listOf(section(1)), chapters, emptyList(), 2)
+        assertEquals(listOf("block:1", "block:2"), v.ids())
+        assertEquals(listOf("c1-en", "c1-ja", "c2-en", "c2-ja"), v[0].itemIds)
+        assertEquals(listOf("c3-en", "c3-ja"), v[1].itemIds)
+    }
+
+    @Test fun chaptersWithoutANumberAreOneEntryEach() {
+        val v = volumesOf(listOf(section(1)), listOf(chapter("a"), chapter("b"), chapter("c")), emptyList(), 2)
+        assertEquals(listOf(listOf("a", "b"), listOf("c")), v.map { it.itemIds })
+    }
 
     @Test fun chaptersWithoutAnySectionNumberAreChunkedIntoBlocksOfTheGivenSize() {
         val chapters = (1..5).map { chapter("c$it", it.toDouble()) }
