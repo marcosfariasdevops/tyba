@@ -373,6 +373,22 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v39To40KeepsTheFeed() = runBlocking<Unit> {
+        val ids = listOf("a" to 100L, "b" to 300L, "c" to 300L, "d" to 200L, "e" to null, "f" to null)
+        val file = fileAt(39) {
+            for (s in 0..1) execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('s$s', 'c', 'C', 1)")
+            for ((i, p) in ids.withIndex()) {
+                val published = p.second?.toString() ?: "NULL"
+                execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis, publishedAtMillis) VALUES ('s${i % 2}', '${p.first}', 'c', 'C', 'VIDEO', 't', 'u', ${10 - i}, $published)")
+            }
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val rows = db.feed().observe().first()
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), rows.map { it.itemId })
+        db.close()
+        file.delete()
+    }
+
     @Test fun v31To32GivesDownloadsNoPagesYet() = runBlocking<Unit> {
         val file = fileAt(31) {
             execSQL("INSERT INTO downloads (source, itemId, type, title, url, kind, status, audioOnly, pinned, sizeBytes, downloadedBytes, attempts, retryAtMillis, createdAtMillis) VALUES ('pt', 'e1', 'VIDEO', 't', 'u', 'MANUAL', 'DONE', 0, 0, 5, 5, 0, 0, 1)")

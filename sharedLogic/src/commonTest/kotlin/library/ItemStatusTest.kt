@@ -64,4 +64,51 @@ class ItemStatusTest {
             assertEquals(ItemStatus.NONE, awaitItem())
         }
     }
+
+    @Test fun aProgressTickInsideTheSameWholePercentEmitsNothing() = runTest {
+        val lib = testLibrary()
+        lib.db.history().upsert(history(30_000, 100_000))
+        lib.itemStatus("s", "i").test {
+            assertEquals(ItemStatus(false, 0.3f), awaitItem())
+            lib.db.history().upsert(history(30_100, 100_000))
+            expectNoEvents()
+            lib.db.history().upsert(history(40_000, 100_000))
+            assertEquals(ItemStatus(false, 0.4f), awaitItem())
+        }
+    }
+
+    @Test fun aDownloadProgressWriteEmitsNothing() = runTest {
+        val lib = testLibrary()
+        lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
+        lib.itemStatus("s", "i").test {
+            assertEquals(ItemStatus.NONE, awaitItem())
+            lib.db.downloads().setProgress("s", "i", 1, 2)
+            expectNoEvents()
+            // why: a later real change proves the stream is alive and the progress write added nothing before it
+            lib.db.history().upsert(history(30_000, 60_000))
+            assertEquals(ItemStatus(false, 0.5f), awaitItem())
+        }
+    }
+
+    @Test fun aDownloadTurningDoneEmitsOnce() = runTest {
+        val lib = testLibrary()
+        lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
+        lib.itemStatus("s", "i").test {
+            assertEquals(ItemStatus.NONE, awaitItem())
+            lib.db.downloads().upsert(download(DownloadStatus.DONE))
+            assertEquals(true, awaitItem().downloaded)
+            expectNoEvents()
+        }
+    }
+
+    @Test fun anItemFinishingEmitsOnce() = runTest {
+        val lib = testLibrary()
+        lib.db.history().upsert(history(30_000, 60_000))
+        lib.itemStatus("s", "i").test {
+            assertEquals(ItemStatus(false, 0.5f), awaitItem())
+            lib.db.history().upsert(history(30_000, 60_000, finished = true))
+            assertEquals(ItemStatus(true, 1f), awaitItem())
+            expectNoEvents()
+        }
+    }
 }
