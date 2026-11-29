@@ -125,3 +125,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0119](0119-one-row-per-entry.md) | One row per entry, with every translation's flag | Accepted |
 | [0120](0120-official-extension-repo.md) | One official extension repo, pre-added | Accepted |
 | [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |
+| [0122](0122-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
