@@ -97,7 +97,7 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observe(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), library.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
         rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
     }.distinctUntilChanged()
 
@@ -129,8 +129,9 @@ public class DownloadManager(
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
     public suspend fun downloadSection(source: String, ref: EntryRef): Int {
         var queued = 0
+        val known = dao.keys().toMutableSet()
         for (item in SectionWalk(library, source, ref).toEnd().items) {
-            if (!item.openable || !item.type.downloadable || dao.get(source, item.id) != null) continue
+            if (!item.openable || !item.type.downloadable || !known.add(downloadKey(source, item.id))) continue
             download(item.toPlayItem(source))
             queued++
         }
@@ -151,13 +152,12 @@ public class DownloadManager(
 
     /** Queues each chapter via download(); returns how many new rows were queued (existing rows are untouched and not counted). */
     public suspend fun downloadChapters(chapters: List<SeriesChapter>): Int {
-        var queued = 0
-        for (c in chapters) {
-            if (dao.get(c.item.source, c.item.itemId) != null) continue
-            download(c.item)
-            if (dao.get(c.item.source, c.item.itemId) != null) queued++
-        }
-        return queued
+        val known = dao.keys().toSet()
+        val fresh = chapters.filter { downloadKey(it.item.source, it.item.itemId) !in known }
+        fresh.forEach { download(it.item) }
+        // why: download() may refuse an item, so what was queued is read back once
+        val after = dao.keys().toSet()
+        return fresh.count { downloadKey(it.item.source, it.item.itemId) in after }
     }
 
     public suspend fun pauseAll(rows: List<DownloadEntry>) {
@@ -176,7 +176,8 @@ public class DownloadManager(
     }
 
     public suspend fun deleteAll(rows: List<DownloadEntry>) {
-        rows.forEach { delete(it.source, it.itemId) }
+        val removed = rows.mapNotNull { removeRow(it.source, it.itemId, keepFinished = false) }
+        if (removed.isNotEmpty()) rememberRemoved(removed)
     }
 
     /** The DONE rows among [rows] whose item's history row is finished. */
@@ -217,13 +218,23 @@ public class DownloadManager(
     public suspend fun delete(source: String, itemId: String): Unit = remove(source, itemId, keepFinished = false)
 
     private suspend fun remove(source: String, itemId: String, keepFinished: Boolean) {
+        removeRow(source, itemId, keepFinished)?.let { rememberRemoved(listOf(it)) }
+    }
+
+    private suspend fun removeRow(source: String, itemId: String, keepFinished: Boolean): RemovedDownload? {
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
-        val e = dao.get(source, itemId) ?: return
-        if (keepFinished && e.status == DownloadStatus.DONE) return
+        val e = dao.get(source, itemId) ?: return null
+        if (keepFinished && e.status == DownloadStatus.DONE) return null
         store.deleteFiles(e, fileBase(e), File(currentLocation().path))
         dao.delete(source, itemId)
-        val removed = library.prefValue(RemovedDownloadsPref).filterNot { it.key == e.key }
-        library.set(RemovedDownloadsPref, (listOf(RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())) + removed).take(REMOVED_KEPT))
+        return RemovedDownload(source, itemId, e.title, e.creatorName, library.clock())
+    }
+
+    // why: one write for all of [removed] (oldest first), put at the head of the list newest first
+    private suspend fun rememberRemoved(removed: List<RemovedDownload>) {
+        val newest = removed.asReversed()
+        val keys = newest.map { it.key }.toSet()
+        library.set(RemovedDownloadsPref, (newest + library.prefValue(RemovedDownloadsPref).filterNot { it.key in keys }).take(REMOVED_KEPT))
     }
 
     public suspend fun setPinned(source: String, itemId: String, pinned: Boolean) {
@@ -343,8 +354,11 @@ public class DownloadManager(
 
     /** Deletes the oldest evictable archive rows over the cap; [skip] is counted but never deleted (the file just written, and delete() would cancel the running job from inside itself). */
     private suspend fun evictArchive(skip: String? = null) {
-        val watched = library.db.history().list().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
-        evictionPlan(dao.list(), watched, library.pref(ArchiveCapPref).first(), skip = skip).forEach { delete(it.source, it.itemId) }
+        val cap = library.pref(ArchiveCapPref).first()
+        // why: nothing is evicted under the cap, so the common case reads one sum and no rows
+        if (dao.archiveUsedBytes() <= cap) return
+        val watched = library.db.history().downloadWatches().associate { downloadKey(it.source, it.itemId) to it.lastWatchedAtMillis }
+        evictionPlan(dao.list(), watched, cap, skip = skip).forEach { delete(it.source, it.itemId) }
     }
 
     private suspend fun process(e: DownloadEntry) {

@@ -7,8 +7,24 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+/** The key of a finished download. */
+public data class DoneKey(val source: String, val itemId: String)
+
+/** The status and kind of a download that is running or queued. */
+public data class ActiveDownload(val status: DownloadStatus, val kind: DownloadKind)
+
 @Dao
 public interface DownloadDao {
+    @Query("SELECT source, itemId FROM downloads WHERE status = 'DONE'")
+    public fun observeDoneKeys(): Flow<List<DoneKey>>
+
+    @Query("SELECT DISTINCT status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
+    public fun observeActive(): Flow<List<ActiveDownload>>
+
+    /** Bytes of the archive files that count against the cap (see [isEvictable]). */
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM downloads WHERE kind = 'ARCHIVE' AND pinned = 0 AND status = 'DONE'")
+    public suspend fun archiveUsedBytes(): Long
+
     @Query("SELECT * FROM downloads ORDER BY createdAtMillis DESC")
     public fun observe(): Flow<List<DownloadEntry>>
 

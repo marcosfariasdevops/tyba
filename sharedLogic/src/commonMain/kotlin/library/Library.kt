@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,11 +66,14 @@ public class Library(
 
     // why: one shared lookup for every card ("source/itemId" -> status), so a list runs two queries, not two per card
     internal val itemStatuses: StateFlow<Map<String, ItemStatus>> by lazy {
-        combine(db.history().observe(), db.downloads().observe()) { history, downloads ->
-            val done = downloads.filter { it.status == DownloadStatus.DONE }.map { "${it.source}/${it.itemId}" }.toSet()
-            val byKey = history.associate { "${it.source}/${it.itemId}" to ItemStatus(it.progress.finished, it.progress.fraction) }
-            (byKey.keys + done).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done) }
-        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        // why: only the columns a card reads, and the map is compared before it is emitted, so a playback or download progress tick that does not change what is drawn emits nothing
+        val history = db.history().observeStatus().map { rows ->
+            rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
+        }.distinctUntilChanged()
+        val done = db.downloads().observeDoneKeys().map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
+        combine(history, done) { byKey, doneKeys ->
+            (byKey.keys + doneKeys).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in doneKeys) }
+        }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 
     // why: a screen reads many prefs in its first frame; one in-memory copy of the rows, kept current by the table's own flow, lets it do so without a query per pref (null until the first read)
