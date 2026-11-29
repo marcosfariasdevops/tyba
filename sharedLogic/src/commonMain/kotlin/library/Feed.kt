@@ -85,6 +85,8 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val noGroup = group == null
     val allChannels = group?.allChannels ?: true
     val members = scope.members
+    val memberSources = members.map { it.substringBefore(Char(31)) }.distinct()
+    val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
     val types = filter.types.map { it.name }
@@ -116,17 +118,17 @@ private fun Library.feedRows(filter: FeedFilter, text: String, scope: GroupScope
     val dao = db.feed()
     when {
         categories.isEmpty() -> dao.observeFiltered(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, limit,
         )
 
         mode == CategoryMode.CHANNEL -> dao.observeFilteredByChannelCategory(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
 
         else -> dao.observeFilteredByItemCategory(
-            noGroup, allChannels, members, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
+            noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes,
             types.isEmpty(), types, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, anyText, textPattern, categories, limit,
         )
     }

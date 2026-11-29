@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -19,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -90,6 +92,9 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null) {
     suspend fun row(id: String) = dao.get("ext", id)!!
     fun files(sub: String = "a") = File(dir, sub).list().orEmpty().toList()
 }
+
+// why: mirrors the cap the manager keeps; the constant is private to its file
+private const val KEPT = 500
 
 class ManagerTest {
     private val threads = TestThreads()
@@ -380,6 +385,46 @@ class ManagerTest {
         val removed = t.lib.prefValue(RemovedDownloadsPref)
         assertEquals(500, removed.size)
         assertEquals("ext/1", removed.first().key)
+    }
+
+    @Test fun pendingEmitsNothingOnAProgressWrite() = runTest {
+        val t = Env()
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(status = DownloadStatus.RUNNING))
+        t.m.pending().test {
+            assertTrue(awaitItem())
+            t.dao.setProgress("ext", "1", 1, 2)
+            expectNoEvents()
+            t.m.delete("ext", "1")
+            assertFalse(awaitItem())
+        }
+    }
+
+    @Test fun deleteAllWritesTheRemovedListOnceNewestFirst() = runTest {
+        val t = Env()
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.lib.set(RemovedDownloadsPref, listOf(RemovedDownload("old", "0")))
+        t.lib.pref(RemovedDownloadsPref).test {
+            assertEquals(listOf("old/0"), awaitItem().map { it.key })
+            t.now += 10
+            t.m.deleteAll(t.dao.list())
+            val written = awaitItem()
+            assertEquals(setOf("ext/1", "ext/2", "ext/3"), written.take(3).map { it.key }.toSet())
+            assertEquals("old/0", written.last().key)
+            assertEquals(4, written.size)
+            expectNoEvents()
+        }
+        assertEquals(emptyList(), t.dao.list())
+    }
+
+    @Test fun deleteAllKeepsOnlyTheNewestRemovedEntries() = runTest {
+        val t = Env()
+        t.lib.set(RemovedDownloadsPref, List(KEPT) { RemovedDownload("old", "$it") })
+        for (id in listOf("1", "2", "3")) t.m.download(item(id))
+        t.m.deleteAll(t.dao.list())
+        val removed = t.lib.prefValue(RemovedDownloadsPref)
+        assertEquals(KEPT, removed.size)
+        assertEquals(setOf("ext/1", "ext/2", "ext/3"), removed.take(3).map { it.key }.toSet())
+        assertEquals("old/${KEPT - 4}", removed.last().key)
     }
 
     @Test fun lateProgressDoesNotTouchAFinishedRow() = runTest {
