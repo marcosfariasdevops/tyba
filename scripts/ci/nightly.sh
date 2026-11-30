@@ -76,7 +76,11 @@ pitest() {
         timeout "$left" ./gradlew :sharedLogic:pitest -Ppitest.packages="$packages" -Ppitest.targetTests="$tests" \
             -Ppitest.threshold="$threshold" </dev/null || code=$?
         echo "pitest $name: exit $code after $(( $(date +%s) - t0 ))s"
-        [ $code -ne 124 ] || echo "pitest $name: cut off by the budget, tried again first the next night"
+        if [ $code -eq 124 ]; then
+            echo "pitest $name: cut off by the budget, tried again first the next night"
+            # why: timeout stops the Gradle client, not the daemon and PIT's minions, which would share the 6 GB container with the next job
+            ./gradlew --stop </dev/null || true
+        fi
         if [ $code -eq 0 ]; then passed "pitest-$name"; elif [ $code -ne 124 ]; then failed="$failed $name"; fi
     done <<END
 $order
