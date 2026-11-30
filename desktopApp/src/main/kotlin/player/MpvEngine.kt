@@ -463,6 +463,21 @@ class MpvEngine internal constructor(
         port.close()
     }
 
+    /**
+     * Writes what mpv's demuxer cache holds from the keyframe before [millis] (a timeline time) up to it into [file], with no network read;
+     * false when that time is not cached or there is no picture.
+     */
+    internal fun dumpCache(millis: Long, file: File): Boolean {
+        val src = source ?: return false
+        if (!hasVideo) return false
+        val at = (millis - if (src.live) openAt() else 0) / 1000.0
+        if (cachedRangesOf(prop("demuxer-cache-state")).none { at in it }) return false
+        file.delete()
+        // why: the end only has to pass the time; mpv starts the dump at the keyframe before the start, so the clip opens on a picture
+        runCatching { cmd("dump-cache $at ${at + DUMP_SECONDS} ${quoted(file.path)}") }
+        return file.length() > 0
+    }
+
     suspend fun screenshot(file: File): Boolean = withContext(io) {
         cmd("screenshot-to-file ${quoted(file.path)} video")
         repeat(12) {
@@ -476,6 +491,7 @@ class MpvEngine internal constructor(
 // why: FFmpeg's own default live_start_index
 private const val DEFAULT_LIVE_BACK = 3
 private const val LIVE_EDGE_MILLIS = 10_000L
+private const val DUMP_SECONDS = 0.1
 
 // why: mpv handles loadfile on its own thread and is idle for a moment after the call
 private const val LOAD_FAIL_GRACE_NANOS = 2_000_000_000L
