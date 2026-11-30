@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class GroupSizeTest {
     private fun ComposeUiTest.chapters(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(lib, SettingsSection.READER_READING) } } }
-    private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { AppearanceSettings(lib, SettingsSection.LAYOUT) } } }
+    private fun ComposeUiTest.episodes(lib: Library) = setContent { TestHost(lib) { Column(Modifier.verticalScroll(rememberScrollState())) { SectionContent(lib, SettingsSection.LAYOUT, SettingsSection.LAYOUT) } } }
     private fun stored(lib: Library) = runBlocking { lib.pref(VolumeBlockPref).first() }
 
     @Test fun theChaptersRowShowsThePresetAndPickingAnotherStoresIt() = runComposeUiTest {

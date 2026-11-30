@@ -73,8 +73,9 @@ internal fun AppLanguage(library: Library, content: @Composable () -> Unit) {
     }
 }
 
+/** Appearance & accessibility › App language. */
 @Composable
-internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
+internal fun AppLanguageSection(library: Library, shown: SettingsSection?) {
     val language = rememberPref(library, LanguagePref)
     val tag = language.value
     Section(SettingsSection.LANGUAGE, shown) {
@@ -92,28 +93,40 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
             language.set(next)
         }
     }
-    Section(SettingsSection.AUDIO, shown) {
-        val audio = rememberPref(library, AudioLanguagePref)
-        // why: the player saves the track's full tag (en-US); one the list lacks shows as its primary language
-        val current = audio.value.let { v -> if (v == ORIGINAL_AUDIO || CONTENT_LANGUAGES.any { it.equals(v, ignoreCase = true) }) v else v.substringBefore('-').substringBefore('_').lowercase() }
-        val extras = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original))
-        LanguageRow(Setting.playbackAudio, CONTENT_LANGUAGES, current, extras = extras, modifier = Modifier.testTag("audio-language")) { audio.set(it) }
-    }
-    Section(SettingsSection.CAPTIONS, shown) {
-        val captions = rememberPref(library, CaptionsLanguagePref)
-        val app = Locale.current.language
-        val extras = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
-        LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
-    }
-    Section(SettingsSection.TITLES, shown) {
-        val titles = rememberPref(library, TitlesLanguagePref)
-        val app = Locale.current.language
-        val extras = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original))
-        LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras = extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
-    }
-    Section(SettingsSection.READING, shown) {
-        val reading = rememberPref(library, ReadingLanguagesPref)
-        val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
-        LanguagesRow(Setting.readingLanguages, CONTENT_LANGUAGES, picked, Modifier.testTag("reading-languages")) { reading.set(it.joinToString(",")) }
-    }
+}
+
+/** Watching & listening › Audio language. */
+@Composable
+internal fun AudioLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.AUDIO, shown) {
+    val audio = rememberPref(library, AudioLanguagePref)
+    // why: the player saves the track's full tag (en-US); one the list lacks shows as its primary language
+    val current = audio.value.let { v -> if (v == ORIGINAL_AUDIO || CONTENT_LANGUAGES.any { it.equals(v, ignoreCase = true) }) v else v.substringBefore('-').substringBefore('_').lowercase() }
+    val extras = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original))
+    LanguageRow(Setting.playbackAudio, CONTENT_LANGUAGES, current, extras = extras, modifier = Modifier.testTag("audio-language")) { audio.set(it) }
+}
+
+/** Watching & listening › Subtitles. */
+@Composable
+internal fun CaptionsLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.CAPTIONS, shown) {
+    val captions = rememberPref(library, CaptionsLanguagePref)
+    val app = Locale.current.language
+    val extras = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
+    LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
+}
+
+/** Content & filters › Titles and descriptions. */
+@Composable
+internal fun TitlesLanguageSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.TITLES, shown) {
+    val titles = rememberPref(library, TitlesLanguagePref)
+    val app = Locale.current.language
+    val extras = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original))
+    LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras = extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
+}
+
+/** Content & filters › Reading languages. */
+@Composable
+internal fun ReadingLanguagesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.READING, shown) {
+    val reading = rememberPref(library, ReadingLanguagesPref)
+    val picked = readingLanguagesFor(reading.value, Locale.current.toLanguageTag())
+    LanguagesRow(Setting.readingLanguages, CONTENT_LANGUAGES, picked, Modifier.testTag("reading-languages")) { reading.set(it.joinToString(",")) }
 }

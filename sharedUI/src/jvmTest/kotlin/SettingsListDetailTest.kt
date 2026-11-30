@@ -3,17 +3,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -30,9 +31,9 @@ class SettingsListDetailTest {
         waitForIdle()
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertDoesNotExist()
-        onNodeWithText(s(Res.string.distractions_title)).performClick()
+        onNodeWithText(s(Res.string.settings_cat_content)).performClick()
         waitForIdle()
-        assertEquals(SettingsSection.DISTRACTIONS, section)
+        assertEquals(SettingsSection.RATING, section)
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-list-pane").assertDoesNotExist()
         onNodeWithContentDescription(s(Res.string.nav_back)).performClick()
@@ -58,19 +59,18 @@ class SettingsListDetailTest {
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
         onNodeWithTag("settings-pane-handle", useUnmergedTree = true).assertExists()
-        onNodeWithText(s(Res.string.distractions_title)).performClick()
+        onNodeWithText(s(Res.string.settings_cat_content)).performClick()
         waitForIdle()
-        assertEquals(SettingsSection.DISTRACTIONS, section)
+        assertEquals(SettingsSection.RATING, section)
         onNodeWithTag("settings-list-pane").assertExists()
         onNodeWithTag("settings-detail-pane").assertExists()
     }
 
-    @Test fun theOverviewGroupsTheCategoriesUnderTheirHeaders() = runDesktopComposeUiTest(400, 800) {
+    @Test fun theOverviewListsTheTenCategoriesWithoutHeaders() = runDesktopComposeUiTest(400, 1600) {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell()) { SettingsScreen(library, null, {}, null) } }
         waitForIdle()
-        listOf("Watching", "Reading", "Library", "Third-party integrations", "Devices", "App", "Trackers", "YouTube extras").forEach { text ->
-            onAllNodesWithText(text).onFirst().assertExists()
-        }
+        SettingsCategory.entries.forEach { onNodeWithText(s(it.title)).assertExists() }
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(0)
     }
 }

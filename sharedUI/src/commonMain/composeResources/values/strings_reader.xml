@@ -64,8 +64,6 @@
     <string name="reader_skip_read">Skip read chapters</string>
     <string name="reader_skip_read_hint">The next chapter passes over chapters you finished</string>
     <string name="reader_settings_close">Close reading settings</string>
-    <string name="reader_title">Reader</string>
-    <string name="settings_reader_hint">Mode, layout, background</string>
     <string name="reader_tab_reading">Reading</string>
     <string name="reader_tab_layout">Layout</string>
     <string name="reader_tab_display">Display</string>

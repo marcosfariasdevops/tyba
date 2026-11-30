@@ -36,12 +36,12 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DataSaverSettingsTest {
     @Test
-    fun categoryHoldsImagesAndMetered() = assertEquals(listOf(SettingsSection.IMAGES, SettingsSection.METERED), SettingsCategory.DATA_SAVER.sections)
+    fun downloadsAndDataHoldImagesAndMetered() = assertTrue(SettingsCategory.DATA.sections.containsAll(listOf(SettingsSection.IMAGES, SettingsSection.METERED)))
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 

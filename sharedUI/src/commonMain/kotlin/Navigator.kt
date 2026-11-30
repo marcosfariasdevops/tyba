@@ -102,6 +102,13 @@ internal class Navigator(
         onStackChanged()
     }
 
+    /** Opens Settings on [section]: its category's page, landed on the section's header (ADR 0134). */
+    fun openSettings(section: SettingsSection) {
+        settingsSection = section
+        stack.switchTo(Routes.SETTINGS)
+        onStackChanged()
+    }
+
     /** The Settings entry of the bar or rail: opens Settings where it was left. */
     fun selectSettings() {
         if (!inSettings) openSettings(settingsSection?.category)

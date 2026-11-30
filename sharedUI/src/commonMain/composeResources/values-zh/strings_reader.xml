@@ -64,8 +64,6 @@
     <string name="reader_skip_read">跳过已读章节</string>
     <string name="reader_skip_read_hint">下一章会跳过已读完的章节</string>
     <string name="reader_settings_close">关闭阅读设置</string>
-    <string name="reader_title">阅读器</string>
-    <string name="settings_reader_hint">模式、版式、背景</string>
     <string name="reader_tab_reading">阅读</string>
     <string name="reader_tab_layout">版式</string>
     <string name="reader_tab_display">显示</string>

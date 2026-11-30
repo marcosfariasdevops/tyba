@@ -29,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockSecretKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.setLockSecret
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_code_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_forgot
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_next
@@ -37,7 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_no_screen_lock
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_now
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_recovery_use
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_unlock
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_wrong_pin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_devices
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -151,7 +150,7 @@ class AppLockScreenTest {
         assertNull(runBlocking { library.lockSecretKind() })
     }
 
-    private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.devices_title)).fetchSemanticsNodes().isNotEmpty()
+    private fun ComposeUiTest.devicesShown() = onAllNodesWithText(str(Res.string.settings_cat_devices)).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun theNavigatorSurvivesALockAndUnlock() = runComposeUiTest {

@@ -1,6 +1,4 @@
 <resources>
-    <string name="updates_title">更新与通知</string>
-    <string name="settings_updates_hint">通知、智能更新、频道的检查频率</string>
     <string name="updates_section_smart">智能更新</string>
     <string name="updates_section_sources">来源</string>
     <string name="updates_refresh_now">立即刷新</string>

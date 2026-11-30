@@ -34,7 +34,7 @@ class BackupDialogsTest {
 
     @Test fun autoBackupSectionsCanBePickedBeforeAFolderIsChosen() = runDesktopComposeUiTest(900, 1200) {
         val library = testLibrary()
-        setContent { TestHost(library) { DataSettings(library, null) } }
+        setContent { TestHost(library) { BackupSection(library, null) } }
         onNodeWithTag("autobackup-sections").assertExists()
     }
 

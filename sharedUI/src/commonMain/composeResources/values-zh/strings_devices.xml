@@ -1,5 +1,4 @@
 <resources>
-    <string name="devices_title">设备</string>
     <string name="settings_devices_hint">与你的其他设备同步</string>
     <string name="devices_section_this">本设备</string>
     <string name="devices_section_paired">你的设备</string>

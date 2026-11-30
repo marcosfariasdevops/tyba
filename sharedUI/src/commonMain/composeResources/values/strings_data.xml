@@ -1,5 +1,4 @@
 <resources>
-    <string name="data_title">Data &amp; backup</string>
     <string name="data_add_feed">Add podcast or RSS feed</string>
     <string name="data_add_feed_hint">Podcast or any RSS or Atom feed URL</string>
     <string name="data_add_feed_action">Add</string>
