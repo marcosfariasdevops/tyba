@@ -72,11 +72,13 @@ moved=$(git -C "$tmp" diff --no-renames --name-only HEAD~1 HEAD | sh scripts/ci/
 rm -rf "$tmp"
 [ "$moved" = ":testing:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
 
-# The static step names the same modules
-static=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
-[ "$static" = ":testing:spotlessCheck :testing:detektChecks :desktopApp:spotlessCheck :desktopApp:detektChecks" ] || { echo "FAIL static: $static"; failed=1; }
-static=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
-[ "$static" = "spotlessCheck detektChecks" ] || { echo "FAIL static all: $static"; failed=1; }
+# The spotless and static steps name the same modules
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
+[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=:testing:detektChecks :desktopApp:detektChecks|" ] || { echo "FAIL static: $out"; failed=1; }
+out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
+[ "$out" = "spotless=spotlessCheck|static=detektChecks|" ] || { echo "FAIL static all: $out"; failed=1; }
+out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=|static=|check=|" ] || { echo "FAIL none: $out"; failed=1; }
 
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed
