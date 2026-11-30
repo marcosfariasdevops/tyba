@@ -14,7 +14,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Answers "frame@<millis>", or null for the times in [missing]; with [gated], each grab waits until [release] is called. */
-private class FakeGrabber(private val gated: Boolean = false, private val missing: Set<Long> = emptySet()) : FrameGrabber<String> {
+private class ScriptedGrabber(private val gated: Boolean = false, private val missing: Set<Long> = emptySet()) : FrameGrabber<String> {
     val asked = mutableListOf<Long>()
     private var gate = CompletableDeferred<Unit>()
 
@@ -47,7 +47,7 @@ class SeekPreviewTest {
     }
 
     @Test fun aBufferedTimeShowsItsFrameRoundedToTheStep() = runTest {
-        val grabber = FakeGrabber()
+        val grabber = ScriptedGrabber()
         val preview = started(SeekPreview(grabber))
         preview.show(12_345, 0, 60_000)
         runCurrent()
@@ -56,7 +56,7 @@ class SeekPreviewTest {
     }
 
     @Test fun anUnbufferedTimeShowsNoFrameAndAsksForNone() = runTest {
-        val grabber = FakeGrabber()
+        val grabber = ScriptedGrabber()
         val preview = started(SeekPreview(grabber))
         preview.show(10_000, 0, 60_000)
         runCurrent()
@@ -67,7 +67,7 @@ class SeekPreviewTest {
     }
 
     @Test fun aFrameSeenBeforeComesFromMemory() = runTest {
-        val grabber = FakeGrabber()
+        val grabber = ScriptedGrabber()
         val preview = started(SeekPreview(grabber))
         preview.show(10_000, 0, 60_000)
         advanceTimeBy(1_000)
@@ -90,7 +90,7 @@ class SeekPreviewTest {
     }
 
     @Test fun aDragDuringAGrabAsksOnlyForWhereItStopped() = runTest {
-        val grabber = FakeGrabber(gated = true)
+        val grabber = ScriptedGrabber(gated = true)
         val preview = started(SeekPreview(grabber))
         preview.show(1_000, 0, 600_000)
         runCurrent()
@@ -106,7 +106,7 @@ class SeekPreviewTest {
     }
 
     @Test fun grabsAreSpacedByTheGap() = runTest {
-        val grabber = FakeGrabber()
+        val grabber = ScriptedGrabber()
         val preview = started(SeekPreview(grabber, gapMillis = 100))
         preview.show(1_000, 0, 600_000)
         runCurrent()
@@ -118,7 +118,7 @@ class SeekPreviewTest {
     }
 
     @Test fun hidingDropsTheFrameAndALateGrabDoesNotBringItBack() = runTest {
-        val grabber = FakeGrabber(gated = true)
+        val grabber = ScriptedGrabber(gated = true)
         val preview = started(SeekPreview(grabber))
         preview.show(5_000, 0, 60_000)
         runCurrent()
@@ -129,7 +129,7 @@ class SeekPreviewTest {
     }
 
     @Test fun noFrameWhereTheEngineNoLongerHoldsTheData() = runTest {
-        val grabber = FakeGrabber(missing = setOf(3_000))
+        val grabber = ScriptedGrabber(missing = setOf(3_000))
         val preview = started(SeekPreview(grabber))
         preview.show(1_000, 0, 60_000)
         advanceTimeBy(1_000)
