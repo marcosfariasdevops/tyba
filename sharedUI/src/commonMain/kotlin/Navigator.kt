@@ -102,7 +102,7 @@ internal class Navigator(
         onStackChanged()
     }
 
-    /** Opens Settings on [section]: its category's page, landed on the section's header (ADR 0134). */
+    /** Opens Settings on [section]: its category's page, landed on the section's header (ADR 0135). */
     fun openSettings(section: SettingsSection) {
         settingsSection = section
         stack.switchTo(Routes.SETTINGS)

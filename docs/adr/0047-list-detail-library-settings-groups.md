@@ -1,6 +1,6 @@
 # 0047: Library, Settings and Groups as list-detail
 
-Status: accepted, 2026-11-22; the Settings category list is superseded by [0134](0134-settings-grouped-by-intent.md). Continues [0046](0046-material3-adaptive-feed-first.md). Issues #106 (Settings), #107 (Library), #108 (Groups).
+Status: accepted, 2026-11-22; the Settings category list is superseded by [0135](0135-settings-grouped-by-intent.md). Continues [0046](0046-material3-adaptive-feed-first.md). Issues #106 (Settings), #107 (Library), #108 (Groups).
 
 ## Context
 After the Feed (ADR 0046), three screens still chose their own layout from widths of their own: Settings split into two panes at 600dp, Library showed a side list only on large windows and segmented tabs below that, and Groups split the editor into a form and a channel list at 1100dp, with the editor a route of its own under the groups list. All three are a list of things and the page of the one picked, which is Material's list-detail canonical layout.

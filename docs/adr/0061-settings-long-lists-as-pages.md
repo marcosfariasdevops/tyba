@@ -1,6 +1,6 @@
 # 0061: Long lists in Settings are pages of their own
 
-Status: accepted, 2026-11-23; the place of the per-source history page (now Library & feed) is superseded by [0134](0134-settings-grouped-by-intent.md). Applies [0055](0055-extensions-sub-pages.md) to Downloads and Playback. Issue #132.
+Status: accepted, 2026-11-23; the place of the per-source history page (now Library & feed) is superseded by [0135](0135-settings-grouped-by-intent.md). Applies [0055](0055-extensions-sub-pages.md) to Downloads and Playback. Issue #132.
 
 ## Context
 Two Settings sections grew with use. Downloads › Archive listed the items removed from the archive under its settings (five, then "Show all"), and that list grows with every item the user removes. Playback › History wrote three rows (record, keep for, clear) for every installed source, so the page grew with the number of extensions.

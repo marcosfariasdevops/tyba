@@ -24,7 +24,7 @@ internal object InPlace {
  */
 internal val LocalOpenPage = staticCompositionLocalOf<MutableState<String?>> { mutableStateOf(null) }
 
-/** A category drawn as its sections (ADR 0134): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
+/** A category drawn as its sections (ADR 0135): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
 @Composable
 internal fun SectionsPage(library: Library, category: SettingsCategory, section: SettingsSection?) {
     val desktop = LocalDesktop.current

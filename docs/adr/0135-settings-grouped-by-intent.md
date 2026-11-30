@@ -1,4 +1,4 @@
-# 0134: Settings grouped by what the user wants to do
+# 0135: Settings grouped by what the user wants to do
 
 Status: accepted, 2026-11-30. Issue #483. Supersedes the category list of [0047](0047-list-detail-library-settings-groups.md), the category name of [0055](0055-extensions-sub-pages.md) (Extensions is now Sources) and the place of the per-source history page of [0061](0061-settings-long-lists-as-pages.md) (Library & feed, not Playback). The list-detail layout of 0047 and the sub-pages of 0055 and 0061 stay.
 

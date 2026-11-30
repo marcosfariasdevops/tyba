@@ -137,4 +137,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0131](0131-review-rows-a-long-off-type-cannot-settle.md) | Review the rows a long-off type cannot settle | Accepted |
 | [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
-| [0134](0134-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
+| [0135](0135-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |

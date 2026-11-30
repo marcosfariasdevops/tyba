@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** ADR 0134: the categories by intent, every row in exactly one of them, and each platform drawing and searching only its own rows. */
+/** ADR 0135: the categories by intent, every row in exactly one of them, and each platform drawing and searching only its own rows. */
 @OptIn(ExperimentalTestApi::class)
 class SettingsGroupsTest {
     @Test fun theCategoriesAreTheTenIntentsInOrder() = assertEquals(
