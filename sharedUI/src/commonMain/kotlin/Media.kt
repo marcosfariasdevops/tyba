@@ -164,7 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -644,7 +644,7 @@ private fun ItemMenuBody(
     )
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.size(if (item.type.paged) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
@@ -693,7 +693,7 @@ private fun ItemMenuBody(
             }
         }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
-            val (label, icon) = offerLook(a, item.type.paged)
+            val (label, icon) = offerLook(a, item.type.readable)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
         }
     }

@@ -91,7 +91,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
@@ -109,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
@@ -313,7 +313,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
                             val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
-                            val comic = t.type.opensIn == OpensIn.READER
+                            val comic = t.type.readable
                             HeaderButton(
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
@@ -510,7 +510,7 @@ internal fun rememberSeriesBody(
     val shelfState = st.shelf?.state?.collectAsState()?.value
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
-    val comic = type?.opensIn == OpensIn.READER
+    val comic = type?.readable == true
     return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
 }
 

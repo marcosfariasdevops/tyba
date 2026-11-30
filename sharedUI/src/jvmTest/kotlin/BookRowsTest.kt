@@ -1,0 +1,45 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+
+/** History rows of books read their place as a percent, comics as a page (ADR 0122). */
+@OptIn(ExperimentalTestApi::class)
+class BookRowsTest {
+    private fun rowShows(entry: HistoryEntry, text: String) = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testLibrary(db)
+        runBlocking {
+            db.history().upsert(entry)
+            lib.setDensity(LayoutScreen.HISTORY, FeedDensity.AUTO)
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistorySection(lib, {}, 800.dp, SectionBar("History", null)) } }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aBookRowWithAnEntryShowsChapterAndPercent() = rowShows(
+        HistoryEntry("s", "b1", ContentType.BOOK, "Dune", "u", positionMillis = 420, durationMillis = 1000, lastWatchedAtMillis = 1, entry = EntryRef("bk", "Dune", null, 1, 3.0)),
+        "Ch. 3 · 42%",
+    )
+
+    @Test fun aBookRowWithoutAnEntryShowsThePercent() = rowShows(
+        HistoryEntry("s", "b2", ContentType.BOOK, "Dune", "u", positionMillis = 420, durationMillis = 1000, lastWatchedAtMillis = 1),
+        "42%",
+    )
+
+    @Test fun aComicRowStillShowsThePage() = rowShows(
+        HistoryEntry("s", "c1", ContentType.COMIC, "Moon", "u", positionMillis = 7, durationMillis = 20, lastWatchedAtMillis = 1, entry = EntryRef("cm", "Moon", null, 1, 3.0)),
+        "8 / 20",
+    )
+}
