@@ -1,6 +1,6 @@
 # 0041: Titles and descriptions in a preferred language
 
-Status: accepted, 2026-11-22. Extends [0002](0002-extension-format.md) (API 1.23.0). Issue #99. Amended by [0117](0117-titles-language-per-source.md): a per-source override; and by [0124](0124-reload-titles-on-language-change.md): stored text reloads on a change.
+Status: accepted, 2026-11-22. Extends [0002](0002-extension-format.md) (API 1.23.0). Issue #99. Amended by [0117](0117-titles-language-per-source.md): a per-source override; and by [0127](0127-reload-titles-on-language-change.md): stored text reloads on a change.
 
 ## Context
 Some sources translate what they show. YouTube returns titles and descriptions in the language a request asks for: the creator's own translation when there is one, otherwise a machine translation. The YouTube extension asks in English because it reads English text for dates, views and likes. So everybody sees English titles, translated from the original when the creator wrote in another language. Users want to pick the language, the same way they pick audio and captions.

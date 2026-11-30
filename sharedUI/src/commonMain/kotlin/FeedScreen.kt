@@ -227,7 +227,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
         }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
     }
-    // why: works whose titles predate a change of titles language reload first when their items come on screen (ADR 0124)
+    // why: works whose titles predate a change of titles language reload first when their items come on screen (ADR 0127)
     val onScreen by rememberUpdatedState(items.orEmpty())
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->

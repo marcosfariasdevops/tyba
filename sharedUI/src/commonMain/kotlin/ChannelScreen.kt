@@ -185,7 +185,7 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 
 @Composable
 internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
-    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (ADR 0124)
+    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
     val titles = titlesChanges(library, route.source)
     val info by produceState<ChannelInfo?>(null, route, titles) {
         value = library.cachedChannelInfo(route.source, route.creatorId)

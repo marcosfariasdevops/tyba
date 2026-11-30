@@ -22,20 +22,20 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Gap between two background reloads of one source's works (ADR 0124). */
+/** Gap between two background reloads of one source's works (ADR 0127). */
 public const val TITLES_REST_GAP_MILLIS: Long = 5_000
 
 /** Gap before a reload of a work on screen, after the source's last reload. */
 public const val TITLES_SHOWN_GAP_MILLIS: Long = 1_000
 
-/** When [source]'s titles language last changed on this device: text fetched before it is in the old language (ADR 0124); 0 = never. */
+/** When [source]'s titles language last changed on this device: text fetched before it is in the old language (ADR 0127); 0 = never. */
 public fun titlesStaleBeforePref(source: String): Pref<Long> = Pref("device.content.titlesStaleBefore.$source", PrefScope.DEVICE, 0L, Long::toString) { v -> v.toLongOrNull()?.takeIf { it >= 0 } }
 
 /** The `contentLanguage` [source] ran with when this device last looked; empty = not looked yet. */
 public fun titlesSeenLanguagePref(source: String): Pref<String> = stringPref("device.content.titlesSeen.$source", PrefScope.DEVICE)
 
 /**
- * The works whose titles predate a change of titles language, re-fetched by [reload] one at a time per source (ADR 0124). A source's next
+ * The works whose titles predate a change of titles language, re-fetched by [reload] one at a time per source (ADR 0127). A source's next
  * reload waits [shownGapMillis] after its last when the work is on screen ([shown]), [restGapMillis] otherwise, and as long as [blockedFor]
  * says its rate limit holds calls back. Works on screen go before the rest; sources run side by side.
  */
@@ -156,7 +156,7 @@ internal suspend fun Library.queueStaleTitles(source: String? = null) {
 
 private fun Subscription.titlesStale(staleBefore: Long) = source != RSS_SOURCE && lastRefreshMillis?.let { it < staleBefore } == true
 
-/** Moves the works on screen ahead of the rest of the reload (ADR 0124); those not waiting are left alone. */
+/** Moves the works on screen ahead of the rest of the reload (ADR 0127); those not waiting are left alone. */
 public fun Library.titlesOnScreen(keys: Collection<SubKey>) {
     if (keys.isNotEmpty()) titlesQueue.shown(keys)
 }

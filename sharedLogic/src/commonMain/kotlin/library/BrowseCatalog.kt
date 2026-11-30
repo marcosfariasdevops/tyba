@@ -160,7 +160,7 @@ public class BrowseCatalog internal constructor(
         scope.launch { titlesChanged.collect(::reloadTitles) }
     }
 
-    // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (ADR 0124)
+    // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (ADR 0127)
     private fun reloadTitles(extensionId: String) {
         shelves.entries.filter { (k, l) -> parseSourceKey(k.sourceKey).first == extensionId && l.wantedAt != null && l.queuedAt == null }
             .sortedBy { it.value.wantedAt }

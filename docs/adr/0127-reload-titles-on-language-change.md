@@ -1,4 +1,4 @@
-# 0124: Reload titles when the titles language changes
+# 0127: Reload titles when the titles language changes
 
 Status: accepted, 2026-11-30. Amends [0041](0041-content-language.md) and [0117](0117-titles-language-per-source.md). Issue #441.
 
