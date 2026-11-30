@@ -46,6 +46,8 @@ internal fun dialogFits(): Boolean = LocalShell.current.window.atLeastMedium
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// why: a dialog or a sheet, never both; a window class change moves the content to another window, which keeps no slot state anyway
+@Suppress("ContentSlotReused")
 internal fun AdaptiveDialog(
     title: String,
     onDismiss: () -> Unit,
@@ -93,6 +95,8 @@ internal fun AdaptiveDialog(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// why: a dialog or a sheet, never both; a window class change moves the content to another window, which keeps no slot state anyway
+@Suppress("ContentSlotReused")
 internal fun AdaptiveDialog(
     onDismiss: () -> Unit,
     wide: Boolean = dialogFits(),
