@@ -23,8 +23,17 @@ public fun readingLanguagesFor(pick: String, appTag: String): List<String> = pic
     .ifEmpty { listOf(appTag.substringBefore('-').substringBefore('_').lowercase(), "en") }
     .distinct()
 
-/** Whether a source shows content tagged [tag] to someone who reads [pick]: the same tag, or [pick] without a region covers its regions (pt covers pt-BR). */
-public fun languageCovers(pick: String, tag: String): Boolean = tag.equals(pick, ignoreCase = true) || tag.replace('_', '-').lowercase().startsWith(pick.lowercase() + "-")
+/**
+ * Whether a source shows content tagged [tag] to someone who reads [pick]: the same tag, or [pick] without a region covers its regions (pt covers pt-BR).
+ * es-la, as MangaDex tags Latin American Spanish, is es-419.
+ */
+public fun languageCovers(pick: String, tag: String): Boolean {
+    val p = languageKey(pick)
+    val t = languageKey(tag)
+    return t == p || t.startsWith("$p-")
+}
+
+private fun languageKey(tag: String): String = tag.replace('_', '-').lowercase().let { if (it == "es-la") "es-419" else it }
 
 /** The languages picked for one work (ADR 0089): comma-separated tags from its Series.languages; empty follows ReadingLanguagesPref. */
 public fun workLanguagesPref(source: String, seriesId: String): Pref<String> = stringPref("content.work.$source.$seriesId.languages", PrefScope.SYNCED)

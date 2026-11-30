@@ -1,0 +1,51 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** #446: a failure in Extensions is one short line with Details and Try again; the whole text is only in Details. */
+@OptIn(ExperimentalTestApi::class)
+class ExtensionErrorNoteTest {
+    private val long = "java.net.UnknownHostException: r\n" + (1..40).joinToString("\n") { "\tat some.Frame.call$it(Frame.kt:$it)" }
+
+    @Test fun theSummaryIsTheFirstLine() {
+        assertEquals("java.net.UnknownHostException: r", errorSummary(long))
+        assertEquals("plain", errorSummary("\n  plain  \nmore"))
+    }
+
+    @Test fun anUnreachableRepoShowsOneShortLineAndTheTextOnlyInDetails() = runDesktopComposeUiTest(1200, 1400) {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking { db.extensions().insertRepos(listOf(Repo("https://r.invalid/index.json", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="))) }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsPage { ExtensionSettings(library) } } }
+        onNodeWithText(runBlocking { getString(Res.string.ext_repos_title) }).performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("ext-repo-error")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(runBlocking { getString(Res.string.ext_repo_unreachable) }).assertExists()
+        onNodeWithTag("ext-repo-error-retry").assertExists()
+        onNodeWithTag("ext-repo-error-details").performClick()
+        onNodeWithTag("ext-repo-error-dialog").assertExists()
+        onNodeWithTag("ext-repo-error-copy").assertExists()
+    }
+
+    @Test fun detailsHoldTheWholeTextAndTheRowOnlyItsFirstLine() = runDesktopComposeUiTest(1200, 1400) {
+        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { SettingsPage { ErrorNote(long, onRetry = {}) } } }
+        onNodeWithText("java.net.UnknownHostException: r").assertExists()
+        onAllNodes(hasText("Frame.kt:40", substring = true)).fetchSemanticsNodes().let { assertEquals(0, it.size) }
+        onNodeWithTag("error-note-details").performClick()
+        onNodeWithText("Frame.kt:40", substring = true).assertExists()
+    }
+}

@@ -106,6 +106,19 @@ class ApiV28Test {
         rt(code).use { r -> assertEquals(5, r.section("w", "v1").items.size) }
     }
 
+    @Test fun aRegionalPickKeepsOnlyItsRegion() = runTest {
+        val items = listOf(
+            item("pt", "$entry, language: \"pt-PT\""),
+            item("ptbr", "$entry, language: \"pt-br\""),
+            item("esla", "$entry, language: \"es-la\""),
+            item("es", "$entry, language: \"es\""),
+        ).joinToString()
+        val code = "globalThis.extension = { section: () => ({ items: [$items] }) };"
+        rt(code, ContentFilter(readingLanguages = listOf("pt-PT", "es-419"))).use { r ->
+            assertEquals(listOf("pt", "esla"), r.section("w", "v1").items.map { it.id })
+        }
+    }
+
     @Test fun readingLanguagesDefaultToTheAppLanguageThenEnglish() {
         assertEquals(listOf("pt", "en"), readingLanguagesFor("", "pt-BR"))
         assertEquals(listOf("en"), readingLanguagesFor("", "en-US"))
@@ -118,6 +131,10 @@ class ApiV28Test {
         assertTrue(languageCovers("zh", "zh_HK"))
         assertFalse(languageCovers("pt-BR", "pt"))
         assertFalse(languageCovers("pt", "ptx"))
+        // why: MangaDex tags Latin American Spanish es-la, the picker offers it as es-419
+        assertTrue(languageCovers("es-419", "es-la"))
+        assertTrue(languageCovers("es-la", "es-419"))
+        assertFalse(languageCovers("es-419", "es"))
     }
 
     @Test fun ratingsAndBelow() {

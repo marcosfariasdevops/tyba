@@ -35,10 +35,18 @@ class AudioSettingTest {
     }
 
     @Test
-    fun showsPlayerPickByLanguage() = runComposeUiTest {
+    fun showsAPlayerPickOutsideTheListByItsLanguage() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.set(AudioLanguagePref, "en-US") }
+        setContent { TestHost(library) { LanguageSettings(library, SettingsSection.AUDIO) } }
+        onNodeWithText("English").assertExists()
+    }
+
+    @Test
+    fun showsARegionalPickAsItIs() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(AudioLanguagePref, "pt-BR") }
         setContent { TestHost(library) { LanguageSettings(library, SettingsSection.AUDIO) } }
-        onNodeWithText(java.util.Locale.forLanguageTag("pt").getDisplayLanguage().replaceFirstChar { it.uppercase() }).assertExists()
+        onNodeWithText(languageEntryLabel("pt-BR")).assertExists()
     }
 }
