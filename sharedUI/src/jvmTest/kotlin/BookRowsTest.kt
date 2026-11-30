@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** History rows of books read their place as a percent, comics as a page (ADR 0122). */
+/** History rows of books read their place as a percent, comics as a page (ADR 0123). */
 @OptIn(ExperimentalTestApi::class)
 class BookRowsTest {
     private fun rowShows(entry: HistoryEntry, text: String) = runComposeUiTest {

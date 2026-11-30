@@ -233,10 +233,10 @@ public data class HistoryEntry(
     /** For a comic chapter (API 1.26.0, ADR 0069): the page last seen, 0-based; [positionMillis] holds it, never a time. */
     val pageIndex: Int get() = positionMillis.toInt()
 
-    /** For a book entry (ADR 0122): the text offset last read; [positionMillis] holds it, never a time. */
+    /** For a book entry (ADR 0123): the text offset last read; [positionMillis] holds it, never a time. */
     val textOffset: Int get() = positionMillis.toInt()
 
-    /** For a book entry (ADR 0122): the length of the entry's text; [durationMillis] holds it, never a time. */
+    /** For a book entry (ADR 0123): the length of the entry's text; [durationMillis] holds it, never a time. */
     val textLength: Int? get() = durationMillis?.toInt()
 
     // why: a comic's row holds its page count where the duration goes (ADR 0069), which is no length to show on a card

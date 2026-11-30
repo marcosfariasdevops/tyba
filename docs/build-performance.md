@@ -27,7 +27,8 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Configuration cache | `org.gradle.configuration-cache=true` | A second run with the same inputs skips configuration (about 5 s) |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
-| No work at configuration time | `providers.exec` only for `scripts/release/version.sh` and `scripts/release/changelog.sh` (a few `git` calls) | Both are configuration cache inputs, so they rerun on every build to check it. Cheap |
+| No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
+| Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
 | Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0093); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
 | Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google and the plugin portal | Nothing to resolve again on each build |
 | Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. Measure again once the flaky tests (#274, #276) are fixed |
@@ -41,11 +42,13 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs the commit lint, gitleaks and the doc check, then `./gradlew --continue check coverageRatchet`. It stays one job:
+One check job runs the commit lint, gitleaks and the doc check, then the static step (`./gradlew --continue spotlessCheck detektChecks`) and `./gradlew --continue check coverageRatchet`; a `WIP:` pull request stops after the doc check ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
 - `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
 - With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
+
+- The static step runs in the same job and daemon as `check`, so it costs no extra container or configuration, and `check` finds its tasks up to date.
 
 Split it again if the runner gets more slots and the memory for them.
 

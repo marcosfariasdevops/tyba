@@ -26,7 +26,7 @@ private const val COPY_BUFFER = 64 * 1024
 
 /**
  * Copies an EPUB into [Library.booksDir] named by the SHA-256 of its bytes, checks it opens, and adds its work to the library as a tracked
- * work (Planned) of [LOCAL_SOURCE] (ADR 0122). The app keeps no reference to where it came from. Throws [BookRejected] for DRM, fixed
+ * work (Planned) of [LOCAL_SOURCE] (ADR 0123). The app keeps no reference to where it came from. Throws [BookRejected] for DRM, fixed
  * layout or a broken file, leaving nothing behind.
  */
 public suspend fun Library.importLocalBook(input: InputStream): ImportedBook = withContext(ioDispatcher) {

@@ -25,7 +25,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** ADR 0122: opening a book file from Library, and the series page of a book on this device. */
+/** ADR 0123: opening a book file from Library, and the series page of a book on this device. */
 @OptIn(ExperimentalTestApi::class)
 class LocalBookUiTest {
     private fun import(lib: Library, bytes: ByteArray = testEpub()) = runBlocking { importBookFile(lib, ByteArrayInputStream(bytes)) }

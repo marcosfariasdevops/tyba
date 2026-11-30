@@ -10,14 +10,17 @@ export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$HOME/.local
 # why: one flatpak-builder cache for every worktree, so libass, libplacebo and mpv build once and not again in each new worktree
 STATE=${TYBA_FLATPAK_STATE:-${XDG_CACHE_HOME:-$HOME/.cache}/tyba/flatpak-builder}
 
+# why: only packaging builds carry the release version; every other build is 0.0.0-dev
+VERSION=$(sh scripts/release/version.sh)
+
 FAST=
 [ "${1:-}" = --fast ] && { FAST=1; shift; }
 if [ -n "$FAST" ] && [ "${1:-}" = --bundle ]; then echo "--bundle is what ships, so it keeps ProGuard: drop --fast" >&2; exit 2; fi
 if [ -n "$FAST" ]; then
-  ./gradlew :desktopApp:createDistributable
+  ./gradlew -PappVersion="$VERSION" :desktopApp:createDistributable
   DIST=desktopApp/build/compose/binaries/main/app/tyba
 else
-  ./gradlew :desktopApp:createReleaseDistributable
+  ./gradlew -PappVersion="$VERSION" :desktopApp:createReleaseDistributable
   DIST=desktopApp/build/compose/binaries/main-release/app/tyba
 fi
 # why: the manifest reads the app from one place; hard links make the copy instant

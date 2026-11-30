@@ -35,7 +35,7 @@ download_once() {
   fi
 }
 
-./gradlew -q $(for t in $TARGETS; do printf ':desktopApp:portableJars-%s :desktopApp:portableRuntime-%s ' "$t" "$t"; done)
+./gradlew -q -PappVersion="$VERSION" $(for t in $TARGETS; do printf ':desktopApp:portableJars-%s :desktopApp:portableRuntime-%s ' "$t" "$t"; done)
 
 for t in $TARGETS; do
   name="tyba-$VERSION-$t"

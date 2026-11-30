@@ -37,9 +37,11 @@ class ConnectionCheckTest {
             scope,
             { addresses[it].orEmpty() },
             { a ->
+                // why: the gate is taken before the call is counted, so a test that saw the call knows which gate the call waits on
+                val g = gate(a)
                 calls.merge(a, 1, Int::plus)
                 if (failing) throw IllegalStateException("boom")
-                gate(a).await()
+                g.await()
             },
         )
 
@@ -90,7 +92,8 @@ class ConnectionCheckTest {
 
     @Test fun restartMidRunForgetsTheRoundBefore() = run(mapOf("d" to listOf(ka("a1")))) {
         check.start(listOf("d"))
-        until { it.devices["d"]?.addresses != null }
+        // why: the first round's probe must be running (waiting on its gate) before the restart, or the restart cancels it before it starts
+        calledTimes("a1", 1)
         val first = gate("a1")
         renew("a1")
         check.start(listOf("d"))

@@ -42,7 +42,7 @@ public class Library(
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
-    /** The app's own copies of books opened from this device (ADR 0122); never a downloads location. */
+    /** The app's own copies of books opened from this device (ADR 0123); never a downloads location. */
     public val booksDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-books"),
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),

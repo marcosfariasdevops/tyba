@@ -3,7 +3,7 @@
 # author account and the review bot from git's credential helper, enables the hooks, and with --sync-timer installs the
 # user timer that runs scripts/release/sync-public.sh every 10 minutes.
 #   sh scripts/dev/setup.sh [--sync-timer]
-# Env: TYBA_REVIEW_USER (default mstack-bot), the Forgejo account the reviewer agent posts as.
+# Env: TYBA_REVIEW_USER (default review-bot), the Forgejo account the reviewer agent posts as.
 set -eu
 cd "$(dirname "$0")/../.."
 repo=$(pwd)
@@ -51,7 +51,7 @@ add_login() { # name user
   echo "tea login $1 added ($2)"
 }
 add_login forgejo "$owner"
-add_login review-bot "${TYBA_REVIEW_USER:-mstack-bot}"
+add_login review-bot "${TYBA_REVIEW_USER:-review-bot}"
 tea login default forgejo >/dev/null 2>&1 || true
 
 # hooks

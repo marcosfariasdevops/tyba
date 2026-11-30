@@ -205,7 +205,7 @@ public class ExtensionRuntime private constructor(
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
 
-    // why: ADR 0122, a bundle written for an older API that exports a function named book is never asked for one
+    // why: ADR 0123, a bundle written for an older API that exports a function named book is never asked for one
     public suspend fun hasBook(): Boolean = semver(manifest.minApi) >= semver("1.34.0") && implements("book")
 
     /** The entry's text (API 1.34.0): an EPUB URL or an HTML fragment, exactly one; anything else is refused. */
