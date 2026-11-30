@@ -76,6 +76,31 @@ A job's time is its cache misses. The configuration cache does not carry over be
 
 Split it again if the runner gets more slots and the memory for them.
 
+### Nightly
+
+The nightly (`.forgejo/workflows/nightly.yml`) shares the runner with pull request CI, so it runs only the jobs whose modules `dev` changed since they last passed and keeps each within a timeout ([ADR 0125](adr/0125-nightly-runs-what-changed-within-a-budget.md)). From the job logs (2026-11-30):
+
+| Run | Job | Time | What it spent |
+|---|---|---|---|
+| 815 (before #459) | `fuzz` | 13 min 49 s | 11 targets of 31 s each, plus 1 min of empty JVM forks before them and 5 min after |
+| 815 | `release-builds` | 2 s | failed on `keytool -q` |
+| 815 | `pitest (library.*)` | 60 min, cut off | coverage of all 5624 test classes 327 s, then 2439 units and 136 TIMED_OUT minions |
+| 815 | `pitest (player.*)` | 32 min, cancelled | coverage 303 s, 246 TIMED_OUT minions |
+| 825 | `fuzz` | 7 min 39 s | only the fuzz classes fork; the corpus in `/ci-cache` carries over |
+| 825 | `release-builds` | 6 min 6 s | `assembleRelease` 3 min 8 s, `proguardReleaseJars` 1 min 26 s, smoke test 45 s |
+| 835 | `pitest (subtitle-lock-crash)` | 179 s | coverage of its own packages' tests 2 s |
+| 835 | `pitest (trackers)` | 284 s | coverage 1 s |
+| 835 | `pitest (library-a-e)` | 737 s, cut off by the budget | coverage 26 s, then about 25 TIMED_OUT minions a minute |
+| 850 | `pitest (player)` | 821 s | 2443 mutants (5335 when the tests were mutated too), coverage 5 s |
+| 850 | `pitest (subtitle-lock-crash)` | 98 s | 618 mutants |
+| 850 | `pitest (trackers)` | 96 s | 737 mutants |
+| 850 | `pitest (library-a-e)` | 185 s, cut off by the budget | 311 units (596 with the test classes) |
+| 854 | `pitest (library-a-e)` | 20 min, cut off by the budget | 311 units, 192 TIMED_OUT minions; `library.*` left the nightly |
+
+Run 835's timeouts were mutants of test classes: a package glob such as `library.A*` also matched `AutoCategoryTest`, and a mutated test helper hangs. A local run on `library.AutoCategory*` timed out 135 of 162 minions; `--mutableCodePaths` now limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
+
+Timeouts: `fuzz` 12 min, `release-builds` 15 min, `pitest` 25 min (a 20-minute budget plus setup), so a night where everything changed holds the runner under an hour, and a night without changes for about a minute of checkouts.
+
 ### Memory
 
 The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". The runner now caps the container at 6 GB (`--memory=6g --memory-swap=6g`), so the job, not the machine, runs out: with two workers the daemon (3.2 GB) was killed while `:sharedLogic:jvmTest` and `:sharedUI:jvmTest` ran side by side (#417). So the job runs with one worker and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon.

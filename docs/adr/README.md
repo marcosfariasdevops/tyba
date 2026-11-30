@@ -128,6 +128,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted |
 | [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
 | [0124](0124-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
+| [0125](0125-nightly-runs-what-changed-within-a-budget.md) | The nightly runs only what dev changed, within a time budget | Accepted |
 | [0126](0126-one-adaptive-dialog-and-one-language-picker.md) | One adaptive dialog and one language picker | Accepted |
 | [0127](0127-reload-titles-on-language-change.md) | Reload titles when the titles language changes | Accepted |
 | [0128](0128-shelf-panes-resize-and-volume-menu-on-the-cover.md) | The shelf panes resize like every side pane, and a volume's cover opens its whole menu | Accepted |

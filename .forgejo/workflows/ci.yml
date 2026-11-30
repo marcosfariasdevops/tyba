@@ -50,6 +50,8 @@ jobs:
         run: sh scripts/check/docs.sh
       - name: affected-test
         run: sh scripts/ci/affected-test.sh
+      - name: nightly-test
+        run: sh scripts/ci/nightly-test.sh
       # why: a WIP: pull request runs only the checks that take seconds (ADR 0122); otherwise Gradle runs for the modules the pull request
       # touches and the modules that depend on them, and not at all when it touches nothing Gradle reads (ADR 0123). Every other event,
       # an edit included, builds again: the cache makes a passing head cost under a minute, and a failed one fails again instead of

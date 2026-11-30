@@ -2,23 +2,35 @@ name: nightly
 
 # why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0110).
 # A scheduled workflow runs from the default branch's copy of this file; the jobs check out dev, where the work lands.
+# The runner is shared with pull request CI, so each job runs only when dev changed the modules it covers since the job last passed
+# (by hand: always), and the timeouts keep the whole night under an hour of runner time (ADR 0125, docs/build-performance.md).
 on:
   schedule:
     - cron: '0 5 * * *'
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: The jobs to run, separated by spaces
+        default: fuzz release-builds pitest
+      groups:
+        description: The PIT groups to run (scripts/ci/nightly.sh), separated by spaces; empty for all
+        default: ''
+
+env:
+  ANDROID_HOME: /ci-cache/android-sdk
+  GRADLE_OPTS: >-
+    -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
+    -Dorg.gradle.workers.max=1
+    -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
+  NIGHTLY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
 
 jobs:
   fuzz:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'fuzz') }}
     runs-on: docker
-    timeout-minutes: 60
+    timeout-minutes: 12
     container:
       image: localhost/tyba-ci:2
-    env:
-      ANDROID_HOME: /ci-cache/android-sdk
-      GRADLE_OPTS: >-
-        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=1
-        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
       # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
       - name: checkout
@@ -31,82 +43,35 @@ jobs:
           git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach "$ref"
           git log --oneline -1
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed fuzz sharedLogic | tee -a "$GITHUB_OUTPUT"
       - name: android-sdk
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: sh scripts/ci/android-sdk.sh
       # why: Jazzer continues from its corpus, so the corpus lives in the runner's cache and each night starts where the last stopped
       - name: corpus
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: |
           mkdir -p /ci-cache/tyba-fuzz-corpus
           ln -sfn /ci-cache/tyba-fuzz-corpus sharedLogic/.cifuzz-corpus
       - name: fuzz
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: ./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'
-
-  pitest:
-    needs: fuzz
-    if: always()
-    runs-on: docker
-    timeout-minutes: 120
-    container:
-      image: localhost/tyba-ci:2
-    env:
-      ANDROID_HOME: /ci-cache/android-sdk
-      GRADLE_OPTS: >-
-        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=1
-        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
-    strategy:
-      # why: one group at a time; the runner host is shared with the pull request checks
-      max-parallel: 1
-      fail-fast: false
-      # why: the threshold is each group's percentage of killed mutants (docs/testing.md); raise it when a group's score rises,
-      # never lower it. A threshold of 0 is informational: that group has no measured score yet, so it cannot fail. sync.* is left out
-      # because its mutation run does not finish (docs/testing.md)
-      matrix:
-        include:
-          - group: subtitle-lock-crash
-            packages: subtitle.*,lock.*,crash.*
-            threshold: 56
-          - group: trackers
-            packages: trackers.*
-            threshold: 45
-          - group: player
-            packages: player.*
-            threshold: 50
-          - group: library
-            packages: library.*
-            threshold: 0
-          - group: rest
-            packages: network.*,extension.*,download.*,diagnostics.*,integrations.*
-            threshold: 0
-    steps:
-      - name: checkout
-        run: |
-          server='${{ github.server_url }}'
-          ref='${{ github.event_name == 'schedule' && 'refs/remotes/origin/dev' || github.sha }}'
-          git init -q .
-          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
-          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
-          git remote set-url origin "${server}/${{ github.repository }}.git"
-          git checkout -q --detach "$ref"
-          git log --oneline -1
-      - name: android-sdk
-        run: sh scripts/ci/android-sdk.sh
-      - name: pitest
-        run: ./gradlew :sharedLogic:pitest -Ppitest.packages='${{ matrix.packages }}' -Ppitest.threshold=${{ matrix.threshold }}
+      - name: passed
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: sh scripts/ci/nightly.sh passed fuzz
 
   # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
   release-builds:
+    needs: fuzz
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds')) }}
     runs-on: docker
-    timeout-minutes: 60
+    timeout-minutes: 15
     container:
       image: localhost/tyba-ci:2
-    env:
-      ANDROID_HOME: /ci-cache/android-sdk
-      GRADLE_OPTS: >-
-        -Dorg.gradle.daemon.registry.base=/tmp/gradle-daemons
-        -Dorg.gradle.workers.max=1
-        -Dorg.gradle.project.kotlin.compiler.execution.strategy=in-process
     steps:
+      # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
       - name: checkout
         run: |
           server='${{ github.server_url }}'
@@ -117,18 +82,25 @@ jobs:
           git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach "$ref"
           git log --oneline -1
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed release-builds androidApp desktopApp | tee -a "$GITHUB_OUTPUT"
       - name: android-sdk
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: sh scripts/ci/android-sdk.sh
       # why: the release signingConfig needs a key; a throwaway one proves the shrunk build without the release secrets
       - name: android
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: |
           ks="$(mktemp -d)/nightly.jks"
-          keytool -genkeypair -q -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
+          keytool -genkeypair -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
           TYBA_APK_KS="$ks" TYBA_APK_PASS=nightly TYBA_APK_ALIAS=nightly ./gradlew :androidApp:assembleRelease
       - name: desktop
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: ./gradlew :desktopApp:proguardReleaseJars
       # why: the CI image has no libmpv, so the app may exit on its own; only a class-loading error or a JVM crash is a shrink break
       - name: smoke
+        if: ${{ steps.changed.outputs.run == 'true' }}
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null
@@ -143,3 +115,35 @@ jobs:
             tail -n 100 smoke.log
             exit 1
           fi
+      - name: passed
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: sh scripts/ci/nightly.sh passed release-builds
+
+  # why: last, because the budget bounds it: it runs the groups whose sources changed, the one tried longest ago first, and leaves the
+  # groups that do not fit in PIT_BUDGET_MINUTES for the next night
+  pitest:
+    needs: release-builds
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'pitest')) }}
+    runs-on: docker
+    timeout-minutes: 25
+    container:
+      image: localhost/tyba-ci:2
+    env:
+      PIT_BUDGET_MINUTES: 20
+      PIT_GROUPS: ${{ github.event.inputs.groups }}
+    steps:
+      # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
+      - name: checkout
+        run: |
+          server='${{ github.server_url }}'
+          ref='${{ github.event_name == 'schedule' && 'refs/remotes/origin/dev' || github.sha }}'
+          git init -q .
+          git remote add origin "${server%%://*}://ci:${{ github.token }}@${server#*://}/${{ github.repository }}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git remote set-url origin "${server}/${{ github.repository }}.git"
+          git checkout -q --detach "$ref"
+          git log --oneline -1
+      - name: android-sdk
+        run: sh scripts/ci/android-sdk.sh
+      - name: pitest
+        run: sh scripts/ci/nightly.sh pitest
