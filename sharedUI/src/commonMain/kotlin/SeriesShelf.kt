@@ -517,11 +517,12 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(b.words.download))
             }
-            Box {
-                var open by remember { mutableStateOf(false) }
-                IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
-                DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
-            }
+        }
+        // why: the menu always offers View cover, so its button shows on a page that cannot edit the volumes too
+        Box {
+            var open by remember { mutableStateOf(false) }
+            IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
+            DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
         }
     }
     if (viewing) CoverViewer(own ?: v.art ?: b.info?.series?.poster, volumeTitle(b, v), null, null) { viewing = false }
@@ -536,9 +537,12 @@ private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? {
     return own
 }
 
-// why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored
+// why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored; only an own volume has a cover to change
 @Composable
-private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit = rememberCoverPicker(LocalPlayerUi.current.library, b.source, v.custom?.let { volumeCoverRef(it) }.orEmpty(), rememberCoroutineScope(), LocalNotices.current)
+private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
+    val custom = v.custom ?: return {}
+    return rememberCoverPicker(LocalPlayerUi.current.library, b.source, volumeCoverRef(custom), rememberCoroutineScope(), LocalNotices.current)
+}
 
 /**
  * The menu of volume [v], the same from its three-dots button and from a right click or long press on its cover: View cover, then, with

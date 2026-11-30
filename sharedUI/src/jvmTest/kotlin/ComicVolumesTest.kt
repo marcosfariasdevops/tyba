@@ -92,10 +92,15 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
         val before = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
         onNodeWithTag("volume-pane-handle").performMouseInput {
+            moveTo(center)
             press()
-            moveBy(Offset(-200f, 0f))
+            repeat(20) {
+                moveBy(Offset(-10f, 0f))
+                advanceEventTime(16)
+            }
             release()
         }
+        mainClock.advanceTimeBy(2_000)
         waitForIdle()
         val after = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
         assertTrue(after > before, "chapters pane $before then $after")
