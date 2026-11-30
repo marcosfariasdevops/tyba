@@ -1,12 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookImage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBlocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.htmlBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.webTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.ktor.client.HttpClient
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -59,4 +66,35 @@ private fun openBookFolder(dir: File, title: String, itemId: String): OpenedBook
         val file = index.images[src]?.let { dir.child(it) }?.takeIf { it.isFile }
         file?.let { runCatching { BookImage.Bytes(it.readBytes()) }.getOrNull() }
     }
+}
+
+internal fun bookTempDir(location: File, base: String): File = File(location, "$base.book.part")
+
+/** The entry's book content from its source; [BookUnsupported] when the source has no `book`. */
+internal suspend fun Library.bookContent(source: String, itemId: String): BookContent = callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
+
+/**
+ * Writes an HTML book into [temp]: `chapter.html`, each web image as `img-NNN.<ext>` and `book.json`; returns the folder's size in bytes.
+ * An image already there is kept (a resume); [onImage] reports the images done and the count.
+ */
+internal suspend fun fetchBook(http: HttpClient, content: BookContent, temp: File, onImage: suspend (done: Int, count: Int) -> Unit = { _, _ -> }): Long {
+    val html = content.html.orEmpty()
+    temp.mkdirs()
+    File(temp, BOOK_HTML).writeText(html)
+    val srcs = htmlBlocks(html) { raw -> webTarget(content.baseUrl, raw) }.blocks.filterIsInstance<Block.Image>().map { it.src }.filter { it.startsWith("http", ignoreCase = true) }.distinct()
+    val names = LinkedHashMap<String, String>()
+    srcs.forEachIndexed { i, url ->
+        val name = pageFileName(i, srcs.size, url).let { "img-$it" }
+        val file = File(temp, name)
+        if (!file.exists()) {
+            val part = File(temp, "$name.part")
+            fetchTo(http, url, content.headers, part)
+            totalFile(part).delete()
+            check(part.renameTo(file)) { "cannot write ${file.name}" }
+        }
+        names[url] = name
+        onImage(i + 1, srcs.size)
+    }
+    writeBookIndex(temp, BookIndex(baseUrl = content.baseUrl, images = names))
+    return temp.listFiles().orEmpty().filter { it.isFile }.sumOf { it.length() }
 }

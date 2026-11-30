@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 
 /** Which chapters of a series to pick for download. */
 public enum class ChapterSet { UNREAD, READ, ALL }
@@ -62,9 +62,9 @@ private val readingOrder: Comparator<DownloadEntry> =
         .thenBy { it.createdAtMillis }
 
 /**
- * Groups paged rows (type.paged) by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A paged row with no entry is its own group (seriesId = itemId, title = row title). Non-paged rows are left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
+ * Groups readable rows (type.readable: comics and books) by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A readable row with no entry is its own group (seriesId = itemId, title = row title). Player rows are left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
  */
-public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.paged }
+public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.readable }
     .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
     .map { (key, group) ->
         val sorted = group.sortedWith(readingOrder)
