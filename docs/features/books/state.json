@@ -48,8 +48,7 @@
       "status": "merged"
     },
     "003": {
-      "note": "003.3: `tyba-gradle :sharedLogic:jvmTest --tests '*LocalBooksTest' --tests '*BookLoadTest' --tests 'io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesTest' --tests '*StartupTest' --tests '*TrackingTest'` exited 1",
-      "status": "blocked"
+      "status": "merged"
     }
   }
 }
