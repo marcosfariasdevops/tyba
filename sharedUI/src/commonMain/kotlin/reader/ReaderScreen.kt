@@ -406,7 +406,8 @@ private fun Pages(
     var page by remember { mutableIntStateOf(ready.start.coerceIn(0, (count - 1).coerceAtLeast(0))) }
     var seen by remember { mutableIntStateOf(page) }
     // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (ADR 0096)
-    val openedAtEnd = ready.start == LAST_PAGE
+    // why: it holds only while the reader stays on the last screen; once they leave it, a change of mode or layout keeps the page they are on
+    var openedAtEnd by remember { mutableStateOf(ready.start == LAST_PAGE) }
     var atEnd by remember { mutableStateOf(false) }
 
     val seenNow by rememberUpdatedState(seen)
@@ -512,6 +513,7 @@ private fun Pages(
                     Triple(list.firstVisibleItemIndex, footer != null && footer.offset + footer.size <= info.viewportEndOffset, scrolled)
                 }.collect { (first, bottom, moved) ->
                     page = columnNow.pageAt((first - LEAD).coerceAtLeast(0))
+                    if (!bottom && first - LEAD < columnNow.items.size - 1) openedAtEnd = false
                     seen = if (bottom) count - 1 else page
                     // why: a chapter short enough to fit the window shows its end at once; only scrolling down to it moves on
                     atEnd = bottom && moved
@@ -551,12 +553,14 @@ private fun Pages(
 
                         s < 0 -> {
                             atEnd = false
+                            openedAtEnd = false
                             page = 0
                             seen = 0
                         }
 
                         else -> {
                             atEnd = false
+                            if (s < l.screens.size - 1) openedAtEnd = false
                             page = l.pageOf(s)
                             seen = l.lastPageOf(s)
                         }
