@@ -1,4 +1,4 @@
-# 0134: Reader brightness is Levels' session level, not a reader setting
+# 0136: Reader brightness is Levels' session level, not a reader setting
 
 Status: accepted, 2026-11-30. Issue #474. Builds on [0044](0044-player-gesture-levels.md) and [0133](0133-reader-tier-b.md), which left the screen brightness of the reader to this issue.
 

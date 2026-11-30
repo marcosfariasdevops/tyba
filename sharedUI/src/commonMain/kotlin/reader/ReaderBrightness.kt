@@ -28,7 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_brightness_dim_h
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_brightness_screen_hint
 import org.jetbrains.compose.resources.stringResource
 
-/** Holds the brightness this session set while the reader shows and gives the screen's own back when it goes (ADR 0134, [Levels.playerShown]). */
+/** Holds the brightness this session set while the reader shows and gives the screen's own back when it goes (ADR 0136, [Levels.playerShown]). */
 @Composable
 internal fun ReaderBrightness(levels: Levels, system: Boolean) {
     DisposableEffect(levels, system) {
@@ -44,7 +44,7 @@ internal fun BrightnessDim(levels: Levels) {
     if (alpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = alpha)).testTag("reader-brightness-dim"))
 }
 
-// why: the level is the session's, not a setting of the work, so the slider reads it from Levels once and is not saved (ADR 0134)
+// why: the level is the session's, not a setting of the work, so the slider reads it from Levels once and is not saved (ADR 0136)
 @Composable
 internal fun BrightnessRow(levels: Levels, system: Boolean) {
     var level by remember(levels, system) { mutableFloatStateOf(levels.brightness(system)) }

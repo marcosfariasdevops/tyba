@@ -208,7 +208,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         if (fullscreen) windowMode.setImmersive(true)
         onDispose { if (fullscreen) windowMode.setImmersive(false) }
     }
-    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0134)
+    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0136)
     ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
     // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
