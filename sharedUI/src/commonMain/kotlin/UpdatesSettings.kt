@@ -235,7 +235,7 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 @Composable
 private fun SourceCards(library: Library) {
     val overview by remember { library.updateOverview() }.collectAsState(emptyList())
-    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
     SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)

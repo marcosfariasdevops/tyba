@@ -87,7 +87,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.canHideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
@@ -190,8 +189,8 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val density = rememberDensity(library, LayoutScreen.CHANNEL)
+    val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
@@ -238,7 +237,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 }
             }
             LoadingBar(state?.loading == true)
-            val d = density ?: return@Column
+            val d = density
             val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
                 val c = info
                 if (c == null) return@header ChannelHeaderSkeleton(inset, compact)

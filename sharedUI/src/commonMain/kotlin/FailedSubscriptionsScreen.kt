@@ -45,7 +45,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
     val failed by remember { library.subscriptions.failed() }.collectAsState(null)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val shell = LocalShell.current

@@ -206,6 +206,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
             }
             val queueFeedback = remember { QueueFeedback() }
             val search = remember { BrowseSession(library, scope) }
+            val tabs = remember(library) { TabMemories(scope) }
             DisposableEffect(library) {
                 library.start(backupFolder = autoBackupFolder(library))
                 onDispose {}
@@ -389,19 +390,21 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                                 ) {
                                     val back = navigator::back
                                     composable(Routes.FEED) {
-                                        FeedScreen(
-                                            library,
-                                            onOpenSubscriptions = navigator::openSubscriptions,
-                                            onSearchSources = { q ->
-                                                search.submit(q, BrowsePlace.Home)
-                                                navigator.showSearch()
-                                            },
-                                        )
+                                        Tab(tabs, Routes.FEED) {
+                                            FeedScreen(
+                                                library,
+                                                onOpenSubscriptions = navigator::openSubscriptions,
+                                                onSearchSources = { q ->
+                                                    search.submit(q, BrowsePlace.Home)
+                                                    navigator.showSearch()
+                                                },
+                                            )
+                                        }
                                     }
                                     composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
                                     composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
-                                    composable(Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) }
-                                    composable(Routes.BROWSE) { BrowseScreen(library, search) }
+                                    composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) } }
+                                    composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(library, search) } }
                                     composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }
                                     composable<SeriesRoute> { entry -> SeriesScreen(library, entry.toRoute(), onBack = back) }
                                     composable<MediaLinkRoute> { entry -> MediaLinkScreen(library, entry.toRoute(), onBack = back) }
@@ -412,7 +415,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                                     composable<BrowseResultsRoute> { entry -> BrowseResultsScreen(library, search, entry.toRoute(), onBack = back) }
                                     composable(Routes.FAILED_SUBSCRIPTIONS) { FailedSubscriptionsScreen(library, onBack = back) }
                                     composable(Routes.TUNNEL_INFO) { TunnelInfoScreen(onBack = back) }
-                                    composable(Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) }
+                                    composable(Routes.SETTINGS) { Tab(tabs, Routes.SETTINGS) { SettingsScreen(library, navigator.settingsSection, { navigator.settingsSection = it }, onBack = null) } }
                                 }
                             }
                             // why: the app's one snackbar sits above the mini-player and the bottom bar; while an overlay is open it is drawn above it instead (the player draws its own copy)
@@ -423,7 +426,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                     }
                 }
                 val branding = remember(library, deArrow) { BrandingContext(library, deArrow) }
-                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
+                CompositionLocalProvider(LocalKeymap provides keymap, LocalPlayerUi provides player, LocalBranding provides branding, LocalRetryPolicy provides remember(library) { RetryPolicy { s -> library.networkImagesBlocked().first() || (s != null && library.sparesImages(s)) } }, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shell, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalLock provides lockUi) {
                     val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                     NavigationSuiteScaffold(
                         navigationItems = {

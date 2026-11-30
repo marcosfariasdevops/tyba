@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** How a media list lays out: cards in a grid or rows in a [list], in [columns] columns, or as many as fit the window when null. */
 public data class FeedDensity(val list: Boolean = false, val columns: Int? = null) {
@@ -48,6 +51,9 @@ public const val PLAYLIST_MIN_CARD_DP: Int = 240
 public const val CHANNEL_AUTO_CARD_DP: Int = 120
 public const val CHANNEL_MIN_CARD_DP: Int = 100
 public const val FEED_AUTO_CARD_DP: Int = 260
+
+/** The auto card width in a compact window: 360-412dp phones get two columns, a 600dp-wide one three. */
+public const val COMPACT_AUTO_CARD_DP: Int = 160
 public const val FEED_MIN_CARD_DP: Int = 200
 public const val FEED_MAX_GRID: Int = 8
 public const val LIST_AUTO_COLUMN_DP: Int = 480
@@ -78,11 +84,14 @@ public fun maxColumns(list: Boolean, widthDp: Int, minCardDp: Int = FEED_MIN_CAR
     (widthDp / minCardDp).coerceIn(if (widthDp >= FEED_TWO_COLUMN_DP) 2 else 1, FEED_MAX_GRID)
 }
 
-/** Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns]. */
-public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
-    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / autoCardDp).coerceIn(1, FEED_MAX_GRID)
+/**
+ * Columns for [widthDp] of available width: auto fits ~260dp cards or ~480dp list columns (at most three); a fixed count never exceeds [maxColumns].
+ * In a [compactWindow] (a phone, by the window size class) auto fits cards of at most [COMPACT_AUTO_CARD_DP], so a phone shows two columns (#444).
+ */
+public fun feedColumns(density: FeedDensity, widthDp: Int, autoCardDp: Int = FEED_AUTO_CARD_DP, minCardDp: Int = FEED_MIN_CARD_DP, compactWindow: Boolean = false): Int = density.columns?.coerceIn(1, maxColumns(density.list, widthDp, minCardDp))
+    ?: if (density.list) (widthDp / LIST_AUTO_COLUMN_DP).coerceIn(1, 3) else (widthDp / if (compactWindow) minOf(autoCardDp, COMPACT_AUTO_CARD_DP) else autoCardDp).coerceIn(1, FEED_MAX_GRID)
 
-public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int): Int = feedColumns(density, widthDp, autoCardDp, minCardDp)
+public fun LayoutScreen.columnsFor(density: FeedDensity, widthDp: Int, compactWindow: Boolean = false): Int = feedColumns(density, widthDp, autoCardDp, minCardDp, compactWindow)
 
 public fun LayoutScreen.maxColumnsFor(list: Boolean, widthDp: Int): Int = maxColumns(list, widthDp, minCardDp)
 
@@ -93,6 +102,20 @@ public val LayoutScreen.pref: Pref<FeedDensity?>
 public fun Library.density(screen: LayoutScreen): Flow<FeedDensity> {
     val fallback = screen.fallback ?: return pref(screen.pref).map { it ?: screen.default }
     return combine(pref(screen.pref), pref(fallback.pref)) { own, fb -> own ?: fb ?: fallback.default }
+}
+
+/**
+ * [density] as state whose first value is the stored one, read from the settings [prefState] keeps loaded: a screen lays out its grid once on
+ * entry instead of a placeholder frame and then the grid (#433).
+ */
+public fun Library.densityState(screen: LayoutScreen): StateFlow<FeedDensity> {
+    fun read(rows: Map<String, String>?): FeedDensity {
+        val own = rows.read(screen.pref)
+        val fallback = screen.fallback ?: return own ?: screen.default
+        return own ?: rows.read(fallback.pref) ?: fallback.default
+    }
+    // why: WhileSubscribed, as prefState, so a screen that is gone does not keep a collector on the rows
+    return prefRows.map(::read).stateIn(scope, SharingStarted.WhileSubscribed(5_000), read(prefRows.value))
 }
 
 public suspend fun Library.setDensity(screen: LayoutScreen, density: FeedDensity): Unit = set(screen.pref, density)

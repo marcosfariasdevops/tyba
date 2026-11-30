@@ -126,7 +126,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
     val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
-    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }

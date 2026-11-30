@@ -103,7 +103,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
@@ -175,7 +174,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
     val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
     val followed = sub?.kind == SubscriptionKind.SERIES
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(false) }
@@ -229,7 +228,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val width = maxWidth
         // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
-        val seriesDensity by remember { library.density(LayoutScreen.SERIES) }.collectAsState(null)
+        val seriesDensity = rememberDensity(library, LayoutScreen.SERIES)
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
@@ -335,7 +334,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
-                val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
+                val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0080, 0103, 0114, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {

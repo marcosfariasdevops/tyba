@@ -85,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -209,7 +208,7 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     val downloads = LocalPlayerUi.current.downloads
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing downloaded"
     val loaded by remember { downloads.downloads() }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.DOWNLOADS) }.collectAsState(null)
+    val d = rememberDensity(library, LayoutScreen.DOWNLOADS)
     val cap = rememberPref(library, ArchiveCapPref).value
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -231,12 +230,9 @@ internal fun DownloadsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
     }
     val scroll = rememberBarScroll()
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
-        AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, density, width) }
+        AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(library, LayoutScreen.DOWNLOADS, d, width) }
         val rows = loaded
-        val d = density
         when {
-            d == null -> {}
-
             rows == null -> gridLayout(d, width).let { MediaGrid(it) { loadingSkeletons(it) } }
 
             rows.isEmpty() -> EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty))

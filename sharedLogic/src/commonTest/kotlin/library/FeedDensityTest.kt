@@ -115,6 +115,29 @@ class FeedDensityTest {
     }
 
     @Test
+    fun aCompactWindowFitsTwoCardsAcrossAPhone() {
+        assertEquals(2, feedColumns(FeedDensity.AUTO, 411, compactWindow = true))
+        assertEquals(2, feedColumns(FeedDensity.AUTO, 360, compactWindow = true))
+        assertEquals(3, feedColumns(FeedDensity.AUTO, 599, compactWindow = true))
+        assertEquals(1, feedColumns(FeedDensity.LIST, 411, compactWindow = true))
+        assertEquals(1, feedColumns(grid(1), 411, compactWindow = true))
+        assertEquals(2, LayoutScreen.PLAYLISTS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
+        // why: channel cards are already smaller than the compact card, so they keep their count
+        assertEquals(3, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
+    }
+
+    @Test
+    fun densityStateStartsFromTheStoredLayout() = runTest {
+        val lib = testLibrary()
+        lib.setDensity(LayoutScreen.FEED, grid(3))
+        lib.setDensity(LayoutScreen.BROWSE, FeedDensity.LIST)
+        lib.densityState(LayoutScreen.FEED).first { it == grid(3) }
+        assertEquals(grid(3), lib.densityState(LayoutScreen.FEED).value)
+        assertEquals(FeedDensity.LIST, lib.densityState(LayoutScreen.CHANNEL).value)
+        assertEquals(LayoutScreen.HISTORY.default, lib.densityState(LayoutScreen.HISTORY).value)
+    }
+
+    @Test
     fun searchResultsDefaultToAList() {
         assertEquals(FeedDensity.LIST, LayoutScreen.SEARCH.default)
         assertEquals(null, LayoutScreen.SEARCH.fallback)

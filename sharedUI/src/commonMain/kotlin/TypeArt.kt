@@ -116,7 +116,7 @@ internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String
 @Composable
 internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) {
     val icons = rememberExtensionIcons(library)
-    val extensions by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         members.forEach { (key, type) ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {

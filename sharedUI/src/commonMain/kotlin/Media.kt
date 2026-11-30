@@ -1137,9 +1137,9 @@ internal fun MediaRow(
 @Composable
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list
-    val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
+    val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt(), compactWindow = compactWindow)
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
 
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
@@ -1147,7 +1147,8 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
 
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
-    val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
+    // why: side by side on a phone the cards keep their title and channel and drop the avatar and the More button (the menu stays on long press, #444)
+    val compact = !list && ((width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard || (compactWindow && columns > 1))
     val large = !list && columns == 1 && paneSizeClass(width).atLeastMedium
 
     // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
@@ -1157,9 +1158,12 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
 /** Where a screen's grids, chip rows and list rows land their edge; the app sets it from the window class. */
 internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
 
+/** Whether the window is compact (a phone in portrait), from the window size class and not the device; the app sets it (#444). */
+internal val LocalCompactWindow = compositionLocalOf { false }
+
 /** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
-internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current)
+internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
@@ -1342,7 +1346,7 @@ internal fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_
 
 @Composable
 internal fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    val shown = screen.columnsFor(d, w)
+    val shown = screen.columnsFor(d, w, LocalCompactWindow.current)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }

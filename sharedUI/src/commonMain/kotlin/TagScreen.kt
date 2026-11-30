@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -84,7 +83,7 @@ internal fun TagChips(tags: List<Tag>, browsable: Boolean, modifier: Modifier = 
 
 @Composable
 internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density = rememberDensity(library, LayoutScreen.BROWSE)
     val player = LocalPlayerUi.current
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
     var cursor by remember(route) { mutableStateOf<String?>(null) }
@@ -112,7 +111,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.name, onBack = onBack, scroll = scroll) { ViewAction(library, LayoutScreen.BROWSE, density, width) }
             LoadingBar(loader.busy)
-            val d = density ?: return@Column
+            val d = density
             val layout = gridLayout(d, width)
             RefreshBox(loader.busy, { load(more = false) }) {
                 MediaGrid(layout) {

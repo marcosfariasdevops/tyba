@@ -62,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browseCatalog
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeSearch
@@ -243,7 +242,7 @@ internal fun BrowseFrame(
     @Suppress("RememberReturnType")
     remember(session, place) { session.enter(place) }
     // why: null until loaded, so the first frame is not "install an extension"
-    val installed by remember { library.installedExtensions() }.collectAsState(null)
+    val installed = rememberInstalled(library)
     val st by session.search.state.collectAsState()
     val subscribe = rememberSubscribe(library)
     val shell = LocalShell.current
@@ -321,7 +320,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
     val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
-    val density by remember { library.density(LayoutScreen.BROWSE) }.collectAsState(null)
+    val density = rememberDensity(library, LayoutScreen.BROWSE)
     BrowseFrame(
         library, session, BrowsePlace.Home, if (whole) everything else own, hint,
         where = if (whole || typeName == null) stringResource(Res.string.browse_where_all) else typeName,
