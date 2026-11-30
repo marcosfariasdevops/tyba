@@ -10,7 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
@@ -472,8 +474,11 @@ public class DownloadManager(
 
     private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
         val part = File(dir, "$base.epub.part")
-        fetchTo(client, url, headers, part)
         try {
+            // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (ADR 0122)
+            fetchTo(client, url, headers, part) { done, total ->
+                if (done > MAX_EPUB_BYTES || (total ?: 0) > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
+            }
             openEpubPackage(part).use { }
         } catch (r: BookRejected) {
             part.delete()

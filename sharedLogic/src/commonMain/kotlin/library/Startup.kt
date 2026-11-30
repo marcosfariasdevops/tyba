@@ -72,7 +72,8 @@ public fun Library.start(
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
         attempt { seedTrackingOnce() }
-        attempt { pruneLocalBooks() }
+        // why: disk work off the start path, so sync and the first refresh do not wait on it
+        launch { attempt { pruneLocalBooks() } }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
