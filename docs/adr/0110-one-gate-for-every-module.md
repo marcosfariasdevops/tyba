@@ -1,6 +1,6 @@
 # 0110: One gate for every module
 
-Status: accepted, 2026-11-28. Issue #350. Amends [0099](0099-zero-findings-every-standard-rule.md) (coverage, PIT and fuzzing rows). Amended by [0111](0111-drop-mstack.md) (mstack and its stages are gone; CI runs `.forgejo/workflows/ci.yml`).
+Status: accepted, 2026-11-28. Issue #350. Amends [0099](0099-zero-findings-every-standard-rule.md) (coverage, PIT and fuzzing rows). Amended by [0111](0111-drop-mstack.md) (mstack and its stages are gone; CI runs `.forgejo/workflows/ci.yml`) and [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) (a `WIP:` pull request skips the Gradle steps).
 
 ## Context
 The mstack stage of a module decided which checks ran on it. The beta modules (extension-api, sharedLogic, testing) ran the tests, coverage (50%), imports, no-mocks, comments, flags and docs checks; the alpha modules (sharedUI, androidApp, desktopApp, harness and the rest of the tree) ran only formatting, doc links and secrets in mstack. Gradle's `check` covered them all, but nothing stopped coverage in sharedUI, desktopApp or harness from falling, and the comment and no-mocks rules did not hold there. Two tools existed but no workflow ran them: PIT and long fuzzing. The coverage numbers also counted generated code (Compose resources, Room's DAO implementations).

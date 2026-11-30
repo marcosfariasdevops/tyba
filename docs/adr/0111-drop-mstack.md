@@ -1,6 +1,6 @@
 # 0111: Drop mstack
 
-Status: accepted, 2026-11-28. Issue #402. Amends [0110](0110-one-gate-for-every-module.md) (stages and the `mstack check` part of the gate).
+Status: accepted, 2026-11-28. Issue #402. Amends [0110](0110-one-gate-for-every-module.md) (stages and the `mstack check` part of the gate). Amended by [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) (no push run on `master`, so gitleaks scans pull request commits only).
 
 ## Context
 mstack ran the repo's process: a stage per module, `mstack check` in the hooks and CI, `mstack release` for tags and notes, the generated module tables in `STATE.md` and `ARCHITECTURE.md`, the issue, branch and pull request commands, and the hooks that keep the agent roles apart. Since ADR 0110 every stage ran the same checks, so a stage only named the release channel. Most checks already had a counterpart in Gradle: ktlint through spotless, the module layers and the no-mocks rule in Konsist's `ArchitectureTest`, coverage in `coverageRatchet`. What mstack added on top was a second build of the same tree in CI, a comment policy that needed a 1,200-entry baseline (which ADR 0099 rules out), and a Rust toolchain in every CI job.
