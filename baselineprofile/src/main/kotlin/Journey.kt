@@ -58,14 +58,15 @@ fun MacrobenchmarkScope.openFirstItem() = retryingStale {
 
 /**
  * Runs [action], again from the start when a found node went stale: the screen recomposes while it loads, so a node can disappear
- * between its lookup and the gesture.
+ * between its lookup and the gesture. The last attempt lets the exception through, so a journey that never lands fails the run.
  */
 private fun MacrobenchmarkScope.retryingStale(action: () -> Unit) {
-    repeat(STALE_ATTEMPTS) {
+    repeat(STALE_ATTEMPTS - 1) {
         try {
             return action()
         } catch (_: StaleObjectException) {
             device.waitForIdle()
         }
     }
+    action()
 }
