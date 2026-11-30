@@ -3,7 +3,7 @@ name: nightly
 # why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0110).
 # A scheduled workflow runs from the default branch's copy of this file; the jobs check out dev, where the work lands.
 # The runner is shared with pull request CI, so each job runs only when dev changed the modules it covers since the job last passed
-# (by hand: always), and the timeouts keep the whole night under an hour of runner time (ADR 0124, docs/build-performance.md).
+# (by hand: always), and the timeouts keep the whole night under an hour of runner time (ADR 0125, docs/build-performance.md).
 on:
   schedule:
     - cron: '0 5 * * *'

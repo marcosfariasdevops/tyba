@@ -127,3 +127,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |
 | [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted |
 | [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
+| [0125](0125-nightly-runs-what-changed-within-a-budget.md) | The nightly runs only what dev changed, within a time budget | Accepted |

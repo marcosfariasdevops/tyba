@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: the nightly shares the only runner with pull request CI, so it does only the work dev's changes call for and stops within a time
-# budget (#459, ADR 0124). State lives in the runner's cache: the commit each job last passed and PIT's history per group.
+# budget (#459, ADR 0125). State lives in the runner's cache: the commit each job last passed and PIT's history per group.
 # Usage:
 #   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
