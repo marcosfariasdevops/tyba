@@ -109,6 +109,19 @@ class HarnessTest {
         replay(seg, json.decodeFromString(json.encodeToString(rec)))
     }
 
+    @Test fun bookRecordsAndReplays() = runTest {
+        val book = VerifiedExtension(
+            Manifest("test.book", "Book", "1.0.0", "1.34.0", listOf("example.org"), setOf(Capability.SEARCH)),
+            """globalThis.extension = { async book(id) {
+                const r = await http.get("https://example.org/book/" + id);
+                return { epub: r.body };
+            } };""",
+        )
+        val rec = record(book, "book", listOf("b1"), HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "https://example.org/b1.epub") })
+        assertTrue("b1.epub" in rec.output.toString())
+        replay(book, json.decodeFromString(json.encodeToString(rec)))
+    }
+
     private fun fakeChannel() = ExtensionDir(File("fixtures/fake-channel")).load()
 
     @Test fun chatRecordsAndReplays() = runTest {

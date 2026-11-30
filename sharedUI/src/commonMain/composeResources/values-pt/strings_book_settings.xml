@@ -1,0 +1,34 @@
+<resources>
+    <string name="book_toc">Sumário</string>
+    <string name="book_toc_close">Fechar sumário</string>
+    <string name="book_settings">Configurações de leitura</string>
+    <string name="book_tab_text">Texto</string>
+    <string name="book_flow">Virar páginas</string>
+    <string name="book_flow_paged">Páginas</string>
+    <string name="book_flow_scroll">Rolagem</string>
+    <string name="book_font">Fonte</string>
+    <string name="book_font_serif">Serifa</string>
+    <string name="book_font_sans">Sem serifa</string>
+    <string name="book_size">Tamanho do texto</string>
+    <string name="book_size_xs">Muito pequeno</string>
+    <string name="book_size_s">Pequeno</string>
+    <string name="book_size_m">Médio</string>
+    <string name="book_size_l">Grande</string>
+    <string name="book_size_xl">Muito grande</string>
+    <string name="book_size_xxl">Enorme</string>
+    <string name="book_line_spacing">Espaçamento entre linhas</string>
+    <string name="book_spacing_tight">Justo</string>
+    <string name="book_spacing_normal">Normal</string>
+    <string name="book_spacing_loose">Amplo</string>
+    <string name="book_margins">Margens</string>
+    <string name="book_margins_narrow">Estreitas</string>
+    <string name="book_margins_normal">Normais</string>
+    <string name="book_margins_wide">Largas</string>
+    <string name="book_theme">Tema</string>
+    <string name="book_theme_app">Seguir o app</string>
+    <string name="book_theme_light">Claro</string>
+    <string name="book_theme_sepia">Sépia</string>
+    <string name="book_theme_dark">Escuro</string>
+    <string name="reader_section_books">Livros</string>
+    <string name="book_defaults_hint">Todo livro abre com estas opções até você mudar uma configuração no leitor dele.</string>
+</resources>

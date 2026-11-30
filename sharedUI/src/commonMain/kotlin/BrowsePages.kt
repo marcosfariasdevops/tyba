@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
@@ -36,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
@@ -176,13 +176,13 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
             when {
                 view.state.hidden -> EmptyState(Icons.Default.Explore, stringResource(Res.string.distractions_explore_hidden))
 
-                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type == ContentType.COMIC) }
+                st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, portrait = section?.type?.portraitArt == true) }
 
                 st.loaded == 0 && st.error == null -> EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty))
 
                 else -> MediaGrid(layout, rememberLazyGridState()) {
-                    sourcedItems(st.items, layout, env, portrait = section?.type == ContentType.COMIC, showSource = false)
-                    pagedTail(feed, more, end, st.items.size, layout, portrait = section?.type == ContentType.COMIC)
+                    sourcedItems(st.items, layout, env, portrait = section?.type?.portraitArt == true, showSource = false)
+                    pagedTail(feed, more, end, st.items.size, layout, portrait = section?.type?.portraitArt == true)
                 }
             }
         }

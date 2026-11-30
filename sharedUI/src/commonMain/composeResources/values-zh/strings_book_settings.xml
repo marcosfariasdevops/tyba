@@ -1,0 +1,34 @@
+<resources>
+    <string name="book_toc">目录</string>
+    <string name="book_toc_close">关闭目录</string>
+    <string name="book_settings">阅读设置</string>
+    <string name="book_tab_text">文字</string>
+    <string name="book_flow">翻页方式</string>
+    <string name="book_flow_paged">分页</string>
+    <string name="book_flow_scroll">滚动</string>
+    <string name="book_font">字体</string>
+    <string name="book_font_serif">衬线</string>
+    <string name="book_font_sans">无衬线</string>
+    <string name="book_size">字号</string>
+    <string name="book_size_xs">特小</string>
+    <string name="book_size_s">小</string>
+    <string name="book_size_m">中</string>
+    <string name="book_size_l">大</string>
+    <string name="book_size_xl">特大</string>
+    <string name="book_size_xxl">超大</string>
+    <string name="book_line_spacing">行距</string>
+    <string name="book_spacing_tight">紧凑</string>
+    <string name="book_spacing_normal">标准</string>
+    <string name="book_spacing_loose">宽松</string>
+    <string name="book_margins">页边距</string>
+    <string name="book_margins_narrow">窄</string>
+    <string name="book_margins_normal">标准</string>
+    <string name="book_margins_wide">宽</string>
+    <string name="book_theme">主题</string>
+    <string name="book_theme_app">跟随应用</string>
+    <string name="book_theme_light">浅色</string>
+    <string name="book_theme_sepia">护眼</string>
+    <string name="book_theme_dark">深色</string>
+    <string name="reader_section_books">图书</string>
+    <string name="book_defaults_hint">每本书都按这些设置打开，直到你在它的阅读器中更改设置。</string>
+</resources>

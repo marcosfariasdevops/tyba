@@ -1,6 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
@@ -127,6 +133,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_explore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_defaults_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_pages
@@ -340,6 +353,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
@@ -389,6 +403,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_mal_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_auto_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale_music
@@ -458,6 +473,7 @@ internal class Setting private constructor(
         val trackingScalePodcast = add(SettingsSection.HISTORY, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
         val trackingScaleMusic = add(SettingsSection.HISTORY, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
         val trackingScaleComic = add(SettingsSection.HISTORY, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
+        val trackingScaleBook = add(SettingsSection.HISTORY, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -481,6 +497,13 @@ internal class Setting private constructor(
         val readerFirstAlone = add(SettingsSection.READER_LAYOUT, Res.string.reader_first_alone, Res.string.reader_first_alone_hint, pref = FirstPageAlonePref)
         val readerBackground = add(SettingsSection.READER_DISPLAY, Res.string.reader_background, pref = ReaderBackgroundPref)
         val readerPageChip = add(SettingsSection.READER_DISPLAY, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint, pref = PageChipPref)
+        val readerBooks = add(SettingsSection.READER_BOOKS, Res.string.reader_section_books, help = Res.string.book_defaults_hint)
+        val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
+        val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)
+        val bookSize = add(SettingsSection.READER_BOOKS, Res.string.book_size, pref = BookTextSizePref)
+        val bookLineSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_line_spacing, pref = BookLineSpacingPref)
+        val bookMargins = add(SettingsSection.READER_BOOKS, Res.string.book_margins, pref = BookMarginsPref)
+        val bookTheme = add(SettingsSection.READER_BOOKS, Res.string.book_theme, pref = BookThemePref)
 
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)

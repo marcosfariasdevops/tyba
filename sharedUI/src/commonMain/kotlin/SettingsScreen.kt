@@ -155,6 +155,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
@@ -241,6 +242,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     READER_READING(SettingsCategory.READER, Res.string.reader_tab_reading),
     READER_LAYOUT(SettingsCategory.READER, Res.string.reader_tab_layout),
     READER_DISPLAY(SettingsCategory.READER, Res.string.reader_tab_display),
+    READER_BOOKS(SettingsCategory.READER, Res.string.reader_section_books),
     DISTRACTIONS(SettingsCategory.DISTRACTIONS, Res.string.distractions_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
