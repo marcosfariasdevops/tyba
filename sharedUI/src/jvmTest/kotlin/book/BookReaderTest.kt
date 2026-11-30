@@ -44,8 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import java.security.KeyPairGenerator
 import java.security.Signature
 import kotlin.io.encoding.Base64
@@ -104,7 +104,7 @@ class BookReaderTest {
                     onDispose { dispatcher?.removeInput(input) }
                 }
                 systemBack = { input.backCompleted() }
-                CompositionLocalProvider(LocalBookMeasureDispatcher provides Dispatchers.Unconfined) { BookReaderScreen(ui) }
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui) }
             }
         }
         waitForIdle()

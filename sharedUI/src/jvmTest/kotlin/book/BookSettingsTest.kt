@@ -39,9 +39,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -112,7 +112,7 @@ class BookSettingsTest {
             TestHost(library) {
                 val ui = LocalPlayerUi.current
                 ui.readingBook = item
-                CompositionLocalProvider(LocalBookMeasureDispatcher provides Dispatchers.Unconfined) { BookReaderScreen(ui) }
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui) }
             }
         }
         waitForIdle()

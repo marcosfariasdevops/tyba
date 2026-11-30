@@ -126,8 +126,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
-/** Where a chapter is measured and cut into pages; off the main thread by default, and a test swaps in one that runs at once. */
-internal val LocalBookMeasureDispatcher = staticCompositionLocalOf<CoroutineDispatcher> { Dispatchers.Default }
+/** Where a chapter is measured and cut into pages; null measures off the main thread, and a test swaps in one that runs at once. */
+internal val LocalBookMeasureDispatcher = staticCompositionLocalOf<CoroutineDispatcher?> { null }
 
 /** What opening the book came to. */
 private sealed interface BookReaderLoad {
@@ -328,7 +328,10 @@ private fun BookReaderReady(
     val rtl = flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
     // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    LaunchedEffect(settingsOpen, tocOpen) { if (!settingsOpen && !tocOpen) focus.requestFocus() }
+    DisposableEffect(settingsOpen, tocOpen) {
+        if (!settingsOpen && !tocOpen) focus.requestFocus()
+        onDispose {}
+    }
     val tapMode = when {
         flow == BookFlow.SCROLL -> ReadingMode.VERTICAL
         rtl -> ReadingMode.PAGED_RTL
@@ -436,11 +439,12 @@ private fun BookPagedMode(
     onLink: (String) -> Unit,
     onRead: (Int, Boolean) -> Unit,
     endPage: @Composable (Modifier) -> Unit,
+    measureDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val doc = book.document
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val measureOn = LocalBookMeasureDispatcher.current
+    val measureOn = LocalBookMeasureDispatcher.current ?: measureDispatcher
     var chapter by remember { mutableIntStateOf(doc.positionOf(offset).chapter) }
     var landing by remember { mutableStateOf<BookLanding>(doc.positionOf(offset).let { BookLanding.At(it.block, it.char) }) }
     val jump = { p: BookPosition ->
