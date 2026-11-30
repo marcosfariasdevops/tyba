@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -138,10 +139,12 @@ private suspend fun folder(library: Library): PlatformFile? = library.prefValue(
 
 /** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
 @Composable
+@NonRestartableComposable
 internal fun SubscriptionsSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.SUBSCRIPTIONS, shown)
 
 /** Downloads & data › Backup. */
 @Composable
+@NonRestartableComposable
 internal fun BackupSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.BACKUP, shown)
 
 // why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
