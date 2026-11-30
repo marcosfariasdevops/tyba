@@ -72,7 +72,7 @@ class SyncServiceTest {
     private suspend fun stranger(to: Node, identity: DeviceIdentity = DeviceIdentity.generate()): SSLSocket = threads.run {
         val port = to.sync.boundPort.first { it != null }!!
         (syncTls(identity).socketFactory.createSocket("127.0.0.1", port) as SSLSocket).apply {
-            // why: room for five TLS handshakes on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
+            // why: room for a TLS handshake on a loaded CI machine, and still under the 15 s greeting timeout, so a read timeout means B kept the connection
             soTimeout = 10_000
             startHandshake()
         }
@@ -333,16 +333,22 @@ class SyncServiceTest {
     @Test fun aFullAddressLosesItsOldestSilentConnection() = runBlocking<Unit> {
         val b = node("B")
         b.sync.start()
-        val silent = List(MAX_UNADMITTED_PER_HOST) { stranger(b) }
-        val newest = stranger(b)
-        threads.run {
-            assertIs<Message.Hello>(SocketChannel(newest).receive())
-            // why: the oldest connection first gets B's hello, then B closes it; a read timeout would mean B kept it
-            val oldest = silent.first()
-            val ended = generateSequence { runCatching { oldest.inputStream.read() } }.first { it.isFailure || it.getOrNull() == -1 }
-            assertTrue(ended.exceptionOrNull().let { it == null || (it is IOException && it !is SocketTimeoutException) }, "still open: $ended")
+        val port = b.sync.boundPort.first { it != null }!!
+        // why: plain TCP, not TLS: a connection holds its slot from accept on, like a silent host, and the kernel's accept queue is FIFO,
+        // so B takes the slots in connect order; five TLS handshakes made the test hang on a loaded CI machine instead of on the eviction
+        val sockets = threads.run { List(MAX_UNADMITTED_PER_HOST + 1) { java.net.Socket("127.0.0.1", port) } }
+        try {
+            threads.run {
+                val oldest = sockets.first()
+                // why: under the 15 s greeting timeout, so a read timeout means B kept the oldest connection
+                oldest.soTimeout = 10_000
+                // why: B's close may first send a few bytes of a TLS alert; the loop skips them and waits for the end
+                val ended = generateSequence { runCatching { oldest.inputStream.read() } }.first { it.isFailure || it.getOrNull() == -1 }
+                assertTrue(ended.exceptionOrNull().let { it == null || (it is IOException && it !is SocketTimeoutException) }, "still open: $ended")
+            }
+        } finally {
+            sockets.forEach { runCatching { it.close() } }
         }
-        (silent + newest).forEach { runCatching { it.close() } }
     }
 
     @Test fun aStrangersHelloCarriesOnlyTheName() = runBlocking<Unit> {
