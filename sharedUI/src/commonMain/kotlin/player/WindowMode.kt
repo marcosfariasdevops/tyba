@@ -7,6 +7,9 @@ interface WindowMode {
     val fullscreen: StateFlow<Boolean>
     fun setFullscreen(on: Boolean)
 
+    /** What the comic reader's fullscreen does (ADR 0133): the player's fullscreen, unless the platform has a gentler one. Android hides the system bars and leaves the orientation alone. */
+    fun setImmersive(on: Boolean) = setFullscreen(on)
+
     /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. */
     val inPictureInPicture: StateFlow<Boolean>
     fun enterPictureInPicture()

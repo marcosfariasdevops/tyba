@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BookmarksTest {
     private fun item(id: String) = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", "c", "Chan", "http://t/$id", 90)
@@ -35,6 +37,43 @@ class BookmarksTest {
         val lib = testLibrary()
         assertEquals(-1L, lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000))
         assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
+    @Test fun aComicChapterHoldsItsPageIndex() = runTest {
+        val lib = testLibrary()
+        val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
+        assertTrue(lib.addBookmark(chapter, 7) >= 0)
+        val b = lib.db.bookmarks().list().single()
+        assertEquals(7L, b.positionMillis)
+        assertEquals(ContentType.COMIC, b.type)
+        assertEquals(chapter.entry, b.toPlayItem().entry)
+    }
+
+    @Test fun theChapterBookmarkToggles() = runTest {
+        val lib = testLibrary()
+        val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
+        assertTrue(lib.toggleChapterBookmark(chapter, 4))
+        assertEquals(listOf(4L), lib.db.bookmarks().list().map { it.positionMillis })
+        assertFalse(lib.toggleChapterBookmark(chapter, 4), "a second press on the page removes it")
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+        assertFalse(lib.toggleChapterBookmark(item("b").copy(type = ContentType.BOOK), 0), "a book is not bookmarked")
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
+    @Test fun theToggleOnlyTouchesTheBookmarksOfThatPage() = runTest {
+        val lib = testLibrary()
+        val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
+        val noted = lib.addBookmark(chapter, 2, "keep me")
+        assertTrue(lib.toggleChapterBookmark(chapter, 6))
+        assertFalse(lib.toggleChapterBookmark(chapter, 6))
+        assertEquals(listOf(noted), lib.db.bookmarks().list().map { it.id })
+        assertEquals("keep me", lib.db.bookmarks().list().single().note)
+    }
+
+    @Test fun aComicTimelineRunsToItsLastBookmarkedPage() {
+        fun span(vararg at: Long) = BookmarkGroup(item("a").copy(type = ContentType.COMIC), at.map { Bookmark(source = "rss", itemId = "a", type = ContentType.COMIC, title = "", url = "", positionMillis = it, createdAtMillis = 0) }).spanMillis
+        assertEquals(12L, span(3, 12))
+        assertEquals(1L, span(0))
     }
 
     @Test fun aBookmarkKeepsTheEntryOfItsItem() = runTest {

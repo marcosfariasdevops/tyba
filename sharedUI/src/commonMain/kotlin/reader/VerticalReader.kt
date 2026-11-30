@@ -92,7 +92,8 @@ internal class ColumnZoom {
 internal fun VerticalReader(
     pages: Pages,
     column: ColumnLayout,
-    sizes: List<PageSize?>,
+    shown: List<PageSize?>,
+    drawing: PageDrawing,
     gap: PageGap,
     list: LazyListState,
     zoom: ColumnZoom,
@@ -100,6 +101,7 @@ internal fun VerticalReader(
     loader: ImageLoader,
     onTap: (Float, Float) -> Unit,
     onSize: (Int, PageSize) -> Unit,
+    onMenu: (PageMenuTarget) -> Unit,
     beyond: Boolean,
     header: @Composable () -> Unit,
     footer: @Composable () -> Unit,
@@ -110,6 +112,12 @@ internal fun VerticalReader(
         val height = constraints.maxHeight.toFloat()
         Box(
             Modifier.fillMaxSize()
+                .pageMenuGesture(zoom) { at, _ ->
+                    // why: the column is drawn scaled from its top, so the pointer's y is the list's times the scale
+                    val y = at.y / zoom.scale
+                    val key = list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.key as? String
+                    key?.substringBefore('/')?.toIntOrNull()?.let { onMenu(PageMenuTarget(it, at)) }
+                }
                 .pointerInput(zoom) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -147,7 +155,7 @@ internal fun VerticalReader(
                 itemsIndexed(column.items, key = { _, it -> "${it.page}/${it.slice}/${it.count}" }) { _, item ->
                     // why: the gap goes between pages only; the slices of a strip join without a seam
                     val pageEnds = item.slice == item.count - 1 && item.page < pages.images.size - 1
-                    Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, sizes[item.page], columnPx, loader, context, onSize) }
+                    Box(Modifier.padding(bottom = if (pageEnds) gap.dp else 0.dp)) { ColumnPiece(pages, item, shown[item.page], columnPx, loader, context, drawing, onSize) }
                 }
                 item(key = "footer") { footer() }
                 // why: a screen of loading after the footer, so scrolling past it reads as the next chapter coming (#253)
@@ -158,14 +166,19 @@ internal fun VerticalReader(
 }
 
 @Composable
-private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnPx: Int, loader: ImageLoader, context: coil3.PlatformContext, onSize: (Int, PageSize) -> Unit) {
+private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnPx: Int, loader: ImageLoader, context: coil3.PlatformContext, drawing: PageDrawing, onSize: (Int, PageSize) -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember { mutableStateOf(true) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt) {
-        if (item.count > 1) sliceRequest(context, image, pages.headers, item.slice, item.count, columnPx, attempt) else pageRequest(context, image, pages.headers, attempt)
+    val model = remember(image, item, columnPx, attempt, drawing.crop) {
+        val scanned = { s: PageScan -> drawing.scanned(item.page, s) }
+        when {
+            item.count > 1 -> sliceRequest(context, image, pages.headers, item.slice, item.count, columnPx, attempt, drawing.crop != null, scanned)
+            drawing.crop != null -> regionRequest(context, image, pages.headers, PageRegion(drawing.crop, 0, false), attempt, scanned)
+            else -> pageRequest(context, image, pages.headers, attempt)
+        }
     }
     Box(Modifier.fillMaxWidth().aspectRatio(ratio), contentAlignment = Alignment.Center) {
         AsyncImage(
@@ -173,12 +186,13 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
             contentDescription = if (item.slice == 0) stringResource(Res.string.reader_page_n, item.page + 1) else null,
             imageLoader = loader,
             contentScale = ContentScale.FillWidth,
+            colorFilter = drawing.colorFilter,
             onLoading = { loading = true },
             onSuccess = { s ->
                 loading = false
                 error = null
                 // why: only a whole page tells its shape; a slice's height is a fraction of it
-                if (item.count == 1) s.result.image.let { onSize(item.page, PageSize(it.width, it.height)) }
+                if (item.count == 1 && drawing.crop == null) s.result.image.let { onSize(item.page, PageSize(it.width, it.height)) }
             },
             onError = { e ->
                 loading = false

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /** A saved spot inside an item. The item's display fields travel with it, so the Library lists it without the feed. */
 @Entity(tableName = "bookmarks", indices = [Index("source", "itemId", "positionMillis"), Index("createdAtMillis")])
@@ -64,8 +65,11 @@ public const val BOOKMARK_NOTE_MAX: Int = 200
 
 internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
 
-/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic or a book has no time to save: nothing is stored and the result is -1. */
-public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.readable) {
+/**
+ * Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic chapter
+ * holds its page index there, as its history row does ([HistoryEntry.pageIndex]). A book has no spot to save yet: nothing is stored and the result is -1.
+ */
+public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.opensIn == OpensIn.BOOK) {
     -1
 } else {
     db.bookmarks().insert(
@@ -76,6 +80,16 @@ public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, not
             entry = item.entry, thumbnails = item.thumbnails,
         ),
     )
+}
+
+/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, ADR 0133). */
+public suspend fun Library.toggleChapterBookmark(item: PlayItem, pageIndex: Int): Boolean {
+    val existing = db.bookmarks().observeFor(item.source, item.itemId).first().filter { it.positionMillis == pageIndex.toLong() }
+    if (existing.isNotEmpty()) {
+        existing.forEach { db.bookmarks().delete(it.id) }
+        return false
+    }
+    return addBookmark(item, pageIndex.toLong()) >= 0
 }
 
 public suspend fun Library.setBookmarkNote(id: Long, note: String?): Unit = db.bookmarks().setNote(id, cleanNote(note))
@@ -109,10 +123,14 @@ public data class BookmarkChannel(val source: String, val creatorId: String?, va
 public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> = groupBookmarks(all).groupBy { g -> Triple(g.item.source, g.item.creatorId, if (g.item.creatorId == null) g.item.creatorName else null) }.values
     .map { items -> items.first().item.let { BookmarkChannel(it.source, it.creatorId, it.creatorName, items) } }
 
-/** How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter. */
+/**
+ * How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter.
+ * A comic chapter's bookmarks hold page indexes, so its timeline runs to the last bookmarked page (at least 1).
+ */
 public val BookmarkGroup.spanMillis: Long
     get() {
         val last = bookmarks.maxOf { it.positionMillis }
+        if (item.type.readable) return maxOf(last, 1L)
         val duration = (item.durationSeconds ?: 0L) * 1000
         return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)
     }

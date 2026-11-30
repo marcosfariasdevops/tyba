@@ -25,10 +25,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
@@ -37,17 +39,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
@@ -56,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
@@ -346,16 +352,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_max_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_defaults_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
@@ -495,8 +513,14 @@ internal class Setting private constructor(
         val readerFit = add(SettingsSection.READER_LAYOUT, Res.string.reader_fit, pref = PageFitPref)
         val readerZoomStart = add(SettingsSection.READER_LAYOUT, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, pref = ZoomStartPref)
         val readerFirstAlone = add(SettingsSection.READER_LAYOUT, Res.string.reader_first_alone, Res.string.reader_first_alone_hint, pref = FirstPageAlonePref)
+        val readerSplitWide = add(SettingsSection.READER_LAYOUT, Res.string.reader_split_wide, Res.string.reader_split_wide_hint, pref = SplitWidePagesPref)
+        val readerCropBorders = add(SettingsSection.READER_LAYOUT, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint, pref = CropBordersPref)
         val readerBackground = add(SettingsSection.READER_DISPLAY, Res.string.reader_background, pref = ReaderBackgroundPref)
         val readerPageChip = add(SettingsSection.READER_DISPLAY, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint, pref = PageChipPref)
+        val readerGrayscale = add(SettingsSection.READER_DISPLAY, Res.string.reader_grayscale, Res.string.reader_grayscale_hint, pref = GrayscalePref)
+        val readerInvert = add(SettingsSection.READER_DISPLAY, Res.string.reader_invert, Res.string.reader_invert_hint, pref = InvertColorsPref)
+        val readerDim = add(SettingsSection.READER_DISPLAY, Res.string.reader_dim, Res.string.reader_dim_hint, pref = PageDimPref)
+        val readerFullscreen = add(SettingsSection.READER_DISPLAY, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint, pref = ReaderFullscreenPref)
         val readerBooks = add(SettingsSection.READER_BOOKS, Res.string.reader_section_books, help = Res.string.book_defaults_hint)
         val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
         val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)

@@ -24,10 +24,22 @@ internal fun spreads(mode: ReadingMode, perScreen: PagesPerScreen, expanded: Boo
  * The screens of a chapter: each is one page or two, listed left to right as they are drawn, so right to left puts the earlier page
  * on the right. Holds both mappings, page to screen and screen to page.
  */
-internal class ReaderLayout(val screens: List<List<Int>>) {
-    private val screenOfPage: IntArray = IntArray(screens.sumOf { it.size }).also { a -> screens.forEachIndexed { s, pages -> pages.forEach { a[it] = s } } }
+internal class ReaderLayout(val screens: List<List<Int>>, private val halves: List<Int> = emptyList()) {
+    // why: a split page is on two screens; the first one is where a page is found
+    private val screenOfPage: IntArray = IntArray(screens.indices.sumOf { s -> if (halfOf(s) == 2) 0 else screens[s].size }).also { a ->
+        screens.forEachIndexed { s, pages -> pages.forEach { p -> if (halfOf(s) != 2) a[p] = s } }
+    }
 
     val pageCount: Int get() = screenOfPage.size
+
+    /** 0 when [screen] shows whole pages, 1 or 2 when it shows the half of a split page read first or second (ADR 0133). */
+    fun halfOf(screen: Int): Int = halves.getOrElse(screen) { 0 }
+
+    /** Names [screen] among the others: the pages it shows, and its half, so a split page's two screens differ. */
+    fun keyOf(screen: Int): String? = screens.getOrNull(screen)?.joinToString("+")?.let { if (halfOf(screen) == 0) it else "$it/${halfOf(screen)}" }
+
+    /** Whether [other] is the same screens split the same way. */
+    fun sameAs(other: ReaderLayout): Boolean = screens == other.screens && halves == other.halves
 
     /** The screen that shows [page]; out of range pages clamp to the first or last screen. */
     fun screenOf(page: Int): Int = if (screenOfPage.isEmpty()) 0 else screenOfPage[page.coerceIn(0, screenOfPage.size - 1)]
@@ -36,7 +48,12 @@ internal class ReaderLayout(val screens: List<List<Int>>) {
     fun pageOf(screen: Int): Int = screens.getOrNull(screen.coerceIn(0, (screens.size - 1).coerceAtLeast(0)))?.min() ?: 0
 
     /** The last page of [screen] in reading order: a chapter is finished once its last screen shows. */
-    fun lastPageOf(screen: Int): Int = screens.getOrNull(screen.coerceIn(0, (screens.size - 1).coerceAtLeast(0)))?.max() ?: 0
+    fun lastPageOf(screen: Int): Int {
+        val s = screen.coerceIn(0, (screens.size - 1).coerceAtLeast(0))
+        val last = screens.getOrNull(s)?.max() ?: 0
+        // why: the first half of a split page has not shown the page's second half yet, so it does not count the page as seen
+        return if (halfOf(s) == 1) (last - 1).coerceAtLeast(0) else last
+    }
 }
 
 /**
@@ -45,9 +62,12 @@ internal class ReaderLayout(val screens: List<List<Int>>) {
  * The end page past the last screen of [old] follows to the end page of [new], so a late page size never pulls the reader off it.
  */
 internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int? {
-    if (old.screens == new.screens) return null
+    if (old.sameAs(new)) return null
     if (shown >= old.screens.size) return new.screens.size.takeIf { it != shown }
-    return new.screenOf(old.pageOf(shown)).takeIf { it != shown }
+    val target = new.screenOf(old.pageOf(shown))
+    // why: re-split around the second half of a split page, the reader stays on that half
+    val onSecondHalf = old.halfOf(shown) == 2 && new.halfOf(target) == 1
+    return (if (onSecondHalf) target + 1 else target).takeIf { it != shown }
 }
 
 internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
@@ -60,8 +80,20 @@ internal fun turnOpensNext(pagerPage: Int, direction: Int, layout: ReaderLayout,
  * its own screen. With it, two portrait pages share a screen; a wide page stands alone and the pairing starts again after it;
  * [firstPageAlone] keeps the first page alone so the pairs match the printed book.
  */
-internal fun readerLayout(sizes: List<PageSize?>, spread: Boolean, rtl: Boolean, firstPageAlone: Boolean): ReaderLayout {
-    if (!spread) return ReaderLayout(sizes.indices.map { listOf(it) })
+internal fun readerLayout(sizes: List<PageSize?>, spread: Boolean, rtl: Boolean, firstPageAlone: Boolean, splitWide: Boolean = false): ReaderLayout {
+    if (!spread) {
+        if (!splitWide) return ReaderLayout(sizes.indices.map { listOf(it) })
+        val screens = mutableListOf<List<Int>>()
+        val halves = mutableListOf<Int>()
+        sizes.forEachIndexed { i, size ->
+            val parts = if (size?.wide == true) 2 else 1
+            for (part in 1..parts) {
+                screens += listOf(i)
+                halves += if (parts == 1) 0 else part
+            }
+        }
+        return ReaderLayout(screens, halves)
+    }
     fun wide(i: Int) = sizes[i]?.wide == true
     val screens = mutableListOf<List<Int>>()
     var i = 0
