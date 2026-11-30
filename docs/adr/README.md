@@ -134,3 +134,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0128](0128-shelf-panes-resize-and-volume-menu-on-the-cover.md) | The shelf panes resize like every side pane, and a volume's cover opens its whole menu | Accepted |
 | [0129](0129-video-page-description-under-the-title.md) | The video page folds the description under the title; comments are the only content below | Accepted |
 | [0130](0130-tabs-keep-their-state.md) | Top-level tabs keep their state while another tab shows | Accepted |
+| [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
