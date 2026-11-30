@@ -78,16 +78,17 @@ Split it again if the runner gets more slots and the memory for them.
 
 ### Configuration cache and the seconds-long checks
 
-Each Gradle call configured from scratch ("no cached configuration is available", 2 to 7 s a call) because the configuration cache lives in the project's `.gradle`, which each container checked out anew. The checkout path is the same in every job (`/workspace/marcosfariasdev/tyba`), so the entry carries over once the project cache dir lives on the cache volume: `-Dorg.gradle.projectcachedir=/ci-cache/gradle-project` for the root build, and a link from `build-logic/.gradle` for the included build, whose task history the first call checks before it reuses an entry. Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF. To start over, delete `/ci-cache/gradle-project` on the cache volume.
+Each Gradle call configured from scratch ("no cached configuration is available", 2 to 7 s a call) because the configuration cache lives in the project's `.gradle`, which each container checked out anew. The checkout path is the same in every job (`/workspace/marcosfariasdev/tyba`), so the entry carries over once the project cache dir lives on the cache volume (`-Dorg.gradle.projectcachedir=/ci-cache/gradle-project`). The job's first call still configures: it finds `build-logic`'s outputs missing in the new checkout ("an input to task ':build-logic:convention:processResources' has changed"), and keeping `build-logic/.gradle` on the volume too did not change that (runs 901 and 905). The calls after it reuse the entry. Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF. To start over, delete `/ci-cache/gradle-project` on the cache volume.
 
 | Run | Case | Job | Gradle calls (spotless, static, check) |
 |---|---|---|---|
 | 888 (before) | every task cached, configured each call | 44 s | –, 20 s (spotless and detekt), 11 s |
 | 900 | same head again, configuration reused by the static and check calls | 33 s | 9 s, 5 s, 7 s |
+| 905 | next commit, same build files: reused by the static and check calls | 33 s | 9 s, 5 s, 7 s |
 
 The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job, about 5 s of each cached job; they now pass at once unless the pull request changes a file they read.
 
-The spotless call runs before detekt so a formatting finding fails in seconds rather than after the compiles detekt's type resolution needs. Of the 22 failed runs from 760 to 885 whose log names a failing task, one (820) failed on spotless; the rest failed on detekt findings, tests, Android lint or the coverage ratchet.
+The spotless call runs before detekt so a formatting finding fails in seconds rather than after the compiles detekt's type resolution needs. Of the 22 failed runs from 760 to 885 whose log names a failing task, one (820) failed on spotless; the rest failed on detekt findings, tests, Android lint or the coverage ratchet. The extra call costs about a second (the gap between two calls in runs 900 and 905); the daemon start and the job's one configuration it carries were the static call's before, so a cached job went from 44 s to 33 s with it.
 
 ### detekt's compiler errors
 
