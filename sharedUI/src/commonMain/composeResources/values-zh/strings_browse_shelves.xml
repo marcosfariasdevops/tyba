@@ -4,6 +4,7 @@
     <string name="browse_type_music">音乐</string>
     <string name="browse_type_podcast">播客</string>
     <string name="browse_type_comic">漫画</string>
+    <string name="browse_type_book">图书</string>
     <string name="browse_sources">来源</string>
     <plurals name="browse_sections">
         <item quantity="one">%1$d 个分区</item>

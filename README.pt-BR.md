@@ -2,10 +2,10 @@
 
 [English](README.md) · Português (Brasil) · [简体中文](README.zh-CN.md)
 
-Um app para vídeos, lives, podcasts e quadrinhos. Ele não tem fontes próprias: elas vêm de extensões assinadas: o repositório oficial (seus próprios servidores e mídia em domínio público) já vem adicionado, e você pode adicionar outros. Para Android, Linux, Windows e macOS, em Kotlin com Compose Multiplatform.
+Um app para vídeos, lives, podcasts, quadrinhos e livros. Ele não tem fontes próprias: elas vêm de extensões assinadas: o repositório oficial (seus próprios servidores e mídia em domínio público) já vem adicionado, e você pode adicionar outros. Para Android, Linux, Windows e macOS, em Kotlin com Compose Multiplatform.
 
 - Um feed cronológico das suas inscrições, com grupos e filtros, e sem algoritmo de recomendação.
-- Um player com capítulos, pulo de segmentos, fila, áudio em segundo plano e picture-in-picture, e um leitor de quadrinhos.
+- Um player com capítulos, pulo de segmentos, fila, áudio em segundo plano e picture-in-picture, e um leitor de quadrinhos e de livros.
 - Downloads, e um arquivo opcional do que você assiste.
 - Seus dispositivos sincronizam direto entre si, sem servidor. Sem conta e sem telemetria.
 - A interface está em inglês, português do Brasil e chinês simplificado: segue o idioma do sistema, ou escolha um em Configurações › Idioma.

@@ -16,6 +16,10 @@ class OpeningTest {
 
     @Test fun aComicChapterIsRead() = assertEquals(Opening.Read, Opening.of(item(ContentType.COMIC)))
 
+    @Test fun aBookEntryOpensTheBookReader() = assertEquals(Opening.ReadBook, Opening.of(item(ContentType.BOOK)))
+
+    @Test fun anUnavailableBookIsUnavailable() = assertEquals(Opening.Unavailable, Opening.of(item(ContentType.BOOK).copy(unavailable = "gone")))
+
     @Test fun aSeriesCardOpensItsPageWhateverItsType() {
         ContentType.entries.forEach {
             assertEquals(Opening.SeriesPage("s", "i", "T", "art"), Opening.of(item(it, ItemKind.SERIES)), "$it")
@@ -23,6 +27,13 @@ class OpeningTest {
     }
 
     @Test fun everyTypeHasAnOpening() = ContentType.entries.forEach {
-        assertEquals(if (it.opensIn == OpensIn.READER) Opening.Read else Opening.Play, Opening.of(item(it)))
+        assertEquals(
+            when (it.opensIn) {
+                OpensIn.READER -> Opening.Read
+                OpensIn.BOOK -> Opening.ReadBook
+                OpensIn.PLAYER -> Opening.Play
+            },
+            Opening.of(item(it)),
+        )
     }
 }

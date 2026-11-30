@@ -4,7 +4,7 @@ Status: agreed 2026-11-17 (design interview), kept current with the app. Decisio
 
 ## What it is
 
-A content aggregator for **video, live, podcasts and comics** (manga, webtoon, comics), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux and portable **Windows** and **macOS** packages ([ADR 0106](adr/0106-windows-and-macos-portable-packages.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux and portable **Windows** and **macOS** packages ([ADR 0106](adr/0106-windows-and-macos-portable-packages.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
@@ -28,6 +28,7 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0); chapter thumbnails and like counts (API 1.4.0); named feed sections such as Trending or Recent, shown on Browse (API 1.5.0); the content types a source and each of its sections offer (API 1.31.0), which Browse groups by ([ADR 0100](adr/0100-browse-by-type.md)).
 - Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes ([ADR 0074](adr/0074-series-page-layout.md) for its layout), and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)). A series names its own terms (season and episode, volume and chapter, …) ([ADR 0068](adr/0068-series-in-generic-terms.md)).
 - Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)).
+- Book sources (API 1.34.0): a book work is a series of entries, each an EPUB file or an HTML chapter, read in a reader with its own renderer, paged or scrolled, with font, size, line spacing, margins and theme per work, and the place remembered as a text offset ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
 - Chapter counts and unavailable chapters (API 1.29.0): a source can show an entry's views, likes and comments beside its chapter, and mark an entry it lists but cannot open, with a reason; the app keeps it listed, marks it and never opens it.
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
@@ -44,11 +45,12 @@ A content aggregator for **video, live, podcasts and comics** (manga, webtoon, c
 - Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([ADR 0023](adr/0023-playlist-folders-and-smart-playlists.md)).
 - Media links ([ADR 0071](adr/0071-media-links.md), superseding 0027): the user joins channels and series of any source and type, followed or not, into one row and one page: a creator's main, clips and live channels, a series and its comic adaptation, or one work on two sources. The page has a Continue per series, a Recent tab merged by date and a tab per member; a member can be in several media links. Linking is never silent: the app suggests channels with similar names and matching videos, and series with similar titles, for the user to confirm or dismiss ([ADR 0040](adr/0040-linked-creator-matching.md)). A video on several sources, or a chapter or episode with the same number in two copies of a series, shows, notifies and counts as watched once, played from the preferred source. Groups hold a media link only when it is ticked; watch stats count a subscription under its oldest media link.
 - Import: OPML, YouTube Takeout `subscriptions.csv`, FreeTube export, NewPipe export, and a Mihon backup: works become tracked comics, categories become tags or statuses, sources are matched by address, read chapters wait until each work's chapters load, and tracker links are kept ([ADR 0087](adr/0087-importing-a-mihon-backup.md)).
+- Books on this device: an .epub opened from Library is copied into the app and kept in the library under On this device; its library row and progress sync, the file does not ([ADR 0124](adr/0124-books-and-the-epub-reader.md)). DRM-protected and fixed-layout books are refused.
 - Backup: one gzipped JSON file in sections the user picks (Titles, History and progress, Playlists and bookmarks, Extensions, App settings, Personalization, Network; no media and no extension code), restored section by section, merged with this device by default or replacing it ([ADR 0085](adr/0085-backup-sections-and-merge.md)); optionally encrypted with a password, and only then may it carry Secrets (proxy login, app lock, extension store) ([ADR 0086](adr/0086-encrypted-backups-and-secrets.md)); plus optional periodic auto-backup to a folder the user picks.
 
 ### Device sync
 [ADR 0028](adr/0028-device-sync.md), [ADR 0030](adr/0030-pairing-qr-and-network-check.md), [ADR 0102](adr/0102-sync-on-battery.md).
-- The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings and search history stay on each device.
+- The user's devices, in any mix, keep one library with no server: settings, subscriptions, groups, playlists, bookmarks, history, watch stats, the queue, repos and extensions, and the feed cache, so a refresh on one device shows on the others. Downloads, device settings, search history and books opened from a device's files stay on each device.
 - Devices find each other with mDNS on the local network; for a VPN (Tailscale, ZeroTier, WireGuard) a device takes a manual address. A device can also be paired by scanning its QR code with the phone camera. Pairing compares a 6-digit code on both devices, and a device paired with one member joins the whole group.
 - History and watch stats remember the device each item was watched on ([ADR 0039](adr/0039-history-by-device.md)): with more than one device, chips show all of them, this device, each other device (removed ones while they have entries), or entries from before devices were recorded.
 - A connection check shows what works: listening, LAN and VPN addresses, discovery, and a test connection to each address of each device.
@@ -67,7 +69,7 @@ Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stac
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md), and AniSkip for anime, [ADR 0118](adr/0118-aniskip-read-only-opt-in.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
-- speed, resume position, a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows
+- speed, resume position (an item shorter than 5 min, or left past 90 % of its length, starts over), a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 
@@ -77,6 +79,7 @@ Casting comes later.
 [ADR 0004](adr/0004-downloads-archive.md).
 - A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
 - Optional: use the user's own yt-dlp on desktop.
+- A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
 - Archive-as-you-go is off by default:
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.

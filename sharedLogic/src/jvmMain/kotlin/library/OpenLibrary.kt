@@ -8,7 +8,7 @@ import java.io.File
 
 public fun openLibrary(dataDir: File, appVersion: String? = null): Library {
     dataDir.mkdirs()
-    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir(), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
+    return Library(Room.databaseBuilder<TybaDatabase>(File(dataDir, "tyba.db").absolutePath).tyba(), cacheDir = desktopCacheDir(), booksDir = File(dataDir, "books"), tunnel = WireproxyTunnel(::desktopWireproxy, File(desktopCacheDir(), "tunnel")), syncHost = SyncHost(MdnsDiscovery(), hostName(), desktopPlatform(), appVersion)).withNetwork()
 }
 
 // why: the portable launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0092)

@@ -64,8 +64,8 @@ public const val BOOKMARK_NOTE_MAX: Int = 200
 
 internal fun cleanNote(note: String?): String? = note?.trim()?.take(BOOKMARK_NOTE_MAX)?.takeIf { it.isNotEmpty() }
 
-/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic has no time to save: nothing is stored and the result is -1. */
-public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.paged) {
+/** Saves the spot [positionMillis] of [item]; a blank [note] is stored as none. Several bookmarks may share a position. A comic or a book has no time to save: nothing is stored and the result is -1. */
+public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, note: String? = null): Long = if (item.type.readable) {
     -1
 } else {
     db.bookmarks().insert(

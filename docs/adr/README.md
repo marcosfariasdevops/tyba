@@ -76,7 +76,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0070](0070-tracking-lists.md) | Tracking lists, an own tracker ready for MyAnimeList, AniList and Trakt | Accepted |
 | [0071](0071-media-links.md) | Media links join channels and series across sources and types | Accepted |
 | [0072](0072-media-graph-service.md) | An optional media graph service: suggested links, a tracker account and an open catalogue | Accepted |
-| [0073](0073-player-back-in-the-video-bar.md) | The player's back arrow sits in the video's bar; Description and Comments show from the start | Accepted |
+| [0073](0073-player-back-in-the-video-bar.md) | The player's back arrow sits in the video's bar; Description and Comments show from the start | Accepted, partly superseded |
 | [0074](0074-series-page-layout.md) | The series page names the series in the bar, lays its episodes out with the View button and lists a comic's volumes in one grid | Accepted, partly superseded |
 | [0075](0075-content-languages-and-age-ratings.md) | Content languages and age ratings | Accepted |
 | [0076](0076-shared-modules-are-jvm-and-android.md) | The shared modules target the JVM and Android only | Accepted |
@@ -127,5 +127,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |
 | [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted |
 | [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
+| [0124](0124-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
 | [0127](0127-reload-titles-on-language-change.md) | Reload titles when the titles language changes | Accepted |
 | [0128](0128-shelf-panes-resize-and-volume-menu-on-the-cover.md) | The shelf panes resize like every side pane, and a volume's cover opens its whole menu | Accepted |
+| [0129](0129-video-page-description-under-the-title.md) | The video page folds the description under the title; comments are the only content below | Accepted |

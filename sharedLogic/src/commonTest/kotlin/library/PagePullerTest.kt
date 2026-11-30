@@ -105,8 +105,8 @@ class PagePullerTest {
         assertEquals(false, f.puller.more.value)
     }
 
-    @Test fun theFirstPageLoadsByItselfEvenWithAutoloadOffOrBusy() = runTest {
-        val f = PullFx(this, auto = false, first = true)
+    @Test fun aBusySourceDoesNotStopTheFirstPage() = runTest {
+        val f = PullFx(this, first = true)
         runCurrent()
         f.busy = true
         f.puller.update(true, false, 0)
@@ -114,6 +114,16 @@ class PagePullerTest {
         f.puller.nearEnd()
         assertEquals(1, f.pulls)
         f.puller.update(true, false, 20)
+        f.puller.nearEnd()
+        assertEquals(ListEnd.BUSY, f.end)
+    }
+
+    @Test fun withAutoloadOffTheFirstPageWaitsForTheButtonToo() = runTest {
+        val f = PullFx(this, auto = false, first = true)
+        runCurrent()
+        f.puller.update(true, false, 0)
         assertEquals(ListEnd.BUTTON, f.end)
+        f.puller.nearEnd()
+        assertEquals(0, f.pulls)
     }
 }

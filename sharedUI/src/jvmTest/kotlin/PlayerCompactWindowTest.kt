@@ -10,14 +10,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.compactHeight
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.compactWidth
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** On a window under 480dp tall (a phone in landscape) the player page drops its frame so the video spans the window width (#399). */
+/** On a window under 480dp tall (a phone in landscape, #399) or under 600dp wide (a phone in portrait, #445) the player page drops its frame so the video spans the window width. */
 @OptIn(ExperimentalTestApi::class)
-class PlayerCompactHeightTest {
+class PlayerCompactWindowTest {
     private fun SkikoComposeUiTest.player() {
         val library = testLibrary()
         setContent {
@@ -69,6 +70,31 @@ class PlayerCompactHeightTest {
 
     @Test
     fun onATwoPaneWindowTheFrameStays() = runDesktopComposeUiTest(1300, 900) {
+        player()
+        assertTrue(video().left > 0f)
+        assertTrue(mainPane().left > 0f)
+    }
+
+    @Test
+    fun compactWidthIsUnderSixHundredDp() {
+        assertTrue(windowInfo(400, 800).compactWidth)
+        assertFalse(windowInfo(600, 800).compactWidth)
+    }
+
+    @Test
+    fun onAPhoneInPortraitTheVideoTouchesBothEdges() = runDesktopComposeUiTest(400, 800) {
+        player()
+        val video = video()
+        assertEquals(0f, video.left, 0.5f)
+        assertEquals(400f, video.right, 0.5f)
+        assertEquals(400f * 9f / 16f, video.height, 0.5f)
+        val pane = mainPane()
+        assertEquals(0f, pane.left, 0.5f)
+        assertEquals(400f, pane.right, 0.5f)
+    }
+
+    @Test
+    fun onAMediumWindowInPortraitTheFrameStays() = runDesktopComposeUiTest(700, 1000) {
         player()
         assertTrue(video().left > 0f)
         assertTrue(mainPane().left > 0f)

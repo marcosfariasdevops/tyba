@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 import io.gitlab.marcosfariasdev.tyba.extensionapi.API_VERSION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
@@ -59,6 +60,7 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if ((m.languages.isNotEmpty() || m.sources.any { it.languages != null }) && semver(m.minApi) < semver("1.28.0")) throw ExtensionRejected("${m.id} lists languages but targets API ${m.minApi}; languages needs 1.28.0")
     if ((m.nsfw || m.sources.any { it.nsfw != null }) && semver(m.minApi) < semver("1.28.0")) throw ExtensionRejected("${m.id} sets nsfw but targets API ${m.minApi}; nsfw needs 1.28.0")
     if ((m.types.isNotEmpty() || m.sources.any { it.types != null }) && semver(m.minApi) < semver("1.31.0")) throw ExtensionRejected("${m.id} lists types but targets API ${m.minApi}; types needs 1.31.0")
+    if ((ContentType.BOOK in m.types || m.sources.any { ContentType.BOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.34.0")) throw ExtensionRejected("${m.id} lists book but targets API ${m.minApi}; book needs 1.34.0")
     m.sources.forEach { s ->
         if (!SOURCE_ID.matches(s.id)) throw ExtensionRejected("${m.id}: bad source id: ${s.id}")
         if (s.name.isBlank()) throw ExtensionRejected("${m.id}: source ${s.id} has no name")

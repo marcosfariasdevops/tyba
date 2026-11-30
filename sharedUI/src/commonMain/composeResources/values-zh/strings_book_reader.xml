@@ -1,0 +1,9 @@
+<resources>
+    <string name="book_reader_unsupported">此来源无法打开图书</string>
+    <string name="book_reader_not_on_device">此图书不在本设备上。在这里打开它的文件即可阅读。</string>
+    <string name="book_reader_drm">此图书受 DRM 保护，Tyba 无法打开。</string>
+    <string name="book_reader_fixed_layout">不支持固定版式图书。</string>
+    <string name="book_reader_broken">此文件不是可读的 EPUB。</string>
+    <string name="book_reader_end">全书完</string>
+    <string name="book_reader_next">下一章：%1$s</string>
+</resources>
