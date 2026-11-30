@@ -24,6 +24,13 @@ class DetektPlugin : Plugin<Project> {
                 source.setFrom(layout.projectDirectory.dir("src"))
                 parallel.set(true)
             }
+            // why: the type-resolved tasks take every source dir of their compilation, generated ones included; KSP's Room constructor and
+            // the Compose resource accessors are `actual`s of `expect`s in commonMain, which detekt analyses as one module, so they only
+            // added compiler errors (85 to 81 in sharedLogic, 66 to 51 in sharedUI, #482). The rest are upstream: detekt loads no compiler
+            // plugin, so kotlinx.serialization's serializer() never resolves (detekt#7531), and commonMain's own expect/actual pairs
+            // collide in one module
+            val generated = layout.buildDirectory.dir("generated").get().asFile
+            tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated) } }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
             // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0109);
             // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs;
