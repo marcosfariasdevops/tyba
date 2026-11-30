@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CatalogState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
@@ -56,7 +57,7 @@ class BrowseShelvesTest {
 
     private fun card(title: String) = hasContentDescription(title, substring = true)
 
-    private val env = ShelfEnv(400.dp, emptyList(), mapOf("a" to "Alpha"), emptyMap(), null) {}
+    private val env = ShelfEnv(400.dp, emptyList(), mapOf("a" to "Alpha"), emptyMap(), FeedDensity.AUTO) {}
 
     @Test fun theTypeBarShowsOnlyTheTypesThatAreOffered() = runDesktopComposeUiTest(400, 800) {
         val picked = mutableListOf<ContentType>()
@@ -178,7 +179,7 @@ class BrowseShelvesTest {
         val failed = CatalogSource("b", emptySet(), null, "HTTP 400")
         val pending = CatalogSource("c", emptySet(), listOf(CatalogSection("x", "Untyped", null)), null)
         var state by mutableStateOf(CatalogState(listOf(failed, pending), emptyList(), emptyList(), hidden = false, loading = true))
-        val bEnv = ShelfEnv(400.dp, emptyList(), mapOf("b" to "Beta"), emptyMap(), null) {}
+        val bEnv = ShelfEnv(400.dp, emptyList(), mapOf("b" to "Beta"), emptyMap(), FeedDensity.AUTO) {}
         setContent { TestHost(testLibrary()) { HomeLoading(state, bEnv) { androidx.compose.material3.Text("Nothing to explore") } } }
         onNodeWithText("Could not load: Beta: HTTP 400").assertExists()
         onNodeWithText("Nothing to explore").assertDoesNotExist()
