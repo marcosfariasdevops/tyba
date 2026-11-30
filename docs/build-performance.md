@@ -86,7 +86,7 @@ Each Gradle call configured from scratch ("no cached configuration is available"
 | 900 | same head again, configuration reused by the static and check calls | 33 s | 9 s, 5 s, 7 s |
 | 905 | next commit, same build files: reused by the static and check calls | 33 s | 9 s, 5 s, 7 s |
 
-The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job, about 5 s of each cached job; they now pass at once unless the pull request changes a file they read.
+The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job, about 5 s of each cached job; they now pass at once unless the pull request changes a file they read. A pull request that changes one file none of them reads: run 807 (one doc, before) took 9.3 s, 6.2 s of it from gitleaks to the affected step; run 907 (a packaging script) took 5.3 s, 1.6 s of it there.
 
 The spotless call runs before detekt so a formatting finding fails in seconds rather than after the compiles detekt's type resolution needs. Of the 22 failed runs from 760 to 885 whose log names a failing task, one (820) failed on spotless; the rest failed on detekt findings, tests, Android lint or the coverage ratchet. The extra call costs about a second (the gap between two calls in runs 900 and 905); the daemon start and the job's one configuration it carries were the static call's before, so a cached job went from 44 s to 33 s with it.
 
