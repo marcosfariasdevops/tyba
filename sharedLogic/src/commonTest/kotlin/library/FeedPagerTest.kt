@@ -29,6 +29,29 @@ class FeedPagerTest {
         assertEquals(FEED_PAGE, pager.limit)
     }
 
+    @Test fun aPausedPagerKeepsItsItemsAndStopsReadingUntilResumed() = runTest {
+        var reads = 0
+        val table = MutableStateFlow(rows(3))
+        val pager = FeedPager(backgroundScope, { _, _, _ ->
+            table.map {
+                reads++
+                it
+            }
+        })
+        pager.setFilter(FeedFilter())
+        runCurrent()
+        pager.pause()
+        runCurrent()
+        val before = reads
+        table.value = rows(4)
+        runCurrent()
+        assertEquals(before, reads)
+        assertEquals(3, pager.items.value?.size)
+        pager.resume()
+        runCurrent()
+        assertEquals(4, pager.items.value?.size)
+    }
+
     @Test fun aShortFeedHasNoMoreAndNeverWaitsOnABusySource() = runTest {
         val pager = FeedPager(backgroundScope, { _, _, _ -> flowOf(rows(3)) })
         pager.setFilter(FeedFilter())

@@ -4,10 +4,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImagePrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imagePrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.serialization.Serializable
 
 /** A source with more subscriptions than this is under heavy load from the start of every round. */
@@ -71,10 +73,18 @@ public fun Library.sourceStats(source: String): Flow<SourceStats> = pref(sourceS
 /** Whether [source] is under heavy load now: the last round said so, or it has more than [HEAVY_SUBSCRIPTIONS] subscriptions. */
 public suspend fun Library.isHeavyLoad(source: String): Boolean = heavyNow(source, { prefValue(sourceStatsPref(source)) }, { db.subscriptions().countOf(source) })
 
-/** The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load (as the fetch does). */
-public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(imagePrefs(), meteredImageQuality(), metered, sourceStats(source)) { base, saver, m, stats ->
-    val q = (if (m) saver[ImageKind.THUMBNAIL] else null) ?: base[ImageKind.THUMBNAIL]
-    if (heavyNow(source, { stats }, { 0 })) q.stepDown() else q
+/**
+ * The thumbnail quality that applies now to [source]'s images: the setting, the Data saver one while metered, one step lower under heavy load
+ * (as the fetch does). Read from the settings held in memory, so a list of cards runs no query per card (#434).
+ */
+public fun Library.thumbnailQuality(source: String): Flow<ImageQuality> = combine(prefRows.filterNotNull(), metered) { rows, m -> thumbnailQuality(rows, m, source) }.distinctUntilChanged()
+
+/** [thumbnailQuality] without waiting, for a card's first frame: the default until the settings have loaded. */
+public fun Library.thumbnailQualityNow(source: String): ImageQuality = thumbnailQuality(prefRows.value, metered.value, source)
+
+private fun thumbnailQuality(rows: Map<String, String>?, metered: Boolean, source: String): ImageQuality {
+    val q = (if (metered) rows.read(meteredImagePref(ImageKind.THUMBNAIL)) else null) ?: rows.read(imageQualityPref(ImageKind.THUMBNAIL))
+    return if (heavyNow(source, { rows.read(sourceStatsPref(source)) }, { 0 })) q.stepDown() else q
 }
 
 /** Automatic image retries wait while [source] is under heavy load or a source limit has not lifted yet (grill #213 Q2); a tap always retries. */

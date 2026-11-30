@@ -73,7 +73,7 @@ private val RULE_TYPES = ContentType.entries.filter { it.archivable }
 @Composable
 internal fun ArchiveRulesSettings(library: Library, enabled: Boolean) {
     val rules = rememberPref(library, ArchiveRulesPref)
-    val extensions by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     var editing by remember { mutableStateOf<Pair<Int, ArchiveRule>?>(null) }
     val list = rules.value
     fun move(i: Int, by: Int) = rules.set(list.toMutableList().apply { add(i + by, removeAt(i)) })

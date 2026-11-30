@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQuality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thumbnailQualityNow
 import kotlinx.coroutines.flow.emptyFlow
 
 /** Where DeArrow lookups go; [config] is null while DeArrow is off. */
@@ -43,8 +44,9 @@ internal fun rememberBranded(item: PlayItem): PlayItem {
 internal fun rememberThumbnailCandidates(item: PlayItem): List<String> {
     val branding = rememberBranding(item)
     val library = LocalBranding.current?.library
+    // why: the stored quality on the first frame, so a card does not start one image request with the default and then another (#434)
     val quality by remember(library, item.source) { library?.thumbnailQuality(item.source) ?: emptyFlow() }
-        .collectAsState(ImageKind.THUMBNAIL.default)
+        .collectAsState(remember(library, item.source) { library?.thumbnailQualityNow(item.source) ?: ImageKind.THUMBNAIL.default })
     return remember(branding?.thumbnail, item.thumbnails, quality, item.thumbnail) {
         (listOfNotNull(branding?.thumbnail) + imageLadder(item.thumbnails, ImageKind.THUMBNAIL, quality) + listOfNotNull(item.thumbnail)).distinct()
     }

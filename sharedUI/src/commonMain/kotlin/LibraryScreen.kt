@@ -135,16 +135,12 @@ internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
 // why: ADR 0046 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
-    // why: null until the start section is read, so the screen never opens on one section and then jumps
-    val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
+    // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
+    val start = rememberPref(library, StartSectionPref).value
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
     var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
     var trackTag by rememberSaveable { mutableStateOf<String?>(null) }
     val section = picked ?: start
-    if (section == null) {
-        Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
-        return
-    }
     val sectionState = rememberSaveableStateHolder()
     // why: Library opens on its start section, with the list one Back away
     var onSection by rememberSaveable { mutableStateOf(true) }

@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -84,20 +85,28 @@ class HeavyLoadTest {
         assertEquals(listOf("c2"), l.subscriptions.failed().first().map { it.creatorId })
     }
 
+    // why: the quality reads the settings held in memory, which follow a write a moment later
+    private suspend fun <T> Library.setAndWait(p: Pref<T>, v: T) {
+        set(p, v)
+        withTimeout(5_000) { prefState(p).first { it == v } }
+    }
+
     @Test fun thumbnailQualityStepsDownUnderHeavyLoad() = runBlocking<Unit> {
         val l = testLibrary()
-        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
         assertEquals(ImageQuality.HIGH, l.thumbnailQuality("ext").first())
-        l.set(sourceStatsPref("ext"), SourceStats(heavy = true))
+        assertEquals(ImageQuality.HIGH, l.thumbnailQualityNow("ext"))
+        l.setAndWait(sourceStatsPref("ext"), SourceStats(heavy = true))
         assertEquals(ImageQuality.MEDIUM, l.thumbnailQuality("ext").first())
-        l.set(sourceStatsPref(RSS_SOURCE), SourceStats(heavy = true))
+        assertEquals(ImageQuality.MEDIUM, l.thumbnailQualityNow("ext"))
+        l.setAndWait(sourceStatsPref(RSS_SOURCE), SourceStats(heavy = true))
         assertEquals(ImageQuality.HIGH, l.thumbnailQuality(RSS_SOURCE).first())
     }
 
     @Test fun thumbnailQualityUsesSaverWhenMetered() = runBlocking<Unit> {
         val l = testLibrary()
-        l.set(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
-        l.set(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
+        l.setAndWait(imageQualityPref(ImageKind.THUMBNAIL), ImageQuality.HIGH)
+        l.setAndWait(meteredImagePref(ImageKind.THUMBNAIL), ImageQuality.LOW)
         l.metered.value = true
         assertEquals(ImageQuality.LOW, l.thumbnailQuality("ext").first())
         l.metered.value = false

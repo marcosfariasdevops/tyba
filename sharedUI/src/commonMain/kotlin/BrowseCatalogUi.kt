@@ -160,7 +160,7 @@ internal class ShelfEnv(
     val subs: List<Subscription>,
     val names: Map<String, String>,
     val icons: Map<String, ByteArray>,
-    val density: FeedDensity?,
+    val density: FeedDensity,
     val onSubscribe: (Pair<String, CreatorRef>) -> Unit,
 )
 
@@ -298,7 +298,7 @@ private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp)
 @Composable
 private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1) {
     val density = env.density
-    if (density != null && density.list) {
+    if (density.list) {
         ListShelf(feed, type, env, density)
         return
     }

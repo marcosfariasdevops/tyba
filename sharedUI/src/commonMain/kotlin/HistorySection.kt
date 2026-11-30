@@ -46,7 +46,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
@@ -103,18 +102,18 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
     var device by remember { mutableStateOf<DeviceFilter>(DeviceFilter.All) }
-    val devices by remember { library.deviceChoices() }.collectAsState(emptyList())
+    val devices by rememberRetained("history.devices", library, emptyList()) { library.deviceChoices() }
     // why: a chip that went away (a removed device with no entries left) falls back to All
     val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
-    val entries by remember(query, filter) { library.history(query, filter) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
+    val entries by rememberRetained("history.entries", query to filter, null) { library.history(query, filter) }
+    val density = rememberDensity(library, LayoutScreen.HISTORY)
     val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
     val gridState = rememberLazyGridState()
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -154,10 +153,8 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             return@Column
         }
         val current = entries
-        val layout = density?.let { gridLayout(it, width) }
+        val layout = gridLayout(density, width)
         when {
-            layout == null -> {}
-
             current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
             current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches))

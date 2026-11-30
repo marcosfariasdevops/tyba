@@ -68,7 +68,7 @@ internal fun HistoryKeepRow(library: Library) = ChoiceRow(Setting.historyKeep, l
  */
 @Composable
 internal fun HistorySourcesRow(library: Library, onOpen: () -> Unit) {
-    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val changed by remember(library, installed) { library.historySourcesChanged(installed.map { it.id }) }.collectAsState(0)
     val hint = if (installed.isEmpty()) {
         stringResource(Res.string.history_no_sources)
@@ -83,7 +83,7 @@ internal fun HistorySourcesRow(library: Library, onOpen: () -> Unit) {
 /** The page of [HistorySourcesRow]: the installed sources, filtered by name, and the page of the one tapped. [openId] is that source's id. */
 @Composable
 internal fun HistorySourcesPage(library: Library, openId: String?, onOpen: (String?) -> Unit, onBack: () -> Unit) {
-    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val open = installed.firstOrNull { it.id == openId }
     if (open != null) {
         SubPage(open.name, { onOpen(null) }) { SettingsGroup(Modifier.padding(vertical = Spacing.sm)) { HistorySourceRows(library, open) } }

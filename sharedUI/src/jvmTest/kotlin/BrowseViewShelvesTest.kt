@@ -105,9 +105,9 @@ class BrowseViewShelvesTest {
 
     @Test fun autoKeepsTheShelfAsItWas() = runDesktopComposeUiTest(400, 800) {
         val lib = testLibrary()
-        var env by mutableStateOf(ShelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), null) {})
+        var env by mutableStateOf(ShelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), FeedDensity.AUTO) {})
         setContent { TestHost(lib) { TypeHome(view(ContentType.VIDEO), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
-        listOf(null, FeedDensity.AUTO).forEach { density ->
+        listOf(FeedDensity.AUTO).forEach { density ->
             env = ShelfEnv(400.dp, emptyList(), emptyMap(), emptyMap(), density) {}
             waitForIdle()
             val w = firstWidth("card-thumb")

@@ -109,7 +109,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistFolders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlistItems
@@ -222,10 +221,9 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
         if (folder != null && folders.none { it.folder.id == folder }) folder = null
         onDispose {}
     }
-    val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
-    val d = density ?: LayoutScreen.PLAYLISTS.default
-    val contentsDensity by remember { library.density(LayoutScreen.PLAYLIST) }.collectAsState(null)
-    val layout = gridLayout(contentsDensity ?: LayoutScreen.PLAYLIST.default, width)
+    val d = rememberDensity(library, LayoutScreen.PLAYLISTS)
+    val contentsDensity = rememberDensity(library, LayoutScreen.PLAYLIST)
+    val layout = gridLayout(contentsDensity, width)
 
     if (creatingSmart || editingSmart != null) {
         val done = {
@@ -246,12 +244,12 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
                 val gridState = rememberLazyGridState()
                 ScrollToTopOnReselect(Routes.LIBRARY, gridState)
                 AppBar(bar.title, bar.onBack, scroll = scroll) {
-                    ViewAction(library, LayoutScreen.PLAYLISTS, density, width)
+                    ViewAction(library, LayoutScreen.PLAYLISTS, d, width)
                 }
                 val picked = folders.firstOrNull { it.folder.id == folder }
                 if (folders.isNotEmpty()) FolderChips(folders, picked, { folder = it }, { renamingFolder = it }, { deletingFolder = it })
                 val list = summaries?.let { all -> picked?.let { f -> all.filter { it.playlist.id in f.playlistIds } } ?: all }
-                PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt())) {
+                PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                     if (list == null) {
                         items(6, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (d.list) SkeletonRow() else SkeletonCard() }
                     } else if (list.isEmpty() && picked != null) {

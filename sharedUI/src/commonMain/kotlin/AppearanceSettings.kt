@@ -42,7 +42,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
@@ -153,7 +152,7 @@ private fun InterfaceRow(library: Library) {
 
 @Composable
 private fun LayoutRow(library: Library, screen: LayoutScreen) {
-    val d by remember(screen) { library.density(screen) }.collectAsState(screen.default)
+    val d = rememberDensity(library, screen)
     val scope = rememberCoroutineScope()
     val set: (FeedDensity) -> Unit = { n -> scope.launch { library.setDensity(screen, n) } }
     // why: no window-width cap here (grill assumption); columnsFor already clamps a stored count that does not fit

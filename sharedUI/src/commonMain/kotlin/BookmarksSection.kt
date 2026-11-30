@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookmark
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBookmarksByChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookmarkNote
@@ -97,12 +96,11 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
                 groups.isEmpty() -> EmptyState(Icons.Default.Flag, stringResource(Res.string.bookmarks_empty))
 
                 byChannel -> {
-                    val density by remember { library.density(LayoutScreen.PLAYLISTS) }.collectAsState(null)
-                    val d = density ?: LayoutScreen.PLAYLISTS.default
+                    val d = rememberDensity(library, LayoutScreen.PLAYLISTS)
                     val gridState = rememberLazyGridState()
                     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
                     // why: the same grid and density as Library › Playlists, so a channel's card is a playlist card's size
-                    PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt())) {
+                    PlaylistGrid(gridState, LayoutScreen.PLAYLISTS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)) {
                         items(channels, key = { it.key }) { c -> BookmarkChannelCard(c, d.list) { channelKey = c.key } }
                     }
                 }

@@ -85,7 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Every matched copy (ADR 0040), for the "also on" icons and Play on of a list. */
 @Composable
-internal fun rememberMatchIndex(library: Library): MatchIndex = remember(library) { library.matchIndex() }.collectAsState(MatchIndex.EMPTY).value
+internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.matchIndex() }.value
 
 /** What a list shows for an item's other copies: its source badge with theirs beside it, and a Play on action per copy. */
 internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>)
@@ -125,7 +125,7 @@ internal fun SuggestedLinksEntry(count: Int, onClick: () -> Unit) {
 /** The pairs [suggestions] holds, each with its evidence (the same videos, or similar titles), to link through the picker or dismiss (ADR 0040, 0071). */
 @Composable
 internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSuggestion>, onDismiss: () -> Unit) {
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     val scope = rememberCoroutineScope()
     var accepting by remember { mutableStateOf<LinkSuggestion?>(null) }
     AdaptiveDialog(
@@ -217,7 +217,7 @@ private fun SuggestionRow(library: Library, s: LinkSuggestion, extensions: List<
 @Composable
 internal fun SourceOrderSection(library: Library, shown: SettingsSection?) {
     val order by remember(library) { library.sourceOrder() }.collectAsState(null)
-    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     val scope = rememberCoroutineScope()
     val sources = order ?: return
