@@ -158,7 +158,7 @@ public class EpubPackage internal constructor(
     public fun bytes(href: String, max: Long = MAX_ENTRY_BYTES): ByteArray = zip.read(entry(href), max)
 
     /** The resource as UTF-8 text without a byte-order mark. */
-    public fun text(href: String): String = bytes(href).decodeToString().removePrefix("﻿")
+    public fun text(href: String): String = bytes(href).decodeToString().removePrefix("\uFEFF")
 
     override fun close(): Unit = zip.close()
 }
@@ -198,7 +198,7 @@ private fun Element.kids(name: String): List<Element> = children().filter { it.l
 
 private fun Element.all(name: String): List<Element> = getAllElements().filter { it.local() == name }
 
-private fun xml(bytes: ByteArray) = Ksoup.parse(bytes.decodeToString().removePrefix("﻿"), parser = Parser.xmlParser())
+private fun xml(bytes: ByteArray) = Ksoup.parse(bytes.decodeToString().removePrefix("\uFEFF"), parser = Parser.xmlParser())
 
 private data class Item(val id: String, val href: String, val type: String, val properties: Set<String>)
 
@@ -266,7 +266,7 @@ private fun readToc(zip: ZipSource, items: List<Item>, spineToc: String): List<E
     val ncx = items.firstOrNull { it.id == spineToc && spineToc.isNotEmpty() } ?: items.firstOrNull { it.type == NCX_TYPE }
     val out = ArrayList<EpubTocEntry>()
     when {
-        nav != null && nav.href in zip.names -> readNav(zip.read(nav.href).decodeToString().removePrefix("﻿"), nav.href, out)
+        nav != null && nav.href in zip.names -> readNav(zip.read(nav.href).decodeToString().removePrefix("\uFEFF"), nav.href, out)
         ncx != null && ncx.href in zip.names -> readNcx(zip.read(ncx.href), ncx.href, out)
     }
     return out
