@@ -245,7 +245,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
 
 /** The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
 @Composable
-internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
+internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val scope = rememberCoroutineScope()

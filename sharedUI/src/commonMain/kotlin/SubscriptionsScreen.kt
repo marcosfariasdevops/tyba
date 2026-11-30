@@ -261,7 +261,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                             if (d.list) {
                                                 ChannelRow(sub, label, categoriesOf[sub.key], gestures)
                                             } else {
-                                                ChannelCell(sub, label, categoriesOf[sub.key], gestures)
+                                                // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
+                                                ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
                                             }
                                             ChannelMenu(menu, { menu = false }, sub, {
                                                 groupsLink = null
@@ -274,7 +275,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                         val c = row.link
                                         val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
                                         Box {
-                                            MediaLinkEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
+                                            MediaLinkEntry(library, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures(row.key, { menu = true }, open))
                                             DropdownMenu(menu, { menu = false }) {
                                                 DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
                                                     menu = false
@@ -438,7 +439,7 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
 @Composable
 private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) {
     Column(
-        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
+        modifier.testTag("channel-cell").fillMaxWidth().padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ChannelAvatar(sub, Sizes.avatarLarge)
@@ -451,7 +452,7 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 @Composable
 private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) = GridListItem(
     headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    modifier = Modifier.testTag("channel-row").then(modifier),
+    modifier = modifier.testTag("channel-row"),
     supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leading = { ChannelAvatar(sub, Sizes.avatar) },
     trailing = categories?.let { { CategoryIcons(it) } },
@@ -466,13 +467,13 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, mo
     if (list) {
         GridListItem(
             headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("link-row").then(modifier),
+            modifier = modifier.testTag("link-row"),
             supporting = line,
             leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
         )
     } else {
         Column(
-            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
+            modifier.testTag("link-cell").fillMaxWidth().padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }

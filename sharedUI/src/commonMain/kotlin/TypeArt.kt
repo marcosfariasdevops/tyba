@@ -64,7 +64,7 @@ private const val GROOVES = 9
 private val WaveHeights = listOf(0.35f, 0.7f, 0.5f, 0.95f, 0.6f, 0.8f, 0.4f, 0.65f, 1f, 0.55f, 0.75f, 0.45f, 0.6f, 0.3f)
 
 @Composable
-internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) = Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) {
+internal fun VinylWithCoverLabel(url: String, alpha: Float, onError: (Throwable?) -> Unit, modifier: Modifier = Modifier) = Surface(modifier.clearAndSetSemantics {}.aspectRatio(1f).alpha(alpha), shape = CircleShape, color = Vinyl, shadowElevation = 8.dp) {
     Box {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2
@@ -77,7 +77,7 @@ internal fun VinylWithCoverLabel(url: String, modifier: Modifier, alpha: Float, 
 }
 
 @Composable
-internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, onError: (Throwable?) -> Unit) = Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+internal fun CoverBesideWaveform(url: String, alpha: Float, onError: (Throwable?) -> Unit, modifier: Modifier = Modifier) = Row(modifier.clearAndSetSemantics {}.aspectRatio(2.1f).alpha(alpha), horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
     val shape = MaterialTheme.shapes.medium
     Surface(Modifier.fillMaxHeight().aspectRatio(1f), shape = shape, shadowElevation = 6.dp) {
         AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onError = { onError(it.result.throwable) })
@@ -93,7 +93,7 @@ internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, 
 
 @Composable
 internal fun PulsingLiveDot() {
-    val pulse = if (reduceMotion()) null else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    val pulse = if (reduceMotion()) null else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(Motion.EXTRA_LONG3), RepeatMode.Reverse))
     // why: read in the layer, not in composition, so the pulse redraws the dot alone and recomposes nothing each frame (#434)
     Box(Modifier.clearAndSetSemantics {}.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(OnScrim, CircleShape))
 }

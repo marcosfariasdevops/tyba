@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ContentCopy
@@ -231,7 +230,7 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
             Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Surface(
-                    shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
+                    shape = MaterialTheme.shapes.large.copy(topStart = MaterialTheme.shapes.extraSmall.topStart),
                     color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 ) {

@@ -376,8 +376,8 @@ internal fun Thumbnail(
             if (url != null && !broken) {
                 key(url, loadKey) {
                     when (type) {
-                        ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
-                        ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
+                        ContentType.MUSIC -> VinylWithCoverLabel(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.88f))
+                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f))
                         else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }

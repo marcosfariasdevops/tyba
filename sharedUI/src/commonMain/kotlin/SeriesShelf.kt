@@ -712,7 +712,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                     body.shelfState?.custom.orEmpty().forEach { v ->
                         ListItem(
                             { Text(v.title) },
-                            Modifier.clickable {
+                            Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
                                 scope.launch { library.moveToCustomVolume(source, seriesId, v.id, ids) }
                                 body.shelf?.clearSelection()
@@ -722,7 +722,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                     }
                     ListItem(
                         { Text(stringResource(words.new)) },
-                        Modifier.clickable { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
+                        Modifier.clickable(role = Role.Button) { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
                         leadingContent = { Icon(Icons.Default.Add, null) },
                     )
                 }

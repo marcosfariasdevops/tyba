@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatMessage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatEvent
@@ -122,6 +121,7 @@ internal fun ChatPanel(state: ChatState, modifier: Modifier = Modifier) {
 @Composable
 private fun ChatRow(m: ChatMessage) {
     val label = MaterialTheme.colorScheme.surfaceContainerHighest
+    val badgeSize = MaterialTheme.typography.labelSmall.fontSize
     val fallback = MaterialTheme.colorScheme.primary
     val inline = HashMap<String, InlineTextContent>()
     fun image(id: String, url: String, name: String, size: Float) {
@@ -136,7 +136,7 @@ private fun ChatRow(m: ChatMessage) {
                 image("b:$badgeImage", badgeImage, b.name, 1.2f)
                 appendInlineContent("b:$badgeImage")
             } else {
-                withStyle(SpanStyle(fontSize = 11.sp, background = label)) { append(b.name) }
+                withStyle(SpanStyle(fontSize = badgeSize, background = label)) { append(b.name) }
             }
             append(" ")
         }

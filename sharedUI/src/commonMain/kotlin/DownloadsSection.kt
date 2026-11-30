@@ -343,7 +343,7 @@ private val ComicTile = 120.dp
 
 /** A series on the shelf: its cover with the count of done chapters and, while chapters are on their way, a progress ring; then its name and size. */
 @Composable
-internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -496,7 +496,7 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, onPlay: (PlayItem) -> Unit) 
     val done = e.status == DownloadStatus.DONE
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (done) Modifier.clickable { onPlay(e.toPlayItem()) } else Modifier)
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (done) Modifier.clickable(role = Role.Button) { onPlay(e.toPlayItem()) } else Modifier)
             .padding(start = inset, end = (inset - Spacing.sm).coerceAtLeast(0.dp)).testTag("downloads-chapter"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

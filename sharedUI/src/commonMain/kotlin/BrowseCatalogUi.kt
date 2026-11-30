@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -288,8 +290,8 @@ private const val LIST_SHELF_ROWS = 4
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
 private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
     val n = density?.columns ?: return when (type) {
-        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
-        else -> if (width < 600.dp) 260.dp else 300.dp
+        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (paneSizeClass(width).atLeastMedium) 160.dp else 132.dp
+        else -> if (paneSizeClass(width).atLeastMedium) 300.dp else 260.dp
     }
     return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2
 }
@@ -482,11 +484,10 @@ internal fun SourcePageBody(
                 ChipSegment(
                     rest.map { s ->
                         RowChip(s.id, false) {
-                            FilterChip(
-                                false,
+                            AssistChip(
                                 { onOpenSection(s.id) },
                                 { Text(texts.of(ext, s.title)) },
-                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(AssistChipDefaults.IconSize)) },
                             )
                         }
                     },
