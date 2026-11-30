@@ -455,8 +455,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                 }
                 // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
                 val paged = !fullscreen
-                // why: #399, a phone in landscape gives the video the whole width; the frame is for windows with room
-                val framed = paged && !window.compactHeight
+                // why: #399 and #445, a phone in landscape or portrait gives the video the whole width; the frame is for windows with room
+                val framed = paged && !window.compactHeight && !window.compactWidth
                 Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
                     if (paged) {
                         if (titleBar) {

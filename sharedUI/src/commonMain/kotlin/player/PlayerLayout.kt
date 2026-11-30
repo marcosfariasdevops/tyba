@@ -22,3 +22,6 @@ internal fun playerVideoHeight(width: Dp, height: Dp, theater: Boolean = false):
 
 /** The window is under Material's medium height (480dp): a phone in landscape. The player page then drops its frame so the video can use the whole width (#399). */
 internal val WindowAdaptiveInfo.compactHeight: Boolean get() = !windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+
+/** The window is under Material's medium width (600dp): a phone in portrait. The player page then drops its frame so the video fills the width edge to edge (#445). */
+internal val WindowAdaptiveInfo.compactWidth: Boolean get() = !windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
