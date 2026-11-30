@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -43,6 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,10 +78,10 @@ internal fun BookTopBar(workTitle: String, chapterTitle: String?, onClose: () ->
 
 /**
  * The bottom bar over a book: a slider over the whole entry, [offset] of [length] characters, and the percent read. Letting go of the slider calls
- * [onSeek] with the text offset it stopped at. [rtl] runs the slider right to left, as the pages turn.
+ * [onSeek] with the text offset it stopped at. [rtl] runs the slider right to left, as the pages turn. Contents shows when there is [onToc].
  */
 @Composable
-internal fun BookBottomBar(offset: Int, length: Int, rtl: Boolean, onSeek: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun BookBottomBar(offset: Int, length: Int, rtl: Boolean, onSeek: (Int) -> Unit, onToc: (() -> Unit)?, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Surface(color = bar, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.fillMaxWidth().testTag("book-bottom-bar")) {
         Row(
@@ -101,6 +105,8 @@ internal fun BookBottomBar(offset: Int, length: Int, rtl: Boolean, onSeek: (Int)
                 )
             }
             Text(label, Modifier.padding(start = Spacing.sm).widthIn(min = 48.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            if (onToc != null) IconAction(Icons.AutoMirrored.Filled.List, stringResource(Res.string.book_toc), onToc)
+            IconAction(Icons.Default.Tune, stringResource(Res.string.book_settings), onSettings)
         }
     }
 }

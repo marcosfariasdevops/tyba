@@ -292,6 +292,8 @@ private fun BookReaderReady(
     var offset by remember { mutableIntStateOf(startOffset.coerceIn(0, length)) }
     var atEnd by remember { mutableStateOf(false) }
     var chrome by remember { mutableStateOf(true) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var tocOpen by remember { mutableStateOf(false) }
     val moves = remember { BookReaderMoves() }
     val uri = LocalUriHandler.current
 
@@ -325,7 +327,8 @@ private fun BookReaderReady(
 
     val rtl = flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
+    LaunchedEffect(settingsOpen, tocOpen) { if (!settingsOpen && !tocOpen) focus.requestFocus() }
     val tapMode = when {
         flow == BookFlow.SCROLL -> ReadingMode.VERTICAL
         rtl -> ReadingMode.PAGED_RTL
@@ -367,9 +370,11 @@ private fun BookReaderReady(
         val chapterTitle = doc.chapters.getOrNull(doc.positionOf(offset).chapter)?.title?.takeIf { it != workTitle }
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) { BookTopBar(workTitle, chapterTitle, close) }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-            BookBottomBar(offset, length, rtl, { moves.goTo(doc.positionOf(it)) })
+            BookBottomBar(offset, length, rtl, { moves.goTo(doc.positionOf(it)) }, onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() }, onSettings = { settingsOpen = true })
         }
     }
+    if (settingsOpen) BookSettingsSheet(library, item) { settingsOpen = false }
+    if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), { moves.goTo(it) }) { tocOpen = false }
 }
 
 /**
