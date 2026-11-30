@@ -91,8 +91,12 @@ The nightly (`.forgejo/workflows/nightly.yml`) shares the runner with pull reque
 | 835 | `pitest (subtitle-lock-crash)` | 179 s | coverage of its own packages' tests 2 s |
 | 835 | `pitest (trackers)` | 284 s | coverage 1 s |
 | 835 | `pitest (library-a-e)` | 737 s, cut off by the budget | coverage 26 s, then about 25 TIMED_OUT minions a minute |
+| 850 | `pitest (player)` | 821 s | 2443 mutants (5335 when the tests were mutated too), coverage 5 s |
+| 850 | `pitest (subtitle-lock-crash)` | 98 s | 618 mutants |
+| 850 | `pitest (trackers)` | 96 s | 737 mutants |
+| 850 | `pitest (library-a-e)` | 185 s, cut off by the budget | 311 units (596 with the test classes) |
 
-The timeouts were mutants of test classes: a package glob such as `library.A*` also matched `AutoCategoryTest`, and a mutated test helper hangs. A local run on `library.AutoCategory*` timed out 135 of 162 minions; `--mutableCodePaths` now limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
+Run 835's timeouts were mutants of test classes: a package glob such as `library.A*` also matched `AutoCategoryTest`, and a mutated test helper hangs. A local run on `library.AutoCategory*` timed out 135 of 162 minions; `--mutableCodePaths` now limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
 
 Timeouts: `fuzz` 12 min, `release-builds` 15 min, `pitest` 25 min (a 20-minute budget plus setup), so a night where everything changed holds the runner under an hour, and a night without changes for about a minute of checkouts.
 
