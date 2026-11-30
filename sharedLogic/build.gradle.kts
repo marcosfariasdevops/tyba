@@ -130,6 +130,7 @@ dependencies {
 class PitestArguments(
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val classpath: FileCollection,
     @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val sources: FileCollection,
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) val mutable: FileCollection,
     @get:Input val packages: List<String>,
     @get:Input val tests: String,
     @get:Input val threshold: Int,
@@ -143,6 +144,8 @@ class PitestArguments(
         // why: a mutant that loops forever costs the timeout and a new minion; the tests take milliseconds, so 2 s is ample (default 4 s)
         "--timeoutConst", "2000",
         "--classPath", classpath.files.joinToString(","),
+        // why: without it a package glob such as library.A* also mutates the tests (AutoCategoryTest), whose mutants hang
+        "--mutableCodePaths", mutable.files.joinToString(","),
         "--sourceDirs", sources.files.joinToString(","),
         "--reportDir", reportDir.path,
         "--outputFormats", "HTML,XML",
@@ -169,6 +172,7 @@ tasks.register<JavaExec>("pitest") {
     argumentProviders.add(
         PitestArguments(
             classpath = files(test.output.allOutputs, main.output.allOutputs, test.runtimeDependencyFiles, pitest),
+            mutable = main.output.classesDirs,
             sources = files(kotlin.sourceSets.getByName("commonMain").kotlin.srcDirs, kotlin.sourceSets.getByName("jvmMain").kotlin.srcDirs),
             packages = providers.gradleProperty("pitest.packages").orElse("*").get().split(","),
             tests = providers.gradleProperty("pitest.targetTests").orElse("io.gitlab.marcosfariasdev.tyba.sharedlogic.*").get(),
