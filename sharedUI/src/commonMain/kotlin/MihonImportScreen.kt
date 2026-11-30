@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +16,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -31,14 +29,10 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,8 +47,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -172,14 +164,8 @@ internal fun MihonImportDialog(library: Library, preview: MihonPreview, onDismis
             loaded?.let { MihonBody(library, it, !importing.busy, Modifier.weight(1f, fill = false)) }
         }
     }
-    if (LocalShell.current.window.atLeastMedium) {
-        // why: AlertDialog fixes its title and text slots; the mapping has its own top bar and a long scrolling body, so it takes Material's custom-content dialog
-        BasicAlertDialog({ if (!importing.busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(640.dp).heightIn(max = 820.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) { body() }
-        }
-    } else {
-        ModalBottomSheet({ if (!importing.busy) onDismiss() }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) { body() }
-    }
+    // why: the mapping has its own top bar and a long scrolling body, so it takes the custom-content dialog
+    AdaptiveDialog({ if (!importing.busy) onDismiss() }, fullSheet = true, tag = "mihon-import-dialog") { body() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

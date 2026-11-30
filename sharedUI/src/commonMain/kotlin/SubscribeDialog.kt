@@ -13,7 +13,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,8 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -85,44 +82,9 @@ internal fun SubscribeDialog(
             name = ""
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (follow != null) Res.string.series_follow_title else Res.string.subscribe_title, creator.name), Modifier.semantics { heading() }) },
-        text = {
-            Column {
-                Text(stringResource(Res.string.subscribe_groups), style = MaterialTheme.typography.labelLarge)
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    if (groups.isEmpty() && pending.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.subscribe_no_groups),
-                            Modifier.padding(vertical = 8.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    groups.forEach { g ->
-                        GroupTickRow(g, g.allChannels || g.id in ticked, matches(g)) { picked = if (it) ticked + g.id else ticked - g.id }
-                    }
-                    pending.toList().forEach { p ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(true, role = Role.Checkbox) { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(true, null)
-                            Text(p, Modifier.padding(start = Spacing.md))
-                        }
-                    }
-                }
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        name, { name = it }, Modifier.weight(1f),
-                        placeholder = { Text(stringResource(Res.string.subscribe_new_group)) },
-                        singleLine = true, isError = taken,
-                        supportingText = if (taken) ({ Text(stringResource(Res.string.subscribe_name_taken)) }) else null,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { add() }),
-                    )
-                    TextButton(::add, enabled = canAdd) { Text(stringResource(Res.string.subscribe_add)) }
-                }
-            }
-        },
+    AdaptiveDialog(
+        stringResource(if (follow != null) Res.string.series_follow_title else Res.string.subscribe_title, creator.name),
+        onDismiss,
         confirmButton = {
             ConfirmButton(stringResource(Res.string.subscribe_confirm), Icons.Default.Check, {
                 scope.launch {
@@ -133,7 +95,42 @@ internal fun SubscribeDialog(
             })
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.subscribe_cancel)) } },
-    )
+        tag = "subscribe-dialog",
+        header = { Text(stringResource(Res.string.subscribe_groups), style = MaterialTheme.typography.labelLarge) },
+    ) {
+        Column {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                if (groups.isEmpty() && pending.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.subscribe_no_groups),
+                        Modifier.padding(vertical = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                groups.forEach { g ->
+                    GroupTickRow(g, g.allChannels || g.id in ticked, matches(g)) { picked = if (it) ticked + g.id else ticked - g.id }
+                }
+                pending.toList().forEach { p ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(true, role = Role.Checkbox) { pending -= p }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(true, null)
+                        Text(p, Modifier.padding(start = Spacing.md))
+                    }
+                }
+            }
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    name, { name = it }, Modifier.weight(1f),
+                    placeholder = { Text(stringResource(Res.string.subscribe_new_group)) },
+                    singleLine = true, isError = taken,
+                    supportingText = if (taken) ({ Text(stringResource(Res.string.subscribe_name_taken)) }) else null,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
+                )
+                TextButton(::add, enabled = canAdd) { Text(stringResource(Res.string.subscribe_add)) }
+            }
+        }
+    }
 }
 
 /**

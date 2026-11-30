@@ -3,9 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,15 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +46,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -125,17 +120,16 @@ internal fun linkChoices(links: List<MediaLinkView>, member: NewMember, other: N
  * from the subscriptions or a search of the sources. With [other] (an accepted suggestion) the pair is preselected. A new media link's page
  * opens. [onLinked] runs once a link is made or joined. An M3 dialog from medium width, a bottom sheet on compact, as the playlist picker.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddToMediaLinkPicker(
     library: Library,
     member: NewMember,
     other: NewMember? = null,
-    wide: Boolean = LocalShell.current.window.atLeastMedium,
+    wide: Boolean = dialogFits(),
     onLinked: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    PickerContainer(wide, onDismiss) { PickerSteps(library, member, other, onLinked, onDismiss, it) }
+    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { PickerSteps(library, member, other, onLinked, onDismiss, it) }
 }
 
 /**
@@ -143,8 +137,8 @@ internal fun AddToMediaLinkPicker(
  * media link [link]'s name; the picked channel or series joins [link], followed or not.
  */
 @Composable
-internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
-    PickerContainer(wide, onDismiss) { modifier ->
+internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    AdaptiveDialog(onDismiss, wide, tag = "media-link-picker") { modifier ->
         val scope = rememberCoroutineScope()
         var error by remember { mutableStateOf<String?>(null) }
         Column(modifier) {
@@ -167,23 +161,6 @@ internal fun AddMemberPicker(library: Library, link: MediaLinkView, wide: Boolea
 
 /** [m] with its content type: a series with none (one picked from the subscriptions) takes its feed items' type. */
 private suspend fun Library.typed(m: NewMember): NewMember = if (m.type != null || m.key.kind != SubscriptionKind.SERIES) m else m.copy(type = seriesTypeOf(m.key))
-
-// why: an M3 dialog from medium width and a bottom sheet on compact, as the playlist picker; the body draws its own title and buttons
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-// why: the picker is a dialog or a sheet, never both, and its steps keep their state in the caller
-@Suppress("ContentSlotReused")
-internal fun PickerContainer(wide: Boolean, onDismiss: () -> Unit, body: @Composable (Modifier) -> Unit) {
-    if (wide) {
-        BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                body(Modifier.padding(Spacing.xl))
-            }
-        }
-    } else {
-        ModalBottomSheet(onDismiss) { body(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
-    }
-}
 
 @Composable
 private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, onLinked: () -> Unit, onDismiss: () -> Unit, modifier: Modifier) {
@@ -227,7 +204,7 @@ private fun PickerSteps(library: Library, member: NewMember, other: NewMember?, 
 }
 
 @Composable
-private fun LinkStep(library: Library, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
+private fun ColumnScope.LinkStep(library: Library, member: NewMember, other: NewMember?, error: String?, onNew: () -> Unit, onAdd: (Long, NewMember) -> Unit) {
     val links by remember(library) { library.mediaLinks() }.collectAsState(null)
     var query by remember { mutableStateOf("") }
     val choices = links?.let { linkChoices(it.links, member, other, query) }
@@ -244,7 +221,7 @@ private fun LinkStep(library: Library, member: NewMember, other: NewMember?, err
         label = { Text(stringResource(Res.string.media_link_filter)) },
         singleLine = true,
     )
-    LazyColumn(Modifier.testTag("link-picker").padding(top = Spacing.sm).heightIn(max = 420.dp)) {
+    LazyColumn(Modifier.testTag("link-picker").weight(1f, fill = false).padding(top = Spacing.sm)) {
         item(key = "new") {
             PickRow(
                 if (other == null) stringResource(Res.string.media_link_new) else stringResource(Res.string.media_link_new_with, member.name, other.name),
@@ -275,7 +252,7 @@ private fun LinkStep(library: Library, member: NewMember, other: NewMember?, err
 }
 
 @Composable
-private fun NewLinkStep(library: Library, title: String, prefill: String, exclude: Set<MemberKey>, error: String?, onBack: (() -> Unit)?, onPick: (NewMember) -> Unit) {
+private fun ColumnScope.NewLinkStep(library: Library, title: String, prefill: String, exclude: Set<MemberKey>, error: String?, onBack: (() -> Unit)?, onPick: (NewMember) -> Unit) {
     val scope = rememberCoroutineScope()
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(null)
     var query by remember { mutableStateOf(prefill) }
@@ -313,7 +290,7 @@ private fun NewLinkStep(library: Library, title: String, prefill: String, exclud
     val mine = subs.orEmpty().filter { it.memberKey !in exclude && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }.sortedBy { it.name.lowercase() }
     val followed = subs.orEmpty().map { it.memberKey }.toSet()
     val found = st.results.orEmpty().mapNotNull { it.asMember() }.filter { it.key !in exclude && it.key !in followed }.distinctBy { it.key }
-    LazyColumn(Modifier.testTag("link-picker-others").padding(top = Spacing.sm).heightIn(max = 420.dp)) {
+    LazyColumn(Modifier.testTag("link-picker-others").weight(1f, fill = false).padding(top = Spacing.sm)) {
         if (mine.isNotEmpty()) item(key = "subs") { SectionHeader(stringResource(Res.string.media_link_subscriptions), inset = 0.dp) }
         items(mine, key = { "sub/" + it.source + "/" + it.creatorId }) { s ->
             val m = s.asMember()
