@@ -285,30 +285,28 @@ class SyncSelectionTest {
         assertNull(sw.library.db.playlists().get(p2))
         assertNull(sw.store.logged("playlists", "[$p2]"))
         assertTrue(sw.store.after(0, "x", limit = 1_000).none { it.pk == "[$p2]" })
-        // why: no proof the peer deleted a row this device wrote, so it is trusted again and sent rather than lost (ADR 0113)
+        // why: no proof the peer deleted a row this device wrote, so it stays here, unsent, until the user reviews it (ADR 0131)
         assertEquals("P3", sw.library.db.playlists().get(p3)?.name)
-        assertTrue(sw.playlistEntry(p3).ts > 0)
-        assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$p3]" && !it.deleted })
+        assertEquals(REVIEW_TS, sw.playlistEntry(p3).ts)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).none { it.table == "playlists" && it.pk == "[$p3]" })
     }
 
-    @Test fun aFreshEmptyPeersFullPullDeletesNothingAndGetsTheRows() = runTest {
+    @Test fun aFreshEmptyPeersFullPullDeletesNothingAndLeavesTheRowsForReview() = runTest {
         val sw = started()
         val mine = sw.library.createPlaylist("Mine")
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
-        val before = sw.playlistEntry(mine)
-        assertEquals(0, before.ts)
+        assertEquals(0, sw.playlistEntry(mine).ts)
 
         sw.selection.exchange("peer").caughtUp(everything)
 
         assertEquals("Mine", sw.library.db.playlists().get(mine)?.name)
         val after = sw.playlistEntry(mine)
         assertEquals("me", after.device)
-        assertTrue(after.ts > 0)
-        assertTrue(after.seq > before.seq)
-        assertTrue(sw.store.after(0, "peer", limit = 1_000).any { it.table == "playlists" && it.pk == "[$mine]" })
+        assertEquals(REVIEW_TS, after.ts)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).none { it.table == "playlists" && it.pk == "[$mine]" })
     }
 
-    @Test fun aThirdDevicesRowIsKeptAndSentAgain() = runTest {
+    @Test fun aThirdDevicesRowIsKeptForReview() = runTest {
         val sw = started()
         val third = testLibrary()
         val thirdStore = SyncStore(third.db).also { it.start("third") }
@@ -319,25 +317,29 @@ class SyncSelectionTest {
         sw.selection.exchange("peer").caughtUp(everything)
 
         assertEquals("Theirs", sw.library.db.playlists().get(p)?.name)
-        assertEquals("me", sw.playlistEntry(p).device)
-        assertTrue(sw.store.after(0, "third", limit = 1_000).any { it.table == "playlists" && it.pk == "[$p]" })
+        assertEquals("third", sw.playlistEntry(p).device)
+        assertEquals(REVIEW_TS, sw.playlistEntry(p).ts)
+        assertTrue(sw.store.after(0, "peer", limit = 1_000).none { it.table == "playlists" && it.pk == "[$p]" })
     }
 
-    @Test fun onlyTheFirstPeerToCatchUpSettlesTheDistrustedRows() = runTest {
+    @Test fun aLaterPeerKeepsTheRowsUnderReviewThatItSendsBack() = runTest {
         val sw = Switches(members = listOf("peer", "other")).also { it.store.start("me") }
         val other = testLibrary()
         val otherStore = SyncStore(other.db).also { it.start("other") }
         val p = other.createPlaylist("FromOther")
-        sw.store.apply(otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" })
+        val sent = otherStore.after(0, "me", limit = 1_000).filter { it.table == "playlists" }
+        sw.store.apply(sent)
         sw.offFor(TOMBSTONE_MAX_AGE_MILLIS + DAY)
 
         sw.selection.exchange("peer").caughtUp(everything)
-        val settled = sw.playlistEntry(p)
+        assertEquals(REVIEW_TS, sw.playlistEntry(p).ts)
+        sw.store.apply(sent)
         sw.selection.exchange("other").caughtUp(everything)
 
-        // why: re-trusted at the first catch-up, the row no longer counts as the other peer's, so its catch-up keeps it and sends it back
+        // why: the other peer's full pull carries its row, which wins over the entry under review, so the row is trusted again
         assertEquals("FromOther", sw.library.db.playlists().get(p)?.name)
-        assertEquals(settled, sw.playlistEntry(p))
+        assertEquals("other", sw.playlistEntry(p).device)
+        assertTrue(sw.playlistEntry(p).ts > 0)
         assertTrue(sw.of("other").refetchTypes.isEmpty())
     }
 

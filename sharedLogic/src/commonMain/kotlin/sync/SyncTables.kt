@@ -92,6 +92,10 @@ public interface SyncDao {
     @Query("SELECT COUNT(*) FROM sync_log")
     public fun observeSize(): Flow<Long>
 
+    /** Live entries that await the user's review (timestamp -1, ADR 0131), oldest first. */
+    @Query("SELECT * FROM sync_log WHERE deleted = 0 AND ts = -1 ORDER BY seq")
+    public fun observeReview(): Flow<List<SyncLogEntry>>
+
     @Query("SELECT * FROM sync_log WHERE tbl = :tbl AND pk = :pk")
     public suspend fun entry(tbl: String, pk: String): SyncLogEntry?
 

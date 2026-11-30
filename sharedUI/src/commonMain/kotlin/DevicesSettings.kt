@@ -195,7 +195,10 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
         RelaySwitch(library)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
-    Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
+    Section(SettingsSection.SYNC_DATA, shown) {
+        SyncReviewNotices(library)
+        SyncDataChips(library)
+    }
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
 }
 

@@ -217,4 +217,21 @@
     <string name="devices_network_paused">同步已暂停：不允许使用此网络。</string>
     <string name="devices_network_paused_saver">省电模式下同步已暂停。打开应用即可同步。</string>
     <string name="devices_network_vpn_only">通过此 VPN 仅与按地址添加的设备同步。</string>
+    <plurals name="sync_review_title">
+        <item quantity="one">%2$s 中有 %1$d 行可能已在其他设备上删除</item>
+        <item quantity="other">%2$s 中有 %1$d 行可能已在其他设备上删除</item>
+    </plurals>
+    <string name="sync_review_body">%1$s 关闭的时间超过了删除记录的保留期限，因此本设备无法判断。这些行会留在这里，在你选择之前不会发送。最后更改于：%2$s。</string>
+    <string name="sync_review_open">查看</string>
+    <string name="sync_review_restore_all">全部恢复</string>
+    <string name="sync_review_delete_all">全部删除</string>
+    <string name="sync_review_delete_all_confirm">删除这些 %1$s 行？</string>
+    <string name="sync_review_delete_all_hint">它们会在这里和所有已配对设备上删除。</string>
+    <string name="sync_review_dialog_title">待查看的 %1$s</string>
+    <string name="sync_review_dialog_body">恢复会把该行再次发送到你的其他设备。删除会在这里和所有已配对设备上移除它。</string>
+    <string name="sync_review_row_device">最后更改于 %1$s</string>
+    <string name="sync_review_restore">恢复</string>
+    <string name="sync_review_delete">删除</string>
+    <string name="sync_review_this_device">本设备</string>
+    <string name="sync_review_unknown_device">已移除的设备</string>
 </resources>

@@ -1,6 +1,6 @@
 # 0113: The sync log follows the tables
 
-Status: accepted, 2026-11-29. Issue #361. Amends [0028](0028-device-sync.md) and [0031](0031-selective-sync.md); supersedes the Sync point of [0043](0043-history-retention.md).
+Status: accepted, 2026-11-29. Issue #361. Amends [0028](0028-device-sync.md) and [0031](0031-selective-sync.md); supersedes the Sync point of [0043](0043-history-retention.md). Amended by [0131](0131-review-rows-a-long-off-type-cannot-settle.md): distrusted rows the author rule does not remove await the user's review, unsent, instead of being trusted again.
 
 ## Context
 - The triggers that log changes were installed only when sync started. A migration that rebuilds a table drops its triggers, and one that adds a column leaves triggers whose logged row lacks it, so writes went unlogged, or logged without the new column, until the next start. Rows logged before a column existed kept the stale row for good, and a peer could not insert them.

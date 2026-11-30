@@ -217,4 +217,21 @@
     <string name="devices_network_paused">Sync is paused: this network is not allowed.</string>
     <string name="devices_network_paused_saver">Sync is paused while battery saver is on. Open the app to sync.</string>
     <string name="devices_network_vpn_only">Only devices added by address sync over this VPN.</string>
+    <plurals name="sync_review_title">
+        <item quantity="one">%1$d row of %2$s may have been deleted on another device</item>
+        <item quantity="other">%1$d rows of %2$s may have been deleted on another device</item>
+    </plurals>
+    <string name="sync_review_body">%1$s was off longer than deletions are remembered, so this device cannot tell. The rows stay here and are not sent until you choose. Last changed on: %2$s.</string>
+    <string name="sync_review_open">Review</string>
+    <string name="sync_review_restore_all">Restore all</string>
+    <string name="sync_review_delete_all">Delete all</string>
+    <string name="sync_review_delete_all_confirm">Delete these %1$s rows?</string>
+    <string name="sync_review_delete_all_hint">They are deleted here and on every paired device.</string>
+    <string name="sync_review_dialog_title">%1$s to review</string>
+    <string name="sync_review_dialog_body">Restore sends a row to your other devices again. Delete removes it here and on every paired device.</string>
+    <string name="sync_review_row_device">Last changed on %1$s</string>
+    <string name="sync_review_restore">Restore</string>
+    <string name="sync_review_delete">Delete</string>
+    <string name="sync_review_this_device">this device</string>
+    <string name="sync_review_unknown_device">a removed device</string>
 </resources>
