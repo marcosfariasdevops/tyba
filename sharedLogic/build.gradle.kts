@@ -138,6 +138,10 @@ class PitestArguments(
     override fun asArguments() = listOf(
         "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
         "--targetTests", tests,
+        // why: generated code is not counted (ADR 0110), and a mutated serializer's decodeElementIndex loop spins until PIT's timeout
+        "--excludedClasses", "*_Impl,*_Impl\$*,*\$\$serializer",
+        // why: a mutant that loops forever costs the timeout and a new minion; the tests take milliseconds, so 2 s is ample (default 4 s)
+        "--timeoutConst", "2000",
         "--classPath", classpath.files.joinToString(","),
         "--sourceDirs", sources.files.joinToString(","),
         "--reportDir", reportDir.path,

@@ -6,7 +6,7 @@
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
 # NIGHTLY_STATE (default /ci-cache/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
-# PIT_BUDGET_MINUTES (default 20) bounds the pitest command; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
+# PIT_BUDGET_MINUTES (default 20) bounds the pitest command and PIT_GROUPS (names separated by spaces, default all) limits it; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
 set -eu
 cd "$(dirname "$0")/../.."
 state=${NIGHTLY_STATE:-/ci-cache/tyba-nightly}
@@ -58,6 +58,7 @@ pitest() {
         echo "$( [ -f "$f" ] && stat -c %Y "$f" || echo 0 ) $name $packages $threshold"
     done | sort -n | cut -d' ' -f2-)
     while read -r name packages threshold; do
+        case " ${PIT_GROUPS:-$name} " in *" $name "*) ;; *) continue ;; esac
         if ! changed "pitest-$name" sharedLogic; then
             echo "pitest $name: sharedLogic unchanged since $(cat "$state/pitest-$name.sha"), skipped"
             continue

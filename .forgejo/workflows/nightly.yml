@@ -12,6 +12,9 @@ on:
       jobs:
         description: The jobs to run, separated by spaces
         default: fuzz release-builds pitest
+      groups:
+        description: The PIT groups to run (scripts/ci/nightly.sh), separated by spaces; empty for all
+        default: ''
 
 env:
   ANDROID_HOME: /ci-cache/android-sdk
@@ -127,6 +130,7 @@ jobs:
       image: localhost/tyba-ci:2
     env:
       PIT_BUDGET_MINUTES: 20
+      PIT_GROUPS: ${{ github.event.inputs.groups }}
     steps:
       # why: drop the job token from .git/config once fetched, so the scripts a pull request changes run without it
       - name: checkout
