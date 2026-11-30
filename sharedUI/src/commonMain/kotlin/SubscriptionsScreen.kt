@@ -118,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_source_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
@@ -481,4 +482,4 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, mo
 }
 
 @Composable
-internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing)
+internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing, stringResource(Res.string.local_source_name))
