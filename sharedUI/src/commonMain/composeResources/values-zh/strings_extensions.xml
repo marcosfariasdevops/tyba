@@ -25,6 +25,7 @@
     <string name="ext_remove_instance">移除实例</string>
     <string name="ext_available_title">可用</string>
     <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_rejected">已拒绝：%1$s</string>
     <string name="ext_no_repos">还没有仓库。添加你信任的仓库地址，即可安装其中的扩展。</string>
     <string name="ext_none_installed">尚未安装扩展</string>
     <string name="ext_none_available">你的仓库提供的所有扩展均已安装</string>

@@ -2,6 +2,11 @@
     <string name="net_section">网络</string>
     <string name="net_hint">订阅源、扩展、图片、播放和下载都会使用这些设置。如果无法连接代理或解析器，请求会失败，而不会绕过它。</string>
     <string name="net_off">关闭</string>
+    <string name="net_on">开启</string>
+    <string name="net_wireguard_title">WireGuard</string>
+    <string name="net_wireguard_tunnel">隧道</string>
+    <string name="net_wireguard_server">服务器</string>
+    <string name="net_wireguard_server_empty">请先在“隧道”中添加提供商账户或导入服务器，再在此选择连接位置。</string>
     <string name="net_proxy">代理</string>
     <string name="net_proxy_hint">通过 HTTP 或 SOCKS5 代理发送所有请求。使用 Tor 或 Orbot 时，选择 SOCKS5，主机 127.0.0.1，端口 9050。仅保存在此设备上，备份不包含它。</string>
     <string name="net_proxy_host">主机</string>

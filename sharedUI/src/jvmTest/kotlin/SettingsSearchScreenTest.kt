@@ -20,6 +20,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
 import kotlinx.coroutines.runBlocking
@@ -98,5 +99,9 @@ class SettingsSearchScreenTest {
 
     @Test fun aYouTubeExtraRowOpensItsSectionInYouTubeExtras() = runComposeUiTest {
         assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", "YouTube extras"))
+    }
+
+    @Test fun aWireGuardRowOpensTheWireGuardPageInPrivacy() = runComposeUiTest {
+        assertEquals(SettingsSection.WIREGUARD, pickResult(s(Res.string.net_tunnel_rotate_start), "Privacy"))
     }
 }
