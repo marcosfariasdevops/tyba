@@ -1,6 +1,6 @@
 # 0116: Reading languages are an ordered list
 
-Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md). Issue #389. Amended by [0119](0119-one-row-per-entry.md): one row per entry. Amended by [0123](0123-one-adaptive-dialog-and-one-language-picker.md): the picker is the shared language picker, opened from one row.
+Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md). Issue #389. Amended by [0119](0119-one-row-per-entry.md): one row per entry. Amended by [0124](0124-one-adaptive-dialog-and-one-language-picker.md): the picker is the shared language picker, opened from one row.
 
 ## Context
 Reading languages were a set: the global list in Settings › Language and a work's pick both held tags, but nothing said which one wins. A work that lists Japanese, English and Portuguese showed its translations in whatever order the source gave them, and the series page's language menu grew past the screen with dozens of languages.

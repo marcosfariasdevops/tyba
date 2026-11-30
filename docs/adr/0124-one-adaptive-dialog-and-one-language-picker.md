@@ -1,4 +1,4 @@
-# 0123: One adaptive dialog and one language picker
+# 0124: One adaptive dialog and one language picker
 
 Status: accepted, 2026-11-30. Issues #439, #440. Amends [0115](0115-a-flag-or-badge-for-every-language.md) (the app language list) and [0116](0116-reading-languages-are-ordered.md) (the reading languages picker).
 

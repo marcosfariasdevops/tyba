@@ -42,13 +42,31 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs the commit lint, gitleaks and the doc check, then the static step (`./gradlew --continue spotlessCheck detektChecks`) and `./gradlew --continue check coverageRatchet`; a `WIP:` pull request stops after the doc check ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). It stays one job:
+One check job runs the commit lint, gitleaks and the doc check, then the static step and the gradle step; a `WIP:` pull request stops after the doc check ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). `scripts/ci/affected.sh` picks their tasks from the changed files: none for a change Gradle does not read, `spotlessCheck detektChecks` and `check coverageRatchet` for a global file, and otherwise the same tasks of the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A newer event for the pull request cancels the running job (`concurrency` in `ci.yml`). It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
-- `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
-- With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
-
+- `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter on the workflow leaves pull requests waiting on a check that never reports, so the job skips its Gradle steps instead.
 - The static step runs in the same job and daemon as `check`, so it costs no extra container or configuration, and `check` finds its tasks up to date.
+
+### Where the time goes
+
+From the CI logs (2026-11-30), with the build cache in the runner's `/ci-cache/gradle`:
+
+| Run | Change | Gradle | Executed |
+|---|---|---|---|
+| 800 | merge of `dev`, every task cached | 33 s (static 22 s, check 11 s) | 106 cheap tasks that are not cacheable (Kover, lint models, jars) |
+| 799 | `ci.yml` and docs only, earlier runs of the build-logic change cancelled | 10 min 31 s | `:sharedLogic:jvmTest` 326 s, `:sharedUI:jvmTest` 109 s, `:sharedUI:verifyScreenshots` 65 s |
+| 767 | `sharedLogic` and `sharedUI` sources | 16 min 31 s | those three, plus Android lint of `sharedUI` and `sharedLogic` (about 55 s each) |
+
+With `affected.sh` (#453 and two throwaway pull requests on top of it):
+
+| Run | Change | Job | Gradle tasks |
+|---|---|---|---|
+| 806 | `ci.yml`, build files, scripts (global) | 70 s | 128 static, 266 check, all cached but `:testing:jvmTest` |
+| 807 | one doc | 9 s | none |
+| 808 | `desktopApp/build.gradle.kts` | 54 s | 51 static, 111 check (`:testing:jvmTest` ran, the rest from cache) |
+
+A job's time is its cache misses. The configuration cache does not carry over between jobs (each container starts with a new project directory, and the entry is not relocatable), and configuration takes 2 to 7 s a call, so there is nothing to gain there. The heap and worker settings stay as measured under Memory: the runner's 6 GB cap, not speed, sets them. What `affected.sh` saves is the tasks a change cannot affect: `./gradlew --dry-run` plans 412 tasks for `check coverageRatchet` and 204 for a `desktopApp` change (`:testing:check :desktopApp:check coverageRatchet`); a docs-only change plans none. `coverageRatchet` still needs every measured module's tests, which come from the cache when the change leaves them alone.
 
 Split it again if the runner gets more slots and the memory for them.
 
