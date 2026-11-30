@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Update
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -156,6 +155,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
@@ -242,6 +242,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     READER_READING(SettingsCategory.READER, Res.string.reader_tab_reading),
     READER_LAYOUT(SettingsCategory.READER, Res.string.reader_tab_layout),
     READER_DISPLAY(SettingsCategory.READER, Res.string.reader_tab_display),
+    READER_BOOKS(SettingsCategory.READER, Res.string.reader_section_books),
     DISTRACTIONS(SettingsCategory.DISTRACTIONS, Res.string.distractions_title),
     THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
     LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
@@ -591,7 +592,7 @@ internal fun SettingRow(
 private class Toggle(val checked: Boolean, val onChange: (Boolean) -> Unit)
 
 @Composable
-private fun settingHint(setting: Setting): String? = setting.hint?.let { stringResource(it) }
+internal fun settingHint(setting: Setting): String? = setting.hint?.let { stringResource(it) }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -722,35 +723,33 @@ internal fun <T> ChoiceRow(title: String, hint: String?, options: List<Pair<T, S
 private fun <T> ChoiceDialog(title: String, hint: String?, options: List<Pair<T, String>>, selected: T, onDismiss: () -> Unit, leading: (@Composable (T) -> Unit)?, onPick: (T) -> Unit) {
     // why: a long list opened at its top hides the current pick; two rows above it stay visible for context
     val list = rememberLazyListState((options.indexOfFirst { it.first == selected } - 2).coerceAtLeast(0))
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, Modifier.semantics { heading() }) },
-        text = {
-            Column {
-                if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium)
-                LazyColumn(Modifier.selectableGroup(), list) {
-                    items(options) { (value, label) ->
-                        ListItem(
-                            headlineContent = {
-                                if (leading == null) {
-                                    Text(label)
-                                } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                        leading(value)
-                                        Text(label)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
-                            leadingContent = { RadioButton(value == selected, null) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        )
-                    }
-                }
-            }
-        },
+    AdaptiveDialog(
+        title,
+        onDismiss,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
-    )
+        tag = "choice-dialog",
+        header = { if (hint != null) Text(hint, Modifier.padding(bottom = Spacing.md), style = MaterialTheme.typography.bodyMedium) },
+    ) {
+        LazyColumn(Modifier.testTag("choice-list").selectableGroup(), list) {
+            items(options) { (value, label) ->
+                ListItem(
+                    headlineContent = {
+                        if (leading == null) {
+                            Text(label)
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                leading(value)
+                                Text(label)
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(value == selected, role = Role.RadioButton) { onPick(value) },
+                    leadingContent = { RadioButton(value == selected, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
+        }
+    }
 }
 
 /** An action that is not a setting of its own, on an item of a list. */

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,7 +39,6 @@ import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.SentimentNeutral
 import androidx.compose.material.icons.outlined.SentimentSatisfied
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -59,20 +57,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,7 +90,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
@@ -180,6 +173,7 @@ internal fun LibraryDialog(
     start: TrackedWork,
     isNew: Boolean,
     followed: Boolean,
+    canFollow: Boolean = true,
     scale: ScoreScale,
     today: String,
     tags: List<String>,
@@ -188,7 +182,7 @@ internal fun LibraryDialog(
     onDismiss: () -> Unit,
 ) {
     var row by remember { mutableStateOf(start) }
-    var follow by remember { mutableStateOf(followed || isNew) }
+    var follow by remember { mutableStateOf(canFollow && (followed || isNew)) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -208,14 +202,16 @@ internal fun LibraryDialog(
             Spacer(Modifier.height(Spacing.sm))
             DetailItems(row, { picking = it }) { row = it }
             HorizontalDivider()
-            ListItem(
-                { Text(stringResource(Res.string.tracking_follow)) },
-                Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
-                supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
-                leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
-                trailingContent = { Switch(follow, null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            if (canFollow) {
+                ListItem(
+                    { Text(stringResource(Res.string.tracking_follow)) },
+                    Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
+                    supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
+                    leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
+                    trailingContent = { Switch(follow, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
@@ -228,16 +224,8 @@ internal fun LibraryDialog(
             }) { Text(stringResource(Res.string.common_save)) }
         }
     }
-    if (LocalShell.current.window.atLeastMedium) {
-        // why: AlertDialog fixes its title and text slots; the editor has a full-bleed banner and its own pinned actions, so it takes Material's custom-content dialog
-        BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(600.dp).heightIn(max = 820.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(content = body)
-            }
-        }
-    } else {
-        ModalBottomSheet(onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) { Column(content = body) }
-    }
+    // why: the editor has a full-bleed banner and its own pinned actions, so it takes the custom-content dialog
+    AdaptiveDialog(onDismiss, fullSheet = true, tag = "tracking-dialog") { body() }
     picking?.let { started ->
         DatePick((if (started) row.startedOn else row.finishedOn) ?: today, { picking = null }) { d ->
             row = if (started) row.copy(startedOn = d) else row.copy(finishedOn = d)

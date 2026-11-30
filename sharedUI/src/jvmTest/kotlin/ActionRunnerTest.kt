@@ -119,4 +119,21 @@ class ActionRunnerTest {
         runner.run { runner.error = "unknown link" }.join()
         assertEquals("unknown link", runner.error)
     }
+
+    @Test
+    fun retryRunsTheFailedBlockAgainAndIsGoneOnceItWorks() = withScope { scope ->
+        val runner = ActionRunner(scope)
+        var calls = 0
+        runner.run {
+            calls++
+            if (calls == 1) error("offline")
+        }
+        until { runner.error != null }
+        val retry = runner.retry
+        assertTrue(retry != null)
+        retry()
+        until { calls == 2 && !runner.busy }
+        assertEquals(null, runner.error)
+        assertEquals(null, runner.retry)
+    }
 }

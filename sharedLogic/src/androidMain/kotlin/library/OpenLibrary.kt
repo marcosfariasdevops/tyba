@@ -21,7 +21,7 @@ public fun openLibrary(context: Context): Library {
         "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}",
         runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull(),
     )
-    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir, tunnel = WireproxyTunnel({ File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } }, File(app.noBackupFilesDir, "tunnel")), syncHost = host).withNetwork().also { trackMetered(app, it) }
+    return Library(Room.databaseBuilder<TybaDatabase>(app, app.getDatabasePath("tyba.db").absolutePath).tyba(), cacheDir = app.cacheDir, booksDir = File(app.filesDir, "books"), tunnel = WireproxyTunnel({ File(app.applicationInfo.nativeLibraryDir, "libwireproxy.so").takeIf { it.canExecute() } }, File(app.noBackupFilesDir, "tunnel")), syncHost = host).withNetwork().also { trackMetered(app, it) }
 }
 
 // why: Android drops multicast packets unless an app holds a multicast lock, and mDNS is multicast

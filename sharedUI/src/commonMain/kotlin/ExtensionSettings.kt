@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -86,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
@@ -142,8 +144,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(repos) {
+    LaunchedEffect(repos, reload) {
         offered = null
         mismatched = emptyList()
         r.error = null
@@ -192,7 +195,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     val updates = installed.count { updateFor(it, offered) != null }
     val status: @Composable () -> Unit = {
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-        (r.error ?: loadError)?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
+        if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
     }
 
@@ -224,7 +229,7 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-                    r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+                    r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
                     installed.forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
                         val rejected = remember(ext.manifest) { ext.loadRejection() }

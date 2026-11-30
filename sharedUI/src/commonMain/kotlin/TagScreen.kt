@@ -33,11 +33,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tagged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -132,7 +132,7 @@ internal fun TagScreen(library: Library, route: TagRoute, onBack: () -> Unit) {
 
                         else -> items(list, key = { it.id }, contentType = { "item" }) {
                             val play = it.toPlayItem(route.source)
-                            MediaEntry(play, { player.open(play) }, layout, portrait = it.type == ContentType.COMIC)
+                            MediaEntry(play, { player.open(play) }, layout, portrait = it.type.portraitArt)
                         }
                     }
                     cursor?.let { more ->

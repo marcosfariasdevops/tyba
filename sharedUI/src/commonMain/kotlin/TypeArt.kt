@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
@@ -107,6 +108,7 @@ internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVe
         ContentType.PODCAST -> Icons.Default.Mic
         ContentType.MUSIC -> Icons.Default.MusicNote
         ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+        ContentType.BOOK -> Icons.Default.AutoStories
     }
 }
 

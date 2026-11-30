@@ -9,7 +9,7 @@ import kotlinx.serialization.json.Json
 
 /** The content types Browse offers, in the order its type bar lists them. */
 public val BROWSE_TYPE_ORDER: List<ContentType> =
-    listOf(ContentType.VIDEO, ContentType.LIVE, ContentType.MUSIC, ContentType.PODCAST, ContentType.COMIC)
+    listOf(ContentType.VIDEO, ContentType.LIVE, ContentType.MUSIC, ContentType.PODCAST, ContentType.COMIC, ContentType.BOOK)
 
 /**
  * What a feed section holds: the type the source [declared] for it, else the only type of its source ([sourceTypes]),

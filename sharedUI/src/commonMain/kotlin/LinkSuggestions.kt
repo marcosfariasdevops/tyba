@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,7 +14,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,10 +34,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -132,26 +128,24 @@ internal fun SuggestedLinksDialog(library: Library, suggestions: List<LinkSugges
     val extensions = rememberInstalled(library).orEmpty()
     val scope = rememberCoroutineScope()
     var accepting by remember { mutableStateOf<LinkSuggestion?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.match_suggested_title), Modifier.semantics { heading() }) },
-        text = {
-            Column {
-                Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (suggestions.isEmpty()) {
-                    Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
-                } else {
-                    LazyColumn(Modifier.padding(top = Spacing.sm).heightIn(max = 420.dp)) {
-                        items(suggestions, key = { it.key }) { s ->
-                            SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
-                            HorizontalDivider()
-                        }
-                    }
+    AdaptiveDialog(
+        stringResource(Res.string.match_suggested_title),
+        onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
+        tag = "suggested-links-dialog",
+        header = { Text(stringResource(Res.string.match_suggested_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+    ) {
+        if (suggestions.isEmpty()) {
+            Text(stringResource(Res.string.match_suggested_none), Modifier.padding(top = Spacing.md))
+        } else {
+            LazyColumn(Modifier.padding(top = Spacing.sm)) {
+                items(suggestions, key = { it.key }) { s ->
+                    SuggestionRow(library, s, extensions, onLink = { accepting = s }, onDismiss = { scope.launch { library.dismissLinkSuggestion(s) } })
+                    HorizontalDivider()
                 }
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_done)) } },
-    )
+        }
+    }
     accepting?.let { s ->
         val (a, b) = s.members()
         AddToMediaLinkPicker(library, a, b, onLinked = onDismiss) { accepting = null }

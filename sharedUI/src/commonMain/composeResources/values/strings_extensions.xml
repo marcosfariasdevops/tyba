@@ -85,4 +85,9 @@
     <string name="ext_search_key">Search key</string>
     <string name="ext_search_key_reset">Use default</string>
     <string name="ext_from_origin">From %1$s</string>
+    <string name="ext_repo_unreachable">Could not reach the repository</string>
+    <string name="error_try_again">Try again</string>
+    <string name="error_details">Details</string>
+    <string name="error_details_title">Error details</string>
+    <string name="error_copy">Copy</string>
 </resources>

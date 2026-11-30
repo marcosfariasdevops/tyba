@@ -28,18 +28,17 @@ internal fun TitlesLanguageRow(library: Library, extensionId: String, sourceLang
     val global = rememberPref(library, TitlesLanguagePref)
     val appLabel = stringResource(Res.string.playback_captions_app, displayLanguage(Locale.current.language))
     val originalLabel = stringResource(Res.string.lang_titles_original)
-    val tags = (sourceLanguages + CAPTION_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
+    val tags = (sourceLanguages + CONTENT_LANGUAGES).distinct().let { base -> (base + ROMANIZABLE.filter { it in base }.map { "$it$ROMANIZED" }).distinct() }
     val current = own.value.takeIf { it.isNotEmpty() && it != APP_LANGUAGE && it != ORIGINAL_TEXT }
     val languages = (tags + listOfNotNull(current)).distinct()
-    val names = languages.associateWith { tag ->
-        if (tag.endsWith(ROMANIZED)) stringResource(Res.string.ext_titles_romanized, languageName(tag.removeSuffix(ROMANIZED))) else languageName(tag)
-    }
+    // why: a romanized tag is not a locale Java knows, so it is named from its base language
+    val romanized = languages.filter { it.endsWith(ROMANIZED) }.associateWith { stringResource(Res.string.ext_titles_romanized, languageName(it.removeSuffix(ROMANIZED))) }
+    val label: (String) -> String = { romanized[it] ?: languageEntryLabel(it) }
     val globalLabel = when (val g = global.value) {
         "", APP_LANGUAGE -> appLabel
         ORIGINAL_TEXT -> originalLabel
-        else -> names[g] ?: languageName(g)
+        else -> label(g)
     }
-    val options = listOf("" to stringResource(Res.string.ext_titles_default, globalLabel), APP_LANGUAGE to appLabel, ORIGINAL_TEXT to originalLabel) +
-        languages.map { it to names.getValue(it) }.sortedBy { it.second }
-    ChoiceRow(stringResource(Res.string.ext_titles_language), stringResource(Res.string.ext_titles_language_hint), options, own.value) { own.set(it) }
+    val extras = listOf("" to stringResource(Res.string.ext_titles_default, globalLabel), APP_LANGUAGE to appLabel, ORIGINAL_TEXT to originalLabel)
+    LanguageRow(stringResource(Res.string.ext_titles_language), stringResource(Res.string.ext_titles_language_hint), languages, own.value, extras, label) { own.set(it) }
 }

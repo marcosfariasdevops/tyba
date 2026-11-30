@@ -85,7 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -151,7 +151,7 @@ internal fun pagesFraction(done: Int, count: Int?): Float? = count?.takeIf { it 
 internal enum class DownloadFilter { ALL, COMICS, VIDEOS, IN_PROGRESS }
 
 /** The chips to offer for [rows]: Comics and Videos only when both kinds are there, as either alone would show what All does. */
-internal fun downloadFilters(rows: List<DownloadEntry>): List<DownloadFilter> = if (rows.any { it.type.paged } && rows.any { !it.type.paged }) {
+internal fun downloadFilters(rows: List<DownloadEntry>): List<DownloadFilter> = if (rows.any { it.type.readable } && rows.any { !it.type.readable }) {
     DownloadFilter.entries
 } else {
     listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS)
@@ -301,7 +301,7 @@ private fun DownloadsGrid(
         active -> series.filter { it.active > 0 }
         else -> series
     }
-    val videos = rows.filter { !it.type.paged }
+    val videos = rows.filter { !it.type.readable }
     // why: with only comics downloaded, two empty video sections would be all noise
     val showVideos = filter != DownloadFilter.COMICS && (videos.isNotEmpty() || series.isEmpty())
     val margin = LocalGridMargin.current
@@ -533,7 +533,7 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, onPlay: (PlayItem) -> Unit) 
 /** A download's state in words, the same on a video card and on a chapter row. */
 @Composable
 private fun downloadStatus(e: DownloadEntry): String {
-    val paged = e.type.paged
+    val paged = e.type.readable
     val total = if (paged) null else e.totalBytes?.takeIf { it > 0 }
     return when (e.status) {
         DownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)

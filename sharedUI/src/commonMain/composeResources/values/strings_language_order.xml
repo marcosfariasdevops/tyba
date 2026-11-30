@@ -4,4 +4,6 @@
     <string name="lang_order_down">Move %1$s down</string>
     <string name="lang_order_hint">Drag or use the arrows to set the order. The first language is the default.</string>
     <string name="lang_order_close">Close</string>
+    <string name="lang_search">Search languages</string>
+    <string name="lang_search_none">No language matches “%1$s”</string>
 </resources>

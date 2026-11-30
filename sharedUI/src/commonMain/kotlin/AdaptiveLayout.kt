@@ -84,7 +84,8 @@ internal val SidePaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromEnd(Sizes.sidePanelMax),
 )
 
-private val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+/** Both panes of a supporting-pane scaffold beside each other, the third hidden. */
+internal val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
 
 /** The drag handle between two panes (ADR 0048), tagged "$tag-pane-handle"; every pane scaffold that can be resized draws this one. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)

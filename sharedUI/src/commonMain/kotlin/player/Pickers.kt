@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SLEEP_MINUTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepTimer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedui.COMMON_LANGUAGES
+import io.gitlab.marcosfariasdev.tyba.sharedui.LanguagePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.ScrollMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_off
@@ -80,13 +82,21 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
     }
 }
 
-/** Machine-translation targets, the app's language first, then by name. */
+/** Machine-translation targets in the language picker (ADR 0126): the current one first, then the app's language and the common ones, then by name. */
 @Composable
 fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
-    val mine = Locale.current.language
-    val sorted = languages.map { it to displayLanguage(it) }
-        .sortedWith(compareBy<Pair<String, String>> { it.first.substringBefore('-') != mine }.thenBy { it.second })
-    PickerMenu(expanded, onDismiss, sorted.map { (tag, name) -> Triple(name, tag == current) { onPick(tag) } })
+    if (!expanded) return
+    LanguagePicker(
+        stringResource(Res.string.player_subtitles_translate),
+        languages,
+        current.orEmpty(),
+        onDismiss,
+        common = listOf(Locale.current.language) + COMMON_LANGUAGES,
+        tagPrefix = "translate",
+    ) {
+        onPick(it)
+        onDismiss()
+    }
 }
 
 @Composable

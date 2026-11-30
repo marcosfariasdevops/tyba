@@ -18,7 +18,7 @@ class BrowseTypesTest {
     private val c = ContentType.COMIC
 
     @Test fun typeOrder() {
-        assertEquals(listOf(v, ContentType.LIVE, m, ContentType.PODCAST, c), BROWSE_TYPE_ORDER)
+        assertEquals(listOf(v, ContentType.LIVE, m, ContentType.PODCAST, c, ContentType.BOOK), BROWSE_TYPE_ORDER)
     }
 
     @Test fun aDeclaredSectionTypeWins() {

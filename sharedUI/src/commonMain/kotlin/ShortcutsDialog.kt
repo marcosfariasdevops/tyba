@@ -4,13 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,12 +28,13 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Every app and player shortcut, grouped, with the keys in effect under [keymap]. */
 @Composable
-internal fun ShortcutsDialog(keymap: Keymap = Keymap.Default, onDismiss: () -> Unit) = AlertDialog(
-    onDismissRequest = onDismiss,
+internal fun ShortcutsDialog(keymap: Keymap = Keymap.Default, onDismiss: () -> Unit) = AdaptiveDialog(
+    stringResource(Res.string.shortcuts_title),
+    onDismiss,
     confirmButton = { ConfirmButton(stringResource(Res.string.shortcuts_close), Icons.Default.Close, onDismiss) },
-    title = { Text(stringResource(Res.string.shortcuts_title)) },
-    text = {
-        Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    tag = "shortcuts-dialog",
+    body = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ShortcutGroup.entries.forEach { group ->
                 Text(stringResource(group.title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Shortcut.entries.filter { it.group == group }.forEach { s ->
