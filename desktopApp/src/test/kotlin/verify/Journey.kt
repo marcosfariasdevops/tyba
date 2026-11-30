@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -104,6 +105,16 @@ private class EventThreadMain(private val queue: CoroutineDispatcher) : MainCoro
     }
 }
 
+private const val BULK_COPIES = 15
+private const val DAY = 86_400_000L
+private const val SWITCH_FRAMES = 60
+private const val FLING_FRAMES = 12
+private const val FLING_SHARE = 0.8f
+private const val FRAME_BUDGET_US = 16_000L
+private const val NANOS_PER_MICRO = 1_000L
+private const val MICROS_PER_MILLI = 1_000L
+private const val P95 = 0.95
+
 /**
  * Runs one journey file against the real App, the way a user moves through it: see .claude/skills/verify-tyba/SKILL.md for the
  * commands. Writes transcript.txt, a PNG and a semantics tree per `shot`, and keeps the journey's library as library.db.
@@ -180,7 +191,7 @@ class Journey {
         val header = steps.takeWhile { (_, l) -> l.startsWith("size ") || l.startsWith("seed ") }.associate { (_, l) -> l.substringBefore(' ') to l.substringAfter(' ').trim() }
         val size = sizes[header["size"] ?: "desktop"] ?: error("size must be one of ${sizes.keys}")
         val seed = header["seed"] ?: "showcase"
-        require(seed in setOf("showcase", "showcase+chapter", "empty")) { "seed must be showcase, showcase+chapter or empty" }
+        require(seed in setOf("showcase", "showcase+chapter", "showcase+bulk", "empty")) { "seed must be showcase, showcase+chapter, showcase+bulk or empty" }
         log("journey ${file.path} size=${header["size"] ?: "desktop"} seed=$seed")
 
         val scheduler = TestCoroutineScheduler()
@@ -203,7 +214,10 @@ class Journey {
             threads.scope(),
             newLibrary = { d, clock -> Library(d, scope = threads.scope(), clock = clock, chatConnector = scriptedChat, cacheDir = work) },
         )
-        if (seed != "empty") runBlocking { fixture.seed(Showcase(Thumbs(File(work, "thumbs"))).all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        val showcase = Showcase(Thumbs(File(work, "thumbs")))
+        if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
+        // why: forty uploads fit in a few screens; the frame timings of a long scroll need a feed as long as a real one
+        if (seed == "showcase+bulk") runBlocking { db.feed().upsertAll((1..BULK_COPIES).flatMap { k -> showcase.items.map { it.copy(itemId = "${it.itemId}-b$k", publishedAtMillis = it.publishedAtMillis?.minus(k * DAY)) } }) }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
@@ -230,6 +244,7 @@ class Journey {
                         }
                     }
                     capture("final")
+                    perfSummary()
                 }
             }
         } catch (t: Throwable) {
@@ -264,6 +279,32 @@ class Journey {
         ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(out, "$base.png"))
         File(out, "$base.tree.txt").writeText(onAllNodes(isRoot()).printToString(Int.MAX_VALUE))
         log("      shot $base.png, $base.tree.txt")
+    }
+
+    private val timings = linkedMapOf<String, MutableList<Long>>()
+
+    /** Advances [n] frames one at a time and records each frame's wall time (composition, layout and drawing) under [label]. */
+    private fun ComposeUiTest.timeFrames(label: String, n: Int) {
+        val us = List(n) {
+            val t0 = System.nanoTime()
+            mainClock.advanceTimeByFrame()
+            waitForIdle()
+            (System.nanoTime() - t0) / NANOS_PER_MICRO
+        }
+        timings.getOrPut(label) { mutableListOf() }.addAll(us)
+        log("      frames $label: total ${us.sum() / MICROS_PER_MILLI} ms, worst ${us.max() / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}")
+    }
+
+    /** One line per label: frames, total, worst, the 95th percentile and the frames over the 16 ms budget, also written to perf.txt. */
+    private fun perfSummary() {
+        if (timings.isEmpty()) return
+        val lines = timings.map { (label, us) ->
+            val sorted = us.sorted()
+            val p95 = sorted[(sorted.size * P95).toInt().coerceAtMost(sorted.lastIndex)]
+            "perf  $label: frames ${us.size}, total ${us.sum() / MICROS_PER_MILLI} ms, worst ${sorted.last() / MICROS_PER_MILLI} ms, p95 ${p95 / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}"
+        }
+        lines.forEach(::log)
+        File(out, "perf.txt").writeText(lines.joinToString("\n", postfix = "\n"))
     }
 
     private val keys = mapOf(
@@ -382,6 +423,34 @@ class Journey {
             }
 
             "wait" -> settle(need().toLong())
+
+            // why: frames <label> <text>: clicks the tab or button with that text and times each frame after it, so a tab switch's cost shows per frame (#433)
+            "frames" -> {
+                val target = hasText(need().substringAfter(' ')) and hasClickAction()
+                settle()
+                waitUntil(timeoutMillis = 5_000) { onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
+                mainClock.autoAdvance = false
+                onAllNodes(target).onFirst().performClick()
+                timeFrames(need().substringBefore(' '), SWITCH_FRAMES)
+                mainClock.autoAdvance = true
+                settle()
+            }
+
+            // why: fling <label> <n>: scrolls the largest list n times by most of its height and times each frame, as a user flicking through it (#434)
+            "fling" -> {
+                settle()
+                val lists = onAllNodes(hasScrollAction())
+                val nodes = lists.fetchSemanticsNodes()
+                val biggest = nodes.indices.maxBy { nodes[it].boundsInRoot.height * nodes[it].boundsInRoot.width }
+                val step = nodes[biggest].boundsInRoot.height * FLING_SHARE
+                mainClock.autoAdvance = false
+                repeat(need().substringAfter(' ').toInt()) {
+                    lists[biggest].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, step) }
+                    timeFrames(need().substringBefore(' '), FLING_FRAMES)
+                }
+                mainClock.autoAdvance = true
+                settle()
+            }
 
             "shot" -> capture(need())
 

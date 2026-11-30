@@ -1,0 +1,23 @@
+size desktop
+seed showcase+bulk
+# Frame timings of tab switches and a long feed scroll (#433, #434): perf.txt lists per label the total, worst, p95 and frames over 16 ms.
+# The first round is cold (JIT, first composition of every screen); the later ones are what a user sees after a minute of use.
+expect Feed
+frames cold-library Library
+frames cold-browse Browse
+frames cold-settings Settings
+frames cold-feed Feed
+frames library Library
+frames browse Browse
+frames settings Settings
+frames feed Feed
+frames library Library
+frames browse Browse
+frames settings Settings
+frames feed Feed
+frames library Library
+frames browse Browse
+frames settings Settings
+frames feed Feed
+fling feed-scroll 20
+shot after-scroll
