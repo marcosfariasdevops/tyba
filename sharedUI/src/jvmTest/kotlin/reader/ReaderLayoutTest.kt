@@ -77,6 +77,14 @@ class ReaderLayoutTest {
         assertEquals(2, split.lastPageOf(split.screenAtStart(LAST_PAGE)), "the chapter counts as finished there")
     }
 
+    @Test fun onlyTurningOffTheLastScreenEndsTheOpenedAtEnd() {
+        assertTrue(stillOpenedAtEnd(true, moved = false, screen = 2, screens = 3), "a re-pair alone, with the pager still, keeps it")
+        assertTrue(stillOpenedAtEnd(true, moved = true, screen = 2, screens = 3), "a turn that stays on the last screen keeps it")
+        assertTrue(stillOpenedAtEnd(true, moved = true, screen = 3, screens = 3), "the end page is past the last screen")
+        assertFalse(stillOpenedAtEnd(true, moved = true, screen = 1, screens = 3), "a turn back ends it")
+        assertFalse(stillOpenedAtEnd(false, moved = true, screen = 2, screens = 3), "it never comes back")
+    }
+
     @Test fun anEmptyChapterOpensOnItsOnePlace() = assertEquals(0, readerLayout(emptyList(), spread = false, rtl = false, firstPageAlone = true).screenAtStart(LAST_PAGE))
 
     @Test fun aRePairKeepsAReaderWhoOpenedAtTheEndOnTheLastScreen() {

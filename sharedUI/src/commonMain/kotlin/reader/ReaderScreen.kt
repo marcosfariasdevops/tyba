@@ -543,8 +543,11 @@ private fun Pages(
                 if (pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD, openedAtEnd)?.let { pager.scrollToPage(it + LEAD) }
             }
             LaunchedEffect(pager) {
+                var before = pager.settledPage
                 snapshotFlow { pager.settledPage to layoutNow }.collect { (settled, l) ->
                     val s = settled - LEAD
+                    openedAtEnd = stillOpenedAtEnd(openedAtEnd, settled != before, s, l.screens.size)
+                    before = settled
                     when {
                         s >= l.screens.size -> {
                             seen = count - 1
@@ -553,14 +556,12 @@ private fun Pages(
 
                         s < 0 -> {
                             atEnd = false
-                            openedAtEnd = false
                             page = 0
                             seen = 0
                         }
 
                         else -> {
                             atEnd = false
-                            if (s < l.screens.size - 1) openedAtEnd = false
                             page = l.pageOf(s)
                             seen = l.lastPageOf(s)
                         }

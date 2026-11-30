@@ -78,6 +78,9 @@ internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int, atEn
 /** The start page of a chapter opened by going back past the first page of the one after it: its last (ADR 0096). */
 internal const val LAST_PAGE = Int.MAX_VALUE
 
+/** Whether a chapter opened at its end ([LAST_PAGE]) still counts as there: only a turn ([moved]) onto a screen before the last one, not a re-pair of the screens under a still pager, ends it. */
+internal fun stillOpenedAtEnd(openedAtEnd: Boolean, moved: Boolean, screen: Int, screens: Int): Boolean = openedAtEnd && !(moved && screen < screens - 1)
+
 internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
 
 // why: only the end page, with a next chapter and no chapters missing in between, opens the next chapter on a forward turn.
