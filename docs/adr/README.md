@@ -129,4 +129,5 @@ Each record says what was decided and why. A later record that changes one says 
 | [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
 | [0124](0124-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
 | [0127](0127-reload-titles-on-language-change.md) | Reload titles when the titles language changes | Accepted |
+| [0128](0128-shelf-panes-resize-and-volume-menu-on-the-cover.md) | The shelf panes resize like every side pane, and a volume's cover opens its whole menu | Accepted |
 | [0129](0129-video-page-description-under-the-title.md) | The video page folds the description under the title; comments are the only content below | Accepted |
