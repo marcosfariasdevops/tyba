@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.semver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -176,10 +177,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Settles the rows of [tables] whose entry is still distrusted, once [peer]'s full pull of them is in (ADR 0113). The pull carries every
-     * row the peer has, this device's own included, so a row [peer] wrote last and did not send was deleted by its author and goes, without
-     * a tombstone, children first. Every other distrusted row (written here or by a third device) has no proof it was deleted and is trusted
-     * again: it gets this device's next tick and new numbers, as a local edit would, so it goes out to every peer. Returns how many rows went.
+     * Settles the rows of [tables] whose entry is still distrusted or awaits review, once [peer]'s full pull of them is in (ADR 0113, 0131).
+     * The pull carries every row the peer has, this device's own included, so a row [peer] wrote last and did not send was deleted by its
+     * author and goes, without a tombstone, children first. Every other distrusted row (written here or by a third device) has no proof it
+     * was deleted either way: it awaits the user's review ([review]), kept here and not sent, until [restore] or [discard]. A later peer's
+     * full pull still removes the rows it wrote and no longer has. Returns how many rows went.
      */
     internal suspend fun settleDistrusted(tables: Set<String>, peer: String): Int {
         if (tables.isEmpty()) return 0
@@ -191,7 +193,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     for (t in synced.asReversed()) {
                         val cols = columns(this, t.name)
                         val table = quoted(t.name)
-                        usePrepared("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${distrusted("L.")} AND L.device = ?1)") { st ->
+                        usePrepared("DELETE FROM $table WHERE rowid IN (SELECT R.rowid FROM $table R JOIN sync_log L ON L.tbl = '${t.name}' AND L.pk = ${pkJson("R", cols)} WHERE ${unsettled("L.")} AND L.device = ?1)") { st ->
                             st.bindText(1, peer)
                             st.step()
                         }
@@ -200,22 +202,70 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                             st.getLong(0).toInt()
                         }
                     }
-                    execSQL(TICK)
-                    val base = seqBase(this)
+                    // why: entries whose row a cascade already took, or that never had one here
                     for (t in synced) {
                         val cols = columns(this, t.name)
-                        execSQL(
-                            "UPDATE sync_log SET ts = (SELECT clock FROM sync_state WHERE id = 0), device = (SELECT device FROM sync_state WHERE id = 0), seq = seq + $base " +
-                                "WHERE tbl = '${t.name}' AND ${distrusted("")} AND pk IN (SELECT ${pkJson("R", cols)} FROM ${quoted(t.name)} R)",
-                        )
+                        execSQL("DELETE FROM sync_log WHERE tbl = '${t.name}' AND ${unsettled("")} AND pk NOT IN (SELECT ${pkJson("R", cols)} FROM ${quoted(t.name)} R)")
                     }
-                    syncCounter(this)
-                    // why: entries whose row a cascade already took, or that never had one here
-                    usePrepared("DELETE FROM sync_log WHERE ${distrusted("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
+                    usePrepared("UPDATE sync_log SET ts = $REVIEW_TS WHERE ${distrusted("")} AND tbl IN (SELECT value FROM json_each(?1))") { st ->
                         st.bindText(1, jsonList(tables))
                         st.step()
                     }
                     removed
+                }
+            }
+        }
+    }
+
+    /** The rows that await the user's review (ADR 0131), by type, oldest entry first; empty when none. */
+    public fun review(): kotlinx.coroutines.flow.Flow<List<ReviewRow>> = dao.observeReview().map { entries ->
+        entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { ReviewRow(it, RowKey(e.tbl, e.pk), e.device, label(e.row) ?: e.pk) } }
+    }
+
+    /**
+     * Trusts the rows of [keys] that await review again: each gets this device's next tick and a new number, as a local edit would, so it
+     * goes out to every peer (ADR 0131). A key that no longer awaits review is left alone.
+     */
+    public suspend fun restore(keys: Collection<RowKey>) {
+        if (keys.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                execSQL(TICK)
+                for (k in keys) {
+                    execSQL(NEXT_SEQ)
+                    usePrepared(
+                        "UPDATE sync_log SET ts = (SELECT clock FROM sync_state WHERE id = 0), device = (SELECT device FROM sync_state WHERE id = 0), " +
+                            "seq = (SELECT lastSeq FROM sync_state WHERE id = 0) WHERE tbl = ?1 AND pk = ?2 AND ${inReview("")}",
+                    ) { st ->
+                        st.bindText(1, k.table)
+                        st.bindText(2, k.pk)
+                        st.step()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Deletes the rows of [keys] that await review, as the user would here: the triggers log a tombstone for each (and for the children its
+     * delete cascades to), so the delete travels to every peer (ADR 0131). A key that no longer awaits review is left alone.
+     */
+    public suspend fun discard(keys: Collection<RowKey>) {
+        if (keys.isEmpty()) return
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                for (k in keys) {
+                    val pending = usePrepared("SELECT 1 FROM sync_log WHERE tbl = ?1 AND pk = ?2 AND ${inReview("")}") { st ->
+                        st.bindText(1, k.table)
+                        st.bindText(2, k.pk)
+                        st.step()
+                    }
+                    if (!pending || Tables.synced.none { it.name == k.table }) continue
+                    val cols = columns(this, k.table)
+                    usePrepared("DELETE FROM ${quoted(k.table)} WHERE ${pkMatch(cols, prefix = "")}") { st ->
+                        st.bindText(1, k.pk)
+                        st.step()
+                    }
                 }
             }
         }
@@ -486,6 +536,34 @@ private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.J
 
 /** A distrusted live entry (ADR 0113); [prefix] is the log's alias with its dot, or empty. */
 private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
+
+/** A live entry that awaits the user's review (ADR 0131). */
+private fun inReview(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = $REVIEW_TS"
+
+/** A live entry that is distrusted or awaits review: kept here and never sent. */
+private fun unsettled(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts IN (0, $REVIEW_TS)"
+
+/** The timestamp of a row that awaits review (ADR 0131): below every real one, so any peer's row wins, and never sent (only ts > 0 is). */
+internal const val REVIEW_TS: Long = -1
+
+/** A synced row: its table and its primary key as a JSON array. */
+public data class RowKey(val table: String, val pk: String)
+
+/**
+ * A row this device could not tell was deleted elsewhere after its [type] was off past the tombstone lifetime (ADR 0131): kept here and not
+ * sent until the user restores or deletes it. [device] wrote it last (this device's id, or a third device's); [label] names it for the list.
+ */
+public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String)
+
+private val typeOfTable: Map<String, SyncType> = Tables.byType.flatMap { (type, tables) -> tables.map { it to type } }.toMap()
+
+private val labelKeys = listOf("title", "name", "creatorName", "url", "key", "itemId", "id")
+
+/** A readable name for a logged row: its first non-blank title-like column; null when it has none. */
+private fun label(row: String?): String? {
+    val o = row?.let { runCatching { rowParser.parseToJsonElement(it).jsonObject }.getOrNull() } ?: return null
+    return labelKeys.firstNotNullOfOrNull { k -> (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+}
 
 // why: a peer's timestamp raises this device's clock for good, so one far in the future would make every later local edit lose
 internal const val MAX_FUTURE_MILLIS: Long = 24L * 60 * 60 * 1000
