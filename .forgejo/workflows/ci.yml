@@ -2,7 +2,7 @@ name: ci
 
 on:
   # why: edited, so retitling a WIP: pull request runs the Gradle steps it skipped (#438). No push run: dev and master take only
-  # pull requests, and dev only merges branches up to date with it, so the pull request run already tested the merged tree (#344, #438)
+  # pull requests, and the dev into master pull request tests the tree several merges into dev left, before a release (#438, #464)
   pull_request:
     types: [opened, synchronize, reopened, edited]
 

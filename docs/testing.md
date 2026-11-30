@@ -4,9 +4,12 @@ How Tyba finds bugs, and which tool to reach for. Why: [ADR 0099](adr/0099-zero-
 
 ## Before you commit
 ```sh
-./gradlew spotlessApply                                # ktlint, every standard rule
-./gradlew :<module>:jvmTest --tests '*FooTest'         # only the tests you changed or wrote
+tyba-gradle :<module>:spotlessApply                    # ktlint, every standard rule, for each touched module
+tyba-gradle :<module>:jvmTest --tests '*FooTest'       # only the one test that reproduces a CI failure
+tyba-push                                              # push a branch that has a pull request
 ```
+Local Gradle runs only through `tyba-gradle` (`scripts/dev/tyba-gradle`, installed by `scripts/dev/setup.sh`): the CI runner and local builds share one 12 GB machine, so it waits while a CI job runs and queues every local build on `/tmp/tyba-gradle.lock`. `tyba-push` holds that lock until Forgejo shows the CI run the push starts. Everything else is verified by CI: push, and batch fixes into one push, since CI builds only the affected modules and a newer push cancels the older run. Start the reviewer as soon as the code is pushed, in parallel with CI. On the machine that hosts the runner, local builds read and fill the runner's build cache ([build performance](build-performance.md#shared-with-ci)), so a task CI already ran comes from the cache.
+
 CI is the only gate: it runs the full gate (`.forgejo/workflows/ci.yml`: the commit lint, gitleaks, `scripts/check/docs.sh`, then `./gradlew --continue spotlessCheck detektChecks` and `./gradlew --continue check coverageRatchet`) once, on every pull request (a `WIP:` pull request runs only the first three until it is retitled), with the same checks for every module ([ADR 0110](adr/0110-one-gate-for-every-module.md)). The Gradle steps cover only the modules the pull request touches, the modules that depend on them and `:testing` (Konsist), and are skipped for a change Gradle does not read; a change to a root build file, `gradle/`, `build-logic/` or `config/` runs every module. `scripts/ci/affected.sh` holds the mapping and `scripts/ci/affected-test.sh` its cases ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A module build file that reads another module's files without a project dependency needs a rule there. The nightly workflow (`.forgejo/workflows/nightly.yml`) runs PIT and long fuzzing on `dev` every night, and by hand from the Actions page. The hooks run only the checks that take seconds, so don't run the gate or a whole module's tests locally.
 
 ## Static checks

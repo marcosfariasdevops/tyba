@@ -2,6 +2,11 @@
     <string name="net_section">Rede</string>
     <string name="net_hint">Feeds, extensões, imagens, reprodução e downloads passam por estas configurações. Se o proxy ou o resolvedor não responder, as requisições falham em vez de contorná-lo.</string>
     <string name="net_off">Desligado</string>
+    <string name="net_on">Ligado</string>
+    <string name="net_wireguard_title">WireGuard</string>
+    <string name="net_wireguard_tunnel">Túnel</string>
+    <string name="net_wireguard_server">Servidor</string>
+    <string name="net_wireguard_server_empty">Adicione uma conta de provedor ou importe um servidor em Túnel e escolha aqui onde conectar.</string>
     <string name="net_proxy">Proxy</string>
     <string name="net_proxy_hint">Envia todas as requisições por um proxy HTTP ou SOCKS5. Para Tor ou Orbot, use SOCKS5 com 127.0.0.1 e porta 9050. Fica só neste aparelho: os backups não o incluem.</string>
     <string name="net_proxy_host">Host</string>

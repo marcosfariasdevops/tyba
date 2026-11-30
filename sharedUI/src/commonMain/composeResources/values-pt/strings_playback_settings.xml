@@ -18,7 +18,7 @@
     <string name="playback_captions_app">Idioma do app (%1$s)</string>
     <string name="lang_titles_section">Títulos e descrições</string>
     <string name="lang_titles">Idioma preferido</string>
-    <string name="lang_titles_hint">Fontes que traduzem títulos e descrições os mostram neste idioma; Original mostra como o criador escreveu. Vale para o que carregar depois: atualize o feed para aplicar.</string>
+    <string name="lang_titles_hint">Fontes que traduzem títulos e descrições os mostram neste idioma; Original mostra como o criador escreveu. O que já foi carregado se atualiza sozinho: a página aberta na hora, o que aparecer na tela em seguida, o resto da biblioteca aos poucos.</string>
     <string name="lang_titles_original">Original</string>
     <string name="gestures_title">Gestos</string>
     <string name="gestures_enabled">Gestos no player</string>
