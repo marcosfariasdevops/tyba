@@ -42,7 +42,10 @@ class ChangelogTest {
     }
 
     @Test
-    fun anEntryWithoutAnAreaKeepsItsText() = assertEquals(ChangeEntry(ChangeType.ADDED, null, "Show the time: 10 s"), parseEntry("Show the time: 10 s", ChangeType.ADDED))
+    fun anEntryWithoutAnAreaKeepsItsText() {
+        assertEquals(ChangeEntry(ChangeType.ADDED, null, "Show the time: 10 s"), parseEntry("Show the time: 10 s", ChangeType.ADDED))
+        assertEquals(ChangeEntry(ChangeType.ADDED, null, "Note: a sentence"), parseEntry("Note: a sentence", ChangeType.ADDED))
+    }
 
     @Test
     fun inlineCodeAndLinksAreRunsOfTheirOwn() = assertEquals(

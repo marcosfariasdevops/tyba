@@ -102,7 +102,9 @@ internal fun changeType(heading: String): ChangeType = when (heading.trim().lowe
 }
 
 private val CONVENTIONAL = Regex("""^(feat|fix|perf|refactor|revert|security)(?:\(([^)]+)\))?!?:\s+(.+)$""")
-private val AREA = Regex("""^([A-Za-z0-9][A-Za-z0-9._/-]*):\s+(.+)$""")
+
+// why: areas are lower case (ui, extension-api), so a sentence that starts "Note: …" keeps its word
+private val AREA = Regex("""^([a-z0-9][a-z0-9._/-]*):\s+(.+)$""")
 
 /** An entry line without its `- `: a Conventional Commits header gives its own type and scope; otherwise the heading's type, and a leading `area:` is the area. */
 internal fun parseEntry(line: String, heading: ChangeType): ChangeEntry {
@@ -246,7 +248,7 @@ private fun ReleaseCard(release: ChangelogRelease, entries: List<ChangeEntry>, n
                     val ofType = entries.filter { it.type == type }
                     if (ofType.isNotEmpty()) {
                         val (container, content) = type.colors(MaterialTheme.colorScheme)
-                        Pill("${stringResource(type.label)} · ${ofType.size}", container, content, type.icon, Modifier.padding(top = Spacing.xs))
+                        Pill("${stringResource(type.label)} · ${ofType.size}", container, content, Modifier.padding(top = Spacing.xs), type.icon)
                         ofType.forEach { EntryRow(it) }
                     }
                 }
@@ -256,7 +258,7 @@ private fun ReleaseCard(release: ChangelogRelease, entries: List<ChangeEntry>, n
 }
 
 @Composable
-private fun Pill(label: String, container: Color, content: Color, icon: ImageVector? = null, modifier: Modifier = Modifier) = Surface(modifier, shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
+private fun Pill(label: String, container: Color, content: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) = Surface(modifier, shape = MaterialTheme.shapes.small, color = container, contentColor = content) {
     Row(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         if (icon != null) Icon(icon, null, Modifier.size(16.dp))
         Text(label, style = MaterialTheme.typography.labelMedium)
