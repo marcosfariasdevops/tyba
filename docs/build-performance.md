@@ -36,6 +36,12 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Test reports off | Left on | Small cost, and CI failures need them |
 | Fork `javac` | No Java sources | Kotlin compiles in the Kotlin daemon |
 
+## Shared with CI
+
+On the machine that hosts the runner, local builds use the runner's build cache as their own local cache: `scripts/dev/setup.sh` installs `~/.gradle/init.d/tyba-shared-build-cache.init.gradle.kts` (from `scripts/dev/`), which points the `tyba` build's local cache at `build-cache-1` in CI's Gradle home on the `forgejo-ci-cache` volume (the build cache under the mountpoint `podman volume inspect forgejo-ci-cache` prints; the runner sets `GRADLE_USER_HOME=/ci-cache/gradle`). Both sides run the same JDK (Temurin 25.0.5.1), and the cacheable tasks are relocatable, so a task CI ran is a hit locally and the reverse. Remove the init script to go back to `~/.gradle/caches/build-cache-1`.
+
+Measured (2026-11-30): the head of a pull request CI had just passed (run 1081), checked out in another worktree, `tyba-gradle :sharedLogic:compileKotlinJvm :sharedUI:compileKotlinJvm :sharedLogic:jvmTest :sharedUI:jvmTest --build-cache` took 20 s. Every cacheable task came from the cache (13 of 13: the `build-logic` compile, KSP, the main and test compiles of `extension-api`, `testing`, `sharedLogic` and `sharedUI`, and both `jvmTest`); the 29 that ran are the cheap ones that are not cacheable (jars, Compose resource generation, `aboutFiles`, the checkers below). CI took 326 s for `:sharedLogic:jvmTest` alone when it missed. No task needed a path-sensitivity or relocatability fix.
+
 ## Tasks that run every time
 
 They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolvedDependenciesChecker`, `check*ComposeLibrariesCompatibility`, the `spotless*Check` tasks (they read every Kotlin file) and `koverVerify`.

@@ -14,8 +14,8 @@ cd "$root"
 # why: worktrees have no local.properties (gitignored), so Gradle needs the SDK path from the env
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 rc=0
-# why: the machine holds about two Gradle builds at once; the lock queues this one behind other agents' builds
-flock /tmp/tyba-gradle.lock ./gradlew :desktopApp:journey -Pjourney="$journey" -PjourneyOut="$out" --console=plain > "$out/gradle.log" 2>&1 || rc=$?
+# why: CI shares the machine; tyba-gradle waits for a running CI job and queues behind other agents' builds on the lock
+sh scripts/dev/tyba-gradle :desktopApp:journey -Pjourney="$journey" -PjourneyOut="$out" --console=plain > "$out/gradle.log" 2>&1 || rc=$?
 cat "$out/transcript.txt" 2>/dev/null || { echo "no transcript: the journey never started, see $out/gradle.log"; tail -30 "$out/gradle.log"; }
 echo "evidence: $out"
 exit $rc
