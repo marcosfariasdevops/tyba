@@ -7,12 +7,11 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -97,8 +96,9 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onNodeWithContentDescription("Languages").performClick()
-        val bounds = onNode(isDialog()).getBoundsInRoot()
-        assertTrue((bounds.bottom - bounds.top) <= 900.dp, "dialog is ${(bounds.bottom - bounds.top)} tall")
-        onNodeWithTag("work-language-gl").performScrollTo().assertExists()
+        val bounds = onNodeWithTag("language-picker").getBoundsInRoot()
+        assertTrue((bounds.bottom - bounds.top) <= 900.dp, "picker is ${(bounds.bottom - bounds.top)} tall")
+        onNodeWithTag("language-list").performScrollToNode(hasTestTag("work-language-gl"))
+        onNodeWithTag("work-language-gl").assertExists()
     }
 }
