@@ -903,7 +903,7 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
 
 /**
  * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the description under
- * it (ADR 0134), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
+ * it (ADR 0137), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
  * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
@@ -933,7 +933,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 }
             }
         }
-        // why: ADR 0058, views, date and category sit under the channel's name; ADR 0134, the description's arrow ends the channel row
+        // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val openChannel = creatorLink(n.item)
         val name = n.item.creatorName

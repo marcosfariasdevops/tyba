@@ -1,4 +1,4 @@
-# 0134: The description's arrow ends the channel row on the video page
+# 0137: The description's arrow ends the channel row on the video page
 
 Status: accepted, 2026-11-30. Amends the Description point of [0129](0129-video-page-description-under-the-title.md). Issue #484.
 
