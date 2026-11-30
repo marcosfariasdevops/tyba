@@ -123,7 +123,7 @@ jobs:
       - name: android
         run: |
           ks="$(mktemp -d)/nightly.jks"
-          keytool -genkeypair -q -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
+          keytool -genkeypair -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
           TYBA_APK_KS="$ks" TYBA_APK_PASS=nightly TYBA_APK_ALIAS=nightly ./gradlew :androidApp:assembleRelease
       - name: desktop
         run: ./gradlew :desktopApp:proguardReleaseJars
