@@ -42,7 +42,7 @@ const live = await $`.claude/skills/verify-tyba/scripts/live.sh start mycheck`.t
 
 ## Drive
 
-A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|empty` (default showcase). Every action waits up to 5 s for its target and fails the run if the target never appears.
+A journey is a text file with one command per line. `#` starts a comment, and so does ` #` after a command. Optional header lines come first: `size phone|tablet|desktop` (default desktop: 1440×900; phone is 411×891 at 2x) and `seed showcase|showcase+bulk|empty` (default showcase; `showcase+bulk` adds 600 feed uploads for a long scroll). Every action waits up to 5 s for its target and fails the run if the target never appears.
 
 | Command | Does |
 |---|---|
@@ -69,6 +69,8 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `hover` | Moves the mouse over the middle of the window (brings back the player's hidden controls) |
 | `key <name>` | Presses a key on the window: `Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape` (the comic reader turns pages with them) |
 | `wait <ms>` | Advances the UI clock |
+| `frames <label> <text>` | Clicks the tab or button with that text and times each of the next 60 frames (composition, layout and drawing) under `<label>` |
+| `fling <label> <n>` | Scrolls the largest list `n` times by most of its height and times each frame under `<label>` |
 | `shot <label>` | Writes `NN-<label>.png` and `NN-<label>.tree.txt` (the semantics tree with every text, description, role and action) |
 
 Finding handles: after any `shot`, `grep -n "Text = \|ContentDescription = " build/verify/<run>/NN-<label>.tree.txt` lists what you can click. Starter journeys are in `journeys/`, and `features/` lists, per feature, the paths and the seed data they rely on.
@@ -81,7 +83,7 @@ To check something no journey command covers (a key chord, a hover), add a comma
 
 ## Evidence
 
-`build/verify/<run>/` holds `journey.txt` (a copy of what ran), `transcript.txt` (one line per step with ok/FAIL and timing), the PNG and tree pairs, `final.png`, `final.tree.txt`, `gradle.log`, and `library.db` (plus `-wal` and `-shm`; keep the three together).
+`build/verify/<run>/` holds `journey.txt` (a copy of what ran), `transcript.txt` (one line per step with ok/FAIL and timing), the PNG and tree pairs, `final.png`, `final.tree.txt`, `gradle.log`, and `library.db` (plus `-wal` and `-shm`; keep the three together). A journey with `frames` or `fling` also writes `perf.txt`: per label the frames, total, worst, 95th percentile and frames over 16 ms. `journeys/perf-tabs-desktop.journey` and `journeys/perf-tabs-phone.journey` time four rounds of tab switches and a 20-step feed scroll; compare two checkouts with them, and run one at a time (the timings are wall clock).
 
 Side effects: query the library the journey left behind, read-only:
 
