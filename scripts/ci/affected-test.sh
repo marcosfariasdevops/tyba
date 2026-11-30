@@ -1,0 +1,70 @@
+#!/bin/sh
+# why: affected.sh decides what CI builds, so a wrong mapping silently skips a module's checks; CI runs this before it (#451)
+# Usage: sh scripts/ci/affected-test.sh
+set -eu
+cd "$(dirname "$0")/../.."
+failed=0
+
+# expect <changed paths, one per line> <expected check= value>
+expect() {
+    got=$(printf '%s\n' "$1" | sh scripts/ci/affected.sh - | sed -n 's/^check=//p')
+    if [ "$got" != "$2" ]; then
+        printf 'FAIL %s\n  want: %s\n  got:  %s\n' "$(echo "$1" | tr '\n' ' ')" "$2" "$got"
+        failed=1
+    fi
+}
+
+all="check coverageRatchet"
+
+# Nothing Gradle reads
+expect "docs/testing.md" ""
+expect "README.md
+AGENTS.md
+docs/adr/0001-x.md" ""
+expect "scripts/check/docs.sh
+scripts/release/tag.sh
+packaging/flatpak/x.yml
+.forgejo/workflows/nightly.yml
+.claude/skills/a/SKILL.md" ""
+
+# Global files run everything
+expect "build.gradle.kts" "$all"
+expect "settings.gradle.kts" "$all"
+expect "gradle.properties" "$all"
+expect "gradle/libs.versions.toml" "$all"
+expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$all"
+expect "config/coverage/floors.properties" "$all"
+expect ".editorconfig" "$all"
+expect ".forgejo/workflows/ci.yml" "$all"
+expect ".forgejo/ci.Containerfile" "$all"
+expect "scripts/ci/affected.sh" "$all"
+expect "some-new-dir/file" "$all"
+expect "docs/a.md
+gradle/libs.versions.toml" "$all"
+
+# A module, the modules that depend on it, and :testing for ArchitectureTest
+expect "desktopApp/src/main/kotlin/Main.kt" ":testing:check :desktopApp:check coverageRatchet"
+expect "harness/src/main/kotlin/A.kt" ":testing:check :harness:check coverageRatchet"
+expect "harness/fixtures/fake-channel/manifest.json" ":testing:check :desktopApp:check :harness:check coverageRatchet"
+expect "androidApp/src/main/AndroidManifest.xml" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
+expect "baselineprofile/build.gradle.kts" ":testing:check :androidApp:check :baselineprofile:check coverageRatchet"
+ui=":testing:check :sharedUI:check :androidApp:check :desktopApp:check :baselineprofile:check coverageRatchet"
+expect "sharedUI/src/commonMain/kotlin/App.kt" "$ui"
+expect "CHANGELOG.md" "$ui"
+expect "LICENSE" "$ui"
+expect "scripts/release/changelog.sh" "$ui"
+logic=":sharedLogic:check :testing:check :sharedUI:check :androidApp:check :desktopApp:check :harness:check :baselineprofile:check coverageRatchet"
+expect "sharedLogic/src/commonMain/kotlin/A.kt" "$logic"
+expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
+expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
+expect "desktopApp/x.kt
+docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
+
+# The static step names the same modules
+static=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
+[ "$static" = ":testing:spotlessCheck :testing:detektChecks :desktopApp:spotlessCheck :desktopApp:detektChecks" ] || { echo "FAIL static: $static"; failed=1; }
+static=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
+[ "$static" = "spotlessCheck detektChecks" ] || { echo "FAIL static all: $static"; failed=1; }
+
+[ $failed = 0 ] && echo "affected.sh: all cases pass"
+exit $failed
