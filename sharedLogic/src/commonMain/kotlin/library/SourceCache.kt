@@ -106,7 +106,8 @@ internal suspend fun <T> Library.read(entry: CacheEntry<T>): Cached<T>? {
         CrashReports.error("source-cache", e)
         return null
     }
-    return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)))
+    // why: a row fetched before its source's titles language changed holds the old language, so it is fetched again (ADR 0124)
+    return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)) && !titlesStale(entry.source, row.fetchedAtMillis))
 }
 
 /** Stores [value] for [entry], stamped with [Library.clock]. */

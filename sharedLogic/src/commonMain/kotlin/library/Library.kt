@@ -104,6 +104,10 @@ public class Library(
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
 
+    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (ADR 0124)
+    internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
+    internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
+
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()

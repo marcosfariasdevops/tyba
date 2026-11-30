@@ -1,0 +1,69 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class TitlesReloadTest {
+    @Test fun theFirstLookOnlyRecordsTheLanguage() = runBlocking<Unit> {
+        val l = testLibrary(now = 2_000)
+        l.noteTitlesLanguage("x.ext", "en")
+        assertEquals("en", l.prefValue(titlesSeenLanguagePref("x.ext")))
+        assertEquals(0L, l.prefValue(titlesStaleBeforePref("x.ext")))
+    }
+
+    @Test fun aChangeMarksThatSourcesCacheStaleAndTellsTheScreens() = runBlocking<Unit> {
+        var now = 1_000L
+        val l = testLibrary(clock = { now })
+        l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
+        l.write(CacheEntry.exploreSections("y.ext"), listOf(FeedSection("b", "B")))
+        l.noteTitlesLanguage("x.ext", "en")
+        now = 2_000
+        val told = async(start = CoroutineStart.UNDISPATCHED) { l.titlesChanged.first() }
+        l.noteTitlesLanguage("x.ext", "pt-BR")
+        assertEquals("x.ext", told.await())
+        assertEquals(2_000L, l.prefValue(titlesStaleBeforePref("x.ext")))
+        assertFalse(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
+        assertTrue(assertNotNull(l.read(CacheEntry.exploreSections("y.ext"))).fresh)
+        l.write(CacheEntry.exploreSections("x.ext#films"), listOf(FeedSection("a", "A")))
+        assertTrue(assertNotNull(l.read(CacheEntry.exploreSections("x.ext#films"))).fresh)
+    }
+
+    @Test fun aChangeReloadsTheSourcesWorksFetchedBeforeIt() = runBlocking<Unit> {
+        var now = 1_000L
+        val l = testLibrary(clock = { now })
+        val dao = l.db.subscriptions()
+        dao.insertIgnore(
+            listOf(
+                Subscription("x.ext", "old", "Old", lastRefreshMillis = 500),
+                Subscription("x.ext", "never", "Never"),
+                Subscription("y.ext", "other", "Other", lastRefreshMillis = 500),
+            ),
+        )
+        l.noteTitlesLanguage("x.ext", "en")
+        now = 2_000
+        l.noteTitlesLanguage("x.ext", "ja")
+        // why: the extension is not installed, so the reload ends as a refresh that failed, stamped now
+        withTimeout(10_000) { while (dao.get("x.ext", "old")?.lastRefreshMillis != 2_000L) delay(20) }
+        assertEquals(2_000L, dao.get("x.ext", "old")?.lastRefreshMillis)
+        assertEquals(null, dao.get("x.ext", "never")?.lastRefreshMillis)
+        assertEquals(500L, dao.get("y.ext", "other")?.lastRefreshMillis)
+    }
+
+    @Test fun aWorkRefreshedSinceTheChangeIsNotAskedAgain() = runBlocking<Unit> {
+        val l = testLibrary(now = 3_000)
+        l.db.subscriptions().insertIgnore(listOf(Subscription("x.ext", "a", "A", lastRefreshMillis = 2_500)))
+        l.set(titlesStaleBeforePref("x.ext"), 2_000)
+        l.reloadTitles(SubKey("x.ext", "a"))
+        assertEquals(2_500L, l.db.subscriptions().get("x.ext", "a")?.lastRefreshMillis)
+    }
+}
