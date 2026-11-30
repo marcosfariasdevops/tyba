@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -37,6 +38,10 @@ private class CatalogFx(scope: TestScope) {
     val silent = mutableSetOf<String>()
     val silentPages = mutableSetOf<String>()
     val sectionLoads = mutableListOf<String>()
+    val titles = MutableSharedFlow<String>()
+
+    /** While set, every page load waits for it. */
+    var gate: CompletableDeferred<Unit>? = null
     val catalog = BrowseCatalog(
         scope.backgroundScope,
         { k ->
@@ -48,6 +53,7 @@ private class CatalogFx(scope: TestScope) {
             loads += Triple(k, s, c)
             // why: a failure retried at once would spin forever; past a few loads the fake stops answering so such a test ends and fails
             if (k in silentPages || loads.size > 30) awaitCancellation()
+            gate?.await()
             pages[Triple(k, s, c)] ?: error("no page $k/$s")
         },
         distractions,
@@ -60,6 +66,7 @@ private class CatalogFx(scope: TestScope) {
             labelSaves++
             labels.value = it
         },
+        titlesChanged = titles,
     )
     val state get() = catalog.state.value!!
     fun source(key: String) = state.sources.first { it.key == key }
@@ -409,5 +416,31 @@ class BrowseCatalogTest {
         f.catalog.togglePin(ShelfPin("a", "s1"))
         runCurrent()
         assertEquals(listOf(ShelfPin("a", "s2")), f.labels.value.map { it.pin })
+    }
+
+    @Test fun aTitlesLanguageChangeReloadsTheShownPagesOfThatSourceKeepingTheOldItemsMeanwhile() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a#1"] = listOf(catSec("s", ContentType.VIDEO), catSec("t"))
+        f.sections["b"] = listOf(catSec("u", ContentType.VIDEO))
+        f.pages[Triple("a#1", "s", null)] = Page(listOf(catItem("old")))
+        f.pages[Triple("a#1", "t", null)] = Page(listOf(catItem("typed")))
+        f.pages[Triple("b", "u", null)] = Page(listOf(catItem("b1")))
+        f.catalog.show(listOf(catSource("a#1"), catSource("b")))
+        val shelf = f.catalog.shelf(ShelfPin("a#1", "s"))
+        val other = f.catalog.shelf(ShelfPin("b", "u"))
+        runCurrent()
+        assertEquals(listOf("old"), shelf.value.items.map { it.item.id })
+        f.loads.clear()
+        f.pages[Triple("a#1", "s", null)] = Page(listOf(catItem("new")))
+        val gate = CompletableDeferred<Unit>().also { f.gate = it }
+        f.titles.emit("a")
+        runCurrent()
+        assertEquals(listOf("old"), shelf.value.items.map { it.item.id })
+        assertFalse(shelf.value.loading)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("new"), shelf.value.items.map { it.item.id })
+        assertEquals(listOf("b1"), other.value.items.map { it.item.id })
+        assertEquals(listOf(Triple<String, String, String?>("a#1", "s", null)), f.loads)
     }
 }
