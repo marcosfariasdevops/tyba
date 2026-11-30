@@ -184,9 +184,14 @@ public suspend fun ChatConnection.sendFrame(frame: String, binary: Boolean) {
 /** True when [source] (under [sourceId], API 1.14.0) is installed and declares [Capability.CHAT]. */
 public suspend fun Library.hasChat(source: String, sourceId: String? = null): Boolean = db.extensions().installed(source)?.parsedManifest()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
-/** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed. */
+/** Chat for one item: opens the source's runtime, runs [chatSession] with [Library.chatConnector], closes the runtime when the flow ends. Emits [ChatEvent.Failed] when the source is not installed or no longer loads. */
 public fun Library.chat(source: String, itemId: String, sourceId: String? = null): Flow<ChatEvent> = flow {
     // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute
-    val rt = openRuntime(source, sourceId)
+    val rt = try {
+        openRuntime(source, sourceId)
+    } catch (e: ExtensionUnloadable) {
+        emit(ChatEvent.Failed(e.errorText()))
+        return@flow
+    }
     if (rt == null) emit(ChatEvent.Failed(notInstalled(source).message.orEmpty())) else rt.use { emitAll(chatSession(it, itemId, chatConnector)) }
 }

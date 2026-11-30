@@ -64,7 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_ads_adult
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_custom
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_pending
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_free_plan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_help
@@ -72,8 +72,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_rem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_windscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minutes
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotation
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -81,6 +86,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class NetworkSettingsTest {
@@ -127,7 +133,7 @@ class NetworkSettingsTest {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+    private fun androidx.compose.ui.test.ComposeUiTest.network(library: Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
 
     @Test
     fun withoutAnAccountTheAddRowsShowAndTheSourceRowDoesNot() = runComposeUiTest {
@@ -195,7 +201,7 @@ class NetworkSettingsTest {
         val focus = SettingFocus().also { it.target = Setting.netTunnelProvider }
         setContent {
             CompositionLocalProvider(LocalSettingFocus provides focus) {
-                TestHost(lib, shell = testShell(expanded = true)) { NetworkRows(lib) }
+                TestHost(lib, shell = testShell(expanded = true)) { WireGuardRows(lib) }
             }
         }
         // why: the row clears the focus once it has flashed, so a cleared target means a row took it
@@ -226,11 +232,11 @@ class NetworkSettingsTest {
     private fun ComposeUiTest.tunnelHelpLearnMore(desktop: Boolean) {
         val library = tunnelLibrary()
         val stack = ListStack()
-        val title = str(Res.string.net_tunnel)
+        val title = str(Res.string.net_wireguard_tunnel)
         setContent {
             TestHost(library, shell = testShell(stack = stack, expanded = desktop), desktop = desktop) {
                 if (desktop) {
-                    SettingsScreen(library, SettingsSection.NETWORK, {}, null)
+                    SettingsScreen(library, SettingsSection.WIREGUARD, {}, null)
                 } else {
                     // why: SettingsScreen on a compact shell never goes idle under test, so the sheet is driven through the same header it uses.
                     SectionHeader(title, help = str(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
@@ -267,7 +273,7 @@ class NetworkSettingsTest {
     @Test
     fun withoutATunnelTheSwitchIsOffAndTheNoteSaysSo() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().assertIsNotEnabled()
         onNodeWithText(str(Res.string.net_tunnel_unavailable)).assertExists()
     }
@@ -275,7 +281,7 @@ class NetworkSettingsTest {
     @Test
     fun theServersAreListedAndPickingOneStoresItsIndex() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onNodeWithText("one", useUnmergedTree = true).performScrollTo().assertExists()
         onNodeWithText("two", useUnmergedTree = true).assertExists()
         onNodeWithTag("tunnel-server-1").performScrollTo().performClick()
@@ -284,7 +290,7 @@ class NetworkSettingsTest {
     @Test
     fun removingAServerDeletesIt() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onAllNodesWithContentDescription(str(Res.string.net_tunnel_remove))[0].performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelServersPref) }.size == 1 }
         assertEquals("two", runBlocking { library.prefValue(TunnelServersPref) }.single().name)
@@ -293,7 +299,7 @@ class NetworkSettingsTest {
     @Test
     fun theSwitchTurnsTheTunnelOn() = runComposeUiTest {
         val library = seeded()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) } }
         onNode(isToggleable() and hasAnyAncestor(hasTestTag("tunnel-switch"))).performScrollTo().performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { library.prefValue(TunnelOnPref) } }
         assertEquals(true, runBlocking { library.prefValue(TunnelOnPref) })
@@ -301,7 +307,7 @@ class NetworkSettingsTest {
 
     private fun ComposeUiTest.networkWithScanner(library: Library, scanner: QrScanner?) = setContent {
         TestHost(library, shell = testShell(expanded = true)) {
-            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) }
+            CompositionLocalProvider(LocalQrScanner provides scanner) { SettingsScreen(library, SettingsSection.WIREGUARD, {}, null) }
         }
     }
 
@@ -433,5 +439,26 @@ class NetworkSettingsTest {
         assertEquals(DohProvider.CLOUDFLARE, runBlocking { library.prefValue(DohPref) })
         onNodeWithTag("doh-pending").assertDoesNotExist()
         AppNetwork.apply(NetworkSettings())
+    }
+
+    @Test
+    fun networkKeepsItsOwnRowsAndOpensTheWireGuardPage() = runComposeUiTest {
+        val library = tunnelLibrary()
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
+        onNodeWithTag("proxy-row").performScrollTo().assertExists()
+        onNodeWithTag("tunnel-switch").assertDoesNotExist()
+        onNode(hasText(str(Res.string.net_wireguard_title)) and hasText(str(Res.string.net_off))).performScrollTo().performClick()
+        listOf(Res.string.net_wireguard_tunnel, Res.string.net_wireguard_server, Res.string.net_tunnel_rotation).forEach { onNodeWithText(str(it)).performScrollTo().assertExists() }
+        onNodeWithTag("tunnel-switch").assertExists()
+        onNodeWithText(str(Res.string.net_wireguard_server_empty)).assertExists()
+        onNodeWithTag("proxy-row").assertDoesNotExist()
+    }
+
+    @Test
+    fun everyTunnelRowIsOnTheWireGuardPage() {
+        val tunnel = Setting.all.filter { it.title.key.startsWith("net_tunnel") }
+        assertEquals(13, tunnel.size)
+        assertTrue(tunnel.all { it.section == SettingsSection.WIREGUARD }, tunnel.filter { it.section != SettingsSection.WIREGUARD }.toString())
+        assertEquals(SettingsCategory.PRIVACY, SettingsSection.WIREGUARD.category)
     }
 }
