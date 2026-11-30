@@ -74,6 +74,7 @@ public class BrowseCatalog internal constructor(
     private val savePins: suspend (List<ShelfPin>) -> Unit = {},
     labels: Flow<List<ShelfLabel>> = flowOf(emptyList()),
     private val saveLabels: suspend (List<ShelfLabel>) -> Unit = {},
+    titlesChanged: Flow<String> = flowOf(),
 ) {
     private var given: List<BrowseSource> = emptyList()
     private var rank: List<String> = emptyList()
@@ -156,6 +157,15 @@ public class BrowseCatalog internal constructor(
             }
         }
         scope.launch { labels.collect { known = it } }
+        scope.launch { titlesChanged.collect(::reloadTitles) }
+    }
+
+    // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (ADR 0127)
+    private fun reloadTitles(extensionId: String) {
+        shelves.entries.filter { (k, l) -> parseSourceKey(k.sourceKey).first == extensionId && l.wantedAt != null && l.queuedAt == null }
+            .sortedBy { it.value.wantedAt }
+            .forEach { (_, l) -> if (l.first?.let { !it.loading && it.error == null } == true) l.queuedAt = ticket++ }
+        update()
     }
 
     /** [sources]: the sources with feeds; they are listed and loaded in the source order (extension ids) the catalog was given, the rest after in this order. Loads each one's sections once; a section whose type cannot be told without items loads its first page. */
@@ -438,4 +448,5 @@ public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseC
     { set(BrowseShelvesPref, it) },
     pref(BrowseShelfLabelsPref),
     { set(BrowseShelfLabelsPref, it) },
+    titlesChanged,
 )
