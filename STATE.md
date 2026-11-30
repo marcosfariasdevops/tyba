@@ -10,7 +10,7 @@ Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desk
 - Casting.
 - Signing in to a source.
 - Trakt for tracking lists (AniList and MyAnimeList are in, [ADR 0097](docs/adr/0097-anilist-and-myanimelist-write-only-sync.md)).
-- The rest of the reader features from the Mihon comparison (#307).
+- The Tier C reader features from the Mihon comparison (#472 to #478).
 
 ## Known limits
 

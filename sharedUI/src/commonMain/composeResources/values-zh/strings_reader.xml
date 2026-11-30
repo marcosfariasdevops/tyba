@@ -77,4 +77,30 @@
         <item quantity="one">中间缺少 %1$d 章</item>
         <item quantity="other">中间缺少 %1$d 章</item>
     </plurals>
+    <string name="reader_split_wide">拆分宽页</string>
+    <string name="reader_split_wide_hint">在窄窗口中把双页扫描分成两半，依次阅读</string>
+    <string name="reader_crop_borders">裁剪边距</string>
+    <string name="reader_crop_borders_hint">去掉每页周围的空白边距；在纵向模式下，长条图只裁剪左右两侧</string>
+    <string name="reader_grayscale">灰度</string>
+    <string name="reader_grayscale_hint">以灰色显示页面</string>
+    <string name="reader_invert">反色</string>
+    <string name="reader_invert_hint">以反转的颜色显示页面，适合在黑暗中阅读</string>
+    <string name="reader_dim">调暗</string>
+    <string name="reader_dim_hint">在不改变屏幕亮度的情况下调暗页面</string>
+    <string name="reader_dim_off">关闭</string>
+    <string name="reader_dim_low">低</string>
+    <string name="reader_dim_medium">中</string>
+    <string name="reader_dim_high">高</string>
+    <string name="reader_fullscreen">全屏</string>
+    <string name="reader_fullscreen_hint">在 Android 上隐藏系统栏，在桌面上占满屏幕</string>
+    <string name="reader_fullscreen_enter">进入全屏</string>
+    <string name="reader_fullscreen_exit">退出全屏</string>
+    <string name="reader_bookmark_add">为本页添加书签</string>
+    <string name="reader_bookmark_remove">移除本页书签</string>
+    <string name="reader_page_save">保存页面</string>
+    <string name="reader_page_share">分享页面</string>
+    <string name="reader_page_copy">复制页面</string>
+    <string name="reader_page_saved">已保存到 %1$s</string>
+    <string name="reader_page_copied">页面已复制</string>
+    <string name="reader_page_action_failed">无法保存、分享或复制该页面</string>
 </resources>

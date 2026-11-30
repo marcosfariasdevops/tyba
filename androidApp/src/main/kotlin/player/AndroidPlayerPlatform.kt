@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,6 +154,8 @@ class AndroidPlayerPlatform private constructor(
 
     override val screenshots = Screenshots { saveFrame() }
 
+    override val pageActions: PageActions = AndroidPageActions(context, ioDispatcher)
+
     private suspend fun saveFrame(): String? {
         val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
         return withContext(ioDispatcher) {
@@ -213,6 +216,13 @@ class AndroidPlayerPlatform private constructor(
 
         override fun enterPictureInPicture() {
             activity.get()?.enterPictureInPictureMode(pipParams(engine.state.value))
+        }
+
+        override fun setImmersive(on: Boolean) {
+            val a = activity.get() ?: return
+            val c = WindowCompat.getInsetsController(a.window, a.window.decorView)
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
         }
 
         override fun setFullscreen(on: Boolean) {

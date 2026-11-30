@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
@@ -36,10 +37,16 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.readerFit, library, labelled(PageFit.entries) { it.label })
         ChoiceRow(Setting.readerZoomStart, library, labelled(ZoomStart.entries) { it.label })
         SwitchRow(Setting.readerFirstAlone, library)
+        SwitchRow(Setting.readerSplitWide, library)
+        SwitchRow(Setting.readerCropBorders, library)
     }
     Section(SettingsSection.READER_DISPLAY, shown) {
         ChoiceRow(Setting.readerBackground, library, labelled(ReaderBackground.entries) { it.label })
         SwitchRow(Setting.readerPageChip, library)
+        SwitchRow(Setting.readerGrayscale, library)
+        SwitchRow(Setting.readerInvert, library)
+        ChoiceRow(Setting.readerDim, library, labelled(PageDim.entries) { it.label })
+        SwitchRow(Setting.readerFullscreen, library)
     }
     Section(SettingsSection.READER_BOOKS, shown) {
         ChoiceRow(Setting.bookFlow, library, labelled(BookFlow.entries) { it.label })
