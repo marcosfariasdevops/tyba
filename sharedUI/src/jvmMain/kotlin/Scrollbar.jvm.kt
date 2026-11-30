@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 
 @Composable
@@ -28,6 +29,7 @@ internal actual fun ListScrollbar(state: ScrollState, modifier: Modifier) {
 
 // why: the default thumb is black at 12% and 50%, which vanishes on a dark surface; the theme's onSurface shows on both
 @Composable
+@ReadOnlyComposable
 private fun themedScrollbar(): ScrollbarStyle {
     val ink = MaterialTheme.colorScheme.onSurface
     return defaultScrollbarStyle().copy(shape = MaterialTheme.shapes.extraSmall, unhoverColor = ink.copy(alpha = 0.24f), hoverColor = ink.copy(alpha = 0.5f))
