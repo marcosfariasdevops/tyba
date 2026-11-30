@@ -2,11 +2,16 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -22,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
@@ -112,7 +118,7 @@ public class DownloadManager(
         library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
-            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.paged, defaultHeight(), library.clock()))
+            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable, defaultHeight(), library.clock()))
 
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
@@ -369,6 +375,7 @@ public class DownloadManager(
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             if (e.type.paged) return processChapter(e, dir, base)
+            if (e.type == ContentType.BOOK) return processBook(e, dir, base)
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
                 streams,
@@ -444,6 +451,55 @@ public class DownloadManager(
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { File(folder, it).length() }
         // why: a pause after the check above still wins, and then the folder is not a download
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+    }
+
+    // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0079, 0122)
+    private suspend fun processBook(e: DownloadEntry, dir: File, base: String) {
+        val content = try {
+            library.bookContent(e.source, e.itemId)
+        } catch (_: BookUnsupported) {
+            null
+        }
+        val epubUrl = content?.epub
+        if (content == null || (epubUrl == null && content.html.isNullOrBlank())) {
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
+            return
+        }
+        val client = library.sourceRelay.proxyFor(e.source)?.http ?: http
+        if (epubUrl != null) processEpub(e, dir, base, client, epubUrl, content.headers) else processHtmlBook(e, dir, base, client, content)
+    }
+
+    private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
+        val part = File(dir, "$base.epub.part")
+        fetchTo(client, url, headers, part)
+        try {
+            openEpubPackage(part).use { }
+        } catch (r: BookRejected) {
+            part.delete()
+            totalFile(part).delete()
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, r.message ?: UNAVAILABLE_ERROR)
+            return
+        }
+        totalFile(part).delete()
+        val file = File(dir, "$base.epub")
+        check(part.renameTo(file)) { "cannot move ${part.name} to ${file.name}" }
+        // why: a pause after the fetch still wins, and then the file is not a download
+        if (dao.completeIfRunning(e.source, e.itemId, file.path, file.length(), library.clock(), null, null) == 0) file.delete()
+    }
+
+    private suspend fun processHtmlBook(e: DownloadEntry, dir: File, base: String, client: HttpClient, content: BookContent) {
+        val temp = bookTempDir(dir, base)
+        temp.deleteRecursively()
+        val size = fetchBook(client, content, temp) { done, count -> dao.setPages(e.source, e.itemId, done, count) }
+        if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
+            temp.deleteRecursively()
+            return
+        }
+        val folder = File(dir, base)
+        folder.deleteRecursively()
+        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val count = folder.listFiles().orEmpty().count { it.name.startsWith("img-") }
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
