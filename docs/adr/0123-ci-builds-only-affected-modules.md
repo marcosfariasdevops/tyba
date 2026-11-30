@@ -1,6 +1,6 @@
 # 0123: CI builds only the modules a pull request affects
 
-Status: accepted, 2026-11-30. Issue #451. Amends [0110](0110-one-gate-for-every-module.md) (CI runs `check coverageRatchet` on every pull request) and [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) (an edit runs Gradle only when it takes `WIP:` off the title).
+Status: accepted, 2026-11-30. Issue #451. Amends [0110](0110-one-gate-for-every-module.md) (CI runs `check coverageRatchet` on every pull request) and [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) (an edit runs Gradle only when it takes `WIP:` off the title). Amended by [0134](0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md) (the self-tests run only when a file they read changed).
 
 ## Context
 After ADR 0122 a pull request still ran `check` over every module. Run 799 changed only `.forgejo/workflows/ci.yml` and docs and spent 10 minutes on `:sharedLogic:jvmTest`, `:sharedUI:jvmTest` and `:sharedUI:verifyScreenshots`, because the earlier runs of those inputs had been cancelled. The runner has one slot, so while other sessions opened pull requests in parallel, every such run held up the rest. A run whose tasks all come from the build cache takes under a minute (run 800); the time goes to tasks that miss it. There was also a gap: a description edit ran only the seconds-long checks, which posted success on the required check even when the head's build had failed.

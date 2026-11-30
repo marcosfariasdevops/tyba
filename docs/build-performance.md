@@ -24,14 +24,14 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | CI runs one Gradle call per job, so the daemon ends with its container |
 | Build cache | `org.gradle.caching=true`, local cache only | One machine runs the builds and the CI runner. CI keeps its Gradle home in the `forgejo-ci-cache` volume (`GRADLE_USER_HOME=/ci-cache/gradle`), so its cache lasts between jobs |
-| Configuration cache | `org.gradle.configuration-cache=true` | A second run with the same inputs skips configuration (about 5 s) |
+| Configuration cache | `org.gradle.configuration-cache=true`; CI keeps the project cache dir on its cache volume ([ADR 0134](adr/0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md)) | A second run with the same inputs skips configuration (about 5 s a call). Spotless writes LF line endings (`lineEndings = UNIX`, what its git-attributes default resolved to), so configuring reads no git state and a new commit keeps the entry |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
 | Release version | `-PappVersion` only from the packaging scripts and `release.yml`; every other build is `0.0.0-dev` | A new tag changed the About files and every Android manifest, so it reran nearly every test and lint task; now it changes no cache key outside packaging |
 | Plugins only where needed | Shared setup in `build-logic` convention plugins (ADR 0093); Spotless and Kover from the root `subprojects {}` | Every module needs Spotless, so moving it gains nothing measurable |
 | Fixed dependency versions, few repositories | Every version in `gradle/libs.versions.toml`, no dynamic or `-SNAPSHOT` versions; Maven Central, Google and the plugin portal | Nothing to resolve again on each build |
-| Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. Measure again once the flaky tests (#274, #276) are fixed |
+| Test parallelism (`maxParallelForks`) | 1 (the default) | Measured for `sharedUI` and `sharedLogic`: 2 forks went from 43 s to 29–47 s (noisy), 3 forks made a timing test fail (`ControllerTest`). With caching, tests rarely run in full. In CI a fork takes a worker lease, so 2 forks need 2 workers: run 902 (2 workers, 2 forks for both modules' `jvmTest`) was OOM-killed at 6.1 GB, see Memory |
 | `forkEvery` | Not set | A new JVM per batch only adds startup time here |
 | Test reports off | Left on | Small cost, and CI failures need them |
 | Fork `javac` | No Java sources | Kotlin compiles in the Kotlin daemon |
@@ -48,7 +48,7 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs the commit lint, gitleaks and the doc check, then the static step and the gradle step; a `WIP:` pull request stops after the doc check ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). `scripts/ci/affected.sh` picks their tasks from the changed files: none for a change Gradle does not read, `spotlessCheck detektChecks` and `check coverageRatchet` for a global file, and otherwise the same tasks of the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A newer event for the pull request cancels the running job (`concurrency` in `ci.yml`). It stays one job:
+One check job runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then the spotless, static and gradle steps; a `WIP:` pull request stops before Gradle ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). The doc check and the self-tests pass at once when the pull request changes nothing they read ([ADR 0134](adr/0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md)). `scripts/ci/affected.sh` picks the Gradle steps' tasks from the changed files: none for a change Gradle does not read, `spotlessCheck`, `detektChecks` and `check coverageRatchet` for a global file, and otherwise the same tasks of the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A newer event for the pull request cancels the running job (`concurrency` in `ci.yml`). It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
 - `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter on the workflow leaves pull requests waiting on a check that never reports, so the job skips its Gradle steps instead.
@@ -72,9 +72,31 @@ With `affected.sh` (#453 and two throwaway pull requests on top of it):
 | 807 | one doc | 9 s | none |
 | 808 | `desktopApp/build.gradle.kts` | 54 s | 51 static, 111 check (`:testing:jvmTest` ran, the rest from cache) |
 
-A job's time is its cache misses. The configuration cache does not carry over between jobs (each container starts with a new project directory, and the entry is not relocatable), and configuration takes 2 to 7 s a call, so there is nothing to gain there. The heap and worker settings stay as measured under Memory: the runner's 6 GB cap, not speed, sets them. What `affected.sh` saves is the tasks a change cannot affect: `./gradlew --dry-run` plans 412 tasks for `check coverageRatchet` and 204 for a `desktopApp` change (`:testing:check :desktopApp:check coverageRatchet`); a docs-only change plans none. `coverageRatchet` still needs every measured module's tests, which come from the cache when the change leaves them alone.
+A job's time is its cache misses. The heap and worker settings stay as measured under Memory: the runner's 6 GB cap, not speed, sets them. What `affected.sh` saves is the tasks a change cannot affect: `./gradlew --dry-run` plans 412 tasks for `check coverageRatchet` and 204 for a `desktopApp` change (`:testing:check :desktopApp:check coverageRatchet`); a docs-only change plans none. `coverageRatchet` still needs every measured module's tests, which come from the cache when the change leaves them alone.
 
 Split it again if the runner gets more slots and the memory for them.
+
+### Configuration cache and the seconds-long checks
+
+Each Gradle call configured from scratch ("no cached configuration is available", 2 to 7 s a call) because the configuration cache lives in the project's `.gradle`, which each container checked out anew. The checkout path is the same in every job (`/workspace/marcosfariasdev/tyba`), so the entry carries over once the project cache dir lives on the cache volume: `-Dorg.gradle.projectcachedir=/ci-cache/gradle-project` for the root build, and a link from `build-logic/.gradle` for the included build, whose task history the first call checks before it reuses an entry. Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF. To start over, delete `/ci-cache/gradle-project` on the cache volume.
+
+| Run | Case | Job | Gradle calls (spotless, static, check) |
+|---|---|---|---|
+| 888 (before) | every task cached, configured each call | 44 s | –, 20 s (spotless and detekt), 11 s |
+| 900 | same head again, configuration reused by the static and check calls | 33 s | 9 s, 5 s, 7 s |
+
+The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job, about 5 s of each cached job; they now pass at once unless the pull request changes a file they read.
+
+The spotless call runs before detekt so a formatting finding fails in seconds rather than after the compiles detekt's type resolution needs. Of the 22 failed runs from 760 to 885 whose log names a failing task, one (820) failed on spotless; the rest failed on detekt findings, tests, Android lint or the coverage ratchet.
+
+### detekt's compiler errors
+
+The type-resolved detekt tasks logged "There were N compiler errors found during analysis" (85 for `:sharedLogic:detektMainJvm`, 66 for `:sharedUI:detektMainJvm`). The classpath is complete; with `debug = true` the errors are:
+
+- 45 `unresolved reference 'serializer'` and the 34 type-inference errors that follow from them: detekt 2.0 (alpha.6 and alpha.7) loads no compiler plugin, so kotlinx.serialization's generated members never resolve, and `-Xplugin` in `freeCompilerArgs` is ignored (detekt#7531, open).
+- `expect and corresponding actual are declared in the same module`: detekt analyses `commonMain` and the platform source set as one module. The generated `actual`s (KSP's Room constructor, the Compose resource accessors) are now left out of detekt's sources, which takes 85 to 81 and 66 to 51; the hand-written `expect`/`actual` pairs remain.
+
+Rules that need a resolved type skip the expressions these errors touch; the rest report as before.
 
 ### Nightly
 
@@ -103,7 +125,14 @@ Timeouts: `fuzz` 12 min, `release-builds` 15 min, `pitest` 25 min (a 20-minute b
 
 ### Memory
 
-The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". The runner now caps the container at 6 GB (`--memory=6g --memory-swap=6g`), so the job, not the machine, runs out: with two workers the daemon (3.2 GB) was killed while `:sharedLogic:jvmTest` and `:sharedUI:jvmTest` ran side by side (#417). So the job runs with one worker and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon.
+The job shares the 12 GB machine with the desktop, the emulator and local Gradle daemons, and its container is the first the OOM killer picks (`--oom-score-adj=500`): 8 of 63 runs before #314 ended with "Gradle build daemon disappeared unexpectedly". The runner now caps the container at 6 GB (`--memory=6g --memory-swap=6g`), so the job, not the machine, runs out: with two workers the daemon (3.2 GB) was killed while `:sharedLogic:jvmTest` and `:sharedUI:jvmTest` ran side by side (#417). So the job runs with one worker and compiles Kotlin inside the Gradle daemon (`GRADLE_OPTS` in `.forgejo/workflows/ci.yml`); local builds keep four workers and the Kotlin daemon. The job's last step (`scripts/ci/memory.sh report`) prints the container's peak anonymous memory, sampled every second from the first step, and its OOM kills.
+
+| Run (2026-11-30) | Setting | Peak anonymous memory | Result |
+|---|---|---|---|
+| 898 | 1 worker, `sharedLogic` and `sharedUI` tests not cached | 4.3 GB | `:sharedLogic:jvmTest` 295 s, `:sharedUI:jvmTest` 76 s, `:sharedUI:verifyScreenshots` 40 s, job 10 min 28 s |
+| 902 | 2 workers, `maxParallelForks = 2` for both `jvmTest` tasks, same change | 6.1 GB | daemon OOM-killed 70 s into `:sharedLogic:jvmTest`, beside `:sharedUI:lintAnalyzeAndroidMain` |
+
+A test fork holds a worker lease, so a second fork needs a second worker, and a second worker lets lint or another test JVM run beside the forks. One worker stays until the runner has more memory.
 
 `./gradlew --no-build-cache --rerun-tasks check koverXmlReport` in the CI image (2026-11-27, peak anonymous memory of the container, sampled every second):
 
