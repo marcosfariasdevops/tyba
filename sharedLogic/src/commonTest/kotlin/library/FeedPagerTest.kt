@@ -32,7 +32,12 @@ class FeedPagerTest {
     @Test fun aPausedPagerKeepsItsItemsAndStopsReadingUntilResumed() = runTest {
         var reads = 0
         val table = MutableStateFlow(rows(3))
-        val pager = FeedPager(backgroundScope, { _, _, _ -> table.map { reads++; it } })
+        val pager = FeedPager(backgroundScope, { _, _, _ ->
+            table.map {
+                reads++
+                it
+            }
+        })
         pager.setFilter(FeedFilter())
         runCurrent()
         pager.pause()
