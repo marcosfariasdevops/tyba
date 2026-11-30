@@ -60,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookmarkGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.spanMillis
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
@@ -234,7 +235,7 @@ internal fun BookmarkTimeline(g: BookmarkGroup, onGo: (Bookmark) -> Unit, modifi
                 .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         g.bookmarks.forEach { b ->
-            val label = stringResource(Res.string.bookmarks_play_from, formatTime(b.positionMillis))
+            val label = if (b.type.readable) bookmarkSpot(b) else stringResource(Res.string.bookmarks_play_from, formatTime(b.positionMillis))
             Box(
                 Modifier.offset(x = room * (b.positionMillis / span).coerceIn(0f, 1f)).size(target).clip(CircleShape)
                     .clickable(onClickLabel = label, role = Role.Button) { onGo(b) }.semantics { contentDescription = label },
@@ -279,10 +280,13 @@ internal fun BookmarkItemPage(g: BookmarkGroup, onBack: (() -> Unit)?, onEdit: (
                         if (link != null) HeaderButton(Icons.Default.AccountCircle, stringResource(Res.string.channel_open), link)
                     }
                     BookmarkTimeline(g, go, Modifier.fillMaxWidth().padding(top = Spacing.lg), large = true)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm)) {
-                        Text(formatTime(0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box(Modifier.weight(1f))
-                        Text(formatTime(g.spanMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // why: a comic's marks are pages, with no length to label the ends with
+                    if (!g.item.type.readable) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm)) {
+                            Text(formatTime(0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(Modifier.weight(1f))
+                            Text(formatTime(g.spanMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

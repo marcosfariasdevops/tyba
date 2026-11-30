@@ -82,9 +82,9 @@ public suspend fun Library.addBookmark(item: PlayItem, positionMillis: Long, not
     )
 }
 
-/** Bookmarks [item] at page [pageIndex] when it has none, else drops its bookmarks; true when one was added (the chapter bookmark of the comic reader, ADR 0132). */
+/** Bookmarks [item] at page [pageIndex] when that page has none, else drops the ones on it and keeps the chapter's others; true when one was added (the bookmark of the comic reader, ADR 0133). */
 public suspend fun Library.toggleChapterBookmark(item: PlayItem, pageIndex: Int): Boolean {
-    val existing = db.bookmarks().observeFor(item.source, item.itemId).first()
+    val existing = db.bookmarks().observeFor(item.source, item.itemId).first().filter { it.positionMillis == pageIndex.toLong() }
     if (existing.isNotEmpty()) {
         existing.forEach { db.bookmarks().delete(it.id) }
         return false
@@ -123,10 +123,14 @@ public data class BookmarkChannel(val source: String, val creatorId: String?, va
 public fun groupBookmarksByChannel(all: List<Bookmark>): List<BookmarkChannel> = groupBookmarks(all).groupBy { g -> Triple(g.item.source, g.item.creatorId, if (g.item.creatorId == null) g.item.creatorName else null) }.values
     .map { items -> items.first().item.let { BookmarkChannel(it.source, it.creatorId, it.creatorName, items) } }
 
-/** How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter. */
+/**
+ * How long the item's bookmark timeline runs: its duration, or a tenth past its last bookmark when the duration is unknown (live) or shorter.
+ * A comic chapter's bookmarks hold page indexes, so its timeline runs to the last bookmarked page (at least 1).
+ */
 public val BookmarkGroup.spanMillis: Long
     get() {
         val last = bookmarks.maxOf { it.positionMillis }
+        if (item.type.readable) return maxOf(last, 1L)
         val duration = (item.durationSeconds ?: 0L) * 1000
         return if (duration > 0 && duration >= last) duration else maxOf(last + last / 10, 60_000L)
     }

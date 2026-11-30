@@ -208,19 +208,29 @@ internal fun ReaderScreen(player: PlayerUi) {
     // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
-            ReaderChapter(player.library, player.platform.pageActions, chapter, onOpen = { player.reading = it }, onClose = { player.reading = null })
+            ReaderChapter(
+                player.library,
+                player.platform.pageActions,
+                chapter,
+                player.readingStartPage,
+                onOpen = {
+                    player.readingStartPage = null
+                    player.reading = it
+                },
+                onClose = { player.reading = null },
+            )
         }
     }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, onOpen: (PlayItem) -> Unit, onClose: () -> Unit) {
+private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem) -> Unit, onClose: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
         value = try {
-            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), library.resumePage(chapter))
+            ChapterLoad.Ready(library.chapterPages(chapter.source, chapter.itemId), startPage ?: library.resumePage(chapter))
         } catch (e: CancellationException) {
             throw e
         } catch (ignored: PagesUnsupported) {
@@ -578,7 +588,7 @@ private fun Pages(
                 workTitle,
                 chapterLabel,
                 onClose,
-                bookmarked = marks.isNotEmpty(),
+                bookmarked = marks.any { it.positionMillis == page.toLong() },
                 onBookmark = { scope.launch { library.toggleChapterBookmark(chapter, page) } },
                 fullscreen = fullscreen.value,
                 onFullscreen = { fullscreen.set(!fullscreen.value) },
@@ -641,7 +651,7 @@ private const val WHEEL_GAP_MS = 250L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TopBar(
+internal fun TopBar(
     workTitle: String,
     chapterLabel: String,
     onClose: () -> Unit,

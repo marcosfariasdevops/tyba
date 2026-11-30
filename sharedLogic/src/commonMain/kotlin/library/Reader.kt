@@ -67,10 +67,10 @@ public val SkipReadPref: Pref<Boolean> = boolPref("reader.skipRead", PrefScope.S
 /** Whether the first page of a chapter stands alone in a spread, so the pairs match the printed book. */
 public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone", PrefScope.SYNCED, true)
 
-/** Whether a double-page scan on a narrow window shows as two halves, one after the other, rather than shrunk to fit (ADR 0132). */
+/** Whether a double-page scan on a narrow window shows as two halves, one after the other, rather than shrunk to fit (ADR 0133). */
 public val SplitWidePagesPref: Pref<Boolean> = boolPref("reader.splitWide", PrefScope.SYNCED, true)
 
-/** Whether the blank margins around each page are trimmed (ADR 0132). */
+/** Whether the blank margins around each page are trimmed (ADR 0133). */
 public val CropBordersPref: Pref<Boolean> = boolPref("reader.cropBorders", PrefScope.SYNCED, false)
 
 /** Whether pages are drawn in gray. */
