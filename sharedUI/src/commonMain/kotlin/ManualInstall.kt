@@ -89,8 +89,8 @@ internal fun ManualInstallSection(library: Library, shown: SettingsSection?) {
                 pasting = true
             },
         ) { picker.launch() }
-        r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
-        rejected.forEach { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        rejected.forEach { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), tag = "ext-rejected") }
         if (done.isNotEmpty()) SettingNote(stringResource(Res.string.ext_manual_done, done.joinToString(", ")))
     }
 

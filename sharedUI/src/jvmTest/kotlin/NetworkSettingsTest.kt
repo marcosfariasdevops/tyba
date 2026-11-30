@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -384,6 +385,8 @@ class NetworkSettingsTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.NETWORK, {}, null) } }
         onNodeWithText(str(Res.string.net_doh)).performScrollTo().performClick()
+        // why: the choice dialog stops at its height cap, so the last option can sit below the fold of its list
+        onNodeWithTag("choice-list").performScrollToNode(hasText(str(Res.string.net_doh_custom)))
         onNodeWithText(str(Res.string.net_doh_custom)).performClick()
         assertEquals(DohProvider.OFF, runBlocking { library.prefValue(DohPref) })
         onNodeWithTag("doh-url").performTextInput("https://dns.example/dns-query")

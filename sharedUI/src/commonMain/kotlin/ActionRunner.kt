@@ -32,10 +32,16 @@ internal class ActionRunner(
     /** The text of the last failure; a new [run] clears it, and a screen may set or clear it too. */
     var error by mutableStateOf<String?>(null)
 
+    private var failed by mutableStateOf<(suspend () -> Unit)?>(null)
+
+    /** Runs the block that failed last again; null when the last run did not fail, so a screen offers Try again only then. */
+    val retry: (() -> Unit)? get() = failed?.let { block -> { run(block) } }
+
     /** Runs [block]; [busy] at once, [error] cleared. */
     fun run(block: suspend () -> Unit): Job {
         running++
         error = null
+        failed = null
         return scope.launch {
             try {
                 block()
@@ -44,6 +50,7 @@ internal class ActionRunner(
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // why: the failure is reported, never fatal here; CancellationException is rethrown above
                 val text = describe(e)
+                failed = block
                 val sink = report
                 if (sink != null) sink(text) else error = text
             }

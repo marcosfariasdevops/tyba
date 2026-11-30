@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
@@ -49,6 +50,8 @@ class DataSaverSettingsTest {
     private fun ComposeUiTest.pick(tag: String, title: String, option: String) {
         onNodeWithTag(tag).performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(title)) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).performClick()
+        // why: the dialog stops at its height cap, so an option can sit below the fold of its list
+        onNodeWithTag("choice-list").performScrollToNode(hasText(option))
         onAllNodesWithText(option).onLast().performClick()
     }
 

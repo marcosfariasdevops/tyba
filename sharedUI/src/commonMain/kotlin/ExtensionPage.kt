@@ -142,7 +142,7 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
                         host = ""
                     }
                 }
-                r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+                r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
             }
         }
         SectionHeader(stringResource(Res.string.ext_page_domains_title), inset)

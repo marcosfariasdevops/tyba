@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -522,7 +521,7 @@ internal fun SourcePageBody(
  * source under a header that folds them away. A dialog from medium width, a bottom sheet on compact.
  */
 @Composable
-internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) = PickerContainer(LocalShell.current.window.atLeastMedium, onDismiss) { modifier ->
+internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons: Map<String, ByteArray>, initial: ContentType?, onDismiss: () -> Unit) = AdaptiveDialog(onDismiss, tag = "manage-shelves") { modifier ->
     Column(modifier) {
         Text(stringResource(Res.string.browse_manage), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(Res.string.browse_manage_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -531,7 +530,7 @@ internal fun ManageShelves(view: CatalogView, names: Map<String, String>, icons:
         val type = pickedType(types, picked)
         // why: the chip row pads itself by the grid margin, which the dialog's own padding already gives
         if (types.size > 1) CompositionLocalProvider(LocalGridMargin provides 0.dp) { BrowseTypeBar(types, type, { picked = it }, Modifier.padding(top = Spacing.sm)) }
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = Spacing.xs)) {
             if (type == null) {
                 Text(stringResource(Res.string.browse_manage_empty), Modifier.padding(vertical = Spacing.md), style = MaterialTheme.typography.bodyMedium)
             } else {
