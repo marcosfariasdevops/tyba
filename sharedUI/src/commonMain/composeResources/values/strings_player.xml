@@ -75,6 +75,11 @@
     <string name="player_save">Save</string>
     <string name="player_description">Description</string>
     <string name="player_no_description">No description</string>
+    <string name="player_description_show">Show description</string>
+    <string name="player_description_hide">Hide description</string>
+    <string name="player_description_expanded">Expanded</string>
+    <string name="player_description_collapsed">Collapsed</string>
+    <string name="comments_load">Load comments</string>
     <string name="player_open_chapters">Open chapters</string>
     <string name="player_error_bot">Blocked by a bot check</string>
     <string name="player_error_bot_hint">It is limiting requests from your connection. Wait a few minutes and retry, open it in the browser, or let a paired device that relays load it for you (Settings, Devices).</string>

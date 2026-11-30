@@ -42,14 +42,14 @@ public interface PagedList {
 /**
  * The one page-pull policy: autoload pulls when the end is near, a button otherwise, and a source under heavy load stops at
  * a button until the next page arrives. The owning list feeds it with [update] and gets its page pulled through [pull].
- * With [firstPageFree] the first page loads by itself even with autoload off, and a busy source does not stop it.
+ * With [firstPageIgnoresBusy] a busy source does not stop the first page.
  * Not thread-safe: call from one dispatcher (the UI's).
  */
 public class PagePuller(
     scope: CoroutineScope,
     autoload: Flow<Boolean>,
     private val busy: () -> Boolean = { false },
-    private val firstPageFree: Boolean = false,
+    private val firstPageIgnoresBusy: Boolean = false,
     private val pull: () -> Unit,
 ) : PagedList {
     private var auto = true
@@ -86,13 +86,13 @@ public class PagePuller(
         refresh()
     }
 
-    private fun first() = firstPageFree && count == 0
+    private fun first() = firstPageIgnoresBusy && count == 0
 
     private fun refresh() {
         endFlow.value = when {
             !hasMore || loading -> ListEnd.NONE
             paused -> ListEnd.BUSY
-            auto || first() -> ListEnd.AUTO
+            auto -> ListEnd.AUTO
             else -> ListEnd.BUTTON
         }
     }

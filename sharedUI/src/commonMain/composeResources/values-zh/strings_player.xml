@@ -75,6 +75,11 @@
     <string name="player_save">保存</string>
     <string name="player_description">简介</string>
     <string name="player_no_description">暂无简介</string>
+    <string name="player_description_show">显示简介</string>
+    <string name="player_description_hide">隐藏简介</string>
+    <string name="player_description_expanded">已展开</string>
+    <string name="player_description_collapsed">已收起</string>
+    <string name="comments_load">加载评论</string>
     <string name="player_open_chapters">打开章节</string>
     <string name="player_error_bot">被机器人验证拦截</string>
     <string name="player_error_bot_hint">它正在限制来自你网络的请求。请等几分钟后重试、在浏览器中打开，或让一台提供中转的已配对设备替你加载（设置 › 设备）。</string>

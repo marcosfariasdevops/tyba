@@ -6,10 +6,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandIn
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,7 +50,8 @@ import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.ClosedCaptionOff
 import androidx.compose.material.icons.filled.Crop169
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
@@ -71,6 +74,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -144,6 +148,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -154,6 +159,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
@@ -187,6 +193,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
@@ -208,6 +215,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ask_skip
@@ -215,7 +223,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_brightness
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_collapsed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_expanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_exit_fullscreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_fullscreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_live
@@ -495,7 +506,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
                                         val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
                                         Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
                                             video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
-                                            if (n != null) Details(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)))
+                                            if (n != null) VideoDetails(n, comments, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page, Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)))
                                         }
                                     }
                                 }
@@ -594,7 +605,7 @@ private fun Controls(
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
     val loop by controller.loop.collectAsState()
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
-    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only when the Comments tab opens
+    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
     DisposableEffect(comments.below) {
         comments.below?.nearEnd()
         onDispose {}
@@ -863,24 +874,53 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.co
 internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription>): String? = n.detail?.item?.creator?.avatar
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
-private enum class DetailsTab { DESCRIPTION, COMMENTS }
-
 /**
- * Under the video: title, channel with views, date and category, the actions, then Description | Comments as a connected button group
- * over one card. Comments sit in the page's own scroll ([page]), which loads their pages.
+ * Under the video: the title with an arrow that shows the description under it, the channel with views, date and category, the actions,
+ * then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
+ * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
+ * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
-private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier) {
+internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit, onUseChapters: (String, String, List<Chapter>) -> Unit, onStopChapters: () -> Unit, page: ScrollState, modifier: Modifier = Modifier) {
     val library = LocalPlayerUi.current.library
     val subs by remember(library) { library.subscriptions.all() }.collectAsState(emptyList())
-    var picked by remember(n.item) { mutableStateOf(DetailsTab.DESCRIPTION) }
+    val below = comments.below
+    // why: the user's pick wins; until then the description opens by itself only once the item is known to have no comments below
+    var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
+    val expanded = picked ?: (comments.belowOff != null)
+    val reduce = reduceMotion()
     Column(modifier.padding(top = Spacing.md)) {
-        Text(rememberBranded(n.item).title, style = MaterialTheme.typography.titleLarge)
-        partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
+                Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            val state = stringResource(if (expanded) Res.string.player_description_expanded else Res.string.player_description_collapsed)
+            val label = stringResource(if (expanded) Res.string.player_description_hide else Res.string.player_description_show)
+            Tip(label) {
+                IconButton({ picked = !expanded }, Modifier.testTag("details-expand").semantics { stateDescription = state }) {
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, label)
+                }
+            }
+        }
         val d = n.detail
-        // why: ADR 0058, views, date and category sit under the channel's name, so the description card holds only the description
+        AnimatedVisibility(
+            expanded,
+            enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
+            exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
+        ) {
+            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
+                when {
+                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
+                    d == null && n.error == null -> DetailsLoading()
+                    else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        // why: ADR 0058, views, date and category sit under the channel's name
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val openChannel = creatorLink(n.item)
         val name = n.item.creatorName
@@ -896,36 +936,23 @@ private fun Details(n: NowPlaying, comments: CommentsUi, onSeek: (Long) -> Unit,
             DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
         }
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
-        val text = d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
-        // why: ADR 0073, both tabs show from the start and fill in as their content arrives, so the buttons never pop in late
-        val descriptionPending = d == null && n.error == null
-        val below = comments.below
-        val tabs = listOfNotNull(DetailsTab.DESCRIPTION, DetailsTab.COMMENTS.takeIf { below != null || comments.belowPending })
-        val shown = picked.takeIf { it in tabs } ?: tabs.first()
-        ConnectedTabs(
-            tabs.map { tab ->
-                when (tab) {
-                    DetailsTab.DESCRIPTION -> ConnectedTab(stringResource(Res.string.player_description), Icons.Default.Description)
-                    DetailsTab.COMMENTS -> ConnectedTab(stringResource(Res.string.player_comments), Icons.AutoMirrored.Filled.Comment)
-                }
-            },
-            tabs.indexOf(shown),
-            { picked = tabs[it] },
-            Modifier.padding(top = Spacing.sm),
-        )
-        Surface(Modifier.fillMaxWidth().padding(top = Spacing.md), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            when (shown) {
-                DetailsTab.DESCRIPTION -> when {
-                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
-                    descriptionPending -> DetailsLoading()
-                    else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                DetailsTab.COMMENTS -> if (below != null) {
-                    CommentsBelow(
-                        below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
-                        chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
-                    )
+        // why: ADR 0073, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
+        if (below != null || comments.belowPending) {
+            Text(stringResource(Res.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                if (below != null) {
+                    val end by below.end.collectAsState()
+                    val loaded by below.loaded.collectAsState()
+                    if (loaded == 0 && end == ListEnd.BUTTON) {
+                        Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
+                            FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(Res.string.comments_load)) }
+                        }
+                    } else {
+                        CommentsBelow(
+                            below, n.item, onSeek, page, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
+                            chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
+                        )
+                    }
                 } else {
                     DetailsLoading()
                 }

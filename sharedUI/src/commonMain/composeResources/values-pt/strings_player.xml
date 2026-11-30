@@ -75,6 +75,11 @@
     <string name="player_save">Salvar</string>
     <string name="player_description">Descrição</string>
     <string name="player_no_description">Sem descrição</string>
+    <string name="player_description_show">Mostrar descrição</string>
+    <string name="player_description_hide">Ocultar descrição</string>
+    <string name="player_description_expanded">Expandida</string>
+    <string name="player_description_collapsed">Recolhida</string>
+    <string name="comments_load">Carregar comentários</string>
     <string name="player_open_chapters">Abrir capítulos</string>
     <string name="player_error_bot">Bloqueado por uma verificação de robô</string>
     <string name="player_error_bot_hint">Ela está limitando as requisições da sua conexão. Espere alguns minutos e tente de novo, abra no navegador, ou deixe um dispositivo pareado que retransmite carregar para você (Configurações, Dispositivos).</string>

@@ -21,16 +21,17 @@ class CommentThreadsTest {
         "ra2" to Page(listOf(c("a.2")), null),
     )
 
-    @Test fun theFirstPageLoadsByItselfThenOnlyTheButtonWithAutoloadOff() = runTest {
-        var busy = true
-        val t = CommentThreads(backgroundScope, flowOf(false), { busy }) { pages.getValue(it) }
+    @Test fun withAutoloadOffEveryPageWaitsForTheButton() = runTest {
+        val t = CommentThreads(backgroundScope, flowOf(false)) { pages.getValue(it) }
         runCurrent()
-        assertEquals(ListEnd.AUTO, t.end.value)
+        assertEquals(ListEnd.BUTTON, t.end.value)
         t.nearEnd()
+        runCurrent()
+        assertEquals(0, t.state.value.threads.size)
+        t.loadMore()
         runCurrent()
         assertEquals(2, t.state.value.threads.size)
         assertEquals(ListEnd.BUTTON, t.end.value)
-        busy = false
         t.nearEnd()
         runCurrent()
         assertEquals(2, t.state.value.threads.size)
