@@ -1,4 +1,4 @@
-# 0124: The shelf panes resize like every side pane, and a volume's cover opens its whole menu
+# 0128: The shelf panes resize like every side pane, and a volume's cover opens its whole menu
 
 Status: accepted, 2026-11-30. Issues #442, #443. Amends [0080](0080-comic-volume-shelf.md) (the shelf and the chosen volume's chapters as Material's list-detail panes) and [0088](0088-volumes-without-source-support-and-own-volumes.md) (a volume's menu).
 
