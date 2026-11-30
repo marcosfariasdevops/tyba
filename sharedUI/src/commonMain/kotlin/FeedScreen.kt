@@ -177,8 +177,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val scopeState = rememberLibraryScope(library)
     val filter = scopeState.scope
     val scope = rememberCoroutineScope()
-    // why: the pager lives in the tab's memory, so a return to the Feed shows its last page in the first frame (#433); the limit also survives
-    // recreation, so the scroll position does too
+    // why: the pager lives in the tab's memory, so a return to the Feed shows its last page in the first frame (#433); when the memory is new
+    // (the activity was recreated), the saved limit makes the new pager, so the scroll position survives that too
     val memory = rememberTabMemory()
     val pager = rememberSaveable(memory, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { limit -> memory.value("feed.pager") { s -> library.feedPager(s, limit) } })) {
         memory.value("feed.pager") { s -> library.feedPager(s) }
