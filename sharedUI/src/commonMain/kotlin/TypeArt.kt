@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -91,8 +92,9 @@ internal fun CoverBesideWaveform(url: String, modifier: Modifier, alpha: Float, 
 
 @Composable
 internal fun PulsingLiveDot() {
-    val pulse = if (reduceMotion()) 1f else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse)).value
-    Box(Modifier.clearAndSetSemantics {}.size(6.dp).alpha(pulse).background(OnScrim, CircleShape))
+    val pulse = if (reduceMotion()) null else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+    // why: read in the layer, not in composition, so the pulse redraws the dot alone and recomposes nothing each frame (#434)
+    Box(Modifier.clearAndSetSemantics {}.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(OnScrim, CircleShape))
 }
 
 /** The icon for a media link member's kind and type: a person for a channel, the content type for a series. */
