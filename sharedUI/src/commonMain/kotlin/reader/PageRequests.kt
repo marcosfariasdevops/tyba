@@ -25,29 +25,73 @@ internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map
 /**
  * Slice [index] of [count] of a strip, decoded [columnPx] wide: the bitmap cap is lifted so the whole strip decodes at that width, then
  * only this slice's rows are kept, so no bitmap is taller than [MAX_SLICE_PX] and Coil does not squash the strip (see the spike).
+ * With [cropSides] the strip's blank side margins are trimmed first, the same for every slice, and [onScan] hears what was kept.
  */
-internal fun sliceRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, index: Int, count: Int, columnPx: Int, attempt: Int = 0): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
+internal fun sliceRequest(
+    context: PlatformContext,
+    page: PageImage,
+    headers: Map<String, String>,
+    index: Int,
+    count: Int,
+    columnPx: Int,
+    attempt: Int = 0,
+    cropSides: Boolean = false,
+    onScan: (PageScan) -> Unit = {},
+): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
     .size(Size(Dimension(columnPx), Dimension.Undefined))
     .precision(Precision.INEXACT)
     .maxBitmapSize(Size(Dimension(columnPx.coerceAtLeast(page.width ?: columnPx)), Dimension(Int.MAX_VALUE)))
-    .transformations(SliceRows(index, count))
+    .transformations(SliceRows(index, count, cropSides, onScan))
     .build()
 
-/** Keeps rows [index]/[count] to ([index]+1)/[count] of the bitmap. */
-private class SliceRows(private val index: Int, private val count: Int) : Transformation() {
-    override val cacheKey: String = "slice-$index-$count"
+/**
+ * The request for the part of a page [region] names (ADR 0131): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
+ * as sharp as the page; the bitmap cap still applies. [onScan] gets the page's size and what was kept after the borders, from a Coil thread.
+ */
+internal fun regionRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, region: PageRegion, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
+    .size(Size.ORIGINAL)
+    .precision(Precision.INEXACT)
+    .transformations(RegionOf(region, onScan))
+    .build()
+
+/** Keeps rows [index]/[count] to ([index]+1)/[count] of the bitmap, after trimming its side margins when [cropSides]. */
+private class SliceRows(private val index: Int, private val count: Int, private val cropSides: Boolean, private val onScan: (PageScan) -> Unit) : Transformation() {
+    override val cacheKey: String = "slice-$index-$count-$cropSides"
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val w = bitmapWidth(input)
         val h = bitmapHeight(input)
-        val top = h * index / count
-        val bottom = h * (index + 1) / count
-        return cropRows(input, top, bottom)
+        val kept = if (cropSides) detectBorders(w, h, CropAxes.SIDES, bitmapPixels(input)) else CropRect(0, 0, w, h)
+        onScan(PageScan(PageSize(w, h), PageSize(kept.width, h)))
+        return cropRect(input, kept.left, h * index / count, kept.right, h * (index + 1) / count)
     }
 }
 
-/** A copy of rows [top] (inclusive) to [bottom] (exclusive) of [bitmap], so the full strip can be freed. */
-internal expect fun cropRows(bitmap: Bitmap, top: Int, bottom: Int): Bitmap
+/** Keeps [region] of the bitmap. */
+private class RegionOf(private val region: PageRegion, private val onScan: (PageScan) -> Unit) : Transformation() {
+    override val cacheKey: String = "region-${region.crop}-${region.half}-${region.rtl}"
+    override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        val w = bitmapWidth(input)
+        val h = bitmapHeight(input)
+        val detected = region.crop?.let { detectBorders(w, h, it, bitmapPixels(input)) }
+        val cropped = detected ?: CropRect(0, 0, w, h)
+        onScan(PageScan(PageSize(w, h), PageSize(cropped.width, cropped.height)))
+        val kept = regionOf(w, h, region, detected)
+        return cropRect(input, kept.left, kept.top, kept.right, kept.bottom)
+    }
+}
+
+/** A copy of the part of [bitmap] from [left] and [top] (inclusive) to [right] and [bottom] (exclusive), so the full image can be freed. */
+internal expect fun cropRect(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Bitmap
+
+internal expect fun bitmapWidth(bitmap: Bitmap): Int
 
 internal expect fun bitmapHeight(bitmap: Bitmap): Int
+
+/** Reads the ARGB pixel at x, y of [bitmap]; slow per pixel, so the border scan samples. */
+internal expect fun bitmapPixels(bitmap: Bitmap): (x: Int, y: Int) -> Int
+
+/** [bitmap] as PNG bytes, for saving, sharing and copying a page. */
+internal expect fun encodePng(bitmap: Bitmap): ByteArray
 
 /** Whether [error] is the platform refusing the format (AVIF and JPEG XL on desktop's Skia) rather than a failed load. */
 internal fun unsupportedFormat(error: Throwable?): Boolean = generateSequence(error) { it.cause }.any { "makeFromEncoded" in it.message.orEmpty() || "Unsupported image format" in it.message.orEmpty() }

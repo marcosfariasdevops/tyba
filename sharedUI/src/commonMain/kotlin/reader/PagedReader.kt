@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -57,6 +58,8 @@ internal fun PagedReader(
     pages: Pages,
     layout: ReaderLayout,
     sizes: List<PageSize?>,
+    shown: List<PageSize?>,
+    drawing: PageDrawing,
     rtl: Boolean,
     fit: PageFit,
     zoomStart: ZoomStart,
@@ -64,6 +67,7 @@ internal fun PagedReader(
     loader: ImageLoader,
     onTap: (Float) -> Unit,
     onSize: (Int, PageSize) -> Unit,
+    onMenu: (PageMenuTarget) -> Unit,
     start: @Composable () -> Unit,
     end: @Composable () -> Unit,
 ) {
@@ -72,7 +76,7 @@ internal fun PagedReader(
         reverseLayout = rtl,
         beyondViewportPageCount = 1,
         key = {
-            layout.screens.getOrNull(it - LEAD)?.joinToString("+") ?: if (it < LEAD) {
+            layout.keyOf(it - LEAD) ?: if (it < LEAD) {
                 "start"
             } else if (it > endPagerPage(layout)) {
                 "beyond"
@@ -82,23 +86,37 @@ internal fun PagedReader(
         },
         modifier = Modifier.fillMaxSize().testTag("reader-pager"),
     ) { index ->
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val screen = layout.screens.getOrNull(index - LEAD)
+        BoxWithConstraints(
+            Modifier.fillMaxSize().then(if (screen != null) Modifier.pageMenuGesture(screen) { at, size -> onMenu(PageMenuTarget(pageAtFraction(screen, at.x / size.width.coerceAtLeast(1)), at)) } else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
             val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
             val tap = { x: Float -> onTap(x / width) }
-            val screen = layout.screens.getOrNull(index - LEAD)
+            val half = layout.halfOf(index - LEAD)
             when {
                 index < LEAD -> start()
+
                 screen == null && index > endPagerPage(layout) -> LoadingIndicator()
+
                 screen == null -> end()
-                screen.size == 1 -> SinglePage(pages, screen[0], sizes[screen[0]], fit, pageAlignment(fit, zoomStart, rtl, sizes[screen[0]], constraints.maxWidth, constraints.maxHeight), loader, tap, onSize)
-                else -> Spread(pages, screen, sizes, fit, loader, tap, onSize)
+
+                screen.size == 1 -> {
+                    val page = screen[0]
+                    val region = PageRegion(drawing.crop, half, rtl)
+                    // why: a half is half as wide as the page it is cut from
+                    val drawn = shown[page]?.let { if (half == 0) it else PageSize(it.width / 2, it.height) }
+                    SinglePage(pages, page, region, drawn, fit, pageAlignment(fit, zoomStart, rtl, drawn, constraints.maxWidth, constraints.maxHeight), loader, drawing, tap, onSize)
+                }
+
+                else -> Spread(pages, screen, shown, fit, loader, drawing, tap, onSize)
             }
         }
     }
 }
 
 @Composable
-private fun SinglePage(pages: Pages, page: Int, size: PageSize?, fit: PageFit, alignment: Alignment, loader: ImageLoader, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
+private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSize?, fit: PageFit, alignment: Alignment, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
     val context = LocalPlatformContext.current
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -107,7 +125,7 @@ private fun SinglePage(pages: Pages, page: Int, size: PageSize?, fit: PageFit, a
     val zoom = rememberCoilZoomState()
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
         CoilZoomAsyncImage(
-            model = remember(image, attempt) { pageRequest(context, image, pages.headers, attempt) },
+            model = remember(image, attempt, region) { if (region.whole) pageRequest(context, image, pages.headers, attempt) else regionRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },
             contentDescription = stringResource(Res.string.reader_page_n, page + 1),
             imageLoader = loader,
             modifier = Modifier.fillMaxSize(),
@@ -115,7 +133,8 @@ private fun SinglePage(pages: Pages, page: Int, size: PageSize?, fit: PageFit, a
             onSuccess = { s ->
                 loading = false
                 error = null
-                s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
+                // why: a trimmed or halved page tells its own size only through the request's scan
+                if (region.whole) s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
             },
             onError = { e ->
                 loading = false
@@ -123,6 +142,7 @@ private fun SinglePage(pages: Pages, page: Int, size: PageSize?, fit: PageFit, a
             },
             alignment = alignment,
             contentScale = fit.scale,
+            colorFilter = drawing.colorFilter,
             zoomState = zoom,
             scrollBar = null,
             onTap = { onTap(it.x) },
@@ -139,7 +159,7 @@ private fun SinglePage(pages: Pages, page: Int, size: PageSize?, fit: PageFit, a
 
 /** Two pages as one zoomable content, so the spread zooms and pans together; [screen] is already in drawing order. */
 @Composable
-private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit: PageFit, loader: ImageLoader, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
+private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit: PageFit, loader: ImageLoader, drawing: PageDrawing, onTap: (Float) -> Unit, onSize: (Int, PageSize) -> Unit) {
     val context = LocalPlatformContext.current
     val ratios = screen.map { p -> sizes[p]?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
     val ratio = ratios.sum()
@@ -159,15 +179,18 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                     var loading by remember(attempt) { mutableStateOf(true) }
                     Box(Modifier.weight(ratios[i]).fillMaxHeight()) {
                         AsyncImage(
-                            model = remember(page, attempt) { pageRequest(context, pages.images[page], pages.headers, attempt) },
+                            model = remember(page, attempt, drawing.crop) {
+                                if (drawing.crop == null) pageRequest(context, pages.images[page], pages.headers, attempt) else regionRequest(context, pages.images[page], pages.headers, PageRegion(drawing.crop, 0, false), attempt) { drawing.scanned(page, it) }
+                            },
                             contentDescription = if (i == 0) description else null,
                             imageLoader = loader,
                             contentScale = ContentScale.Fit,
+                            colorFilter = drawing.colorFilter,
                             onLoading = { loading = true },
                             onSuccess = { s ->
                                 loading = false
                                 error = null
-                                s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
+                                if (drawing.crop == null) s.result.image.let { onSize(page, PageSize(it.width, it.height)) }
                             },
                             onError = { e ->
                                 loading = false
@@ -188,6 +211,9 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
         }
     }
 }
+
+/** How pages are drawn, apart from where they sit (ADR 0131): the borders to trim, the colour filter, and where a request reports what it scanned. */
+internal class PageDrawing(val crop: CropAxes?, val colorFilter: ColorFilter?, val scanned: (Int, PageScan) -> Unit)
 
 // why: a portrait box with a LoadingIndicator keeps the shape of a pending single page or spread (#253).
 @Composable
