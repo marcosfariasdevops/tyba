@@ -880,8 +880,8 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
 /**
- * Under the video: the title with an arrow that shows the description under it, the channel with views, date and category, the actions,
- * then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
+ * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the description under
+ * it (ADR 0134), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
  * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
@@ -895,13 +895,14 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
     Column(modifier.padding(top = Spacing.md)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
-                Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+        Column(Modifier.padding(top = Spacing.xs)) {
+            Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        val d = n.detail
+        val toggle: @Composable () -> Unit = {
             val state = stringResource(if (expanded) Res.string.player_description_expanded else Res.string.player_description_collapsed)
             val label = stringResource(if (expanded) Res.string.player_description_hide else Res.string.player_description_show)
             Tip(label) {
@@ -910,7 +911,27 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 }
             }
         }
-        val d = n.detail
+        // why: ADR 0058, views, date and category sit under the channel's name; ADR 0134, the description's arrow ends the channel row
+        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
+        val openChannel = creatorLink(n.item)
+        val name = n.item.creatorName
+        if (name != null) {
+            ListItem(
+                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
+                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
+                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
+                trailingContent = toggle,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
+            )
+        } else {
+            Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
+                }
+                toggle()
+            }
+        }
         AnimatedVisibility(
             expanded,
             enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
@@ -924,21 +945,6 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        // why: ADR 0058, views, date and category sit under the channel's name
-        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val openChannel = creatorLink(n.item)
-        val name = n.item.creatorName
-        if (name != null) {
-            ListItem(
-                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
-                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
-                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
-            )
-        } else if (hasFacts) {
-            DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
         }
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
         // why: ADR 0073, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below

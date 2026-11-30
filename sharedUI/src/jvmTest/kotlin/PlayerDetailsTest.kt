@@ -11,6 +11,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -40,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /** The video page under the title (#448): no tabs; the description collapses under the title, comments are the only content below. */
 @OptIn(ExperimentalTestApi::class)
@@ -49,22 +53,22 @@ class PlayerDetailsTest {
     private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))
 
     @Composable
-    private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?) {
+    private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
         val scope = rememberCoroutineScope()
         val threads = fetch?.let { f -> remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
         val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
-                VideoDetails(playing, ui(threads), {}, { _, _, _ -> }, {}, page, Modifier)
+                VideoDetails(now, ui(threads), {}, { _, _, _ -> }, {}, page, Modifier)
             }
         }
     }
 
     private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
 
-    private fun ComposeUiTest.show(library: Library = testLibrary(), ui: (CommentThreads?) -> CommentsUi = ::on, fetch: (suspend (String?) -> Page<Comment>)?) {
-        setContent { TestHost(library) { Details(library, ui, fetch) } }
+    private fun ComposeUiTest.show(library: Library = testLibrary(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
+        setContent { TestHost(library) { Details(library, ui, fetch, now) } }
         waitForIdle()
     }
 
@@ -79,6 +83,17 @@ class PlayerDetailsTest {
         waitForText("The description text")
         onNodeWithContentDescription("Hide description").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
+    }
+
+    @Test fun theArrowEndsTheChannelRowAndTheDescriptionOpensUnderIt() = runComposeUiTest {
+        show(now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(listOf(comment)) }
+        onNode(hasTestTag("details-expand") and hasAnyAncestor(hasTestTag("details-channel"))).assertExists()
+        val row = onNodeWithTag("details-channel").getBoundsInRoot()
+        val arrow = onNodeWithTag("details-expand").getBoundsInRoot()
+        assertTrue(arrow.right > row.right - 64.dp, "the arrow sits at the row's right end")
+        onNodeWithContentDescription("Show description").performClick()
+        waitForText("The description text")
+        assertTrue(onNodeWithTag("details-description").getBoundsInRoot().top >= row.bottom, "the description opens under the channel row")
     }
 
     @Test fun withCommentsOffTheDescriptionOpensAndNothingIsBelow() = runComposeUiTest {

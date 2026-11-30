@@ -1,6 +1,6 @@
 # 0129: The video page folds the description under the title; comments are the only content below
 
-Status: accepted, 2026-11-30. Supersedes the Description | Comments group of [0058](0058-player-page-in-the-feed-frame.md) and the Details point of [0073](0073-player-back-in-the-video-bar.md); amends 0073's Compact height point. Issues #448, #445.
+Status: accepted, 2026-11-30. Supersedes the Description | Comments group of [0058](0058-player-page-in-the-feed-frame.md) and the Details point of [0073](0073-player-back-in-the-video-bar.md); amends 0073's Compact height point. Issues #448, #445. The arrow's place in the Description point is amended by [0134](0134-description-arrow-ends-the-channel-row.md).
 
 ## Context
 Under the video, Description and Comments were a connected button group over one card, so reading the comments meant a tap, and the description took the card by default even on videos where people come for the comments. Video apps fold the description under the title and keep the comments below it. On a phone in portrait the page also kept its padded, rounded frame around the video, while video apps fill the width.
