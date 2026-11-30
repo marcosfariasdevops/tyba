@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,8 +88,7 @@ internal fun SyncReviewNotices(rows: List<ReviewRow>, deviceName: (String) -> St
     for ((type, list) in byType) {
         ReviewNotice(type, list, deviceName, onOpen = { open = type }, onRestore = { onRestore(list.map { it.key }) }, onDelete = { deleting = type })
     }
-    // why: the last row decided closes the list, as there is nothing left to review
-    LaunchedEffect(byType.keys) { if (open !in byType.keys) open = null }
+    // why: the list shows only while its type has rows, so deciding the last one closes it
     open?.let { type -> byType[type]?.let { list -> ReviewDialog(type, list, deviceName, onRestore, onDelete) { open = null } } }
     deleting?.let { type ->
         val keys = byType[type].orEmpty().map { it.key }

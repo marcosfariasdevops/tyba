@@ -23,3 +23,4 @@ Status: accepted, 2026-11-30. Issue #425. Amends [0113](0113-sync-log-follows-th
 ## Consequences
 - Until the user answers, peers do not get the rows under review, and a peer that deleted one keeps it deleted.
 - A fresh, empty peer's full pull still removes nothing; this device's rows of the type wait for review instead of going to it.
+- The review state lives only in the log's timestamp: a build without this decision would neither list nor send rows at timestamp -1, so they would stay unsent until edited here or overwritten by a peer.
