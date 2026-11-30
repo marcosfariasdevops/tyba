@@ -61,5 +61,11 @@ class ChangelogTest {
     )
 
     @Test
+    fun aBareUrlLeavesTrailingPunctuationOut() = assertEquals(
+        listOf(Inline.Plain("see "), Inline.Link("https://example.org/a", "https://example.org/a"), Inline.Plain(".")),
+        inlineRuns("see https://example.org/a."),
+    )
+
+    @Test
     fun plainTextIsOneRun() = assertEquals(listOf(Inline.Plain("nothing special")), inlineRuns("nothing special"))
 }

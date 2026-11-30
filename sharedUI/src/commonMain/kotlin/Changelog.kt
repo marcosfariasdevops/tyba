@@ -163,7 +163,7 @@ internal sealed interface Inline {
     data class Link(override val text: String, val url: String) : Inline
 }
 
-private val INLINE = Regex("""`([^`]+)`|\[([^\]]+)]\((https?://[^)\s]+)\)|(https?://[^\s)]+)""")
+private val INLINE = Regex("""`([^`]+)`|\[([^\]]+)]\((https?://[^)\s]+)\)|(https?://[^\s)]*[^\s).,;:!?])""")
 
 /** [text] split into plain runs, inline code and links (`[label](url)` or a bare URL). */
 internal fun inlineRuns(text: String): List<Inline> {
