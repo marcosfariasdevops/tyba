@@ -204,7 +204,10 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
     val state = body.state
-    LaunchedEffect(titles) { if (titles > 0 && remote) body.holder.refresh() }
+    DisposableEffect(titles) {
+        if (titles > 0 && remote) body.holder.refresh()
+        onDispose {}
+    }
 
     var refreshingLocal by remember(route) { mutableStateOf(false) }
     val refreshing = if (remote) state?.loading == true && state.loadingMore.not() else refreshingLocal
