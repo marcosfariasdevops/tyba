@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
@@ -89,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -133,6 +136,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -229,6 +234,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
         }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
+    }
+    // why: works whose titles predate a change of titles language reload first when their items come on screen (ADR 0127)
+    val onScreen by rememberUpdatedState(items.orEmpty())
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
+            delay(300)
+            library.titlesOnScreen(onScreen.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) }.distinct())
+        }
     }
 
     val shell = LocalShell.current

@@ -148,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_section
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
@@ -274,6 +275,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     APP_LOCK(SettingsCategory.PRIVACY, Res.string.lock_section),
     SEARCH_PRIVACY(SettingsCategory.PRIVACY, Res.string.privacy_search_section),
     NETWORK(SettingsCategory.PRIVACY, Res.string.net_section),
+    WIREGUARD(SettingsCategory.PRIVACY, Res.string.net_wireguard_title),
     LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
     AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
     CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
@@ -377,7 +379,7 @@ private fun CategoryContent(library: Library, category: SettingsCategory, shown:
     SettingsCategory.DATA -> DataSettings(library, shown)
     SettingsCategory.DEVICES -> DevicesSettings(library, shown)
     SettingsCategory.SHORTCUTS -> ShortcutsSettings(library, shown)
-    SettingsCategory.PRIVACY -> PrivacySettings(library, shown)
+    SettingsCategory.PRIVACY -> PrivacySettings(library, shown, section)
     SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
     SettingsCategory.ACCESSIBILITY -> AccessibilitySettings(library, shown)
     SettingsCategory.ABOUT -> AboutSettings(shown)

@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
@@ -81,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
@@ -225,9 +227,11 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
                     r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
                     installed.forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
+                        val rejected = remember(ext.manifest) { ext.loadRejection() }
+                        val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
                         NavRow(
                             ext.name,
-                            stringResource(Res.string.ext_meta, ext.version, origin(ext)),
+                            rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
                             { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
                             { openId = ext.id },
                         ) {
