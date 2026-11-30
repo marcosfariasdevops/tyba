@@ -7,14 +7,14 @@ The first scheduled nightly (run 815, 2026-11-30) held the only runner for 1 h 4
 
 ## Decision
 - Each job records the commit it last passed in the runner's `/ci-cache/tyba-nightly` and runs only when `scripts/ci/affected.sh` finds a module it covers changed since: `sharedLogic` for `fuzz` and every PIT group, `androidApp` or `desktopApp` (with what they depend on) for `release-builds`. With nothing recorded, or run by hand, it runs. `scripts/ci/nightly.sh` holds the logic and `scripts/ci/nightly-test.sh` its cases.
-- PIT is one job, last in the run: `nightly.sh pitest` runs the changed groups, the one tried longest ago first, cuts the running group off when its 20-minute budget is spent and starts none after. Each group runs only the tests of its own packages. `library.*` is split in three by class name. A group's threshold is measured with its own packages' tests.
+- PIT is one job, last in the run: `nightly.sh pitest` runs the changed groups, the one tried longest ago first, cuts the running group off when its 20-minute budget is spent and starts none after. Each group runs only the tests of its own packages and mutates only the main classes, without Room's and kotlinx.serialization's generated ones. A group's threshold is measured that way. `library.*` leaves the nightly like `sync.*`: even its first fifth did not finish in 20 minutes (run 854).
 - Job timeouts: `fuzz` 12 min, `release-builds` 15 min, `pitest` 25 min, so a night where everything changed stays under an hour of runner time and a quiet night takes seconds.
 
 ## Consequences
 - A night without changes to `sharedLogic` or the apps costs three container starts and a checkout. Fuzzing no longer adds corpus on nights without changes.
 - After a large change some PIT groups wait a night or more for their turn; the order keeps every group moving.
 - A test in another package that kills a group's mutant no longer counts for that group, so the scores are lower than with every test, and the thresholds follow the new measure.
-- A group whose run does not fit in the budget stays unscored until it is split further; the order keeps it from taking every night's budget.
+- `library.*` and `sync.*` have no mutation score until their hanging mutants get cheaper (docs/testing.md). A group that outgrows the budget is cut off and goes last the next night, so it cannot take every night's budget.
 
 ## Alternatives
 - Raising the timeouts: the nightly then holds the runner for hours, as in run 815.

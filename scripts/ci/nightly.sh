@@ -12,15 +12,12 @@ cd "$(dirname "$0")/../.."
 state=${NIGHTLY_STATE:-/ci-cache/tyba-nightly}
 
 # why: the threshold is each group's percentage of killed mutants with the tests of its own packages (docs/testing.md); raise it when a
-# group's score rises, never lower it. sync.* is left out because its mutation run does not finish (docs/testing.md). library.* is split
-# by the first letter of its classes, so each part finishes within the budget.
+# group's score rises, never lower it. sync.* and library.* are left out because their mutation runs do not finish within the budget
+# (docs/testing.md).
 groups='
 subtitle-lock-crash subtitle.*,lock.*,crash.* 69
 trackers trackers.* 61
 player player.* 67
-library-a-e library.A*,library.B*,library.C*,library.D*,library.E* 0
-library-f-p library.F*,library.G*,library.H*,library.I*,library.J*,library.K*,library.L*,library.M*,library.N*,library.O*,library.P* 0
-library-q-z library.Q*,library.R*,library.S*,library.T*,library.U*,library.V*,library.W*,library.X*,library.Y*,library.Z* 0
 rest network.*,extension.*,download.*,diagnostics.*,integrations.* 0
 '
 

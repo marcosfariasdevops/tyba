@@ -95,6 +95,7 @@ The nightly (`.forgejo/workflows/nightly.yml`) shares the runner with pull reque
 | 850 | `pitest (subtitle-lock-crash)` | 98 s | 618 mutants |
 | 850 | `pitest (trackers)` | 96 s | 737 mutants |
 | 850 | `pitest (library-a-e)` | 185 s, cut off by the budget | 311 units (596 with the test classes) |
+| 854 | `pitest (library-a-e)` | 20 min, cut off by the budget | 311 units, 192 TIMED_OUT minions; `library.*` left the nightly |
 
 Run 835's timeouts were mutants of test classes: a package glob such as `library.A*` also matched `AutoCategoryTest`, and a mutated test helper hangs. A local run on `library.AutoCategory*` timed out 135 of 162 minions; `--mutableCodePaths` now limits PIT to the main classes. PIT also leaves out Room's `*_Impl` and kotlinx.serialization's `$$serializer` classes, and a timeout costs 2 s plus the test time instead of 4 s.
 
