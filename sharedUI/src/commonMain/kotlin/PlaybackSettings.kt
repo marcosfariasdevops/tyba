@@ -3,8 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -113,12 +111,7 @@ internal fun LinksSection(library: Library, shown: SettingsSection?) = Section(S
         SettingNote(stringResource(Res.string.links_trusted))
         trusted.sorted().forEach { domain ->
             SettingRow(domain) {
-                val remove = stringResource(Res.string.links_remove, domain)
-                Tip(remove) {
-                    IconButton({ scope.launch { library.setLinkDomainTrusted(domain, false) } }, TrailingIcon) {
-                        Icon(Icons.Default.Close, remove)
-                    }
-                }
+                IconAction(Icons.Default.Close, stringResource(Res.string.links_remove, domain), { scope.launch { library.setLinkDomainTrusted(domain, false) } }, TrailingIcon)
             }
         }
     }

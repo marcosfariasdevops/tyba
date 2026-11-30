@@ -10,8 +10,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SYNC_PORT
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -156,7 +153,7 @@ internal fun FirewallGuide(boundPort: Int?, modifier: Modifier = Modifier) {
                     SelectionContainer(Modifier.weight(1f).padding(vertical = Spacing.sm).horizontalScroll(rememberScrollState())) {
                         Text(commands, Modifier.testTag("firewall-commands"), fontFamily = FontFamily.Monospace, style = small)
                     }
-                    IconButton({ copyText(commands) }) { Icon(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy)) }
+                    IconAction(Icons.Default.ContentCopy, stringResource(Res.string.firewall_copy), { copyText(commands) })
                 }
             }
         }
