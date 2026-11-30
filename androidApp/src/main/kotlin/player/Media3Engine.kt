@@ -18,7 +18,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -37,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleFormatOf
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -46,6 +51,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
 private const val NORMALIZE_GAIN_MILLIBELS = 600
+private const val PREVIEW_CACHE_BYTES = 200L * 1024 * 1024
 
 @OptIn(UnstableApi::class)
 class Media3Engine(private val context: Context) : PlayerEngine {
@@ -76,6 +82,15 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var enhancer: LoudnessEnhancer? = null
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
+
+    // why: ADR 0132, a progressive video stream from the web is read through this disk cache, so the seek bar's preview decodes frames from
+    // what playback downloaded instead of asking the network again; one cache per folder and process, and the engine is one per process
+    private val cacheOnce = lazy { SimpleCache(File(context.cacheDir, "playback"), LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_BYTES), StandaloneDatabaseProvider(context)) }
+    val cache: SimpleCache by cacheOnce
+
+    /** The loaded progressive video stream the preview may read (from [cache] for a web URL, the file itself otherwise); null for any other source. */
+    @Volatile var previewUrl: String? = null
+        private set
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -167,7 +182,15 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         rendered = false
         val http = OkHttpDataSource.Factory(source.relay?.okHttp ?: AppNetwork.client).setDefaultRequestProperties(source.headers)
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
-        val factory = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
+        val upstream = DefaultDataSource.Factory(context, http)
+        val factory = DefaultMediaSourceFactory(upstream)
+        val previewable = source.kind == StreamKind.PROGRESSIVE && !source.live && !source.audioOnly
+        previewUrl = source.url.takeIf { previewable }
+        val videoFactory = if (previewable && isWebUrl(source.url)) {
+            DefaultMediaSourceFactory(CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR))
+        } else {
+            factory
+        }
         val item = MediaItem.Builder()
             .setUri(source.url)
             .apply {
@@ -194,9 +217,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             .build()
         val audioUrl = source.audioUrl
         val ms = if (audioUrl != null) {
-            MergingMediaSource(factory.createMediaSource(item), factory.createMediaSource(MediaItem.fromUri(audioUrl)))
+            MergingMediaSource(videoFactory.createMediaSource(item), factory.createMediaSource(MediaItem.fromUri(audioUrl)))
         } else {
-            factory.createMediaSource(item)
+            videoFactory.createMediaSource(item)
         }
         exo.volume = volume
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
@@ -236,6 +259,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun stop() {
         rendered = false
+        previewUrl = null
         exo.stop()
         exo.clearMediaItems()
         publish()
@@ -328,6 +352,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         main.removeCallbacks(ticker)
         controller?.let { MediaController.releaseFuture(it) }
         exo.release()
+        if (cacheOnce.isInitialized()) cache.release()
     }
 
     private fun trackList(type: Int): Pair<List<Track>, String?> {

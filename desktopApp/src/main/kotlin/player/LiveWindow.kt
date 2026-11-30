@@ -39,6 +39,14 @@ internal fun cachedRangeOf(cacheState: String?): ClosedFloatingPointRange<Double
     return start.toDouble()..end.toDouble()
 }
 
+private val SEEKABLE_RANGE = Regex("\\{\"start\":(-?[0-9.]+),\"end\":(-?[0-9.]+)\\}")
+
+/** Every seekable range of the demuxer cache (a seek leaves the old one cached beside the new), in seconds of `time-pos`. */
+internal fun cachedRangesOf(cacheState: String?): List<ClosedFloatingPointRange<Double>> {
+    val ranges = cacheState?.substringAfter("\"seekable-ranges\":[", "")?.substringBefore(']').orEmpty()
+    return SEEKABLE_RANGE.findAll(ranges).map { it.groupValues[1].toDouble()..it.groupValues[2].toDouble() }.toList()
+}
+
 private const val MAX_PLAYLIST_BYTES = 1_000_000L
 
 /** Fetches [url] through [client] (the stream's relay, like mpv) or the app client; at most 1 MB of body. */

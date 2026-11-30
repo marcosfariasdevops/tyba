@@ -25,12 +25,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -62,6 +64,9 @@ class AndroidPlayerPlatform private constructor(
     override val windowMode: WindowMode = androidWindow
 
     private var surface: TextureView? = null
+
+    // why: one retriever and one cache reader, so grabs run one at a time
+    override val frames: FrameGrabber<ImageBitmap> = Media3Frames(context, media3, ioDispatcher.limitedParallelism(1))
 
     init {
         media3.connect(context)

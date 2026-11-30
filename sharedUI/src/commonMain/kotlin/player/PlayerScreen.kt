@@ -176,6 +176,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
@@ -603,6 +604,9 @@ private fun Controls(
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
+    val frames = LocalPlayerUi.current.platform.frames
+    val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
+    LaunchedEffect(preview) { preview?.run() }
     val loop by controller.loop.collectAsState()
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
@@ -739,6 +743,7 @@ private fun Controls(
                         }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                         marks = bookmarks.map { it.positionMillis },
                         comments = if (c.live) emptyList() else timedBelow,
+                        preview = preview.takeIf { !c.live },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }

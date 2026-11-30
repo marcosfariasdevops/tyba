@@ -157,8 +157,8 @@ androidComponents {
     }
 }
 
-// why: the release unit tests only exist for Compose Preview (above); androidApp has no unit tests, so `check` keeps the debug one
-// and does not compile the three release variants for nothing
+// why: the release unit tests only exist for Compose Preview (above); the debug unit tests cover the app's own logic, so `check` keeps
+// only them and does not compile the three release variants for nothing
 afterEvaluate {
     tasks.named("test") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name.endsWith("ReleaseUnitTest") }) }
 }
@@ -194,4 +194,10 @@ dependencies {
     runtimeOnly(libs.slf4j.nop)
     // why: #298, watches destroyed activities, fragments and view models for leaks; debug only, so release carries none of it
     debugImplementation(libs.leakcanary.android)
+    // why: the Android plugin does not pick kotlin-test's JUnit variant from the test task, as the JVM plugin does
+    testImplementation(libs.kotlin.test.junit5)
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+tasks.withType<Test>().configureEach { useJUnitPlatform() }
