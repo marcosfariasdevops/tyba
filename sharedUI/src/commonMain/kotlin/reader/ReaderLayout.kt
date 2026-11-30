@@ -44,6 +44,9 @@ internal class ReaderLayout(val screens: List<List<Int>>, private val halves: Li
     /** The screen that shows [page]; out of range pages clamp to the first or last screen. */
     fun screenOf(page: Int): Int = if (screenOfPage.isEmpty()) 0 else screenOfPage[page.coerceIn(0, screenOfPage.size - 1)]
 
+    /** The screen a chapter opens on for start page [start]: the last screen for [LAST_PAGE] (a split last page's second half), else the one that shows it. */
+    fun screenAtStart(start: Int): Int = if (start == LAST_PAGE) (screens.size - 1).coerceAtLeast(0) else screenOf(start)
+
     /** The first page of [screen] in reading order, the one progress records. */
     fun pageOf(screen: Int): Int = screens.getOrNull(screen.coerceIn(0, (screens.size - 1).coerceAtLeast(0)))?.min() ?: 0
 
@@ -60,15 +63,20 @@ internal class ReaderLayout(val screens: List<List<Int>>, private val halves: Li
  * Where the pager has to go when the screens are re-paired from [old] to [new] while it shows or turns to screen [shown] of [old]:
  * the screen of [new] that holds the same page, or null when it is already there (the screens are the same, or that page did not move).
  * The end page past the last screen of [old] follows to the end page of [new], so a late page size never pulls the reader off it.
+ * [atEnd]: the chapter was opened at its last page, so a reader still on its last screen follows to the last screen of [new].
  */
-internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int): Int? {
+internal fun followScreen(old: ReaderLayout, new: ReaderLayout, shown: Int, atEnd: Boolean = false): Int? {
     if (old.sameAs(new)) return null
     if (shown >= old.screens.size) return new.screens.size.takeIf { it != shown }
+    if (atEnd && shown == old.screens.size - 1) return (new.screens.size - 1).takeIf { it != shown }
     val target = new.screenOf(old.pageOf(shown))
     // why: re-split around the second half of a split page, the reader stays on that half
     val onSecondHalf = old.halfOf(shown) == 2 && new.halfOf(target) == 1
     return (if (onSecondHalf) target + 1 else target).takeIf { it != shown }
 }
+
+/** The start page of a chapter opened by going back past the first page of the one after it: its last (ADR 0096). */
+internal const val LAST_PAGE = Int.MAX_VALUE
 
 internal fun endPagerPage(layout: ReaderLayout): Int = layout.screens.size + LEAD
 

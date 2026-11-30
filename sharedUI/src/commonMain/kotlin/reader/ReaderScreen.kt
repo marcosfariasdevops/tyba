@@ -213,9 +213,9 @@ internal fun ReaderScreen(player: PlayerUi) {
                 player.platform.pageActions,
                 chapter,
                 player.readingStartPage,
-                onOpen = {
-                    player.readingStartPage = null
-                    player.reading = it
+                onOpen = { item, startPage ->
+                    player.readingStartPage = startPage
+                    player.reading = item
                 },
                 onClose = { player.reading = null },
             )
@@ -225,7 +225,7 @@ internal fun ReaderScreen(player: PlayerUi) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem) -> Unit, onClose: () -> Unit) {
+private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
@@ -339,7 +339,7 @@ private fun Pages(
     around: Around,
     ends: Ends,
     toggleChrome: () -> Unit,
-    onOpen: (PlayItem) -> Unit,
+    onOpen: (PlayItem, Int?) -> Unit,
     onClose: () -> Unit,
     chrome: Boolean,
     workTitle: String,
@@ -405,6 +405,8 @@ private fun Pages(
     // why: the page in reading order the reader is on; it outlives a change of mode or window, which re-pairs the screens around it
     var page by remember { mutableIntStateOf(ready.start.coerceIn(0, (count - 1).coerceAtLeast(0))) }
     var seen by remember { mutableIntStateOf(page) }
+    // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (ADR 0096)
+    val openedAtEnd = ready.start == LAST_PAGE
     var atEnd by remember { mutableStateOf(false) }
 
     val seenNow by rememberUpdatedState(seen)
@@ -433,7 +435,7 @@ private fun Pages(
         nextNow?.let {
             if (!opened[0]) {
                 opened[0] = true
-                onOpen(it)
+                onOpen(it, null)
             }
         }
         Unit
@@ -490,14 +492,14 @@ private fun Pages(
         val onMenu = { target: PageMenuTarget -> if (pageActions.isNotEmpty()) menu = target }
         val colPx = columnPx(maxWidth)
         val column = remember(known, colPx) { columnLayout(known, colPx) }
-        val end: @Composable () -> Unit = { TransitionPage(true, chapterLabel, ends.end, { around.next?.let(onOpen) }, onClose) }
-        val start: @Composable () -> Unit = { TransitionPage(false, chapterLabel, ends.start, { around.previous?.let(onOpen) }, onClose) }
+        val end: @Composable () -> Unit = { TransitionPage(true, chapterLabel, ends.end, { around.next?.let { onOpen(it, null) } }, onClose) }
+        val start: @Composable () -> Unit = { TransitionPage(false, chapterLabel, ends.start, { around.previous?.let { onOpen(it, LAST_PAGE) } }, onClose) }
 
         val slider: Int
         val sliderMax: Int
         if (mode == ReadingMode.VERTICAL) {
             // why: item 0 is the start transition page, so the column opens at the chapter's page below it
-            val list = rememberLazyListState(initialFirstVisibleItemIndex = column.itemOf(page) + LEAD)
+            val list = rememberLazyListState(initialFirstVisibleItemIndex = (if (openedAtEnd) column.items.size - 1 else column.itemOf(page)) + LEAD)
             val zoom = remember { ColumnZoom() }
             val columnNow by rememberUpdatedState(column)
             var scrolled by remember { mutableStateOf(false) }
@@ -530,13 +532,13 @@ private fun Pages(
             val layoutNow by rememberUpdatedState(layout)
             // why: a page past the end page exists only when a turn may open the next chapter, so a swipe onto it opens it (#253)
             val beyond by rememberUpdatedState(turnOpensNext(endPagerPage(layout), 1, layout, next != null, ends.end.missing))
-            val pager = rememberPagerState(initialPage = layout.screenOf(page) + LEAD) { endPagerPage(layoutNow) + 1 + (if (beyond) 1 else 0) }
+            val pager = rememberPagerState(initialPage = layout.screenAtStart(if (openedAtEnd) LAST_PAGE else page) + LEAD) { endPagerPage(layoutNow) + 1 + (if (beyond) 1 else 0) }
             // why: a page's size lands while the pager turns to it; the turn's target, read against the screens it was made on, is the page to keep
             var pagedOn by remember { mutableStateOf(layout) }
             LaunchedEffect(layout) {
                 val old = pagedOn
                 pagedOn = layout
-                if (pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD)?.let { pager.scrollToPage(it + LEAD) }
+                if (pager.targetPage >= LEAD) followScreen(old, layout, pager.targetPage - LEAD, openedAtEnd)?.let { pager.scrollToPage(it + LEAD) }
             }
             LaunchedEffect(pager) {
                 snapshotFlow { pager.settledPage to layoutNow }.collect { (settled, l) ->
@@ -608,8 +610,8 @@ private fun Pages(
                 rtl,
                 pageLabel = stringResource(Res.string.reader_page_progress, page + 1, count),
                 onSlide = { s -> moves.go(if (mode == ReadingMode.VERTICAL) s else layout.pageOf(s)) },
-                previous = around.previous?.let { p -> { onOpen(p) } },
-                next = around.next?.let { n -> { onOpen(n) } },
+                previous = around.previous?.let { p -> { onOpen(p, LAST_PAGE) } },
+                next = around.next?.let { n -> { onOpen(n, null) } },
                 openSettings = openSettings,
             )
         }

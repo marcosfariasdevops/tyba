@@ -57,6 +57,36 @@ class ReaderLayoutTest {
         assertEquals(3, followScreen(before, after, shown = 2), "the end page stays the end page when the screens re-pair")
     }
 
+    @Test fun openingAtTheLastPageLandsOnTheLastScreen() {
+        val whole = readerLayout(chapter, spread = false, rtl = false, firstPageAlone = true)
+        assertEquals(5, whole.screenAtStart(LAST_PAGE))
+        assertEquals(2, whole.screenAtStart(2), "an ordinary start is where its page is")
+        val spreads = readerLayout(listOf(portrait, portrait, portrait, portrait, portrait), spread = true, rtl = false, firstPageAlone = true)
+        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3, 4)), spreads.screens)
+        assertEquals(2, spreads.screenAtStart(LAST_PAGE), "the screen with the last page, not the first one")
+        val rtl = readerLayout(chapter, spread = true, rtl = true, firstPageAlone = true)
+        assertEquals(rtl.screens.lastIndex, rtl.screenAtStart(LAST_PAGE), "screens are in reading order, so right to left ends on the last one too")
+    }
+
+    @Test fun aSplitWideLastPageOpensOnItsSecondHalf() {
+        val sizes = listOf(portrait, portrait, wide)
+        val split = readerLayout(sizes, spread = false, rtl = false, firstPageAlone = true, splitWide = true)
+        assertEquals(4, split.screens.size)
+        assertEquals(3, split.screenAtStart(LAST_PAGE))
+        assertEquals(2, split.halfOf(split.screenAtStart(LAST_PAGE)))
+        assertEquals(2, split.lastPageOf(split.screenAtStart(LAST_PAGE)), "the chapter counts as finished there")
+    }
+
+    @Test fun anEmptyChapterOpensOnItsOnePlace() = assertEquals(0, readerLayout(emptyList(), spread = false, rtl = false, firstPageAlone = true).screenAtStart(LAST_PAGE))
+
+    @Test fun aRePairKeepsAReaderWhoOpenedAtTheEndOnTheLastScreen() {
+        val before = readerLayout(listOf(null, null, null), spread = false, rtl = false, firstPageAlone = true)
+        val after = readerLayout(listOf(portrait, portrait, wide), spread = false, rtl = false, firstPageAlone = true, splitWide = true)
+        assertEquals(3, followScreen(before, after, shown = 2, atEnd = true), "the wide last page splits in two; stay on the last half")
+        assertEquals(null, followScreen(before, after, shown = 2), "a reader who was not sent to the end follows the page, to its first half, as before")
+        assertEquals(null, followScreen(before, after, shown = 1, atEnd = true), "a reader who left the last screen follows the page")
+    }
+
     @Test fun pageAndScreenMapBothWays() {
         val l = readerLayout(chapter, spread = true, rtl = true, firstPageAlone = true)
         assertEquals(listOf(0, 1, 1, 2, 3, 4), chapter.indices.map(l::screenOf))
