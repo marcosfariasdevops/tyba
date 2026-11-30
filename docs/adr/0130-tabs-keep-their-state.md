@@ -1,4 +1,4 @@
-# 0124: Top-level tabs keep their state while another tab shows
+# 0130: Top-level tabs keep their state while another tab shows
 
 Status: accepted, 2026-11-30. Issues #433, #434.
 
