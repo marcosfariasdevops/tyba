@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 private const val PREVIEW_WIDTH = 256
 private const val PREVIEW_HEIGHT = 256
@@ -70,7 +69,8 @@ private class CachedBytes(private val cache: Cache, private val key: String) : M
         if (cached <= 0) return -1
         // why: no upstream, so a miss fails instead of reaching the network
         val source = CacheDataSource(cache, null)
-        return try {
+        // why: a failed read throws on to the retriever, which ends the frame there
+        try {
             source.open(DataSpec.Builder().setUri(uri).setKey(key).setPosition(position).setLength(cached).build())
             var read = 0
             while (read < cached) {
@@ -78,9 +78,7 @@ private class CachedBytes(private val cache: Cache, private val key: String) : M
                 if (n == C.RESULT_END_OF_INPUT) break
                 read += n
             }
-            if (read == 0) -1 else read
-        } catch (e: IOException) {
-            -1
+            return if (read == 0) -1 else read
         } finally {
             source.close()
         }

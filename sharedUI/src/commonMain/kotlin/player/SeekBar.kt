@@ -18,7 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -389,7 +389,8 @@ fun SeekBar(
         }
         val d = dragFraction ?: hoverFraction
         val pointed = d?.takeIf { enabled && !compact }?.let(::msAt)
-        LaunchedEffect(preview, pointed, seekableStartMillis, bufferedMillis) {
+        // why: show and hide only set state, and repeating them with the same time changes nothing
+        SideEffect {
             if (pointed == null) preview?.hide() else preview?.show(pointed, seekableStartMillis, bufferedMillis)
         }
         val noFrame = remember { MutableStateFlow<ImageBitmap?>(null) }
