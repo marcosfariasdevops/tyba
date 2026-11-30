@@ -50,7 +50,8 @@ public data class CommentsState(
 )
 
 /**
- * Comments of one item as a [PagedList]: with autoload off only the first page loads by itself, and a busy source does not stop that first page.
+ * Comments of one item as a [PagedList]: with autoload off every page, the first one too, waits for [loadMore] (the "Load comments" button);
+ * a busy source does not stop the first page.
  * [more] appends the next page, [toggleReplies] expands a thread (loading its first page of replies once)
  * or collapses it, [moreReplies] appends a thread's next replies page.
  * Thread-confined: call from one coroutine (the UI's). [fetch] errors never escape; they set the failed flags.
@@ -63,7 +64,7 @@ public class CommentThreads(
 ) : PagedList {
     private val _state = MutableStateFlow(CommentsState())
     public val state: StateFlow<CommentsState> = _state
-    private val puller = PagePuller(scope, autoload, busy, firstPageFree = true) { scope.launch { more() } }
+    private val puller = PagePuller(scope, autoload, busy, firstPageIgnoresBusy = true) { scope.launch { more() } }
 
     init {
         sync()

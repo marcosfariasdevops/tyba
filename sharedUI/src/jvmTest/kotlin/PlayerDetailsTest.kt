@@ -1,0 +1,107 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+
+/** The video page under the title (#448): no tabs; the description collapses under the title, comments are the only content below. */
+@OptIn(ExperimentalTestApi::class)
+class PlayerDetailsTest {
+    private val item = PlayItem("s", "v", ContentType.VIDEO, "A video", "u")
+    private val playing = NowPlaying(item, loading = false, detail = Detail(Item("v", ContentType.VIDEO, "A video", "u"), description = "The description text"))
+    private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))
+
+    @Composable
+    private fun Details(library: Library, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?) {
+        val scope = rememberCoroutineScope()
+        val threads = fetch?.let { f -> remember { CommentThreads(scope, library.autoload(AutoloadList.COMMENTS), fetch = f) } }
+        val page = rememberScrollState()
+        val host = PlayerActionsHost(LocalPlayerUi.current, scope, LocalNotices.current)
+        CompositionLocalProvider(LocalPlayerActions provides host) {
+            Column(Modifier.height(800.dp).verticalScroll(page)) {
+                VideoDetails(playing, ui(threads), {}, { _, _, _ -> }, {}, page, Modifier)
+            }
+        }
+    }
+
+    private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
+
+    private fun ComposeUiTest.show(library: Library = testLibrary(), ui: (CommentThreads?) -> CommentsUi = ::on, fetch: (suspend (String?) -> Page<Comment>)?) {
+        setContent { TestHost(library) { Details(library, ui, fetch) } }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.waitForText(text: String) = waitUntil { runCatching { onNodeWithText(text).assertExists() }.isSuccess }
+
+    @Test fun withCommentsTheyShowBelowAndTheDescriptionStartsCollapsed() = runComposeUiTest {
+        show { Page(listOf(comment)) }
+        waitForText("first comment")
+        onNodeWithText("The description text").assertDoesNotExist()
+        onNodeWithText("Description").assertDoesNotExist()
+        onNodeWithContentDescription("Show description").performClick()
+        waitForText("The description text")
+        onNodeWithContentDescription("Hide description").performClick()
+        waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
+    }
+
+    @Test fun withCommentsOffTheDescriptionOpensAndNothingIsBelow() = runComposeUiTest {
+        show(ui = { CommentsUi(false, false, CommentsMode.OFF, null, null, belowOff = SurfaceOff.GLOBAL_SWITCH) }, fetch = null)
+        onNodeWithText("The description text").assertExists()
+        onNodeWithContentDescription("Hide description").assertExists()
+        onNodeWithTag("details-comments").assertDoesNotExist()
+    }
+
+    @Test fun withAutoloadOffALoadCommentsButtonHoldsTheirPlace() = runComposeUiTest {
+        val library = testLibrary()
+        runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
+        show(library) { Page(listOf(comment)) }
+        onNodeWithText("Load comments").assertExists()
+        onNodeWithText("first comment").assertDoesNotExist()
+        onNodeWithText("Load comments").performClick()
+        waitForText("first comment")
+        onNodeWithText("Load comments").assertDoesNotExist()
+    }
+
+    @Test fun withNoCommentsTheListSaysSo() = runComposeUiTest {
+        show { Page(emptyList()) }
+        waitForText("No comments")
+        onNodeWithText("The description text").assertDoesNotExist()
+    }
+}

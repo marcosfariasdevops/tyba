@@ -23,8 +23,11 @@ class ProgressTest {
     )
 
     private val cases = listOf(
-        Case("video under 10 s", ContentType.VIDEO, 10_000, 100_000, finished = false, fraction = 0.1f),
-        Case("video past 10 s resumes", ContentType.VIDEO, 10_001, 100_000, finished = false, fraction = 10_001f / 100_000, resumeMillis = 10_001),
+        Case("video under 10 s", ContentType.VIDEO, 10_000, 600_000, finished = false, fraction = 10_000f / 600_000),
+        Case("video past 10 s resumes", ContentType.VIDEO, 10_001, 600_000, finished = false, fraction = 10_001f / 600_000, resumeMillis = 10_001),
+        Case("video past 90 % starts over", ContentType.VIDEO, 540_000, 600_000, finished = false, fraction = 0.9f),
+        Case("song under 5 min starts over", ContentType.MUSIC, 60_000, 240_000, finished = false, fraction = 0.25f),
+        Case("podcast of 5 min resumes", ContentType.PODCAST, 60_000, 300_000, finished = false, fraction = 0.2f, resumeMillis = 60_000),
         Case("video unknown length", ContentType.PODCAST, 50_000, null, finished = false, fraction = null, resumeMillis = 50_000),
         Case("video not started", ContentType.MUSIC, 0, 60_000, finished = false, fraction = null),
         Case("video flagged finished", ContentType.VIDEO, 95_000, 100_000, flag = true, finished = true, fraction = 1f),

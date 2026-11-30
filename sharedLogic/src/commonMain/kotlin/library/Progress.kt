@@ -16,7 +16,10 @@ public interface Progress {
     /** 0..1 for a progress bar: 1 when [finished]; null when there is nothing to show yet. */
     public val fraction: Float?
 
-    /** Where to start playing, in milliseconds: 0 when finished, live, a comic, or under [RESUME_MIN_MILLIS]. */
+    /**
+     * Where to start playing, in milliseconds: 0 when finished, live, a comic, under [RESUME_MIN_MILLIS], past [RESUME_MAX_FRACTION] of the
+     * length, or for an item shorter than [RESUME_MIN_LENGTH_MILLIS] (a song or a clip plays again from the start).
+     */
     public val resumeMillis: Long
 
     /** The page to open a comic on (0-based): 0 when finished, never opened or not a comic. */
@@ -47,7 +50,9 @@ private class TimeProgress(val type: ContentType, val position: Long, val durati
         duration != null && duration > 0 && position > 0 -> (position.toFloat() / duration).coerceIn(0f, 1f)
         else -> null
     }
-    override val resumeMillis: Long = if (!type.resumes || finished || position <= RESUME_MIN_MILLIS) 0 else position
+    override val resumeMillis: Long = if (!type.resumes || finished || position <= RESUME_MIN_MILLIS || tooShortOrNearEnd()) 0 else position
+
+    private fun tooShortOrNearEnd(): Boolean = duration != null && duration > 0 && (duration < RESUME_MIN_LENGTH_MILLIS || position >= duration * RESUME_MAX_FRACTION)
     override val resumePage: Int = 0
     override val pageLabel: PageLabel? = null
 }

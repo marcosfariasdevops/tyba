@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSorts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentSurfaces
@@ -84,6 +85,8 @@ internal class CommentsUi(
     val offered: List<CommentSort> = emptyList(),
     /** True while it is not yet known whether the item has comments below, or their orders are still loading. */
     val belowPending: Boolean = false,
+    /** Why there are no comments below, once known: the source has none, the item is live, or a switch turned them off; null while they show or are pending. */
+    val belowOff: SurfaceOff? = null,
 ) {
     /** The control on the bar: only for items with chat or time-synced comments. */
     val available get() = chatOn || timedOn
@@ -123,6 +126,7 @@ internal fun rememberCommentsUi(library: Library, n: NowPlaying?, mode: Comments
         chatOn, timedOn, mode, chat.takeIf { chatOn }, track, below,
         order = order, onOrder = { o -> setScope.launch { library.set(CommentOrderPref, o) } }, offered = offered,
         belowPending = n != null && (known == null || (belowOn && sorts == null)),
+        belowOff = known?.below?.off,
     )
 }
 
