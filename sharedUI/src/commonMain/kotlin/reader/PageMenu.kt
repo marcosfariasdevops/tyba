@@ -33,12 +33,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_copy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_share
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /** The page [page] of a chapter as PNG bytes, decoded at its own size; null when it cannot be loaded or encoded. */
-internal suspend fun pagePng(loader: ImageLoader, context: PlatformContext, page: PageImage, headers: Map<String, String>): ByteArray? = withContext(Dispatchers.Default) {
+internal suspend fun pagePng(loader: ImageLoader, context: PlatformContext, page: PageImage, headers: Map<String, String>, dispatcher: CoroutineDispatcher = Dispatchers.Default): ByteArray? = withContext(dispatcher) {
     runCatching {
         val result = loader.execute(pageRequest(context, page, headers).newBuilder().size(Size.ORIGINAL).build())
         (result as? SuccessResult)?.image?.toBitmap()?.let(::encodePng)

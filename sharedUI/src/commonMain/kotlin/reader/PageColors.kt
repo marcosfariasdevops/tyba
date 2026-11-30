@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 
 // why: the luminance weights of Rec. 601, as the Android saturation matrix uses
+private const val ROW_SIZE = 5
+private const val MATRIX_SIZE = 20
+private const val ALPHA_ROW = 15
 private val GRAY = floatArrayOf(0.299f, 0.587f, 0.114f)
 
 /**
@@ -27,7 +30,10 @@ internal fun pageColorMatrix(grayscale: Boolean, invert: Boolean): FloatArray? {
             }
         }
     }
-    return floatArrayOf(*row(0), *row(1), *row(2), 0f, 0f, 0f, 1f, 0f)
+    val matrix = FloatArray(MATRIX_SIZE)
+    for (channel in 0..2) row(channel).copyInto(matrix, channel * ROW_SIZE)
+    matrix[ALPHA_ROW + 3] = 1f
+    return matrix
 }
 
 internal fun pageColorFilter(grayscale: Boolean, invert: Boolean): ColorFilter? = pageColorMatrix(grayscale, invert)?.let { ColorFilter.colorMatrix(ColorMatrix(it)) }
