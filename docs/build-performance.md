@@ -42,11 +42,13 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One check job runs the commit lint, gitleaks and the doc check, then `./gradlew --continue check coverageRatchet`. It stays one job:
+One check job runs the commit lint, gitleaks and the doc check, then the static step (`./gradlew --continue spotlessCheck detektChecks`) and `./gradlew --continue check coverageRatchet`; a `WIP:` pull request stops after the doc check ([ADR 0122](adr/0122-ci-skips-gradle-on-wip-and-master-pushes.md)). It stays one job:
 
 - The runner has one slot (`capacity: 1`), so separate jobs run one after another. Each would start its own container, check out, install the tools and configure Gradle again, without the daemon the first step left behind.
 - `ci / check (pull_request)` is the required check on `dev` and `master`. A path filter that skips it leaves pull requests waiting on a check that never reports.
 - With the tests cached, a job only runs the tests of the modules a change touches, which is what a split per module would have given.
+
+- The static step runs in the same job and daemon as `check`, so it costs no extra container or configuration, and `check` finds its tasks up to date.
 
 Split it again if the runner gets more slots and the memory for them.
 
