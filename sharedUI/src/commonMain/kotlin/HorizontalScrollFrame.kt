@@ -114,13 +114,21 @@ internal fun HorizontalScrollFrame(state: ScrollableState, modifier: Modifier = 
         content()
         val (back, forward) = edgeButtons(hovered, state.canScrollBackward, state.canScrollForward)
         if (back) {
-            FilledTonalIconButton({ scope.launch { state.animateScrollBy(-pageDistance(width)) } }, Modifier.align(Alignment.CenterStart).padding(horizontal = Spacing.xs)) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.row_scroll_back))
+            Box(Modifier.align(Alignment.CenterStart).padding(horizontal = Spacing.xs)) {
+                Tip(stringResource(Res.string.row_scroll_back)) {
+                    FilledTonalIconButton({ scope.launch { state.animateScrollBy(-pageDistance(width)) } }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.row_scroll_back))
+                    }
+                }
             }
         }
         if (forward) {
-            FilledTonalIconButton({ scope.launch { state.animateScrollBy(pageDistance(width)) } }, Modifier.align(Alignment.CenterEnd).padding(horizontal = Spacing.xs)) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.row_scroll_forward))
+            Box(Modifier.align(Alignment.CenterEnd).padding(horizontal = Spacing.xs)) {
+                Tip(stringResource(Res.string.row_scroll_forward)) {
+                    FilledTonalIconButton({ scope.launch { state.animateScrollBy(pageDistance(width)) } }) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.row_scroll_forward))
+                    }
+                }
             }
         }
     }

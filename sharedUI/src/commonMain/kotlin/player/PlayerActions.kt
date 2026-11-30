@@ -293,7 +293,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                 }
             }
             Box {
-                IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) }
+                Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
                 ItemMenu(more, { more = false }, n.item, creatorLink = false)
             }
         }

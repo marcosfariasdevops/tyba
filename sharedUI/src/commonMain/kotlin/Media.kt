@@ -436,11 +436,15 @@ internal fun Thumbnail(
         }
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
         if (broken) {
-            IconButton(onClick = {
-                attempt = attempt.tapped()
-                loadKey++
-            }, Modifier.align(Alignment.Center)) {
-                Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+            Box(Modifier.align(Alignment.Center)) {
+                Tip(stringResource(Res.string.a11y_media_thumbnail_retry)) {
+                    IconButton(onClick = {
+                        attempt = attempt.tapped()
+                        loadKey++
+                    }) {
+                        Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+                    }
+                }
             }
         }
     }

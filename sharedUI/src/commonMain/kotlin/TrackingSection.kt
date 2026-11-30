@@ -443,7 +443,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
                 Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) }
+                Tip(more) { IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) } }
                 DropdownMenu(menu, { menu = false }) {
                     TrackStatus.entries.forEach { s ->
                         DropdownMenuItem(

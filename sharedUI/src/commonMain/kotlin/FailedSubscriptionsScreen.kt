@@ -86,7 +86,7 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
                                 }
                             }) { Text(stringResource(Res.string.failed_retry)) }
                             Box {
-                                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) }
+                                Tip(stringResource(Res.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) } }
                                 DropdownMenu(menu, { menu = false }) {
                                     DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, {
                                         menu = false

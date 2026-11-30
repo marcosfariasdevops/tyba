@@ -664,7 +664,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
                             trailingIcon = if (draft.query.isEmpty()) {
                                 null
                             } else {
-                                { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } }
+                                { Tip(stringResource(Res.string.common_clear)) { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } }
                             },
                             singleLine = true,
                         )
