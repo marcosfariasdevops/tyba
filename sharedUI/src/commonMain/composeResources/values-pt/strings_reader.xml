@@ -85,6 +85,9 @@
     <string name="reader_grayscale_hint">Mostra as páginas em cinza</string>
     <string name="reader_invert">Inverter cores</string>
     <string name="reader_invert_hint">Mostra as páginas com as cores invertidas, para ler no escuro</string>
+    <string name="reader_brightness">Brilho</string>
+    <string name="reader_brightness_screen_hint">Muda o brilho da tela enquanto você lê; ao sair do leitor ele volta ao que era</string>
+    <string name="reader_brightness_dim_hint">Escurece as páginas; o desktop não consegue mudar o brilho da tela</string>
     <string name="reader_dim">Escurecer</string>
     <string name="reader_dim_hint">Escurece as páginas sem mudar o brilho da tela</string>
     <string name="reader_dim_off">Desligado</string>

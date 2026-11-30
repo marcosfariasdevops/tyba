@@ -85,6 +85,9 @@
     <string name="reader_grayscale_hint">以灰色显示页面</string>
     <string name="reader_invert">反色</string>
     <string name="reader_invert_hint">以反转的颜色显示页面，适合在黑暗中阅读</string>
+    <string name="reader_brightness">亮度</string>
+    <string name="reader_brightness_screen_hint">阅读时调整屏幕亮度;离开阅读器后恢复原样</string>
+    <string name="reader_brightness_dim_hint">调暗页面;桌面端无法调整屏幕亮度</string>
     <string name="reader_dim">调暗</string>
     <string name="reader_dim_hint">在不改变屏幕亮度的情况下调暗页面</string>
     <string name="reader_dim_off">关闭</string>
