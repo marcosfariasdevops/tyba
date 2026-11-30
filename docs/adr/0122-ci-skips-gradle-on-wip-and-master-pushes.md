@@ -14,7 +14,7 @@ On 2026-11-29 (CI runs 736 to 792) about 200 of 352 Gradle minutes went to work 
 - A WIP pull request shows a green required check that did not build. It must not be merged before it is retitled and the full run passes; review and the merge rule hold this, not a tool.
 - `master` has no push run, so gitleaks scans pull request commits only; branch protection keeps commits from reaching `master` without a pull request.
 - A static finding stops the job before the tests, so a run reports static findings or test results, not both.
-- `edited` also fires on a description edit; with the tests cached that rerun costs minutes.
+- Forgejo sends one `edited` event per changed field (title, description), so on `edited` the Gradle steps run only when the edit takes `WIP:` off the title; a description edit or another retitle runs the seconds-long checks only.
 
 ## Alternatives
 - A draft flag instead of the title: Forgejo marks a draft pull request by its `WIP:` title prefix, so the title is the draft flag.
