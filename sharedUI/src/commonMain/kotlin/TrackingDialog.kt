@@ -180,6 +180,7 @@ internal fun LibraryDialog(
     start: TrackedWork,
     isNew: Boolean,
     followed: Boolean,
+    canFollow: Boolean = true,
     scale: ScoreScale,
     today: String,
     tags: List<String>,
@@ -188,7 +189,7 @@ internal fun LibraryDialog(
     onDismiss: () -> Unit,
 ) {
     var row by remember { mutableStateOf(start) }
-    var follow by remember { mutableStateOf(followed || isNew) }
+    var follow by remember { mutableStateOf(canFollow && (followed || isNew)) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -208,14 +209,16 @@ internal fun LibraryDialog(
             Spacer(Modifier.height(Spacing.sm))
             DetailItems(row, { picking = it }) { row = it }
             HorizontalDivider()
-            ListItem(
-                { Text(stringResource(Res.string.tracking_follow)) },
-                Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
-                supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
-                leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
-                trailingContent = { Switch(follow, null) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
+            if (canFollow) {
+                ListItem(
+                    { Text(stringResource(Res.string.tracking_follow)) },
+                    Modifier.toggleable(follow, role = Role.Switch) { follow = it }.padding(horizontal = Spacing.sm),
+                    supportingContent = { Text(stringResource(Res.string.tracking_follow_hint)) },
+                    leadingContent = { Icon(Icons.Outlined.NotificationsActive, null) },
+                    trailingContent = { Switch(follow, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
+            }
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically) {

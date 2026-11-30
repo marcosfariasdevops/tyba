@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -123,8 +124,14 @@ public data class GroupedSubscriptions(
     public fun countOf(groupId: Long): Int = membersOf(groupId).size
 }
 
-/** The name to show for [source]: [rssLabel] for RSS, else the installed extension's name, else [missing] (the id unless the screen has its own "missing" text). */
-public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source): String = if (source == RSS_SOURCE) rssLabel else extensions.firstOrNull { it.id == source }?.name ?: missing
+/** The name to show for [source]: [rssLabel] for RSS, [localLabel] for books on this device, else the installed extension's name, else [missing] (the id unless the screen has its own "missing" text). */
+public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source, localLabel: String = "On this device"): String = if (source == RSS_SOURCE) {
+    rssLabel
+} else if (source == LOCAL_SOURCE) {
+    localLabel
+} else {
+    extensions.firstOrNull { it.id == source }?.name ?: missing
+}
 
 /** Why a channel is in a group. */
 public enum class GroupReason { MATCHED, ADDED }

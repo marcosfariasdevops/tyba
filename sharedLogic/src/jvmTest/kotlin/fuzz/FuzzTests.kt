@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
 
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import com.code_intelligence.jazzer.junit.FuzzTest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
@@ -98,5 +100,12 @@ class TranscriptFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun transcriptJsonToWebVtt(data: FuzzedDataProvider) {
         rejecting(SubtitleConversionFailed::class) { transcriptJsonToWebVtt(data.consumeRemainingAsString()) }
+    }
+}
+
+class ParseEpubPackageFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun readEpubPackage(data: FuzzedDataProvider) {
+        rejecting(BookRejected::class) { readEpubPackage(data.consumeRemainingAsBytes()).use { p -> p.spine.forEach { p.text(it) } } }
     }
 }

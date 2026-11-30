@@ -241,7 +241,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
 }
 
 @Composable
-private fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
+internal fun <T : Any> WorkChoice(library: Library, chapter: PlayItem, pref: Pref<T>, title: StringResource, hint: StringResource?, options: List<T>, label: (T) -> StringResource) {
     val state = rememberReaderPref(library, pref, chapter)
     Choice(stringResource(title), hint?.let { stringResource(it) }, options, state.value, label, state::set)
 }
@@ -264,7 +264,7 @@ private fun Toggle(title: String, hint: String, checked: Boolean, onChange: (Boo
 }
 
 @Composable
-private fun <T> Choice(title: String, hint: String?, options: List<T>, selected: T, label: (T) -> StringResource, onPick: (T) -> Unit) {
+internal fun <T> Choice(title: String, hint: String?, options: List<T>, selected: T, label: (T) -> StringResource, onPick: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = Spacing.lg)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

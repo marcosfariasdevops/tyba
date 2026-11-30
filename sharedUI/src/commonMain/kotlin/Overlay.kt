@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
 
-/** A surface drawn over the whole app (ADR 0050): the expanded player and the comic reader. */
+/** A surface drawn over the whole app (ADR 0050): the expanded player, the comic reader and the book reader. */
 internal interface Overlay {
     val isOpen: Boolean
     fun close()
@@ -20,7 +20,7 @@ internal class Overlays(private vararg val all: Overlay) {
     fun closeAll() = all.forEach { if (it.isOpen) it.close() }
 
     /** The player and the reader of [player], as the app wires them. */
-    constructor(player: PlayerUi) : this(PlayerOverlay(player), ReaderOverlay(player))
+    constructor(player: PlayerUi) : this(PlayerOverlay(player), ReaderOverlay(player), BookReaderOverlay(player))
 }
 
 internal class PlayerOverlay(private val player: PlayerUi) : Overlay {
@@ -38,5 +38,12 @@ internal class ReaderOverlay(private val player: PlayerUi) : Overlay {
     override val isOpen get() = player.reading != null
     override fun close() {
         player.reading = null
+    }
+}
+
+internal class BookReaderOverlay(private val player: PlayerUi) : Overlay {
+    override val isOpen get() = player.readingBook != null
+    override fun close() {
+        player.readingBook = null
     }
 }

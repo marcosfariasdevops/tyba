@@ -191,7 +191,7 @@ private suspend fun Library.trackerPushWorks(service: TrackerService): List<Push
         val comic = when (work.type) {
             ContentType.COMIC -> true
             ContentType.VIDEO, ContentType.LIVE -> false
-            ContentType.MUSIC, ContentType.PODCAST -> return@mapNotNull null
+            ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK -> return@mapNotNull null
         }
         PushWork(key, work, link.id, comic)
     }.sortedBy { it.key }

@@ -100,6 +100,15 @@ class ItemActionsTest {
         assertTrue(actions.none { it is ItemAction.PlayNext || it is ItemAction.Queue || it is Builtin })
     }
 
+    @Test fun aBookOffersTheReadingMenuOfAComic() {
+        val actions = itemActions(item(ContentType.BOOK), ItemContext.Menu(queue = true), ItemState(canHide = true, downloadKnown = true))
+        assertEquals(
+            listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.Watched(false), Download(DownloadOffer.AVAILABLE), ItemAction.OpenInBrowser),
+            actions,
+        )
+        assertTrue(actions.none { it is ItemAction.PlayNext || it is ItemAction.Queue || it is Builtin })
+    }
+
     @Test fun anUnavailableChapterOffersOnlyWhatWorksOnItsPage() {
         val unavailable = item(ContentType.COMIC).copy(unavailable = "Removed")
         assertEquals(

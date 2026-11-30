@@ -21,6 +21,7 @@
     <string name="tracking_relistening">Reouvindo</string>
     <string name="tracking_type_series">Séries</string>
     <string name="tracking_type_comics">Quadrinhos</string>
+    <string name="tracking_type_books">Livros</string>
     <string name="tracking_type_podcasts">Podcasts</string>
     <string name="tracking_sort">Ordenar</string>
     <string name="tracking_sort_updated">Última atualização</string>
@@ -57,6 +58,7 @@
     <string name="tracking_scale_podcast">Podcasts</string>
     <string name="tracking_scale_music">Música</string>
     <string name="tracking_scale_comic">Quadrinhos</string>
+    <string name="tracking_scale_book">Livros</string>
     <string name="tracking_scale_hint">Como as notas aparecem e são dadas, para cada tipo de mídia</string>
     <string name="tracking_scale_10">10 pontos</string>
     <string name="tracking_scale_10d">10 pontos com decimais</string>

@@ -21,6 +21,7 @@
     <string name="tracking_relistening">Relistening</string>
     <string name="tracking_type_series">Series</string>
     <string name="tracking_type_comics">Comics</string>
+    <string name="tracking_type_books">Books</string>
     <string name="tracking_type_podcasts">Podcasts</string>
     <string name="tracking_sort">Sort</string>
     <string name="tracking_sort_updated">Last update</string>
@@ -57,6 +58,7 @@
     <string name="tracking_scale_podcast">Podcasts</string>
     <string name="tracking_scale_music">Music</string>
     <string name="tracking_scale_comic">Comics</string>
+    <string name="tracking_scale_book">Books</string>
     <string name="tracking_scale_hint">How scores show and are entered, for each kind of media</string>
     <string name="tracking_scale_10">10 points</string>
     <string name="tracking_scale_10d">10 points with decimals</string>

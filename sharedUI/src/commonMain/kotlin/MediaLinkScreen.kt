@@ -77,7 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
@@ -91,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
@@ -425,7 +425,7 @@ private fun ContinueRow(library: Library, continues: List<MemberContinue>, inset
                     item.entry?.let { entryLabel(Terms.of(type), it.section, it.number) },
                     pageProgress(progress[item.itemId]),
                 ).joinToString(" · ")
-                val comic = item.type.opensIn == OpensIn.READER
+                val comic = item.type.readable
                 HeaderButton(if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { player.open(item) }, HeaderButtonStyle.TONAL)
             }
         }
