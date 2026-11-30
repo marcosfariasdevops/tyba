@@ -13,6 +13,10 @@ public const val HISTORY_PAUSED: String = "history.paused"
 internal const val RESUME_MIN_MILLIS: Long = 10_000
 internal const val FINISHED_FRACTION: Double = 0.95
 
+// why: a resume point in the closing credits or a few seconds into a song is never where the user wants to be; past these an item starts over
+internal const val RESUME_MIN_LENGTH_MILLIS: Long = 5 * 60_000
+internal const val RESUME_MAX_FRACTION: Double = 0.9
+
 public fun resumePositionOf(entry: HistoryEntry?): Long = entry?.progress?.resumeMillis ?: 0
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
@@ -83,7 +87,7 @@ public suspend fun Library.resumePart(item: PlayItem, partIds: List<String>): St
     return if (db.partProgress().get(item.source, item.itemId, id)?.finished == true) partIds.getOrElse(i + 1) { id } else id
 }
 
-/** Like resumePositionOf, for one part (0 when finished or under RESUME_MIN_MILLIS). */
+/** Like resumePositionOf, for one part (the same rules as [Progress.resumeMillis]). */
 public suspend fun Library.resumePartPosition(item: PlayItem, partId: String): Long = db.partProgress().get(item.source, item.itemId, partId)?.progress(item.type)?.resumeMillis ?: 0
 
 public suspend fun Library.resumePosition(item: PlayItem): Long = (db.history().get(item.source, item.itemId)?.progress ?: Progress.none(item.type)).resumeMillis

@@ -17,9 +17,13 @@ class HistoryTest {
 
     @Test fun resumeBoundaries() {
         assertEquals(0, resumePositionOf(null))
-        assertEquals(0, resumePositionOf(entry(10_000, 100_000)))
-        assertEquals(10_001, resumePositionOf(entry(10_001, 100_000)))
-        assertEquals(0, resumePositionOf(entry(95_000, 100_000, finished = true)))
+        assertEquals(0, resumePositionOf(entry(10_000, 600_000)))
+        assertEquals(10_001, resumePositionOf(entry(10_001, 600_000)))
+        assertEquals(0, resumePositionOf(entry(570_000, 600_000, finished = true)))
+        assertEquals(0, resumePositionOf(entry(540_000, 600_000)))
+        assertEquals(539_999, resumePositionOf(entry(539_999, 600_000)))
+        assertEquals(0, resumePositionOf(entry(60_000, 299_999)))
+        assertEquals(60_000, resumePositionOf(entry(60_000, 300_000)))
         assertEquals(50_000, resumePositionOf(entry(50_000, null)))
         assertTrue(Progress.reached(ContentType.VIDEO, 95_000, 100_000))
         assertFalse(Progress.reached(ContentType.VIDEO, 94_999, 100_000))
@@ -29,9 +33,9 @@ class HistoryTest {
 
     @Test fun recordAndResume() = runTest {
         val lib = testLibrary(now = 5)
-        lib.recordProgress(item(), 50_000, 100_000, live = false)
+        lib.recordProgress(item(), 50_000, 600_000, live = false)
         assertEquals(50_000, lib.resumePosition(item()))
-        lib.recordProgress(item(), 96_000, 100_000, live = false)
+        lib.recordProgress(item(), 576_000, 600_000, live = false)
         assertTrue(lib.db.history().get("rss", "a")!!.finished)
         assertEquals(0, lib.resumePosition(item()))
         lib.recordProgress(item(), 1_000, 100_000, live = false)
@@ -100,14 +104,14 @@ class HistoryTest {
 
     @Test fun aPartUnderTheResumeThresholdStartsOver() = runTest {
         val lib = testLibrary()
-        lib.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 5_000, 100_000)
+        lib.recordPartProgress(item(), PartRef("p1", 1, 3, "parts"), 5_000, 600_000)
         assertEquals(0, lib.resumePartPosition(item(), "p1"))
     }
 
     @Test fun partProgress() = runTest {
         val lib = testLibrary()
         val ids = listOf("p1", "p2", "p3")
-        lib.recordPartProgress(item(), PartRef("p2", 2, 3, "parts"), 50_000, 100_000)
+        lib.recordPartProgress(item(), PartRef("p2", 2, 3, "parts"), 50_000, 600_000)
         val row = lib.db.history().get("rss", "a")!!
         assertEquals(listOf("p2", 2, 3, "parts"), listOf(row.partId, row.partIndex, row.partCount, row.partsKind))
         assertFalse(row.finished)
