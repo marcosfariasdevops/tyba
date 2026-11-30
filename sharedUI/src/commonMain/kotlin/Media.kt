@@ -600,13 +600,14 @@ internal fun ItemMenu(
     var saving by remember { mutableStateOf(false) }
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
-    val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
     val touch = !LocalShell.current.rail || !LocalDesktop.current
     val run: (ItemOffer) -> Unit = {
         onDismiss()
         perform(it)
     }
     if (expanded) {
+        // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
+        val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         if (touch) {
             ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
         } else {
