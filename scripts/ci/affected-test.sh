@@ -60,6 +60,18 @@ expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
 expect "desktopApp/x.kt
 docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
 
+# A path with a space is one path
+expect "docs/a b.md" ""
+
+# A move lists both modules (git diff --no-renames)
+tmp=$(mktemp -d)
+git init -q "$tmp" && mkdir -p "$tmp/harness" "$tmp/desktopApp" && echo x > "$tmp/harness/A.kt"
+git -C "$tmp" add . && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm a --no-verify
+git -C "$tmp" mv harness/A.kt desktopApp/A.kt && git -C "$tmp" -c user.name=t -c user.email=t@t commit -qm b --no-verify
+moved=$(git -C "$tmp" diff --no-renames --name-only HEAD~1 HEAD | sh scripts/ci/affected.sh - | sed -n 's/^check=//p')
+rm -rf "$tmp"
+[ "$moved" = ":testing:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
+
 # The static step names the same modules
 static=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^static=//p')
 [ "$static" = ":testing:spotlessCheck :testing:detektChecks :desktopApp:spotlessCheck :desktopApp:detektChecks" ] || { echo "FAIL static: $static"; failed=1; }

@@ -41,10 +41,15 @@ deps() {
     return 0
 }
 
-if [ "$1" = - ]; then changed=$(cat); else changed=$(git diff --name-only "$1"); fi
+# why: --no-renames lists both sides of a move, so the module a file leaves is checked too
+if [ "$1" = - ]; then changed=$(cat); else changed=$(git diff --no-renames --name-only "$1"); fi
 
 hit=
-for path in $changed; do hit="$hit $(touches "$path")"; done
+while IFS= read -r path; do
+    [ -n "$path" ] && hit="$hit $(touches "$path")"
+done <<END
+$changed
+END
 
 case " $hit " in
     *" all "*)
