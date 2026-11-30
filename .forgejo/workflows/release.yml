@@ -43,7 +43,7 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$ks"
           # why: the signingConfig needs the key's alias; the keystore holds the one release key, so it is read from there
           TYBA_APK_ALIAS=$(keytool -list -keystore "$ks" -storepass "$TYBA_APK_PASS" | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
-          TYBA_APK_KS="$ks" TYBA_APK_ALIAS="$TYBA_APK_ALIAS" ./gradlew -q :androidApp:releaseApks
+          TYBA_APK_KS="$ks" TYBA_APK_ALIAS="$TYBA_APK_ALIAS" ./gradlew -q -PappVersion="$(sh scripts/release/version.sh)" :androidApp:releaseApks
           mkdir -p dist && cp androidApp/build/apk/*.apk dist/
       - name: windows-macos
         run: |
