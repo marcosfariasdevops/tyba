@@ -4,65 +4,106 @@ import com.sun.jna.NativeLibrary
 import com.sun.jna.Pointer
 import java.io.File
 
-/**
- * A second, hidden libmpv that only opens the local clips [MpvFrames] cuts from the playing mpv's cache (ADR 0132): no video output,
- * no audio, frames scaled to [PREVIEW_WIDTH] px before the screenshot. Created on first use; one call at a time.
- */
-internal class LibMpvPreviewDecoder :
-    PreviewDecoder,
-    AutoCloseable {
+/** An mpv event: its id and, for an end-file event, the reason the file ended. */
+internal data class MpvEvent(val id: Int, val endReason: Int? = null)
+
+/** The libmpv client calls of one handle that [LibMpvPreviewDecoder] makes; tests replace it. */
+internal interface PreviewMpv {
+    /** Creates and initializes the handle with [options]; false when libmpv is missing or refuses them. */
+    fun open(options: Map<String, String>): Boolean
+
+    /** Runs an input command; false when mpv rejects it. */
+    fun command(c: String): Boolean
+
+    /** The next event within [timeoutSeconds]; id [MPV_EVENT_NONE] when none came. */
+    fun nextEvent(timeoutSeconds: Double): MpvEvent
+
+    fun close()
+}
+
+internal const val MPV_EVENT_NONE = 0
+internal const val MPV_EVENT_END_FILE = 7
+internal const val MPV_EVENT_PLAYBACK_RESTART = 21
+internal const val MPV_END_FILE_ERROR = 4
+
+/** [PreviewMpv] over libmpv through JNA. */
+internal class JnaPreviewMpv : PreviewMpv {
     // why: mpv_kmp keeps its binding internal; every package points jna.library.path at the libmpv it loads (mpv-2.dll on Windows)
     private val lib by lazy { listOf("mpv", "mpv-2").firstNotNullOfOrNull { runCatching { NativeLibrary.getInstance(it) }.getOrNull() } }
     private var handle: Pointer? = null
 
     private fun call(name: String, vararg args: Any): Int = checkNotNull(lib).getFunction(name).invokeInt(args)
-    private fun event(h: Pointer, timeoutSeconds: Double): Pointer = checkNotNull(lib).getFunction("mpv_wait_event").invokePointer(arrayOf(h, timeoutSeconds))
 
-    private fun open(): Pointer? {
-        handle?.let { return it }
-        val h = lib?.getFunction("mpv_create")?.invokePointer(emptyArray()) ?: return null
-        OPTIONS.forEach { (k, v) -> call("mpv_set_option_string", h, k, v) }
+    override fun open(options: Map<String, String>): Boolean {
+        val h = lib?.getFunction("mpv_create")?.invokePointer(emptyArray()) ?: return false
+        options.forEach { (k, v) -> call("mpv_set_option_string", h, k, v) }
         if (call("mpv_initialize", h) < 0) {
             call("mpv_terminate_destroy", h)
-            return null
+            return false
         }
         handle = h
-        return h
+        return true
     }
 
-    override fun firstFrame(video: File, out: File): Boolean {
-        val h = open() ?: return false
-        drain(h)
-        if (call("mpv_command_string", h, "loadfile ${quoted(video.path)}") < 0) return false
-        val shot = firstPicture(h) && call("mpv_command_string", h, "screenshot-to-file ${quoted(out.path)} video") >= 0
-        // why: stopping frees the decoder and its frames between hovers (85 MB resident while a 1080p clip stays open, 25 MB after a stop)
-        call("mpv_command_string", h, "stop")
-        return shot
-    }
+    override fun command(c: String): Boolean = handle?.let { call("mpv_command_string", it, c) >= 0 } ?: false
 
-    private fun drain(h: Pointer) {
-        var id: Int
-        do {
-            id = event(h, 0.0).getInt(0)
-        } while (id != EVENT_NONE)
-    }
-
-    // why: paused, mpv decodes the first picture and then reports the playback restart; a clip with no picture ends with an error instead
-    private fun firstPicture(h: Pointer): Boolean {
-        val deadline = System.nanoTime() + TIMEOUT_NANOS
-        while (System.nanoTime() < deadline) {
-            val event = event(h, WAIT_SECONDS)
-            when (event.getInt(0)) {
-                EVENT_PLAYBACK_RESTART -> return true
-                EVENT_END_FILE -> if (event.getPointer(EVENT_DATA_OFFSET)?.getInt(0) == END_FILE_ERROR) return false
-            }
-        }
-        return false
+    override fun nextEvent(timeoutSeconds: Double): MpvEvent {
+        val h = handle ?: return MpvEvent(MPV_EVENT_NONE)
+        val event = checkNotNull(lib).getFunction("mpv_wait_event").invokePointer(arrayOf(h, timeoutSeconds))
+        val id = event.getInt(0)
+        // why: mpv_event is {int event_id; int error; uint64 reply_userdata; void *data}, and mpv_event_end_file starts with its int reason
+        return MpvEvent(id, if (id == MPV_EVENT_END_FILE) event.getPointer(EVENT_DATA_OFFSET)?.getInt(0) else null)
     }
 
     override fun close() {
         handle?.let { call("mpv_terminate_destroy", it) }
         handle = null
+    }
+
+    private companion object {
+        const val EVENT_DATA_OFFSET = 16L
+    }
+}
+
+/**
+ * A second, hidden libmpv that only opens the local clips [MpvFrames] cuts from the playing mpv's cache (ADR 0132): no video output,
+ * no audio, frames scaled to [PREVIEW_WIDTH] px before the screenshot. Opened on first use; one call at a time.
+ */
+internal class LibMpvPreviewDecoder(private val mpv: PreviewMpv = JnaPreviewMpv(), private val nanoTime: () -> Long = System::nanoTime) :
+    PreviewDecoder,
+    AutoCloseable {
+    private var opened = false
+
+    override fun firstFrame(video: File, out: File): Boolean {
+        if (!opened) opened = mpv.open(OPTIONS)
+        if (!opened) return false
+        drain()
+        if (!mpv.command("loadfile ${quoted(video.path)}")) return false
+        val shot = firstPicture() && mpv.command("screenshot-to-file ${quoted(out.path)} video")
+        // why: stopping frees the decoder and its frames between hovers (85 MB resident while a 1080p clip stays open, 25 MB after a stop)
+        mpv.command("stop")
+        return shot
+    }
+
+    // why: the previous clip's stop leaves its end-file event queued
+    private fun drain() {
+        while (mpv.nextEvent(0.0).id != MPV_EVENT_NONE) continue
+    }
+
+    // why: paused, mpv decodes the first picture and then reports the playback restart; a clip with no picture ends with an error instead
+    private fun firstPicture(): Boolean {
+        val deadline = nanoTime() + TIMEOUT_NANOS
+        while (nanoTime() < deadline) {
+            val event = mpv.nextEvent(WAIT_SECONDS)
+            if (event.id == MPV_EVENT_PLAYBACK_RESTART) return true
+            if (event.id == MPV_EVENT_END_FILE && event.endReason == MPV_END_FILE_ERROR) return false
+        }
+        return false
+    }
+
+    override fun close() {
+        if (opened) mpv.close()
+        opened = false
     }
 
     private companion object {
@@ -91,13 +132,6 @@ internal class LibMpvPreviewDecoder :
             "demuxer-max-bytes" to "${4 * 1024 * 1024}",
             "demuxer-max-back-bytes" to "0",
         )
-        const val EVENT_NONE = 0
-        const val EVENT_END_FILE = 7
-        const val EVENT_PLAYBACK_RESTART = 21
-
-        // why: mpv_event is {int event_id; int error; uint64 reply_userdata; void *data}, and mpv_event_end_file starts with its int reason
-        const val EVENT_DATA_OFFSET = 16L
-        const val END_FILE_ERROR = 4
         const val WAIT_SECONDS = 0.05
         const val TIMEOUT_NANOS = 1_000_000_000L
     }
