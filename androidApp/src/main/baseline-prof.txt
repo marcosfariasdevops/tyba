@@ -1,0 +1,4 @@
+# why: the generator runs on an emulator with an empty library, so it never draws a card (MediaCard, PostCard, shelves); this keeps
+# the whole UI module compiled ahead of time, which is what scrolling the Feed on a low-end tablet needs (#434, #271)
+HSPLio/gitlab/marcosfariasdev/tyba/sharedui/**;->**(**)**
+Lio/gitlab/marcosfariasdev/tyba/sharedui/**;
