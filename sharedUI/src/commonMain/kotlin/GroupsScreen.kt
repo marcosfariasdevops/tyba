@@ -555,14 +555,14 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
 
 /** The editor of group [groupId] (a new one when null) with a draft of its own; [onDone] runs after saving, [onLeave] is the back arrow. */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone, modifier: Modifier = Modifier) {
+fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
     val draft = rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(groupId) }
-    GroupEditor(library, draft, onDone, onLeave, modifier)
+    GroupEditor(library, draft, onDone, modifier, onLeave)
 }
 
 /** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
 @Composable
-internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone, modifier: Modifier = Modifier) {
+internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())

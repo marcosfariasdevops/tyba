@@ -172,7 +172,7 @@ internal fun duration(s: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}, modifier: Modifier = Modifier) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}) {
     val search = rememberBarSearch()
     val scopeState = rememberLibraryScope(library)
     val filter = scopeState.scope

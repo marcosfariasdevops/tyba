@@ -275,7 +275,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false, modifier: Modifier = Modifier) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
