@@ -13,7 +13,7 @@ public sealed interface Opening {
     /** The reader opens the chapter on its saved page. */
     public data object Read : Opening
 
-    /** The book reader opens the entry at its saved offset (ADR 0123). */
+    /** The book reader opens the entry at its saved offset (ADR 0124). */
     public data object ReadBook : Opening
 
     /** The page of the series the card stands for; nothing plays. */

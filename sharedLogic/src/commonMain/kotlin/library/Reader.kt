@@ -70,7 +70,7 @@ public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone",
 /** The mode the user picked for one work; null (the default) means none yet. */
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> = Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
-/** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104, ADR 0123). */
+/** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104, ADR 0124). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
     BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref,

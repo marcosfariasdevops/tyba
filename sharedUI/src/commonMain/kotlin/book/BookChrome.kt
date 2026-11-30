@@ -53,7 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 /** The share of [length] that [offset] has read, 0 to 100. */
 internal fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (ADR 0050 overlays, ADR 0123): back, the work and the chapter. */
+/** The top bar over a book (ADR 0050 overlays, ADR 0124): back, the work and the chapter. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookTopBar(workTitle: String, chapterTitle: String?, onClose: () -> Unit, modifier: Modifier = Modifier) {

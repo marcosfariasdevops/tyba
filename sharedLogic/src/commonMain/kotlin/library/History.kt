@@ -36,7 +36,7 @@ public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pa
 public suspend fun Library.resumePage(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
 
 /**
- * Records that the book entry [item] is open at text offset [offset] of its [length] (ADR 0123): the row's position and duration hold
+ * Records that the book entry [item] is open at text offset [offset] of its [length] (ADR 0124): the row's position and duration hold
  * them ([HistoryEntry.textOffset]). [atEnd]: the end of the text is on screen, which finishes the entry. Same rules as [recordProgress].
  */
 public suspend fun Library.recordBookProgress(item: PlayItem, offset: Int, length: Int, atEnd: Boolean) {
@@ -173,7 +173,7 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().obs
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
     val timed = item.type.hasDuration
-    // why: a comic's or a book's duration column is its page count or text length (ADR 0069, ADR 0123), never a length in seconds, and its position is the last page or the last character
+    // why: a comic's or a book's duration column is its page count or text length (ADR 0069, ADR 0124), never a length in seconds, and its position is the last page or the last character
     val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
     val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
     val (id, name) = thisDevice()

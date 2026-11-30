@@ -156,11 +156,11 @@ How far the user got in one item, read from its history row: finished, the fract
 _Avoid_: watch progress, position
 
 **Book**:
-A work of reflowable text: a series whose entries are EPUB files or HTML chapters, read in the book reader (ADR 0123).
+A work of reflowable text: a series whose entries are EPUB files or HTML chapters, read in the book reader (ADR 0124).
 _Avoid_: ebook, novel
 
 **On this device**:
-The built-in source of books opened from the device's files: a copy in app storage named by its hash; its library row and progress sync, the file does not (ADR 0123).
+The built-in source of books opened from the device's files: a copy in app storage named by its hash; its library row and progress sync, the file does not (ADR 0124).
 _Avoid_: local library, imports
 
 **Item traits**:

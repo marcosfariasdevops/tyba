@@ -167,7 +167,7 @@ public const val SETTING_SECRET: String = "secret"
 
 /**
  * What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. [BOOK] (API 1.34.0,
- * serialized `book`) is a work of reflowable text (ADR 0123).
+ * serialized `book`) is a work of reflowable text (ADR 0124).
  */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)

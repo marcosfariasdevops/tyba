@@ -19,7 +19,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-internal const val BOOK_INDEX = "book.json" // marks a downloaded HTML-chapter folder (ADR 0123)
+internal const val BOOK_INDEX = "book.json" // marks a downloaded HTML-chapter folder (ADR 0124)
 internal const val BOOK_HTML = "chapter.html"
 
 /** The index of a downloaded HTML book folder: its HTML file, the base URL of its links and image URL -> file name. */

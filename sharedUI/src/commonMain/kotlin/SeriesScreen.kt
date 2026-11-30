@@ -197,7 +197,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
-    // why: ADR 0123, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
+    // why: ADR 0124, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     val isLocal = route.source == LOCAL_SOURCE
     var copyChanges by remember(route) { mutableIntStateOf(0) }
     val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }

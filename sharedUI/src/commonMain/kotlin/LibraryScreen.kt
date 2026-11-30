@@ -374,7 +374,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
 /** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
 internal class BookFileImport(val message: String, val hash: String?, val title: String?)
 
-/** Imports the EPUB in [input] (ADR 0123); a refused book is a notice, not a failure. */
+/** Imports the EPUB in [input] (ADR 0124); a refused book is a notice, not a failure. */
 internal suspend fun importBookFile(library: Library, input: InputStream): BookFileImport = try {
     val book = library.importLocalBook(input)
     BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
@@ -389,7 +389,7 @@ internal suspend fun importBookFile(library: Library, input: InputStream): BookF
 
 /**
  * Open a book file: a function that opens the file picker for an `.epub`, imports the pick, tells the user how it went and calls [onOpen]
- * with the work's id and title. The file is read once and its place forgotten (ADR 0123).
+ * with the work's id and title. The file is read once and its place forgotten (ADR 0124).
  */
 @Composable
 internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit {

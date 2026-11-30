@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Why an EPUB was refused (ADR 0123). */
+/** Why an EPUB was refused (ADR 0124). */
 public enum class BookRejection { NOT_EPUB, DRM, FIXED_LAYOUT, TOO_LARGE, BROKEN }
 
 /** The only exception the EPUB reader throws for bad input. */

@@ -2,10 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 
-/** Where an item opens: the player for time-based content, the reader for pages (ADR 0069), the book reader for text (ADR 0123). */
+/** Where an item opens: the player for time-based content, the reader for pages (ADR 0069), the book reader for text (ADR 0124). */
 public enum class OpensIn { PLAYER, READER, BOOK }
 
-/** What a history row's position and duration hold: milliseconds, a page index and count, or a text offset and length (ADR 0123). */
+/** What a history row's position and duration hold: milliseconds, a page index and count, or a text offset and length (ADR 0124). */
 public enum class Measure { TIME, PAGES, TEXT }
 
 /**
@@ -36,7 +36,7 @@ public val ContentType.resumes: Boolean get() = traits().resumes
 /** Whether position and length in a history row are a page index and a page count, not milliseconds (ADR 0069). */
 public val ContentType.paged: Boolean get() = measure == Measure.PAGES
 
-/** What a history row of this type holds in its position and duration columns (ADR 0123). */
+/** What a history row of this type holds in its position and duration columns (ADR 0124). */
 public val ContentType.measure: Measure get() = traits().measure
 
 /** Whether an item has a length in seconds: only time-based types, since a comic's length column holds its page count and a book's its text length. */

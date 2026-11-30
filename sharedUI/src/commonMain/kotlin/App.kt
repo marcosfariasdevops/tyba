@@ -481,7 +481,7 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                     }
                     // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
                     ReaderScreen(player)
-                    // why: ADR 0123, a book reads over the whole app like a comic
+                    // why: ADR 0124, a book reads over the whole app like a comic
                     BookReaderScreen(player)
                 }
             }

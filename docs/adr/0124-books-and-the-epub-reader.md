@@ -1,4 +1,4 @@
-# 0123: Books and the EPUB reader
+# 0124: Books and the EPUB reader
 
 Status: accepted, 2026-11-29. Issue #324. Builds on [0069](0069-image-sources-and-the-reader.md), [0104](0104-reader-settings-per-work.md), [0004](0004-downloads-archive.md) and [0079](0079-comic-chapter-downloads.md). Adds API 1.34.0 to [0002](0002-extension-format.md).
 

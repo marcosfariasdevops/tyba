@@ -6,6 +6,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
 
+# why: a new push or edit to a pull request makes its running job's result stale, so the newer run cancels it (#451, ADR 0123)
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: docker
@@ -43,16 +48,34 @@ jobs:
         run: gitleaks git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .
       - name: docs
         run: sh scripts/check/docs.sh
-      # why: a WIP: pull request runs only the checks that take seconds; the Gradle steps run once it is retitled (#438). Forgejo sends one
-      # edited event per changed field, so an edit runs them only when it takes WIP: off the title; any other edit leaves the head as tested
+      - name: affected-test
+        run: sh scripts/ci/affected-test.sh
+      # why: a WIP: pull request runs only the checks that take seconds (ADR 0122); otherwise Gradle runs for the modules the pull request
+      # touches and the modules that depend on them, and not at all when it touches nothing Gradle reads (ADR 0123). Every other event,
+      # an edit included, builds again: the cache makes a passing head cost under a minute, and a failed one fails again instead of
+      # reporting the seconds-long checks' success on the required check
+      - name: affected
+        id: affected
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          case $TITLE in
+            WIP:*) printf 'static=\ncheck=\n' | tee -a "$GITHUB_OUTPUT" ;;
+            *) sh scripts/ci/affected.sh "origin/$BASE_REF...HEAD" | tee -a "$GITHUB_OUTPUT" ;;
+          esac
       - name: android-sdk
-        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
+        if: ${{ steps.affected.outputs.check != '' }}
         run: sh scripts/ci/android-sdk.sh
       # why: formatting and detekt fail in minutes, before the tests run; the gradle step then finds them up to date (#438)
       - name: static
-        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
-        run: ./gradlew --continue spotlessCheck detektChecks
+        if: ${{ steps.affected.outputs.static != '' }}
+        env:
+          TASKS: ${{ steps.affected.outputs.static }}
+        run: ./gradlew --continue $TASKS
       # why: --continue reports every failing task in one run, and coverageRatchet holds each module to its coverage floor (ADR 0110)
       - name: gradle
-        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
-        run: ./gradlew --continue check coverageRatchet
+        if: ${{ steps.affected.outputs.check != '' }}
+        env:
+          TASKS: ${{ steps.affected.outputs.check }}
+        run: ./gradlew --continue $TASKS

@@ -154,7 +154,7 @@ private const val BOOK_SCROLL_STEP = 0.75f
 private val BookEndMinHeight = 320.dp
 
 /**
- * The book reader (ADR 0123), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
+ * The book reader (ADR 0124), drawn over the whole app while [PlayerUi.readingBook] is set. Opening the next entry swaps [PlayerUi.readingBook],
  * so every entry gets its own state; leaving closes it.
  */
 @Composable

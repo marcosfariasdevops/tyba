@@ -24,5 +24,5 @@ public val BookLineSpacingPref: Pref<BookLineSpacing> = enumPref("reader.book.li
 public val BookMarginsPref: Pref<BookMargins> = enumPref("reader.book.margins", PrefScope.SYNCED, BookMargins.NORMAL)
 public val BookThemePref: Pref<BookTheme> = enumPref("reader.book.theme", PrefScope.SYNCED, BookTheme.APP)
 
-/** The book settings a work can hold its own value of (ADR 0123, ADR 0104); [TapZonesPref] is shared with comics. */
+/** The book settings a work can hold its own value of (ADR 0124, ADR 0104); [TapZonesPref] is shared with comics. */
 public val BookReaderPrefs: List<Pref<*>> = listOf(BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref, TapZonesPref)

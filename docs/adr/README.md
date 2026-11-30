@@ -126,4 +126,5 @@ Each record says what was decided and why. A later record that changes one says 
 | [0120](0120-official-extension-repo.md) | One official extension repo, pre-added | Accepted |
 | [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |
 | [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted |
-| [0123](0123-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
+| [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
+| [0124](0124-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |

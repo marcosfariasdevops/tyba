@@ -4,7 +4,7 @@ private val urlScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 
 internal fun String.isWebUrl(): Boolean = startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
 
-/** The document of an opened EPUB: each spine item through htmlBlocks, the TOC mapped to chapters and blocks (ADR 0123). */
+/** The document of an opened EPUB: each spine item through htmlBlocks, the TOC mapped to chapters and blocks (ADR 0124). */
 public fun readEpub(pkg: EpubPackage): BookDocument {
     val tocTitles = HashMap<String, String>()
     for (t in pkg.toc) tocTitles.putIfAbsent(t.href.substringBefore('#'), t.title)

@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** The built-in source of books opened from this device (ADR 0123); no extension id can take it. */
+/** The built-in source of books opened from this device (ADR 0124); no extension id can take it. */
 public const val LOCAL_SOURCE: String = "@device"
 
 public class BookUnsupported(public val source: String) : IllegalStateException("$source cannot open books")
@@ -93,7 +93,7 @@ internal fun htmlBook(html: String, baseUrl: String?, headers: Map<String, Strin
 }
 
 /**
- * Opens the entry as a ready book: a finished download, for [LOCAL_SOURCE] the copy in app storage, the file cache, then the extension's book() (ADR 0123).
+ * Opens the entry as a ready book: a finished download, for [LOCAL_SOURCE] the copy in app storage, the file cache, then the extension's book() (ADR 0124).
  * [title] names a one-chapter HTML book when its markup has no heading.
  */
 public suspend fun Library.openBook(source: String, itemId: String, title: String? = null): OpenedBook {

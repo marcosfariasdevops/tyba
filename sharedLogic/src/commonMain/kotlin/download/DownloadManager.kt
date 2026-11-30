@@ -456,7 +456,7 @@ public class DownloadManager(
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
     }
 
-    // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0079, 0123)
+    // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0079, 0124)
     private suspend fun processBook(e: DownloadEntry, dir: File, base: String) {
         val content = try {
             library.bookContent(e.source, e.itemId)
@@ -475,7 +475,7 @@ public class DownloadManager(
     private suspend fun processEpub(e: DownloadEntry, dir: File, base: String, client: HttpClient, url: String, headers: Map<String, String>) {
         val part = File(dir, "$base.epub.part")
         try {
-            // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (ADR 0123)
+            // why: a source's EPUB is untrusted, so the fetch stops at the cap instead of filling the disk first (ADR 0124)
             fetchTo(client, url, headers, part) { done, total ->
                 if (done > MAX_EPUB_BYTES || (total ?: 0) > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the file is larger than 100 MB")
             }
