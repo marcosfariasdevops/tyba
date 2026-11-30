@@ -4,7 +4,7 @@ Status: agreed 2026-11-17 (design interview), kept current with the app. Decisio
 
 ## What it is
 
-A content aggregator for **video, live, podcasts, comics and books** (manga, webtoon, comics), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux and portable **Windows** and **macOS** packages ([ADR 0106](adr/0106-windows-and-macos-portable-packages.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux and portable **Windows** and **macOS** packages ([ADR 0106](adr/0106-windows-and-macos-portable-packages.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
