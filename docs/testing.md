@@ -21,7 +21,7 @@ CI is the only gate: it runs the full gate (`.forgejo/workflows/ci.yml`: the com
 | Android Lint, warnings as errors (`check` runs it) | `./gradlew :androidApp:lint :sharedLogic:lint :sharedUI:lint :extension-api:lint` | Fix the code; no baseline. A finding inside a dependency jar that no code of ours can fix goes in `config/lint/lint.xml` with a `why:` comment ([0109](adr/0109-android-lint-on-the-kmp-libraries.md)) |
 | Konsist | part of `jvmTest` | Move the code where the rule says |
 
-Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and `extension-api` (`com.android.lint` from `tyba.kmp.library`). In these libraries that means `commonMain` and `androidMain` as Android code. Their jvm target is not linted, and neither are the four rules that compare the catalog with the newest releases ([0109](adr/0109-android-lint-on-the-kmp-libraries.md)). `androidApp` lint ignores test sources (it has none), so it analyses the debug variant only.
+Lint covers `androidApp` and the Android target of `sharedLogic`, `sharedUI` and `extension-api` (`com.android.lint` from `tyba.kmp.library`). In these libraries that means `commonMain` and `androidMain` as Android code. Their jvm target is not linted, and neither are the four rules that compare the catalog with the newest releases ([0109](adr/0109-android-lint-on-the-kmp-libraries.md)). `androidApp` lint ignores test sources, so it analyses the debug variant only. Its unit tests (`androidApp/src/test`, JUnit 5) cover the app's own logic that needs no device, such as `CachedBytesTest`.
 
 ## Which test to write
 | You are testing | Write | Where |

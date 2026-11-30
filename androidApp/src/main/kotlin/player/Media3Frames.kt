@@ -45,7 +45,7 @@ internal class Media3Frames(private val context: Context, private val engine: Me
         openUrl = null
         val r = MediaMetadataRetriever()
         // why: the stream's header may not be cached yet right after the load; the next grab tries again
-        val opened = runCatching { if (isWebUrl(url)) r.setDataSource(CachedBytes(engine.cache, url)) else r.setDataSource(context, url.toUri()) }.isSuccess
+        val opened = runCatching { if (isWebUrl(url)) r.setDataSource(CachedBytes(Media3Spans(engine.cache, url))) else r.setDataSource(context, url.toUri()) }.isSuccess
         if (!opened) {
             runCatching { r.release() }
             return null
@@ -56,32 +56,55 @@ internal class Media3Frames(private val context: Context, private val engine: Me
     }
 }
 
-/** The bytes of [key] that [cache] holds; a read of anything else ends the stream, as if the file stopped there. */
+/** One stream's bytes in a cache: how many run on unbroken from a position, and a read of them. */
+internal interface CachedSpans {
+    /** Bytes cached from [position] on, at most [length]; zero or less when [position] is not cached. */
+    fun cachedLength(position: Long, length: Long): Long
+
+    /** Reads [length] cached bytes from [position] into [buffer] at [offset]; the count read. */
+    fun read(position: Long, length: Int, buffer: ByteArray, offset: Int): Int
+
+    /** The stream's length, or -1 when unknown. */
+    val size: Long
+}
+
+/** [CachedSpans] of [key] in Media3's [cache]. */
 @OptIn(UnstableApi::class)
-private class CachedBytes(private val cache: Cache, private val key: String) : MediaDataSource() {
+private class Media3Spans(private val cache: Cache, private val key: String) : CachedSpans {
     private val uri = key.toUri()
 
-    override fun getSize(): Long = ContentMetadata.getContentLength(cache.getContentMetadata(key))
+    override val size: Long get() = ContentMetadata.getContentLength(cache.getContentMetadata(key))
 
-    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
-        if (size == 0) return 0
-        val cached = cache.getCachedLength(key, position, size.toLong())
-        if (cached <= 0) return -1
-        // why: no upstream, so a miss fails instead of reaching the network
+    override fun cachedLength(position: Long, length: Long): Long = cache.getCachedLength(key, position, length)
+
+    override fun read(position: Long, length: Int, buffer: ByteArray, offset: Int): Int {
+        // why: no upstream, so a miss fails instead of reaching the network; a failed read throws on to the retriever, which ends the frame there
         val source = CacheDataSource(cache, null)
-        // why: a failed read throws on to the retriever, which ends the frame there
         try {
-            source.open(DataSpec.Builder().setUri(uri).setKey(key).setPosition(position).setLength(cached).build())
+            source.open(DataSpec.Builder().setUri(uri).setKey(key).setPosition(position).setLength(length.toLong()).build())
             var read = 0
-            while (read < cached) {
-                val n = source.read(buffer, offset + read, (cached - read).toInt())
+            while (read < length) {
+                val n = source.read(buffer, offset + read, length - read)
                 if (n == C.RESULT_END_OF_INPUT) break
                 read += n
             }
-            return if (read == 0) -1 else read
+            return read
         } finally {
             source.close()
         }
+    }
+}
+
+/** What the retriever reads: only the bytes [spans] holds; a read of anything else ends the stream, as if the file stopped there. */
+internal class CachedBytes(private val spans: CachedSpans) : MediaDataSource() {
+    override fun getSize(): Long = spans.size
+
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (size == 0) return 0
+        val cached = spans.cachedLength(position, size.toLong())
+        if (cached <= 0) return -1
+        val read = spans.read(position, cached.toInt(), buffer, offset)
+        return if (read <= 0) -1 else read
     }
 
     override fun close() {}
