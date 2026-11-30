@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -189,7 +190,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            library.fetchAvatarsOnScreen(subscriptionsOnScreen(latestRows, keys.toSet()))
+            val on = subscriptionsOnScreen(latestRows, keys.toSet())
+            library.fetchAvatarsOnScreen(on)
+            library.titlesOnScreen(on.map { it.key })
         }
     }
 

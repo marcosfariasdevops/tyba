@@ -106,7 +106,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 internal val CoreFamilies: Set<String> = setOf(
     "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
-    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref",
+    "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
     "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
 )
 
@@ -130,7 +130,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,
         TunnelRotateMinutesPref, TunnelRotateStartPref,
-        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, sourceTitlesLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
+        AudioLanguagePref, CaptionsLanguagePref, SpeedPref, AudioOnlyPref, MusicAudioOnlyPref, SubtitlesLanguagePref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ShortcutsPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
     ) +

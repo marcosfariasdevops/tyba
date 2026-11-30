@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -120,6 +121,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_url_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_doh_with_proxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_host
@@ -127,7 +129,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_login_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_password
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_port
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_proxy_user
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_add_mullvad_hint
@@ -158,7 +159,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_i
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_peer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_no_private_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_problem_too_large
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_mullvad
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_provider_remove_failed
@@ -174,17 +174,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_minut
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_never
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotation
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_scan_qr
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_servers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_source_provider
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_windscribe_expired
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_server_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_tunnel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun NetworkRows(library: Library) {
+internal fun NetworkRows(library: Library, onOpenWireGuard: () -> Unit) {
     val scope = rememberCoroutineScope()
     val proxyAddress = rememberPref(library, ProxyPref).value
     val proxyUser = rememberPref(library, ProxyUserPref).value
@@ -226,7 +229,8 @@ internal fun NetworkRows(library: Library) {
         }
     }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(Res.string.net_doh_with_proxy))
-    TunnelRows(library, proxy != null)
+    val tunnelOn = rememberPref(library, TunnelOnPref).value
+    NavRow(stringResource(Res.string.net_wireguard_title), stringResource(if (tunnelOn) Res.string.net_on else Res.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
@@ -241,9 +245,11 @@ internal fun NetworkRows(library: Library) {
     }
 }
 
+/** Privacy › WireGuard: the tunnel's rows in three groups, Tunnel (on, source, accounts, import), Server (where to connect) and Rotation. */
 @Composable
-private fun TunnelRows(library: Library, proxySet: Boolean) {
+internal fun WireGuardRows(library: Library) {
     val scope = rememberCoroutineScope()
+    val proxySet = rememberPref(library, ProxyPref).value != null
     val servers = rememberPref(library, TunnelServersPref).value
     val current = rememberPref(library, TunnelCurrentPref).value
     val on = rememberPref(library, TunnelOnPref).value
@@ -298,124 +304,136 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
             }
         }
     }
-    SectionHeader(stringResource(Res.string.net_tunnel), help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     val unavailable = state is TunnelState.Unavailable
     val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
-    Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
-    if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
-    val status = when (state) {
-        is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
-        is TunnelState.Up -> stringResource(Res.string.net_tunnel_up, state.server) to false
-        is TunnelState.Failed -> stringResource(Res.string.net_tunnel_failed, state.server.orEmpty(), state.message) to true
-        else -> null
-    }
-    if (status != null) {
-        Box(Modifier.testTag("tunnel-status")) {
-            SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+
+    SectionHeader(stringResource(Res.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(Res.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+    SettingsGroup {
+        Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, library, enabled = !unavailable && usable) }
+        if (unavailable) SettingNote(stringResource(Res.string.net_tunnel_unavailable))
+        val status = when (state) {
+            is TunnelState.Connecting -> stringResource(Res.string.net_tunnel_connecting, state.server) to false
+            is TunnelState.Up -> stringResource(Res.string.net_tunnel_up, state.server) to false
+            is TunnelState.Failed -> stringResource(Res.string.net_tunnel_failed, state.server.orEmpty(), state.message) to true
+            else -> null
         }
-    }
-    if (on && proxySet) SettingNote(stringResource(Res.string.net_tunnel_over_proxy))
-    if (account != null) {
-        val providerName = if (account is MullvadAccount) "Mullvad" else stringResource(Res.string.net_tunnel_provider_windscribe)
-        Box(Modifier.testTag("tunnel-source")) {
-            ChoiceRow(
-                Setting.netTunnelSource,
-                library,
-                listOf(
-                    TunnelSource.FILES to stringResource(Res.string.net_tunnel_source_files),
-                    TunnelSource.PROVIDER to stringResource(Res.string.net_tunnel_source_provider, providerName),
-                ),
-            )
-        }
-    }
-    if (state is TunnelState.Failed && account is WindscribeAccount && source == TunnelSource.PROVIDER) {
-        SettingNote(stringResource(Res.string.net_tunnel_windscribe_expired))
-    }
-    SectionHeader(stringResource(Res.string.net_tunnel_rotation))
-    Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, library, enabled = !unavailable) }
-    val every = listOf(
-        0 to stringResource(Res.string.net_tunnel_rotate_never),
-        15 to stringResource(Res.string.net_tunnel_rotate_minutes, 15),
-        30 to stringResource(Res.string.net_tunnel_rotate_minutes, 30),
-        60 to stringResource(Res.string.net_tunnel_rotate_hour),
-        120 to stringResource(Res.string.net_tunnel_rotate_hours, 2),
-        240 to stringResource(Res.string.net_tunnel_rotate_hours, 4),
-    )
-    Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, library, every, enabled = !unavailable) }
-    Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, library, enabled = !unavailable) }
-    SectionHeader(stringResource(Res.string.net_tunnel_provider))
-    if (account == null) {
-        val addLabel = stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_add)
-        Box(Modifier.testTag("tunnel-add-mullvad")) {
-            ActionRow(Setting.netTunnelAddMullvad, addLabel, enabled = !adding) { mullvadDialog = true }
-        }
-        Box(Modifier.testTag("tunnel-add-windscribe")) {
-            ActionRow(
-                Setting.netTunnelAddWindscribe,
-                stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_import),
-                enabled = !adding,
-            ) { windscribePicker.launch() }
-        }
-        addFailure?.let { SettingNote(failureText(it), MaterialTheme.colorScheme.error) }
-    } else {
-        val title = when (account) {
-            is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
-            else -> stringResource(Res.string.net_tunnel_provider_windscribe)
-        }
-        SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
-            IconButton({ confirmRemove = true }, Modifier.testTag("tunnel-provider-remove")) {
-                Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove))
+        if (status != null) {
+            Box(Modifier.testTag("tunnel-status")) {
+                SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
-        val anywhere = stringResource(Res.string.net_tunnel_anywhere)
-        val anyCity = stringResource(Res.string.net_tunnel_any_city)
-        val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
-        Box(Modifier.testTag("tunnel-country")) {
-            ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country, leading = { code -> if (code != null) CountryFlag(code, height = 16.dp) }) {
-                scope.launch { library.set(TunnelFilterPref, ServerFilter(it)) }
+        if (on && proxySet) SettingNote(stringResource(Res.string.net_tunnel_over_proxy))
+        if (account != null) {
+            val providerName = if (account is MullvadAccount) "Mullvad" else stringResource(Res.string.net_tunnel_provider_windscribe)
+            Box(Modifier.testTag("tunnel-source")) {
+                ChoiceRow(
+                    Setting.netTunnelSource,
+                    library,
+                    listOf(
+                        TunnelSource.FILES to stringResource(Res.string.net_tunnel_source_files),
+                        TunnelSource.PROVIDER to stringResource(Res.string.net_tunnel_source_provider, providerName),
+                    ),
+                )
             }
         }
-        val cities = countries.firstOrNull { it.code == filter.country }?.cities
-        if (filter.country != null && cities != null) {
-            Box(Modifier.testTag("tunnel-city")) {
-                ChoiceRow(Setting.netTunnelCity, listOf<Pair<String?, String>>(null to anyCity) + cities.map { it to it }, filter.city) {
-                    scope.launch { library.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
+        if (state is TunnelState.Failed && account is WindscribeAccount && source == TunnelSource.PROVIDER) {
+            SettingNote(stringResource(Res.string.net_tunnel_windscribe_expired))
+        }
+        if (account == null) {
+            val addLabel = stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_add)
+            Box(Modifier.testTag("tunnel-add-mullvad")) {
+                ActionRow(Setting.netTunnelAddMullvad, addLabel, enabled = !adding) { mullvadDialog = true }
+            }
+            Box(Modifier.testTag("tunnel-add-windscribe")) {
+                ActionRow(
+                    Setting.netTunnelAddWindscribe,
+                    stringResource(if (adding) Res.string.net_tunnel_adding else Res.string.net_tunnel_import),
+                    enabled = !adding,
+                ) { windscribePicker.launch() }
+            }
+            addFailure?.let { SettingNote(failureText(it), MaterialTheme.colorScheme.error) }
+        } else {
+            val title = when (account) {
+                is MullvadAccount -> stringResource(Res.string.net_tunnel_provider_mullvad, account.deviceName)
+                else -> stringResource(Res.string.net_tunnel_provider_windscribe)
+            }
+            SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
+                IconButton({ confirmRemove = true }, Modifier.testTag("tunnel-provider-remove")) {
+                    Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove))
                 }
             }
+            if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
         }
-        if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, library)
+        ActionRow(Setting.netTunnelImport, stringResource(Res.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            if (scanner != null) {
+                OutlinedButton({ scanner.scanWireGuard(importText) }, Modifier.testTag("tunnel-scan-qr"), enabled = !unavailable) {
+                    Text(stringResource(Res.string.net_tunnel_scan_qr))
+                }
+            }
+            OutlinedButton({ qrPicker.launch() }, Modifier.testTag("tunnel-import-qr-image"), enabled = !unavailable) {
+                Text(stringResource(Res.string.net_tunnel_import_qr_image))
+            }
+        }
+        if (noQr) SettingNote(stringResource(Res.string.net_tunnel_qr_none), MaterialTheme.colorScheme.error)
+        invalid.forEach { (name, problem) ->
+            SettingNote(stringResource(Res.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
+        }
     }
-    if (servers.isNotEmpty()) {
-        SectionHeader(stringResource(Res.string.net_tunnel_servers))
-        Column(Modifier.selectableGroup()) {
-            servers.forEachIndexed { i, server ->
-                TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
-                    scope.launch {
-                        library.set(TunnelCurrentPref, i)
-                        library.set(TunnelSourcePref, TunnelSource.FILES)
+
+    SectionHeader(stringResource(Res.string.net_wireguard_server), WireGuardHeaderInset)
+    SettingsGroup {
+        if (account != null) {
+            val anywhere = stringResource(Res.string.net_tunnel_anywhere)
+            val anyCity = stringResource(Res.string.net_tunnel_any_city)
+            val countries = remember(relays, freeOnly, account) { relays.servers.matching(ServerFilter(), freeOnly && account is WindscribeAccount).countries() }
+            Box(Modifier.testTag("tunnel-country")) {
+                ChoiceRow(Setting.netTunnelCountry, listOf<Pair<String?, String>>(null to anywhere) + countries.map { it.code to it.name }, filter.country, leading = { code -> if (code != null) CountryFlag(code, height = 16.dp) }) {
+                    scope.launch { library.set(TunnelFilterPref, ServerFilter(it)) }
+                }
+            }
+            val cities = countries.firstOrNull { it.code == filter.country }?.cities
+            if (filter.country != null && cities != null) {
+                Box(Modifier.testTag("tunnel-city")) {
+                    ChoiceRow(Setting.netTunnelCity, listOf<Pair<String?, String>>(null to anyCity) + cities.map { it to it }, filter.city) {
+                        scope.launch { library.set(TunnelFilterPref, ServerFilter(filter.country, it)) }
                     }
-                }) {
-                    scope.launch { library.removeTunnelServer(server.name) }
+                }
+            }
+            if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, library)
+        }
+        if (servers.isNotEmpty()) {
+            Column(Modifier.selectableGroup().testTag("tunnel-servers")) {
+                servers.forEachIndexed { i, server ->
+                    TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
+                        scope.launch {
+                            library.set(TunnelCurrentPref, i)
+                            library.set(TunnelSourcePref, TunnelSource.FILES)
+                        }
+                    }) {
+                        scope.launch { library.removeTunnelServer(server.name) }
+                    }
                 }
             }
         }
+        if (account == null && servers.isEmpty()) SettingNote(stringResource(Res.string.net_wireguard_server_empty))
     }
-    ActionRow(Setting.netTunnelImport, stringResource(Res.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
-    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        if (scanner != null) {
-            OutlinedButton({ scanner.scanWireGuard(importText) }, Modifier.testTag("tunnel-scan-qr"), enabled = !unavailable) {
-                Text(stringResource(Res.string.net_tunnel_scan_qr))
-            }
-        }
-        OutlinedButton({ qrPicker.launch() }, Modifier.testTag("tunnel-import-qr-image"), enabled = !unavailable) {
-            Text(stringResource(Res.string.net_tunnel_import_qr_image))
-        }
+
+    SectionHeader(stringResource(Res.string.net_tunnel_rotation), WireGuardHeaderInset)
+    SettingsGroup {
+        Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, library, enabled = !unavailable) }
+        val every = listOf(
+            0 to stringResource(Res.string.net_tunnel_rotate_never),
+            15 to stringResource(Res.string.net_tunnel_rotate_minutes, 15),
+            30 to stringResource(Res.string.net_tunnel_rotate_minutes, 30),
+            60 to stringResource(Res.string.net_tunnel_rotate_hour),
+            120 to stringResource(Res.string.net_tunnel_rotate_hours, 2),
+            240 to stringResource(Res.string.net_tunnel_rotate_hours, 4),
+        )
+        Box(Modifier.testTag("tunnel-rotate-every")) { ChoiceRow(Setting.netTunnelRotateEvery, library, every, enabled = !unavailable) }
+        Box(Modifier.testTag("tunnel-rotate-start")) { SwitchRow(Setting.netTunnelRotateStart, library, enabled = !unavailable) }
     }
-    if (noQr) SettingNote(stringResource(Res.string.net_tunnel_qr_none), MaterialTheme.colorScheme.error)
-    invalid.forEach { (name, problem) ->
-        SettingNote(stringResource(Res.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
-    }
+
     if (mullvadDialog) {
         MullvadDialog({ mullvadDialog = false }) { number ->
             mullvadDialog = false
@@ -443,6 +461,9 @@ private fun TunnelRows(library: Library, proxySet: Boolean) {
         )
     }
 }
+
+// why: the page's headers sit outside its groups, lined up with the rows' text as a category page's section headers are
+private val WireGuardHeaderInset = GroupInset + Spacing.gutter
 
 @Composable
 private fun failureText(f: ProviderAdd.Failed): String = when (f.reason) {

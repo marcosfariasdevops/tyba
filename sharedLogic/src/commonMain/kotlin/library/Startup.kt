@@ -77,6 +77,8 @@ public fun Library.start(
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
+        // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (ADR 0127)
+        launch { attempt { watchTitlesLanguage() } }
         attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
         launch { runPlaylistSync() }
