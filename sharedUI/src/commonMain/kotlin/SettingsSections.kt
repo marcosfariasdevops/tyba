@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,8 +33,9 @@ internal fun SectionsPage(library: Library, category: SettingsCategory, section:
     val back = { open.value = null }
     // why: picking a search hit for a page that was open before keeps [section] unchanged, so the saveable above does not reset; the new target reopens it
     val target = LocalSettingFocus.current.target
-    LaunchedEffect(target) {
+    DisposableEffect(target) {
         target?.section?.takeIf { it.page != null && it.category == category }?.let { open.value = it.name }
+        onDispose {}
     }
     CompositionLocalProvider(LocalOpenPage provides open) {
         val page = open.value
