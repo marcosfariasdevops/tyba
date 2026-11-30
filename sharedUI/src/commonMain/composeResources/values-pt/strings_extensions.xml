@@ -84,4 +84,9 @@
     <string name="ext_search_key">Tecla de busca</string>
     <string name="ext_search_key_reset">Usar a padrão</string>
     <string name="ext_from_origin">De %1$s</string>
+    <string name="ext_repo_unreachable">Não foi possível acessar o repositório</string>
+    <string name="error_try_again">Tentar de novo</string>
+    <string name="error_details">Detalhes</string>
+    <string name="error_details_title">Detalhes do erro</string>
+    <string name="error_copy">Copiar</string>
 </resources>
