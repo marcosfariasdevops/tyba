@@ -1,6 +1,6 @@
 # 0115: A flag or a badge for every language
 
-Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md). Issue #390. Amended by [0124](0124-one-adaptive-dialog-and-one-language-picker.md): the app language list is the language picker.
+Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md). Issue #390. Amended by [0126](0126-one-adaptive-dialog-and-one-language-picker.md): the app language list is the language picker.
 
 ## Context
 - MangaDex tags drew no flag when the language was not among 24 bundled flags (Czech, Hungarian, Latin, ...), and a romanized tag (`ja-ro`) looked like nothing at all.

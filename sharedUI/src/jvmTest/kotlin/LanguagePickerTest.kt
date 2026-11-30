@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** ADR 0124: one language picker for every language selector. */
+/** ADR 0126: one language picker for every language selector. */
 @OptIn(ExperimentalTestApi::class)
 class LanguagePickerTest {
     private fun reading(library: Library) = runBlocking { library.prefValue(ReadingLanguagesPref) }

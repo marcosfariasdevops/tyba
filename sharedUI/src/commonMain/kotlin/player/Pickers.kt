@@ -82,7 +82,7 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
     }
 }
 
-/** Machine-translation targets in the language picker (ADR 0124): the current one first, then the app's language and the common ones, then by name. */
+/** Machine-translation targets in the language picker (ADR 0126): the current one first, then the app's language and the common ones, then by name. */
 @Composable
 fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
     if (!expanded) return

@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import java.text.Normalizer
 import java.util.Locale
 
-/** The regional variants sources publish under, beside the plain ISO 639-1 codes (ADR 0124). */
+/** The regional variants sources publish under, beside the plain ISO 639-1 codes (ADR 0126). */
 internal val REGIONAL_LANGUAGES = listOf("pt-BR", "pt-PT", "es-419", "zh-Hans", "zh-Hant")
 
 /** What a content picker (audio, captions, titles, reading, a work) offers: every ISO 639-1 language and [REGIONAL_LANGUAGES]. */
@@ -40,7 +40,7 @@ internal fun languageMatches(tag: String, label: String, query: String): Boolean
 }
 
 /**
- * [languages] in a picker's order (ADR 0124): the [picked] ones first, in their order, then [common], then the rest, each of those two by [label];
+ * [languages] in a picker's order (ADR 0126): the [picked] ones first, in their order, then [common], then the rest, each of those two by [label];
  * only those [query] finds. Tags compare without case, and each shows once, with the spelling of its first appearance.
  */
 internal fun pickerLanguages(languages: List<String>, picked: List<String>, common: List<String>, query: String, label: (String) -> String): List<String> {
