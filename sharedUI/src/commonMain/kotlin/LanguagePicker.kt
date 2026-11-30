@@ -202,9 +202,9 @@ internal fun LanguageRow(
     setting: Setting,
     languages: List<String>,
     selected: String,
+    modifier: Modifier = Modifier,
     extras: List<Pair<String, String>> = emptyList(),
     common: List<String> = COMMON_LANGUAGES,
-    modifier: Modifier = Modifier,
     onPick: (String) -> Unit,
 ) = LanguageRowWith(stringResource(setting.title), settingHint(setting), languages, selected, extras, common, ::languageEntryLabel, onPick) { status, open ->
     SettingRow(setting, status, modifier, onClick = open)

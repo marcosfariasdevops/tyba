@@ -97,19 +97,19 @@ internal fun LanguageSettings(library: Library, shown: SettingsSection?) {
         // why: the player saves the track's full tag (en-US); one the list lacks shows as its primary language
         val current = audio.value.let { v -> if (v == ORIGINAL_AUDIO || CONTENT_LANGUAGES.any { it.equals(v, ignoreCase = true) }) v else v.substringBefore('-').substringBefore('_').lowercase() }
         val extras = listOf("" to stringResource(Res.string.playback_audio_auto), ORIGINAL_AUDIO to stringResource(Res.string.playback_audio_original))
-        LanguageRow(Setting.playbackAudio, CONTENT_LANGUAGES, current, extras, modifier = Modifier.testTag("audio-language")) { audio.set(it) }
+        LanguageRow(Setting.playbackAudio, CONTENT_LANGUAGES, current, extras = extras, modifier = Modifier.testTag("audio-language")) { audio.set(it) }
     }
     Section(SettingsSection.CAPTIONS, shown) {
         val captions = rememberPref(library, CaptionsLanguagePref)
         val app = Locale.current.language
         val extras = listOf("" to stringResource(Res.string.common_off), APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)))
-        LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
+        LanguageRow(Setting.playbackCaptions, CONTENT_LANGUAGES, captions.value, extras = extras, modifier = Modifier.testTag("captions-language")) { captions.set(it) }
     }
     Section(SettingsSection.TITLES, shown) {
         val titles = rememberPref(library, TitlesLanguagePref)
         val app = Locale.current.language
         val extras = listOf(APP_LANGUAGE to stringResource(Res.string.playback_captions_app, displayLanguage(app)), ORIGINAL_TEXT to stringResource(Res.string.lang_titles_original))
-        LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
+        LanguageRow(Setting.titlesLanguage, CONTENT_LANGUAGES, titles.value.ifEmpty { APP_LANGUAGE }, extras = extras, modifier = Modifier.testTag("titles-language")) { titles.set(it) }
     }
     Section(SettingsSection.READING, shown) {
         val reading = rememberPref(library, ReadingLanguagesPref)
