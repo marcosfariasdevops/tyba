@@ -47,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -298,6 +300,8 @@ private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean
     val times = remember(c.text) { commentTimes(c.text).take(MENU_TIMES) }
     Box(
         Modifier
+            // why: the comment opens its menu on a right click or a long press only; a plain click selects nothing, so the arrow stays
+            .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(c.id) {
                 awaitEachGesture {
                     val e = awaitPointerEvent(PointerEventPass.Initial)

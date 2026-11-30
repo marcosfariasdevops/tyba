@@ -84,7 +84,7 @@ class LocalBookUiTest {
 
     @Test fun libraryOverflowHasOpenABookFile() = runDesktopComposeUiTest(1400, 900) {
         val lib = testLibrary()
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { LibraryScreen(lib) {} } }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { LibraryScreen(lib, onPlay = {}) } }
         val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("library-list-pane"))
         waitFor(more)
         onNode(more).performClick()

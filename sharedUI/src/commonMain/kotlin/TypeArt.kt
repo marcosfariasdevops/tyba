@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_kind_channel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_reference
 import org.jetbrains.compose.resources.stringResource
 
+// why: the art pictures a record, which is black in either theme
 private val Vinyl = Color(0xFF141416)
 private const val RECORD_LABEL_FRACTION = 0.5f
 private const val GROOVES = 9

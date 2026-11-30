@@ -51,6 +51,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -353,7 +355,8 @@ private fun BookReaderReady(
         },
     ) {
         Box(
-            Modifier.fillMaxSize().pointerInput(zones, tapMode) {
+            // why: the page is read, not pointed at; its tap zones turn pages like the arrow keys, so the pointer stays an arrow
+            Modifier.fillMaxSize().pointerHoverIcon(PointerIcon.Default).pointerInput(zones, tapMode) {
                 detectTapGestures { at ->
                     when (tapAction(zones, tapMode, at.x / size.width, at.y / size.height)) {
                         TapAction.MENU -> chrome = !chrome

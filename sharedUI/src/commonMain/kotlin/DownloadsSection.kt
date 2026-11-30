@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -410,58 +412,62 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, onPlay: (PlayItem) -> Unit, 
             }
         }
     }
+    val seriesList = rememberLazyListState()
     Column(Modifier.fillMaxSize().testTag("downloads-series")) {
         if (onBack != null) AppBar(s.title, onBack) { menu() }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Spacing.lg)) {
-            item(key = "header", contentType = "header") {
-                Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
-                    Row {
-                        Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT)
-                        Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                            if (onBack == null) Text(s.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(seriesSummary(s, seriesWords(s)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (onBack == null) {
-                            menu()
-                            onClose?.let { IconAction(Icons.Default.Close, stringResource(Res.string.common_close), it) }
-                        }
-                    }
-                    val bulk = seriesBulkAction(s)
-                    if (bulk != null || s.active > 0) {
-                        FlowRow(
-                            Modifier.padding(top = Spacing.md),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            if (bulk == DownloadAction.PAUSE) {
-                                HeaderButton(Icons.Default.Pause, stringResource(Res.string.downloads_pause_all), {
-                                    scope.launch { downloads.pauseAll(s.rows.filter { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }) }
-                                }, HeaderButtonStyle.TONAL)
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), seriesList, contentPadding = PaddingValues(bottom = Spacing.lg)) {
+                item(key = "header", contentType = "header") {
+                    Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
+                        Row {
+                            Thumbnail(s.cover, ContentType.COMIC, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = PORTRAIT_ASPECT)
+                            Column(Modifier.weight(1f).padding(start = Spacing.md)) {
+                                if (onBack == null) Text(s.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(seriesSummary(s, seriesWords(s)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (bulk == DownloadAction.RESUME) {
-                                HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.downloads_resume_all), {
-                                    scope.launch { downloads.resumeAll(s.rows) }
-                                }, HeaderButtonStyle.TONAL)
+                            if (onBack == null) {
+                                menu()
+                                onClose?.let { IconAction(Icons.Default.Close, stringResource(Res.string.common_close), it) }
                             }
-                            if (s.active > 0) {
-                                HeaderButton(Icons.Default.Close, pluralStringResource(Res.plurals.downloads_cancel_count, s.active, s.active), {
-                                    scope.launch { downloads.cancelAll(s.rows.filter { it.inProgress }) }
-                                })
+                        }
+                        val bulk = seriesBulkAction(s)
+                        if (bulk != null || s.active > 0) {
+                            FlowRow(
+                                Modifier.padding(top = Spacing.md),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                if (bulk == DownloadAction.PAUSE) {
+                                    HeaderButton(Icons.Default.Pause, stringResource(Res.string.downloads_pause_all), {
+                                        scope.launch { downloads.pauseAll(s.rows.filter { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED }) }
+                                    }, HeaderButtonStyle.TONAL)
+                                }
+                                if (bulk == DownloadAction.RESUME) {
+                                    HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.downloads_resume_all), {
+                                        scope.launch { downloads.resumeAll(s.rows) }
+                                    }, HeaderButtonStyle.TONAL)
+                                }
+                                if (s.active > 0) {
+                                    HeaderButton(Icons.Default.Close, pluralStringResource(Res.plurals.downloads_cancel_count, s.active, s.active), {
+                                        scope.launch { downloads.cancelAll(s.rows.filter { it.inProgress }) }
+                                    })
+                                }
                             }
                         }
                     }
                 }
-            }
-            if (pending.isNotEmpty()) {
-                item(key = "pending", contentType = "title") { SectionHeader(stringResource(Res.string.downloads_in_progress, pending.size), inset = inset) }
-                items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
-            }
-            if (done.isNotEmpty()) {
-                item(key = "done", contentType = "title") {
-                    SectionHeader(stringResource(Res.string.downloads_series_downloaded, chapterRanges(done.mapNotNull { it.entry?.number })), inset = inset)
+                if (pending.isNotEmpty()) {
+                    item(key = "pending", contentType = "title") { SectionHeader(stringResource(Res.string.downloads_in_progress, pending.size), inset = inset) }
+                    items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
                 }
-                items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
+                if (done.isNotEmpty()) {
+                    item(key = "done", contentType = "title") {
+                        SectionHeader(stringResource(Res.string.downloads_series_downloaded, chapterRanges(done.mapNotNull { it.entry?.number })), inset = inset)
+                    }
+                    items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { ChapterRow(it, inset, onPlay) }
+                }
             }
+            ListScrollbar(seriesList, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
     }
 

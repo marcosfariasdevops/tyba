@@ -137,6 +137,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White
+
+// why: the music page draws white ink over the blurred artwork in both themes, so the art's placeholder is a fixed dark tone
 private val ArtPlaceholder = Color(0xFF222428)
 private val SheetPeek = 76.dp
 private const val SHEET_FULL_FRACTION = 0.9f

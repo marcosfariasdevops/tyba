@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -186,16 +188,19 @@ internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
 
 internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? = segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
 
-internal fun segmentColor(c: SegmentCategory): Color = when (c) {
-    SegmentCategory.SPONSOR -> Color(0xFF00D400)
-    SegmentCategory.INTRO -> Color(0xFF00FFFF)
-    SegmentCategory.OUTRO -> Color(0xFF0202ED)
-    SegmentCategory.SELFPROMO -> Color(0xFFFFFF00)
-    SegmentCategory.INTERACTION -> Color(0xFFCC00FF)
-    SegmentCategory.PREVIEW -> Color(0xFF008FD6)
-    SegmentCategory.FILLER -> Color(0xFF7300FF)
-    SegmentCategory.RECAP -> Color(0xFFFF7F50)
-}
+// why: SponsorBlock's own category colours, so the bar reads the same as its site and browser extension
+internal fun segmentColor(c: SegmentCategory): Color = Color(
+    when (c) {
+        SegmentCategory.SPONSOR -> 0xFF00D400
+        SegmentCategory.INTRO -> 0xFF00FFFF
+        SegmentCategory.OUTRO -> 0xFF0202ED
+        SegmentCategory.SELFPROMO -> 0xFFFFFF00
+        SegmentCategory.INTERACTION -> 0xFFCC00FF
+        SegmentCategory.PREVIEW -> 0xFF008FD6
+        SegmentCategory.FILLER -> 0xFF7300FF
+        SegmentCategory.RECAP -> 0xFFFF7F50
+    },
+)
 
 internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
     SegmentCategory.SPONSOR -> Res.string.segment_sponsor
@@ -270,6 +275,7 @@ fun SeekBar(
                 enabled
             }
         }
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .pointerInput(enabled, moments) {
                 // why: a mouse that sees the heat clicks near a peak to land on it; a touch tap has no heat shown, so it lands where it hit
                 if (enabled) {

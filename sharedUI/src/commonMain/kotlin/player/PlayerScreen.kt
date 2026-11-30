@@ -138,7 +138,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -273,7 +275,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false, modifier: Modifier = Modifier) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -340,7 +342,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
-    val keys = Modifier
+    val keys = modifier
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
@@ -355,7 +357,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         .playerShortcuts(LocalKeymap.current, s::perform)
 
     if (inPip) {
-        platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+        platform.VideoSurface(modifier.fillMaxSize().mediaCorrection())
         return
     }
 
@@ -700,6 +702,8 @@ private fun Controls(
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+                    // why: the bar only swallows clicks meant for the video under it; its background is no target, so it keeps the arrow
+                    .pointerHoverIcon(PointerIcon.Default)
                     .pointerInput(Unit) { detectTapGestures {} }
                     // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
                     .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
@@ -740,7 +744,8 @@ private fun Controls(
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                        // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls
+                        // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls; no target, so the arrow
+                        .pointerHoverIcon(PointerIcon.Default)
                         .pointerInput(Unit) { detectTapGestures {} }
                         .padding(start = 8.dp, end = 8.dp, top = 32.dp),
                 ) {

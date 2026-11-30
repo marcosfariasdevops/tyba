@@ -172,7 +172,7 @@ internal fun duration(s: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}, modifier: Modifier = Modifier) {
     val search = rememberBarSearch()
     val scopeState = rememberLibraryScope(library)
     val filter = scopeState.scope
@@ -258,7 +258,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
 
     val hideWatched = rememberPref(library, HideWatchedPref)
     val margin = LocalShell.current.window.windowMargin
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("feed-main-pane")) {
+    BoxWithConstraints(modifier.fillMaxSize().testTag("feed-main-pane")) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {

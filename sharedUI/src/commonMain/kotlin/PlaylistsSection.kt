@@ -463,13 +463,16 @@ internal fun PlaylistsSection(library: Library, onPlay: (PlayItem) -> Unit, widt
 @Composable
 internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
-    LazyVerticalGrid(
-        GridCells.Fixed(columns),
-        Modifier.fillMaxSize(),
-        state,
-        contentPadding = PaddingValues(start = edge, end = edge, bottom = FabClearance),
-        content = content,
-    )
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            GridCells.Fixed(columns),
+            Modifier.fillMaxSize(),
+            state,
+            contentPadding = PaddingValues(start = edge, end = edge, bottom = FabClearance),
+            content = content,
+        )
+        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
 }
 
 @Composable

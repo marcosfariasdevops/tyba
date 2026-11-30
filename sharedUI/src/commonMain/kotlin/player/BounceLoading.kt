@@ -28,6 +28,7 @@ import kotlinx.coroutines.delay
 /** How long the player waits with the plain spinner before the logo starts bouncing. */
 internal const val BOUNCE_AFTER_MILLIS = 3_000L
 
+// why: the waiting logo changes to the next of these fixed hues at each wall it hits, a toy that stays the same in every theme
 internal val BounceColors = listOf(Color(0xFF8B7BFF), Color(0xFFFF5252), Color(0xFF4CAF50), Color(0xFFFFC107), Color(0xFF29B6F6), Color(0xFFEC407A))
 
 /** A bouncing box: top-left corner [x], [y] and velocity [vx], [vy] in px/s, plus the index of its colour. */

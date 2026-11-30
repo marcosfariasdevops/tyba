@@ -47,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Desktop PiP: the video, dragged by any point, with the controls on any mouse move or while paused. Double-click goes back too: the desktop's toggleMaximize leaves PiP. */
 @Composable
-fun PipOverlay(player: PlayerUi, window: WindowControls?) {
+fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = Modifier) {
     val platform = player.platform
     val controller = player.controller
     val es by platform.engine.state.collectAsState()
@@ -113,5 +113,5 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
             }
         }
     }
-    if (window != null) window.DragArea(Modifier.fillMaxSize(), content) else content()
+    if (window != null) window.DragArea(modifier.fillMaxSize(), content) else Box(modifier) { content() }
 }
