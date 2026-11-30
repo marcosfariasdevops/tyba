@@ -58,6 +58,14 @@ From the CI logs (2026-11-30), with the build cache in the runner's `/ci-cache/g
 | 799 | `ci.yml` and docs only, earlier runs of the build-logic change cancelled | 10 min 31 s | `:sharedLogic:jvmTest` 326 s, `:sharedUI:jvmTest` 109 s, `:sharedUI:verifyScreenshots` 65 s |
 | 767 | `sharedLogic` and `sharedUI` sources | 16 min 31 s | those three, plus Android lint of `sharedUI` and `sharedLogic` (about 55 s each) |
 
+With `affected.sh` (#453 and two throwaway pull requests on top of it):
+
+| Run | Change | Job | Gradle tasks |
+|---|---|---|---|
+| 806 | `ci.yml`, build files, scripts (global) | 70 s | 128 static, 266 check, all cached but `:testing:jvmTest` |
+| 807 | one doc | 9 s | none |
+| 808 | `desktopApp/build.gradle.kts` | 54 s | 51 static, 111 check (`:testing:jvmTest` ran, the rest from cache) |
+
 A job's time is its cache misses. The configuration cache does not carry over between jobs (each container starts with a new project directory, and the entry is not relocatable), and configuration takes 2 to 7 s a call, so there is nothing to gain there. The heap and worker settings stay as measured under Memory: the runner's 6 GB cap, not speed, sets them. What `affected.sh` saves is the tasks a change cannot affect: `./gradlew --dry-run` plans 412 tasks for `check coverageRatchet` and 204 for a `desktopApp` change (`:testing:check :desktopApp:check coverageRatchet`); a docs-only change plans none. `coverageRatchet` still needs every measured module's tests, which come from the cache when the change leaves them alone.
 
 Split it again if the runner gets more slots and the memory for them.
