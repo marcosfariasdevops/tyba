@@ -31,6 +31,12 @@ class BookmarksTest {
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 
+    @Test fun aBookHasNoTimeToBookmark() = runTest {
+        val lib = testLibrary()
+        assertEquals(-1L, lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000))
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
     @Test fun aBookmarkKeepsTheEntryOfItsItem() = runTest {
         val lib = testLibrary()
         val ref = EntryRef("sr", "Show", "s1", 1, 3.0)

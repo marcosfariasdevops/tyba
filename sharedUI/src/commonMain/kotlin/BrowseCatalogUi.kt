@@ -80,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
@@ -308,7 +309,7 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
         LazyRow(state = rowState, contentPadding = PaddingValues(horizontal = maxOf(0.dp, margin - Spacing.sm))) {
-            val portrait = type == ContentType.COMIC
+            val portrait = type?.portraitArt == true
             val colW = cardW + Spacing.sm * 2
             // why: a LazyHorizontalGrid inside the page's vertical lazy grid needs a fixed height, and a card's height depends on its text; columns of two cards in a row give the same two-row grid without one
             if (feed.items.isEmpty() && feed.loading) {
@@ -336,7 +337,7 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
 @Composable
 private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, density: FeedDensity) {
     val layout = gridLayout(density, env.width)
-    val portrait = type == ContentType.COMIC
+    val portrait = type?.portraitArt == true
     val pad = if (layout.cardRows) maxOf(0.dp, LocalGridMargin.current - Spacing.sm) else 0.dp
     Column(Modifier.fillMaxWidth().padding(horizontal = pad)) {
         if (feed.items.isEmpty() && feed.loading) {
