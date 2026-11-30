@@ -4,7 +4,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -20,7 +20,8 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class FeedFrequencyFilterTest {
-    @Test fun rarelyChipKeepsOnlyRareChannels() = runComposeUiTest {
+    // why: a row wide enough for every type chip and the frequencies, so none of them goes behind "+N"
+    @Test fun rarelyChipKeepsOnlyRareChannels() = runDesktopComposeUiTest(1600, 900) {
         val db = testDatabase()
         val lib = testLibrary(db)
         val now = System.currentTimeMillis()

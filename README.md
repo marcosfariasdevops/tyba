@@ -2,10 +2,10 @@
 
 English · [Português (Brasil)](README.pt-BR.md) · [简体中文](README.zh-CN.md)
 
-One app for video, live, podcasts and comics. It has no sources of its own: they come from signed extensions: the official repo (your own servers and public-domain media) is pre-added, and you can add others. For Android, Linux, Windows and macOS, in Kotlin with Compose Multiplatform.
+One app for video, live, podcasts, comics and books. It has no sources of its own: they come from signed extensions: the official repo (your own servers and public-domain media) is pre-added, and you can add others. For Android, Linux, Windows and macOS, in Kotlin with Compose Multiplatform.
 
 - One chronological feed of your subscriptions, with groups and filters, and no recommendation algorithm.
-- A player with chapters, skip segments, a queue, background audio and picture-in-picture, and a comic reader.
+- A player with chapters, skip segments, a queue, background audio and picture-in-picture, and a comic and book reader.
 - Downloads, and an optional archive of what you watch.
 - Your devices sync with each other directly, with no server. No account and no telemetry.
 - The interface is in English, Brazilian Portuguese and Simplified Chinese: it follows the system language, or pick one in Settings › Language.

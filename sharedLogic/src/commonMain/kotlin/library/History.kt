@@ -39,6 +39,18 @@ public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pa
 /** The page to open [item] on: the last one seen, or 0 for a chapter never opened or already finished. */
 public suspend fun Library.resumePage(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
 
+/**
+ * Records that the book entry [item] is open at text offset [offset] of its [length] (ADR 0124): the row's position and duration hold
+ * them ([HistoryEntry.textOffset]). [atEnd]: the end of the text is on screen, which finishes the entry. Same rules as [recordProgress].
+ */
+public suspend fun Library.recordBookProgress(item: PlayItem, offset: Int, length: Int, atEnd: Boolean) {
+    val at = offset.coerceIn(0, (length - 1).coerceAtLeast(0)).toLong()
+    writeProgress(item, at, length.toLong(), atEnd || (length > 0 && Progress.reached(ContentType.BOOK, at, length.toLong())))
+}
+
+/** The offset to open [item] at: the last one recorded, or 0 for an entry never opened or already finished. */
+public suspend fun Library.resumeOffset(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumeOffset ?: 0
+
 private suspend fun Library.writeProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, finished: Boolean) {
     if (!recordsHistory(item.source)) return
     val (id, name) = thisDevice()
@@ -145,7 +157,7 @@ public fun collapseRuns(rows: List<HistoryEntry>): List<HistoryRow> {
     }
     for (e in rows) {
         val ref = e.entry
-        if (e.type != ContentType.COMIC || ref == null) {
+        if (!e.type.readable || ref == null) {
             flush()
             out += HistoryRow.Single(e)
             continue
@@ -164,10 +176,10 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().obs
 /** Marked by hand, so it counts even while history is paused: the item's row and its other copies' read finished, and the resume point goes. */
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
-    val comic = item.type.paged
-    // why: a comic's duration column is its page count (ADR 0069), never a length in seconds, and its position is the last page
-    val duration = row?.durationMillis ?: if (comic) null else item.durationSeconds?.let { it * 1000 }
-    val position = if (comic) (duration?.minus(1) ?: 0).coerceAtLeast(0) else duration ?: 0
+    val timed = item.type.hasDuration
+    // why: a comic's or a book's duration column is its page count or text length (ADR 0069, ADR 0124), never a length in seconds, and its position is the last page or the last character
+    val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
+    val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
     val (id, name) = thisDevice()
     val entry = (row ?: HistoryEntry(item.source, item.itemId, item.type, item.title, item.url, item.creatorId, item.creatorName, item.thumbnail, lastWatchedAtMillis = clock(), entry = item.entry, thumbnails = item.thumbnails))
         .copy(positionMillis = position, durationMillis = duration, lastWatchedAtMillis = clock(), finished = true, deviceId = id, deviceName = name)

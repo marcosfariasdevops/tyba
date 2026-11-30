@@ -7,6 +7,7 @@ import com.dokar.quickjs.binding.asyncFunction
 import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
 import com.fleeksoft.ksoup.Ksoup
+import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
@@ -203,6 +204,16 @@ public class ExtensionRuntime private constructor(
 
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
+
+    // why: ADR 0124, a bundle written for an older API that exports a function named book is never asked for one
+    public suspend fun hasBook(): Boolean = semver(manifest.minApi) >= semver("1.34.0") && implements("book")
+
+    /** The entry's text (API 1.34.0): an EPUB URL or an HTML fragment, exactly one; anything else is refused. */
+    public suspend fun book(itemId: String): BookContent = call<BookContent>("book", JsonPrimitive(itemId)).also {
+        if ((it.epub == null) == (it.html == null)) throw ExtensionRejected("${manifest.id}.book: return exactly one of epub or html")
+        val epub = it.epub
+        if (epub != null && !epub.startsWith("https://") && !epub.startsWith("http://")) throw ExtensionRejected("${manifest.id}.book: epub is not an http(s) URL")
+    }
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

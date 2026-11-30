@@ -125,11 +125,11 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             val unavailable = item.unavailable != null
             if (context.channel && item.creatorId != null && state.canHide) add(ItemAction.HideChannel)
             // why: a chapter is read, not played: no like, dislike or watch later (grill Q1)
-            if (!item.type.paged) addAll(builtins)
+            if (!item.type.readable) addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             if (!live && !unavailable) add(ItemAction.Watched(state.watched))
             // why: a chapter is read, not played, so it never joins the queue (grill Q1)
-            if (context.queue && !unavailable && !item.type.paged) {
+            if (context.queue && !unavailable && !item.type.readable) {
                 add(ItemAction.PlayNext)
                 add(ItemAction.Queue(state.queued))
             }
@@ -137,7 +137,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
                 // why: a chapter has no audio to keep (ADR 0079)
-                if (!item.type.paged) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
+                if (!item.type.readable) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }
             add(ItemAction.OpenInBrowser)
         }
