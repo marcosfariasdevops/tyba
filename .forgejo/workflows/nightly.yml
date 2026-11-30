@@ -8,6 +8,10 @@ on:
   schedule:
     - cron: '0 5 * * *'
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: The jobs to run, separated by spaces
+        default: fuzz release-builds pitest
 
 env:
   ANDROID_HOME: /ci-cache/android-sdk
@@ -19,6 +23,7 @@ env:
 
 jobs:
   fuzz:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'fuzz') }}
     runs-on: docker
     timeout-minutes: 12
     container:
@@ -57,7 +62,7 @@ jobs:
   # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
   release-builds:
     needs: fuzz
-    if: always()
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds')) }}
     runs-on: docker
     timeout-minutes: 15
     container:
@@ -115,7 +120,7 @@ jobs:
   # groups that do not fit in PIT_BUDGET_MINUTES for the next night
   pitest:
     needs: release-builds
-    if: always()
+    if: ${{ always() && (github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'pitest')) }}
     runs-on: docker
     timeout-minutes: 25
     container:
