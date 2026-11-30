@@ -212,7 +212,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
     }
 }
 
-/** How pages are drawn, apart from where they sit (ADR 0131): the borders to trim, the colour filter, and where a request reports what it scanned. */
+/** How pages are drawn, apart from where they sit (ADR 0132): the borders to trim, the colour filter, and where a request reports what it scanned. */
 internal class PageDrawing(val crop: CropAxes?, val colorFilter: ColorFilter?, val scanned: (Int, PageScan) -> Unit)
 
 // why: a portrait box with a LoadingIndicator keeps the shape of a pending single page or spread (#253).

@@ -12,7 +12,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import javax.imageio.ImageIO
 
-/** Page actions of the comic reader on the desktop (ADR 0131): Save writes to ~/Pictures/tyba, Copy puts the image on the clipboard. There is no share sheet. */
+/** Page actions of the comic reader on the desktop (ADR 0132): Save writes to ~/Pictures/tyba, Copy puts the image on the clipboard. There is no share sheet. */
 internal class DesktopPageActions : PageActions {
     override val canSave = true
     override val canCopy = true

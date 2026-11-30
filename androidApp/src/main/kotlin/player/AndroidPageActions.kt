@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Page actions of the comic reader on Android (ADR 0131): Save goes to Pictures/tyba through MediaStore, which needs no storage permission;
+ * Page actions of the comic reader on Android (ADR 0132): Save goes to Pictures/tyba through MediaStore, which needs no storage permission;
  * Share and Copy hand the image over as a content URI of the cache, through the same FileProvider the crash reports use.
  */
 internal class AndroidPageActions(private val context: Context, private val io: CoroutineDispatcher) : PageActions {

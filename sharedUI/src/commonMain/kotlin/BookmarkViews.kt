@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BOOKMARK_NOTE_MAX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_delete
@@ -46,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_no_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
 /** A small dialog for a bookmark's note; saving with the note empty is allowed, so a bookmark is one tap. */
@@ -96,7 +98,7 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
         modifier = modifier.fillMaxWidth().clickable(onClickLabel = go, role = Role.Button, onClick = onGo),
         leadingContent = {
             Text(
-                formatTime(b.positionMillis),
+                bookmarkSpot(b),
                 Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 2.dp),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -111,3 +113,7 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
+
+/** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter (ADR 0132). */
+@Composable
+internal fun bookmarkSpot(b: Bookmark): String = if (b.type.readable) stringResource(Res.string.reader_page_n, b.positionMillis.toInt() + 1) else formatTime(b.positionMillis)

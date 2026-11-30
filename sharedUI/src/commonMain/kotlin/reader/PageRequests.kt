@@ -45,7 +45,7 @@ internal fun sliceRequest(
     .build()
 
 /**
- * The request for the part of a page [region] names (ADR 0131): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
+ * The request for the part of a page [region] names (ADR 0132): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
  * as sharp as the page; the bitmap cap still applies. [onScan] gets the page's size and what was kept after the borders, from a Coil thread.
  */
 internal fun regionRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, region: PageRegion, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
