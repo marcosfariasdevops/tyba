@@ -30,7 +30,7 @@ public suspend inline fun <T> Library.callSource(source: String, sourceId: Strin
     }
 }
 
-/** Like [callSource]; null when [source] is not installed. A failure to open or inside [block] still throws. */
+/** Like [callSource]; null when [source] is not installed or no longer loads ([ExtensionUnloadable]). Any other failure to open, or one inside [block], still throws. */
 public suspend inline fun <T> Library.callSourceOrNull(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T? {
     val watch = sourceRelay.watch(source)
     while (true) {
@@ -38,6 +38,10 @@ public suspend inline fun <T> Library.callSourceOrNull(source: String, sourceId:
             return openRuntime(source, sourceId)?.use(block).also { sourceRelay.succeeded(watch) }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ExtensionUnloadable) {
+            // why: an OrNull caller asks whether the source can answer at all; the rejection itself shows where callSource reports source errors
+            CrashReports.error("extension", e)
+            return null
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
             // why: the failure is reported, never fatal here; CancellationException is rethrown above
             if (!sourceRelay.reroute(watch, e)) throw e

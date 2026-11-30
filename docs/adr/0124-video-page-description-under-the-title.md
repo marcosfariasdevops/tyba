@@ -1,4 +1,4 @@
-# 0123: The video page folds the description under the title; comments are the only content below
+# 0124: The video page folds the description under the title; comments are the only content below
 
 Status: accepted, 2026-11-30. Supersedes the Description | Comments group of [0058](0058-player-page-in-the-feed-frame.md) and the Details point of [0073](0073-player-back-in-the-video-bar.md); amends 0073's Compact height point. Issues #448, #445.
 
