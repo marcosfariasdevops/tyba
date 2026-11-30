@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
 import java.awt.image.BufferedImage
@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class DesktopPageActionsTest {
     private val dir = File(createTempDirectory("pages").toFile(), "tyba")
     private val clipboard = Clipboard("test")
-    private val actions = DesktopPageActions(Dispatchers.Unconfined, dir) { clipboard }
+    private val actions = DesktopPageActions(UnconfinedTestDispatcher(), dir) { clipboard }
 
     private fun png(width: Int, height: Int): ByteArray = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray()
 
@@ -29,14 +29,14 @@ class DesktopPageActionsTest {
         assertFalse(actions.canShare)
     }
 
-    @Test fun savingWritesTheFileInTheFolderItMakes() = runBlocking {
+    @Test fun savingWritesTheFileInTheFolderItMakes() = runTest {
         val bytes = png(4, 3)
         val where = checkNotNull(actions.save(bytes, "Work - Ch. 1 - p. 2.png"))
         assertEquals(File(dir, "Work - Ch. 1 - p. 2.png").absolutePath, where)
         assertContentEquals(bytes, File(where).readBytes())
     }
 
-    @Test fun aSecondPageWithTheSameNameKeepsTheFirst() = runBlocking {
+    @Test fun aSecondPageWithTheSameNameKeepsTheFirst() = runTest {
         val first = checkNotNull(actions.save(png(1, 1), "p.png"))
         val second = checkNotNull(actions.save(png(2, 2), "p.png"))
         val third = checkNotNull(actions.save(png(3, 3), "p.png"))
@@ -44,24 +44,24 @@ class DesktopPageActionsTest {
         assertEquals(3, dir.listFiles().orEmpty().size)
     }
 
-    @Test fun aNameWithoutAnExtensionStillGetsANumber() = runBlocking {
+    @Test fun aNameWithoutAnExtensionStillGetsANumber() = runTest {
         actions.save(png(1, 1), "page")
         assertEquals("page (2)", File(checkNotNull(actions.save(png(1, 1), "page"))).name)
     }
 
-    @Test fun savingIntoAFileInsteadOfAFolderFailsWithoutThrowing() = runBlocking {
+    @Test fun savingIntoAFileInsteadOfAFolderFailsWithoutThrowing() = runTest {
         val blocked = File(createTempDirectory("blocked").toFile(), "tyba").apply { writeText("a file") }
-        assertNull(DesktopPageActions(Dispatchers.Unconfined, blocked) { clipboard }.save(png(1, 1), "p.png"))
+        assertNull(DesktopPageActions(UnconfinedTestDispatcher(), blocked) { clipboard }.save(png(1, 1), "p.png"))
     }
 
-    @Test fun copyingPutsTheImageOnTheClipboard() = runBlocking {
+    @Test fun copyingPutsTheImageOnTheClipboard() = runTest {
         assertTrue(actions.copy(png(5, 2), "p.png"))
         val image = clipboard.getData(DataFlavor.imageFlavor) as java.awt.Image
         assertEquals(5, image.getWidth(null))
         assertEquals(2, image.getHeight(null))
     }
 
-    @Test fun somethingThatIsNotAnImageIsNotCopied() = runBlocking {
+    @Test fun somethingThatIsNotAnImageIsNotCopied() = runTest {
         assertFalse(actions.copy(byteArrayOf(1, 2, 3), "p.png"))
     }
 }
