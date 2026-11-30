@@ -99,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
@@ -480,6 +481,8 @@ fun App(library: Library, player: PlayerUi, desktop: DesktopUi? = null, lock: Ap
                     }
                     // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
                     ReaderScreen(player)
+                    // why: ADR 0122, a book reads over the whole app like a comic
+                    BookReaderScreen(player)
                 }
             }
         }

@@ -1,0 +1,266 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.book
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.EpubDrm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.signedMessage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import java.security.KeyPairGenerator
+import java.security.Signature
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SOURCE = "test.ext"
+
+private const val HTML_BOOK_BUNDLE = """globalThis.extension = { async book(id) { return { html: '<h1>Hello Book</h1><p>Body text of the entry</p>' }; } };"""
+
+private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { return { items: [] }; } };"""
+
+private val BOOK_MANIFEST = """{"id":"$SOURCE","name":"Test","version":"1.0.0","minApi":"1.34.0","domains":["example.org"],"capabilities":["search"]}"""
+
+// why: the library checks a bundle against its repo's key; the JDK signs the same Ed25519 the app verifies
+private fun installSource(db: TybaDatabase, bundle: String) {
+    val keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
+    val publicKey = keys.public.encoded.takeLast(32).toByteArray()
+    val signer = Signature.getInstance("Ed25519").apply {
+        initSign(keys.private)
+        update(signedMessage(BOOK_MANIFEST.encodeToByteArray(), bundle.encodeToByteArray()))
+    }
+    val repo = "https://repo.test/index.json"
+    runBlocking {
+        db.extensions().insertRepos(listOf(Repo(repo, Base64.encode(publicKey))))
+        db.extensions().upsertInstalled(InstalledExtension(SOURCE, repo, "Test", "1.0.0", BOOK_MANIFEST, bundle, Base64.encode(signer.sign())))
+    }
+}
+
+private fun paragraphs(count: Int): String = (1..count).joinToString("") { n ->
+    "<p>P${n.toString().padStart(3, '0')} " + "lorem ipsum dolor sit amet ".repeat(8) + "</p>"
+}
+
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class BookReaderTest {
+    private lateinit var ui: PlayerUi
+    private var systemBack: () -> Unit = {}
+
+    private fun item(hash: String, source: String = LOCAL_SOURCE) = PlayItem(source, hash, ContentType.BOOK, "Row title", "u")
+
+    private fun writeBook(library: Library, hash: String, vararg chapters: Pair<String, String>, drm: EpubDrm = EpubDrm.NONE) {
+        library.localBookFile(hash).writeBytes(testEpub(chapters = chapters.toList(), drm = drm))
+    }
+
+    /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
+    private fun SkikoComposeUiTest.mount(library: Library) {
+        setContent {
+            TestHost(library) {
+                ui = LocalPlayerUi.current
+                val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+                val input = remember { DirectNavigationEventInput() }
+                DisposableEffect(dispatcher) {
+                    dispatcher?.addInput(input)
+                    onDispose { dispatcher?.removeInput(input) }
+                }
+                systemBack = { input.backCompleted() }
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides Dispatchers.Unconfined) { BookReaderScreen(ui) }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun SkikoComposeUiTest.open(item: PlayItem) {
+        runOnIdle { ui.readingBook = item }
+        waitForIdle()
+    }
+
+    private fun SkikoComposeUiTest.waitForText(text: String) {
+        // why: the book opens on the IO dispatcher, so the text arrives on a real thread, not on the test clock
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun SkikoComposeUiTest.tapRightEdge() = onRoot().performTouchInput { click(Offset(width * 0.95f, height * 0.5f)) }
+
+    /** Lets the debounce run out on the test clock; the write itself lands on the database's own thread, so the test waits for it with a `why:`. */
+    private fun SkikoComposeUiTest.pastTheDebounce() {
+        mainClock.advanceTimeBy(1_500)
+        waitForIdle()
+    }
+
+    private fun SkikoComposeUiTest.saved(library: Library, item: PlayItem): Int {
+        pastTheDebounce()
+        // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
+        waitUntil(timeoutMillis = 10_000) { runBlocking { library.resumeOffset(item) } > 0 }
+        return runBlocking { library.resumeOffset(item) }
+    }
+
+    @Test fun anHtmlChapterShowsItsHeadingAndText() = runDesktopComposeUiTest(400, 800) {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        installSource(db, HTML_BOOK_BUNDLE)
+        mount(library)
+        open(item("b1", SOURCE))
+        waitForText("Body text of the entry")
+        assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun aTapOnTheRightEdgeTurnsThePageAndTheOffsetIsSaved() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h1", "c1.xhtml" to paragraphs(60))
+        val book = item("h1")
+        mount(library)
+        open(book)
+        waitForText("P001")
+        tapRightEdge()
+        waitForIdle()
+        onAllNodesWithText("P001", substring = true).assertCountEquals(0)
+        assertTrue(saved(library, book) > 0, "the page turn was written to history inside the debounce")
+    }
+
+    @Test fun reopeningResumesOnTheSavedPage() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h2", "c1.xhtml" to paragraphs(60))
+        val book = item("h2")
+        runBlocking { library.recordBookProgress(book, 3_000, 10_000, false) }
+        mount(library)
+        open(book)
+        waitForText("lorem")
+        onAllNodesWithText("P001", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun theScrollFlowShowsTheBlocksInAColumn() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        runBlocking { library.set(BookFlowPref, BookFlow.SCROLL) }
+        writeBook(library, "h3", "c1.xhtml" to paragraphs(60))
+        mount(library)
+        open(item("h3"))
+        waitForText("P001")
+        onNodeWithTag("book-scroll").performScrollToIndex(39)
+        waitForIdle()
+        assertTrue(onAllNodesWithText("P040", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun theLastPageRecordsTheEntryAsFinished() = runDesktopComposeUiTest(400, 800) {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        writeBook(library, "h4", "c1.xhtml" to "<p>Short one</p><p>Short two</p>")
+        val book = item("h4")
+        mount(library)
+        open(book)
+        waitForText("Short one")
+        pastTheDebounce()
+        // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
+        waitUntil(timeoutMillis = 10_000) { runBlocking { db.history().get(LOCAL_SOURCE, "h4") } != null }
+        assertEquals(true, runBlocking { db.history().get(LOCAL_SOURCE, "h4") }?.finished)
+    }
+
+    @Test fun afterTheLastPageComesTheEndOfTheBook() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h5", "c1.xhtml" to "<p>Short one</p>")
+        mount(library)
+        open(item("h5"))
+        waitForText("Short one")
+        tapRightEdge()
+        waitForIdle()
+        onNodeWithText("End of the book").assertExists()
+    }
+
+    @Test fun aBookWithDrmShowsWhyItWillNotOpen() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h6", "c1.xhtml" to "<p>Locked</p>", drm = EpubDrm.RIGHTS)
+        mount(library)
+        open(item("h6"))
+        waitForText("protected by DRM")
+    }
+
+    @Test fun aBookMissingFromThisDeviceSaysSo() = runDesktopComposeUiTest(400, 800) {
+        mount(testLibrary())
+        open(item("nothing"))
+        waitForText("not on this device")
+    }
+
+    @Test fun aSourceWithoutBookSaysItCannotOpenBooks() = runDesktopComposeUiTest(400, 800) {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        installSource(db, NO_BOOK_BUNDLE)
+        mount(library)
+        open(item("b1", SOURCE))
+        waitForText("This source cannot open books")
+    }
+
+    @Test fun anInternalLinkJumpsToItsChapter() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h7", "c1.xhtml" to "<p><a href=\"c2.xhtml\">go on</a></p>", "c2.xhtml" to "<p>Second chapter text</p>")
+        mount(library)
+        open(item("h7"))
+        waitForText("go on")
+        // why: a touch lands on a glyph only at a pixel the layout decides; the click handler is the annotation's listener, so the test calls that listener
+        val text = onNodeWithText("go on", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        val link = text.getLinkAnnotations(0, text.length).single().item as LinkAnnotation.Clickable
+        runOnIdle { link.linkInteractionListener?.onClick(link) }
+        waitForIdle()
+        onNodeWithText("Second chapter text", substring = true).assertExists()
+    }
+
+    @Test fun backClosesTheReader() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "h8", "c1.xhtml" to "<p>Some text</p>")
+        mount(library)
+        open(item("h8"))
+        waitForText("Some text")
+        runOnIdle { systemBack() }
+        waitForIdle()
+        assertNull(ui.readingBook)
+    }
+
+    @Test fun aLinkLeadsToTheChapterOfItsHrefAndTheBlockOfItsAnchor() {
+        val doc = BookDocument("T", chapters = listOf(BookChapter("a.xhtml", null, emptyList()), BookChapter("b.xhtml", null, emptyList(), mapOf("n1" to 3))))
+        assertEquals(BookPosition(1, 3), bookLinkTarget(doc, 0, "b.xhtml#n1"))
+        assertEquals(BookPosition(1, 0), bookLinkTarget(doc, 0, "b.xhtml"))
+        assertEquals(BookPosition(0, 0), bookLinkTarget(doc, 0, "#top"))
+        assertNull(bookLinkTarget(doc, 0, "missing.xhtml#x"))
+        assertEquals(0, bookPercent(0, 0))
+        assertEquals(50, bookPercent(50, 100))
+    }
+}

@@ -68,6 +68,11 @@ class ReaderRoutingTest {
         overlays.closeAll()
         assertNull(ui.reading)
         assertFalse(overlays.anyOpen)
+        ui.open(PlayItem("s", "b1", ContentType.BOOK, "Book", "u"))
+        assertTrue(overlays.open is BookReaderOverlay)
+        overlays.closeAll()
+        assertNull(ui.readingBook)
+        assertFalse(overlays.anyOpen)
     }
 
     @Test fun anythingElseStillOpensThePlayer() {
