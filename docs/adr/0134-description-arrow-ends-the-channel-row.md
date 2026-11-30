@@ -9,7 +9,7 @@ Status: accepted, 2026-11-30. Amends the Description point of [0129](0129-video-
 - The Show or Hide description icon button (with its tooltip and its state) is the trailing content of the channel row, at its right end. The title spans the full width.
 - The description opens under the channel row, before the actions.
 - An item without a channel keeps the row: the facts, or nothing, then the arrow at the right end.
-- When it opens by itself, and that the user's pick holds for the item, stays as in 0129.
+- Everything else in 0129's Description point stands: when the description opens by itself, and that the user's pick holds for the item.
 
 ## Alternatives
 - **Keep it beside the title.** The reason for the move: the title loses width and the arrow is far from the facts.
