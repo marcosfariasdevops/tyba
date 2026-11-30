@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Image
 import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
 import java.awt.datatransfer.UnsupportedFlavorException
@@ -14,14 +15,18 @@ import java.io.File
 import javax.imageio.ImageIO
 
 /** Page actions of the comic reader on the desktop (ADR 0133): Save writes to ~/Pictures/tyba, Copy puts the image on the clipboard. There is no share sheet. */
-internal class DesktopPageActions(private val io: CoroutineDispatcher = Dispatchers.IO) : PageActions {
+internal class DesktopPageActions(
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    // shortcut: assumes ~/Pictures like the screenshots do; a localized XDG_PICTURES_DIR is not read
+    private val pictures: File = File(System.getProperty("user.home"), "Pictures/tyba"),
+    private val clipboard: () -> Clipboard = { Toolkit.getDefaultToolkit().systemClipboard },
+) : PageActions {
     override val canSave = true
     override val canCopy = true
 
     override suspend fun save(png: ByteArray, name: String): String? = withContext(io) {
         runCatching {
-            // shortcut: assumes ~/Pictures like the screenshots do; a localized XDG_PICTURES_DIR is not read
-            val dir = File(System.getProperty("user.home"), "Pictures/tyba").apply { mkdirs() }
+            val dir = pictures.apply { mkdirs() }
             val file = freeName(dir, name)
             file.writeBytes(png)
             file.absolutePath
@@ -31,7 +36,7 @@ internal class DesktopPageActions(private val io: CoroutineDispatcher = Dispatch
     override suspend fun copy(png: ByteArray, name: String): Boolean = withContext(io) {
         runCatching {
             val image = checkNotNull(ImageIO.read(ByteArrayInputStream(png))) { "the page is not an image" }
-            Toolkit.getDefaultToolkit().systemClipboard.setContents(ImageSelection(image), null)
+            clipboard().setContents(ImageSelection(image), null)
         }.isSuccess
     }
 
