@@ -1,10 +1,10 @@
 name: ci
 
 on:
+  # why: edited, so retitling a WIP: pull request runs the Gradle steps it skipped (#438). No push run: dev and master take only
+  # pull requests, and dev only merges branches up to date with it, so the pull request run already tested the merged tree (#344, #438)
   pull_request:
-  # why: dev only merges branches that are up to date with it, so the pull request run already tested the merged tree (#344)
-  push:
-    branches: [master]
+    types: [opened, synchronize, reopened, edited]
 
 jobs:
   check:
@@ -34,23 +34,25 @@ jobs:
       # why: the checks that take seconds run first, so a bad commit message, a leaked secret or a dead doc link fails
       # before the 15-minute build
       - name: commits
-        if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: sh scripts/check/commits.sh "origin/$BASE_REF..HEAD"
       - name: secrets
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: |
-          if [ '${{ github.event_name }}' = pull_request ]; then
-            gitleaks git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .
-          else
-            gitleaks dir --no-banner --redact .
-          fi
+        run: gitleaks git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .
       - name: docs
         run: sh scripts/check/docs.sh
+      # why: a WIP: pull request runs only the checks that take seconds; the Gradle steps run once it is retitled (#438). Forgejo sends one
+      # edited event per changed field, so an edit runs them only when it takes WIP: off the title; any other edit leaves the head as tested
       - name: android-sdk
+        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
         run: sh scripts/ci/android-sdk.sh
+      # why: formatting and detekt fail in minutes, before the tests run; the gradle step then finds them up to date (#438)
+      - name: static
+        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
+        run: ./gradlew --continue spotlessCheck detektChecks
       # why: --continue reports every failing task in one run, and coverageRatchet holds each module to its coverage floor (ADR 0110)
       - name: gradle
+        if: ${{ !startsWith(github.event.pull_request.title, 'WIP:') && (github.event.action != 'edited' || startsWith(github.event.changes.title.from, 'WIP:')) }}
         run: ./gradlew --continue check coverageRatchet
