@@ -50,7 +50,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0044](0044-player-gesture-levels.md) | Fullscreen gestures by thirds, and app-only or system levels | Accepted |
 | [0045](0045-feed-view-button-and-rail-card.md) | One View button on the feed, and a rounded content card in the rail layout | Accepted |
 | [0046](0046-material3-adaptive-feed-first.md) | Material 3 Adaptive, feed first | Accepted |
-| [0047](0047-list-detail-library-settings-groups.md) | Library, Settings and Groups as list-detail | Accepted |
+| [0047](0047-list-detail-library-settings-groups.md) | Library, Settings and Groups as list-detail | Accepted, partly superseded |
 | [0048](0048-browse-search-and-player-supporting-pane.md) | Browse on Material's search bar, the player as a supporting pane | Accepted |
 | [0049](0049-search-and-top-app-bars.md) | Screen searches on Material's search bar, top app bars that scroll | Accepted |
 | [0050](0050-material-overlays.md) | Material's snackbar, tooltip, menu and dialog in place of hand-made overlays | Accepted |
@@ -58,13 +58,13 @@ Each record says what was decided and why. A later record that changes one says 
 | [0052](0052-one-view-button-one-search-bar.md) | One View button on every screen, one search bar layout | Accepted |
 | [0053](0053-top-bar-gap.md) | A gap above every top bar where no status bar sits | Accepted |
 | [0054](0054-one-bar-pattern.md) | One bar pattern: filters as chips, View for layout, create actions as FABs | Accepted |
-| [0055](0055-extensions-sub-pages.md) | Extensions is an entry page of tiles, each opening a sub-page | Accepted |
+| [0055](0055-extensions-sub-pages.md) | Extensions is an entry page of tiles, each opening a sub-page | Accepted, partly superseded |
 | [0056](0056-player-bar-and-details.md) | The player bar keeps the essentials; one options menu holds the rest | Accepted, partly superseded |
 | [0057](0057-rail-always-collapsed.md) | The rail is always collapsed | Accepted |
 | [0058](0058-player-page-in-the-feed-frame.md) | The player page keeps the Feed's frame | Accepted, partly superseded |
 | [0059](0059-subscriptions-list-detail-header-panes.md) | Subscriptions as list-detail, page headers as supporting panes | Accepted |
 | [0060](0060-subscriptions-full-width-view-icon.md) | Subscriptions and Groups are full-width grids again; the View button pictures the layout | Accepted |
-| [0061](0061-settings-long-lists-as-pages.md) | Long lists in Settings are pages of their own | Accepted |
+| [0061](0061-settings-long-lists-as-pages.md) | Long lists in Settings are pages of their own | Accepted, partly superseded |
 | [0062](0062-cache-spares-the-sources.md) | The cache stands in for the source while it is fresh | Accepted |
 | [0063](0063-memory-diagnostics.md) | Memory diagnostics kept on the device | Accepted |
 | [0064](0064-kmp-recommended-module-layout.md) | Module layout follows the Kotlin Multiplatform recommended structure | Accepted |
@@ -137,3 +137,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0131](0131-review-rows-a-long-off-type-cannot-settle.md) | Review the rows a long-off type cannot settle | Accepted |
 | [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
+| [0134](0134-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
