@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="local_source_name">On this device</string>
+    <string name="local_open_file">Open a book file</string>
+    <string name="local_added">Added “%1$s” to your library</string>
+    <string name="local_already">“%1$s” is already on this device</string>
+    <string name="local_not_here">Not on this device</string>
+    <string name="local_remove">Remove from this device</string>
+    <string name="local_remove_confirm">Remove the file of “%1$s” from this device? It stays in your library, and so does your progress.</string>
+    <string name="local_refused_drm">This book has DRM, so it cannot be opened</string>
+    <string name="local_refused_fixed">This book has a fixed layout, which is not supported</string>
+    <string name="local_refused_broken">This file is not a readable EPUB</string>
 </resources>

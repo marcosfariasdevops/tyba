@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
@@ -79,6 +81,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -128,6 +133,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
@@ -158,6 +167,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -187,6 +197,20 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
+    // why: ADR 0122, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
+    val isLocal = route.source == LOCAL_SOURCE
+    var copyChanges by remember(route) { mutableIntStateOf(0) }
+    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }
+    var confirmRemoveCopy by remember { mutableStateOf(false) }
+    val nav = LocalShell.current.nav
+    val openBookFile = rememberBookFilePicker(library) { hash, title ->
+        if (hash == route.seriesId) {
+            copyChanges++
+            reload++
+        } else {
+            nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
+        }
+    }
 
     val series = info?.series
     val scale = rememberPref(library, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
@@ -246,6 +270,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     if (!body.shelved) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                     sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                     OverflowAction { close ->
+                        if (isLocal && hasCopy) {
+                            OverflowItem(stringResource(Res.string.local_remove), Icons.Default.Delete, enabled = series != null) {
+                                close()
+                                confirmRemoveCopy = true
+                            }
+                        }
                         if (body.shelved) {
                             OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) {
                                 close()
@@ -347,7 +377,20 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                            seriesBody(body, layout, volumeActions) { player.open(it) }
+                            if (isLocal && !hasCopy) {
+                                item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                                    EmptyState(
+                                        Icons.Default.AutoStories,
+                                        stringResource(Res.string.local_not_here),
+                                        Modifier.heightIn(max = 320.dp),
+                                        actionLabel = stringResource(Res.string.local_open_file),
+                                        onAction = openBookFile,
+                                        actionIcon = Icons.Default.AutoStories,
+                                    )
+                                }
+                            } else {
+                                seriesBody(body, layout, volumeActions) { player.open(it) }
+                            }
                         }
                     }
                 }
@@ -392,7 +435,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         series?.let { s ->
             val today = remember { java.time.LocalDate.now().toString() }
             LibraryDialog(
-                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today, tags = trackTags(allTracked),
+                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
                 onSave = { row, follow ->
                     scope.launch { library.saveTracked(row) }
                     if (follow && !followed) following = true
@@ -417,6 +460,23 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             },
             onDismiss = { confirmRemove = false },
+        )
+    }
+    if (confirmRemoveCopy) {
+        val name = series?.title ?: route.title.orEmpty()
+        ConfirmDialog(
+            title = stringResource(Res.string.local_remove),
+            text = stringResource(Res.string.local_remove_confirm, name),
+            confirmLabel = stringResource(Res.string.local_remove),
+            destructive = true,
+            onConfirm = {
+                scope.launch {
+                    library.removeLocalCopy(route.seriesId)
+                    copyChanges++
+                    reload++
+                }
+            },
+            onDismiss = { confirmRemoveCopy = false },
         )
     }
     if (confirmUnfollow) {
