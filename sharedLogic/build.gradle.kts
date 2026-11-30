@@ -134,8 +134,6 @@ class PitestArguments(
     @get:Input val tests: String,
     @get:Input val threshold: Int,
     @get:Internal val reportDir: File,
-    @get:Internal val historyIn: String?,
-    @get:Internal val historyOut: String?,
 ) : CommandLineArgumentProvider {
     override fun asArguments() = listOf(
         "--targetClasses", packages.joinToString(",") { "io.gitlab.marcosfariasdev.tyba.sharedlogic.$it" },
@@ -148,13 +146,11 @@ class PitestArguments(
         "--threads", "2",
         "--jvmArgs", "-Xmx768m,-Djava.io.tmpdir=${reportDir.parentFile.parentFile.resolve("tmp/pitest").apply { mkdirs() }.path}",
         "--mutationThreshold", threshold.toString(),
-    ) + historyIn?.let { listOf("--historyInputLocation", it) }.orEmpty() + historyOut?.let { listOf("--historyOutputLocation", it) }.orEmpty()
+    )
 }
 
 // why: Mutation testing, too slow for check, so the nightly workflow runs it (ADR 0110): `./gradlew :sharedLogic:pitest [-Ppitest.packages=library.*,sync.*]
-// [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50] [-Ppitest.historyIn=<file>] [-Ppitest.historyOut=<file>]`; below the threshold's
-// percentage of killed mutants it fails. With a history PIT reuses the results of the mutants whose class and tests did not change. Reports
-// to build/reports/pitest.
+// [-Ppitest.targetTests=*HandoffTest] [-Ppitest.threshold=50]`; below the threshold's percentage of killed mutants it fails. Reports to build/reports/pitest.
 tasks.register<JavaExec>("pitest") {
     group = "verification"
     description = "Mutates :sharedLogic's jvm classes and reports the mutants its jvmTest tests do not kill."
@@ -174,8 +170,6 @@ tasks.register<JavaExec>("pitest") {
             tests = providers.gradleProperty("pitest.targetTests").orElse("io.gitlab.marcosfariasdev.tyba.sharedlogic.*").get(),
             threshold = providers.gradleProperty("pitest.threshold").orElse("0").get().toInt(),
             reportDir = reportDir,
-            historyIn = providers.gradleProperty("pitest.historyIn").orNull,
-            historyOut = providers.gradleProperty("pitest.historyOut").orNull,
         ),
     )
 }

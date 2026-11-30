@@ -1,6 +1,6 @@
 #!/bin/sh
 # why: the nightly shares the only runner with pull request CI, so it does only the work dev's changes call for and stops within a time
-# budget (#459, ADR 0125). State lives in the runner's cache: the commit each job last passed and PIT's history per group.
+# budget (#459, ADR 0125). State lives in the runner's cache: the commit each job and each PIT group last passed.
 # Usage:
 #   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
@@ -13,7 +13,7 @@ state=${NIGHTLY_STATE:-/ci-cache/tyba-nightly}
 
 # why: the threshold is each group's percentage of killed mutants with the tests of its own packages (docs/testing.md); raise it when a
 # group's score rises, never lower it. sync.* is left out because its mutation run does not finish (docs/testing.md). library.* is split
-# by the first letter of its classes, so each part finishes within the budget and records its history.
+# by the first letter of its classes, so each part finishes within the budget.
 groups='
 subtitle-lock-crash subtitle.*,lock.*,crash.* 56
 trackers trackers.* 45
@@ -46,14 +46,15 @@ passed() {
 }
 
 pitest() {
-    mkdir -p "$state/pitest"
     budget=$(( ${PIT_BUDGET_MINUTES:-20} * 60 ))
     start=$(date +%s)
     failed=''
-    # The groups whose last pass is oldest first, so a group the budget leaves out goes first the next night
+    # why: the groups tried longest ago first, so a group the budget leaves out or cuts off goes first the next night and one that never
+    # fits cannot take every night's budget
+    mkdir -p "$state"
     order=$(echo "$groups" | while read -r name packages threshold; do
         [ -n "$name" ] || continue
-        f="$state/pitest-$name.sha"
+        f="$state/pitest-$name.tried"
         echo "$( [ -f "$f" ] && stat -c %Y "$f" || echo 0 ) $name $packages $threshold"
     done | sort -n | cut -d' ' -f2-)
     while read -r name packages threshold; do
@@ -67,18 +68,14 @@ pitest() {
             continue
         fi
         tests=$(echo "$packages" | tr ',' '\n' | sed 's/^/io.gitlab.marcosfariasdev.tyba.sharedlogic./; s/\.[A-Z]\*$/.*/' | sort -u | paste -sd,)
-        history="$state/pitest/$name.history"
-        rm -f "$history.new"
         echo "pitest $name: $packages (tests $tests, threshold $threshold, ${left}s left)"
-        set -- -Ppitest.historyOut="$history.new"
-        [ -f "$history" ] && set -- "$@" -Ppitest.historyIn="$history"
+        touch "$state/pitest-$name.tried"
         t0=$(date +%s)
         code=0
         timeout "$left" ./gradlew :sharedLogic:pitest -Ppitest.packages="$packages" -Ppitest.targetTests="$tests" \
-            -Ppitest.threshold="$threshold" "$@" </dev/null || code=$?
+            -Ppitest.threshold="$threshold" </dev/null || code=$?
         echo "pitest $name: exit $code after $(( $(date +%s) - t0 ))s"
-        # why: PIT writes the history only when its analysis ends, so a run the budget cuts off keeps the previous history
-        [ $code -ne 124 ] && [ -s "$history.new" ] && mv "$history.new" "$history"
+        [ $code -ne 124 ] || echo "pitest $name: cut off by the budget, tried again first the next night"
         if [ $code -eq 0 ]; then passed "pitest-$name"; elif [ $code -ne 124 ]; then failed="$failed $name"; fi
     done <<END
 $order

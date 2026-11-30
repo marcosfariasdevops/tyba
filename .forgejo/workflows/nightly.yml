@@ -59,7 +59,7 @@ jobs:
     needs: fuzz
     if: always()
     runs-on: docker
-    timeout-minutes: 20
+    timeout-minutes: 15
     container:
       image: localhost/tyba-ci:2
     steps:
@@ -111,8 +111,8 @@ jobs:
         if: ${{ steps.changed.outputs.run == 'true' }}
         run: sh scripts/ci/nightly.sh passed release-builds
 
-  # why: last, because the budget bounds it: it runs the groups whose sources changed, the longest waiting first, each from its PIT
-  # history in the runner's cache, and leaves the groups that do not fit in PIT_BUDGET_MINUTES for the next night
+  # why: last, because the budget bounds it: it runs the groups whose sources changed, the one tried longest ago first, and leaves the
+  # groups that do not fit in PIT_BUDGET_MINUTES for the next night
   pitest:
     needs: release-builds
     if: always()
