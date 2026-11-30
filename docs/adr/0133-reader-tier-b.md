@@ -1,4 +1,4 @@
-# 0132: Reader features of Tier B
+# 0133: Reader features of Tier B
 
 Status: accepted, 2026-11-30. Issue #307. Builds on [0069](0069-image-sources-and-the-reader.md) and [0104](0104-reader-settings-per-work.md).
 
@@ -13,7 +13,7 @@ The reader of [0069](0069-image-sources-and-the-reader.md) left seven features o
 - `readerLayout` gains the split as a second list beside the screens (which half each screen is, 0 for a whole page). A split page is found at its first half; the page counts as seen once its second half shows. The pure geometry (`halfOf`, `regionOf`) and the layout have unit tests.
 
 ### Crop borders
-- Setting "Crop borders", off by default, in the paged modes and the vertical one. `detectBorders` (a pure function with unit tests) takes the margin colour the corners share and trims each edge while its lines are all that colour, within a tolerance and allowing 2% of specks. A page whose corners disagree, or that is blank, stays whole; no more than 45% of an axis is taken.
+- Setting "Crop borders", off by default, in the paged modes and the vertical one; its hint says a strip only loses its sides. `detectBorders` (a pure function with unit tests) takes the margin colour the corners share and trims each edge while its lines are all that colour, within a tolerance and allowing 2% of specks. A page whose corners disagree, or that is blank, stays whole; no more than 45% of an axis is taken.
 - It runs inside the Coil transformation that already cuts the page (`regionRequest`) over a pixel reader per platform (Skia `Bitmap.getColor` on the desktop, `Bitmap.getPixel` on Android), reading a sample of each line. The request reports the sizes it saw, so a page whose size the source did not give is laid out from the file, and a spread weighs its pages by what is left of them.
 - A strip in the vertical column loses only its sides: the same margins for every slice of it, found on the whole strip before it is cut. Its top and bottom run into the next slice or page.
 
@@ -27,7 +27,7 @@ The reader of [0069](0069-image-sources-and-the-reader.md) left seven features o
 - Fullscreen is a setting and a top bar button (F11 on the desktop). `WindowMode.setImmersive` is the player's fullscreen unless the platform has a gentler one: Android hides the system bars and leaves the orientation alone, which the player's fullscreen would lock to landscape.
 
 ### Chapter bookmark and tracking
-- A bookmark button in the top bar adds or removes the chapter's bookmark. A bookmark of a comic chapter holds its page index in `positionMillis`, as its history row does, and shows as "Page 7" where a video shows a time; opening it opens the chapter at its last page read. A book has no spot to save yet and stays refused.
+- A bookmark button in the top bar adds or removes the bookmark on the current page. A bookmark of a comic chapter holds its page index in `positionMillis`, as its history row does, and shows as "Page 7" where a video shows a time; opening it opens the chapter at that page (`PlayerUi.readingStartPage`); a comic's bookmark timeline marks pages and the toggle removes only the bookmarks of the current page. A book has no spot to save yet and stays refused.
 - Tracking needed no hook: finishing a chapter writes its history row, and every history write already goes through `trackAfterHistory`, which adds the work, counts finished entries and completes an ended series, as it does for an episode. A test pins it for chapters.
 
 ### Settings

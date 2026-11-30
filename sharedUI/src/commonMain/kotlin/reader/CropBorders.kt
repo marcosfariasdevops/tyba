@@ -34,7 +34,7 @@ internal fun brightness(argb: Int): Int {
 }
 
 /**
- * The part of a [width] x [height] page left once its uniform margins are trimmed (the pixel scan behind Crop borders, ADR 0132).
+ * The part of a [width] x [height] page left once its uniform margins are trimmed (the pixel scan behind Crop borders, ADR 0133).
  * [pixel] reads the ARGB pixel at x, y. The margin colour is the brightness at least three corners share; a page whose corners disagree, or that
  * is blank all through, is kept whole. A margin is trimmed from each edge while its lines are all margin colour.
  */

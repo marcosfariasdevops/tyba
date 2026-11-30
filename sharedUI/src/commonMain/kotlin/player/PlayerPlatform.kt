@@ -19,6 +19,6 @@ interface PlayerPlatform {
     /** What the brightness and volume drags change. */
     val levels: Levels
 
-    /** What the comic reader can do with a page image: save, share, copy (ADR 0132). */
+    /** What the comic reader can do with a page image: save, share, copy (ADR 0133). */
     val pageActions: PageActions get() = PageActions.None
 }

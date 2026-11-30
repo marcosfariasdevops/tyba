@@ -32,7 +32,7 @@ internal class ReaderLayout(val screens: List<List<Int>>, private val halves: Li
 
     val pageCount: Int get() = screenOfPage.size
 
-    /** 0 when [screen] shows whole pages, 1 or 2 when it shows the half of a split page read first or second (ADR 0132). */
+    /** 0 when [screen] shows whole pages, 1 or 2 when it shows the half of a split page read first or second (ADR 0133). */
     fun halfOf(screen: Int): Int = halves.getOrElse(screen) { 0 }
 
     /** Names [screen] among the others: the pages it shows, and its half, so a split page's two screens differ. */

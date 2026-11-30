@@ -114,6 +114,6 @@ internal fun BookmarkRow(b: Bookmark, onGo: () -> Unit, onEdit: () -> Unit, onDe
     )
 }
 
-/** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter (ADR 0132). */
+/** Where a bookmark is: its time in a video or song, the page it was made on in a comic chapter (ADR 0133). */
 @Composable
 internal fun bookmarkSpot(b: Bookmark): String = if (b.type.readable) stringResource(Res.string.reader_page_n, b.positionMillis.toInt() + 1) else formatTime(b.positionMillis)
