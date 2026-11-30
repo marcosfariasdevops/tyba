@@ -110,6 +110,7 @@ private const val BULK_COPIES = 15
 private const val DAY = 86_400_000L
 private const val SWITCH_FRAMES = 60
 private const val FLING_FRAMES = 12
+private const val HEAD_FRAMES = 10
 private const val FLING_SHARE = 0.8f
 private const val FRAME_BUDGET_US = 16_000L
 private const val NANOS_PER_MICRO = 1_000L
@@ -284,6 +285,9 @@ class Journey {
 
     private val timings = linkedMapOf<String, MutableList<Long>>()
 
+    // why: the first frames after a click hold the switch's own work; the later ones only what the screen draws while idle
+    private val heads = linkedMapOf<String, MutableList<Long>>()
+
     /** Advances [n] frames one at a time and records each frame's wall time (composition, layout and drawing) under [label]. */
     private fun ComposeUiTest.timeFrames(label: String, n: Int) {
         val us = List(n) {
@@ -293,6 +297,7 @@ class Journey {
             (System.nanoTime() - t0) / NANOS_PER_MICRO
         }
         timings.getOrPut(label) { mutableListOf() }.addAll(us)
+        heads.getOrPut(label) { mutableListOf() }.add(us.take(HEAD_FRAMES).sum())
         log("      frames $label: total ${us.sum() / MICROS_PER_MILLI} ms, worst ${us.max() / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}")
     }
 
@@ -302,7 +307,8 @@ class Journey {
         val lines = timings.map { (label, us) ->
             val sorted = us.sorted()
             val p95 = sorted[(sorted.size * P95).toInt().coerceAtMost(sorted.lastIndex)]
-            "perf  $label: frames ${us.size}, total ${us.sum() / MICROS_PER_MILLI} ms, worst ${sorted.last() / MICROS_PER_MILLI} ms, p95 ${p95 / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}"
+            val head = heads.getValue(label).sorted().let { it[it.size / 2] }
+            "perf  $label: frames ${us.size}, total ${us.sum() / MICROS_PER_MILLI} ms, first $HEAD_FRAMES frames (median) ${head / MICROS_PER_MILLI} ms, worst ${sorted.last() / MICROS_PER_MILLI} ms, p95 ${p95 / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}"
         }
         lines.forEach(::log)
         File(out, "perf.txt").writeText(lines.joinToString("\n", postfix = "\n"))
