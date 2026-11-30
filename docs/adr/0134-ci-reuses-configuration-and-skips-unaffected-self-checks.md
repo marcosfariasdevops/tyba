@@ -20,6 +20,6 @@ After ADRs 0110, 0122 and 0123 a pull request whose tasks all came from the buil
 
 ## Alternatives
 - Copying `.gradle/configuration-cache` in and out of the cache volume in the job: the same effect with more script.
-- Keeping `build-logic/.gradle` on the volume as well: the first call still found `build-logic`'s outputs missing and configured (runs 901, 905).
+- Keeping build-logic's own project cache on the volume as well: the first call still found `build-logic`'s outputs missing and configured (runs 901, 905).
 - Leaving spotless inside the static call: it saved the extra call, but a formatting finding waited for detekt's compiles.
 - Two workers with two forks only for `sharedLogic`: the OOM in run 902 came from a fork running beside Android lint, which a second worker allows whatever the fork count.
