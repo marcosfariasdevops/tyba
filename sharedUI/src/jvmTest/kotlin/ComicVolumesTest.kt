@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -79,6 +80,31 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
+        onNodeWithTag("volume-main-pane").assertExists()
+        onNodeWithTag("volume-chapters-pane").assertExists()
+    }
+
+    // why: ADR 0048, the chapters pane is resized by the same drag handle as every side pane
+    @Test fun draggingTheShelfHandleWidensTheShelf() = runDesktopComposeUiTest(1300, 900) {
+        val lib = library()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Ch 1-1", substring = true), 5_000)
+        val before = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
+        onNodeWithTag("volume-pane-handle").performMouseInput {
+            press()
+            moveBy(Offset(-200f, 0f))
+            release()
+        }
+        waitForIdle()
+        val after = onNodeWithTag("volume-chapters-pane").getBoundsInRoot().width
+        assertTrue(after > before, "chapters pane $before then $after")
+    }
+
+    @Test fun belowAnExpandedPageTheShelfStillHasItsHandle() = runDesktopComposeUiTest(700, 900) {
+        val lib = library()
+        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(lib, SeriesRoute("c.ext", "m"), onBack = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
+        onNodeWithTag("volume-pane-handle").assertExists()
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.openShelf() {

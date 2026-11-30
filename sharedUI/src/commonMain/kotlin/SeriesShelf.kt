@@ -9,13 +9,13 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +60,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -263,6 +266,9 @@ internal class ShelfWords(
 private val SHELF_COVER = 72.dp
 private val PANE_COVER = 88.dp
 
+// why: the chapters pane's width until it is dragged, the share it had before it could be
+private const val CHAPTERS_SHARE = 0.58f
+
 /** The grid a shelf's entries list in: one column of rows. */
 @Composable
 internal fun shelfLayout(width: Dp): GridLayout = GridLayout(FeedDensity.LIST, width, multiColumnList = false, margin = LocalGridMargin.current, fixedColumns = 1)
@@ -297,33 +303,47 @@ internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open:
 }
 
 /**
- * The two panes of a comic on a wide page: the volumes as a grid of covers, with [header] above them when the page header is not
- * beside, and the chosen volume's chapters in a pane of their own.
+ * The two panes of a comic on a wide page (ADR 0048, 0080): the volumes as a grid of covers, with [header] above them when the page header is not
+ * beside, and the chosen volume's chapters in a supporting pane of their own, resized by the same handle and anchors as every side pane.
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 internal fun ShelfPanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Composable (Dp) -> Unit)?, open: (PlayItem) -> Unit, actions: VolumeActions?) {
     val margin = LocalGridMargin.current
-    val shelfWidth = width * 0.42f
-    Row(Modifier.fillMaxSize().testTag("volume-panes")) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(PANE_COVER + Spacing.sm * 2),
-            Modifier.width(shelfWidth).fillMaxHeight().selectableGroup().testTag("volume-shelf"),
-            contentPadding = PaddingValues(start = (margin - Spacing.sm).coerceAtLeast(0.dp), end = Spacing.sm, bottom = Spacing.lg),
-        ) {
-            header?.let { h -> item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h(shelfWidth) } }
-            item(key = "shelf-title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { SectionHeader(stringResource(b.words.shelf), inset = Spacing.sm) }
-            items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, PANE_COVER) }
-            if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, PANE_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
-        }
-        Surface(
-            Modifier.weight(1f).fillMaxHeight().padding(end = margin, bottom = Spacing.lg),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) {
-            val layout = GridLayout(FeedDensity.LIST, width - shelfWidth - margin, multiColumnList = false, margin = Spacing.lg, fixedColumns = 1)
-            LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("volume-chapters")) { volumeChapters(b, st, layout, open, actions) }
-        }
-    }
+    // why: the shelf is shown from a medium pane, where Material's directive gives one partition, so two are asked for
+    val directive = calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2)
+    SidePaneScaffold(
+        directive,
+        SidePaneBeside,
+        "volume",
+        "volume-chapters-pane",
+        Modifier.fillMaxSize().testTag("volume-panes"),
+        sideModifier = { Modifier.preferredWidth(width * CHAPTERS_SHARE) },
+        main = {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val shelfWidth = maxWidth
+                LazyVerticalGrid(
+                    GridCells.Adaptive(PANE_COVER + Spacing.sm * 2),
+                    Modifier.fillMaxSize().selectableGroup().testTag("volume-shelf"),
+                    contentPadding = PaddingValues(start = (margin - Spacing.sm).coerceAtLeast(0.dp), bottom = Spacing.lg),
+                ) {
+                    header?.let { h -> item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h(shelfWidth) } }
+                    item(key = "shelf-title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { SectionHeader(stringResource(b.words.shelf), inset = Spacing.sm) }
+                    items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, PANE_COVER, actions) }
+                    if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, PANE_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+                }
+            }
+        },
+        side = {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.lg)) {
+                val chaptersWidth = maxWidth
+                Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    val layout = GridLayout(FeedDensity.LIST, chaptersWidth, multiColumnList = false, margin = Spacing.lg, fixedColumns = 1)
+                    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("volume-chapters")) { volumeChapters(b, st, layout, open, actions) }
+                }
+            }
+        },
+    )
 }
 
 /** The volumes in a row that scrolls sideways, starting at the chosen one. */
@@ -336,7 +356,7 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, inset: Dp, actions: Volum
             state,
             contentPadding = PaddingValues(horizontal = (inset - Spacing.sm).coerceAtLeast(0.dp), vertical = Spacing.sm),
         ) {
-            items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER) }
+            items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, SHELF_COVER, actions) }
             if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, SHELF_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
         }
     }
@@ -382,15 +402,14 @@ private fun volumeState(words: ShelfWords, v: ShelfVolume): VolumeState {
 
 /** One volume on the shelf: its cover (an own volume's, else its first chapter's, else the series poster), its name and how far it is read; the chosen one is outlined. */
 @Composable
-private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp) {
+private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp, actions: VolumeActions?) {
     val selected = v.id == st.open?.id
     val state = volumeState(b.words, v)
-    val library = LocalPlayerUi.current.library
-    val custom = v.custom
-    val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
+    val own = volumeOwnCover(b, v)
     val art = v.art ?: b.info?.series?.poster
     var menu by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf(false) }
+    val pickCover = volumeCoverPicker(b, v)
     val sel = st.selected.isNotEmpty()
     Column(
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium)
@@ -427,16 +446,8 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
-        DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.series_cover_view)) },
-                leadingIcon = { Icon(Icons.Default.Image, null) },
-                onClick = {
-                    menu = false
-                    viewing = true
-                },
-                modifier = Modifier.testTag("volume-view-cover"),
-            )
+        DropdownMenu(menu, { menu = false }, Modifier.testTag("volume-menu-${v.id}")) {
+            VolumeMenuItems(b, st, v, actions, { menu = false }, { viewing = true }, pickCover)
         }
         Text(
             volumeTitle(b, v),
@@ -491,9 +502,9 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 @Composable
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
     val line = listOfNotNull(v.numbers, v.count?.let { pluralStringResource(b.words.entries, it, it) }).joinToString(" · ").ifEmpty { null }
-    val custom = v.custom
-    val library = LocalPlayerUi.current.library
-    val pickCover = rememberCoverPicker(library, b.source, custom?.let { volumeCoverRef(it) }.orEmpty(), rememberCoroutineScope(), LocalNotices.current)
+    val pickCover = volumeCoverPicker(b, v)
+    val own = volumeOwnCover(b, v)
+    var viewing by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = inset, end = Spacing.sm, top = Spacing.md, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(volumeTitle(b, v), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
@@ -509,37 +520,55 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
             Box {
                 var open by remember { mutableStateOf(false) }
                 IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
-                DropdownMenu(open, { open = false }) {
-                    if (custom != null) {
-                        OverflowItem(stringResource(Res.string.series_volume_rename), Icons.Default.Edit) {
-                            open = false
-                            actions.show(VolumeDialog.Rename(custom))
-                        }
-                        OverflowItem(stringResource(b.words.changeEntries), Icons.Default.Tune) {
-                            open = false
-                            actions.show(VolumeDialog.Edit(custom))
-                        }
-                        OverflowItem(stringResource(Res.string.series_volume_change_cover), Icons.Default.Image) {
-                            open = false
-                            pickCover()
-                        }
-                        OverflowItem(stringResource(b.words.delete), Icons.Default.Delete) {
-                            open = false
-                            actions.delete(custom)
-                        }
-                    }
-                    OverflowItem(stringResource(Res.string.series_organize), Icons.Default.Tune) {
-                        open = false
-                        actions.show(VolumeDialog.Organize)
-                    }
-                    OverflowItem(stringResource(b.words.new), Icons.Default.Add) {
-                        open = false
-                        actions.show(VolumeDialog.Create())
-                    }
-                }
+                DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
             }
         }
     }
+    if (viewing) CoverViewer(own ?: v.art ?: b.info?.series?.poster, volumeTitle(b, v), null, null) { viewing = false }
+}
+
+/** An own volume's own cover, null for any other volume or until one is picked. */
+@Composable
+private fun volumeOwnCover(b: SeriesBody, v: ShelfVolume): ByteArray? {
+    val library = LocalPlayerUi.current.library
+    val custom = v.custom
+    val own by remember(library, custom?.id) { custom?.let { library.customCover(b.source, volumeCoverRef(it)) } ?: flowOf(null) }.collectAsState(null)
+    return own
+}
+
+// why: the picker outlives the menu that starts it, so it is remembered where the menu is anchored
+@Composable
+private fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit = rememberCoverPicker(LocalPlayerUi.current.library, b.source, v.custom?.let { volumeCoverRef(it) }.orEmpty(), rememberCoroutineScope(), LocalNotices.current)
+
+/**
+ * The menu of volume [v], the same from its three-dots button and from a right click or long press on its cover: View cover, then, with
+ * [actions] and once the volumes are walked, an own volume's Rename, Change chapters, Change cover and Delete, Organize and New volume.
+ */
+@Composable
+private fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: () -> Unit, pickCover: () -> Unit) {
+    val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
+        DropdownMenuItem(
+            { Text(label) },
+            {
+                dismiss()
+                onClick()
+            },
+            Modifier.testTag(tag),
+            leadingIcon = { Icon(icon, null) },
+        )
+    }
+    item(stringResource(Res.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
+    // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
+    if (actions == null || st.walk == ShelfWalk.WALKING) return
+    val custom = v.custom
+    if (custom != null) {
+        item(stringResource(Res.string.series_volume_rename), Icons.Default.Edit, "volume-rename") { actions.show(VolumeDialog.Rename(custom)) }
+        item(stringResource(b.words.changeEntries), Icons.Default.Tune, "volume-change-entries") { actions.show(VolumeDialog.Edit(custom)) }
+        item(stringResource(Res.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
+        item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
+    }
+    item(stringResource(Res.string.series_organize), Icons.Default.Tune, "volume-organize") { actions.show(VolumeDialog.Organize) }
+    item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { actions.show(VolumeDialog.Create()) }
 }
 
 /** A chapter as a list row led by its number, dimmed and checked once read; its menu is the item menu of any row. */
