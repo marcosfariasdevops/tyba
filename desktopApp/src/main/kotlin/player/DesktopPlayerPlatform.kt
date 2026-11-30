@@ -24,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
 import java.io.File
 
@@ -50,6 +52,15 @@ class DesktopPlayerPlatform(scope: CoroutineScope, io: CoroutineDispatcher = Dis
         // why: one clip, one frame file and one preview mpv, so grabs run one at a time
         io.limitedParallelism(1),
     )
+
+    init {
+        // why: the hidden mpv starts when the first video opens, off the main thread, so the first hover gets its frame within ~200 ms
+        scope.launch {
+            mpv.state.first { it.loaded }
+            mpvFrames.warm()
+        }
+    }
+
     override val frames = FrameGrabber<ImageBitmap> { ms -> mpvFrames.grab(ms)?.let { runCatching { Image.makeFromEncoded(it).toComposeImageBitmap() }.getOrNull() } }
 
     // why: mpv draws into the app's window and the desktop has no portable screen brightness, so the drag can only dim the video

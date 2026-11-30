@@ -8,6 +8,9 @@ import java.io.File
 /** Decodes the first picture of the local [video] into a small JPEG at [out]; false when it has none. Tests replace it. */
 internal fun interface PreviewDecoder {
     fun firstFrame(video: File, out: File): Boolean
+
+    /** Starts what [firstFrame] needs ahead of the first hover; the default has nothing to start. */
+    fun warm() {}
 }
 
 /**
@@ -21,6 +24,9 @@ internal class MpvFrames(
     private val dir: File,
     private val io: CoroutineDispatcher,
 ) : FrameGrabber<ByteArray> {
+    /** Starts the decoder on [io], so the first hover does not wait for it. */
+    suspend fun warm() = withContext(io) { decoder.warm() }
+
     override suspend fun grab(millis: Long): ByteArray? = withContext(io) {
         dir.mkdirs()
         val clip = File(dir, "clip.mkv")

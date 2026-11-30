@@ -74,8 +74,13 @@ internal class LibMpvPreviewDecoder(private val mpv: PreviewMpv = JnaPreviewMpv(
     AutoCloseable {
     private var opened = false
 
-    override fun firstFrame(video: File, out: File): Boolean {
+    // why: creating and initializing the handle (and loading libmpv's decoders) is most of a first frame's wait
+    override fun warm() {
         if (!opened) opened = mpv.open(OPTIONS)
+    }
+
+    override fun firstFrame(video: File, out: File): Boolean {
+        warm()
         if (!opened) return false
         drain()
         if (!mpv.command("loadfile ${quoted(video.path)}")) return false

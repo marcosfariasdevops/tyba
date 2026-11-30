@@ -64,6 +64,16 @@ class LibMpvPreviewDecoderTest {
         assertTrue(mpv.closed)
     }
 
+    @Test fun warmingOpensTheHandleBeforeTheFirstFrame() {
+        val mpv = ScriptedMpv(MpvEvent(MPV_EVENT_PLAYBACK_RESTART))
+        val d = decoder(mpv)
+        d.warm()
+        assertEquals(1, mpv.openings)
+        assertTrue(mpv.commands.isEmpty())
+        d.firstFrame(clip, out)
+        assertEquals(1, mpv.openings)
+    }
+
     @Test fun noFrameWithoutLibmpvOrWhenTheLoadIsRefused() {
         assertFalse(decoder(ScriptedMpv(opens = false)).firstFrame(clip, out))
         val refused = ScriptedMpv(MpvEvent(MPV_EVENT_PLAYBACK_RESTART), rejects = setOf("loadfile"))

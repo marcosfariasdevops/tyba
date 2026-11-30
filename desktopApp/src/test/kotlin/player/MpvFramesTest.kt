@@ -78,4 +78,16 @@ class MpvFramesTest {
         val frames = MpvFrames(engine::dumpCache, { _, _ -> false }, dir, UnconfinedTestDispatcher(testScheduler))
         assertNull(frames.grab(10_000))
     }
+
+    @Test fun warmingStartsTheDecoder() = runTest {
+        var warmed = 0
+        val decoder = object : PreviewDecoder {
+            override fun firstFrame(video: File, out: File) = false
+            override fun warm() {
+                warmed++
+            }
+        }
+        MpvFrames(engine::dumpCache, decoder, dir, UnconfinedTestDispatcher(testScheduler)).warm()
+        assertEquals(1, warmed)
+    }
 }
