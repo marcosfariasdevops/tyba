@@ -173,6 +173,9 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
     var reload by remember(route) { mutableIntStateOf(0) }
     val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
+    // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    val titles = titlesChanges(library, route.source)
+    LaunchedEffect(titles) { if (titles > 0) reload++ }
     val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
     val followed = sub?.kind == SubscriptionKind.SERIES
     val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
