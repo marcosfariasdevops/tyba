@@ -43,6 +43,8 @@ dependencies {
 tasks.test {
     filter.excludeTestsMatching("*.shots.*")
     filter.excludeTestsMatching("*.verify.*")
+    // why: ComicFixtureTest seeds the fixture extensions from harness/fixtures, so a changed fixture must not replay a cached pass (#451)
+    inputs.dir(rootProject.file("harness/fixtures")).withPropertyName("fixtures").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 tasks.register<Test>("shots") {
     group = "verification"

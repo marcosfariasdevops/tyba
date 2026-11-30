@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -49,6 +51,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.readBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.importLocalBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -75,6 +84,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_added
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_already
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_broken
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_drm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_title
@@ -92,7 +107,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tab
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import java.io.ByteArrayInputStream
+import java.io.InputStream
 
 internal enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
     /** ADR 0070: the tracking lists; which status shows is the screen's own state. */
@@ -117,16 +135,12 @@ internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
 // why: ADR 0046 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
 fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
-    // why: null until the start section is read, so the screen never opens on one section and then jumps
-    val start by remember { library.pref(StartSectionPref) }.collectAsState(null as LibrarySection?)
+    // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
+    val start = rememberPref(library, StartSectionPref).value
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
     var trackStatus by rememberSaveable { mutableStateOf(TrackStatus.CURRENT) }
     var trackTag by rememberSaveable { mutableStateOf<String?>(null) }
     val section = picked ?: start
-    if (section == null) {
-        Column(Modifier.fillMaxSize()) { AppBar(stringResource(Res.string.nav_library)) }
-        return
-    }
     val sectionState = rememberSaveableStateHolder()
     // why: Library opens on its start section, with the list one Back away
     var onSection by rememberSaveable { mutableStateOf(true) }
@@ -144,7 +158,16 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             anchors = LibraryPaneAnchors,
             list = {
                 Column(Modifier.fillMaxSize()) {
-                    AppBar(stringResource(Res.string.nav_library))
+                    val nav = LocalShell.current.nav
+                    val openBookFile = rememberBookFilePicker(library) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
+                    AppBar(stringResource(Res.string.nav_library)) {
+                        OverflowAction { close ->
+                            OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
+                                close()
+                                openBookFile()
+                            }
+                        }
+                    }
                     SectionList(library, section, trackStatus, trackTag, margin, select, {
                         trackStatus = it
                         trackTag = null
@@ -342,4 +365,41 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
             onDismiss = { confirmClear = false },
         )
     }
+}
+
+/** What importing a book file came to: the notice to show, and the imported work's id and title when it is on this device. */
+internal class BookFileImport(val message: String, val hash: String?, val title: String?)
+
+/** Imports the EPUB in [input] (ADR 0124); a refused book is a notice, not a failure. */
+internal suspend fun importBookFile(library: Library, input: InputStream): BookFileImport = try {
+    val book = library.importLocalBook(input)
+    BookFileImport(getString(if (book.alreadyThere) Res.string.local_already else Res.string.local_added, book.title), book.hash, book.title)
+} catch (e: BookRejected) {
+    val reason = when (e.reason) {
+        BookRejection.DRM -> Res.string.local_refused_drm
+        BookRejection.FIXED_LAYOUT -> Res.string.local_refused_fixed
+        else -> Res.string.local_refused_broken
+    }
+    BookFileImport(getString(reason), null, null)
+}
+
+/**
+ * Open a book file: a function that opens the file picker for an `.epub`, imports the pick, tells the user how it went and calls [onOpen]
+ * with the work's id and title. The file is read once and its place forgotten (ADR 0124).
+ */
+@Composable
+internal fun rememberBookFilePicker(library: Library, onOpen: (hash: String, title: String) -> Unit): () -> Unit {
+    val notices = LocalNotices.current
+    val runner = rememberActionRunner()
+    val open by rememberUpdatedState(onOpen)
+    val picker = rememberFilePickerLauncher(type = FileKitType.File(extensions = setOf("epub"))) { file ->
+        if (file != null) {
+            runner.run {
+                val result = importBookFile(library, ByteArrayInputStream(file.readBytes()))
+                notices.show(result.message)
+                result.hash?.let { open(it, result.title.orEmpty()) }
+            }
+        }
+    }
+    return { picker.launch() }
 }

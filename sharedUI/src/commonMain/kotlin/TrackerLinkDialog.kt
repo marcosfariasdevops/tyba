@@ -7,24 +7,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +39,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -76,19 +70,9 @@ internal fun trackerName(service: TrackerService): String = if (service == Track
 private const val MAL_MIN_QUERY = 3
 
 // why: ADR 0070 and 0072: nothing is sent until the user taps Search with the title they confirmed, and a link needs a picked result.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
-    if (wide) {
-        // why: the body has its own title, search and buttons, so it takes Material's custom-content dialog like the playlist picker
-        BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                LinkBody(library, work, service, onDismiss, Modifier.padding(Spacing.xl))
-            }
-        }
-    } else {
-        ModalBottomSheet(onDismiss) { LinkBody(library, work, service, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
-    }
+internal fun TrackerLinkDialog(library: Library, work: TrackedWork, service: TrackerService, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    AdaptiveDialog(onDismiss, wide, tag = "tracker-link-dialog") { padding -> LinkBody(library, work, service, onDismiss, padding) }
 }
 
 @Composable
@@ -148,7 +132,7 @@ private fun LinkBody(library: Library, work: TrackedWork, service: TrackerServic
             results?.isEmpty() == true -> Note(stringResource(Res.string.tracker_link_none))
 
             else -> results?.let { found ->
-                LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = Spacing.sm)) {
+                LazyColumn(Modifier.weight(1f, fill = false).padding(top = Spacing.sm)) {
                     items(found, key = { it.id }) { m -> MatchRow(m, m.id == selected?.id) { selected = m } }
                 }
             }

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Sets up a machine to work on tyba, idempotently: installs tea (the Gitea and Forgejo CLI), adds its logins for the
-# author account and the review bot from git's credential helper, enables the hooks, and with --sync-timer installs the
-# user timer that runs scripts/release/sync-public.sh every 10 minutes.
+# author account and the review bot from git's credential helper, enables the hooks, installs tyba-gradle and tyba-push
+# in ~/.local/bin, points local builds at the CI runner's build cache when its volume is on this machine, and with
+# --sync-timer installs the user timer that runs scripts/release/sync-public.sh every 10 minutes.
 #   sh scripts/dev/setup.sh [--sync-timer]
-# Env: TYBA_REVIEW_USER (default mstack-bot), the Forgejo account the reviewer agent posts as.
+# Env: TYBA_REVIEW_USER (default review-bot), the Forgejo account the reviewer agent posts as.
 set -eu
 cd "$(dirname "$0")/../.."
 repo=$(pwd)
@@ -51,12 +52,40 @@ add_login() { # name user
   echo "tea login $1 added ($2)"
 }
 add_login forgejo "$owner"
-add_login review-bot "${TYBA_REVIEW_USER:-mstack-bot}"
+add_login review-bot "${TYBA_REVIEW_USER:-review-bot}"
 tea login default forgejo >/dev/null 2>&1 || true
 
 # hooks
 git config core.hooksPath scripts/hooks
 echo "hooks: scripts/hooks"
+
+# local Gradle and pushes that stay out of the CI job's way (docs/build-performance.md)
+mkdir -p "$bin"
+for s in tyba-gradle tyba-push; do
+  if cmp -s "scripts/dev/$s" "$bin/$s"; then
+    echo "$s already installed"
+  else
+    install -m 755 "scripts/dev/$s" "$bin/$s"
+    echo "$s installed in $bin"
+  fi
+done
+
+# the CI runner's build cache, shared with local builds, on the machine that hosts the runner
+init=$HOME/.gradle/init.d/tyba-shared-build-cache.init.gradle.kts
+if volume=$(podman volume inspect forgejo-ci-cache --format '{{.Mountpoint}}' 2>/dev/null) && [ -n "$volume" ]; then
+  mkdir -p "$(dirname "$init")"
+  tmp=$(mktemp)
+  sed "s|@BUILD_CACHE@|$volume/gradle/caches/build-cache-1|" scripts/dev/tyba-shared-build-cache.init.gradle.kts > "$tmp"
+  if cmp -s "$tmp" "$init"; then
+    rm -f "$tmp"
+    echo "shared build cache already set"
+  else
+    mv "$tmp" "$init"
+    echo "shared build cache: $volume/gradle/caches/build-cache-1"
+  fi
+else
+  echo "no forgejo-ci-cache volume: local builds keep their own build cache"
+fi
 
 # GitLab mirror sync
 if [ "$sync_timer" = 1 ]; then

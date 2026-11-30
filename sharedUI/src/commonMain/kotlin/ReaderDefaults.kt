@@ -2,6 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacing
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMargins
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
@@ -10,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -33,6 +40,14 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.READER_DISPLAY, shown) {
         ChoiceRow(Setting.readerBackground, library, labelled(ReaderBackground.entries) { it.label })
         SwitchRow(Setting.readerPageChip, library)
+    }
+    Section(SettingsSection.READER_BOOKS, shown) {
+        ChoiceRow(Setting.bookFlow, library, labelled(BookFlow.entries) { it.label })
+        ChoiceRow(Setting.bookFont, library, labelled(BookFont.entries) { it.label })
+        ChoiceRow(Setting.bookSize, library, labelled(BookTextSize.entries) { it.label })
+        ChoiceRow(Setting.bookLineSpacing, library, labelled(BookLineSpacing.entries) { it.label })
+        ChoiceRow(Setting.bookMargins, library, labelled(BookMargins.entries) { it.label })
+        ChoiceRow(Setting.bookTheme, library, labelled(BookTheme.entries) { it.label })
     }
 }
 

@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
@@ -79,6 +81,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Tag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.hasLocalCopy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.removeLocalCopy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ChapterSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -91,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
@@ -103,12 +107,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.browsesTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.customCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteCustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followSeries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.newTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetCustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.scoreScalePref
@@ -128,6 +132,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue
@@ -158,6 +166,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -173,9 +182,12 @@ internal data class SeriesRoute(val source: String, val seriesId: String, val ti
 internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Unit) {
     var reload by remember(route) { mutableIntStateOf(0) }
     val info by produceState<SeriesInfo?>(null, route, reload) { value = library.seriesInfo(route.source, route.seriesId) }
+    // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    val titles = titlesChanges(library, route.source)
+    LaunchedEffect(titles) { if (titles > 0) reload++ }
     val sub by remember(route) { library.subscriptions.of(route.source, route.seriesId) }.collectAsState(null)
     val followed = sub?.kind == SubscriptionKind.SERIES
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var following by remember { mutableStateOf(false) }
@@ -187,6 +199,20 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
     var editing by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
+    // why: ADR 0124, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
+    val isLocal = route.source == LOCAL_SOURCE
+    var copyChanges by remember(route) { mutableIntStateOf(0) }
+    val hasCopy by produceState(true, route, copyChanges) { value = !isLocal || withContext(library.ioDispatcher) { library.hasLocalCopy(route.seriesId) } }
+    var confirmRemoveCopy by remember { mutableStateOf(false) }
+    val nav = LocalShell.current.nav
+    val openBookFile = rememberBookFilePicker(library) { hash, title ->
+        if (hash == route.seriesId) {
+            copyChanges++
+            reload++
+        } else {
+            nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title))
+        }
+    }
 
     val series = info?.series
     val scale = rememberPref(library, scoreScalePref(tracked?.type ?: series?.type ?: ContentType.VIDEO)).value
@@ -229,7 +255,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         val width = maxWidth
         // why: ADR 0051, the page can be a detail pane, so the header's layout follows the page's own size class
         val compactPage = !paneSizeClass(width).atLeastMedium
-        val seriesDensity by remember { library.density(LayoutScreen.SERIES) }.collectAsState(null)
+        val seriesDensity = rememberDensity(library, LayoutScreen.SERIES)
         val scroll = rememberBarScroll(BarKind.Small)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             // why: the name sits in the bar beside Back (Material's small top app bar), so the header below does not repeat it
@@ -246,6 +272,12 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     if (!body.shelved) ViewAction(library, LayoutScreen.SERIES, seriesDensity, width)
                     sub?.takeIf { followed }?.let { s -> NotifyBellAction(library, s) }
                     OverflowAction { close ->
+                        if (isLocal && hasCopy) {
+                            OverflowItem(stringResource(Res.string.local_remove), Icons.Default.Delete, enabled = series != null) {
+                                close()
+                                confirmRemoveCopy = true
+                            }
+                        }
                         if (body.shelved) {
                             OverflowItem(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) {
                                 close()
@@ -313,7 +345,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     FlowRow(Modifier.padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         target?.let { t ->
                             val label = t.entry?.let { entryLabel(terms, it.section, it.number) }
-                            val comic = t.type.opensIn == OpensIn.READER
+                            val comic = t.type.readable
                             HeaderButton(
                                 if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow,
                                 when {
@@ -335,7 +367,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             }
             HeaderBeside(width, "series", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
-                val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity ?: LayoutScreen.SERIES.default, mainWidth)
+                val layout = if (body.shelved) shelfLayout(mainWidth) else gridLayout(seriesDensity, mainWidth)
                 // why: ADR 0080, 0103, 0114, from a medium pane the shelf and the chosen volume's entries sit side by side, for one volume or several
                 val volumePanes = body.shelved && shelfState != null && !shelfState.noEntries && paneSizeClass(mainWidth).atLeastMedium
                 RefreshBox(refreshing, {
@@ -347,7 +379,20 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                     } else {
                         MediaGrid(layout) {
                             if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                            seriesBody(body, layout, volumeActions) { player.open(it) }
+                            if (isLocal && !hasCopy) {
+                                item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                                    EmptyState(
+                                        Icons.Default.AutoStories,
+                                        stringResource(Res.string.local_not_here),
+                                        Modifier.heightIn(max = 320.dp),
+                                        actionLabel = stringResource(Res.string.local_open_file),
+                                        onAction = openBookFile,
+                                        actionIcon = Icons.Default.AutoStories,
+                                    )
+                                }
+                            } else {
+                                seriesBody(body, layout, volumeActions) { player.open(it) }
+                            }
                         }
                     }
                 }
@@ -392,7 +437,7 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
         series?.let { s ->
             val today = remember { java.time.LocalDate.now().toString() }
             LibraryDialog(
-                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, scale = scale, today = today, tags = trackTags(allTracked),
+                tracked ?: library.newTracked(route.source, s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(allTracked),
                 onSave = { row, follow ->
                     scope.launch { library.saveTracked(row) }
                     if (follow && !followed) following = true
@@ -417,6 +462,23 @@ internal fun SeriesScreen(library: Library, route: SeriesRoute, onBack: () -> Un
                 }
             },
             onDismiss = { confirmRemove = false },
+        )
+    }
+    if (confirmRemoveCopy) {
+        val name = series?.title ?: route.title.orEmpty()
+        ConfirmDialog(
+            title = stringResource(Res.string.local_remove),
+            text = stringResource(Res.string.local_remove_confirm, name),
+            confirmLabel = stringResource(Res.string.local_remove),
+            destructive = true,
+            onConfirm = {
+                scope.launch {
+                    library.removeLocalCopy(route.seriesId)
+                    copyChanges++
+                    reload++
+                }
+            },
+            onDismiss = { confirmRemoveCopy = false },
         )
     }
     if (confirmUnfollow) {
@@ -510,7 +572,7 @@ internal fun rememberSeriesBody(
     val shelfState = st.shelf?.state?.collectAsState()?.value
     val terms = series?.let { Terms.of(it) } ?: Terms.of(fallbackType ?: ContentType.VIDEO)
     val type = series?.type ?: fallbackType
-    val comic = type?.opensIn == OpensIn.READER
+    val comic = type?.readable == true
     return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, st.shelf, shelfState, selectable)
 }
 

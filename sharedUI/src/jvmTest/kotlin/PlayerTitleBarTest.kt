@@ -62,7 +62,8 @@ class PlayerTitleBarTest {
     @Test fun theBackArrowSitsBeforeTheTitleOnTheVideosBar() = runDesktopComposeUiTest(1600, 900) {
         player()
         val back = onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
-        val title = onNode(hasText("t") and isHeading()).fetchSemanticsNode().boundsInRoot
+        // why: the details under the video repeat the title as a heading; the bar's is the higher one
+        val title = onAllNodes(hasText("t") and isHeading()).fetchSemanticsNodes().minBy { it.boundsInRoot.top }.boundsInRoot
         val main = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
         assertTrue(back.left >= main.left, "back arrow starts at ${back.left}, expected inside the video's pane starting at ${main.left}")
         assertTrue(back.right <= title.left, "back arrow ends at ${back.right}, expected before the title at ${title.left}")
@@ -76,8 +77,8 @@ class PlayerTitleBarTest {
         assertTrue(main.left < 40f, "the video's pane starts at ${main.left}, expected near the window's edge")
     }
 
-    @Test fun theDescriptionTabShowsBeforeTheDetailLoads() = runDesktopComposeUiTest(1600, 900) {
+    @Test fun theDescriptionArrowShowsBeforeTheDetailLoads() = runDesktopComposeUiTest(1600, 900) {
         player()
-        onNodeWithContentDescription("Description").assertExists()
+        onNodeWithTag("details-expand").assertExists()
     }
 }

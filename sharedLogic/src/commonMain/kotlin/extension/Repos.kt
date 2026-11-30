@@ -56,6 +56,18 @@ public sealed interface InstallResult {
 
 public fun InstalledExtension.parsedManifest(): Manifest = lenientJson.decodeFromString(manifest)
 
+/** An installed extension that this app no longer loads (its manifest fails [requireLoadable] or its signature check); [reason] says why. */
+public class ExtensionUnloadable(public val extensionId: String, public val reason: String, cause: Throwable? = null) : ExtensionRejected("$extensionId cannot load: $reason", cause)
+
+/** Why this app would refuse to load the installed extension's manifest, or null when it loads. The signature is checked only on open. */
+public fun InstalledExtension.loadRejection(): String? = try {
+    requireApiOf(manifest)
+    requireLoadable(runCatching { parsedManifest() }.getOrElse { throw ExtensionRejected("bad manifest: ${it.message}") })
+    null
+} catch (e: ExtensionRejected) {
+    e.errorText()
+}
+
 private const val STORE_KEY_MAX = 256
 private const val STORE_VALUE_MAX = 1024 * 1024
 private const val STORE_KEYS_MAX = 1000
@@ -91,11 +103,16 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
     // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
     awaitStoreWrites()
     val ext = dao.installed(extensionId) ?: return null
-    val verified = if (ext.isLocal) {
-        parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }
-    } else {
-        val repo = dao.repo(ext.repoUrl) ?: return null
-        verifyExtension(decodeKey(repo.publicKey), ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray(), ext.signature)
+    // why: an installed extension is checked again on every open, so one that a newer app rejects throws here, once, as ExtensionUnloadable
+    val verified = try {
+        if (ext.isLocal) {
+            parseUnsignedExtension(ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray()).let { VerifiedExtension(it.manifest, ext.code) }
+        } else {
+            val repo = dao.repo(ext.repoUrl) ?: return null
+            verifyExtension(decodeKey(repo.publicKey), ext.manifest.encodeToByteArray(), ext.code.encodeToByteArray(), ext.signature)
+        }
+    } catch (e: ExtensionRejected) {
+        throw ExtensionUnloadable(extensionId, e.errorText(), e)
     }
     return ExtensionRuntime.load(
         verified,

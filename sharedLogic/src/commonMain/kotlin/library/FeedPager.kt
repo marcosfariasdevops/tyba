@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -31,6 +33,7 @@ public class FeedPager(
 
     private val query = MutableStateFlow<Query?>(null)
     private val itemsFlow = MutableStateFlow<List<FeedItem>?>(null)
+    private val watching = MutableStateFlow(true)
     private var filter: FeedFilter? = null
     private var text = ""
     private var shownFor: Pair<FeedFilter, String>? = null
@@ -46,7 +49,9 @@ public class FeedPager(
     init {
         scope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
-            query.filterNotNull().flatMapLatest { q -> feed(q.filter, q.text, q.limit).map { q to it } }.collect { (q, rows) -> show(q, rows) }
+            combine(query.filterNotNull(), watching) { q, on -> q.takeIf { on } }
+                .flatMapLatest { q -> if (q == null) emptyFlow() else feed(q.filter, q.text, q.limit).map { q to it } }
+                .collect { (q, rows) -> show(q, rows) }
         }
     }
 
@@ -55,6 +60,18 @@ public class FeedPager(
     override val more: StateFlow<Boolean> get() = puller.more
     override fun nearEnd(): Unit = puller.nearEnd()
     override fun loadMore(): Unit = puller.loadMore()
+
+    /**
+     * Stops the query while the Feed is not on screen and keeps [items] as they were, so a pager that outlives its screen (#433) does not
+     * re-read the feed on every write and shows its last page at once when the screen comes back; [resume] reads it again.
+     */
+    public fun pause() {
+        watching.value = false
+    }
+
+    public fun resume() {
+        watching.value = true
+    }
 
     /** A different filter or [text] (matched in titles and channel names) starts over at one page; the first call keeps a restored [limit]. */
     public fun setFilter(filter: FeedFilter, text: String = "") {

@@ -11,22 +11,30 @@ const val TARGET_PACKAGE = "io.gitlab.marcosfariasdev.tyba"
 private const val WAIT_MS = 10_000L
 
 /**
- * Cold start, then Library, Browse and Feed through the navigation bar, a fling down and up the Feed and the first
- * item it shows. Every step tolerates an empty Feed (a fresh install has no subscriptions).
+ * Cold start, then every tab through the navigation bar twice (the second round is the return to a kept tab, #433), a fling down and up
+ * Library's list and the Feed, and the first item the Feed shows. Every step tolerates an empty library (a fresh install has no subscriptions).
  */
 fun MacrobenchmarkScope.coldStartAndBrowse() {
     pressHome()
     startActivityAndWait()
     device.wait(Until.hasObject(By.desc("Library")), WAIT_MS)
-    for (tab in listOf("Library", "Browse", "Feed")) {
-        (device.findObject(By.desc(tab)) ?: device.findObject(By.text(tab)))?.click()
-        device.waitForIdle()
+    repeat(2) {
+        for (tab in listOf("Library", "Browse", "Settings", "Feed")) openTab(tab)
     }
+    openTab("Library")
+    scrollFeed()
+    openTab("Feed")
     scrollFeed()
     openFirstItem()
 }
 
-/** Flings the Feed's scrollable list down and up when it has one. */
+/** Clicks the navigation item [tab] and waits for the screen to settle. */
+fun MacrobenchmarkScope.openTab(tab: String) {
+    (device.findObject(By.desc(tab)) ?: device.findObject(By.text(tab)))?.click()
+    device.waitForIdle()
+}
+
+/** Flings the shown screen's scrollable list down and up when it has one (the Feed's, or Library's section). */
 fun MacrobenchmarkScope.scrollFeed() {
     val list = device.findObject(By.scrollable(true)) ?: return
     list.setGestureMargin(device.displayWidth / 5)

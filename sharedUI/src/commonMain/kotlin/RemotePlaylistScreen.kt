@@ -49,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addSyncedPlaylist
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playlists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.remotePlaylist
@@ -83,7 +82,7 @@ internal data class RemotePlaylistRoute(
 
 @Composable
 internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, onBack: () -> Unit) {
-    val density by remember { library.density(LayoutScreen.REMOTE_PLAYLIST) }.collectAsState(null)
+    val density = rememberDensity(library, LayoutScreen.REMOTE_PLAYLIST)
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var items by remember(route) { mutableStateOf<List<Item>?>(null) }
@@ -115,7 +114,7 @@ internal fun RemotePlaylistScreen(library: Library, route: RemotePlaylistRoute, 
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(library, LayoutScreen.REMOTE_PLAYLIST, density, width) }
             if (loader.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val d = density ?: return@Column
+            val d = density
             val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
                 val loaded = items.orEmpty()
                 val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }

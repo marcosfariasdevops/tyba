@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -24,13 +22,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +51,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
@@ -86,19 +79,10 @@ internal fun pickerPlaylists(all: List<PlaylistSummary>): List<PlaylistSummary> 
 
 internal fun pickerFilter(all: List<PlaylistSummary>, query: String): List<PlaylistSummary> = if (query.isBlank()) all else all.filter { it.playlist.name.contains(query.trim(), ignoreCase = true) }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = LocalShell.current.window.atLeastMedium, onDismiss: () -> Unit) {
-    if (wide) {
-        // why: AlertDialog caps its width at 560dp with the title and buttons in fixed slots; the picker is a three-column grid with its own title, search and Done, so it takes Material's custom-content dialog
-        BasicAlertDialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.width(560.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                PickerBody(item, columns = 3, onDismiss, Modifier.padding(Spacing.xl))
-            }
-        }
-    } else {
-        ModalBottomSheet(onDismiss) { PickerBody(item, columns = 2, onDismiss, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) }
-    }
+internal fun SaveToPlaylistDialog(item: PlayItem, wide: Boolean = dialogFits(), onDismiss: () -> Unit) {
+    // why: the picker is a grid with its own title, search and Done, so it takes the custom-content dialog
+    AdaptiveDialog(onDismiss, wide, tag = "save-to-playlist-dialog") { padding -> PickerBody(item, columns = if (wide) 3 else 2, onDismiss, padding) }
 }
 
 @Composable
@@ -124,7 +108,7 @@ private fun PickerBody(item: PlayItem, columns: Int, onDismiss: () -> Unit, modi
         }
         LazyVerticalGrid(
             GridCells.Fixed(columns),
-            Modifier.testTag("picker-grid").weight(1f, fill = false).heightIn(max = 480.dp).padding(top = Spacing.md),
+            Modifier.testTag("picker-grid").weight(1f, fill = false).padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {

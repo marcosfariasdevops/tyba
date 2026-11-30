@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,13 +19,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -42,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -235,7 +230,7 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 @Composable
 private fun SourceCards(library: Library) {
     val overview by remember { library.updateOverview() }.collectAsState(emptyList())
-    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
     SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
@@ -374,7 +369,6 @@ internal fun channelCadenceLine(c: ChannelUpdate, now: Long): String {
         ?: stringResource(Res.string.updates_channel_no_cadence, tier, next)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChannelsList(library: Library, source: String, name: String, onDismiss: () -> Unit) {
     val lines by produceState<List<ChannelUpdate>?>(null, source) { value = library.channelUpdates(source) }
@@ -390,18 +384,5 @@ private fun ChannelsList(library: Library, source: String, name: String, onDismi
             }
         }
     }
-    // why: as the other sheets decide (ViewAction): a bottom sheet in a one-pane window, a dialog from expanded
-    if (!LocalShell.current.window.atLeastExpanded) {
-        ModalBottomSheet(onDismiss) {
-            Text(name, Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            Box(Modifier.weight(1f, fill = false)) { body() }
-        }
-    } else {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(name, Modifier.semantics { heading() }) },
-            text = { Box(Modifier.heightIn(max = 480.dp)) { body() } },
-            confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) },
-        )
-    }
+    AdaptiveDialog(name, onDismiss, confirmButton = { ConfirmButton(stringResource(Res.string.common_done), Icons.Default.Check, onDismiss) }, tag = "channel-cadences-dialog") { body() }
 }

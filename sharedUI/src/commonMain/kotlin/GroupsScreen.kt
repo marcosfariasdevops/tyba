@@ -113,7 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.copyCategoryToGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteGroup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveGroup
@@ -265,8 +264,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     var channelsOf by remember { mutableStateOf<Group?>(null) }
-    val density by remember { library.density(LayoutScreen.GROUPS) }.collectAsState(null)
-    val d = density ?: LayoutScreen.GROUPS.default
+    val d = rememberDensity(library, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -274,7 +272,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
         val scroll = rememberBarScroll()
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(stringResource(Res.string.groups_title), onBack, scroll = scroll) {
-                ViewAction(library, LayoutScreen.GROUPS, density, width)
+                ViewAction(library, LayoutScreen.GROUPS, d, width)
             }
             val all = grouped
             val groups = all?.userGroups
@@ -286,7 +284,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                 groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
 
                 else -> LazyVerticalGrid(
-                    GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt())),
+                    GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
                     Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = FabClearance),
                 ) {

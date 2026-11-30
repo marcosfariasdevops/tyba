@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
@@ -163,7 +164,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -351,6 +352,7 @@ internal fun Thumbnail(
                 type == ContentType.MUSIC -> Icons.Default.MusicNote
                 type == ContentType.LIVE -> Icons.Default.Sensors
                 type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
+                type == ContentType.BOOK -> Icons.Default.AutoStories
                 else -> Icons.Default.PlayArrow
             }
             // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
@@ -600,13 +602,14 @@ internal fun ItemMenu(
     var saving by remember { mutableStateOf(false) }
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
-    val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
     val touch = !LocalShell.current.rail || !LocalDesktop.current
     val run: (ItemOffer) -> Unit = {
         onDismiss()
         perform(it)
     }
     if (expanded) {
+        // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
+        val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         if (touch) {
             ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
         } else {
@@ -642,7 +645,7 @@ private fun ItemMenuBody(
     )
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.size(if (item.type.paged) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+            Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 shown.thumbnail?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
@@ -691,7 +694,7 @@ private fun ItemMenuBody(
             }
         }
         offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
-            val (label, icon) = offerLook(a, item.type.paged)
+            val (label, icon) = offerLook(a, item.type.readable)
             MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
         }
     }
@@ -1136,9 +1139,9 @@ internal fun MediaRow(
 @Composable
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
 
-internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null) {
+internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list
-    val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt())
+    val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt(), compactWindow = compactWindow)
     private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
 
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
@@ -1146,7 +1149,8 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
     val thumbnail = if (list) (rowWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax) else Sizes.rowThumbnail
 
     // why: a card's artwork is narrower than its cell by the grid's 8dp edge padding and the card's own 8dp inset on each side
-    val compact = !list && (width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard
+    // why: side by side on a phone the cards keep their title and channel and drop the avatar and the More button (the menu stays on long press, #444)
+    val compact = !list && ((width - Spacing.sm * 2) / columns - Spacing.sm * 2 < Sizes.compactCard || (compactWindow && columns > 1))
     val large = !list && columns == 1 && paneSizeClass(width).atLeastMedium
 
     // why: the grid already pads its edges by 8dp, so full-width text needs only the rest of the window margin to line up with the artwork
@@ -1156,9 +1160,12 @@ internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnLi
 /** Where a screen's grids, chip rows and list rows land their edge; the app sets it from the window class. */
 internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
 
+/** Whether the window is compact (a phone in portrait), from the window size class and not the device; the app sets it (#444). */
+internal val LocalCompactWindow = compositionLocalOf { false }
+
 /** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
-internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current)
+internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
@@ -1341,7 +1348,7 @@ internal fun columnCount(n: Int) = if (n == 1) stringResource(Res.string.layout_
 
 @Composable
 internal fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    val shown = screen.columnsFor(d, w)
+    val shown = screen.columnsFor(d, w, LocalCompactWindow.current)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(Res.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }

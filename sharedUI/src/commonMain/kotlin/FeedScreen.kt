@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -50,6 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,8 +81,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RefreshProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
@@ -89,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -127,12 +130,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_video
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -152,6 +158,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.PODCAST -> Res.string.type_podcast
     ContentType.MUSIC -> Res.string.type_music
     ContentType.COMIC -> Res.string.type_comic
+    ContentType.BOOK -> Res.string.type_book
 }
 
 internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v
@@ -170,8 +177,16 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val scopeState = rememberLibraryScope(library)
     val filter = scopeState.scope
     val scope = rememberCoroutineScope()
-    // why: the limit survives recreation, so the scroll position does too
-    val pager = rememberSaveable(library, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { library.feedPager(scope, it) })) { library.feedPager(scope) }
+    // why: the pager lives in the tab's memory, so a return to the Feed shows its last page in the first frame (#433); when the memory is new
+    // (the activity was recreated), the saved limit makes the new pager, so the scroll position survives that too
+    val memory = rememberTabMemory()
+    val pager = rememberSaveable(memory, saver = Saver<FeedPager, Int>(save = { it.limit }, restore = { limit -> memory.value("feed.pager") { s -> library.feedPager(s, limit) } })) {
+        memory.value("feed.pager") { s -> library.feedPager(s) }
+    }
+    DisposableEffect(pager) {
+        pager.resume()
+        onDispose { pager.pause() }
+    }
     val searched = search.query.trim()
     // why: the filter must reach the pager in this composition, before the grid below reads its items; an effect would run a frame late
     @Suppress("RememberReturnType")
@@ -179,14 +194,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
     val items by pager.items.collectAsState()
     val feedEnd by pager.end.collectAsState()
     val more by pager.more.collectAsState()
-    val density by remember { library.density(LayoutScreen.FEED) }.collectAsState(null)
-    val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
+    val density = rememberDensity(library, LayoutScreen.FEED)
+    val grouped by rememberRetained("feed.grouped", library, null) { library.groupedSubscriptions() }
     val subs = grouped?.subscriptions
     val installed = grouped?.extensions.orEmpty()
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
     val player = LocalPlayerUi.current
-    val archiveOffer by remember { library.archiveOfferShown() }.collectAsState(false)
+    val archiveOffer by rememberRetained("feed.archiveOffer", library, false) { library.archiveOfferShown() }
     // why: progress ticks several times a round; only the strips below read it, so the grid is not recomposed for each
     val updates = library.updates.collectAsState()
     val refreshing by remember(updates) { derivedStateOf { updates.value.running } }
@@ -221,6 +236,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
         }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
+    }
+    // why: works whose titles predate a change of titles language reload first when their items come on screen (ADR 0127)
+    val onScreen by rememberUpdatedState(items.orEmpty())
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
+            delay(300)
+            library.titlesOnScreen(onScreen.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) }.distinct())
+        }
     }
 
     val shell = LocalShell.current
@@ -279,10 +302,10 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
             }
             RefreshBox(refreshing, ::refresh) {
                 val current = items
-                val layout = density?.let { gridLayout(it, width) }
-                when (if (layout == null) FeedView.LOADING else feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
+                val layout = gridLayout(density, width)
+                when (feedView(current, subs, filter.narrowed || searched.isNotEmpty(), hideWatched.value)) {
                     FeedView.LOADING ->
-                        (layout ?: gridLayout(FeedDensity.AUTO, width)).let { l -> MediaGrid(l, margin = margin) { loadingSkeletons(l) } }
+                        MediaGrid(layout, margin = margin) { loadingSkeletons(layout) }
 
                     FeedView.NO_SUBSCRIPTIONS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
@@ -299,7 +322,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     FeedView.NO_ITEMS ->
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
 
-                    FeedView.ITEMS -> if (current != null && layout != null) {
+                    FeedView.ITEMS -> if (current != null) {
                         val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
                         val today by produceState(dayOf(library, zone), library, zone) {

@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markAllUpdatesRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markUpdateRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -40,7 +39,7 @@ private val roundFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDI
 internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     // why: null until the first query answers, so the first frame is a skeleton and not "no updates"
     val rounds by remember { library.updateRounds() }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
+    val density = rememberDensity(library, LayoutScreen.HISTORY)
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -52,11 +51,9 @@ internal fun UpdatesSection(library: Library, onPlay: (PlayItem) -> Unit, width:
             BarAction(Icons.Default.DoneAll, stringResource(Res.string.updates_mark_all_read), { scope.launch { library.markAllUpdatesRead() } }, enabled = unread > 0)
         }
         val current = rounds
-        val layout = density?.let { gridLayout(it, width) }
+        val layout = gridLayout(density, width)
         RoundRefreshBox(library) {
             when {
-                layout == null -> {}
-
                 current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
                 current.isEmpty() -> EmptyState(Icons.Default.Notifications, stringResource(Res.string.updates_empty))

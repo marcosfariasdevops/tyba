@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pruneLocalBooks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.seedOfficialRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.applyNetwork
@@ -71,9 +72,13 @@ public fun Library.start(
         if (attempt { splitCategoriesOnce() } == true) startupChannel.send(StartupNotice.CategoriesSplit)
         attempt { seedScoreScales() }
         attempt { seedTrackingOnce() }
+        // why: disk work off the start path, so sync and the first refresh do not wait on it
+        launch { attempt { pruneLocalBooks() } }
         // why: started before the first refresh, which then waits for what the other devices have
         if (attempt { prefValue(SyncOnPref) == true && syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
         launch { runDeviceSync() }
+        // why: before the first refresh, so a work that round reloads anyway is skipped by the titles reload (ADR 0127)
+        launch { attempt { watchTitlesLanguage() } }
         attempt { refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }?.notices()?.forEach { startupChannel.send(it) }
         fetchMissingAvatarsLater()
         launch { runPlaylistSync() }

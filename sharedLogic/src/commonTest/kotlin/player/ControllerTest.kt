@@ -197,6 +197,31 @@ class ControllerTest {
         assertEquals(false, c.nowPlaying.value!!.loading)
     }
 
+    @Test fun aShortItemOrOneWatchedPastNinetyPercentOpensAtTheStart() = runTest {
+        val (l, e, c) = setup()
+        // a song of 4 minutes left at 1:00, a video of 10 minutes left at 9:10, a podcast of 10 minutes left at 5:00
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "song", ContentType.MUSIC, "t", "u", null, null, null, 60_000, 240_000, 1, false))
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "credits", ContentType.VIDEO, "t", "u", null, null, null, 550_000, 600_000, 1, false))
+        l.db.history().upsert(HistoryEntry(RSS_SOURCE, "half", ContentType.PODCAST, "t", "u", null, null, null, 300_000, 600_000, 1, false))
+        c.play(rss("song", ContentType.MUSIC))
+        assertEquals(0, e.loaded.last().startMillis)
+        c.play(rss("credits", ContentType.VIDEO))
+        assertEquals(0, e.loaded.last().startMillis)
+        c.play(rss("half"))
+        assertEquals(300_000, e.loaded.last().startMillis)
+    }
+
+    @Test fun anItemPlayedToItsEndOpensAtTheStartNextTime() = runTest {
+        val (l, e, c) = setup()
+        c.play(rss("a"))
+        e.state.update { it.copy(loaded = true, started = true, playing = true, positionMillis = 600_000, durationMillis = 600_000) }
+        c.onEvent(EngineEvent.Ended)
+        assertEquals(true, l.row("a")?.finished)
+        c.close()
+        c.play(rss("a"))
+        assertEquals(0, e.loaded.last().startMillis)
+    }
+
     @Test fun bookmarkStartOverridesResumePoint() = runTest {
         val (l, e, c) = setup()
         l.db.history().upsert(HistoryEntry(RSS_SOURCE, "a", ContentType.PODCAST, "t", "u", null, null, null, 60_000, 600_000, 1, false))
@@ -1097,7 +1122,7 @@ class ControllerTest {
             assertEquals("https://e/p3@vid", e.loaded.last().url)
 
             // reopening resumes the last part at its position
-            e.state.update { it.copy(positionMillis = 40_000, durationMillis = 100_000) }
+            e.state.update { it.copy(positionMillis = 40_000, durationMillis = 600_000) }
             threads.run {
                 c.close()
                 c.play(item)

@@ -25,6 +25,7 @@
     <string name="ext_remove_instance">Remove instance</string>
     <string name="ext_available_title">Available</string>
     <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_rejected">Rejected: %1$s</string>
     <string name="ext_no_repos">No repos yet. Add the URL of a repo you trust to install its extensions.</string>
     <string name="ext_none_installed">No extensions installed yet</string>
     <string name="ext_none_available">Every extension your repos offer is installed</string>
@@ -84,4 +85,9 @@
     <string name="ext_search_key">Search key</string>
     <string name="ext_search_key_reset">Use default</string>
     <string name="ext_from_origin">From %1$s</string>
+    <string name="ext_repo_unreachable">Could not reach the repository</string>
+    <string name="error_try_again">Try again</string>
+    <string name="error_details">Details</string>
+    <string name="error_details_title">Error details</string>
+    <string name="error_copy">Copy</string>
 </resources>

@@ -42,6 +42,8 @@ public class Library(
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
     /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
+    /** The app's own copies of books opened from this device (ADR 0124); never a downloads location. */
+    public val booksDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-books"),
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
     /** The WireGuard client; null where a build has none (ADR 0092). */
@@ -103,6 +105,10 @@ public class Library(
 
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
+
+    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (ADR 0127)
+    internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
+    internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
 
     @Volatile internal var avatarJob: Job? = null
     internal val onScreenAvatars: Mutex = Mutex()

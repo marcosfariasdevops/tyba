@@ -25,6 +25,7 @@
     <string name="ext_remove_instance">Remover instância</string>
     <string name="ext_available_title">Disponíveis</string>
     <string name="ext_meta">%1$s · %2$s</string>
+    <string name="ext_rejected">Recusada: %1$s</string>
     <string name="ext_no_repos">Nenhum repositório ainda. Adicione a URL de um repositório em que você confia para instalar suas extensões.</string>
     <string name="ext_none_installed">Nenhuma extensão instalada ainda</string>
     <string name="ext_none_available">Todas as extensões dos seus repositórios já estão instaladas</string>
@@ -84,4 +85,9 @@
     <string name="ext_search_key">Tecla de busca</string>
     <string name="ext_search_key_reset">Usar a padrão</string>
     <string name="ext_from_origin">De %1$s</string>
+    <string name="ext_repo_unreachable">Não foi possível acessar o repositório</string>
+    <string name="error_try_again">Tentar de novo</string>
+    <string name="error_details">Detalhes</string>
+    <string name="error_details_title">Detalhes do erro</string>
+    <string name="error_copy">Copiar</string>
 </resources>

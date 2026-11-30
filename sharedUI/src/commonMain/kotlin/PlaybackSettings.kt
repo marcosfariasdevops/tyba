@@ -89,6 +89,7 @@ internal fun PlaybackSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.trackingScalePodcast, library, scales)
         ChoiceRow(Setting.trackingScaleMusic, library, scales)
         ChoiceRow(Setting.trackingScaleComic, library, scales)
+        ChoiceRow(Setting.trackingScaleBook, library, scales)
     }
     Section(SettingsSection.GESTURES, shown) {
         val all = rememberPref(library, GesturesPref)

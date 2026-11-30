@@ -1,10 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,6 +57,10 @@ internal class LibraryScopeState(selection: FeedFilter = FeedFilter()) {
 @Composable
 internal fun rememberLibraryScope(library: Library): LibraryScopeState {
     val state = rememberSaveable(saver = LibraryScopeState.Saver) { LibraryScopeState() }
-    LaunchedEffect(library) { library.scopeChoices().collect(state::offer) }
+    // why: the tab keeps the last choices (#433), so a return draws the scope bar in its first frame; later ones arrive as before
+    val choices by rememberRetained("scopeChoices", library, null) { library.scopeChoices() }
+    // why: offered in this composition, before the bar below reads it; an effect would draw one frame without the chips
+    @Suppress("RememberReturnType")
+    remember(state, choices) { choices?.let(state::offer) }
     return state
 }

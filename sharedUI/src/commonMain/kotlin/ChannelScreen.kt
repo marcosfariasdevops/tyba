@@ -87,7 +87,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.canHideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTabs
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hideChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinks
@@ -185,13 +184,15 @@ private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
 
 @Composable
 internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit) {
-    val info by produceState<ChannelInfo?>(null, route) {
+    // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (ADR 0127)
+    val titles = titlesChanges(library, route.source)
+    val info by produceState<ChannelInfo?>(null, route, titles) {
         value = library.cachedChannelInfo(route.source, route.creatorId)
         value = library.channelInfo(route.source, route.creatorId, route.name)
     }
     val sub by remember(route) { library.subscriptions.of(route.source, route.creatorId) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val density = rememberDensity(library, LayoutScreen.CHANNEL)
+    val extensions = rememberInstalled(library).orEmpty()
     val player = LocalPlayerUi.current
     val scope = rememberCoroutineScope()
     var confirmUnsub by remember { mutableStateOf(false) }
@@ -202,6 +203,10 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
     val body = rememberChannelBody(library, route.source, route.creatorId, route.name, route.avatar, info)
     val remote = body.remote
     val state = body.state
+    DisposableEffect(titles) {
+        if (titles > 0 && remote) body.holder.refresh()
+        onDispose {}
+    }
 
     var refreshingLocal by remember(route) { mutableStateOf(false) }
     val refreshing = if (remote) state?.loading == true && state.loadingMore.not() else refreshingLocal
@@ -238,7 +243,7 @@ internal fun ChannelScreen(library: Library, route: ChannelRoute, onBack: () -> 
                 }
             }
             LoadingBar(state?.loading == true)
-            val d = density ?: return@Column
+            val d = density
             val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
                 val c = info
                 if (c == null) return@header ChannelHeaderSkeleton(inset, compact)

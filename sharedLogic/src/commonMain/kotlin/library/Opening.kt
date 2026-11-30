@@ -13,6 +13,9 @@ public sealed interface Opening {
     /** The reader opens the chapter on its saved page. */
     public data object Read : Opening
 
+    /** The book reader opens the entry at its saved offset (ADR 0124). */
+    public data object ReadBook : Opening
+
     /** The page of the series the card stands for; nothing plays. */
     public data class SeriesPage(val source: String, val seriesId: String, val title: String, val poster: String?) : Opening
 
@@ -25,6 +28,7 @@ public sealed interface Opening {
             item.unavailable != null -> Unavailable
             item.kind == ItemKind.SERIES -> SeriesPage(item.source, item.itemId, item.title, item.thumbnail)
             item.type.opensIn == OpensIn.READER -> Read
+            item.type.opensIn == OpensIn.BOOK -> ReadBook
             else -> Play
         }
     }

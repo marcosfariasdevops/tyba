@@ -77,20 +77,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemberView
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.OpensIn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RecentItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.cachedChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelInfo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.followMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.mediaLinkTotals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.moveMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.opensIn
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renameMediaLink
@@ -143,7 +142,7 @@ internal data class MediaLinkRoute(val id: Long, val name: String? = null) : Pus
 @Composable
 internal fun SourceIcons(library: Library, sources: List<String>, size: Dp = 16.dp) {
     val icons = rememberExtensionIcons(library)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         sources.distinct().forEach { s -> ExtensionIcon(sourceLabel(s, extensions), icons[s], size, label = true) }
     }
@@ -163,8 +162,8 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
     val page = loaded as? MediaLinkPage
     val link = page?.link
     val totals by remember(route.id) { library.mediaLinkTotals(route.id) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.CHANNEL) }.collectAsState(null)
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val density = rememberDensity(library, LayoutScreen.CHANNEL)
+    val extensions = rememberInstalled(library).orEmpty()
     val icons = rememberExtensionIcons(library)
     val player = LocalPlayerUi.current
     val shell = LocalShell.current
@@ -235,7 +234,7 @@ internal fun MediaLinkScreen(library: Library, route: MediaLinkRoute, onBack: ()
                 return@Column
             }
             val p = page ?: return@Column
-            val d = density ?: return@Column
+            val d = density
             val header: @Composable (Dp) -> Unit = { inset ->
                 LinkHeader(library, p, totals?.watchedMillis ?: 0, extensions, inset, { tabKey = it }, { renaming = true }, { editing = true })
             }
@@ -425,7 +424,7 @@ private fun ContinueRow(library: Library, continues: List<MemberContinue>, inset
                     item.entry?.let { entryLabel(Terms.of(type), it.section, it.number) },
                     pageProgress(progress[item.itemId]),
                 ).joinToString(" · ")
-                val comic = item.type.opensIn == OpensIn.READER
+                val comic = item.type.readable
                 HeaderButton(if (comic) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { player.open(item) }, HeaderButtonStyle.TONAL)
             }
         }
@@ -492,7 +491,7 @@ private fun LazyGridScope.recentItems(
 @Composable
 private fun EditMembersDialog(library: Library, link: MediaLinkView, states: List<MemberState>, onAddMember: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     var removing by remember { mutableStateOf<MemberView?>(null) }
     val actions = rememberActionRunner()
     val run: (suspend () -> Unit) -> Unit = { block -> actions.run(block) }

@@ -19,11 +19,15 @@ internal class DownloadStore(private val library: Library, private val host: Dow
     suspend fun choose(to: DownloadLocation) = library.set(DownloadLocationPref, to.path)
 
     // why: a restored backup can carry any path, so only a folder under a location, not a location itself, holding the page index may go
-    private fun chapterDir(path: String?): File? {
+    private fun chapterDir(path: String?): File? = markedDir(path) { it.isChapterDir() }
+
+    private fun bookDir(path: String?): File? = markedDir(path) { it.isBookDir() }
+
+    private fun markedDir(path: String?, marked: (File) -> Boolean): File? {
         val f = path?.takeIf(::managed)?.let(::File) ?: return null
         val canonical = f.canonicalFile
         if (host.locations().any { File(it.path).canonicalFile == canonical }) return null
-        return f.takeIf { it.isChapterDir() }
+        return f.takeIf(marked)
     }
 
     fun managed(path: String): Boolean {
@@ -33,15 +37,17 @@ internal class DownloadStore(private val library: Library, private val host: Dow
 
     /** The row's file and subtitle sidecars when managed, and the temp files of [base] in [dir]. */
     fun deleteFiles(e: DownloadEntry, base: String, dir: File) {
-        e.path?.takeIf(::managed)?.let(::File)?.let { f -> if (f.isDirectory) chapterDir(e.path)?.deleteRecursively() else f.delete() }
+        e.path?.takeIf(::managed)?.let(::File)?.let { f -> if (f.isDirectory) (chapterDir(e.path) ?: bookDir(e.path))?.deleteRecursively() else f.delete() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) File(it.url).delete() }
         listOf("part", "video.part", "audio.part", "part.total", "video.part.total", "audio.part.total").forEach { File(dir, "$base.$it").delete() }
         chapterTempDir(dir, base).deleteRecursively()
+        bookTempDir(dir, base).deleteRecursively()
+        listOf("epub.part", "epub.part.total").forEach { File(dir, "$base.$it").delete() }
     }
 
     /** Copies a DONE row's managed file and managed sidecars into [target] and returns the row for the copies; the originals stay until [deleteOriginals]. Null when there is no managed file to move. */
     fun copyTo(e: DownloadEntry, target: File): DownloadEntry? {
-        if (e.path?.let(::File)?.isDirectory == true) return copyChapter(e, target)
+        if (e.path?.let(::File)?.isDirectory == true) return copyFolder(e, target)
         val old = e.path?.takeIf(::managed)?.let(::File)?.takeIf { it.exists() } ?: return null
         val copied = mutableListOf<File>()
         fun copy(f: File) = File(target, f.name).also {
@@ -76,8 +82,9 @@ internal class DownloadStore(private val library: Library, private val host: Dow
 
     private fun subtitleUrlsChanged(old: DownloadEntry, copy: DownloadEntry): List<String> = decodeSubtitles(old.subtitlesJson).zip(decodeSubtitles(copy.subtitlesJson)).filter { (o, n) -> o.url != n.url }.map { it.first.url }
 
-    private fun copyChapter(e: DownloadEntry, target: File): DownloadEntry? {
-        val old = chapterDir(e.path) ?: return null
+    // why: a chapter folder and a book folder are copied the same way, each found by its own index file
+    private fun copyFolder(e: DownloadEntry, target: File): DownloadEntry? {
+        val old = (chapterDir(e.path) ?: bookDir(e.path)) ?: return null
         val copy = File(target, old.name)
         try {
             old.copyRecursively(copy, overwrite = true)

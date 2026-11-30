@@ -46,15 +46,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.history
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.entry_chapter_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
@@ -99,18 +102,18 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
     var period by rememberSaveable { mutableStateOf(StatsPeriod.WEEK) }
     // why: null until the first query answers, so the first frame is a skeleton and not "nothing watched"
     var device by remember { mutableStateOf<DeviceFilter>(DeviceFilter.All) }
-    val devices by remember { library.deviceChoices() }.collectAsState(emptyList())
+    val devices by rememberRetained("history.devices", library, emptyList()) { library.deviceChoices() }
     // why: a chip that went away (a removed device with no entries left) falls back to All
     val filter = device.takeIf { d -> d == DeviceFilter.All || devices.any { it.filter == d } } ?: DeviceFilter.All
-    val entries by remember(query, filter) { library.history(query, filter) }.collectAsState(null)
-    val density by remember { library.density(LayoutScreen.HISTORY) }.collectAsState(null)
+    val entries by rememberRetained("history.entries", query to filter, null) { library.history(query, filter) }
+    val density = rememberDensity(library, LayoutScreen.HISTORY)
     val paused = rememberPref(library, HistoryPausedPref).value
     val scope = rememberCoroutineScope()
     var confirmClear by remember { mutableStateOf(false) }
     val zone = remember { ZoneId.systemDefault() }
     val gridState = rememberLazyGridState()
     var expanded by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val installed by remember(library) { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val icons = rememberSourceIcons(library)
     val matches = rememberMatchIndex(library)
     ScrollToTopOnReselect(Routes.LIBRARY, gridState)
@@ -150,10 +153,8 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
             return@Column
         }
         val current = entries
-        val layout = density?.let { gridLayout(it, width) }
+        val layout = gridLayout(density, width)
         when {
-            layout == null -> {}
-
             current == null -> MediaGrid(layout) { loadingSkeletons(layout) }
 
             current.isEmpty() -> EmptyState(Icons.Default.History, stringResource(if (query.isBlank()) Res.string.history_empty else Res.string.history_no_matches))
@@ -196,8 +197,8 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                                     { onPlay(item) },
                                     layout,
                                     meta = historyMeta(e),
-                                    portrait = e.type == ContentType.COMIC,
-                                    beside = if (e.type == ContentType.COMIC) chapterFacts(e) else null,
+                                    portrait = e.type.portraitArt,
+                                    beside = if (e.type.readable) chapterFacts(e) else null,
                                     source = extras.source,
                                     actions = listOf(remove) + extras.actions,
                                 )
@@ -252,9 +253,28 @@ private fun DeviceChips(devices: List<DeviceChoice>, selected: DeviceFilter, onS
     }
 }
 
-/** A comic chapter's place and the page reached, each on a line of its own beside its cover. */
+/** A comic or book chapter's place and the page reached, each on a line of its own beside its cover. */
 @Composable
-private fun chapterFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
+private fun chapterFacts(e: HistoryEntry): List<CardFact> = if (e.type == ContentType.BOOK) bookFacts(e) else comicFacts(e)
+
+// why: a book has no page count, only a place in the text as a percent; a finished book has no percent, like a finished comic has no page label.
+@Composable
+private fun bookFacts(e: HistoryEntry): List<CardFact> {
+    val percent = e.progress.percent
+    val number = e.entry?.number?.let { entryNumberText(it) }
+    val text = when {
+        percent == null -> null
+        number != null -> stringResource(Res.string.book_row_chapter_percent, number, percent)
+        else -> stringResource(Res.string.book_row_percent, percent)
+    }
+    return listOfNotNull(
+        (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
+        text?.let { CardFact(Icons.Outlined.AutoStories, it) },
+    )
+}
+
+@Composable
+private fun comicFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
     (e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } ?: e.title).let { CardFact(Icons.Outlined.Bookmark, it) },
     e.progress.pageLabel?.let { CardFact(Icons.Outlined.AutoStories, "${it.page} / ${it.count}") },
 )

@@ -93,7 +93,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.fetchAvatarsOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
@@ -110,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.sourceName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionCategories
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.subscriptionsOnScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
@@ -118,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_categories
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_media_links
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_source_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
@@ -155,7 +156,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val groups = filter.groups
     val categoryMode = scopeState.choices?.categoryMode ?: CategoryMode.OFF
     val memberships by remember { library.groupsBySubscription() }.collectAsState(emptyMap())
-    val extensions by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val extensions = rememberInstalled(library).orEmpty()
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val categoriesOf by remember(categoryMode) { library.subscriptionCategories(categoryMode) }.collectAsState(emptyMap())
     val scope = rememberCoroutineScope()
@@ -168,8 +169,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     val suggestions by remember { library.linkSuggestions() }.collectAsState(emptyList())
     var suggesting by remember { mutableStateOf(false) }
     var unsubFor by remember { mutableStateOf<Subscription?>(null) }
-    val density by remember { library.density(LayoutScreen.SUBSCRIPTIONS) }.collectAsState(null)
-    val d = density ?: LayoutScreen.SUBSCRIPTIONS.default
+    val d = rememberDensity(library, LayoutScreen.SUBSCRIPTIONS)
     val gridState = rememberLazyGridState()
     var linksOnly by rememberSaveable { mutableStateOf(false) }
 
@@ -188,7 +188,9 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
-            library.fetchAvatarsOnScreen(subscriptionsOnScreen(latestRows, keys.toSet()))
+            val on = subscriptionsOnScreen(latestRows, keys.toSet())
+            library.fetchAvatarsOnScreen(on)
+            library.titlesOnScreen(on.map { it.key })
         }
     }
 
@@ -223,7 +225,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                     }
                 },
             ) {
-                ViewAction(library, LayoutScreen.SUBSCRIPTIONS, density, width)
+                ViewAction(library, LayoutScreen.SUBSCRIPTIONS, d, width)
                 BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.subs_manage_groups), onManageGroups)
             }
             RoundRefreshBox(library) {
@@ -238,7 +240,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                         // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
                         val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
                         LazyVerticalGrid(
-                            GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt())),
+                            GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
                             Modifier.fillMaxSize(),
                             gridState,
                             contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
@@ -481,4 +483,4 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, mo
 }
 
 @Composable
-internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing)
+internal fun sourceLabel(source: String, extensions: List<InstalledExtension>, missing: String = source): String = sourceName(source, extensions, stringResource(Res.string.source_rss), missing, stringResource(Res.string.local_source_name))

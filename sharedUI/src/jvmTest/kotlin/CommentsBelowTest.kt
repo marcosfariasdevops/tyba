@@ -91,10 +91,13 @@ class CommentsBelowTest {
         onNodeWithText("Comments").assertDoesNotExist()
     }
 
-    @Test fun withAutoloadOffTheNextPageWaitsForTheButton() = runComposeUiTest {
+    @Test fun withAutoloadOffEveryPageWaitsForTheButton() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(autoloadPref(AutoloadList.COMMENTS), false) }
         setContent { TestHost(library) { Page { CommentsBelow(threads(library) { pages.getValue(it) }, item, {}, it) } } }
+        waitForIdle()
+        onNodeWithText("first comment").assertDoesNotExist()
+        onNodeWithText("Load more comments").performClick()
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
         waitForIdle()
         onNodeWithText("second page comment").assertDoesNotExist()

@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.install
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNewerVersion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.loadRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.previewRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.trustRepo
@@ -81,9 +83,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_available
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_installed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_none_offered
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_rejected
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_repo_warning
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repo_url_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_none
@@ -126,7 +130,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
     val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
-    val installed by remember { library.installedExtensions() }.collectAsState(emptyList())
+    val installed = rememberInstalled(library).orEmpty()
     val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
@@ -140,8 +144,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var firstUse by remember { mutableStateOf<RepoPreview?>(null) }
     var removeRepoUrl by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(repos) {
+    LaunchedEffect(repos, reload) {
         offered = null
         mismatched = emptyList()
         r.error = null
@@ -190,7 +195,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
     val updates = installed.count { updateFor(it, offered) != null }
     val status: @Composable () -> Unit = {
         if ((offered == null && repos.isNotEmpty()) || r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-        (r.error ?: loadError)?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+        r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
+        // why: the whole text of a failed fetch runs to many lines, so the row names the failure and keeps the text for Details
+        if (r.error == null) loadError?.let { ErrorNote(it, stringResource(Res.string.ext_repo_unreachable), { reload++ }, "ext-repo-error") }
         mismatched.forEach { SettingNote("${host(it)}: ${stringResource(Res.string.ext_key_mismatch)}", MaterialTheme.colorScheme.error) }
     }
 
@@ -222,12 +229,14 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
             ExtPage.INSTALLED -> SubPage(stringResource(Res.string.ext_installed_title), { pageName = null }) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
-                    r.error?.let { SettingNote(stringResource(Res.string.common_failed, it), MaterialTheme.colorScheme.error) }
+                    r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
                     installed.forEach { ext ->
                         val update = if (ext.isLocal) null else updateFor(ext, offered)
+                        val rejected = remember(ext.manifest) { ext.loadRejection() }
+                        val meta = stringResource(Res.string.ext_meta, ext.version, origin(ext))
                         NavRow(
                             ext.name,
-                            stringResource(Res.string.ext_meta, ext.version, origin(ext)),
+                            rejected?.let { meta + " · " + stringResource(Res.string.ext_rejected, it) } ?: meta,
                             { ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }) },
                             { openId = ext.id },
                         ) {

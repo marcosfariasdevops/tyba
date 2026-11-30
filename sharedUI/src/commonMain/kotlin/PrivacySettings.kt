@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_1
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_15
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_5
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_timeout_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_clear_action
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_clear_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_cleared
@@ -45,11 +47,17 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
+/** Settings › Privacy: its sections on one page, with WireGuard a page of its own opened from Network. [section] is the page a search result or a deep link opens. */
 @Composable
-internal fun PrivacySettings(library: Library, shown: SettingsSection?) {
+internal fun PrivacySettings(library: Library, shown: SettingsSection?, section: SettingsSection? = null) {
+    var wireGuard by rememberSaveable(section) { mutableStateOf(section == SettingsSection.WIREGUARD) }
+    if (wireGuard) {
+        SubPage(stringResource(Res.string.net_wireguard_title), { wireGuard = false }) { WireGuardRows(library) }
+        return
+    }
     Section(SettingsSection.APP_LOCK, shown) { LockRows(library) }
     Section(SettingsSection.SEARCH_PRIVACY, shown) { SearchPrivacyRows(library) }
-    Section(SettingsSection.NETWORK, shown) { NetworkRows(library) }
+    Section(SettingsSection.NETWORK, shown) { NetworkRows(library) { wireGuard = true } }
 }
 
 @Composable

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -11,8 +12,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -165,6 +168,33 @@ globalThis.extension = {
         waitFor(hasText("Change cover"))
         waitFor(hasText("Delete volume"))
         waitFor(hasText("New volume"))
+    }
+
+    // why: ADR 0080, a right click or a long press on a volume opens its whole menu, the one its three-dots button opens, not only View cover
+    private fun ComposeUiTest.assertFullMenuOf(lib: Library, gesture: (String) -> Unit) {
+        val arc = customs(lib).single()
+        waitFor(hasTestTag("volume-loose"))
+        onNodeWithTag("volume-loose").performClick()
+        waitFor(chapter(13))
+        gesture("volume-custom:" + arc.id)
+        listOf("volume-view-cover", "volume-rename", "volume-change-entries", "volume-change-cover", "volume-delete", "volume-organize", "volume-menu-new").forEach { waitFor(hasTestTag(it)) }
+        onNodeWithTag("volume-rename").performClick()
+        waitFor(hasTestTag("volume-title"))
+        onNodeWithTag("volume-title").assertTextContains("Arc A")
+    }
+
+    @Test fun rightClickOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library()
+        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        open(lib)
+        assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performMouseInput { rightClick() } }
+    }
+
+    @Test fun longPressOnAVolumeOpensItsFullMenu() = runDesktopComposeUiTest(420, 2000) {
+        val lib = library()
+        runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        open(lib)
+        assertFullMenuOf(lib) { tag -> onNodeWithTag(tag).performTouchInput { longClick() } }
     }
 
     @Test fun changeChaptersOpensTheSameDialogPrefilledAsEditVolume() = runDesktopComposeUiTest(420, 2000) {

@@ -13,6 +13,7 @@ class ContentTypeTest {
         assertEquals(ContentType.PODCAST, typeOf("podcast"))
         assertEquals(ContentType.LIVE, typeOf("live"))
         assertEquals(ContentType.VIDEO, typeOf("video"))
+        assertEquals(ContentType.BOOK, typeOf("book"))
     }
 
     @Test fun unknownTypeReadsAsVideo() = assertEquals(ContentType.VIDEO, typeOf("hologram"))

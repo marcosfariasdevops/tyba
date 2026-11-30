@@ -31,6 +31,7 @@
     <string name="type_podcast">Podcast</string>
     <string name="type_music">Música</string>
     <string name="type_comic">Quadrinhos</string>
+    <string name="type_book">Livro</string>
     <string name="source_rss">Podcast / RSS</string>
     <string name="layout_title">Layout</string>
     <string name="layout_auto">Auto</string>

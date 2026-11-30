@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.density
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -71,8 +70,8 @@ internal fun SearchResults(
     val more by session.search.more.collectAsState()
     val margin = LocalGridMargin.current
     val library = LocalPlayerUi.current.library
-    val density by remember(library) { library.density(LayoutScreen.SEARCH) }.collectAsState(null)
-    val layout = gridLayout(density ?: LayoutScreen.SEARCH.default, env.width)
+    val density = rememberDensity(library, LayoutScreen.SEARCH)
+    val layout = gridLayout(density, env.width)
     val hide = rememberPref(library, HideSubscribedInSearchPref)
     st.failed.forEach { (s, msg) ->
         Text(
