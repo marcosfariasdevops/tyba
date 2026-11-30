@@ -39,6 +39,10 @@ jobs:
           git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*' '+refs/pull/*/head:refs/remotes/pull/*'
           git remote set-url origin "${server}/${{ github.repository }}.git"
           git checkout -q --detach '${{ github.sha }}'
+          # why: org.gradle.projectcachedir moves only the root build's project cache; build-logic, an included build, keeps its task
+          # history in build-logic/.gradle, and without it the job's first Gradle call cannot reuse its configuration cache entry (#482)
+          mkdir -p /ci-cache/gradle-project/build-logic
+          ln -s /ci-cache/gradle-project/build-logic build-logic/.gradle
       - name: memory
         run: sh scripts/ci/memory.sh start
       # why: the checks that take seconds run first, so a bad commit message, a leaked secret or a dead doc link fails
