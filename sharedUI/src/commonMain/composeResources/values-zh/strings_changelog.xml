@@ -1,0 +1,12 @@
+<resources>
+    <string name="changelog_latest">最新</string>
+    <string name="changelog_type_breaking">不兼容变更</string>
+    <string name="changelog_type_added">新增</string>
+    <string name="changelog_type_changed">变更</string>
+    <string name="changelog_type_performance">性能</string>
+    <string name="changelog_type_fixed">修复</string>
+    <string name="changelog_type_removed">移除</string>
+    <string name="changelog_type_deprecated">弃用</string>
+    <string name="changelog_type_security">安全</string>
+    <string name="changelog_type_other">其他</string>
+</resources>

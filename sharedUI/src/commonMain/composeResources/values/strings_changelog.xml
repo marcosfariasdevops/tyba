@@ -1,0 +1,12 @@
+<resources>
+    <string name="changelog_latest">Latest</string>
+    <string name="changelog_type_breaking">Breaking</string>
+    <string name="changelog_type_added">Added</string>
+    <string name="changelog_type_changed">Changed</string>
+    <string name="changelog_type_performance">Performance</string>
+    <string name="changelog_type_fixed">Fixed</string>
+    <string name="changelog_type_removed">Removed</string>
+    <string name="changelog_type_deprecated">Deprecated</string>
+    <string name="changelog_type_security">Security</string>
+    <string name="changelog_type_other">Other</string>
+</resources>
