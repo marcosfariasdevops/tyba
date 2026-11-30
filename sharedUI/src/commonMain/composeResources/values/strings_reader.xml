@@ -80,7 +80,7 @@
     <string name="reader_split_wide">Split wide pages</string>
     <string name="reader_split_wide_hint">Shows a double-page scan as two halves, read one after the other, on a narrow window</string>
     <string name="reader_crop_borders">Crop borders</string>
-    <string name="reader_crop_borders_hint">Trims the blank margins around each page</string>
+    <string name="reader_crop_borders_hint">Trims the blank margins around each page; in the vertical mode a strip only loses its sides</string>
     <string name="reader_grayscale">Grayscale</string>
     <string name="reader_grayscale_hint">Draws the pages in gray</string>
     <string name="reader_invert">Invert colors</string>
@@ -95,8 +95,8 @@
     <string name="reader_fullscreen_hint">Hides the system bars on Android and fills the screen on desktop</string>
     <string name="reader_fullscreen_enter">Enter fullscreen</string>
     <string name="reader_fullscreen_exit">Exit fullscreen</string>
-    <string name="reader_bookmark_add">Bookmark this chapter</string>
-    <string name="reader_bookmark_remove">Remove the chapter bookmark</string>
+    <string name="reader_bookmark_add">Bookmark this page</string>
+    <string name="reader_bookmark_remove">Remove the bookmark on this page</string>
     <string name="reader_page_save">Save page</string>
     <string name="reader_page_share">Share page</string>
     <string name="reader_page_copy">Copy page</string>

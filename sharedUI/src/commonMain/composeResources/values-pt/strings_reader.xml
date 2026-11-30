@@ -80,7 +80,7 @@
     <string name="reader_split_wide">Dividir páginas largas</string>
     <string name="reader_split_wide_hint">Mostra uma página dupla como duas metades, lidas uma após a outra, numa janela estreita</string>
     <string name="reader_crop_borders">Cortar bordas</string>
-    <string name="reader_crop_borders_hint">Tira as margens em branco ao redor de cada página</string>
+    <string name="reader_crop_borders_hint">Tira as margens em branco ao redor de cada página; no modo vertical, uma tira só perde as laterais</string>
     <string name="reader_grayscale">Tons de cinza</string>
     <string name="reader_grayscale_hint">Mostra as páginas em cinza</string>
     <string name="reader_invert">Inverter cores</string>
@@ -95,8 +95,8 @@
     <string name="reader_fullscreen_hint">Esconde as barras do sistema no Android e ocupa a tela toda no desktop</string>
     <string name="reader_fullscreen_enter">Entrar em tela cheia</string>
     <string name="reader_fullscreen_exit">Sair da tela cheia</string>
-    <string name="reader_bookmark_add">Marcar este capítulo</string>
-    <string name="reader_bookmark_remove">Remover a marcação do capítulo</string>
+    <string name="reader_bookmark_add">Marcar esta página</string>
+    <string name="reader_bookmark_remove">Remover a marcação desta página</string>
     <string name="reader_page_save">Salvar página</string>
     <string name="reader_page_share">Compartilhar página</string>
     <string name="reader_page_copy">Copiar página</string>
