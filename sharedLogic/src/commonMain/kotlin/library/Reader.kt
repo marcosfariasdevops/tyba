@@ -67,12 +67,33 @@ public val SkipReadPref: Pref<Boolean> = boolPref("reader.skipRead", PrefScope.S
 /** Whether the first page of a chapter stands alone in a spread, so the pairs match the printed book. */
 public val FirstPageAlonePref: Pref<Boolean> = boolPref("reader.firstPageAlone", PrefScope.SYNCED, true)
 
+/** Whether a double-page scan on a narrow window shows as two halves, one after the other, rather than shrunk to fit (ADR 0131). */
+public val SplitWidePagesPref: Pref<Boolean> = boolPref("reader.splitWide", PrefScope.SYNCED, true)
+
+/** Whether the blank margins around each page are trimmed (ADR 0131). */
+public val CropBordersPref: Pref<Boolean> = boolPref("reader.cropBorders", PrefScope.SYNCED, false)
+
+/** Whether pages are drawn in gray. */
+public val GrayscalePref: Pref<Boolean> = boolPref("reader.grayscale", PrefScope.SYNCED, false)
+
+/** Whether pages are drawn with inverted colours, for reading in the dark. */
+public val InvertColorsPref: Pref<Boolean> = boolPref("reader.invert", PrefScope.SYNCED, false)
+
+/** How much a black layer darkens the pages, apart from the screen's own brightness. */
+public enum class PageDim(public val alpha: Float) { OFF(0f), LOW(0.25f), MEDIUM(0.5f), HIGH(0.7f) }
+
+public val PageDimPref: Pref<PageDim> = enumPref("reader.dim", PrefScope.SYNCED, PageDim.OFF)
+
+/** Whether the reader hides the system bars (Android) or fills the screen (desktop). */
+public val ReaderFullscreenPref: Pref<Boolean> = boolPref("reader.fullscreen", PrefScope.SYNCED, false)
+
 /** The mode the user picked for one work; null (the default) means none yet. */
 public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMode?> = Pref("reader.work.$source.$seriesId.mode", PrefScope.SYNCED, null, { it?.key.orEmpty() }) { ReadingMode.of(it) }
 
 /** The comic and the book reader settings a work can hold its own value of, next to its [workReadingModePref]; their defaults are in Settings > Reader (ADR 0104, ADR 0124). */
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
+    SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref,
     BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref,
 )
 

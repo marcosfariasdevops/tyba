@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class BookmarksTest {
     private fun item(id: String) = PlayItem("rss", id, ContentType.VIDEO, "T$id", "http://$id", "c", "Chan", "http://t/$id", 90)
@@ -34,6 +36,27 @@ class BookmarksTest {
     @Test fun aBookHasNoTimeToBookmark() = runTest {
         val lib = testLibrary()
         assertEquals(-1L, lib.addBookmark(item("a").copy(type = ContentType.BOOK), 5_000))
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+    }
+
+    @Test fun aComicChapterHoldsItsPageIndex() = runTest {
+        val lib = testLibrary()
+        val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
+        assertTrue(lib.addBookmark(chapter, 7) >= 0)
+        val b = lib.db.bookmarks().list().single()
+        assertEquals(7L, b.positionMillis)
+        assertEquals(ContentType.COMIC, b.type)
+        assertEquals(chapter.entry, b.toPlayItem().entry)
+    }
+
+    @Test fun theChapterBookmarkToggles() = runTest {
+        val lib = testLibrary()
+        val chapter = item("a").copy(type = ContentType.COMIC, entry = EntryRef("sr", "Comic", "v1", 1, 3.0))
+        assertTrue(lib.toggleChapterBookmark(chapter, 4))
+        assertEquals(listOf(4L), lib.db.bookmarks().list().map { it.positionMillis })
+        assertFalse(lib.toggleChapterBookmark(chapter, 9), "a second press removes it")
+        assertEquals(emptyList(), lib.db.bookmarks().list())
+        assertFalse(lib.toggleChapterBookmark(item("b").copy(type = ContentType.BOOK), 0), "a book is not bookmarked")
         assertEquals(emptyList(), lib.db.bookmarks().list())
     }
 
