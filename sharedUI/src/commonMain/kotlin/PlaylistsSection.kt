@@ -476,26 +476,30 @@ internal fun PlaylistGrid(state: LazyGridState, columns: Int, content: LazyGridS
 }
 
 @Composable
-private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionCard(
-    playlistLabel(s.playlist),
-    playlistLine(s),
-    playlistDescription(s),
-    onClick,
-    Modifier.testTag("playlist-card"),
-    art = { PlaylistArt(library, s, it) },
-    trailing = { PlaylistMenu(s.playlist, menu, it) },
-)
+private fun PlaylistCard(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = ContextMenuBox({ PlaylistMenuItems(s.playlist, menu, it) }) { right ->
+    CollectionCard(
+        playlistLabel(s.playlist),
+        playlistLine(s),
+        playlistDescription(s),
+        onClick,
+        right.testTag("playlist-card"),
+        art = { PlaylistArt(library, s, it) },
+        trailing = { PlaylistMenu(s.playlist, menu, it) },
+    )
+}
 
 @Composable
-private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = CollectionRow(
-    playlistLabel(s.playlist),
-    playlistLine(s),
-    playlistDescription(s),
-    onClick,
-    Modifier.testTag("playlist-row"),
-    art = { PlaylistArt(library, s, it) },
-    trailing = { PlaylistMenu(s.playlist, menu, it) },
-)
+private fun PlaylistRow(library: Library, s: PlaylistSummary, onClick: () -> Unit, menu: PlaylistMenuActions) = ContextMenuBox({ PlaylistMenuItems(s.playlist, menu, it) }) { right ->
+    CollectionRow(
+        playlistLabel(s.playlist),
+        playlistLine(s),
+        playlistDescription(s),
+        onClick,
+        right.testTag("playlist-row"),
+        art = { PlaylistArt(library, s, it) },
+        trailing = { PlaylistMenu(s.playlist, menu, it) },
+    )
+}
 
 /** A card of the playlists grid: [art] at 16:9, a title, one line and an optional [trailing] button; [description] is what a screen reader says. */
 @Composable
@@ -579,23 +583,27 @@ private class PlaylistMenuActions(val folders: () -> Unit, val rename: () -> Uni
 private fun PlaylistMenu(p: Playlist, actions: PlaylistMenuActions, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
     IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu = true }, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    DropdownMenu(menu, { menu = false }) {
-        DropdownMenuItem({ Text(stringResource(Res.string.folders_pick)) }, {
-            menu = false
-            actions.folders()
-        }, leadingIcon = { Icon(Icons.Default.Folder, null) })
-        if (p.builtin == null) {
-            if (!p.synced) {
-                DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, {
-                    menu = false
-                    actions.rename()
-                }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-            }
-            DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, {
-                menu = false
-                actions.delete()
-            }, leadingIcon = { Icon(Icons.Default.Delete, null) })
+    DropdownMenu(menu, { menu = false }) { PlaylistMenuItems(p, actions) { menu = false } }
+}
+
+/** The playlist's actions, in the overflow menu and in the right-click menu. */
+@Composable
+private fun PlaylistMenuItems(p: Playlist, actions: PlaylistMenuActions, close: () -> Unit) {
+    DropdownMenuItem({ Text(stringResource(Res.string.folders_pick)) }, {
+        close()
+        actions.folders()
+    }, leadingIcon = { Icon(Icons.Default.Folder, null) })
+    if (p.builtin == null) {
+        if (!p.synced) {
+            DropdownMenuItem({ Text(stringResource(Res.string.playlists_rename)) }, {
+                close()
+                actions.rename()
+            }, leadingIcon = { Icon(Icons.Default.Edit, null) })
         }
+        DropdownMenuItem({ Text(stringResource(Res.string.playlists_delete)) }, {
+            close()
+            actions.delete()
+        }, leadingIcon = { Icon(Icons.Default.Delete, null) })
     }
 }
 

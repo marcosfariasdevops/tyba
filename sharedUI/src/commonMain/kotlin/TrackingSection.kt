@@ -68,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -154,7 +155,7 @@ internal val TrackStatus.icon: ImageVector get() = when (this) {
 }
 
 /** ADR 0070: a list's name follows the type it holds, and a mixed list (null) takes the generic one. */
-private fun TrackStatus.label(type: ContentType?): StringResource = when (type) {
+internal fun TrackStatus.label(type: ContentType?): StringResource = when (type) {
     null -> when (this) {
         TrackStatus.CURRENT -> Res.string.tracking_current
         TrackStatus.PLANNED -> Res.string.tracking_planned
@@ -416,50 +417,53 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(Res.string.common_more_options)
-    Column(
-        Modifier.clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(SeriesRoute(w.source, w.seriesId, w.title, w.poster)) }
-            .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            (custom ?: w.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
-            w.score?.let { s ->
-                Row(
-                    Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3) Icon(Icons.Default.Star, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(scoreText(s, scale), style = MaterialTheme.typography.labelSmall)
+    val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
+        TrackStatus.entries.forEach { s ->
+            DropdownMenuItem(
+                { Text(trackStatusLabel(s, w.type)) },
+                {
+                    close()
+                    scope.launch { library.setTrackStatus(w.source, w.seriesId, s) }
+                },
+                leadingIcon = { Icon(s.icon, null) },
+                trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
+            )
+        }
+    }
+    ContextMenuBox(statuses) { right ->
+        Column(
+            right.testTag("tracked-card").clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(SeriesRoute(w.source, w.seriesId, w.title, w.poster)) }
+                .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
+        ) {
+            Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                (custom ?: w.poster)?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop) }
+                w.score?.let { s ->
+                    Row(
+                        Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3) Icon(Icons.Default.Star, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(scoreText(s, scale), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                val total = w.total
+                if (total != null && total > 0 && w.progress > 0) {
+                    LinearProgressIndicator(
+                        { (w.progress.toFloat() / total).coerceIn(0f, 1f) },
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.sm).height(4.dp),
+                        drawStopIndicator = {},
+                    )
                 }
             }
-            val total = w.total
-            if (total != null && total > 0 && w.progress > 0) {
-                LinearProgressIndicator(
-                    { (w.progress.toFloat() / total).coerceIn(0f, 1f) },
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.sm).height(4.dp),
-                    drawStopIndicator = {},
-                )
-            }
-        }
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
-                Text(w.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Box {
-                Tip(more) { IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) } }
-                DropdownMenu(menu, { menu = false }) {
-                    TrackStatus.entries.forEach { s ->
-                        DropdownMenuItem(
-                            { Text(trackStatusLabel(s, w.type)) },
-                            {
-                                menu = false
-                                scope.launch { library.setTrackStatus(w.source, w.seriesId, s) }
-                            },
-                            leadingIcon = { Icon(s.icon, null) },
-                            trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
-                        )
-                    }
+            Row(verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
+                    Text(w.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box {
+                    Tip(more) { IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) } }
+                    DropdownMenu(menu, { menu = false }) { statuses { menu = false } }
                 }
             }
         }

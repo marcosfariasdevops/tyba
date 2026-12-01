@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -66,36 +67,39 @@ internal fun FailedSubscriptionsScreen(library: Library, onBack: () -> Unit) {
                         val source = sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source))
                         var menu by remember { mutableStateOf(false) }
                         val busy = sub.key.toString() in retrying
-                        SettingRow(
-                            sub.name,
-                            hint = "$source · ${sub.lastError.orEmpty().lineSequence().first()}",
-                            modifier = Modifier.testTag("failed-row"),
-                            leading = { Avatar(sub.name, sub.avatar) },
-                        ) {
-                            if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
-                            TextButton(enabled = !busy, onClick = {
-                                val id = sub.key.toString()
-                                retrying += id
-                                scope.launch {
-                                    try {
-                                        val err = library.refreshSubscription(sub.source, sub.creatorId)
-                                        notices.show(if (err == null) getString(Res.string.failed_retry_ok) else getString(Res.string.failed_retry_failed, err))
-                                    } finally {
-                                        retrying -= id
+                        val items: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
+                            DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, {
+                                close()
+                                shell.nav.openSubscription(sub)
+                            })
+                            DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, {
+                                close()
+                                unsubFor = sub
+                            })
+                        }
+                        ContextMenuBox(items) { right ->
+                            SettingRow(
+                                sub.name,
+                                hint = "$source · ${sub.lastError.orEmpty().lineSequence().first()}",
+                                modifier = right.testTag("failed-row"),
+                                leading = { Avatar(sub.name, sub.avatar) },
+                            ) {
+                                if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
+                                TextButton(enabled = !busy, onClick = {
+                                    val id = sub.key.toString()
+                                    retrying += id
+                                    scope.launch {
+                                        try {
+                                            val err = library.refreshSubscription(sub.source, sub.creatorId)
+                                            notices.show(if (err == null) getString(Res.string.failed_retry_ok) else getString(Res.string.failed_retry_failed, err))
+                                        } finally {
+                                            retrying -= id
+                                        }
                                     }
-                                }
-                            }) { Text(stringResource(Res.string.failed_retry)) }
-                            Box {
-                                Tip(stringResource(Res.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) } }
-                                DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(stringResource(Res.string.channel_open)) }, {
-                                        menu = false
-                                        shell.nav.openSubscription(sub)
-                                    })
-                                    DropdownMenuItem({ Text(stringResource(Res.string.subs_unsubscribe)) }, {
-                                        menu = false
-                                        unsubFor = sub
-                                    })
+                                }) { Text(stringResource(Res.string.failed_retry)) }
+                                Box {
+                                    Tip(stringResource(Res.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more)) } }
+                                    DropdownMenu(menu, { menu = false }) { items { menu = false } }
                                 }
                             }
                         }
