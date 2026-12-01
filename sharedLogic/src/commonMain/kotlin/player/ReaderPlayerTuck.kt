@@ -1,0 +1,17 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.enumPref
+
+/** Whether the player toolbar over a reader shows, or waits tucked into a handle on the start or end edge (ADR 0145). */
+public enum class ReaderPlayerTuck {
+    SHOWN,
+    START,
+    END,
+}
+
+// why: the `device.` prefix keeps it out of backups, like the mini-player's corner, because it suits this screen
+public const val READER_PLAYER_TUCK_SETTING: String = "device.reader.player"
+
+public val ReaderPlayerTuckPref: Pref<ReaderPlayerTuck> = enumPref(READER_PLAYER_TUCK_SETTING, PrefScope.DEVICE, ReaderPlayerTuck.SHOWN)
