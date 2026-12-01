@@ -98,6 +98,27 @@ class ReaderPlayerTest {
         assertFalse(ui.controller.nowPlaying.value!!.audioOnly, "closing the reader gives the picture back")
     }
 
+    @Test fun theNextVideoWhileReadingAlsoPlaysAsAudioOnly() = runComposeUiTest {
+        lateinit var ui: PlayerUi
+        setContent {
+            TestHost(testLibrary()) {
+                ui = LocalPlayerUi.current
+                ReaderAudio(ui)
+            }
+        }
+        runBlocking { ui.controller.play(song) }
+        ui.expanded = false
+        ui.open(chapter)
+        waitForIdle()
+        runBlocking { ui.controller.play(song.copy(itemId = "m2", title = "Another song")) }
+        ui.expanded = false
+        waitForIdle()
+        assertTrue(ui.controller.nowPlaying.value!!.audioOnly, "the next item under the reader loses its picture too")
+        ui.reading = null
+        waitForIdle()
+        assertFalse(ui.controller.nowPlaying.value!!.audioOnly, "and gets it back when the reader closes")
+    }
+
     @Test fun anItemAlreadyAudioOnlyStaysSoAfterTheReader() = runComposeUiTest {
         lateinit var ui: PlayerUi
         setContent {

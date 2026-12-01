@@ -332,7 +332,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
 
                         AppShortcut.ToggleMiniPlayer -> if (player.expanded) {
                             player.expanded = false
-                        } else if (player.reading != null || player.readingBook != null) {
+                        } else if ((player.reading != null || player.readingBook != null) && nowPlaying != null) {
                             // why: ADR 0145, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
                             readerTuck.set(if (readerTuck.value == ReaderPlayerTuck.SHOWN) ReaderPlayerTuck.END else ReaderPlayerTuck.SHOWN)
                         } else if (nowPlaying != null) {
