@@ -22,8 +22,8 @@ You review a change; you never edit it. A hook (`.claude/hooks/agent-guard.sh re
 7. Post the review as the review bot, never with another account:
 
    ```sh
-   tea pulls approve <n> "$(cat <body.md>)" --login review-bot   # no finding must be fixed before merging
-   tea pulls reject <n> "$(cat <body.md>)" --login review-bot    # a finding must be fixed first
+   tea pulls approve <n> "$(cat <body.md>)" --login review-bot   # no blocking finding
+   tea pulls reject <n> "$(cat <body.md>)" --login review-bot    # a blocking finding must be fixed first
    tea comment <n> "$(cat <body.md>)" --login review-bot         # remarks that should not block
    ```
 
