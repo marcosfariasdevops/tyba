@@ -89,6 +89,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.unreadUpdates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ShortcutsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
@@ -99,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.MiniPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PipOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderAudio
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_active
@@ -207,6 +210,7 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
             }
             val chrome = MaterialTheme.colorScheme.surfaceContainer
             val overlays = remember(player) { Overlays(player) }
+            val readerTuck = rememberPref(library, ReaderPlayerTuckPref)
             val navigator = rememberSaveable(
                 nav,
                 overlays,
@@ -328,6 +332,9 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
 
                         AppShortcut.ToggleMiniPlayer -> if (player.expanded) {
                             player.expanded = false
+                        } else if ((player.reading != null || player.readingBook != null) && nowPlaying != null) {
+                            // why: ADR 0145, over a reader the shortcut tucks the player toolbar away and brings it back instead of leaving the page
+                            readerTuck.set(if (readerTuck.value == ReaderPlayerTuck.SHOWN) ReaderPlayerTuck.END else ReaderPlayerTuck.SHOWN)
                         } else if (nowPlaying != null) {
                             player.expanded = true
                         }
@@ -469,16 +476,18 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                             }
                         }
                     }
-                    if (player.expanded && nowPlaying != null) {
-                        BackHandler(enabled = true) { overlays.closeAll() }
-                        ExpandedPlayer(player, desktop?.window != null)
-                        // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
-                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
-                    }
                     // why: ADR 0069, a comic chapter reads over the whole app, as the expanded player plays over it
                     ReaderScreen(player)
                     // why: ADR 0124, a book reads over the whole app like a comic
                     BookReaderScreen(player)
+                    ReaderAudio(player)
+                    // why: ADR 0145, the player opened from a reader's toolbar draws over the reader, and back returns to the page
+                    if (player.expanded && nowPlaying != null) {
+                        BackHandler(enabled = true) { player.expanded = false }
+                        ExpandedPlayer(player, desktop?.window != null)
+                        // why: the expanded player covers the app, so the one snackbar host is drawn again above it; only one of the two is ever composed
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) { NoticesHost(notices.host, Modifier.align(Alignment.BottomCenter)) }
+                    }
                 }
             }
         }

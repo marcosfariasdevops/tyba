@@ -44,17 +44,16 @@ class ReaderRoutingTest {
         assertEquals(book, ui.readingBook)
         assertNull(ui.reading)
         assertFalse(ui.expanded)
-        assertFalse(engine.state.value.playing, "the book reader covers the app, so playback pauses")
+        assertTrue(engine.state.value.playing, "ADR 0145: what plays keeps playing under the book reader")
         assertNull(ui.controller.nowPlaying.value, "nothing was handed to the player")
     }
 
-    @Test fun openingAComicPausesWhatIsPlaying() {
+    @Test fun openingAComicKeepsWhatIsPlaying() {
         val ui = testPlayerUi(testLibrary())
         val engine = ui.controller.engine as FakeEngine
         engine.begin()
-        assertTrue(engine.state.value.playing)
         ui.open(chapter)
-        assertFalse(engine.state.value.playing, "a full-screen reader does not leave sound running under it")
+        assertTrue(engine.state.value.playing, "ADR 0145: music read to keeps playing under the reader")
     }
 
     @Test fun theReaderAndThePlayerAreOneOverlayAnswer() {

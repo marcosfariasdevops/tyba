@@ -503,10 +503,11 @@ public class PlayerController internal constructor(
         }
     }
 
-    public fun setAudioOnly(on: Boolean) {
+    /** Plays the current item with or without its picture; [remember] keeps the choice for the next items, which a reader's switch does not (ADR 0145). */
+    public fun setAudioOnly(on: Boolean, remember: Boolean = true) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(audioOnly = on)
-        scope.launch { library.set(AudioOnlyPref, on) }
+        if (remember) scope.launch { library.set(AudioOnlyPref, on) }
         reload()
     }
 
