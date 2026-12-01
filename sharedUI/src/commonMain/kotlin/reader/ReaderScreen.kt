@@ -607,11 +607,11 @@ private fun Pages(
                     scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, pager.pageCount - 1)) }
                 }
             }
-            val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
-            LaunchedEffect(pager, layout, shown, drawing, rtl, fit, viewport, imagesBlocked) {
+            LaunchedEffect(pager, layout, shown, drawing, rtl, fit, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
-                snapshotFlow { pager.settledPage - LEAD }.collect { settled ->
-                    pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, if (fit == PageFit.SCREEN) Scale.FIT else Scale.FILL, viewport).forEach { loader.enqueue(it) }
+                // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
+                snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->
+                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, if (fit == PageFit.SCREEN) Scale.FIT else Scale.FILL, viewport).forEach { loader.enqueue(it) }
                 }
             }
             slider = layout.screenOf(page)

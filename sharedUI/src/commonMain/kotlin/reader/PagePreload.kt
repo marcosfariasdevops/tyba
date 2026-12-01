@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.ui.unit.IntSize
 import coil3.PlatformContext
 import coil3.request.ImageRequest
@@ -9,6 +10,9 @@ import kotlin.math.roundToInt
 
 /** Screens or column items ahead of the one on show whose pages are fetched before they are needed. */
 internal const val PRELOAD_AHEAD = 3
+
+/** The size every pager page is drawn at, as the pager measured it, which is what the drawn request resolves to (the page fills it). */
+internal fun PagerState.pageViewport(): IntSize = layoutInfo.let { IntSize(it.pageSize, it.viewportSize.height) }
 
 /** The screens to preload when the pager rests on [settled]: the one after it is composed beside it already (beyondViewportPageCount = 1), at its real size. */
 internal fun preloadScreens(layout: ReaderLayout, settled: Int): IntRange = (settled + 2)..minOf(settled + PRELOAD_AHEAD, layout.screens.size - 1)
