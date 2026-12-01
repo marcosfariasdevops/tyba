@@ -139,4 +139,5 @@ Each record says what was decided and why. A later record that changes one says 
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
 | [0134](0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md) | CI reuses its configuration cache and skips the self-checks a pull request cannot affect | Accepted |
 | [0135](0135-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
+| [0136](0136-reader-brightness.md) | Reader brightness is Levels' session level, not a reader setting | Accepted |
 | [0137](0137-description-arrow-ends-the-channel-row.md) | The description's arrow ends the channel row on the video page | Accepted |

@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
@@ -70,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
@@ -217,6 +219,8 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
     val workMode = seriesId?.let { rememberPref(library, workReadingModePref(chapter.source, it)) }
     val defaultMode = rememberPref(library, ReadingModePref)
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
+    val levels = LocalPlayerUi.current.platform.levels
+    val systemBrightness = rememberPref(library, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -258,6 +262,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                     WorkToggle(library, chapter, PageChipPref, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint)
                     WorkToggle(library, chapter, GrayscalePref, Res.string.reader_grayscale, Res.string.reader_grayscale_hint)
                     WorkToggle(library, chapter, InvertColorsPref, Res.string.reader_invert, Res.string.reader_invert_hint)
+                    BrightnessRow(levels, systemBrightness)
                     WorkChoice(library, chapter, PageDimPref, Res.string.reader_dim, Res.string.reader_dim_hint, PageDim.entries) { it.label }
                     WorkToggle(library, chapter, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
                 }

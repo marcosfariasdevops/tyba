@@ -83,6 +83,9 @@
     <string name="reader_grayscale_hint">Draws the pages in gray</string>
     <string name="reader_invert">Invert colors</string>
     <string name="reader_invert_hint">Draws the pages with inverted colors, for reading in the dark</string>
+    <string name="reader_brightness">Brightness</string>
+    <string name="reader_brightness_screen_hint">Sets the screen's brightness while you read; leaving the reader puts it back</string>
+    <string name="reader_brightness_dim_hint">Darkens the pages; a desktop cannot change the screen's brightness</string>
     <string name="reader_dim">Dim</string>
     <string name="reader_dim_hint">Darkens the pages without changing the screen brightness</string>
     <string name="reader_dim_off">Off</string>
