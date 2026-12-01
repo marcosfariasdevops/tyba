@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,7 +12,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
@@ -64,7 +62,7 @@ class ScreensSemanticsTest {
     fun settingsPageHasHeading() = runComposeUiTest {
         val library = testLibrary()
         setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.QUALITY, {}, null) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(1 + SettingsCategory.PLAYBACK.sections.size) // the page heading and one per section; the search bar holds no title
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.WATCHING.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages; the search bar holds no title
     }
 
     @Test

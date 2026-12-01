@@ -5,7 +5,6 @@ import android.app.PictureInPictureParams
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.media.AudioManager
@@ -25,12 +24,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
@@ -38,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.levelToSteps
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.stepsToLevel
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +64,9 @@ class AndroidPlayerPlatform private constructor(
     override val windowMode: WindowMode = androidWindow
 
     private var surface: TextureView? = null
+
+    // why: one retriever and one cache reader, so grabs run one at a time
+    override val frames: FrameGrabber<ImageBitmap> = Media3Frames(context, media3, ioDispatcher.limitedParallelism(1))
 
     init {
         media3.connect(context)
@@ -148,6 +154,8 @@ class AndroidPlayerPlatform private constructor(
 
     override val screenshots = Screenshots { saveFrame() }
 
+    override val pageActions: PageActions = AndroidPageActions(context, ioDispatcher)
+
     private suspend fun saveFrame(): String? {
         val bmp = withContext(Dispatchers.Main) { surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.bitmap } ?: return null
         return withContext(ioDispatcher) {
@@ -210,10 +218,29 @@ class AndroidPlayerPlatform private constructor(
             activity.get()?.enterPictureInPictureMode(pipParams(engine.state.value))
         }
 
+        override fun setImmersive(on: Boolean) {
+            val a = activity.get() ?: return
+            val c = WindowCompat.getInsetsController(a.window, a.window.decorView)
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (on) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
+        }
+
+        // why: the player's fullscreen and the reader both ask for an orientation; the activity gets the one [requestedOrientation] picks from both
+        private var readerOrientation: ReaderOrientation? = null
+
+        private fun applyOrientation() {
+            activity.get()?.requestedOrientation = requestedOrientation(_fullscreen.value, readerOrientation)
+        }
+
+        override fun setReaderOrientation(orientation: ReaderOrientation?) {
+            readerOrientation = orientation
+            applyOrientation()
+        }
+
         override fun setFullscreen(on: Boolean) {
             _fullscreen.value = on
             val a = activity.get() ?: return
-            a.requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            applyOrientation()
             val c = WindowCompat.getInsetsController(a.window, a.window.decorView)
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (on) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())

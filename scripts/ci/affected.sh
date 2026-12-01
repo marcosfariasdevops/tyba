@@ -2,8 +2,8 @@
 # why: a pull request runs Gradle only for the modules it touches and the modules that depend on them, and not at all when it touches
 # nothing Gradle reads (#451, ADR 0123). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-")
-# Prints two lines for $GITHUB_OUTPUT: static=<Gradle tasks for the static step> and check=<Gradle tasks for the gradle step>;
-# both are empty when Gradle need not run.
+# Prints three lines for $GITHUB_OUTPUT: spotless=, static= and check=, the Gradle tasks of the spotless, static and gradle steps;
+# all are empty when Gradle need not run.
 set -euf
 cd "$(dirname "$0")/../.."
 [ $# -eq 1 ] || { echo "usage: $0 <git range> | -" >&2; exit 2; }
@@ -53,13 +53,15 @@ END
 
 case " $hit " in
     *" all "*)
-        echo "static=spotlessCheck detektChecks"
+        echo "spotless=spotlessCheck"
+        echo "static=detektChecks"
         echo "check=check coverageRatchet"
         exit 0
         ;;
 esac
 touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
+    echo "spotless="
     echo "static="
     echo "check="
     exit 0
@@ -83,12 +85,14 @@ done
 affected="$affected testing "
 
 # In settings.gradle.kts order, so the output is stable
-static='' check=''
+spotless='' static='' check=''
 for m in $modules; do
     case $affected in *" $m "*) ;; *) continue ;; esac
-    static="$static :$m:spotlessCheck :$m:detektChecks"
+    spotless="$spotless :$m:spotlessCheck"
+    static="$static :$m:detektChecks"
     check="$check :$m:check"
 done
+echo "spotless=${spotless# }"
 echo "static=${static# }"
 # why: Kover's merged report credits a module's classes with every module's tests, so coverageRatchet always reads them all; the
 # modules a change leaves alone take their test results from the build cache

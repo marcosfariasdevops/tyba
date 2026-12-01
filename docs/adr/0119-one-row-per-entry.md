@@ -1,6 +1,6 @@
 # 0119: One row per entry, with every translation's flag
 
-Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md), [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) and [0116](0116-reading-languages-are-ordered.md). Issue #388.
+Status: accepted, 2026-11-29. Amends [0089](0089-per-work-reading-languages.md), [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) and [0116](0116-reading-languages-are-ordered.md). Issue #388. Amended by [0140](0140-reader-next-and-previous-visit-one-release-per-entry.md): the reader's next and previous visit one release of each entry.
 
 ## Context
 

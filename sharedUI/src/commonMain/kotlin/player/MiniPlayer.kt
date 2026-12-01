@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
@@ -74,17 +75,19 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                     Text(rememberBranded(np.item).title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                     creatorLine(np.item)?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall) }
                 }
-                IconButton({ player.controller.togglePlay() }) {
-                    if (st.buffering) {
-                        LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
-                    } else if (st.playing) {
-                        Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
-                    } else {
-                        Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                Tip(stringResource(if (st.playing) Res.string.miniplayer_pause else Res.string.miniplayer_play)) {
+                    IconButton({ player.controller.togglePlay() }) {
+                        if (st.buffering) {
+                            LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
+                        } else if (st.playing) {
+                            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+                        } else {
+                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+                        }
                     }
                 }
-                IconButton({ player.controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) }
-                IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) }
+                Tip(stringResource(Res.string.miniplayer_next)) { IconButton({ player.controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.miniplayer_next)) } }
+                Tip(stringResource(Res.string.miniplayer_close)) { IconButton({ scope.launch { player.controller.close() } }) { Icon(Icons.Default.Close, stringResource(Res.string.miniplayer_close)) } }
             }
         }
     }

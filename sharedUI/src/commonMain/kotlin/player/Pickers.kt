@@ -62,7 +62,7 @@ data class AudioOption(val id: String, val label: String)
 
 /** [onTranslate]: opens the machine-translation languages; null when the source offers none. */
 @Composable
-fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit, onTranslate: (() -> Unit)? = null) {
+internal fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, selected: String?, onPick: (String?) -> Unit, onTranslate: (() -> Unit)? = null) {
     val off = stringResource(Res.string.common_off)
     val labels = tracks.map { it.label ?: languageLabel(it.language) }
     PickerMenu(
@@ -84,7 +84,7 @@ fun SubtitleMenu(expanded: Boolean, onDismiss: () -> Unit, tracks: List<Track>, 
 
 /** Machine-translation targets in the language picker (ADR 0126): the current one first, then the app's language and the common ones, then by name. */
 @Composable
-fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
+internal fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<String>, current: String?, onPick: (String) -> Unit) {
     if (!expanded) return
     LanguagePicker(
         stringResource(Res.string.player_subtitles_translate),
@@ -100,6 +100,6 @@ fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<Stri
 }
 
 @Composable
-fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, row: OptionRow.Menu, onPick: (PlayerCommand) -> Unit) {
+internal fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, row: OptionRow.Menu, onPick: (PlayerCommand) -> Unit) {
     PickerMenu(expanded, onDismiss, row.choices.map { Triple(choiceLabel(it.command), it.checked) { onPick(it.command) } })
 }

@@ -1,5 +1,4 @@
 <resources>
-    <string name="devices_title">Dispositivos</string>
     <string name="settings_devices_hint">Sincronizar com seus outros dispositivos</string>
     <string name="devices_section_this">Este dispositivo</string>
     <string name="devices_section_paired">Seus dispositivos</string>
@@ -217,4 +216,21 @@
     <string name="devices_network_paused">A sincronização está pausada: esta rede não é permitida.</string>
     <string name="devices_network_paused_saver">A sincronização está pausada com a economia de bateria ligada. Abra o app para sincronizar.</string>
     <string name="devices_network_vpn_only">Somente dispositivos adicionados por endereço sincronizam por esta VPN.</string>
+    <plurals name="sync_review_title">
+        <item quantity="one">%1$d linha de %2$s pode ter sido apagada em outro dispositivo</item>
+        <item quantity="other">%1$d linhas de %2$s podem ter sido apagadas em outro dispositivo</item>
+    </plurals>
+    <string name="sync_review_body">%1$s ficou desligado por mais tempo do que as exclusões são lembradas, então este dispositivo não sabe dizer. As linhas ficam aqui e não são enviadas até você escolher. Alteradas por último em: %2$s.</string>
+    <string name="sync_review_open">Revisar</string>
+    <string name="sync_review_restore_all">Restaurar tudo</string>
+    <string name="sync_review_delete_all">Apagar tudo</string>
+    <string name="sync_review_delete_all_confirm">Apagar estas linhas de %1$s?</string>
+    <string name="sync_review_delete_all_hint">Elas são apagadas aqui e em todos os dispositivos pareados.</string>
+    <string name="sync_review_dialog_title">%1$s para revisar</string>
+    <string name="sync_review_dialog_body">Restaurar envia a linha de novo aos seus outros dispositivos. Apagar a remove aqui e em todos os dispositivos pareados.</string>
+    <string name="sync_review_row_device">Alterada por último em %1$s</string>
+    <string name="sync_review_restore">Restaurar</string>
+    <string name="sync_review_delete">Apagar</string>
+    <string name="sync_review_this_device">este dispositivo</string>
+    <string name="sync_review_unknown_device">um dispositivo removido</string>
 </resources>

@@ -1,6 +1,4 @@
 <resources>
-    <string name="distractions_title">Distractions</string>
-    <string name="settings_distractions_hint">Hide comments, Shorts, lives, up next</string>
     <string name="distractions_comments">Show comments below the video</string>
     <string name="distractions_comments_hint">Off hides comments under the video for every source. Each source can also be turned off on its page under Extensions.</string>
     <string name="distractions_shorts">Hide Shorts</string>

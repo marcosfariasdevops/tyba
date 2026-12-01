@@ -35,7 +35,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -195,7 +194,10 @@ internal fun DevicesSettings(library: Library, shown: SettingsSection?) {
         RelaySwitch(library)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview) { openId = it } }
-    Section(SettingsSection.SYNC_DATA, shown) { SyncDataChips(library) }
+    Section(SettingsSection.SYNC_DATA, shown) {
+        SyncReviewNotices(library)
+        SyncDataChips(library)
+    }
     Section(SettingsSection.CONNECTION, shown) { ConnectionRows(library) }
 }
 
@@ -237,7 +239,7 @@ private fun ThisDeviceCard(library: Library) {
                 Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
-                        IconButton({ renaming = true }, Modifier.testTag("rename-device")) { Icon(Icons.Default.Edit, stringResource(Res.string.devices_rename)) }
+                        IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.testTag("rename-device"))
                     }
                     Text(reachLine(on.value, port, paused.value), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -334,9 +336,7 @@ private fun NetworkPolicyRows(library: Library, reach: BackgroundReach) {
     if (policy.value == SyncNetworkPolicy.WIFI_LIST) {
         networks.value.forEach { name ->
             SettingRow(name, modifier = Modifier.testTag("wifi-$name")) {
-                IconButton({ networks.set(networks.value - name) }, Modifier.testTag("wifi-remove-$name")) {
-                    Icon(Icons.Default.Close, stringResource(Res.string.devices_remove))
-                }
+                IconAction(Icons.Default.Close, stringResource(Res.string.devices_remove), { networks.set(networks.value - name) }, Modifier.testTag("wifi-remove-$name"))
             }
         }
         val ssid = current.wifi

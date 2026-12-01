@@ -33,7 +33,6 @@
     <string name="ext_instances_hint">此扩展可使用的服务器，按添加顺序依次尝试</string>
     <string name="ext_page_domains_title">可访问</string>
     <string name="ext_page_no_domains">仅限你在下方添加的服务器</string>
-    <string name="ext_title">扩展</string>
     <string name="ext_manual_section">手动安装</string>
     <string name="ext_manual_hint">用于以文件形式获得、不在仓库中的扩展。它没有签名，也不会自动更新：重新安装即可更新。</string>
     <string name="ext_manual_title">从文件安装</string>

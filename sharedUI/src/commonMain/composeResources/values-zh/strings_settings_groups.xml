@@ -1,0 +1,23 @@
+<resources>
+    <string name="settings_cat_watching">观看与收听</string>
+    <string name="settings_cat_watching_hint">播放、音频与字幕、手势、SponsorBlock、AniSkip</string>
+    <string name="settings_cat_reading">阅读</string>
+    <string name="settings_cat_reading_hint">漫画和图书阅读器的默认设置</string>
+    <string name="settings_cat_library">媒体库与动态</string>
+    <string name="settings_cat_library_hint">订阅、更新、历史记录、追踪</string>
+    <string name="settings_cat_content">内容与过滤</string>
+    <string name="settings_cat_content_hint">内容分级、语言、要隐藏的内容</string>
+    <string name="settings_cat_data">下载与数据</string>
+    <string name="settings_cat_data_hint">下载、省流量、备份</string>
+    <string name="settings_cat_sources">来源</string>
+    <string name="settings_cat_sources_hint">扩展、存储库、来源顺序、搜索关键字</string>
+    <string name="settings_cat_devices">设备与同步</string>
+    <string name="settings_cat_privacy">隐私与网络</string>
+    <string name="settings_cat_privacy_hint">应用锁、搜索、代理、DNS-over-HTTPS、WireGuard</string>
+    <string name="settings_cat_appearance">外观与无障碍</string>
+    <string name="settings_cat_appearance_hint">主题、布局、应用语言、无障碍</string>
+    <string name="settings_section_rating">内容分级</string>
+    <string name="settings_section_hide">隐藏</string>
+    <string name="settings_section_app_language">应用语言</string>
+    <string name="settings_pages_integrations">第三方集成</string>
+</resources>

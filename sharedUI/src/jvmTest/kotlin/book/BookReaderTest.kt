@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
@@ -93,7 +94,9 @@ class BookReaderTest {
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
-    private fun SkikoComposeUiTest.mount(library: Library) {
+    private fun SkikoComposeUiTest.mount(library: Library, zonesSeen: Boolean = true) {
+        // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
+        runBlocking { library.set(TapZonesSeenPref, zonesSeen) }
         setContent {
             TestHost(library) {
                 ui = LocalPlayerUi.current
@@ -143,6 +146,19 @@ class BookReaderTest {
         open(item("b1", SOURCE))
         waitForText("Body text of the entry")
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun aFirstBookShowsTheTapZonesAndATapClosesThemWithoutTurningThePage() = runDesktopComposeUiTest(400, 800) {
+        val library = testLibrary()
+        writeBook(library, "hz", "c1.xhtml" to paragraphs(60))
+        mount(library, zonesSeen = false)
+        open(item("hz"))
+        waitForText("P001")
+        onNodeWithText("Next page").assertExists()
+        tapRightEdge()
+        waitForIdle()
+        onAllNodesWithText("Next page").assertCountEquals(0)
+        onAllNodesWithText("P001", substring = true).assertCountEquals(1)
     }
 
     @Test fun aTapOnTheRightEdgeTurnsThePageAndTheOffsetIsSaved() = runDesktopComposeUiTest(400, 800) {

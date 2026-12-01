@@ -7,8 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.freeScreenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
@@ -16,12 +19,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PageActions
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import org.jetbrains.skia.Image
 import java.io.File
 
-class DesktopPlayerPlatform(scope: CoroutineScope, window: () -> WindowState?) : PlayerPlatform {
+class DesktopPlayerPlatform(scope: CoroutineScope, io: CoroutineDispatcher = Dispatchers.IO, window: () -> WindowState?) : PlayerPlatform {
     val mpv = MpvEngine(scope)
     override val engine: PlayerEngine get() = mpv
 
@@ -37,8 +46,28 @@ class DesktopPlayerPlatform(scope: CoroutineScope, window: () -> WindowState?) :
 
     override val windowMode: WindowMode = DesktopWindowMode(window)
 
+    private val mpvFrames = MpvFrames(
+        mpv::dumpCache,
+        LibMpvPreviewDecoder(),
+        File(System.getProperty("java.io.tmpdir"), "tyba-seek-${ProcessHandle.current().pid()}"),
+        // why: one clip, one frame file and one preview mpv, so grabs run one at a time
+        io.limitedParallelism(1),
+    )
+
+    init {
+        // why: the hidden mpv starts when the first video opens, off the main thread, so the first hover gets its frame within ~200 ms
+        scope.launch {
+            mpv.state.first { it.loaded }
+            mpvFrames.warm()
+        }
+    }
+
+    override val frames = FrameGrabber<ImageBitmap> { ms -> mpvFrames.grab(ms)?.let { runCatching { Image.makeFromEncoded(it).toComposeImageBitmap() }.getOrNull() } }
+
     // why: mpv draws into the app's window and the desktop has no portable screen brightness, so the drag can only dim the video
     override val levels: Levels = VideoDim()
+
+    override val pageActions: PageActions = DesktopPageActions()
 
     override val screenshots = Screenshots {
         // shortcut: assumes ~/Pictures; a localized XDG_PICTURES_DIR is not read, upgrade if users ask

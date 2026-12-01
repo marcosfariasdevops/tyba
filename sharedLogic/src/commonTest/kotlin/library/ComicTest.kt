@@ -132,6 +132,22 @@ class ComicTest {
         l.scope.cancel()
     }
 
+    @Test fun finishingAChapterFeedsTrackingLikeAnEpisode() = runBlocking<Unit> {
+        val l = library()
+        val c1 = chapter("c1", 1, 1.0)
+        l.recordPageProgress(c1, 5, 20)
+        assertNull(l.db.tracked().get(SOURCE, "cm"), "a chapter left half read adds nothing")
+        l.recordPageProgress(c1, 19, 20)
+        val row = l.db.tracked().get(SOURCE, "cm")!!
+        assertEquals(TrackStatus.CURRENT to 1, row.status to row.progress)
+        assertEquals(ContentType.COMIC, row.type)
+        l.recordPageProgress(c1, 19, 20)
+        assertEquals(1, l.db.tracked().get(SOURCE, "cm")!!.progress, "seeing the last page again counts the chapter once")
+        l.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
+        assertEquals(2, l.db.tracked().get(SOURCE, "cm")!!.progress)
+        l.scope.cancel()
+    }
+
     @Test fun pageProgressIsNotRecordedWhileHistoryIsPaused() = runBlocking<Unit> {
         val l = library()
         l.set(HistoryPausedPref, true)

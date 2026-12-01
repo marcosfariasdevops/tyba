@@ -78,6 +78,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -137,11 +138,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -176,6 +180,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
@@ -270,7 +275,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = false) {
+fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = Modifier, titleBar: Boolean = false) {
     val reduce = reduceMotion()
     val controller = player.controller
     val platform = player.platform
@@ -337,7 +342,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
     }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
-    val keys = Modifier
+    val keys = modifier
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
@@ -352,7 +357,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, titleBar: Boolean = f
         .playerShortcuts(LocalKeymap.current, s::perform)
 
     if (inPip) {
-        platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+        platform.VideoSurface(modifier.fillMaxSize().mediaCorrection())
         return
     }
 
@@ -603,6 +608,9 @@ private fun Controls(
     val library = LocalPlayerUi.current.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
+    val frames = LocalPlayerUi.current.platform.frames
+    val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
+    LaunchedEffect(preview) { preview?.run() }
     val loop by controller.loop.collectAsState()
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
@@ -670,8 +678,10 @@ private fun Controls(
             val pickers: @Composable () -> Unit = {
                 if (c.subtitlesMenu) {
                     Box {
-                        IconButton({ setMenu(Menu.Subtitles) }) {
-                            Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
+                        Tip(stringResource(Res.string.player_subtitles)) {
+                            IconButton({ setMenu(Menu.Subtitles) }) {
+                                Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
+                            }
                         }
                         SubtitleMenu(
                             menu == Menu.Subtitles,
@@ -685,24 +695,28 @@ private fun Controls(
                     }
                 }
                 Box {
-                    IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) }
+                    Tip(stringResource(Res.string.player_settings)) { IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) } }
                     PlayerOptions(menu == Menu.Settings, { setMenu(null) }, sheet = centerPlay || narrow, optionRows)
                 }
             }
             Row(
                 Modifier.align(Alignment.TopStart).fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
+                    // why: the bar only swallows clicks meant for the video under it; its background is no target, so it keeps the arrow
+                    .pointerHoverIcon(PointerIcon.Default)
                     .pointerInput(Unit) { detectTapGestures {} }
                     // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
                     .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // why: ADR 0073, the back arrow sits before the title on the video's bar; in fullscreen it is the collapse arrow, as the page is not in sight
-                IconButton(onCollapse) {
-                    if (fullscreen) {
-                        Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
-                    } else {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+                Tip(stringResource(if (fullscreen) Res.string.player_collapse else Res.string.nav_back)) {
+                    IconButton(onCollapse) {
+                        if (fullscreen) {
+                            Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
+                        }
                     }
                 }
                 Text(rememberBranded(n.item).title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -712,22 +726,26 @@ private fun Controls(
             // why: on touch the bar's buttons are small targets, so play and pause also sit in the middle, where the thumb taps; the spinner takes that spot while loading
             if (centerPlay && !failed && !n.loading && !es.buffering) {
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) }
-                    IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
-                        if (es.playing) {
-                            Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
-                        } else {
-                            Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
+                    Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(IconButtonDefaults.mediumContainerSize())) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) } }
+                    Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+                        // why: the one control the thumb aims for over moving video; 72dp sits between the 56dp skips and the 96dp large token, which would cover too much of a phone's picture
+                        IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
+                            if (es.playing) {
+                                Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
+                            } else {
+                                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
+                            }
                         }
                     }
-                    IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(56.dp)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) }
+                    Tip(stringResource(Res.string.player_next)) { IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(IconButtonDefaults.mediumContainerSize())) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) } }
                 }
             }
             if (!failed) {
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                        // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls
+                        // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls; no target, so the arrow
+                        .pointerHoverIcon(PointerIcon.Default)
                         .pointerInput(Unit) { detectTapGestures {} }
                         .padding(start = 8.dp, end = 8.dp, top = 32.dp),
                 ) {
@@ -739,17 +757,20 @@ private fun Controls(
                         }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
                         marks = bookmarks.map { it.positionMillis },
                         comments = if (c.live) emptyList() else timedBelow,
+                        preview = preview.takeIf { !c.live },
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) }
-                        IconButton({ controller.togglePlay() }) {
-                            if (es.playing) {
-                                Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
-                            } else {
-                                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
+                        Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) } }
+                        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+                            IconButton({ controller.togglePlay() }) {
+                                if (es.playing) {
+                                    Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
+                                } else {
+                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
+                                }
                             }
                         }
-                        IconButton({ controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) }
+                        Tip(stringResource(Res.string.player_next)) { IconButton({ controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) } }
                         if (showVolume) VolumeControl(c, controller, slider = volumeSlider)
                         if (c.live) {
                             FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
@@ -784,18 +805,22 @@ private fun Controls(
                             }
                         } ?: Spacer(Modifier.weight(1f))
                         if (!narrow) pickers()
-                        IconButton(onPanel) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ViewSidebar,
-                                stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
-                            )
+                        Tip(stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show)) {
+                            IconButton(onPanel) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ViewSidebar,
+                                    stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
+                                )
+                            }
                         }
-                        if (!n.audioOnly) IconButton(onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(Res.string.player_pip)) }
-                        IconButton(onFullscreen) {
-                            if (fullscreen) {
-                                Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
-                            } else {
-                                Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
+                        if (!n.audioOnly) Tip(stringResource(Res.string.player_pip)) { IconButton(onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(Res.string.player_pip)) } }
+                        Tip(stringResource(if (fullscreen) Res.string.player_exit_fullscreen else Res.string.player_fullscreen)) {
+                            IconButton(onFullscreen) {
+                                if (fullscreen) {
+                                    Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
+                                } else {
+                                    Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
+                                }
                             }
                         }
                     }
@@ -846,11 +871,13 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
 
 @Composable
 private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean) {
-    IconButton(controller::toggleMute) {
-        if (c.muted) {
-            Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
-        } else {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+    Tip(stringResource(if (c.muted) Res.string.player_unmute else Res.string.player_mute)) {
+        IconButton(controller::toggleMute) {
+            if (c.muted) {
+                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+            } else {
+                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+            }
         }
     }
     if (slider) {
@@ -875,8 +902,8 @@ internal fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.p
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
 /**
- * Under the video: the title with an arrow that shows the description under it, the channel with views, date and category, the actions,
- * then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
+ * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the description under
+ * it (ADR 0137), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
  * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
@@ -890,13 +917,14 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
     Column(modifier.padding(top = Spacing.md)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
-                Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
+        Column(Modifier.padding(top = Spacing.xs)) {
+            Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            n.relay?.let { Text(stringResource(Res.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        val d = n.detail
+        val toggle: @Composable () -> Unit = {
             val state = stringResource(if (expanded) Res.string.player_description_expanded else Res.string.player_description_collapsed)
             val label = stringResource(if (expanded) Res.string.player_description_hide else Res.string.player_description_show)
             Tip(label) {
@@ -905,7 +933,27 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 }
             }
         }
-        val d = n.detail
+        // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
+        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
+        val openChannel = creatorLink(n.item)
+        val name = n.item.creatorName
+        if (name != null) {
+            ListItem(
+                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
+                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
+                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
+                trailingContent = toggle,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onClick = openChannel) },
+            )
+        } else {
+            Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
+                }
+                toggle()
+            }
+        }
         AnimatedVisibility(
             expanded,
             enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
@@ -919,21 +967,6 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                     else -> Text(stringResource(Res.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        // why: ADR 0058, views, date and category sit under the channel's name
-        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val openChannel = creatorLink(n.item)
-        val name = n.item.creatorName
-        if (name != null) {
-            ListItem(
-                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
-                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
-                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), onClick = openChannel) },
-            )
-        } else if (hasFacts) {
-            DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
         }
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
         // why: ADR 0073, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below

@@ -103,6 +103,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastLarge
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
@@ -136,6 +137,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 private val OnArt = Color.White
+
+// why: the music page draws white ink over the blurred artwork in both themes, so the art's placeholder is a fixed dark tone
 private val ArtPlaceholder = Color(0xFF222428)
 private val SheetPeek = 76.dp
 private const val SHEET_FULL_FRACTION = 0.9f
@@ -170,12 +173,12 @@ private fun BoxScope.Backdrop(n: NowPlaying) {
 private fun TopBar(n: NowPlaying, onCollapse: () -> Unit) {
     val controller = LocalPlayerUi.current.controller
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) }
+        Tip(stringResource(Res.string.player_collapse)) { IconButton(onCollapse) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse)) } }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(Res.string.music_playing_from).uppercase(), style = MaterialTheme.typography.labelSmall, color = OnArt.copy(alpha = 0.7f))
             Text(rememberBranded(n.item).creatorName.orEmpty(), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton({ controller.setAudioOnly(false) }) { Icon(Icons.Default.Videocam, stringResource(Res.string.music_play_video)) }
+        Tip(stringResource(Res.string.music_play_video)) { IconButton({ controller.setAudioOnly(false) }) { Icon(Icons.Default.Videocam, stringResource(Res.string.music_play_video)) } }
     }
 }
 
@@ -242,19 +245,23 @@ private fun Transport(es: EngineState, c: ControlState, large: Boolean) {
     val skipIcon = if (large) 36.dp else 28.dp
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
         if (loopRow != null) {
-            IconButton({ controller.perform(loopRow.command) }) {
-                Icon(if (loopRow.on) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loopRow.on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+            Tip(stringResource(Res.string.player_loop)) {
+                IconButton({ controller.perform(loopRow.command) }) {
+                    Icon(if (loopRow.on) Icons.Default.RepeatOn else Icons.Default.Repeat, stringResource(Res.string.player_loop), tint = if (loopRow.on) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                }
             }
         }
-        IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) }
-        FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
-            Icon(
-                if (es.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play),
-                Modifier.size(if (large) 40.dp else 28.dp),
-            )
+        Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(skip)) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(skipIcon)) } }
+        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+            FilledIconButton({ controller.togglePlay() }, Modifier.size(if (large) 72.dp else 52.dp)) {
+                Icon(
+                    if (es.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play),
+                    Modifier.size(if (large) 40.dp else 28.dp),
+                )
+            }
         }
-        IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) }
+        Tip(stringResource(Res.string.player_next)) { IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(skip)) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(skipIcon)) } }
         if (speedRow != null) {
             Box {
                 val label = stringResource(Res.string.player_speed)
@@ -275,11 +282,13 @@ private fun Volume(c: ControlState, modifier: Modifier) {
     val controller = LocalPlayerUi.current.controller
     val label = stringResource(Res.string.player_volume)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(controller::toggleMute) {
-            if (c.muted) {
-                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
-            } else {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+        Tip(stringResource(if (c.muted) Res.string.player_unmute else Res.string.player_mute)) {
+            IconButton(controller::toggleMute) {
+                if (c.muted) {
+                    Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
+                } else {
+                    Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
+                }
             }
         }
         Slider(c.volume, controller::setVolume, Modifier.weight(1f).semantics { contentDescription = label })

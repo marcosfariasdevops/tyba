@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,7 +69,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.acceptArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveOfferShown
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.declineArchiveOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedView
@@ -89,7 +87,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshAndReport
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.titlesOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -172,7 +169,7 @@ internal fun duration(s: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSources: (String) -> Unit = {}) {
+fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modifier = Modifier, onSearchSources: (String) -> Unit = {}) {
     val search = rememberBarSearch()
     val scopeState = rememberLibraryScope(library)
     val filter = scopeState.scope
@@ -258,7 +255,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
 
     val hideWatched = rememberPref(library, HideWatchedPref)
     val margin = LocalShell.current.window.windowMargin
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("feed-main-pane")) {
+    BoxWithConstraints(modifier.fillMaxSize().testTag("feed-main-pane")) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -293,7 +290,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, onSearchSource
                     }
                 }
             }
-            RefreshStrips(library, installed) { shell.nav.openSettings(SettingsCategory.UPDATES) }
+            RefreshStrips(library, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
             if (archiveOffer) {
                 ArchiveBanner(
                     onEnable = { scope.launch { library.acceptArchiveOffer() } },

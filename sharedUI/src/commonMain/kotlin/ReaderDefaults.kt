@@ -10,11 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChapterBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
@@ -28,6 +31,10 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.readerMode, library, labelled(ReadingMode.entries) { it.label })
         ChoiceRow(Setting.readerTapZones, library, labelled(TapZones.entries) { it.label })
         SwitchRow(Setting.readerSkipRead, library)
+        if (!LocalDesktop.current) {
+            ChoiceRow(Setting.readerVolumeKeys, library, labelled(VolumeKeys.entries) { it.label })
+            ChoiceRow(Setting.readerOrientation, library, labelled(ReaderOrientation.entries) { it.label })
+        }
         GroupSizeRow(Setting.readerPerGroup, library, ChapterBlockPresets)
     }
     Section(SettingsSection.READER_LAYOUT, shown) {
@@ -36,10 +43,16 @@ internal fun ReaderDefaultsSettings(library: Library, shown: SettingsSection?) {
         ChoiceRow(Setting.readerFit, library, labelled(PageFit.entries) { it.label })
         ChoiceRow(Setting.readerZoomStart, library, labelled(ZoomStart.entries) { it.label })
         SwitchRow(Setting.readerFirstAlone, library)
+        SwitchRow(Setting.readerSplitWide, library)
+        SwitchRow(Setting.readerCropBorders, library)
     }
     Section(SettingsSection.READER_DISPLAY, shown) {
         ChoiceRow(Setting.readerBackground, library, labelled(ReaderBackground.entries) { it.label })
         SwitchRow(Setting.readerPageChip, library)
+        SwitchRow(Setting.readerGrayscale, library)
+        SwitchRow(Setting.readerInvert, library)
+        ChoiceRow(Setting.readerDim, library, labelled(PageDim.entries) { it.label })
+        SwitchRow(Setting.readerFullscreen, library)
     }
     Section(SettingsSection.READER_BOOKS, shown) {
         ChoiceRow(Setting.bookFlow, library, labelled(BookFlow.entries) { it.label })

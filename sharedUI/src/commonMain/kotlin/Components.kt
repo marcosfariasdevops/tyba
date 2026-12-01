@@ -381,7 +381,7 @@ internal fun EmptyState(
 }
 
 @Composable
-internal fun SkeletonBlock(modifier: Modifier, shape: Shape = MaterialTheme.shapes.small) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
+internal fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.small) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape))
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable

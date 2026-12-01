@@ -6,9 +6,6 @@
     <string name="nav_back">返回</string>
     <string name="feed_view_close">关闭视图选项</string>
     <string name="common_all">全部</string>
-    <string name="settings_data_hint">添加订阅源、导入、导出、备份</string>
-    <string name="settings_playback_hint">画质、历史记录、手势</string>
-    <string name="settings_downloads_hint">归档、画质、位置</string>
     <string name="feed_filter">筛选</string>
     <string name="feed_filter_sources">来源</string>
     <string name="common_done">完成</string>
@@ -25,7 +22,6 @@
     <string name="common_off">关闭</string>
     <string name="common_failed">失败：%1$s</string>
     <string name="common_delete">删除</string>
-    <string name="settings_extensions_hint">已安装、来源顺序、仓库、搜索快捷键</string>
     <string name="type_video">视频</string>
     <string name="type_live">直播</string>
     <string name="type_podcast">播客</string>
@@ -50,12 +46,6 @@
     <string name="common_collapsed">已收起</string>
     <string name="chips_more_filter_one">还有 1 个筛选</string>
     <string name="chips_more_filters">还有 %1$d 个筛选</string>
-    <string name="settings_group_watching">观看</string>
-    <string name="settings_group_reading">阅读</string>
-    <string name="settings_group_integrations">第三方集成</string>
-    <string name="settings_group_devices">设备</string>
-    <string name="settings_group_library">媒体库</string>
-    <string name="settings_group_app">应用</string>
     <string name="settings_search">搜索设置</string>
     <string name="settings_search_none">没有与“%1$s”匹配的设置</string>
     <string name="help_for">帮助：%1$s</string>

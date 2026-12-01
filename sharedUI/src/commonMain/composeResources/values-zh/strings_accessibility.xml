@@ -1,6 +1,5 @@
 <resources>
     <string name="a11y_title">无障碍</string>
-    <string name="a11y_settings_hint">高对比度、色彩校正和动画</string>
     <string name="a11y_high_contrast">高对比度</string>
     <string name="a11y_high_contrast_hint">黑底黄字，轮廓清晰；优先于主题</string>
     <string name="a11y_animations">动画</string>

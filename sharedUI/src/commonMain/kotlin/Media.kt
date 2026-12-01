@@ -111,7 +111,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -145,6 +144,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
@@ -270,6 +270,9 @@ internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? = lis
 
 private val BLUR_BACKDROP_PX = Size(64, 64)
 
+// why: on the 64 px art, about the 16 dp blur the bars drew over a desktop card before it moved into the image (#486)
+private val BACKDROP_BLUR = BackdropBlur(radius = 2)
+
 @Composable
 internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
@@ -359,14 +362,14 @@ internal fun Thumbnail(
             if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
             val artAlpha = if (watched) 0.4f else 1f
             val squareArt = type.squareArt
-            // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
+            // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art
             if (url != null && !broken && squareArt) {
                 key(url, loadKey) {
-                    // why: a blur hides the detail, so decoding the art at a thumbnail size keeps the per-card blur cheap
+                    // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
-                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).build(),
+                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).build(),
                         null,
-                        Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
+                        Modifier.fillMaxSize().mediaCorrection(),
                         contentScale = ContentScale.Crop,
                         alpha = if (watched) 0.15f else 0.35f,
                     )
@@ -376,8 +379,8 @@ internal fun Thumbnail(
             if (url != null && !broken) {
                 key(url, loadKey) {
                     when (type) {
-                        ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
-                        ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
+                        ContentType.MUSIC -> VinylWithCoverLabel(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.88f))
+                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f))
                         else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }
@@ -436,11 +439,15 @@ internal fun Thumbnail(
         }
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
         if (broken) {
-            IconButton(onClick = {
-                attempt = attempt.tapped()
-                loadKey++
-            }, Modifier.align(Alignment.Center)) {
-                Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+            Box(Modifier.align(Alignment.Center)) {
+                Tip(stringResource(Res.string.a11y_media_thumbnail_retry)) {
+                    IconButton(onClick = {
+                        attempt = attempt.tapped()
+                        loadKey++
+                    }) {
+                        Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+                    }
+                }
             }
         }
     }
@@ -966,7 +973,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
 
-    @Composable fun TitleRow(title: String) = Row {
+    @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
         Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
@@ -1179,7 +1186,10 @@ internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGr
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
-    LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
 }
 
 internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset, trailing = trailing) }

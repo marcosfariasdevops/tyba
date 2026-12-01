@@ -1,6 +1,4 @@
 <resources>
-    <string name="updates_title">Updates &amp; notifications</string>
-    <string name="settings_updates_hint">Notifications, smart updates, how often channels are checked</string>
     <string name="updates_section_smart">Smart updates</string>
     <string name="updates_section_sources">Sources</string>
     <string name="updates_refresh_now">Refresh now</string>

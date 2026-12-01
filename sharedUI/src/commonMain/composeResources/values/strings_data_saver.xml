@@ -1,6 +1,4 @@
 <resources>
-    <string name="datasaver_title">Data saver</string>
-    <string name="settings_datasaver_hint">Image sizes, quality on mobile data</string>
     <string name="datasaver_metered">On mobile data</string>
     <string name="datasaver_metered_hint">Used on mobile data and other metered connections, like a hotspot. Same as Wi-Fi keeps your usual choice.</string>
     <string name="datasaver_metered_now">You are on a metered connection now, so these choices apply. Same as Wi-Fi keeps your usual choice.</string>

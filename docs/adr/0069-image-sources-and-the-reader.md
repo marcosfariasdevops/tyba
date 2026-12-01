@@ -52,7 +52,7 @@ A comparison with Mihon's reader (removed in #305, in git history) found eight c
 
 ### Left for later
 - Chapter downloads (N images per chapter) got their own issue and are done: see [0079](0079-comic-chapter-downloads.md).
-- The rest of the Mihon comparison (Tier B and C) is tracked in #307.
+- Tier B of the Mihon comparison is in the reader ([0132](0133-reader-tier-b.md)). Tier C has an issue each: #472 to #478.
 - Animated GIF and WebP show their first frame on desktop, where Coil only animates on Android.
 - AVIF and JPEG XL do not decode on desktop (Skiko 0.150.2). Such a page shows "This image format is not supported here".
 
@@ -73,3 +73,6 @@ A comparison with Mihon's reader (removed in #305, in git history) found eight c
 
 ## Addendum 2026-11-27: the transition page is a stop
 - The next chapter no longer opens by itself when nothing is missing; one more turn or Read next opens it. See [0096](0096-chapter-transition-is-a-stop.md).
+
+## Addendum 2026-11-30: animated pages, AVIF and JPEG XL
+- Animated GIF and WebP pages play on both platforms, and AVIF and JPEG XL decode on the desktop; Android decodes AVIF from Android 12 and refuses JPEG XL as unsupported. See [0141](0141-animated-pages-avif-and-jpeg-xl.md).

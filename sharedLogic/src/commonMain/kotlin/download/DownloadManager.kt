@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -18,13 +19,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SectionWalk
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
@@ -32,8 +37,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.thisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
@@ -51,8 +58,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -301,6 +312,7 @@ public class DownloadManager(
                 if (next != null) dao.upsert(e.copy(status = next))
             }
             launch { library.db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
+            launch { followReading() }
             while (true) {
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
@@ -506,6 +518,58 @@ public class DownloadManager(
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val count = folder.listFiles().orEmpty().count { it.name.startsWith("img-") }
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+    }
+
+    // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0142)
+    private suspend fun followReading() {
+        library.db.history().observeLatestOf(library.thisDevice().first)
+            .filterNotNull()
+            .filter { it.type.paged && it.entry != null }
+            .distinctUntilChangedBy { downloadKey(it.source, it.itemId) }
+            .collectLatest { row ->
+                try {
+                    readAlong(row)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (@Suppress("TooGenericExceptionCaught") _: Throwable) {
+                    // why: a source error must not end the watch; the next chapter opened tries again
+                }
+            }
+    }
+
+    /**
+     * Download ahead and delete after read for the chapter [row] just opened (ADR 0142): queues the next chapters the reader's Next walks to as
+     * ARCHIVE rows (the archive's Wi-Fi rule and cap apply), skipping rows that exist and removed downloads, then deletes the read chapters of
+     * the work other than the open one and those ahead. Source errors propagate before anything is deleted.
+     */
+    internal suspend fun readAlong(row: HistoryEntry) {
+        val ref = row.entry ?: return
+        if (!row.type.paged) return
+        val count = library.prefValue(DownloadAheadPref)
+        val deleteRead = library.prefValue(DeleteReadPref)
+        if (count == 0 && !deleteRead) return
+        val ahead = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else emptyList()
+        if (deleteRead) {
+            val work = dao.list().filter { it.source == row.source && it.entry?.seriesId == ref.seriesId }
+            val finished = readRows(work).map { it.key }.toSet()
+            val keep = ahead.map { it.id }.toSet()
+            // why: a chapter read on and deleted is not a removal, so it is not added to the removed list and can be downloaded again
+            readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
+        }
+        if (ahead.isEmpty()) return
+        val removed = library.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
+        for (item in ahead) {
+            val key = downloadKey(row.source, item.id)
+            if (!item.type.paged || key in removed || dao.get(row.source, item.id) != null) continue
+            dao.upsert(item.toPlayItem(row.source).toDownloadEntry(DownloadKind.ARCHIVE, audioOnly = false, height = null, nowMillis = library.clock()))
+        }
+        kick()
+    }
+
+    // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
+    private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
+        val skipRead = library.workReaderSetting(SkipReadPref, source, ref.seriesId).first()
+        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) library.nextUnreadEntry(source, at, id) else library.nextEntry(source, at, id) }
     }
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {

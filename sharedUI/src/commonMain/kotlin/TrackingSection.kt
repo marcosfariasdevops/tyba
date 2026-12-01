@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -360,15 +361,18 @@ internal fun TrackingSection(library: Library, status: TrackStatus, tag: String?
 
             shown.isEmpty() -> EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(if (tag == null) Res.string.tracking_empty else Res.string.tracking_tag_empty))
 
-            else -> LazyVerticalGrid(
-                GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp),
-                Modifier.fillMaxSize(),
-                grid,
-                contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-            ) {
-                items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(library, it, scaleOf(it.type)) }
+            else -> Box(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp),
+                    Modifier.fillMaxSize(),
+                    grid,
+                    contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    items(shown, key = { "${it.source}/${it.seriesId}" }) { TrackedCard(library, it, scaleOf(it.type)) }
+                }
+                ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
         }
     }
@@ -443,7 +447,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
                 Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Box {
-                IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) }
+                Tip(more) { IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) } }
                 DropdownMenu(menu, { menu = false }) {
                     TrackStatus.entries.forEach { s ->
                         DropdownMenuItem(

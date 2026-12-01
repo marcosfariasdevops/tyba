@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -12,10 +13,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +32,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -45,12 +53,15 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentMoment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentMoments
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.heatCurve
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
@@ -67,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_preview
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_recap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_selfpromo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.segment_sponsor
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -80,6 +92,36 @@ private const val HEAT_SLOTS = 120
 private const val HEAT_MILLIS = 150
 private const val HEAT_PLAYED_ALPHA = 0.55f
 private val CARD_MAX_WIDTH = 320.dp
+private val FRAME_WIDTH = 160.dp
+private val FRAME_MAX_HEIGHT = 120.dp
+
+// why: the time label sits 20 dp above the bar and is about 16 dp tall, so the frame stands 4 dp above it
+private val FRAME_LIFT = 24.dp
+
+/** The size [frame] takes above the bar: [FRAME_WIDTH] wide, or [FRAME_MAX_HEIGHT] tall for a portrait video, at the frame's own aspect. */
+internal fun frameSize(width: Int, height: Int): DpSize {
+    val ratio = width.toFloat() / height.coerceAtLeast(1)
+    return if (ratio >= FRAME_WIDTH / FRAME_MAX_HEIGHT) DpSize(FRAME_WIDTH, FRAME_WIDTH / ratio) else DpSize(FRAME_MAX_HEIGHT * ratio, FRAME_MAX_HEIGHT)
+}
+
+/** The pointed time's frame, above the time label, centred on the pointer but kept inside the bar like the label. */
+@Composable
+private fun FrameCard(frame: ImageBitmap, fraction: Float, widthPx: Int, modifier: Modifier = Modifier) {
+    Surface(
+        modifier.testTag("seek-frame").layout { measurable, constraints ->
+            val card = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx, minHeight = 0, maxHeight = Constraints.Infinity))
+            layout(widthPx, 0) {
+                val x = (fraction * widthPx - card.width / 2f).roundToInt().coerceIn(0, (widthPx - card.width).coerceAtLeast(0))
+                card.place(x, -card.height - FRAME_LIFT.roundToPx())
+            }
+        },
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+    ) {
+        Image(frame, null, Modifier.size(frameSize(frame.width, frame.height)), contentScale = ContentScale.Crop)
+    }
+}
 
 /** The moment whose place on the bar (of [widthPx]) is within [reachPx] of [fraction], the closest one; [frac] gives a time's fraction of the bar. */
 internal fun nearestMoment(moments: List<CommentMoment>, fraction: Float, widthPx: Float, reachPx: Float, frac: (Long) -> Float): CommentMoment? = moments.minByOrNull { abs(frac(it.ms) - fraction) * widthPx }?.takeIf { abs(frac(it.ms) - fraction) * widthPx <= reachPx }
@@ -146,16 +188,19 @@ internal fun chapterSpans(starts: List<Float>): List<Pair<Float, Float>> {
 
 internal fun segmentAt(positionMillis: Long, segments: List<Segment>): Segment? = segments.firstOrNull { positionMillis >= it.startSeconds * 1000 && positionMillis < it.endSeconds * 1000 }
 
-internal fun segmentColor(c: SegmentCategory): Color = when (c) {
-    SegmentCategory.SPONSOR -> Color(0xFF00D400)
-    SegmentCategory.INTRO -> Color(0xFF00FFFF)
-    SegmentCategory.OUTRO -> Color(0xFF0202ED)
-    SegmentCategory.SELFPROMO -> Color(0xFFFFFF00)
-    SegmentCategory.INTERACTION -> Color(0xFFCC00FF)
-    SegmentCategory.PREVIEW -> Color(0xFF008FD6)
-    SegmentCategory.FILLER -> Color(0xFF7300FF)
-    SegmentCategory.RECAP -> Color(0xFFFF7F50)
-}
+// why: SponsorBlock's own category colours, so the bar reads the same as its site and browser extension
+internal fun segmentColor(c: SegmentCategory): Color = Color(
+    when (c) {
+        SegmentCategory.SPONSOR -> 0xFF00D400
+        SegmentCategory.INTRO -> 0xFF00FFFF
+        SegmentCategory.OUTRO -> 0xFF0202ED
+        SegmentCategory.SELFPROMO -> 0xFFFFFF00
+        SegmentCategory.INTERACTION -> 0xFFCC00FF
+        SegmentCategory.PREVIEW -> 0xFF008FD6
+        SegmentCategory.FILLER -> 0xFF7300FF
+        SegmentCategory.RECAP -> 0xFFFF7F50
+    },
+)
 
 internal fun segmentLabel(c: SegmentCategory): StringResource = when (c) {
     SegmentCategory.SPONSOR -> Res.string.segment_sponsor
@@ -183,6 +228,8 @@ fun SeekBar(
     marks: List<Long> = emptyList(),
     /** The item's comments: while the bar is hovered or dragged, the times they name rise out of the track as a heat curve. Ignored when [compact]. */
     comments: List<Comment> = emptyList(),
+    /** Frames of the buffered part: hovering or dragging over a buffered time shows its frame above the label. Ignored when [compact]. */
+    preview: SeekPreview<ImageBitmap>? = null,
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -228,6 +275,7 @@ fun SeekBar(
                 enabled
             }
         }
+            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             .pointerInput(enabled, moments) {
                 // why: a mouse that sees the heat clicks near a peak to land on it; a touch tap has no heat shown, so it lands where it hit
                 if (enabled) {
@@ -346,10 +394,18 @@ fun SeekBar(
             if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
         }
         val d = dragFraction ?: hoverFraction
+        val pointed = d?.takeIf { enabled && !compact }?.let(::msAt)
+        // why: show and hide only set state, and repeating them with the same time changes nothing
+        SideEffect {
+            if (pointed == null) preview?.hide() else preview?.show(pointed, seekableStartMillis, bufferedMillis)
+        }
+        val noFrame = remember { MutableStateFlow<ImageBitmap?>(null) }
+        val frame by (preview?.frame ?: noFrame).collectAsState()
         val card = if (d != null && rise > 0.5f) near(d, widthPx.toFloat()) else null
         if (card != null && widthPx > 0) {
             MomentCard(card, frac(card.ms), widthPx, Modifier.align(Alignment.TopStart))
         } else if (d != null && widthPx > 0) {
+            frame?.takeIf { pointed != null }?.let { FrameCard(it, d, widthPx, Modifier.align(Alignment.TopStart)) }
             val ms = msAt(d)
             val parts = listOfNotNull(
                 formatTime(ms),

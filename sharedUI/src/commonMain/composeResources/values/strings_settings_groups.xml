@@ -1,0 +1,23 @@
+<resources>
+    <string name="settings_cat_watching">Watching &amp; listening</string>
+    <string name="settings_cat_watching_hint">Playback, audio and subtitles, gestures, SponsorBlock, AniSkip</string>
+    <string name="settings_cat_reading">Reading</string>
+    <string name="settings_cat_reading_hint">Defaults of the comic and book readers</string>
+    <string name="settings_cat_library">Library &amp; feed</string>
+    <string name="settings_cat_library_hint">Subscriptions, updates, history, tracking</string>
+    <string name="settings_cat_content">Content &amp; filters</string>
+    <string name="settings_cat_content_hint">Content rating, languages, what to hide</string>
+    <string name="settings_cat_data">Downloads &amp; data</string>
+    <string name="settings_cat_data_hint">Downloads, data saver, backup</string>
+    <string name="settings_cat_sources">Sources</string>
+    <string name="settings_cat_sources_hint">Extensions, repositories, source order, search keys</string>
+    <string name="settings_cat_devices">Devices &amp; sync</string>
+    <string name="settings_cat_privacy">Privacy &amp; network</string>
+    <string name="settings_cat_privacy_hint">App lock, search, proxy, DNS-over-HTTPS, WireGuard</string>
+    <string name="settings_cat_appearance">Appearance &amp; accessibility</string>
+    <string name="settings_cat_appearance_hint">Theme, layout, app language, accessibility</string>
+    <string name="settings_section_rating">Content rating</string>
+    <string name="settings_section_hide">Hide</string>
+    <string name="settings_section_app_language">App language</string>
+    <string name="settings_pages_integrations">Third-party integrations</string>
+</resources>

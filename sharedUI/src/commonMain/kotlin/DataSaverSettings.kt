@@ -8,13 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.meteredImagePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQuality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images_hint
@@ -51,11 +46,13 @@ internal fun audioQualityOptions(): List<Pair<AudioQuality, String>> = listOf(
 @Composable
 private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>> = listOf<Pair<T?, String>>(null to stringResource(Res.string.datasaver_same)) + options
 
+/** Downloads & data › Image quality. */
 @Composable
-internal fun DataSaverSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
-    Section(SettingsSection.METERED, shown) { MeteredRows(library) }
-}
+internal fun ImagesSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.IMAGES, shown) { ImageRows(library) }
+
+/** Downloads & data › On mobile data. */
+@Composable
+internal fun MeteredSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.METERED, shown) { MeteredRows(library) }
 
 @Composable
 private fun ImageRows(library: Library) {

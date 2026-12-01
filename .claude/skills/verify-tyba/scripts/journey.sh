@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs one journey file against the real App (offscreen, seeded library) and leaves the evidence in build/verify/<run>/.
-# Usage: journey.sh <file.journey> [run-name]     exit 0 = every step passed; transcript.txt says which line failed otherwise
+# Usage: [JOURNEY_JFR=1] journey.sh <file.journey> [run-name]     exit 0 = every step passed; transcript.txt says which line failed otherwise
 set -eu
 [ $# -ge 1 ] || { echo "usage: journey.sh <file.journey> [run-name]" >&2; exit 2; }
 root="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -15,7 +15,10 @@ cd "$root"
 [ -f local.properties ] || export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 rc=0
 # why: CI shares the machine; tyba-gradle waits for a running CI job and queues behind other agents' builds on the lock
-sh scripts/dev/tyba-gradle :desktopApp:journey -Pjourney="$journey" -PjourneyOut="$out" --console=plain > "$out/gradle.log" 2>&1 || rc=$?
+# why: JOURNEY_JFR=1 records the run with JFR into $out/journey.jfr (jfr view hot-methods, allocation-by-class)
+jfr=""
+[ -z "${JOURNEY_JFR:-}" ] || jfr="-PjourneyJfr=true"
+sh scripts/dev/tyba-gradle :desktopApp:journey -Pjourney="$journey" -PjourneyOut="$out" $jfr --console=plain > "$out/gradle.log" 2>&1 || rc=$?
 cat "$out/transcript.txt" 2>/dev/null || { echo "no transcript: the journey never started, see $out/gradle.log"; tail -30 "$out/gradle.log"; }
 echo "evidence: $out"
 exit $rc

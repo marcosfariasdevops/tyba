@@ -9,6 +9,7 @@ The transition page ("Finished X / Next: Y") flashed by: the next chapter opened
 - **The end transition page is a stop.** Landing on it opens nothing. One more forward turn of any kind (swipe, edge tap, key, wheel, or scrolling a screen past the footer in the vertical mode) or the Read next button opens the next chapter.
 - **With chapters missing in between**, only Read next opens it, so the warning is seen.
 - **A re-pair keeps the end page**: while the reader is on it, a change of the screens leaves them on it.
+- **Going back opens the end**: a turn back past the first page of a chapter, or the previous chapter button, opens the previous chapter on its last screen (a split wide page's second half, the last spread), as a reader going backwards expects, whatever its history says. Opening a chapter from a list or a bookmark keeps where it was left.
 - **Loading state**: each paged page, and each slot of a spread, shows a portrait box on surfaceContainer with a loading indicator until its image loads. Errors keep the per-slot Retry.
 
 ## Consequences

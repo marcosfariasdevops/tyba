@@ -17,7 +17,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 
 ### Platforms
 - Android 10+ (API 29): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
-- Player touch gestures, each switchable in Settings > Playback > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s.
+- Player touch gestures, each switchable in Settings > Watching & listening > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s.
 - Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](navigation.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](navigation.md))
 - Out of v1: Android TV, iOS.
@@ -27,7 +27,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 - Capabilities: search, home feed, creator page (info, tabs: videos, shorts, live, playlists, community posts; members-only flag), content detail, stream resolution (progressive, HLS, DASH, separate audio/video, qualities, subtitles), live.
 - An optional icon in the manifest, shown on search results; suggested items with the detail (API 1.3.0); chapter thumbnails and like counts (API 1.4.0); named feed sections such as Trending or Recent, shown on Browse (API 1.5.0); the content types a source and each of its sections offer (API 1.31.0), which Browse groups by ([ADR 0100](adr/0100-browse-by-type.md)).
 - Series with seasons (API 1.24.0): each episode is its own item, a series page lists seasons and watched episodes ([ADR 0074](adr/0074-series-page-layout.md) for its layout), and a series can be followed like a channel ([ADR 0066](adr/0066-series-and-seasons.md)). Continue carries on from the last watched episode, and every list names an episode's series ([ADR 0067](adr/0067-series-continue-from-history.md)). A series names its own terms (season and episode, volume and chapter, …) ([ADR 0068](adr/0068-series-in-generic-terms.md)).
-- Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)).
+- Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)); tap zones in six layouts (edges, inverted, L-shaped, Kindle-like, left and right, off), shown once in an overlay on each device and again from the reader sheet ([ADR 0138](adr/0138-tap-zone-layouts-and-the-zones-overlay.md)).
 - Book sources (API 1.34.0): a book work is a series of entries, each an EPUB file or an HTML chapter, read in a reader with its own renderer, paged or scrolled, with font, size, line spacing, margins and theme per work, and the place remembered as a text offset ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
 - Chapter counts and unavailable chapters (API 1.29.0): a source can show an entry's views, likes and comments beside its chapter, and mark an entry it lists but cannot open, with a reason; the app keeps it listed, marks it and never opens it.
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
@@ -39,7 +39,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
 - One merged, chronological Subscriptions feed with filters by type (video/live/podcast) and by source, plus per-source browse tabs. The source filter and hide watched are chips beside the other filters, View holds the layout options as on every screen, and Refresh all is in the bar's overflow menu ([ADR 0054](adr/0054-one-bar-pattern.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. No recommendation algorithm.
 - User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([ADR 0042](adr/0042-group-exclusions.md)); optionally narrowed by type and source ([ADR 0033](adr/0033-group-rules.md)). OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Group chips sit above the type/source chips.
-- Auto categories (Settings > Data > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
+- Auto categories (Settings > Library & feed > Subscriptions, By channel) belong to the app, apart from user groups: never adopted into a user group of the same name, shown as category chips only, and listed under their own section in Manage groups, where each can be hidden from the chips, copied into a new user group, or have channels removed for good. Turning categorization off hides them without deleting them; *Clear categories* deletes them. A one-off split kept every group the user had edited as their own group. ([#6](https://gitlab.com/marcosFariasDev/tyba/-/work_items/6))
 - Liked and Disliked built-in playlists (mutually exclusive), beside Watch later.
 - Tracking lists for series (and comics): In progress, Planned, Completed, On hold, Dropped and Again, named by type (Watching, Reading), with a score, progress, rewatch count and start and finish dates, kept up to date by what is watched; the statuses head Library's list, the series page has one Add to library button, and Statistics reads them. Pushed to AniList and MyAnimeList when the user signs in, write-only ([ADR 0097](adr/0097-anilist-and-myanimelist-write-only-sync.md)); Trakt later. Personal tags on tracked works, such as "Best adaptations", each a view of its own in Library ([ADR 0084](adr/0084-tracked-work-tags.md)).
 - Playlist folders as tags, and smart playlists that collect matching items from the subscriptions' feed by channel, type, title and duration ([ADR 0023](adr/0023-playlist-folders-and-smart-playlists.md)).
@@ -65,7 +65,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker
-- chapters on the seek bar
+- chapters on the seek bar, and a frame preview over its buffered part ([ADR 0132](adr/0132-seek-bar-frames-from-the-buffer.md), [0143](adr/0143-android-seek-bar-frames-from-hls-and-dash-segments.md))
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md), and AniSkip for anime, [ADR 0118](adr/0118-aniskip-read-only-opt-in.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
@@ -79,13 +79,14 @@ Casting comes later.
 [ADR 0004](adr/0004-downloads-archive.md).
 - A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
 - Optional: use the user's own yt-dlp on desktop.
+- A comic chapter downloads as a folder of its pages ([ADR 0079](adr/0079-comic-chapter-downloads.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0142](adr/0142-download-ahead-and-delete-after-read.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
 - Archive-as-you-go is off by default:
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
   - Pinned items and manual downloads are never evicted.
   - Ordered archive rules by source, type and length decide never, audio only or a quality cap ([ADR 0036](adr/0036-archive-rules.md)).
-  - An item the user or the cap removed is not archived again until it is restored from Settings › Downloads (or downloaded by hand).
+  - An item the user or the cap removed is not archived again until it is restored from Settings › Downloads & data › Archive (or downloaded by hand).
 
 ### Privacy
 - An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0017](adr/0017-app-lock-gates-ui.md))

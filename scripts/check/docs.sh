@@ -4,8 +4,21 @@
 # exists. CHANGELOG.md and the generated About changelog are history and are left out, and so are paths a build or a
 # tool writes (any `build/` directory and the ones in `generated`). Also fails while docs/adr/README.md is not what
 # scripts/check/adr-index.sh prints. Prints one line per miss and exits 1 if there is any.
+# Usage: sh scripts/check/docs.sh [<base ref>]
+# With a base ref (CI passes the pull request's base), it passes at once when nothing it reads changed since the merge base: no
+# Markdown file, no deleted or renamed file (a path a doc names may be gone), no new top-level directory (it widens what counts as
+# a path) and neither this script nor adr-index.sh (#482).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+
+if [ $# -eq 1 ] && base=$(git merge-base "$1" HEAD); then
+    reads=$(git diff --no-renames --name-status "$base" HEAD |
+        awk -F'\t' '$1 == "D" || $2 ~ /\.md$/ || $2 == "scripts/check/docs.sh" || $2 == "scripts/check/adr-index.sh"')
+    if [ -z "$reads" ] && [ "$(git ls-tree -d --name-only "$base")" = "$(git ls-tree -d --name-only HEAD)" ]; then
+        echo "docs.sh: nothing it reads changed since $1, skipped"
+        exit 0
+    fi
+fi
 
 misses=$(mktemp)
 trap 'rm -f "$misses"' EXIT

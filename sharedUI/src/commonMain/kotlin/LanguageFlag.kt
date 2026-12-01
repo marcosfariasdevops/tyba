@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
@@ -94,7 +93,7 @@ internal fun LanguageFlag(tag: String?, modifier: Modifier = Modifier, height: D
                 FlagImage(mark.code, Modifier, height)
                 Text(
                     "R",
-                    Modifier.align(Alignment.BottomEnd).testTag("language-flag-romanized").clip(RoundedCornerShape(2.dp))
+                    Modifier.align(Alignment.BottomEnd).testTag("language-flag-romanized").clip(MaterialTheme.shapes.extraSmall)
                         .background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 1.dp),
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontSize = (height.value * BADGE_TEXT).sp,
@@ -119,13 +118,13 @@ private const val BADGE_TEXT = 0.5f
 @Composable
 private fun FlagImage(code: String, modifier: Modifier, height: Dp) {
     val flag = FLAGS.getValue(code)
-    Image(painterResource(flag), null, modifier.testTag("language-flag-$code").height(height).aspectRatio(3f / 2f).clip(RoundedCornerShape(2.dp)))
+    Image(painterResource(flag), null, modifier.testTag("language-flag-$code").height(height).aspectRatio(3f / 2f).clip(MaterialTheme.shapes.extraSmall))
 }
 
 @Composable
 private fun LettersBadge(text: String, modifier: Modifier, height: Dp) {
     Box(
-        modifier.testTag("language-flag-letters-$text").height(height).aspectRatio(3f / 2f).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.testTag("language-flag-letters-$text").height(height).aspectRatio(3f / 2f).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         Text(

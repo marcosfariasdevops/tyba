@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DeleteReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -25,10 +27,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CommentsBelowPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GesturesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GrayscalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideLivesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideMembersOnlyPref
@@ -37,17 +41,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HideUpNextPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredImagesOffPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
@@ -56,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceSuggestionsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
@@ -64,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
@@ -216,10 +226,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_up_next_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_archive_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_cap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_cap_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_delete_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_delete_read_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_quality_hint
@@ -346,19 +360,35 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.rating_max_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_chip_setting_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_crop_borders_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_defaults_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_dim_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_first_alone_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_gap
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_enable
@@ -435,7 +465,14 @@ internal class Setting private constructor(
     val pref: Pref<*>?,
     /** Shown on Android only, so the desktop's search leaves it out. */
     val androidOnly: Boolean,
+    private val desktopRow: Boolean,
 ) {
+    /** Shown on the desktop only (the row, or its whole section), so Android's search leaves it out. */
+    val desktopOnly: Boolean get() = desktopRow || section.desktopOnly
+
+    /** Whether the platform ([desktop] or Android) draws this row, and so whether its search lists it. */
+    fun shownOn(desktop: Boolean): Boolean = if (desktop) !androidOnly else !desktopOnly
+
     val id: String = "${section.name}/${title.key}"
 
     /** The [pref] as the type its row reads: a boolean for a switch, the choice's type for a choice. */
@@ -448,9 +485,9 @@ internal class Setting private constructor(
     companion object {
         private val registry = mutableListOf<Setting>()
 
-        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null, androidOnly: Boolean = false) = Setting(section, title, hint, searchOnly, help, pref, androidOnly).also { registry += it }
+        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null, androidOnly: Boolean = false, desktopOnly: Boolean = false) = Setting(section, title, hint, searchOnly, help, pref, androidOnly, desktopOnly).also { registry += it }
 
-        /** Every setting, in the order of the categories. */
+        /** Every setting. */
         val all: List<Setting> get() = registry
 
         /** The entry for [section]'s own header, when the catalogue has one. */
@@ -468,12 +505,12 @@ internal class Setting private constructor(
         val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
-        val trackingAuto = add(SettingsSection.HISTORY, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
-        val trackingScaleVideo = add(SettingsSection.HISTORY, Res.string.tracking_scale_video, Res.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
-        val trackingScalePodcast = add(SettingsSection.HISTORY, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
-        val trackingScaleMusic = add(SettingsSection.HISTORY, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
-        val trackingScaleComic = add(SettingsSection.HISTORY, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
-        val trackingScaleBook = add(SettingsSection.HISTORY, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
+        val trackingAuto = add(SettingsSection.TRACKERS, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
+        val trackingScaleVideo = add(SettingsSection.TRACKERS, Res.string.tracking_scale_video, Res.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
+        val trackingScalePodcast = add(SettingsSection.TRACKERS, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
+        val trackingScaleMusic = add(SettingsSection.TRACKERS, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
+        val trackingScaleComic = add(SettingsSection.TRACKERS, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
+        val trackingScaleBook = add(SettingsSection.TRACKERS, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -489,14 +526,22 @@ internal class Setting private constructor(
         val readerMode = add(SettingsSection.READER_READING, Res.string.reader_mode, pref = ReadingModePref)
         val readerTapZones = add(SettingsSection.READER_READING, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, pref = TapZonesPref)
         val readerSkipRead = add(SettingsSection.READER_READING, Res.string.reader_skip_read, Res.string.reader_skip_read_hint, pref = SkipReadPref)
+        val readerVolumeKeys = add(SettingsSection.READER_READING, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, pref = VolumeKeysPref, androidOnly = true)
+        val readerOrientation = add(SettingsSection.READER_READING, Res.string.reader_orientation, Res.string.reader_orientation_hint, pref = ReaderOrientationPref, androidOnly = true)
         val readerPerGroup = add(SettingsSection.READER_READING, Res.string.series_volume_per_group, Res.string.series_volume_per_group_hint, pref = VolumeBlockPref)
         val readerGap = add(SettingsSection.READER_LAYOUT, Res.string.reader_gap, pref = PageGapPref)
         val readerPerScreen = add(SettingsSection.READER_LAYOUT, Res.string.reader_per_screen, pref = PagesPerScreenPref)
         val readerFit = add(SettingsSection.READER_LAYOUT, Res.string.reader_fit, pref = PageFitPref)
         val readerZoomStart = add(SettingsSection.READER_LAYOUT, Res.string.reader_zoom_start, Res.string.reader_zoom_start_hint, pref = ZoomStartPref)
         val readerFirstAlone = add(SettingsSection.READER_LAYOUT, Res.string.reader_first_alone, Res.string.reader_first_alone_hint, pref = FirstPageAlonePref)
+        val readerSplitWide = add(SettingsSection.READER_LAYOUT, Res.string.reader_split_wide, Res.string.reader_split_wide_hint, pref = SplitWidePagesPref)
+        val readerCropBorders = add(SettingsSection.READER_LAYOUT, Res.string.reader_crop_borders, Res.string.reader_crop_borders_hint, pref = CropBordersPref)
         val readerBackground = add(SettingsSection.READER_DISPLAY, Res.string.reader_background, pref = ReaderBackgroundPref)
         val readerPageChip = add(SettingsSection.READER_DISPLAY, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint, pref = PageChipPref)
+        val readerGrayscale = add(SettingsSection.READER_DISPLAY, Res.string.reader_grayscale, Res.string.reader_grayscale_hint, pref = GrayscalePref)
+        val readerInvert = add(SettingsSection.READER_DISPLAY, Res.string.reader_invert, Res.string.reader_invert_hint, pref = InvertColorsPref)
+        val readerDim = add(SettingsSection.READER_DISPLAY, Res.string.reader_dim, Res.string.reader_dim_hint, pref = PageDimPref)
+        val readerFullscreen = add(SettingsSection.READER_DISPLAY, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint, pref = ReaderFullscreenPref)
         val readerBooks = add(SettingsSection.READER_BOOKS, Res.string.reader_section_books, help = Res.string.book_defaults_hint)
         val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
         val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)
@@ -516,8 +561,8 @@ internal class Setting private constructor(
         val distractionsUpNext = add(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint, pref = HideUpNextPref)
         val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint, pref = HideExploreFeedsPref)
         val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint, pref = HideMembersOnlyPref)
-        val ageRating = add(SettingsSection.DISTRACTIONS, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
-        val distractionsComments = add(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
+        val ageRating = add(SettingsSection.RATING, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
+        val distractionsComments = add(SettingsSection.QUALITY, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
         val hiddenWordsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint)
         val hiddenChannelsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint)
 
@@ -551,6 +596,8 @@ internal class Setting private constructor(
         val dlsetRules = add(SettingsSection.ARCHIVE, Res.string.dlset_rules, Res.string.dlset_rules_hint)
         val dlsetRemoved = add(SettingsSection.ARCHIVE, Res.string.dlset_removed_title, searchOnly = Res.string.dlset_removed_hint)
         val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint, pref = DownloadQualityPref)
+        val dlsetAhead = add(SettingsSection.CHAPTERS, Res.string.dlset_ahead, Res.string.dlset_ahead_hint, pref = DownloadAheadPref)
+        val dlsetDeleteRead = add(SettingsSection.CHAPTERS, Res.string.dlset_delete_read, Res.string.dlset_delete_read_hint, pref = DeleteReadPref)
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint, pref = NewUploadsPref)
@@ -584,7 +631,7 @@ internal class Setting private constructor(
         val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
         val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
-        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref)
+        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
@@ -642,9 +689,9 @@ internal class Setting private constructor(
         val netTunnelRotateStart = add(SettingsSection.WIREGUARD, Res.string.net_tunnel_rotate_start, Res.string.net_tunnel_rotate_start_hint, pref = TunnelRotateStartPref)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
-        val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)
-        val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint)
-        val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint)
+        val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint, androidOnly = true)
+        val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint, androidOnly = true)
+        val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint, androidOnly = true)
         val devicesNetwork = add(SettingsSection.THIS_DEVICE, Res.string.devices_network, Res.string.devices_network_hint, pref = SyncNetworkPolicyPref, androidOnly = true)
         val devicesNetworkWifi = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_wifi, androidOnly = true)
         val devicesNetworkAdd = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_add, androidOnly = true)

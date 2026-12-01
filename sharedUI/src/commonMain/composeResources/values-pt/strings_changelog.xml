@@ -1,0 +1,12 @@
+<resources>
+    <string name="changelog_latest">Mais recente</string>
+    <string name="changelog_type_breaking">Incompatível</string>
+    <string name="changelog_type_added">Adicionado</string>
+    <string name="changelog_type_changed">Alterado</string>
+    <string name="changelog_type_performance">Desempenho</string>
+    <string name="changelog_type_fixed">Corrigido</string>
+    <string name="changelog_type_removed">Removido</string>
+    <string name="changelog_type_deprecated">Obsoleto</string>
+    <string name="changelog_type_security">Segurança</string>
+    <string name="changelog_type_other">Outros</string>
+</resources>

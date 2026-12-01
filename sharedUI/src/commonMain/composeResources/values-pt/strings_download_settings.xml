@@ -48,4 +48,14 @@
     <string name="dlset_rules_type">Tipo</string>
     <string name="dlset_rules_length">Duração</string>
     <string name="dlset_rules_then">Então</string>
+    <string name="dlset_chapters">Capítulos de quadrinhos</string>
+    <string name="dlset_ahead">Baixar à frente</string>
+    <string name="dlset_ahead_hint">Enquanto você lê, mantém baixados esses próximos capítulos. Eles entram no arquivo: esperam o Wi-Fi quando o arquivo espera e contam no espaço do arquivo.</string>
+    <string name="dlset_ahead_off">Desativado</string>
+    <plurals name="dlset_ahead_value">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <string name="dlset_delete_read">Apagar capítulos depois de lidos</string>
+    <string name="dlset_delete_read_hint">O download de um capítulo lido é apagado quando você abre outro capítulo da mesma obra. Capítulos fixados ficam.</string>
 </resources>
