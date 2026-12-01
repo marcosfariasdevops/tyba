@@ -65,7 +65,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
 - quality and audio-track picker
-- chapters on the seek bar, and a frame preview over its buffered part ([ADR 0132](adr/0132-seek-bar-frames-from-the-buffer.md))
+- chapters on the seek bar, and a frame preview over its buffered part ([ADR 0132](adr/0132-seek-bar-frames-from-the-buffer.md), [0143](adr/0143-android-seek-bar-frames-from-hls-and-dash-segments.md))
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md), and AniSkip for anime, [ADR 0118](adr/0118-aniskip-read-only-opt-in.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))

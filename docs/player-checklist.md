@@ -37,7 +37,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category sit under the channel's name; the arrow at the channel row's right end (with its tooltip) shows the description under that row (ADR 0137) | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
 | Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
-| Seek bar frame preview (ADR 0132): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms; past the buffered part, the label only; no frame on live (and on Android for HLS or DASH) | [ ] | [ ] |
+| Seek bar frame preview (ADR 0132, 0143): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms, for progressive, HLS and DASH sources; past the buffered part, the label only; no frame on live | [ ] | [ ] |
 | Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |
 | Up next: tap plays the suggestion; nothing autoplays at the end | [ ] | [ ] |
 | Like / Dislike exclude each other; Disliked playlist in Library | [ ] | [ ] |

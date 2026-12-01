@@ -146,3 +146,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0140](0140-reader-next-and-previous-visit-one-release-per-entry.md) | The reader's next and previous visit one release of each entry | Accepted |
 | [0141](0141-animated-pages-avif-and-jpeg-xl.md) | Animated pages, AVIF and JPEG XL | Accepted |
 | [0142](0142-download-ahead-and-delete-after-read.md) | Download chapters ahead and delete them once read | Accepted |
+| [0143](0143-android-seek-bar-frames-from-hls-and-dash-segments.md) | Android previews HLS and DASH frames from the cached segments | Accepted |

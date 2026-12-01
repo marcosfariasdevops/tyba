@@ -113,6 +113,9 @@ android {
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
     // configure unless every variant has unit tests that package resources, which broke `./gradlew tasks --all` (#348)
     testOptions.unitTests.isIncludeAndroidResources = true
+    // why: ADR 0143, the segment lookup's tests build Media3's HLS and DASH models, whose URL helpers call TextUtils.isEmpty and Uri.parse;
+    // the android.jar stubs then return defaults instead of throwing, and Media3's own string parsing gives the same result
+    testOptions.unitTests.isReturnDefaultValues = true
     // why: #133, one APK per ABI (the native libraries of the other three are most of the weight) plus the universal one
     splits {
         abi {
@@ -179,6 +182,8 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.muxer)
+    // why: ADR 0143, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
+    implementation(libs.media3.inspector)
     implementation(libs.work.runtime)
     // why: compiles the baseline profiles that Compose and AndroidX ship, which a sideloaded install never gets from the Play Store
     implementation(libs.profileinstaller)

@@ -42,3 +42,30 @@ class CachedBytesTest {
         assertEquals(0, bytes.readAt(110, ByteArray(0), 0, 0))
     }
 }
+
+class JoinedSpansTest {
+    private val init = HeldSpans(1_000, 0L..999L)
+    private val media = HeldSpans(10_000, 2_000L..2_499L)
+    private val joined = CachedBytes(JoinedSpans(listOf(SpanPart(init, 100, 50), SpanPart(media, 2_000, -1))))
+
+    @Test fun theInitComesFirstAndAReadStopsAtItsEnd() {
+        val buffer = ByteArray(100)
+        assertEquals(50, joined.readAt(0, buffer, 0, 100))
+        assertEquals(100, buffer[0].toInt())
+        assertEquals(listOf(100L to 50), init.reads)
+    }
+
+    @Test fun theMediaFollowsAtTheInitsLength() {
+        val buffer = ByteArray(10)
+        assertEquals(10, joined.readAt(50, buffer, 0, 10))
+        assertEquals(listOf(2_000L to 10), media.reads)
+        assertEquals(10, joined.readAt(540, buffer, 0, 20))
+        assertEquals(-1, joined.readAt(550, buffer, 0, 10))
+    }
+
+    @Test fun aJoinedStreamHasNoKnownSizeAndEndsAfterABoundedLastPart() {
+        assertEquals(-1, joined.size)
+        val bounded = CachedBytes(JoinedSpans(listOf(SpanPart(init, 0, 10))))
+        assertEquals(-1, bounded.readAt(10, ByteArray(4), 0, 4))
+    }
+}
