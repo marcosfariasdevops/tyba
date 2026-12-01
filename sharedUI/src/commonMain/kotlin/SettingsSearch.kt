@@ -10,7 +10,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.text.Normalizer
@@ -42,7 +41,7 @@ internal fun rememberSettingTexts(): List<SettingText> {
     val language = stringResource(Res.string.nav_settings)
     val desktop = LocalDesktop.current
     return produceState(emptyList(), language, desktop) {
-        value = Setting.all.filter { if (desktop) !it.androidOnly else !it.section.category.desktopOnly }.map { e ->
+        value = Setting.all.filter { it.shownOn(desktop) }.map { e ->
             SettingText(
                 e,
                 getString(e.title),
@@ -55,10 +54,11 @@ internal fun rememberSettingTexts(): List<SettingText> {
     }.value
 }
 
-/** The row a picked search result brings into view and flashes: the one written from [setting]. */
+/** The row a picked search result brings into view and flashes (the one written from [target]), or the [section] whose header a link lands on. */
 @Stable
 internal class SettingFocus {
     var target by mutableStateOf<Setting?>(null)
+    var section by mutableStateOf<SettingsSection?>(null)
 }
 
 internal val LocalSettingFocus = staticCompositionLocalOf { SettingFocus() }

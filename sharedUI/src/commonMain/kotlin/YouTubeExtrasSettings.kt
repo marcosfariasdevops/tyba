@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
@@ -90,42 +91,53 @@ private fun actionLabel(a: SegmentAction): StringResource = when (a) {
 }
 
 @Composable
-internal fun YouTubeExtrasSettings(library: Library, shown: SettingsSection?) {
-    @Composable fun server(s: IntegrationServer) = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
+private fun server(library: Library, s: IntegrationServer): String = remember(s) { library.integrationServer(s) }.collectAsState(s.default).value
+
+/** Watching & listening › SponsorBlock, a page of its own. */
+@Composable
+internal fun SponsorBlockSection(library: Library, shown: SettingsSection?) {
     val sponsorBlock = rememberPref(library, IntegrationSwitch.SPONSORBLOCK.pref)
-    val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
-    val deArrowThumbs = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
-    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref)
-
-    // why: the note applies to both services, so it heads whichever page shows them
+    // why: each service sends what it is asked about to its server, so its page says so first
     SettingNote(stringResource(Res.string.integrations_privacy))
-
     Section(SettingsSection.SPONSORBLOCK, shown) {
         SwitchRow(Setting.sponsorblockEnable, library)
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
+        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.SPONSORBLOCK), IntegrationServer.SPONSORBLOCK.default, sponsorBlock.value) {
             library.setIntegrationServer(IntegrationServer.SPONSORBLOCK, it)
         }
         SettingNote(stringResource(Res.string.segments_categories_hint))
         SegmentRows(library, SponsorBlockCategories)
     }
+}
 
+/** Watching & listening › DeArrow, a page of its own. */
+@Composable
+internal fun DeArrowSection(library: Library, shown: SettingsSection?) {
+    val deArrow = rememberPref(library, IntegrationSwitch.DEARROW.pref)
+    val deArrowThumbs = rememberPref(library, IntegrationSwitch.DEARROW_THUMBNAILS.pref)
+    SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.DEARROW, shown) {
         SwitchRow(Setting.dearrowEnable, library)
         SwitchRow(Setting.dearrowTitles, library, enabled = deArrow.value)
         SwitchRow(Setting.dearrowThumbnails, library, enabled = deArrow.value)
         SwitchRow(Setting.dearrowRandomFrame, library, enabled = deArrow.value && deArrowThumbs.value)
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
+        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.DEARROW), IntegrationServer.DEARROW.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW, it)
         }
-        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
+        ServerField(stringResource(Res.string.dearrow_thumbnail_server), server(library, IntegrationServer.DEARROW_THUMBNAILS), IntegrationServer.DEARROW_THUMBNAILS.default, deArrow.value) {
             library.setIntegrationServer(IntegrationServer.DEARROW_THUMBNAILS, it)
         }
     }
+}
 
+/** Watching & listening › Return YouTube Dislike, a page of its own. */
+@Composable
+internal fun RydSection(library: Library, shown: SettingsSection?) {
+    val ryd = rememberPref(library, IntegrationSwitch.RYD.pref)
+    SettingNote(stringResource(Res.string.integrations_privacy))
     Section(SettingsSection.RYD, shown) {
         SwitchRow(Setting.rydEnable, library)
         SettingNote(stringResource(Res.string.ryd_privacy))
-        ServerField(stringResource(Res.string.integrations_server), server(IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
+        ServerField(stringResource(Res.string.integrations_server), server(library, IntegrationServer.RYD), IntegrationServer.RYD.default, ryd.value) {
             library.setIntegrationServer(IntegrationServer.RYD, it)
         }
     }
@@ -154,7 +166,7 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
     Box(Modifier.padding(end = Spacing.md)) {
         Swatch(color, Modifier.semantics { contentDescription = desc }) { open = true }
         DropdownMenu(open, { open = false }) {
-            FlowRow(Modifier.width(200.dp).padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            FlowRow(Modifier.width(224.dp).padding(Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 SWATCHES.forEachIndexed { i, s ->
                     val d = stringResource(Res.string.a11y_sr_color_option, i + 1)
                     Swatch(
@@ -179,11 +191,13 @@ private fun ColorButton(category: String, color: Color, onPick: (Color?) -> Unit
 }
 
 @Composable
+// why: the colour dot is 28dp, the target around it Material's 48dp minimum
 private fun Swatch(color: Color, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) = Box(
-    modifier.size(28.dp).background(color, CircleShape)
-        .border(if (selected) 3.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-        .clickable(role = Role.Button, onClick = onClick),
-)
+    modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(role = Role.Button, onClick = onClick),
+    contentAlignment = Alignment.Center,
+) {
+    Box(Modifier.size(28.dp).background(color, CircleShape).border(if (selected) 3.dp else 1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+}
 
 @Composable
 private fun ActionPicker(selected: SegmentAction, onPick: (SegmentAction) -> Unit) {

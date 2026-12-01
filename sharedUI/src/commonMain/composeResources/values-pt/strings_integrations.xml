@@ -1,6 +1,4 @@
 <resources>
-    <string name="youtube_extras_title">Extras do YouTube</string>
-    <string name="settings_youtube_extras_hint">SponsorBlock, DeArrow e Return YouTube Dislike, desativados até você ativar</string>
     <string name="integrations_privacy">O SponsorBlock e o DeArrow recebem apenas os 4 primeiros caracteres de um hash do id de cada vídeo do YouTube, nunca o id. Mesmo assim, o servidor fica sabendo mais ou menos o que você navega e assiste.</string>
     <string name="integrations_server">Servidor</string>
     <string name="integrations_save">Salvar</string>

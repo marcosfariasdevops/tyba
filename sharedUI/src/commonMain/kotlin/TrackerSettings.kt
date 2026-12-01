@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -32,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_sign_in_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_signed_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_waiting
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_scale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -117,7 +121,17 @@ private fun TrackerRow(library: Library, service: TrackerService, setting: Setti
     }
 }
 
+/** Library & feed › Tracking: the AniList and MyAnimeList accounts, automatic tracking and the score scale of each type. */
 @Composable
-internal fun TrackerSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.TRACKERS, shown) { TrackerRows(library) }
+internal fun TrackingSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) {
+    TrackerRows(library)
+    SwitchRow(Setting.trackingAuto, library)
+    // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
+    Text(stringResource(Res.string.tracking_scale), Modifier.padding(start = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    val scales = ScoreScale.entries.map { it to stringResource(it.label) }
+    ChoiceRow(Setting.trackingScaleVideo, library, scales)
+    ChoiceRow(Setting.trackingScalePodcast, library, scales)
+    ChoiceRow(Setting.trackingScaleMusic, library, scales)
+    ChoiceRow(Setting.trackingScaleComic, library, scales)
+    ChoiceRow(Setting.trackingScaleBook, library, scales)
 }

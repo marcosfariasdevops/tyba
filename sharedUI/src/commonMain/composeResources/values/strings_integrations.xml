@@ -1,6 +1,4 @@
 <resources>
-    <string name="youtube_extras_title">YouTube extras</string>
-    <string name="settings_youtube_extras_hint">SponsorBlock, DeArrow and Return YouTube Dislike, off until you turn them on</string>
     <string name="integrations_privacy">SponsorBlock and DeArrow get only the first 4 characters of a hash of each YouTube video id, never the id. The server still learns roughly what you browse and watch.</string>
     <string name="integrations_server">Server</string>
     <string name="integrations_save">Save</string>

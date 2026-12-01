@@ -8,7 +8,7 @@ One app for video, live, podcasts, comics and books. It has no sources of its ow
 - A player with chapters, skip segments, a queue, background audio and picture-in-picture, and a comic and book reader.
 - Downloads, and an optional archive of what you watch.
 - Your devices sync with each other directly, with no server. No account and no telemetry.
-- The interface is in English, Brazilian Portuguese and Simplified Chinese: it follows the system language, or pick one in Settings › Language.
+- The interface is in English, Brazilian Portuguese and Simplified Chinese: it follows the system language, or pick one in Settings › Appearance & accessibility › App language.
 
 ## Install
 
@@ -25,7 +25,7 @@ The Windows and macOS packages are not signed, so the system warns the first tim
 
 ## Extensions
 
-The official repo is already in Settings › Extensions › Repositories; add others there. Or install one by hand under Install manually: a `.zip`, `.jar`, `.tar` or `.tar.gz` with `manifest.json` and the bundle `.js`, or both pasted. Manual installs are not signed and do not update ([ADR 0009](docs/adr/0009-manual-install.md)).
+The official repo is already in Settings › Sources › Repositories; add others there. Or install one by hand under Install manually: a `.zip`, `.jar`, `.tar` or `.tar.gz` with `manifest.json` and the bundle `.js`, or both pasted. Manual installs are not signed and do not update ([ADR 0009](docs/adr/0009-manual-install.md)).
 
 ## Build
 

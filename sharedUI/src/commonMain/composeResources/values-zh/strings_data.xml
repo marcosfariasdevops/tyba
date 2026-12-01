@@ -1,5 +1,4 @@
 <resources>
-    <string name="data_title">数据与备份</string>
     <string name="data_add_feed">添加播客或 RSS 订阅源</string>
     <string name="data_add_feed_hint">播客或任意 RSS、Atom 订阅源地址</string>
     <string name="data_add_feed_action">添加</string>

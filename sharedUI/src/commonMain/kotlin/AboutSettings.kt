@@ -1,9 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,8 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,16 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
@@ -67,11 +61,16 @@ private fun aboutFile(name: String): String? = produceState<String?>(null) { val
 
 @Composable
 internal fun AboutSettings(shown: SettingsSection?) {
-    var page by remember { mutableStateOf<AboutPage?>(null) }
+    var page by rememberSaveable { mutableStateOf<AboutPage?>(null) }
     val uri = LocalUriHandler.current
     val version = aboutFile("version.txt")?.trim().orEmpty()
     val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 
+    // why: ADR 0135, What's new opens in place like the other pages inside a category; the license and the library list stay full-window text
+    if (page == AboutPage.CHANGELOG) {
+        SubPage(stringResource(Res.string.about_changelog), { page = null }) { ChangelogView(aboutFile("CHANGELOG.md").orEmpty()) }
+        return
+    }
     Section(SettingsSection.ABOUT, shown) {
         Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.lg)) {
             Text("tyba", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
@@ -87,10 +86,6 @@ internal fun AboutSettings(shown: SettingsSection?) {
     }
 
     when (page) {
-        AboutPage.CHANGELOG -> FullWindowPage(stringResource(Res.string.about_changelog), { page = null }) {
-            ScrollingText { ChangelogEntries(aboutFile("CHANGELOG.md").orEmpty()) }
-        }
-
         AboutPage.LICENSE -> FullWindowPage(stringResource(Res.string.about_license), { page = null }) {
             ScrollingText { Text(aboutFile("LICENSE").orEmpty(), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)) }
         }
@@ -110,7 +105,7 @@ internal fun AboutSettings(shown: SettingsSection?) {
 
         AboutPage.DIAGNOSTICS -> DiagnosticsPage { page = null }
 
-        null -> {}
+        AboutPage.CHANGELOG, null -> {}
     }
 }
 
@@ -127,55 +122,4 @@ internal fun FullWindowPage(title: String, onClose: () -> Unit, content: @Compos
 @Composable
 internal fun ScrollingText(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
     Column(Modifier.widthIn(max = Sizes.formMax).fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), content = content)
-}
-
-/** One "## version - date" section of CHANGELOG.md: its [title] and the raw lines below it. */
-internal data class ChangelogRelease(val title: String, val lines: List<String>)
-
-/** Splits CHANGELOG.md into its release sections, newest first as written; text before the first `## ` heading is dropped. */
-internal fun parseChangelog(text: String): List<ChangelogRelease> {
-    val releases = mutableListOf<ChangelogRelease>()
-    var title: String? = null
-    val lines = mutableListOf<String>()
-    for (line in text.lineSequence()) {
-        if (line.startsWith("## ")) {
-            title?.let { releases += ChangelogRelease(it, lines.toList()) }
-            title = line.removePrefix("## ").trim()
-            lines.clear()
-        } else if (title != null) {
-            lines += line
-        }
-    }
-    title?.let { releases += ChangelogRelease(it, lines.toList()) }
-    return releases
-}
-
-// why: the changelog is what scripts/release/changelog.sh builds from CHANGELOG.md and the release tag notes, so three line shapes (`## version - date`, `### group`, `- entry`) are all the Markdown it has
-@Composable
-private fun ColumnScope.ChangelogEntries(text: String) {
-    val releases = remember(text) { parseChangelog(text) }
-    releases.forEachIndexed { index, release ->
-        var open by remember(release.title) { mutableStateOf(index == 0) }
-        Row(
-            Modifier.fillMaxWidth().padding(top = Spacing.md).clickable(onClickLabel = release.title, role = Role.Button) { open = !open },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(release.title, Modifier.weight(1f).padding(vertical = Spacing.sm), style = MaterialTheme.typography.titleLarge)
-            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (open) {
-            release.lines.forEach { line ->
-                when {
-                    line.startsWith("### ") -> Text(
-                        line.removePrefix("### "),
-                        Modifier.padding(top = Spacing.md, bottom = Spacing.xs),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-
-                    line.startsWith("- ") -> Text("•  " + line.removePrefix("- "), Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
 }

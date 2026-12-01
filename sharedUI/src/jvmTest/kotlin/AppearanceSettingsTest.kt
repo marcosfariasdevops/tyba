@@ -55,7 +55,7 @@ class AppearanceSettingsTest {
     private fun ComposeUiTest.show(library: io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) = setContent { TestHost(library, shell = testShell(expanded = true)) { SettingsScreen(library, SettingsSection.LAYOUT, {}, null) } }
 
     @Test
-    fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT), SettingsCategory.APPEARANCE.sections)
+    fun categoryHasLayoutSection() = assertEquals(listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SHORTCUTS), SettingsCategory.APPEARANCE.sections)
 
     @Test
     fun everyScreenHasARow() = runComposeUiTest {

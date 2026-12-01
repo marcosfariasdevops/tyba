@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,23 +35,20 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.DataSaverOn
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Update
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -77,7 +72,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -85,8 +79,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -107,41 +101,34 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_settings_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.aniskip_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_images
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_theme
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_backup
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_section_subscriptions
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.data_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_metered
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.datasaver_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dearrow_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_connection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_available_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_installed_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_manual_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_repos_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_reading_section
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lang_titles_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.links_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.lock_section
@@ -151,124 +138,115 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_wireguard_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playback_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_language
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_search_section
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.privacy_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_display
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_keys_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_about_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_aniskip_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_appearance_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_data_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_datasaver_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_appearance
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_appearance_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_data
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_data_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_devices
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_library_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_reading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_reading_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_sources_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_devices_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_distractions_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_downloads_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_extensions_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_app
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_devices
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_integrations
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_reading
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_group_watching
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_language_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_playback_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_privacy_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_reader_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_pages_integrations
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_app_language
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_rating
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_shortcuts_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_trackers_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_updates_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_youtube_extras_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.shortcuts_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_order_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_enable_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sponsorblock_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.trackers_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_section_smart
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.youtube_extras_title
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** The named heading a run of categories sits under, on the phone overview and in the wide side list; [ABOUT] has none, its category says it. */
-internal enum class CategoryGroup(val title: StringResource?) {
-    WATCHING(Res.string.settings_group_watching),
-    READING(Res.string.settings_group_reading),
-    LIBRARY(Res.string.settings_group_library),
-    INTEGRATIONS(Res.string.settings_group_integrations),
-    DEVICES(Res.string.settings_group_devices),
-    APP(Res.string.settings_group_app),
-    ABOUT(null),
-}
+/** The rounded groups the categories sit in, on the phone overview and in the wide side list; ADR 0135: they have no titles, each category names its intent. */
+internal enum class CategoryGroup { CONTENT, DATA, APP, ABOUT }
 
-// why: the overview shows the categories in rounded groups, as Android 16's settings does; entries keep group order so the wide list matches
-internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val desktopOnly: Boolean = false) {
-    PLAYBACK(Icons.Default.PlayCircle, Res.string.playback_title, Res.string.settings_playback_hint, CategoryGroup.WATCHING),
-    DISTRACTIONS(Icons.Default.DoNotDisturbOn, Res.string.distractions_title, Res.string.settings_distractions_hint, CategoryGroup.WATCHING),
-    READER(Icons.AutoMirrored.Filled.MenuBook, Res.string.reader_title, Res.string.settings_reader_hint, CategoryGroup.READING),
-    DATA(Icons.Default.Storage, Res.string.data_title, Res.string.settings_data_hint, CategoryGroup.LIBRARY),
-    DOWNLOADS(Icons.Default.Download, Res.string.downloads_title, Res.string.settings_downloads_hint, CategoryGroup.LIBRARY),
-    UPDATES(Icons.Default.Update, Res.string.updates_title, Res.string.settings_updates_hint, CategoryGroup.LIBRARY),
-    EXTENSIONS(Icons.Default.Extension, Res.string.ext_title, Res.string.settings_extensions_hint, CategoryGroup.LIBRARY),
-    TRACKERS(Icons.Default.Hub, Res.string.trackers_title, Res.string.settings_trackers_hint, CategoryGroup.INTEGRATIONS),
-    YOUTUBE(Icons.Default.SmartDisplay, Res.string.youtube_extras_title, Res.string.settings_youtube_extras_hint, CategoryGroup.INTEGRATIONS),
-    ANISKIP(Icons.Default.SkipNext, Res.string.aniskip_title, Res.string.settings_aniskip_hint, CategoryGroup.INTEGRATIONS),
-    DEVICES(Icons.Default.Devices, Res.string.devices_title, Res.string.settings_devices_hint, CategoryGroup.DEVICES),
-    LANGUAGE(Icons.Default.Translate, Res.string.lang_title, Res.string.settings_language_hint, CategoryGroup.APP),
-    APPEARANCE(Icons.Default.Palette, Res.string.appearance_title, Res.string.settings_appearance_hint, CategoryGroup.APP),
-    ACCESSIBILITY(Icons.Default.AccessibilityNew, Res.string.a11y_title, Res.string.a11y_settings_hint, CategoryGroup.APP),
-    DATA_SAVER(Icons.Default.DataSaverOn, Res.string.datasaver_title, Res.string.settings_datasaver_hint, CategoryGroup.APP),
-    PRIVACY(Icons.Default.Lock, Res.string.privacy_title, Res.string.settings_privacy_hint, CategoryGroup.APP),
-    SHORTCUTS(Icons.Default.Keyboard, Res.string.shortcuts_title, Res.string.settings_shortcuts_hint, CategoryGroup.APP, desktopOnly = true),
+// why: ADR 0135, one category per thing the user wants to do; entries keep list order, so the overview and the side list match. [pagesTitle] heads the tiles of the sections that are pages of their own
+internal enum class SettingsCategory(val icon: ImageVector, val title: StringResource, val hint: StringResource, val group: CategoryGroup, val pagesTitle: StringResource? = null) {
+    WATCHING(Icons.Default.PlayCircle, Res.string.settings_cat_watching, Res.string.settings_cat_watching_hint, CategoryGroup.CONTENT, Res.string.settings_pages_integrations),
+    READING(Icons.AutoMirrored.Filled.MenuBook, Res.string.settings_cat_reading, Res.string.settings_cat_reading_hint, CategoryGroup.CONTENT),
+    LIBRARY(Icons.Default.VideoLibrary, Res.string.settings_cat_library, Res.string.settings_cat_library_hint, CategoryGroup.CONTENT),
+    CONTENT(Icons.Default.FilterAlt, Res.string.settings_cat_content, Res.string.settings_cat_content_hint, CategoryGroup.CONTENT),
+    DATA(Icons.Default.Download, Res.string.settings_cat_data, Res.string.settings_cat_data_hint, CategoryGroup.DATA),
+    SOURCES(Icons.Default.Extension, Res.string.settings_cat_sources, Res.string.settings_cat_sources_hint, CategoryGroup.DATA),
+    DEVICES(Icons.Default.Devices, Res.string.settings_cat_devices, Res.string.settings_devices_hint, CategoryGroup.DATA),
+    PRIVACY(Icons.Default.Lock, Res.string.settings_cat_privacy, Res.string.settings_cat_privacy_hint, CategoryGroup.APP),
+    APPEARANCE(Icons.Default.Palette, Res.string.settings_cat_appearance, Res.string.settings_cat_appearance_hint, CategoryGroup.APP),
     ABOUT(Icons.Default.Info, Res.string.about_title, Res.string.settings_about_hint, CategoryGroup.ABOUT),
     ;
 
     val sections: List<SettingsSection> get() = SettingsSection.entries.filter { it.category == this }
 }
 
-internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource) {
-    QUALITY(SettingsCategory.PLAYBACK, Res.string.player_quality),
-    HISTORY(SettingsCategory.PLAYBACK, Res.string.history_title),
-    GESTURES(SettingsCategory.PLAYBACK, Res.string.gestures_title),
-    LINKS(SettingsCategory.PLAYBACK, Res.string.links_title),
-    READER_READING(SettingsCategory.READER, Res.string.reader_tab_reading),
-    READER_LAYOUT(SettingsCategory.READER, Res.string.reader_tab_layout),
-    READER_DISPLAY(SettingsCategory.READER, Res.string.reader_tab_display),
-    READER_BOOKS(SettingsCategory.READER, Res.string.reader_section_books),
-    DISTRACTIONS(SettingsCategory.DISTRACTIONS, Res.string.distractions_title),
-    THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
-    LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
-    IMAGES(SettingsCategory.DATA_SAVER, Res.string.appearance_images),
-    METERED(SettingsCategory.DATA_SAVER, Res.string.datasaver_metered),
-    NOTIFICATIONS(SettingsCategory.UPDATES, Res.string.notify_section),
-    UPDATES_SMART(SettingsCategory.UPDATES, Res.string.updates_section_smart),
-    AUTOLOAD(SettingsCategory.UPDATES, Res.string.autoload_title),
-    SPONSORBLOCK(SettingsCategory.YOUTUBE, Res.string.sponsorblock_title),
-    DEARROW(SettingsCategory.YOUTUBE, Res.string.dearrow_title),
-    RYD(SettingsCategory.YOUTUBE, Res.string.ryd_title),
-    ANISKIP(SettingsCategory.ANISKIP, Res.string.aniskip_title),
-    TRACKERS(SettingsCategory.TRACKERS, Res.string.trackers_title),
-    ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
-    MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
-    LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
+/** What makes a section a page of its own: the [icon] and [hint] of the tile on its category's page that opens it (ADR 0135). */
+internal class SectionPage(val icon: ImageVector, val hint: StringResource)
+
+/**
+ * A run of rows under a header on its category's page, or with a [page] a tile there that opens it in place. A [desktopOnly] section is neither drawn nor searched on Android.
+ * why: the open section is saved by its name (App), so a section keeps its name when it moves to another category.
+ */
+internal enum class SettingsSection(val category: SettingsCategory, val title: StringResource, val page: SectionPage? = null, val desktopOnly: Boolean = false) {
+    QUALITY(SettingsCategory.WATCHING, Res.string.playback_title),
+    AUDIO(SettingsCategory.WATCHING, Res.string.player_audio_language),
+    CAPTIONS(SettingsCategory.WATCHING, Res.string.player_subtitles),
+    GESTURES(SettingsCategory.WATCHING, Res.string.gestures_title),
+    LINKS(SettingsCategory.WATCHING, Res.string.links_title),
+    SPONSORBLOCK(SettingsCategory.WATCHING, Res.string.sponsorblock_title, SectionPage(Icons.Default.FastForward, Res.string.sponsorblock_enable_hint)),
+    DEARROW(SettingsCategory.WATCHING, Res.string.dearrow_title, SectionPage(Icons.Default.AutoFixHigh, Res.string.dearrow_enable_hint)),
+    RYD(SettingsCategory.WATCHING, Res.string.ryd_title, SectionPage(Icons.Default.ThumbDown, Res.string.ryd_enable_hint)),
+    ANISKIP(SettingsCategory.WATCHING, Res.string.aniskip_title, SectionPage(Icons.Default.SkipNext, Res.string.aniskip_enable_hint)),
+    READER_READING(SettingsCategory.READING, Res.string.reader_tab_reading),
+    READER_LAYOUT(SettingsCategory.READING, Res.string.reader_tab_layout),
+    READER_DISPLAY(SettingsCategory.READING, Res.string.reader_tab_display),
+    READER_BOOKS(SettingsCategory.READING, Res.string.reader_section_books),
+    SUBSCRIPTIONS(SettingsCategory.LIBRARY, Res.string.data_section_subscriptions),
+    NOTIFICATIONS(SettingsCategory.LIBRARY, Res.string.notify_section),
+    UPDATES_SMART(SettingsCategory.LIBRARY, Res.string.updates_section_smart),
+    AUTOLOAD(SettingsCategory.LIBRARY, Res.string.autoload_title),
+    HISTORY(SettingsCategory.LIBRARY, Res.string.history_title),
+    TRACKERS(SettingsCategory.LIBRARY, Res.string.tracking_title),
+    RATING(SettingsCategory.CONTENT, Res.string.settings_section_rating),
+    READING(SettingsCategory.CONTENT, Res.string.lang_reading_section),
+    TITLES(SettingsCategory.CONTENT, Res.string.lang_titles_section),
+    DISTRACTIONS(SettingsCategory.CONTENT, Res.string.settings_section_hide),
+    ARCHIVE(SettingsCategory.DATA, Res.string.downloads_section_archive),
+    MANUAL(SettingsCategory.DATA, Res.string.downloads_section_manual),
+    LOCATION(SettingsCategory.DATA, Res.string.dlset_location),
+    IMAGES(SettingsCategory.DATA, Res.string.appearance_images),
+    METERED(SettingsCategory.DATA, Res.string.datasaver_metered),
+    BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
 
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it
-    SEARCH_KEYS(SettingsCategory.EXTENSIONS, Res.string.search_keys_title),
-    INSTALLED(SettingsCategory.EXTENSIONS, Res.string.ext_installed_title),
-    SOURCE_ORDER(SettingsCategory.EXTENSIONS, Res.string.source_order_title),
-    REPOS(SettingsCategory.EXTENSIONS, Res.string.ext_repos_title),
-    AVAILABLE(SettingsCategory.EXTENSIONS, Res.string.ext_available_title),
-    MANUAL_INSTALL(SettingsCategory.EXTENSIONS, Res.string.ext_manual_section),
-    SUBSCRIPTIONS(SettingsCategory.DATA, Res.string.data_section_subscriptions),
-    BACKUP(SettingsCategory.DATA, Res.string.data_section_backup),
+    SEARCH_KEYS(SettingsCategory.SOURCES, Res.string.search_keys_title),
+    INSTALLED(SettingsCategory.SOURCES, Res.string.ext_installed_title),
+    SOURCE_ORDER(SettingsCategory.SOURCES, Res.string.source_order_title),
+    REPOS(SettingsCategory.SOURCES, Res.string.ext_repos_title),
+    AVAILABLE(SettingsCategory.SOURCES, Res.string.ext_available_title),
+    MANUAL_INSTALL(SettingsCategory.SOURCES, Res.string.ext_manual_section),
     THIS_DEVICE(SettingsCategory.DEVICES, Res.string.devices_section_this),
     PAIRED_DEVICES(SettingsCategory.DEVICES, Res.string.devices_section_paired),
     SYNC_DATA(SettingsCategory.DEVICES, Res.string.devices_section_data),
@@ -277,13 +255,11 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     SEARCH_PRIVACY(SettingsCategory.PRIVACY, Res.string.privacy_search_section),
     NETWORK(SettingsCategory.PRIVACY, Res.string.net_section),
     WIREGUARD(SettingsCategory.PRIVACY, Res.string.net_wireguard_title),
-    LANGUAGE(SettingsCategory.LANGUAGE, Res.string.lang_title),
-    AUDIO(SettingsCategory.LANGUAGE, Res.string.player_audio_language),
-    CAPTIONS(SettingsCategory.LANGUAGE, Res.string.player_subtitles),
-    TITLES(SettingsCategory.LANGUAGE, Res.string.lang_titles_section),
-    READING(SettingsCategory.LANGUAGE, Res.string.lang_reading_section),
-    ACCESSIBILITY(SettingsCategory.ACCESSIBILITY, Res.string.a11y_title),
-    SHORTCUTS(SettingsCategory.SHORTCUTS, Res.string.shortcuts_title),
+    THEME(SettingsCategory.APPEARANCE, Res.string.appearance_theme),
+    LAYOUT(SettingsCategory.APPEARANCE, Res.string.appearance_layout),
+    LANGUAGE(SettingsCategory.APPEARANCE, Res.string.settings_section_app_language),
+    ACCESSIBILITY(SettingsCategory.APPEARANCE, Res.string.a11y_title),
+    SHORTCUTS(SettingsCategory.APPEARANCE, Res.string.shortcuts_title, SectionPage(Icons.Default.Keyboard, Res.string.settings_shortcuts_hint), desktopOnly = true),
     ABOUT(SettingsCategory.ABOUT, Res.string.about_title),
 }
 
@@ -306,13 +282,27 @@ internal val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 @Suppress("ContentSlotReused")
 internal fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown == null) {
-        // why: a category with one section would only repeat the page's title
-        if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
+        val focus = LocalSettingFocus.current
+        val requester = remember { BringIntoViewRequester() }
+        // why: a link that names this section (Navigator.openSettings) lands on its header, scrolled to the top of the page
+        if (focus.section == section) {
+            LaunchedEffect(section) {
+                requester.bringIntoView(Rect(0f, 0f, 1f, LAND_HEIGHT))
+                focus.section = null
+            }
+        }
+        Box(Modifier.bringIntoViewRequester(requester)) {
+            // why: a category with one section would only repeat the page's title
+            if (section.category.sections.size > 1) SectionHeader(stringResource(section.title), GroupInset + Spacing.gutter, Setting.header(section)?.help?.let { stringResource(it) })
+        }
         SettingsGroup { content() }
     } else if (shown == section) {
         SettingsGroup { content() }
     }
 }
+
+// why: a rectangle taller than any page, so bringing it into view puts its top at the top of the page rather than its bottom at the bottom
+private const val LAND_HEIGHT = 100_000f
 
 private val LocalInGroup = staticCompositionLocalOf { false }
 private val LocalGroupTiles = staticCompositionLocalOf<GroupTiles?> { null }
@@ -364,26 +354,15 @@ internal fun Modifier.groupTile(): Modifier {
 
 internal val GroupInset = Spacing.lg
 
+// why: a category whose sections share one page of state (the reader defaults, Sources, Devices, Privacy, About) draws itself; the others are a run of sections (ADR 0135)
 @Composable
-private fun CategoryContent(library: Library, category: SettingsCategory, shown: SettingsSection?, section: SettingsSection? = null) = when (category) {
-    SettingsCategory.PLAYBACK -> PlaybackSettings(library, shown)
-    SettingsCategory.READER -> ReaderDefaultsSettings(library, shown)
-    SettingsCategory.DISTRACTIONS -> DistractionsSettings(library, shown)
-    SettingsCategory.APPEARANCE -> AppearanceSettings(library, shown)
-    SettingsCategory.DATA_SAVER -> DataSaverSettings(library, shown)
-    SettingsCategory.UPDATES -> UpdatesSettings(library, shown)
-    SettingsCategory.YOUTUBE -> YouTubeExtrasSettings(library, shown)
-    SettingsCategory.ANISKIP -> AniSkipSettings(library, shown)
-    SettingsCategory.TRACKERS -> TrackerSettings(library, shown)
-    SettingsCategory.DOWNLOADS -> DownloadSettings(library, shown)
-    SettingsCategory.EXTENSIONS -> ExtensionSettings(library, section)
-    SettingsCategory.DATA -> DataSettings(library, shown)
-    SettingsCategory.DEVICES -> DevicesSettings(library, shown)
-    SettingsCategory.SHORTCUTS -> ShortcutsSettings(library, shown)
-    SettingsCategory.PRIVACY -> PrivacySettings(library, shown, section)
-    SettingsCategory.LANGUAGE -> LanguageSettings(library, shown)
-    SettingsCategory.ACCESSIBILITY -> AccessibilitySettings(library, shown)
-    SettingsCategory.ABOUT -> AboutSettings(shown)
+private fun CategoryContent(library: Library, category: SettingsCategory, section: SettingsSection?) = when (category) {
+    SettingsCategory.READING -> ReaderDefaultsSettings(library, null)
+    SettingsCategory.SOURCES -> ExtensionSettings(library, section)
+    SettingsCategory.DEVICES -> DevicesSettings(library, null)
+    SettingsCategory.PRIVACY -> PrivacySettings(library, null, section)
+    SettingsCategory.ABOUT -> AboutSettings(null)
+    SettingsCategory.WATCHING, SettingsCategory.LIBRARY, SettingsCategory.CONTENT, SettingsCategory.DATA, SettingsCategory.APPEARANCE -> SectionsPage(library, category, section)
 }
 
 // why: ADR 0046, Material's list-detail layout: the categories are the list pane and the picked category's page the detail pane; a one-pane window shows one of them and Back returns from the page to the list
@@ -412,9 +391,15 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
     val margin = window.windowMargin
     val focus = remember { SettingFocus() }
     val inner = remember { InnerPage() }
-    // why: remapping keys is a desktop feature, so a phone neither lists the category nor finds its rows
-    val desktop = LocalDesktop.current
-    val categories = SettingsCategory.entries.filter { desktop || !it.desktopOnly }
+    // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
+    LaunchedEffect(section) {
+        if (section != null && focus.target == null && section.page == null && section != section.category.sections.first()) {
+            focus.section = section
+            delay(4_000)
+            if (focus.section == section) focus.section = null
+        }
+    }
+    val categories = SettingsCategory.entries
     val pick = { hit: SettingText ->
         search.close()
         focus.target = hit.setting
@@ -466,7 +451,6 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                         } else {
                             SettingsPage {
                                 CategoryGroup.entries.forEach { group ->
-                                    group.title?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
                                     SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                                         categories.filter { it.group == group }.forEach { c ->
                                             SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
@@ -485,12 +469,12 @@ internal fun SettingsScreen(library: Library, section: SettingsSection?, onSecti
                             Modifier.fillMaxSize().padding(end = margin, bottom = Spacing.md)
                                 .clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
-                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, null, section) }
+                            SettingsPage(stringResource(category.title)) { CategoryContent(library, category, section) }
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
                             AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            SettingsPage { CategoryContent(library, category, null, section) }
+                            SettingsPage { CategoryContent(library, category, section) }
                         }
                     }
                 },
@@ -511,15 +495,8 @@ private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCat
     modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg).selectableGroup(),
 ) {
     CategoryGroup.entries.forEach { group ->
-        // why: not a heading, so a screen reader meets the categories, not four extra headings, in the list
-        group.title?.let {
-            Text(
-                stringResource(it),
-                Modifier.padding(start = Spacing.md, top = Spacing.lg, bottom = Spacing.xs),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        // why: ADR 0135, the groups have no titles; a gap sets each run apart, as the overview's rounded groups do
+        if (group != CategoryGroup.entries.first()) Spacer(Modifier.height(Spacing.md))
         categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
     }
 }
@@ -642,7 +619,7 @@ private fun RowTile(
     val supporting: (@Composable () -> Unit)? = hint?.let { { Text(it) } }
     val trail: (@Composable () -> Unit)? = { Row(verticalAlignment = Alignment.CenterVertically, content = trailing) }
     val lead = leading
-    val row = Modifier.bringIntoViewRequester(requester).then(place).then(modifier).fillMaxWidth().then(dim)
+    val row = modifier.bringIntoViewRequester(requester).then(place).fillMaxWidth().then(dim)
     val padding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md)
     val segmented = ListItemDefaults.segmentedColors(containerColor = colors.containerColor)
     val shapes = ListItemDefaults.shapes(shape = tileShape)

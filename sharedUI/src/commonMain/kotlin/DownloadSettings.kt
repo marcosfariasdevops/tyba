@@ -23,12 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.restoreRemovedDownload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
@@ -60,24 +57,12 @@ import org.jetbrains.compose.resources.stringResource
 private val CAPS_GB = listOf(1, 2, 5, 10, 20, 50, 100)
 private const val REMOVED_PAGE = 50
 
+/** Downloads & data › Archive; the items removed from it are a page in place (ADR 0061). */
 @Composable
-internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
-    val downloads = LocalPlayerUi.current.downloads
+internal fun ArchiveSection(library: Library, shown: SettingsSection?) {
     val archive = rememberPref(library, ArchivePref)
     val removed = rememberPref(library, RemovedDownloadsPref)
-    // why: ADR 0061, the removed list grows with use, so it is a page of its own opened from one tile
-    var removedOpen by rememberSaveable { mutableStateOf(false) }
-    if (removedOpen) {
-        RemovedPage(library) { removedOpen = false }
-        return
-    }
-    var current by remember { mutableStateOf<DownloadLocation?>(null) }
-    var pending by remember { mutableStateOf<DownloadLocation?>(null) }
-    var moving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val locSetting = rememberPref(library, DownloadLocationPref).value
-    LaunchedEffect(locSetting) { current = downloads.currentLocation() }
-
+    val page = LocalOpenPage.current
     Section(SettingsSection.ARCHIVE, shown) {
         SwitchRow(Setting.dlsetArchive, library)
         ChoiceRow(
@@ -88,16 +73,31 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
         )
         SwitchRow(Setting.dlsetWifi, library, enabled = archive.value)
         ArchiveRulesSettings(library, enabled = archive.value)
-        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { removedOpen = true }
+        // why: ADR 0061, the removed list grows with use, so it is a page of its own opened from one tile
+        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(Res.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { page.value = InPlace.REMOVED_DOWNLOADS }
     }
+}
 
-    Section(SettingsSection.MANUAL, shown) {
-        ChoiceRow(
-            Setting.dlsetQuality,
-            library,
-            listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
-        )
-    }
+/** Downloads & data › Manual downloads. */
+@Composable
+internal fun ManualDownloadsSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.MANUAL, shown) {
+    ChoiceRow(
+        Setting.dlsetQuality,
+        library,
+        listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
+    )
+}
+
+/** Downloads & data › Location: where downloads go, and moving them there. */
+@Composable
+internal fun DownloadLocationSection(library: Library, shown: SettingsSection?) {
+    val downloads = LocalPlayerUi.current.downloads
+    var current by remember { mutableStateOf<DownloadLocation?>(null) }
+    var pending by remember { mutableStateOf<DownloadLocation?>(null) }
+    var moving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val locSetting = rememberPref(library, DownloadLocationPref).value
+    LaunchedEffect(locSetting) { current = downloads.currentLocation() }
 
     Section(SettingsSection.LOCATION, shown) {
         downloads.locations().forEachIndexed { i, loc ->
@@ -141,7 +141,7 @@ internal fun DownloadSettings(library: Library, shown: SettingsSection?) {
 
 /** Settings › Downloads › Removed from archive: the removed items, newest first, filtered by title or channel, each with Restore. */
 @Composable
-private fun RemovedPage(library: Library, onBack: () -> Unit) {
+internal fun RemovedPage(library: Library, onBack: () -> Unit) {
     val removed = rememberPref(library, RemovedDownloadsPref)
     var query by rememberSaveable { mutableStateOf("") }
     var limit by rememberSaveable(query) { mutableIntStateOf(REMOVED_PAGE) }

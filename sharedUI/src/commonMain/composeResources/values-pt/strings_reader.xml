@@ -64,8 +64,6 @@
     <string name="reader_skip_read">Pular capítulos lidos</string>
     <string name="reader_skip_read_hint">O próximo capítulo pula os que você terminou</string>
     <string name="reader_settings_close">Fechar as configurações de leitura</string>
-    <string name="reader_title">Leitor</string>
-    <string name="settings_reader_hint">Modo, layout, fundo</string>
     <string name="reader_tab_reading">Leitura</string>
     <string name="reader_tab_layout">Layout</string>
     <string name="reader_tab_display">Exibição</string>

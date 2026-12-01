@@ -1,6 +1,4 @@
 <resources>
-    <string name="appearance_title">外观</string>
-    <string name="settings_appearance_hint">主题、界面、各页面的布局</string>
     <string name="appearance_theme">主题</string>
     <string name="appearance_palette">颜色</string>
     <string name="appearance_palette_hint">动态：在 Android 12+ 和 Linux 上使用系统颜色，没有时使用 Tyba 颜色</string>

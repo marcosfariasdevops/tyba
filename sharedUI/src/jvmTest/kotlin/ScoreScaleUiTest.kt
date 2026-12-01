@@ -31,7 +31,7 @@ class ScoreScaleUiTest {
 
     @Test fun historySettingsShowOneScaleRowPerType() = runDesktopComposeUiTest(1300, 900) {
         val library = testLibrary()
-        setContent { TestHost(library, shell = testShell(expanded = true)) { PlaybackSettings(library, SettingsSection.HISTORY) } }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SectionContent(library, SettingsSection.TRACKERS, SettingsSection.TRACKERS) } }
         waitForIdle()
         listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("5 stars").assertCountEquals(2)

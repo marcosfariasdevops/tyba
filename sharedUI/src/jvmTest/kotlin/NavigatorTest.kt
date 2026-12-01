@@ -172,14 +172,16 @@ class NavigatorTest {
     }
 
     @Test fun settingsReopensTheSectionItWasLeftOn() {
-        nav.openSettings(SettingsCategory.PLAYBACK)
+        nav.openSettings(SettingsCategory.WATCHING)
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)
         nav.settingsSection = SettingsSection.GESTURES
         nav.back()
         nav.selectSettings()
         assertEquals(SettingsSection.GESTURES, nav.settingsSection)
-        nav.openSettings(SettingsCategory.UPDATES)
-        assertEquals(SettingsSection.NOTIFICATIONS, nav.settingsSection)
+        nav.openSettings(SettingsCategory.LIBRARY)
+        assertEquals(SettingsSection.SUBSCRIPTIONS, nav.settingsSection)
+        nav.openSettings(SettingsSection.UPDATES_SMART)
+        assertEquals(SettingsSection.UPDATES_SMART, nav.settingsSection)
     }
 
     @Test fun openingAPageCollapsesThePlayerButSelectingADestinationDoesNot() {

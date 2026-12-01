@@ -453,7 +453,14 @@ internal class Setting private constructor(
     val pref: Pref<*>?,
     /** Shown on Android only, so the desktop's search leaves it out. */
     val androidOnly: Boolean,
+    private val desktopRow: Boolean,
 ) {
+    /** Shown on the desktop only (the row, or its whole section), so Android's search leaves it out. */
+    val desktopOnly: Boolean get() = desktopRow || section.desktopOnly
+
+    /** Whether the platform ([desktop] or Android) draws this row, and so whether its search lists it. */
+    fun shownOn(desktop: Boolean): Boolean = if (desktop) !androidOnly else !desktopOnly
+
     val id: String = "${section.name}/${title.key}"
 
     /** The [pref] as the type its row reads: a boolean for a switch, the choice's type for a choice. */
@@ -466,9 +473,9 @@ internal class Setting private constructor(
     companion object {
         private val registry = mutableListOf<Setting>()
 
-        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null, androidOnly: Boolean = false) = Setting(section, title, hint, searchOnly, help, pref, androidOnly).also { registry += it }
+        private fun add(section: SettingsSection, title: StringResource, hint: StringResource? = null, searchOnly: StringResource? = null, help: StringResource? = null, pref: Pref<*>? = null, androidOnly: Boolean = false, desktopOnly: Boolean = false) = Setting(section, title, hint, searchOnly, help, pref, androidOnly, desktopOnly).also { registry += it }
 
-        /** Every setting, in the order of the categories. */
+        /** Every setting. */
         val all: List<Setting> get() = registry
 
         /** The entry for [section]'s own header, when the catalogue has one. */
@@ -486,12 +493,12 @@ internal class Setting private constructor(
         val historySourceRecord = add(SettingsSection.HISTORY, Res.string.history_source_record, Res.string.history_source_record_hint)
         val historySourceKeep = add(SettingsSection.HISTORY, Res.string.history_source_keep, Res.string.history_keep_hint)
         val historySourceClear = add(SettingsSection.HISTORY, Res.string.history_source_clear)
-        val trackingAuto = add(SettingsSection.HISTORY, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
-        val trackingScaleVideo = add(SettingsSection.HISTORY, Res.string.tracking_scale_video, Res.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
-        val trackingScalePodcast = add(SettingsSection.HISTORY, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
-        val trackingScaleMusic = add(SettingsSection.HISTORY, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
-        val trackingScaleComic = add(SettingsSection.HISTORY, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
-        val trackingScaleBook = add(SettingsSection.HISTORY, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
+        val trackingAuto = add(SettingsSection.TRACKERS, Res.string.tracking_auto, Res.string.tracking_auto_hint, pref = TrackSeriesPref)
+        val trackingScaleVideo = add(SettingsSection.TRACKERS, Res.string.tracking_scale_video, Res.string.tracking_scale_hint, pref = scoreScalePref(ContentType.VIDEO))
+        val trackingScalePodcast = add(SettingsSection.TRACKERS, Res.string.tracking_scale_podcast, pref = scoreScalePref(ContentType.PODCAST))
+        val trackingScaleMusic = add(SettingsSection.TRACKERS, Res.string.tracking_scale_music, pref = scoreScalePref(ContentType.MUSIC))
+        val trackingScaleComic = add(SettingsSection.TRACKERS, Res.string.tracking_scale_comic, pref = scoreScalePref(ContentType.COMIC))
+        val trackingScaleBook = add(SettingsSection.TRACKERS, Res.string.tracking_scale_book, pref = scoreScalePref(ContentType.BOOK))
         val gesturesEnabled = add(SettingsSection.GESTURES, Res.string.gestures_enabled, Res.string.gestures_enabled_hint, pref = GesturesPref)
         val gesturesSwipeUp = add(SettingsSection.GESTURES, Res.string.gestures_swipe_up, pref = gesturePref(Gesture.SWIPE_UP_FULLSCREEN))
         val gesturesSwipeDown = add(SettingsSection.GESTURES, Res.string.gestures_swipe_down, pref = gesturePref(Gesture.SWIPE_DOWN_EXIT_FULLSCREEN))
@@ -540,8 +547,8 @@ internal class Setting private constructor(
         val distractionsUpNext = add(SettingsSection.DISTRACTIONS, Res.string.distractions_up_next, Res.string.distractions_up_next_hint, pref = HideUpNextPref)
         val distractionsExplore = add(SettingsSection.DISTRACTIONS, Res.string.distractions_explore, Res.string.distractions_explore_hint, pref = HideExploreFeedsPref)
         val distractionsMembersOnly = add(SettingsSection.DISTRACTIONS, Res.string.distractions_members_only, Res.string.distractions_members_only_hint, pref = HideMembersOnlyPref)
-        val ageRating = add(SettingsSection.DISTRACTIONS, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
-        val distractionsComments = add(SettingsSection.DISTRACTIONS, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
+        val ageRating = add(SettingsSection.RATING, Res.string.rating_max, Res.string.rating_max_hint, pref = MaxContentRatingPref)
+        val distractionsComments = add(SettingsSection.QUALITY, Res.string.distractions_comments, Res.string.distractions_comments_hint, pref = CommentsBelowPref)
         val hiddenWordsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_words_title, Res.string.hidden_words_hint)
         val hiddenChannelsTitle = add(SettingsSection.DISTRACTIONS, Res.string.hidden_channels_title, Res.string.hidden_channels_hint)
 
@@ -608,7 +615,7 @@ internal class Setting private constructor(
         val appearanceMode = add(SettingsSection.THEME, Res.string.appearance_mode, pref = ThemeModePref)
         val appearanceInterface = add(SettingsSection.LAYOUT, Res.string.appearance_interface, Res.string.appearance_interface_hint, pref = UiLayoutPref)
         val libraryStart = add(SettingsSection.LAYOUT, Res.string.library_start, Res.string.library_start_hint, pref = StartSectionPref)
-        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref)
+        val closeMinimizes = add(SettingsSection.LAYOUT, Res.string.close_minimizes, searchOnly = Res.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LAYOUT, Res.string.series_season_per_group, Res.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.LAYOUT, Res.string.appearance_screen_feed, searchOnly = Res.string.appearance_layout_hint)
         val appearanceScreenHistory = add(SettingsSection.LAYOUT, Res.string.appearance_screen_history, searchOnly = Res.string.appearance_layout_hint)
@@ -666,9 +673,9 @@ internal class Setting private constructor(
         val netTunnelRotateStart = add(SettingsSection.WIREGUARD, Res.string.net_tunnel_rotate_start, Res.string.net_tunnel_rotate_start_hint, pref = TunnelRotateStartPref)
 
         val devicesSync = add(SettingsSection.THIS_DEVICE, Res.string.devices_sync, Res.string.devices_sync_hint)
-        val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint)
-        val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint)
-        val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint)
+        val devicesReachable = add(SettingsSection.THIS_DEVICE, Res.string.devices_reachable, Res.string.devices_reachable_hint, androidOnly = true)
+        val devicesBattery = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery, searchOnly = Res.string.devices_battery_hint, androidOnly = true)
+        val devicesBatteryHelp = add(SettingsSection.THIS_DEVICE, Res.string.devices_battery_help, Res.string.devices_battery_help_hint, androidOnly = true)
         val devicesNetwork = add(SettingsSection.THIS_DEVICE, Res.string.devices_network, Res.string.devices_network_hint, pref = SyncNetworkPolicyPref, androidOnly = true)
         val devicesNetworkWifi = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_wifi, androidOnly = true)
         val devicesNetworkAdd = add(SettingsSection.THIS_DEVICE, Res.string.devices_network_add, androidOnly = true)

@@ -18,8 +18,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -358,9 +356,7 @@ internal fun WireGuardRows(library: Library) {
                 else -> stringResource(Res.string.net_tunnel_provider_windscribe)
             }
             SettingRow(Setting.netTunnelProvider, stringResource(Res.string.net_tunnel_provider_servers, relays.servers.size), title = title) {
-                IconButton({ confirmRemove = true }, Modifier.testTag("tunnel-provider-remove")) {
-                    Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove))
-                }
+                IconAction(Icons.Default.Delete, stringResource(Res.string.net_tunnel_provider_remove), { confirmRemove = true }, Modifier.testTag("tunnel-provider-remove"))
             }
             if (removeFailed) SettingNote(stringResource(Res.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
         }
@@ -518,7 +514,7 @@ private fun TunnelServerRow(server: TunnelServer, selected: Boolean, index: Int,
                 if (host != null) Text(host, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        IconButton(onRemove) { Icon(Icons.Default.Delete, stringResource(Res.string.net_tunnel_remove)) }
+        IconAction(Icons.Default.Delete, stringResource(Res.string.net_tunnel_remove), onRemove)
     }
 }
 

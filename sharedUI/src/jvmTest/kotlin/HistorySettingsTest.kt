@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryKeepPref
@@ -104,6 +103,6 @@ class HistorySettingsTest {
     @Test
     fun settingsSearchFindsTheRetentionRows() {
         val titles = Setting.all.filter { it.section == SettingsSection.HISTORY }.map { it.title.key }
-        assertEquals(listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear", "tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book"), titles)
+        assertEquals(listOf("playback_pause_history", "history_keep", "history_per_source", "history_source_record", "history_source_keep", "history_source_clear"), titles)
     }
 }

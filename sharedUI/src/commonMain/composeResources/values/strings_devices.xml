@@ -1,5 +1,4 @@
 <resources>
-    <string name="devices_title">Devices</string>
     <string name="settings_devices_hint">Sync with your other devices</string>
     <string name="devices_section_this">This device</string>
     <string name="devices_section_paired">Your devices</string>

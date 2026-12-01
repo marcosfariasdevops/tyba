@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.SyncProblem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -143,12 +142,8 @@ private fun ReviewDialog(type: SyncType, rows: List<ReviewRow>, deviceName: (Str
                     supportingContent = { Text(stringResource(Res.string.sync_review_row_device, deviceName(row.device))) },
                     trailingContent = {
                         Row {
-                            IconButton({ onRestore(listOf(row.key)) }, Modifier.testTag("sync-review-restore-$tag")) {
-                                Icon(Icons.Default.Restore, stringResource(Res.string.sync_review_restore))
-                            }
-                            IconButton({ onDelete(listOf(row.key)) }, Modifier.testTag("sync-review-delete-$tag")) {
-                                Icon(Icons.Default.Delete, stringResource(Res.string.sync_review_delete), tint = MaterialTheme.colorScheme.error)
-                            }
+                            IconAction(Icons.Default.Restore, stringResource(Res.string.sync_review_restore), { onRestore(listOf(row.key)) }, Modifier.testTag("sync-review-restore-$tag"))
+                            IconAction(Icons.Default.Delete, stringResource(Res.string.sync_review_delete), { onDelete(listOf(row.key)) }, Modifier.testTag("sync-review-delete-$tag"), tint = MaterialTheme.colorScheme.error)
                         }
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
