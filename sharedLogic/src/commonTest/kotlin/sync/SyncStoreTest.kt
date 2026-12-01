@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
@@ -126,6 +127,26 @@ private suspend fun Device.entries(playlistId: Long) = library.db.playlists().en
 private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
+    // why: apply() checks only the rows it wrote for a missing parent, which holds only while every delete cascades to children by the parent's key
+    @Test fun everyForeignKeyOfASyncedTableCascadesFromItsParentsKey() = runBlocking<Unit> {
+        val a = device("a")
+        val wrong = a.library.db.useWriterConnection { c ->
+            c.usePrepared(
+                "SELECT m.name, f.\"table\", f.\"to\", f.on_delete, (SELECT p.pk FROM pragma_table_info(f.\"table\") p WHERE p.name = f.\"to\") " +
+                    "FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table'",
+            ) { st ->
+                buildList {
+                    while (st.step()) {
+                        val table = st.getText(0)
+                        val keyed = !st.isNull(4) && st.getLong(4) > 0
+                        if (Tables.synced.any { it.name == table } && (st.getText(3) != "CASCADE" || !keyed)) add("$table -> ${st.getText(1)}.${st.getText(2)}")
+                    }
+                }
+            }
+        }
+        assertEquals(emptyList(), wrong)
+    }
+
     @Test fun feedRowsForAChannelTheReceiverDoesNotFollowAreNotDeletedOnTheSender() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")
