@@ -211,11 +211,11 @@ public fun missingChapters(from: Double?, to: Double?): Int {
 private const val SKIP_READ_MAX_STEPS = 200
 
 /** Like [nextEntry], passing over entries already finished in history (the reader's "skip read chapters"); null when every later one is. */
-public suspend fun Library.nextUnreadEntry(source: String, ref: EntryRef, currentId: String): Item? {
+public suspend fun Library.nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? {
     var at = currentId
     var from = ref
     repeat(SKIP_READ_MAX_STEPS) {
-        val next = nextEntry(source, from, at) ?: return null
+        val next = nextEntry(source, from, at, visit) ?: return null
         if (db.history().get(source, next.id)?.finished != true) return next
         at = next.id
         from = next.entry ?: from

@@ -93,8 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
@@ -262,7 +261,7 @@ private fun rememberNextBookEntry(library: Library, item: PlayItem): PlayItem? {
         value = if (ref == null || item.source == LOCAL_SOURCE) {
             null
         } else {
-            bookNeighbour { if (skipRead) library.nextUnreadEntry(item.source, ref, item.itemId) else library.nextEntry(item.source, ref, item.itemId) }?.toPlayItem(item.source)
+            bookNeighbour { library.readerNext(item.source, ref, item.itemId, skipRead) }?.toPlayItem(item.source)
         }
     }
     return next

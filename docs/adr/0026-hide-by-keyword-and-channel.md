@@ -1,6 +1,6 @@
 # 0026: Hide by keyword and by channel
 
-Status: accepted, 2026-11-20. Extends [0022](0022-distractions.md), which listed this as out of scope.
+Status: accepted, 2026-11-20. Extends [0022](0022-distractions.md), which listed this as out of scope. Amended by [0140](0140-reader-next-and-previous-visit-one-release-per-entry.md): the reader's next and previous visit one release of each entry, and skip what the Distractions rules hide.
 
 ## Context
 Switches for Shorts and lives do not cover what a user wants gone for taste or sanity: a spoiler word, a recurring series, a channel that keeps showing up in search.
