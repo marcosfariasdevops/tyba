@@ -95,6 +95,16 @@
     <string name="reader_fullscreen_hint">在 Android 上隐藏系统栏，在桌面上占满屏幕</string>
     <string name="reader_fullscreen_enter">进入全屏</string>
     <string name="reader_fullscreen_exit">退出全屏</string>
+    <string name="reader_orientation">屏幕方向</string>
+    <string name="reader_orientation_hint">打开章节时锁定屏幕方向</string>
+    <string name="reader_orientation_system">跟随系统</string>
+    <string name="reader_orientation_portrait">竖屏</string>
+    <string name="reader_orientation_landscape">横屏</string>
+    <string name="reader_volume_keys">音量键</string>
+    <string name="reader_volume_keys_hint">用音量键翻页；有内容播放时音量键仍调节音量</string>
+    <string name="reader_volume_keys_off">关闭</string>
+    <string name="reader_volume_keys_on">音量减为下一页</string>
+    <string name="reader_volume_keys_inverted">音量加为下一页</string>
     <string name="reader_bookmark_add">为本页添加书签</string>
     <string name="reader_bookmark_remove">移除本页书签</string>
     <string name="reader_page_save">保存页面</string>

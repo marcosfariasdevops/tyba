@@ -95,6 +95,16 @@
     <string name="reader_fullscreen_hint">Hides the system bars on Android and fills the screen on desktop</string>
     <string name="reader_fullscreen_enter">Enter fullscreen</string>
     <string name="reader_fullscreen_exit">Exit fullscreen</string>
+    <string name="reader_orientation">Orientation</string>
+    <string name="reader_orientation_hint">Locks the screen while a chapter is open</string>
+    <string name="reader_orientation_system">System</string>
+    <string name="reader_orientation_portrait">Portrait</string>
+    <string name="reader_orientation_landscape">Landscape</string>
+    <string name="reader_volume_keys">Volume keys</string>
+    <string name="reader_volume_keys_hint">Turn pages with the volume keys; they keep changing the volume while something plays</string>
+    <string name="reader_volume_keys_off">Off</string>
+    <string name="reader_volume_keys_on">Down is next</string>
+    <string name="reader_volume_keys_inverted">Up is next</string>
     <string name="reader_bookmark_add">Bookmark this page</string>
     <string name="reader_bookmark_remove">Remove the bookmark on this page</string>
     <string name="reader_page_save">Save page</string>
