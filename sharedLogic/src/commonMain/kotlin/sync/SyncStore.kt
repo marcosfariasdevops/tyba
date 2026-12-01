@@ -288,7 +288,6 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             var rejected = 0
             var clockAhead: Long? = null
             var newest = self.clock
-            val touched = mutableSetOf<String>()
             val written = mutableMapOf<Pair<String, String>, Change>()
             val known = changes.filter { Tables.applyRank(it.table) != null }
             val ordered = known
@@ -363,12 +362,11 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                     st.step()
                 }
                 newest = maxOf(newest, ch.ts)
-                touched += ch.table
                 written[ch.table to pk] = ch
                 applied++
             }
             // why: with the triggers off, so an orphan is dropped quietly instead of logging a newer tombstone that would travel back to the peer
-            val removed = removeOrphans(this, touched)
+            val removed = removeOrphans(this, written.filterValues { !it.deleted }.keys)
             val orphansRemoved = if (last) removed.size else 0
             val held = if (last) emptyList() else removed.mapNotNull { written[it] }
             applied -= held.size
@@ -433,30 +431,41 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         st.getText(0)
     }
 
-    // why: every FK cascades, so only a table the batch touched can hold a new orphan; the others are not scanned
-    private suspend fun removeOrphans(c: PooledConnection, tables: Set<String>): List<Pair<String, String>> {
-        val orphans = tables.flatMap { table ->
-            c.usePrepared("PRAGMA foreign_key_check(${quoted(table)})") { st -> buildList { while (st.step()) add(st.getText(0) to st.getLong(1)) } }
-        }.distinct()
-        return orphans.mapNotNull { (table, rowid) ->
-            val key = c.usePrepared("SELECT json_array(" + columns(c, table).pk.joinToString { quoted(it) } + ") FROM ${quoted(table)} WHERE rowid = ?1") { st ->
-                st.bindLong(1, rowid)
-                if (st.step()) st.getText(0) else null
-            }
-            c.usePrepared("DELETE FROM ${quoted(table)} WHERE rowid = ?1") { st ->
-                st.bindLong(1, rowid)
+    // why: every FK cascades, so a delete leaves no orphan and only a row the batch wrote can lack its parent; checking those rows by key costs a page, not a scan of each table
+    private suspend fun removeOrphans(c: PooledConnection, written: Collection<Pair<String, String>>): List<Pair<String, String>> {
+        val orphans = written.filter { (table, pk) -> orphaned(c, table, pk) }
+        for ((table, pk) in orphans) {
+            c.usePrepared("DELETE FROM ${quoted(table)} WHERE ${pkMatch(columns(c, table), prefix = "")}") { st ->
+                st.bindText(1, pk)
                 st.step()
             }
-            if (key != null) {
-                c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
-                    st.bindText(1, table)
-                    st.bindText(2, key)
-                    st.step()
-                }
+            c.usePrepared("DELETE FROM sync_log WHERE tbl = ?1 AND pk = ?2") { st ->
+                st.bindText(1, table)
+                st.bindText(2, pk)
+                st.step()
             }
-            key?.let { table to it }
+        }
+        return orphans
+    }
+
+    /** Whether the row of [table] keyed [pk] points at a parent that is not there; a key with a null column points at nothing, as SQLite reads it. */
+    private suspend fun orphaned(c: PooledConnection, table: String, pk: String): Boolean = parentKeys(c, table).any { key ->
+        val notNull = key.from.joinToString("") { " AND C.${quoted(it)} IS NOT NULL" }
+        val match = key.from.zip(key.to).joinToString(" AND ") { (from, to) -> "P.${quoted(to)} = C.${quoted(from)}" }
+        c.usePrepared("SELECT 1 FROM ${quoted(table)} C WHERE ${pkMatch(columns(c, table), prefix = "C.")}$notNull AND NOT EXISTS (SELECT 1 FROM ${quoted(key.parent)} P WHERE $match)") { st ->
+            st.bindText(1, pk)
+            st.step()
         }
     }
+
+    private val parentKeyCache = java.util.concurrent.ConcurrentHashMap<String, List<ParentKey>>()
+
+    private suspend fun parentKeys(c: PooledConnection, table: String): List<ParentKey> = parentKeyCache[table] ?: c.usePrepared(
+        "SELECT id, \"table\", \"from\", \"to\" FROM pragma_foreign_key_list(?1) ORDER BY id, seq",
+    ) { st ->
+        st.bindText(1, table)
+        buildList { while (st.step()) add(Triple(st.getLong(0), st.getText(1), st.getText(2) to st.getText(3))) }
+    }.groupBy { it.first }.values.map { cols -> ParentKey(cols.first().second, cols.map { it.third.first }, cols.map { it.third.second }) }.also { parentKeyCache[table] = it }
 
     /** Rows a paired device may not decide for this one: device settings, a repo key other than the pinned one, an extension its pinned repo did not sign. */
     private suspend fun accepts(c: PooledConnection, ch: Change, pk: String): Boolean {
@@ -533,6 +542,9 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 }
 
 private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.JsonArray(values.map { kotlinx.serialization.json.JsonPrimitive(it) }).toString()
+
+/** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
+private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)
 
 /** A distrusted live entry (ADR 0113); [prefix] is the log's alias with its dot, or empty. */
 private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
