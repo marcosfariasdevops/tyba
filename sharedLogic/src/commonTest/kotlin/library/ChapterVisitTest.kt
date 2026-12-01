@@ -29,7 +29,7 @@ globalThis.extension = {
   series: (id) => ({ id, title: "Comic", url: "u", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 }, { id: "v2", title: "Volume 2", number: 2 } ] }),
   section: (seriesId, sectionId) => sectionId === "v1"
     ? { items: [ch(1, 1, "c1a", "en", "A"), ch(1, 2, "c2a", "en", "A"), ch(1, 2, "c2b", "en", "B"), ch(1, 2, "c2pt", "pt-BR", "A"),
-        ch(1, 3, "c3b", "en", "B"), ch(1, 3, "c3a", "en", "A"), ch(1, 4, "c4", "en", "A", { title: "Spoiler ahead" }), ch(1, 5, "c5", "en", "A", { membersOnly: true })] }
+        ch(1, 3, "c3b", "en", "B"), ch(1, 3, "c3a", "en", "A", { creator: { id: "g", name: "Scanner Group" } }), ch(1, 4, "c4", "en", "A", { title: "Spoiler ahead" }), ch(1, 5, "c5", "en", "A", { membersOnly: true })] }
     : { items: [ch(2, 10, "c10pt", "pt-BR", "A"), ch(2, 10, "c10en", "en", "B"), ch(2, 11, "c11", "en", "A"), ch(2, 12, "c12fr", "fr", "X"), ch(2, 12, "c12pt", "pt-BR", "X")] }
 };"""
 
@@ -106,6 +106,13 @@ class ChapterVisitTest {
         assertEquals("c3b", l.previous("c10en"), "group B, as the chapter being read")
         assertEquals("c3a", l.previous("c4"), "a hidden chapter the user opened still has neighbours")
         assertEquals("c10en", l.next("c4"))
+        l.scope.cancel()
+    }
+
+    @Test fun aHiddenWordForChannelNamesNeverHidesAChapterByItsCreator() = runBlocking<Unit> {
+        val l = library()
+        l.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
+        assertEquals("c3a", l.next("c2a"), "only the title is matched")
         l.scope.cancel()
     }
 

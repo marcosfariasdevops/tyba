@@ -50,10 +50,10 @@ public class ChapterVisit(private val languages: List<String>, private val hidde
 
 private fun <T, R : Any> List<T>.lastNotNullOfOrNull(transform: (T) -> R?): R? = asReversed().firstNotNullOfOrNull(transform)
 
-/** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now (ADR 0140). */
+/** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (ADR 0140). */
 internal suspend fun Library.chapterVisit(source: String, seriesId: String): ChapterVisit {
     val rules = distractionsNow()
-    return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, it.candidate(source)) }
+    return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
 }
 
 /**
