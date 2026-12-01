@@ -44,7 +44,7 @@ public enum class ZoomStart { AUTO, LEFT, CENTER, RIGHT }
 public enum class ReaderBackground { BLACK, WHITE, GRAY, THEME }
 
 /**
- * Where a tap turns a page (ADR 0137): at the left and right edges ([EDGES]), the same swapped ([INVERTED]), nowhere but the bars ([OFF]),
+ * Where a tap turns a page (ADR 0138): at the left and right edges ([EDGES]), the same swapped ([INVERTED]), nowhere but the bars ([OFF]),
  * on the left column and top band back and the right column and bottom band on ([L_SHAPED]), on a narrow left strip back and everywhere
  * below the top strip on ([KINDLE]), or on each side of a thin middle strip ([LEFT_RIGHT]). A stored name keeps its meaning.
  */
@@ -62,7 +62,7 @@ public val ZoomStartPref: Pref<ZoomStart> = enumPref("reader.zoomStart", PrefSco
 public val ReaderBackgroundPref: Pref<ReaderBackground> = enumPref("reader.background", PrefScope.SYNCED, ReaderBackground.BLACK)
 public val TapZonesPref: Pref<TapZones> = enumPref("reader.tapZones", PrefScope.SYNCED, TapZones.EDGES)
 
-/** Whether the overlay that shows the tap zones has been shown on this device; it shows once, the first time a reader opens (ADR 0137). */
+/** Whether the overlay that shows the tap zones has been shown on this device; it shows once, the first time a reader opens (ADR 0138). */
 public val TapZonesSeenPref: Pref<Boolean> = boolPref("device.reader.tapZonesSeen", PrefScope.DEVICE, false)
 
 /** Whether "7 / 20" stays on screen while the reader's bars are hidden. */
@@ -138,7 +138,7 @@ public fun Library.readingMode(source: String, seriesId: String, sourceHint: Rea
 public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)
 
 /**
- * The page area split into the regions of [zones] (ADR 0069, ADR 0137), covering it exactly once; what [tapAction] looks up and the
+ * The page area split into the regions of [zones] (ADR 0069, ADR 0138), covering it exactly once; what [tapAction] looks up and the
  * zones overlay draws. A column ([ReadingMode.VERTICAL]) has one axis, so every layout but [TapZones.OFF] and [TapZones.INVERTED] scrolls
  * on the top and bottom thirds there. The paged layouts are drawn for left to right and mirrored for right to left.
  */
@@ -180,7 +180,7 @@ private fun sides(width: Float, left: TapAction, right: TapAction) = listOf(
 )
 
 /**
- * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069, ADR 0137): the action of the [tapRegions] it lands in.
+ * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069, ADR 0138): the action of the [tapRegions] it lands in.
  * Edge taps follow the reading direction.
  */
 public fun tapAction(zones: TapZones, mode: ReadingMode, x: Float, y: Float): TapAction = tapRegions(zones, mode).firstOrNull { x >= it.left && x < it.right && y >= it.top && y < it.bottom }?.action ?: TapAction.MENU

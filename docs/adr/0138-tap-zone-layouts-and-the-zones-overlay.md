@@ -1,4 +1,4 @@
-# 0137: Tap-zone layouts and the zones overlay
+# 0138: Tap-zone layouts and the zones overlay
 
 Status: accepted, 2026-11-30. Issue #475. Builds on [0069](0069-image-sources-and-the-reader.md), [0104](0104-reader-settings-per-work.md) and [0124](0124-books-and-the-epub-reader.md).
 
