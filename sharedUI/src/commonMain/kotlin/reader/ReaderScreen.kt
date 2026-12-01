@@ -89,10 +89,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
@@ -106,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InvertColorsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageChipPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageDimPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
@@ -341,9 +344,6 @@ private fun Centered(content: @Composable () -> Unit) = Column(Modifier.fillMaxS
 /** How long the page has to stay before it is written to history, so paging through quickly writes once. */
 private const val PROGRESS_DEBOUNCE_MS = 600L
 
-/** Pages ahead of the one on screen that are fetched before they are needed. */
-private const val PRELOAD_AHEAD = 3
-
 @Composable
 private fun Pages(
     library: Library,
@@ -434,12 +434,6 @@ private fun Pages(
     }
     // why: leaving inside the debounce would lose the last page, so it is written once more on the library's scope, which outlives this screen
     DisposableEffect(Unit) { onDispose { if (count > 0) library.scope.launch { library.recordPageProgress(chapter, seenNow, count) } } }
-    DisposableEffect(page, imagesBlocked) {
-        if (!imagesBlocked) {
-            for (i in page + 1..minOf(page + PRELOAD_AHEAD, count - 1)) loader.enqueue(pageRequest(context, pages.images[i], pages.headers))
-        }
-        onDispose {}
-    }
     val next = around.next
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect
@@ -557,6 +551,12 @@ private fun Pages(
             moves.turn = { d -> if (d > 0 && atEnd && canOpen) openNext() else scope.launch { list.animateScrollBy(viewport * d) } }
             slider = page
             sliderMax = count - 1
+            LaunchedEffect(list, column, shown, drawing, colPx, imagesBlocked) {
+                if (imagesBlocked) return@LaunchedEffect
+                snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull { it.index >= LEAD }?.index?.minus(LEAD) ?: 0 }.collect { last ->
+                    columnPreloads(context, pages, column, last, shown, drawing, colPx).forEach { loader.enqueue(it) }
+                }
+            }
             VerticalReader(pages, column, shown, drawing, gap, list, zoom, colPx, loader, onTap, onSize, onMenu, canOpen, { ColumnEdge(start) }) { ColumnEdge(end) }
         } else {
             val layoutNow by rememberUpdatedState(layout)
@@ -605,6 +605,13 @@ private fun Pages(
                     openNext()
                 } else {
                     scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, pager.pageCount - 1)) }
+                }
+            }
+            val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
+            LaunchedEffect(pager, layout, shown, drawing, rtl, fit, viewport, imagesBlocked) {
+                if (imagesBlocked) return@LaunchedEffect
+                snapshotFlow { pager.settledPage - LEAD }.collect { settled ->
+                    pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, if (fit == PageFit.SCREEN) Scale.FIT else Scale.FILL, viewport).forEach { loader.enqueue(it) }
                 }
             }
             slider = layout.screenOf(page)

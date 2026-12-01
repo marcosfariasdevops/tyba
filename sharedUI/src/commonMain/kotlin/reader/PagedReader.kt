@@ -126,7 +126,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
     val zoom = rememberCoilZoomState(persistentListOf(OnlyStillPagesSubsample))
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
         CoilZoomAsyncImage(
-            model = remember(image, attempt, region) { if (region.whole) pageRequest(context, image, pages.headers, attempt) else regionRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },
+            model = remember(image, attempt, region) { pagedRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },
             contentDescription = stringResource(Res.string.reader_page_n, page + 1),
             imageLoader = loader,
             modifier = Modifier.fillMaxSize(),
@@ -181,7 +181,7 @@ private fun Spread(pages: Pages, screen: List<Int>, sizes: List<PageSize?>, fit:
                     Box(Modifier.weight(ratios[i]).fillMaxHeight()) {
                         AsyncImage(
                             model = remember(page, attempt, drawing.crop) {
-                                if (drawing.crop == null) pageRequest(context, pages.images[page], pages.headers, attempt) else regionRequest(context, pages.images[page], pages.headers, PageRegion(drawing.crop, 0, false), attempt) { drawing.scanned(page, it) }
+                                pagedRequest(context, pages.images[page], pages.headers, PageRegion(drawing.crop, 0, false), attempt) { drawing.scanned(page, it) }
                             },
                             contentDescription = if (i == 0) description else null,
                             imageLoader = loader,
