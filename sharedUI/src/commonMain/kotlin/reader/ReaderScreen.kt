@@ -659,6 +659,7 @@ private fun Pages(
                 openSettings = openSettings,
             )
         }
+        ReaderPlayer(LocalPlayerUi.current, chrome)
     }
 }
 

@@ -9,4 +9,7 @@
     <string name="miniplayer_move_middle_right">将播放器移到右侧中间</string>
     <string name="miniplayer_move_bottom_left">将播放器移到左下角</string>
     <string name="miniplayer_move_bottom_right">将播放器移到右下角</string>
+    <string name="reader_player_show">显示播放器</string>
+    <string name="reader_player_tuck">收起播放器</string>
+    <string name="reader_player_toolbar">正在播放：%1$s</string>
 </resources>

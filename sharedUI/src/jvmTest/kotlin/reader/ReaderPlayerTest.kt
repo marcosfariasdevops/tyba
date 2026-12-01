@@ -1,0 +1,119 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.reader
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.v2.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLibrary
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class ReaderPlayerTest {
+    private val song = PlayItem("s", "m1", ContentType.VIDEO, "A song", "u")
+    private val chapter = PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u")
+
+    @Test fun nothingPlayingShowsNoToolbar() = runComposeUiTest {
+        setContent { TestHost(testLibrary()) { Box(Modifier.fillMaxSize()) { ReaderPlayer(LocalPlayerUi.current, chrome = false) } } }
+        assertEquals(0, onAllNodesWithTagCount("reader-player"))
+    }
+
+    @Test fun theToolbarPausesAndOpensThePlayer() = runComposeUiTest {
+        lateinit var ui: PlayerUi
+        setContent {
+            TestHost(testLibrary()) {
+                ui = LocalPlayerUi.current
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, chrome = true) }
+            }
+        }
+        runBlocking { ui.controller.play(song) }
+        val engine = ui.controller.engine as FakeEngine
+        engine.begin()
+        onNodeWithContentDescription("Pause").performClick()
+        waitForIdle()
+        assertFalse(engine.state.value.playing)
+        onNodeWithContentDescription("Now playing: A song", substring = true).performClick()
+        assertTrue(ui.expanded, "a tap on the cover opens the full player")
+    }
+
+    @Test fun tuckingKeepsAHandleThatBringsTheToolbarBack() = runComposeUiTest {
+        lateinit var ui: PlayerUi
+        setContent {
+            TestHost(testLibrary()) {
+                ui = LocalPlayerUi.current
+                Box(Modifier.fillMaxSize()) { ReaderPlayer(ui, chrome = false) }
+            }
+        }
+        runBlocking { ui.controller.play(song) }
+        onNodeWithTag("reader-player").performCustomAccessibilityActionWithLabel("Tuck the player away")
+        waitForIdle()
+        assertEquals(ReaderPlayerTuck.END, runBlocking { ui.library.pref(ReaderPlayerTuckPref).first() })
+        assertEquals(0, onAllNodesWithTagCount("reader-player"))
+        onNodeWithContentDescription("Show the player").performClick()
+        waitForIdle()
+        assertEquals(ReaderPlayerTuck.SHOWN, runBlocking { ui.library.pref(ReaderPlayerTuckPref).first() })
+        onNodeWithTag("reader-player").assertExists()
+    }
+
+    @Test fun aVideoPlaysAsAudioOnlyWhileAReaderCoversIt() = runComposeUiTest {
+        lateinit var ui: PlayerUi
+        setContent {
+            TestHost(testLibrary()) {
+                ui = LocalPlayerUi.current
+                ReaderAudio(ui)
+            }
+        }
+        runBlocking { ui.controller.play(song) }
+        ui.expanded = false
+        waitForIdle()
+        assertFalse(ui.controller.nowPlaying.value!!.audioOnly)
+        ui.open(chapter)
+        waitForIdle()
+        assertTrue(ui.controller.nowPlaying.value!!.audioOnly, "the reader hides the picture, so only the sound plays")
+        ui.expanded = true
+        waitForIdle()
+        assertFalse(ui.controller.nowPlaying.value!!.audioOnly, "the full player over the reader shows the picture")
+        ui.expanded = false
+        waitForIdle()
+        ui.reading = null
+        waitForIdle()
+        assertFalse(ui.controller.nowPlaying.value!!.audioOnly, "closing the reader gives the picture back")
+    }
+
+    @Test fun anItemAlreadyAudioOnlyStaysSoAfterTheReader() = runComposeUiTest {
+        lateinit var ui: PlayerUi
+        setContent {
+            TestHost(testLibrary()) {
+                ui = LocalPlayerUi.current
+                ReaderAudio(ui)
+            }
+        }
+        runBlocking { ui.controller.play(song) }
+        ui.controller.setAudioOnly(true)
+        ui.open(chapter)
+        waitForIdle()
+        ui.reading = null
+        waitForIdle()
+        assertTrue(ui.controller.nowPlaying.value!!.audioOnly)
+    }
+}
+
+private fun androidx.compose.ui.test.SemanticsNodeInteractionsProvider.onAllNodesWithTagCount(tag: String): Int = onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size

@@ -433,7 +433,9 @@ class Journey {
                 val tag = need().substringBefore(' ')
                 val label = need().substringAfter(' ')
                 settle()
-                val actions = onNode(hasTestTag(tag)).performScrollTo().fetchSemanticsNode().config[SemanticsActions.CustomActions]
+                // why: a node outside any list (the reader's player toolbar) has nothing to scroll, so only a node in a scrolling list scrolls into view first
+                val node = onNode(hasTestTag(tag))
+                val actions = runCatching { node.performScrollTo() }.getOrElse { node }.fetchSemanticsNode().config[SemanticsActions.CustomActions]
                 val action = actions.firstOrNull { it.label.contains(label) } ?: error("no action containing \"$label\" on $tag: ${actions.map { it.label }}")
                 runOnUiThread { action.action() }
                 settle()

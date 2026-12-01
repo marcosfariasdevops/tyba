@@ -9,4 +9,7 @@
     <string name="miniplayer_move_middle_right">Mover o player para o meio à direita</string>
     <string name="miniplayer_move_bottom_left">Mover o player para baixo à esquerda</string>
     <string name="miniplayer_move_bottom_right">Mover o player para baixo à direita</string>
+    <string name="reader_player_show">Mostrar o player</string>
+    <string name="reader_player_tuck">Esconder o player</string>
+    <string name="reader_player_toolbar">Tocando agora: %1$s</string>
 </resources>
