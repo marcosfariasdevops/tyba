@@ -37,7 +37,7 @@ private fun row(
 class ReadAheadTest {
     private class Chain(val chain: Map<String, Item?>) {
         val calls = mutableListOf<Pair<EntryRef, String>>()
-        suspend fun next(r: EntryRef, id: String): Item? {
+        fun next(r: EntryRef, id: String): Item? {
             calls += r to id
             return chain[id]
         }

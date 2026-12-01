@@ -18,6 +18,7 @@ Status: accepted, 2026-11-30. Issue #472. Supersedes the "comics are manual only
 - Chapters ahead on a metered network wait for Wi-Fi by default; turning the archive's Wi-Fi rule off lets them download on mobile data.
 - Delete after read removes manual chapter downloads too, which no archive rule does; the setting is off by default and pinning is the way to keep one.
 - A chapter finished on another device is deleted here the next time this device opens a chapter of the same work.
+- A chapter ahead that the archive space evicts goes on the removed list, as any eviction does, so it is not downloaded ahead again until it is restored or downloaded by hand.
 
 ## Alternatives
 - **Per-work settings next to the reader's.** A switch per work in the reader sheet, which other changes are reworking, for a choice most users make once.
