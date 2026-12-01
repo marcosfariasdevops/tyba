@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -288,8 +291,8 @@ private const val LIST_SHELF_ROWS = 4
 // why: comics are portrait covers and music squares, so both are narrower than a video's 16:9 card
 private fun shelfCardWidth(type: ContentType?, density: FeedDensity?, width: Dp): Dp {
     val n = density?.columns ?: return when (type) {
-        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (width < 600.dp) 132.dp else 160.dp
-        else -> if (width < 600.dp) 260.dp else 300.dp
+        ContentType.COMIC, ContentType.BOOK, ContentType.MUSIC -> if (paneSizeClass(width).atLeastMedium) 160.dp else 132.dp
+        else -> if (paneSizeClass(width).atLeastMedium) 300.dp else 260.dp
     }
     return (width / n).coerceIn(120.dp, 480.dp) - Spacing.sm * 2
 }
@@ -435,20 +438,23 @@ internal fun TypeHome(
 ) {
     val tiles = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type, view.labels)
-    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-        if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
-        if (view.state.sources.any { it.error != null }) item(key = "errors", contentType = "errors") { SourceErrors(view.state.sources, env) }
-        if (view.state.hidden) {
-            item(key = "hidden", contentType = "note") {
-                Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Box(Modifier.fillMaxWidth()) {
+        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+            if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
+            if (view.state.sources.any { it.error != null }) item(key = "errors", contentType = "errors") { SourceErrors(view.state.sources, env) }
+            if (view.state.hidden) {
+                item(key = "hidden", contentType = "note") {
+                    Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                return@LazyVerticalGrid
             }
-            return@LazyVerticalGrid
+            items(shelves, key = { "${it.sourceKey}/${it.sectionId}" }, contentType = { "shelf" }) { pin ->
+                Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
+            }
+            // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
+            if (view.state.loading && view.labels.isEmpty()) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
         }
-        items(shelves, key = { "${it.sourceKey}/${it.sectionId}" }, contentType = { "shelf" }) { pin ->
-            Shelf(view, pin, env, { onOpenSection(pin) }, { onOpenSource(pin.sourceKey) })
-        }
-        // why: a pinned section whose type is not known yet has no shelf; until the catalog settles one more may still come
-        if (view.state.loading && view.labels.isEmpty()) item(key = "loading", contentType = "shelf") { SkeletonShelf(env, type) }
+        ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
@@ -482,11 +488,10 @@ internal fun SourcePageBody(
                 ChipSegment(
                     rest.map { s ->
                         RowChip(s.id, false) {
-                            FilterChip(
-                                false,
+                            AssistChip(
                                 { onOpenSection(s.id) },
                                 { Text(texts.of(ext, s.title)) },
-                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(AssistChipDefaults.IconSize)) },
                             )
                         }
                     },
@@ -497,22 +502,25 @@ internal fun SourcePageBody(
             Modifier.padding(bottom = Spacing.xs),
         )
     }
-    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-        if (pins.isEmpty() && source.sections != null) {
-            item(key = "hint", contentType = "note") {
-                val type = source.types.firstOrNull()
-                Text(
-                    stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
-                    Modifier.padding(LocalGridMargin.current),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    Box(Modifier.fillMaxWidth()) {
+        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
+            if (pins.isEmpty() && source.sections != null) {
+                item(key = "hint", contentType = "note") {
+                    val type = source.types.firstOrNull()
+                    Text(
+                        stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
+                        Modifier.padding(LocalGridMargin.current),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            val rows = shelfRows(pins.size)
+            items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
+                Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows)
             }
         }
-        val rows = shelfRows(pins.size)
-        items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
-            Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows)
-        }
+        ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 

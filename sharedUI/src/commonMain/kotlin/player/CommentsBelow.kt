@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.ContentCopy
@@ -48,7 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -231,7 +232,7 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
             Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Surface(
-                    shape = RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp),
+                    shape = MaterialTheme.shapes.large.copy(topStart = MaterialTheme.shapes.extraSmall.topStart),
                     color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 ) {
@@ -299,6 +300,8 @@ private fun CommentMenuArea(c: Comment, chapters: List<Chapter>?, using: Boolean
     val times = remember(c.text) { commentTimes(c.text).take(MENU_TIMES) }
     Box(
         Modifier
+            // why: the comment opens its menu on a right click or a long press only; a plain click selects nothing, so the arrow stays
+            .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(c.id) {
                 awaitEachGesture {
                     val e = awaitPointerEvent(PointerEventPass.Initial)

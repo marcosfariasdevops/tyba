@@ -52,6 +52,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -334,7 +335,7 @@ private fun TagsField(row: TrackedWork, known: List<String>, onChange: (TrackedW
     OutlinedTextField(
         text, { text = it.replace("\n", "") }, Modifier.fillMaxWidth().testTag("tag-field"), singleLine = true,
         label = { Text(stringResource(Res.string.tracking_tag_add)) }, supportingText = { Text(stringResource(Res.string.tracking_tag_add_hint)) },
-        trailingIcon = { if (text.isNotBlank()) IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.tracking_tag_add)) } },
+        trailingIcon = { if (text.isNotBlank()) Tip(stringResource(Res.string.tracking_tag_add)) { IconButton({ add(text) }) { Icon(Icons.Default.Add, stringResource(Res.string.tracking_tag_add)) } } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add(text) }),
     )
     val offered = known.filter { it !in mine && it.contains(text.trim(), ignoreCase = true) }.take(12)
@@ -431,7 +432,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
         Modifier.clickable { onPickDate(started) }.padding(horizontal = Spacing.sm),
         supportingContent = { Text(value?.let { formatDate(it) } ?: none) },
         leadingContent = { Icon(icon, null) },
-        trailingContent = { if (value != null) IconButton(wipe) { Icon(Icons.Default.Close, clear) } },
+        trailingContent = { if (value != null) Tip(clear) { IconButton(wipe) { Icon(Icons.Default.Close, clear) } } },
         colors = colors,
     )
     date(stringResource(Res.string.tracking_started), row.startedOn, Icons.Outlined.Event, true) { onChange(row.copy(startedOn = null)) }
@@ -442,11 +443,11 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
         leadingContent = { Icon(Icons.Outlined.Replay, null) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FilledTonalIconButton({ onChange(row.copy(repeats = (row.repeats - 1).coerceAtLeast(0))) }, Modifier.size(36.dp), enabled = row.repeats > 0) {
+                FilledTonalIconButton({ onChange(row.copy(repeats = (row.repeats - 1).coerceAtLeast(0))) }, Modifier.size(IconButtonDefaults.extraSmallContainerSize()), enabled = row.repeats > 0) {
                     Icon(Icons.Default.Remove, stringResource(Res.string.tracking_repeats_less))
                 }
                 Text(row.repeats.toString(), Modifier.width(24.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                FilledTonalIconButton({ onChange(row.copy(repeats = row.repeats + 1)) }, Modifier.size(36.dp)) {
+                FilledTonalIconButton({ onChange(row.copy(repeats = row.repeats + 1)) }, Modifier.size(IconButtonDefaults.extraSmallContainerSize())) {
                     Icon(Icons.Default.Add, stringResource(Res.string.tracking_repeats_more))
                 }
             }

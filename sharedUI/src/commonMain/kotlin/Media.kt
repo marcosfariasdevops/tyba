@@ -379,8 +379,8 @@ internal fun Thumbnail(
             if (url != null && !broken) {
                 key(url, loadKey) {
                     when (type) {
-                        ContentType.MUSIC -> VinylWithCoverLabel(url, Modifier.align(Alignment.Center).fillMaxHeight(0.88f), artAlpha, onError)
-                        ContentType.PODCAST -> CoverBesideWaveform(url, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), artAlpha, onError)
+                        ContentType.MUSIC -> VinylWithCoverLabel(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.88f))
+                        ContentType.PODCAST -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f))
                         else -> AsyncImage(url, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
                     }
                 }
@@ -439,11 +439,15 @@ internal fun Thumbnail(
         }
         // why: a tap ignores the source checks and the limiter; it is the way back from a failed image
         if (broken) {
-            IconButton(onClick = {
-                attempt = attempt.tapped()
-                loadKey++
-            }, Modifier.align(Alignment.Center)) {
-                Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+            Box(Modifier.align(Alignment.Center)) {
+                Tip(stringResource(Res.string.a11y_media_thumbnail_retry)) {
+                    IconButton(onClick = {
+                        attempt = attempt.tapped()
+                        loadKey++
+                    }) {
+                        Icon(Icons.Outlined.BrokenImage, stringResource(Res.string.a11y_media_thumbnail_retry), tint = MaterialTheme.colorScheme.outline)
+                    }
+                }
             }
         }
     }
@@ -969,7 +973,7 @@ internal fun MediaCard(
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
 
-    @Composable fun TitleRow(title: String) = Row {
+    @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
         Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
         if (!compact) {
@@ -1182,7 +1186,10 @@ internal fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGr
         layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
-    LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+        ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+    }
 }
 
 internal fun LazyGridScope.sectionHeader(key: String, layout: GridLayout, trailing: (@Composable () -> Unit)? = null, text: @Composable () -> String) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "header") { SectionHeader(text(), inset = layout.inset, trailing = trailing) }

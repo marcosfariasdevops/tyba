@@ -32,6 +32,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
@@ -108,6 +109,8 @@ private class Action(
     val enabled: Boolean,
     val count: String? = null,
     val countLabel: String? = null,
+    /** Set for a toggle (Like, Dislike, Watch later): whether it is on, read out as the button's state. */
+    val on: Boolean? = null,
     val onClick: () -> Unit,
 )
 
@@ -151,6 +154,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
                     true,
                     likeCount,
                     likeLabel,
+                    a.on,
                     run,
                 )
 
@@ -160,6 +164,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
                     true,
                     dislikeCount,
                     dislikeLabel,
+                    a.on,
                     run,
                 )
 
@@ -167,6 +172,7 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
                     if (a.on) Icons.Default.WatchLater else Icons.Outlined.WatchLater,
                     if (a.on) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add,
                     true,
+                    on = a.on,
                     onClick = run,
                 )
             }
@@ -186,7 +192,15 @@ internal fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier =
     if (compact) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically) {
             actions.forEach { a ->
-                IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, stringResource(a.label)) }
+                val label = stringResource(a.label)
+                Tip(label) {
+                    val on = a.on
+                    if (on == null) {
+                        IconButton(a.onClick, enabled = a.enabled) { Icon(a.icon, label) }
+                    } else {
+                        IconToggleButton(on, { a.onClick() }, enabled = a.enabled) { Icon(a.icon, label) }
+                    }
+                }
                 if (a.count != null) Text(a.count, style = MaterialTheme.typography.labelMedium, modifier = Modifier.semantics { contentDescription = a.countLabel.orEmpty() })
             }
         }
@@ -293,7 +307,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                 }
             }
             Box {
-                IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) }
+                Tip(stringResource(Res.string.common_more_options)) { IconButton({ more = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.common_more_options)) } }
                 ItemMenu(more, { more = false }, n.item, creatorLink = false)
             }
         }

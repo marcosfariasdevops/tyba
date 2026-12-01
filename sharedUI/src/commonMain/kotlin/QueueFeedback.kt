@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,10 +33,11 @@ internal val LocalQueueFeedback = staticCompositionLocalOf { QueueFeedback() }
 internal fun Modifier.queueBounce(pulse: Int): Modifier {
     val reduce = reduceMotion()
     val scale = remember { Animatable(1f) }
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(pulse) {
         if (pulse > 0 && !reduce) {
-            scale.animateTo(1.15f, tween(125))
-            scale.animateTo(1f, tween(125))
+            scale.animateTo(1.15f, spec)
+            scale.animateTo(1f, spec)
         }
     }
     return graphicsLayer {

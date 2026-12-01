@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -148,7 +149,7 @@ import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit) {
+fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded by remember { library.subscriptions.all() }.collectAsState(null)
     val scopeState = rememberLibraryScope(library)
@@ -194,7 +195,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
         val scroll = rememberBarScroll()
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -239,61 +240,65 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                     else -> {
                         // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
                         val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
-                        LazyVerticalGrid(
-                            GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
-                            Modifier.fillMaxSize(),
-                            gridState,
-                            contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
-                        ) {
-                            if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
-                            items(visible, key = { it.key }) { row ->
-                                var menu by remember { mutableStateOf(false) }
-                                when (row) {
-                                    is SubscriptionRow.Single -> {
-                                        val sub = row.subscription
-                                        val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
-                                            ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
-                                            sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
-                                        val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
-                                        val open = { shell.nav.openSubscription(sub) }
-                                        val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
-                                        Box {
-                                            if (d.list) {
-                                                ChannelRow(sub, label, categoriesOf[sub.key], gestures)
-                                            } else {
-                                                ChannelCell(sub, label, categoriesOf[sub.key], gestures)
+                        Box(Modifier.fillMaxSize()) {
+                            LazyVerticalGrid(
+                                GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
+                                Modifier.fillMaxSize(),
+                                gridState,
+                                contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
+                            ) {
+                                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { suggesting = true } }
+                                items(visible, key = { it.key }) { row ->
+                                    var menu by remember { mutableStateOf(false) }
+                                    when (row) {
+                                        is SubscriptionRow.Single -> {
+                                            val sub = row.subscription
+                                            val status = sub.sourceLimitRetryAt()?.let { stringResource(Res.string.updates_retry, clockTime(it)) }
+                                                ?: sourceLabel(sub.source, extensions, stringResource(Res.string.subs_source_missing, sub.source)) +
+                                                sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
+                                            val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
+                                            val open = { shell.nav.openSubscription(sub) }
+                                            val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
+                                            Box {
+                                                if (d.list) {
+                                                    ChannelRow(sub, label, categoriesOf[sub.key], gestures)
+                                                } else {
+                                                    // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
+                                                    ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
+                                                }
+                                                ChannelMenu(menu, { menu = false }, sub, {
+                                                    groupsLink = null
+                                                    groupsFor = listOf(sub.key)
+                                                }, { linkFor = sub }, { unsubFor = sub }, library)
                                             }
-                                            ChannelMenu(menu, { menu = false }, sub, {
-                                                groupsLink = null
-                                                groupsFor = listOf(sub.key)
-                                            }, { linkFor = sub }, { unsubFor = sub }, library)
                                         }
-                                    }
 
-                                    is SubscriptionRow.Linked -> {
-                                        val c = row.link
-                                        val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
-                                        Box {
-                                            MediaLinkEntry(library, c, d.list, Modifier.menuGestures(row.key, { menu = true }, open))
-                                            DropdownMenu(menu, { menu = false }) {
-                                                DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
-                                                    menu = false
-                                                    open()
-                                                }, leadingIcon = { Icon(Icons.Default.Person, null) })
-                                                DropdownMenuItem(
-                                                    { Text(stringResource(Res.string.subs_groups_menu)) },
-                                                    {
+                                        is SubscriptionRow.Linked -> {
+                                            val c = row.link
+                                            val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
+                                            Box {
+                                                MediaLinkEntry(library, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures(row.key, { menu = true }, open))
+                                                DropdownMenu(menu, { menu = false }) {
+                                                    DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
                                                         menu = false
-                                                        groupsLink = c.id
-                                                        groupsFor = emptyList()
-                                                    },
-                                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                                                )
+                                                        open()
+                                                    }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                                    DropdownMenuItem(
+                                                        { Text(stringResource(Res.string.subs_groups_menu)) },
+                                                        {
+                                                            menu = false
+                                                            groupsLink = c.id
+                                                            groupsFor = emptyList()
+                                                        },
+                                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+                            ListScrollbar(gridState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                         }
                     }
                 }
@@ -438,7 +443,7 @@ private fun ChannelAvatar(sub: Subscription, size: Dp) = Box {
 @Composable
 private fun ChannelCell(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) {
     Column(
-        Modifier.testTag("channel-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
+        modifier.testTag("channel-cell").fillMaxWidth().padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         ChannelAvatar(sub, Sizes.avatarLarge)
@@ -451,7 +456,7 @@ private fun ChannelCell(sub: Subscription, label: String, categories: Set<String
 @Composable
 private fun ChannelRow(sub: Subscription, label: String, categories: Set<String>?, modifier: Modifier) = GridListItem(
     headline = { Text(sub.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    modifier = Modifier.testTag("channel-row").then(modifier),
+    modifier = modifier.testTag("channel-row"),
     supporting = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leading = { ChannelAvatar(sub, Sizes.avatar) },
     trailing = categories?.let { { CategoryIcons(it) } },
@@ -466,13 +471,13 @@ private fun MediaLinkEntry(library: Library, c: MediaLinkView, list: Boolean, mo
     if (list) {
         GridListItem(
             headline = { Text(c.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("link-row").then(modifier),
+            modifier = modifier.testTag("link-row"),
             supporting = line,
             leading = { Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatar) } },
         )
     } else {
         Column(
-            Modifier.testTag("link-cell").fillMaxWidth().clip(MaterialTheme.shapes.large).then(modifier).padding(Spacing.sm),
+            modifier.testTag("link-cell").fillMaxWidth().padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.clearAndSetSemantics {}) { Avatar(c.name, c.avatar, Sizes.avatarLarge) }

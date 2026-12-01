@@ -245,7 +245,7 @@ internal fun Wordmark(style: TextStyle, onHome: (() -> Unit)?) {
 
 /** The mini-player as a card over the content: the rail layouts. It snaps to one of six anchors; drag it, or use the screen reader actions. */
 @Composable
-internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier) {
+internal fun FloatingPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
     if (player.expanded) return
     val np = player.controller.nowPlaying.collectAsState().value ?: return
     val scope = rememberCoroutineScope()
@@ -366,13 +366,15 @@ private fun FloatingPlayToggle(player: PlayerUi) {
     // why: the position ticks every frame; derivedStateOf recomposes the button only when buffering or playing changes
     val state by remember { derivedStateOf { st.buffering to st.playing } }
     val loading = stringResource(Res.string.a11y_sr_loading)
-    FilledIconButton({ player.controller.togglePlay() }, Modifier.size(48.dp)) {
-        if (state.first) {
-            LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
-        } else if (state.second) {
-            Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
-        } else {
-            Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+    Tip(stringResource(if (state.second) Res.string.miniplayer_pause else Res.string.miniplayer_play)) {
+        FilledIconButton({ player.controller.togglePlay() }) {
+            if (state.first) {
+                LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = loading })
+            } else if (state.second) {
+                Icon(Icons.Default.Pause, stringResource(Res.string.miniplayer_pause))
+            } else {
+                Icon(Icons.Default.PlayArrow, stringResource(Res.string.miniplayer_play))
+            }
         }
     }
 }

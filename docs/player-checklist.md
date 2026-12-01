@@ -34,7 +34,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Captions: Auto-translate list; the language carries to the next video | [ ] | [ ] |
 | Settings › Watching & listening › Subtitles › Preferred language: on (own or translated) for videos in another language, off for videos in it | [ ] | [ ] |
 | Bar (ADR 0056): captions, options, panel, PiP and fullscreen; the current chapter opens Chapters; under 560 dp captions and options sit beside the title. Options: a menu on desktop, a bottom sheet on touch and under 560 dp; Quality, Speed, Audio, Comments and Sleep timer drill in, switches stay open, Add bookmark, Screenshot and Stats close it | [ ] | [ ] |
-| Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category head the description card, the whole card expands | [ ] | [ ] |
+| Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category sit under the channel's name; the arrow at the channel row's right end (with its tooltip) shows the description under that row (ADR 0137) | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
 | Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
 | Seek bar frame preview (ADR 0132): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms; past the buffered part, the label only; no frame on live (and on Android for HLS or DASH) | [ ] | [ ] |

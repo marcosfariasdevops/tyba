@@ -87,7 +87,7 @@ internal class MpvFrame {
 }
 
 @Composable
-internal fun MpvVideo(renderer: MpvRenderer, modifier: Modifier) {
+internal fun MpvVideo(renderer: MpvRenderer, modifier: Modifier = Modifier) {
     val frame = remember { MpvFrame() }
     DisposableEffect(renderer) {
         renderer.viewsOnScreen++

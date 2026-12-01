@@ -27,7 +27,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
     HOP(
         FILL_MILLIS,
         keyframes {
-            durationMillis = 450
+            durationMillis = Motion.LONG1
             0f at 0
             -5f at 150 using FastOutSlowInEasing
             0f at 300
@@ -40,7 +40,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
     SHELVE(
         FILL_MILLIS,
         keyframes {
-            durationMillis = 500
+            durationMillis = Motion.LONG2
             0f at 0
             -14f at 150 using FastOutSlowInEasing
             6f at 320
@@ -50,9 +50,9 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
 
     /** The compass swings left, then right, and settles on north (degrees). */
     COMPASS(
-        800,
+        Motion.EXTRA_LONG2,
         keyframes {
-            durationMillis = 800
+            durationMillis = Motion.EXTRA_LONG2
             0f at 0
             -28f at 160 using FastOutSlowInEasing
             22f at 340 using FastOutSlowInEasing
@@ -63,7 +63,7 @@ internal enum class NavMotion(val fillMillis: Int, val spec: AnimationSpec<Float
     ),
 
     /** The gear turns half a revolution while it fills; half a turn of a gear looks like no turn, so it ends where it began (degrees). */
-    SPIN(600, tween(600, easing = FastOutSlowInEasing), target = 180f),
+    SPIN(Motion.LONG4, tween(Motion.LONG4, easing = FastOutSlowInEasing), target = 180f),
 }
 
 /** A navigation icon: [outlined] while not [selected]; once picked, [filled] rises from the bottom while the icon makes its [motion]. */

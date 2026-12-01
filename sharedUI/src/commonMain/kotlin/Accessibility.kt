@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,9 +65,9 @@ internal fun Modifier.itemMotion(scope: LazyGridItemScope): Modifier = if (reduc
 internal fun Modifier.itemMotion(scope: LazyItemScope): Modifier = if (reduceMotion()) this else with(scope) { this@itemMotion.animateItem() }
 
 // why: M3 motion keeps a screen change near 300 ms; 700 ms kept both screens composed and drawn on slow tablet GPUs.
-internal fun navEnter(reduce: Boolean): EnterTransition = if (reduce) EnterTransition.None else fadeIn(tween(300, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)))
+internal fun navEnter(reduce: Boolean): EnterTransition = if (reduce) EnterTransition.None else fadeIn(tween(Motion.MEDIUM2, easing = Motion.EmphasizedDecelerate))
 
-internal fun navExit(reduce: Boolean): ExitTransition = if (reduce) ExitTransition.None else fadeOut(tween(200, easing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)))
+internal fun navExit(reduce: Boolean): ExitTransition = if (reduce) ExitTransition.None else fadeOut(tween(Motion.SHORT4, easing = Motion.EmphasizedAccelerate))
 
 /** A visible outline on a card in high contrast; nothing otherwise. */
 @Composable

@@ -202,7 +202,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun GroupsScreen(library: Library, onBack: () -> Unit) {
+fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
@@ -218,9 +218,11 @@ fun GroupsScreen(library: Library, onBack: () -> Unit) {
     fun leaveEditor() = discardingDraft { closeEditor() }
     BackHandler(enabled = selected != null) { leaveEditor() }
 
-    when (selected) {
-        null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
-        else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
+    Box(modifier) {
+        when (selected) {
+            null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
+            else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
+        }
     }
 
     deleting?.let { g ->
@@ -553,14 +555,14 @@ private fun CategoryChannelsDialog(name: String, members: List<Subscription>, on
 
 /** The editor of group [groupId] (a new one when null) with a draft of its own; [onDone] runs after saving, [onLeave] is the back arrow. */
 @Composable
-fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone) {
+fun GroupEditorScreen(library: Library, groupId: Long?, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
     val draft = rememberSaveable(saver = GroupDraft.Saver) { GroupDraft(groupId) }
-    GroupEditor(library, draft, onDone, onLeave)
+    GroupEditor(library, draft, onDone, modifier, onLeave)
 }
 
 /** The editor of [draft]; [GroupsScreen] keeps the draft so it can ask before dropping unsaved changes. */
 @Composable
-internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, onLeave: (() -> Unit)? = onDone) {
+internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit, modifier: Modifier = Modifier, onLeave: (() -> Unit)? = onDone) {
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     // why: the preview needs item categories even before a saved rule asks for them
     val categories by remember { library.channelCategories() }.collectAsState(emptyMap())
@@ -588,7 +590,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
     val shell = LocalShell.current
     val margin = shell.window.windowMargin
     val open = { sub: Subscription -> shell.nav.openSubscription(sub) }
-    Column(Modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize()) {
         AppBar(title, onLeave) {
             ConfirmButton(stringResource(Res.string.common_save), Icons.Default.Check, {
                 scope.launch { if (draft.save(library)) onDone() }
@@ -664,7 +666,7 @@ internal fun GroupEditor(library: Library, draft: GroupDraft, onDone: () -> Unit
                             trailingIcon = if (draft.query.isEmpty()) {
                                 null
                             } else {
-                                { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } }
+                                { Tip(stringResource(Res.string.common_clear)) { IconButton({ draft.query = "" }) { Icon(Icons.Default.Close, stringResource(Res.string.common_clear)) } } }
                             },
                             singleLine = true,
                         )

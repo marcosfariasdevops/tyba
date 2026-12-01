@@ -103,7 +103,7 @@ private fun RowScope.StatusChip(fill: Color, border: BorderStroke?, icon: ImageV
 
 /** The Library card badge of a synced playlist, top-left of the mosaic. */
 @Composable
-internal fun SyncedBadge(library: Library, extensionId: String?, modifier: Modifier) {
+internal fun SyncedBadge(library: Library, extensionId: String?, modifier: Modifier = Modifier) {
     val icons = rememberExtensionIcons(library)
     Surface(modifier.padding(6.dp).clearAndSetSemantics {}, MaterialTheme.shapes.small, MaterialTheme.colorScheme.tertiary) {
         Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
