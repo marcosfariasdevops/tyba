@@ -144,3 +144,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0138](0138-tap-zone-layouts-and-the-zones-overlay.md) | Tap-zone layouts and the zones overlay | Accepted |
 | [0139](0139-reader-orientation-and-volume-keys.md) | Reader orientation lock and volume-key paging (Android) | Accepted |
 | [0140](0140-reader-next-and-previous-visit-one-release-per-entry.md) | The reader's next and previous visit one release of each entry | Accepted |
+| [0141](0141-animated-pages-avif-and-jpeg-xl.md) | Animated pages, AVIF and JPEG XL | Accepted |
