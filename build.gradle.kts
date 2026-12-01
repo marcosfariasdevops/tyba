@@ -107,6 +107,9 @@ val ktlintRules = mapOf(
 subprojects {
     apply(plugin = "com.diffplug.spotless")
     extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+        // why: the default (GIT_ATTRIBUTES) reads the repository through JGit while configuring, .git/HEAD included, so every new
+        // commit invalidated CI's configuration cache entry; the repo has no .gitattributes, so that default resolved to LF anyway (#482)
+        lineEndings = com.diffplug.spotless.LineEnding.UNIX
         kotlin {
             target("src/**/*.kt")
             ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintRules)
