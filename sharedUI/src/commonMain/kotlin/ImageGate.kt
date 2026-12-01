@@ -61,6 +61,7 @@ internal fun DataSaverImageLoader(library: Library, downloads: DownloadManager) 
                     add(OnlyAllowedImages { downloads.locations().map { File(it.path) } + library.cacheDir })
                     add(CacheOnlyWhileBlocked(blocked))
                     add(KtorNetworkFetcherFactory(httpClient = { appHttpClient() }))
+                    addPlatformDecoders(library.scope)
                 }
                 .memoryCache { imageMemoryCache(context) }
                 // why: Coil's default disk cache is in the temp dir, which is RAM on a tmpfs and wiped with the Flatpak sandbox, so every session downloaded every image again (#134)

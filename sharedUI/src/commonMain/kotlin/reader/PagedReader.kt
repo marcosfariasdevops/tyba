@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_pages_n
+import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 
 internal val PageFit.scale: ContentScale get() = when (this) {
@@ -122,7 +123,7 @@ private fun SinglePage(pages: Pages, page: Int, region: PageRegion, size: PageSi
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember(attempt) { mutableStateOf(true) }
     val image = pages.images[page]
-    val zoom = rememberCoilZoomState()
+    val zoom = rememberCoilZoomState(persistentListOf(OnlyStillPagesSubsample))
     Box(Modifier.fillMaxSize().testTag("reader-screen-$page")) {
         CoilZoomAsyncImage(
             model = remember(image, attempt, region) { if (region.whole) pageRequest(context, image, pages.headers, attempt) else regionRequest(context, image, pages.headers, region, attempt) { drawing.scanned(page, it) } },

@@ -1,18 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.ui.graphics.painter.Painter
 import coil3.Bitmap
+import coil3.BitmapImage
+import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowConversionToBitmap
 import coil3.request.maxBitmapSize
 import coil3.request.transformations
 import coil3.size.Dimension
 import coil3.size.Precision
 import coil3.size.Size
 import coil3.transform.Transformation
+import com.github.panpf.zoomimage.compose.coil.CoilComposeSubsamplingImageGenerator
+import com.github.panpf.zoomimage.subsampling.SubsamplingImageGenerateResult
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.sharedui.ContentImage
+import io.gitlab.marcosfariasdev.tyba.sharedui.StillFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.UnsupportedImageFormat
 
 /** The request for one page: the chapter's [headers] go with it (ADR 0069), and the data saver lets it through like a video. [attempt] makes a retry a new request. */
 internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, attempt: Int = 0): ImageRequest = ImageRequest.Builder(context)
@@ -42,17 +51,33 @@ internal fun sliceRequest(
     .precision(Precision.INEXACT)
     .maxBitmapSize(Size(Dimension(columnPx.coerceAtLeast(page.width ?: columnPx)), Dimension(Int.MAX_VALUE)))
     .transformations(SliceRows(index, count, cropSides, onScan))
+    .apply { extras[StillFrame] = true }
     .build()
 
 /**
  * The request for the part of a page [region] names (ADR 0133): its borders trimmed and/or one half of it. Decoded at its own size, so a half is
  * as sharp as the page; the bitmap cap still applies. [onScan] gets the page's size and what was kept after the borders, from a Coil thread.
+ * An animated page only trimmed plays whole and untrimmed (ADR 0141); a half of one shows the half of its first frame.
  */
 internal fun regionRequest(context: PlatformContext, page: PageImage, headers: Map<String, String>, region: PageRegion, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = pageRequest(context, page, headers, attempt).newBuilder()
     .size(Size.ORIGINAL)
     .precision(Precision.INEXACT)
     .transformations(RegionOf(region, onScan))
+    .apply {
+        if (region.half == 0) {
+            // why: Coil skips the transformations of an image that is not a bitmap instead of drawing its first frame, so the scan is reported here
+            allowConversionToBitmap(false)
+            listener(onSuccess = { _, result -> if (result.image !is BitmapImage) result.image.let { onScan(PageScan(PageSize(it.width, it.height), PageSize(it.width, it.height))) } })
+        } else {
+            extras[StillFrame] = true
+        }
+    }
     .build()
+
+/** Subsampling only for a still page: zoomimage would draw tiles of an animation's first frame over it, as it already declines to on Android (ADR 0141). */
+internal data object OnlyStillPagesSubsample : CoilComposeSubsamplingImageGenerator {
+    override suspend fun generateImage(context: PlatformContext, imageLoader: ImageLoader, result: SuccessResult, painter: Painter): SubsamplingImageGenerateResult? = if (result.image is BitmapImage) null else SubsamplingImageGenerateResult.Error("an animated page is not subsampled")
+}
 
 /** Keeps rows [index]/[count] to ([index]+1)/[count] of the bitmap, after trimming its side margins when [cropSides]. */
 private class SliceRows(private val index: Int, private val count: Int, private val cropSides: Boolean, private val onScan: (PageScan) -> Unit) : Transformation() {
@@ -93,5 +118,5 @@ internal expect fun bitmapPixels(bitmap: Bitmap): (x: Int, y: Int) -> Int
 /** [bitmap] as PNG bytes, for saving, sharing and copying a page. */
 internal expect fun encodePng(bitmap: Bitmap): ByteArray
 
-/** Whether [error] is the platform refusing the format (AVIF and JPEG XL on desktop's Skia) rather than a failed load. */
-internal fun unsupportedFormat(error: Throwable?): Boolean = generateSequence(error) { it.cause }.any { "makeFromEncoded" in it.message.orEmpty() || "Unsupported image format" in it.message.orEmpty() }
+/** Whether [error] is the platform refusing the format (JPEG XL on Android, HEIF on the desktop's Skia) rather than a failed load. */
+internal fun unsupportedFormat(error: Throwable?): Boolean = generateSequence(error) { it.cause }.any { it is UnsupportedImageFormat || "makeFromEncoded" in it.message.orEmpty() }

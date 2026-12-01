@@ -38,6 +38,10 @@ dbus-java = "5.2.2"
 coil = "3.6.3"
 # why: ADR 0069, the paged comic reader's zoom, pan and pager handoff (Apache-2.0); the spike passed on 1.7.0
 zoomimage = "1.7.0"
+# why: ADR 0141, AVIF on the desktop in pure Java (MPL-2.0); Skia has no AVIF decoder
+avif = "0.1.0"
+# why: ADR 0141, JPEG XL on the desktop in pure Java (MIT); published only through JitPack, so pinned to a commit
+jxlatte = "724163904b"
 work = "2.12.0"
 profileinstaller = "1.4.1"
 # why: #298, heap-leak detection in the debug build only; 2.14 is the newest stable (3.0 is still alpha)
@@ -136,6 +140,9 @@ dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = 
 dbus-java-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-ktor3 = { module = "io.coil-kt.coil3:coil-network-ktor3", version.ref = "coil" }
+coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }
+avif = { module = "org.glavo:avif", version.ref = "avif" }
+jxlatte = { module = "com.github.Traneptora:jxlatte", version.ref = "jxlatte" }
 zoomimage-compose-coil3 = { module = "io.github.panpf.zoomimage:zoomimage-compose-coil3", version.ref = "zoomimage" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutlibraries" }
 pitest-command-line = { module = "org.pitest:pitest-command-line", version.ref = "pitest" }
