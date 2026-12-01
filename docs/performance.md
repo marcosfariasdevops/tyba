@@ -1,0 +1,60 @@
+# App performance
+
+How Tyba's runtime speed and memory are measured, what the numbers are, and what was found to cost frame time. Build speed is in [build performance](build-performance.md).
+
+## Measuring
+
+### Desktop: perf journeys
+
+The verify-tyba journeys (`.claude/skills/verify-tyba`) run the real `App` offscreen on a seeded library and time each frame on the UI thread. Each writes `perf.txt` beside its evidence:
+
+| Journey | Times |
+|---|---|
+| `perf-scroll-desktop` | The Feed (600 uploads) and Library > History (240 rows): 30 and 20 flings down (cold) and back up (warm), with the heap after each |
+| `perf-reader-desktop` | Fixture Comic paged (page turns forward, back, forward again) and Fixture Webtoon vertical (ten screens down and up) |
+| `perf-player-desktop` | Opening the player from a card, cold and then twice warm |
+| `perf-tabs-desktop`, `perf-tabs-phone` | Four rounds of tab switches and a feed scroll |
+
+```sh
+.claude/skills/verify-tyba/scripts/journey.sh .claude/skills/verify-tyba/journeys/perf-scroll-desktop.journey
+JOURNEY_JFR=1 .claude/skills/verify-tyba/scripts/journey.sh .claude/skills/verify-tyba/journeys/perf-scroll-desktop.journey jfr-scroll
+jfr view hot-methods build/verify/jfr-scroll/journey.jfr
+jfr print --events jdk.NativeMethodSample build/verify/jfr-scroll/journey.jfr   # Skia's drawing is native
+```
+
+Read a label's `cpu` (the UI thread's CPU time) rather than its wall time: the machine is shared with the CI runner, and the CPU time moves far less. Compare two checkouts with at least two runs each, one journey at a time. `heap` lines give the heap after a full collection, the process's resident memory and the image memory cache; Skia keeps decoded images outside the heap, so the resident memory and the cache are the ones that move.
+
+What the numbers are not: the journey draws with Skia's software rasteriser on a test clock, while the app draws on the GPU. Drawing therefore weighs more here than in the app, and a cost that is drawing (a blur, a large layer) shows larger than a user sees it. Image decoding runs on Coil's threads and is not in the frame times. The player's engine is a fake, so playback is not measured.
+
+### Android: macrobenchmarks
+
+`baselineprofile` holds `StartupBenchmark`, `FeedScrollBenchmark`, `TabSwitchBenchmark` and `LibraryScrollBenchmark` (History), each without and with the baseline profile, on the Gradle managed device `pixel6Api34`:
+
+```sh
+tyba-gradle :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest
+```
+
+The emulator starts from a fresh install, with no subscriptions or history, so the scroll benchmarks measure an empty screen until the journey seeds content; startup and tab switches are meaningful as they are. The emulator needs about 3 GB on top of Gradle, so run it only while no CI job runs (tyba-gradle waits for that). There is no reader benchmark: a fresh install has no comic source, and this repository holds no source code ([ADR 0003](adr/0003-extension-trust.md)).
+
+## Current numbers
+
+Desktop, 2026-11-30, UI thread CPU time (two runs where a range is given):
+
+| Journey | Label | CPU | p95 frame |
+|---|---|---|---|
+| perf-scroll-desktop | Feed, 30 flings back up (warm) | 5.8–6.4 s | 26–29 ms |
+| | History, 20 flings back up (warm) | 3.3 s | 20–21 ms |
+| perf-reader-desktop | 5 page turns (warm) | 0.9–1.1 s | 23 ms |
+| | Vertical, 10 screens down | 0.6 s | 3 ms |
+| perf-player-desktop | Open the player, cold (first 10 frames) | 0.5–0.6 s | 105–120 ms |
+| | Open the player, warm (first 10 frames) | 0.2 s | 28–29 ms |
+
+First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling both grids: resident 420–470 MB, heap 38 MB, image cache 1 MB. After the reader: resident 520–540 MB, image cache 73–76 MB.
+
+## What costs frame time
+
+- Drawing dominates a scroll: in a profile of the warm Feed scroll, Skia's native drawing (`RenderNode_nDrawInto`) takes about half of the UI thread's samples, the composition of the cards about a tenth, and no single app function more than that.
+- A blur modifier on a list item re-runs the blur on every frame for every item on screen. On the Feed's music and podcast cards it cost about a third of the scroll's CPU time and 150 MB of resident memory. Blur an image once, in the image request (`BackdropBlur` in `sharedUI/src/commonMain/kotlin/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
+- The reader's crop-border scan reads sampled pixels one at a time: about 1.2 ms per 1000x1500 page and 0.6 ms per 800x12000 strip, on Coil's thread. Not worth batching.
+- The reader preloads the next pages at their original size under a cache key the vertical mode's slices and the cropped or split pages do not use: after paging through Fixture Comic the image cache holds 38–41 MB for nine page images. Tracked in #500.
+- Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.

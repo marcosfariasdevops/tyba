@@ -1,0 +1,36 @@
+size desktop
+seed showcase
+# Frame timings of the comic reader (#486): paging through Fixture Comic (1000x1500 pages, a spread) and scrolling the vertical
+# Fixture Webtoon (800x12000 strips in slices), with the heap after each.
+heap start
+click Browse
+click Fake Channel
+click Comics
+card Fixture Comic
+card Chapter 1,     # the showcase history has it at a later page, so Home goes back to the cover
+wait 1500
+key Home
+wait 1000
+turns page-turn Left 5
+turns page-back Right 5
+turns page-turn-warm Left 5
+heap reader-paged
+desc Close the reader
+wait 500
+desc Back
+card Fixture Webtoon
+card Chapter 1,
+wait 1500
+desc Reading settings
+click Vertical
+wait 1000
+desc Close reading settings
+key Home
+wait 1000
+turns vertical PageDown 10
+turns vertical-back PageUp 10
+heap reader-vertical
+desc Close the reader
+wait 1000
+heap after-reader
+shot after-reader

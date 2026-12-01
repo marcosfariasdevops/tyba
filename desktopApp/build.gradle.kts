@@ -35,6 +35,8 @@ dependencies {
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
     testImplementation(libs.navigation.compose)
     testImplementation(libs.sqlite.bundled)
+    // why: a journey's heap step reads the size of the app's image memory cache
+    testImplementation(libs.coil.compose)
     // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
     testImplementation(libs.bouncycastle)
 }
@@ -72,6 +74,8 @@ tasks.register<Test>("journey") {
     systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
+    // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
+    systemProperty("journey.jfr", providers.gradleProperty("journeyJfr").isPresent)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);

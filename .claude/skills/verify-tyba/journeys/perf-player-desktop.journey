@@ -1,0 +1,21 @@
+size desktop
+seed showcase
+# Frame timings of opening the player (#486): the first open is cold, the next ones warm; the heap with the player open and after it closes.
+heap start
+click Browse
+expect-card Trending 1
+frames-card open-player-cold Trending 1
+heap player
+hover
+desc Back
+wait 1000
+frames-card open-player Trending 2
+hover
+desc Back
+wait 1000
+frames-card open-player Trending 3
+hover
+desc Back
+wait 1000
+heap after-player
+shot after-player

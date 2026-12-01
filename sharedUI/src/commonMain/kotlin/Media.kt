@@ -111,7 +111,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -145,6 +144,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
@@ -270,6 +270,9 @@ internal fun metaLine(creator: String?, publishedAtMillis: Long?): String? = lis
 
 private val BLUR_BACKDROP_PX = Size(64, 64)
 
+// why: on the 64 px art, about the 16 dp blur the bars drew over a desktop card before it moved into the image (#486)
+private val BACKDROP_BLUR = BackdropBlur(radius = 2)
+
 @Composable
 internal fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
@@ -359,14 +362,14 @@ internal fun Thumbnail(
             if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
             val artAlpha = if (watched) 0.4f else 1f
             val squareArt = type.squareArt
-            // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art (blur is a no-op before Android 12; the dim copy alone is fine)
+            // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art
             if (url != null && !broken && squareArt) {
                 key(url, loadKey) {
-                    // why: a blur hides the detail, so decoding the art at a thumbnail size keeps the per-card blur cheap
+                    // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
-                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).build(),
+                        ImageRequest.Builder(LocalPlatformContext.current).data(url).size(BLUR_BACKDROP_PX).transformations(BACKDROP_BLUR).build(),
                         null,
-                        Modifier.fillMaxSize().blur(Spacing.lg).mediaCorrection(),
+                        Modifier.fillMaxSize().mediaCorrection(),
                         contentScale = ContentScale.Crop,
                         alpha = if (watched) 0.15f else 0.35f,
                     )

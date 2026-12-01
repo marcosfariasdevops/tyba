@@ -1,0 +1,14 @@
+size desktop
+seed showcase+bulk
+# Frame timings of the two long grids (#486): the Feed (600 uploads) and Library > History (240 rows), with the heap after each.
+# The first pass down is cold (JIT, first decode of every thumbnail); the pass back up is what a user sees after a minute of use.
+expect Feed
+heap start
+fling feed-cold 30
+fling feed -30
+heap after-feed
+library History
+fling history-cold 20
+fling history -20
+heap after-history
+shot after-scroll
