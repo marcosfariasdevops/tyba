@@ -127,6 +127,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_edges
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_inverted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_kindle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_l_shaped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_left_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
@@ -192,6 +195,9 @@ internal val TapZones.label: StringResource get() = when (this) {
     TapZones.EDGES -> Res.string.reader_tap_edges
     TapZones.INVERTED -> Res.string.reader_tap_inverted
     TapZones.OFF -> Res.string.reader_tap_off
+    TapZones.L_SHAPED -> Res.string.reader_tap_l_shaped
+    TapZones.KINDLE -> Res.string.reader_tap_kindle
+    TapZones.LEFT_RIGHT -> Res.string.reader_tap_left_right
 }
 
 // why: the same groups show in the reader sheet and in Settings > Reader (ADR 0104).
@@ -214,7 +220,7 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
 // why: every change is saved for this work and Use defaults drops them (ADR 0104).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onDismiss: () -> Unit) {
+internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {
     val seriesId = chapter.entry?.seriesId
     val workMode = seriesId?.let { rememberPref(library, workReadingModePref(chapter.source, it)) }
     val defaultMode = rememberPref(library, ReadingModePref)
@@ -242,6 +248,10 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                 ReaderTab.READING -> {
                     Choice(stringResource(Res.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
                     WorkChoice(library, chapter, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    ShowTapZonesButton {
+                        onShowZones()
+                        close()
+                    }
                     WorkToggle(library, chapter, SkipReadPref, Res.string.reader_skip_read, Res.string.reader_skip_read_hint)
                 }
 

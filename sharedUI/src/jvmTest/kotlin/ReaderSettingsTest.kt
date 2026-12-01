@@ -37,7 +37,7 @@ class ReaderSettingsTest {
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(ReaderBackgroundPref, ReaderBackground.GRAY) }
-        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR) {} } }
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-use-defaults").assertIsNotEnabled()
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("White").performClick()
@@ -49,7 +49,7 @@ class ReaderSettingsTest {
 
     @Test fun aChapterOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { ReaderSettings(library, loose, ReadingMode.PAGED_LTR) {} } }
+        setContent { TestHost(library) { ReaderSettings(library, loose, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("White").performClick()
         waitUntil { runBlocking { library.pref(ReaderBackgroundPref).first() } == ReaderBackground.WHITE }
@@ -57,7 +57,7 @@ class ReaderSettingsTest {
 
     @Test fun theLayoutTabHoldsTheSplitAndCropSwitchesForPagedModes() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR) {} } }
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-tab-LAYOUT").performClick()
         onNodeWithText("Split wide pages").performScrollTo().assertExists()
         onNodeWithText("Crop borders").performScrollTo().assertExists()
@@ -68,7 +68,7 @@ class ReaderSettingsTest {
 
     @Test fun theVerticalModeOffersCropButNoSplit() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.VERTICAL) {} } }
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.VERTICAL, {}) {} } }
         onNodeWithTag("reader-tab-LAYOUT").performClick()
         onNodeWithText("Crop borders").performScrollTo().assertExists()
         onNodeWithText("Split wide pages").assertDoesNotExist()
@@ -78,12 +78,23 @@ class ReaderSettingsTest {
 
     @Test fun theDisplayTabDimsAndTurnsPagesGray() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR) {} } }
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, {}) {} } }
         onNodeWithTag("reader-tab-DISPLAY").performClick()
         onNodeWithText("High").performScrollTo().performClick()
         waitUntil { runBlocking { library.pref(workReaderPref(PageDimPref, "s", "w")).first() } == PageDim.HIGH }
         onAllNodes(isToggleable())[1].performScrollTo().performClick()
         waitUntil { runBlocking { library.pref(workReaderPref(GrayscalePref, "s", "w")).first() } == true }
         onNodeWithText("Fullscreen").performScrollTo().assertExists()
+    }
+
+    @Test fun showTapZonesAsksTheReaderForTheOverlay() = runComposeUiTest {
+        val library = testLibrary()
+        var shown = 0
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, { shown++ }) {} } }
+        onNodeWithText("Left and right").assertExists()
+        onNodeWithText("Kindle-like").assertExists()
+        onNodeWithText("L-shaped").assertExists()
+        onNodeWithTag("reader-show-zones").performClick()
+        assertEquals(1, shown)
     }
 }

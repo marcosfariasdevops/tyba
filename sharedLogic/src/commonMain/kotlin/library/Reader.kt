@@ -43,8 +43,12 @@ public enum class ZoomStart { AUTO, LEFT, CENTER, RIGHT }
 /** What shows behind the pages; [THEME] follows the app's surface colour. */
 public enum class ReaderBackground { BLACK, WHITE, GRAY, THEME }
 
-/** What a tap near the edges does: turn pages ([EDGES]), turn them the other way ([INVERTED]), or nothing but show the bars ([OFF]). */
-public enum class TapZones { EDGES, INVERTED, OFF }
+/**
+ * Where a tap turns a page (ADR 0138): at the left and right edges ([EDGES]), the same swapped ([INVERTED]), nowhere but the bars ([OFF]),
+ * on the left column and top band back and the right column and bottom band on ([L_SHAPED]), on a narrow left strip back and everywhere
+ * below the top strip on ([KINDLE]), or on each side of a thin middle strip ([LEFT_RIGHT]). A stored name keeps its meaning.
+ */
+public enum class TapZones { EDGES, INVERTED, OFF, L_SHAPED, KINDLE, LEFT_RIGHT }
 
 /** What a tap on the page does. */
 public enum class TapAction { MENU, PREVIOUS, NEXT }
@@ -57,6 +61,9 @@ public val PageFitPref: Pref<PageFit> = enumPref("reader.fit", PrefScope.SYNCED,
 public val ZoomStartPref: Pref<ZoomStart> = enumPref("reader.zoomStart", PrefScope.SYNCED, ZoomStart.AUTO)
 public val ReaderBackgroundPref: Pref<ReaderBackground> = enumPref("reader.background", PrefScope.SYNCED, ReaderBackground.BLACK)
 public val TapZonesPref: Pref<TapZones> = enumPref("reader.tapZones", PrefScope.SYNCED, TapZones.EDGES)
+
+/** Whether the overlay that shows the tap zones has been shown on this device; it shows once, the first time a reader opens (ADR 0138). */
+public val TapZonesSeenPref: Pref<Boolean> = boolPref("device.reader.tapZonesSeen", PrefScope.DEVICE, false)
 
 /** Whether "7 / 20" stays on screen while the reader's bars are hidden. */
 public val PageChipPref: Pref<Boolean> = boolPref("reader.pageChip", PrefScope.SYNCED, true)
@@ -127,27 +134,68 @@ public fun effectiveReadingMode(perWork: ReadingMode?, sourceHint: ReadingMode?,
 /** The mode to read the work in, following the per-work pick and the global default as they change. */
 public fun Library.readingMode(source: String, seriesId: String, sourceHint: ReadingMode?): Flow<ReadingMode> = combine(pref(workReadingModePref(source, seriesId)), pref(ReadingModePref)) { work, global -> effectiveReadingMode(work, sourceHint, global) }
 
+/** A rectangle of the page area, as fractions of its width and height (0 at the left and top), where a tap does [action]. */
+public data class TapRegion(val left: Float, val top: Float, val right: Float, val bottom: Float, val action: TapAction)
+
 /**
- * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069). Paged: the outer [EDGE_ZONE] at each side turns the page,
- * forward on the right, or on the left in right to left; vertical: the top and bottom thirds scroll back and on. The middle shows or
- * hides the bars. [TapZones.INVERTED] swaps the sides, [TapZones.OFF] leaves only the bars.
+ * The page area split into the regions of [zones] (ADR 0069, ADR 0138), covering it exactly once; what [tapAction] looks up and the
+ * zones overlay draws. A column ([ReadingMode.VERTICAL]) has one axis, so every layout but [TapZones.OFF] and [TapZones.INVERTED] scrolls
+ * on the top and bottom thirds there. The paged layouts are drawn for left to right and mirrored for right to left.
  */
-public fun tapAction(zones: TapZones, mode: ReadingMode, x: Float, y: Float): TapAction {
-    if (zones == TapZones.OFF) return TapAction.MENU
-    val paged = mode != ReadingMode.VERTICAL
-    val near = if (paged) x else y
-    val edge = if (paged) EDGE_ZONE else 1f / 3
-    val side = when {
-        near < edge -> -1
-        near > 1 - edge -> 1
-        else -> return TapAction.MENU
+public fun tapRegions(zones: TapZones, mode: ReadingMode): List<TapRegion> {
+    if (mode == ReadingMode.VERTICAL && zones != TapZones.OFF) {
+        val (back, on) = if (zones == TapZones.INVERTED) TapAction.NEXT to TapAction.PREVIOUS else TapAction.PREVIOUS to TapAction.NEXT
+        return listOf(TapRegion(0f, 0f, 1f, THIRD, back), TapRegion(0f, THIRD, 1f, 1 - THIRD, TapAction.MENU), TapRegion(0f, 1 - THIRD, 1f, 1f, on))
     }
-    val forward = if (mode == ReadingMode.PAGED_RTL) side < 0 else side > 0
-    return if (forward != (zones == TapZones.INVERTED)) TapAction.NEXT else TapAction.PREVIOUS
+    val ltr = when (zones) {
+        TapZones.EDGES -> sides(EDGE_ZONE, TapAction.PREVIOUS, TapAction.NEXT)
+
+        TapZones.INVERTED -> sides(EDGE_ZONE, TapAction.NEXT, TapAction.PREVIOUS)
+
+        TapZones.LEFT_RIGHT -> sides(HALF_ZONE, TapAction.PREVIOUS, TapAction.NEXT)
+
+        TapZones.L_SHAPED -> listOf(
+            TapRegion(0f, 0f, THIRD, 1f, TapAction.PREVIOUS),
+            TapRegion(1 - THIRD, 0f, 1f, 1f, TapAction.NEXT),
+            TapRegion(THIRD, 0f, 1 - THIRD, THIRD, TapAction.PREVIOUS),
+            TapRegion(THIRD, 1 - THIRD, 1 - THIRD, 1f, TapAction.NEXT),
+            TapRegion(THIRD, THIRD, 1 - THIRD, 1 - THIRD, TapAction.MENU),
+        )
+
+        TapZones.KINDLE -> listOf(
+            TapRegion(0f, 0f, 1f, KINDLE_TOP, TapAction.MENU),
+            TapRegion(0f, KINDLE_TOP, KINDLE_BACK, 1f, TapAction.PREVIOUS),
+            TapRegion(KINDLE_BACK, KINDLE_TOP, 1f, 1f, TapAction.NEXT),
+        )
+
+        TapZones.OFF -> listOf(TapRegion(0f, 0f, 1f, 1f, TapAction.MENU))
+    }
+    return if (mode == ReadingMode.PAGED_RTL) ltr.map { it.copy(left = 1 - it.right, right = 1 - it.left) } else ltr
 }
+
+private fun sides(width: Float, left: TapAction, right: TapAction) = listOf(
+    TapRegion(0f, 0f, width, 1f, left),
+    TapRegion(width, 0f, 1 - width, 1f, TapAction.MENU),
+    TapRegion(1 - width, 0f, 1f, 1f, right),
+)
+
+/**
+ * The action for a tap at ([x], [y]) as fractions of the page area (ADR 0069, ADR 0138): the action of the [tapRegions] it lands in.
+ * Edge taps follow the reading direction.
+ */
+public fun tapAction(zones: TapZones, mode: ReadingMode, x: Float, y: Float): TapAction = tapRegions(zones, mode).firstOrNull { x >= it.left && x < it.right && y >= it.top && y < it.bottom }?.action ?: TapAction.MENU
 
 /** The share of the width at each side that turns the page on a tap in the paged modes. */
 public const val EDGE_ZONE: Float = 0.3f
+
+private const val THIRD = 1f / 3
+
+/** The share of the width at each side that turns the page in [TapZones.LEFT_RIGHT]; the strip between shows the bars. */
+private const val HALF_ZONE = 0.4f
+
+/** The height of the strip at the top that shows the bars in [TapZones.KINDLE], and the width of the strip at the left that goes back. */
+private const val KINDLE_TOP = 0.15f
+private const val KINDLE_BACK = 0.2f
 
 /**
  * How many whole chapter numbers lie strictly between [from] and [to]: 3 to 5 misses one (4), 12.5 to 14 misses one (13), 12 to 12.5 none.

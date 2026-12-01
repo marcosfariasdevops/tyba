@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
@@ -334,8 +335,9 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
     public fun all(fixtures: File, comicDir: File = Files.createTempDirectory("tyba-comic").toFile()): Scenario = subscriptions + feed + playlists + history + bookmarks + queue + downloads + extensions + fixtureExtensions(fixtures, comicDir)
 
     public companion object {
-        /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting. */
+        /** A fixed palette and dark mode, so shots do not change with the host's accent or light/dark setting, and the reader's tap-zones overlay already shown, so it does not cover the first page. */
         public val stableLook: Scenario = Scenario { f ->
+            f.library.set(TapZonesSeenPref, true)
             f.library.set(ThemePalettePref, ThemePalette.TYBA)
             f.library.set(ThemeModePref, ThemeMode.DARK)
         }

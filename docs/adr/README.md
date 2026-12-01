@@ -141,3 +141,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0135](0135-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
 | [0136](0136-reader-brightness.md) | Reader brightness is Levels' session level, not a reader setting | Accepted |
 | [0137](0137-description-arrow-ends-the-channel-row.md) | The description's arrow ends the channel row on the video page | Accepted |
+| [0138](0138-tap-zone-layouts-and-the-zones-overlay.md) | Tap-zone layouts and the zones overlay | Accepted |
