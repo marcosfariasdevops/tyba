@@ -218,7 +218,7 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
 // why: every change is saved for this work and Use defaults drops them (ADR 0104).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit = {}, onDismiss: () -> Unit) {
+internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {
     val seriesId = chapter.entry?.seriesId
     val workMode = seriesId?.let { rememberPref(library, workReadingModePref(chapter.source, it)) }
     val defaultMode = rememberPref(library, ReadingModePref)

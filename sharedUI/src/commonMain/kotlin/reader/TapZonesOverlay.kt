@@ -16,7 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,9 +52,18 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Whether the tap-zones overlay is on screen: on its own the first time a reader opens on the device, and when the reader sheet asks (ADR 0137). */
 @Stable
-internal class TapZonesHint(first: Boolean) {
+internal class TapZonesHint(first: Boolean, private val markSeen: () -> Unit) {
     var visible by mutableStateOf(first)
         private set
+    private var marked = false
+
+    /** The overlay is on screen: this device has seen it. */
+    fun shown() {
+        if (!marked) {
+            marked = true
+            markSeen()
+        }
+    }
 
     fun show() {
         visible = true
@@ -64,20 +74,19 @@ internal class TapZonesHint(first: Boolean) {
     }
 }
 
-/** The hint of a reader that has just opened: visible if this device has never shown it (and the zones are not off), and marked as shown at once. */
+/** The hint of a reader that has just opened: visible if this device has never shown it and the zones are not off. */
 @Composable
 internal fun rememberTapZonesHint(library: Library, zones: TapZones): TapZonesHint {
     val seen = rememberPref(library, TapZonesSeenPref)
-    val first = remember { !seen.value && zones != TapZones.OFF }
-    // why: marked when it first shows, not when it is dismissed, so leaving the reader with Back does not bring it back
-    LaunchedEffect(first) { if (first) seen.set(true) }
-    return remember { TapZonesHint(first) }
+    return remember { TapZonesHint(!seen.value && zones != TapZones.OFF) { seen.set(true) } }
 }
 
-/** Shows what each part of the page does for [zones] and [mode], over the reader; a tap, Back or the keyboard closes it. */
+/** Shows what each part of the page does for [zones] and [mode], over the reader; a tap or Back closes it. */
 @Composable
 internal fun TapZonesOverlay(hint: TapZonesHint, zones: TapZones, mode: ReadingMode) {
     BackHandler(hint.visible) { hint.dismiss() }
+    // why: marked when it is on screen, not when the reader opens (a chapter that fails to load never shows it) nor when it is dismissed (leaving with Back must not bring it back)
+    SideEffect { if (hint.visible) hint.shown() }
     val reduce = reduceMotion()
     AnimatedVisibility(hint.visible, enter = navEnter(reduce), exit = navExit(reduce)) {
         val close = stringResource(Res.string.reader_tap_zones_dismiss)
@@ -118,6 +127,7 @@ private const val ZONE_ALPHA = 0.92f
 
 // why: previous, next and the bars each get their own container role, and every region also says what it does in words, so colour is not the only cue
 @Composable
+@ReadOnlyComposable
 private fun TapAction.container(): Color = when (this) {
     TapAction.PREVIOUS -> MaterialTheme.colorScheme.secondaryContainer
     TapAction.NEXT -> MaterialTheme.colorScheme.primaryContainer

@@ -145,7 +145,7 @@ private enum class BookSettingsTab(val title: StringResource) {
 /** The book reader's settings (ADR 0124): every change is saved for this work, and Use defaults drops them (ADR 0104). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: () -> Unit = {}, onDismiss: () -> Unit) {
+internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: () -> Unit, onDismiss: () -> Unit) {
     val seriesId = item.entry?.seriesId
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }

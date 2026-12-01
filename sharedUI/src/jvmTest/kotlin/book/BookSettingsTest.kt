@@ -60,7 +60,7 @@ class BookSettingsTest {
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, inWork) {} } }
+        setContent { TestHost(library) { BookSettingsSheet(library, inWork, {}) {} } }
         onNodeWithTag("book-use-defaults").assertIsNotEnabled()
         pickLargeSize()
         waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == BookTextSize.L }
@@ -75,7 +75,7 @@ class BookSettingsTest {
 
     @Test fun aBookOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, loose) {} } }
+        setContent { TestHost(library) { BookSettingsSheet(library, loose, {}) {} } }
         pickLargeSize()
         waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == BookTextSize.L }
     }
