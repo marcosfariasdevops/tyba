@@ -54,4 +54,5 @@ Status: accepted, 2026-11-30. Issue #477. Amends [0069](0069-image-sources-and-t
 - AVIF and JPEG XL pages decode on every desktop package, at about 0.6-0.9 s a page and one at a time; a chapter of them reads slower to start than JPEG but preloading hides most of it.
 - Animated pages play on both platforms, except as a split half or a strip slice, where they show their first frame.
 - New dependencies: `org.glavo:avif` and `com.github.Traneptora:jxlatte` (desktop), `io.coil-kt.coil3:coil-gif` (Android), and the JitPack repository limited to jxlatte.
+- jxlatte comes from JitPack at a pinned commit, with no checksum check beyond what Gradle does for every dependency; a JitPack outage fails a build whose Gradle cache lacks it.
 - jxlatte is a work in progress by its author and has no releases; a page it cannot decode shows "This page did not load" with Retry.

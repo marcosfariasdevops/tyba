@@ -54,6 +54,7 @@ internal class AnimatedSkiaDecoder(private val source: ImageSource, private val 
 /**
  * A GIF or WebP animation from Skia's [codec], drawn at its own size (ADR 0141). Each draw starts the next frame's decode in [scope] and its delay;
  * the frame then swaps in and the draw that read [tick] runs again. A page that is no longer drawn starts no next frame, so its animation stops.
+ * The codec and bitmaps are freed by Skiko's cleaner once the image is unreachable: Coil gives an image no point at which it is done with it.
  */
 internal class AnimatedSkiaImage(private val codec: Codec, private val scope: CoroutineScope) : Image {
     private val frames = codec.framesInfo
@@ -110,8 +111,14 @@ internal class AnimatedSkiaImage(private val codec: Codec, private val scope: Co
             return
         }
         val to = (from + 1) % frames.size
-        codec.readPixels(composed, to, priorFrame(from, to))
-        val image = SkImage.makeFromBitmap(composed)
+        // why: a frame the codec cannot decode (a cut-off file) ends the animation on the frame shown, as browsers do
+        val image = runCatching {
+            codec.readPixels(composed, to, priorFrame(from, to))
+            SkImage.makeFromBitmap(composed)
+        }.getOrElse {
+            done = true
+            return
+        }
         delay(frameMillis(frames[from].duration) - started.elapsedNow().inWholeMilliseconds)
         synchronized(lock) {
             next?.close()
