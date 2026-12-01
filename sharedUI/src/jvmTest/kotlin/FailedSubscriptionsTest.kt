@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
@@ -44,6 +46,18 @@ class FailedSubscriptionsTest {
         onAllNodesWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).onLast().performClick()
         waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
         onNodeWithText(runBlocking { getString(Res.string.failed_empty) }).assertExists()
+    }
+
+    @Test
+    fun rightClickOnARowOpensItsMenu() = runComposeUiTest {
+        val db = testDatabase()
+        val library = seeded(db)
+        setContent { TestHost(library) { FailedSubscriptionsScreen(library) {} } }
+        waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 1 }
+        onNodeWithTag("failed-row").performMouseInput { rightClick() }
+        onNodeWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).performClick()
+        onAllNodesWithText(runBlocking { getString(Res.string.subs_unsubscribe) }).onLast().performClick()
+        waitUntil { runBlocking { db.subscriptions().list().none { it.name == "Alpha" } } }
     }
 
     @Test
