@@ -421,7 +421,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
     Column(
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium)
             // why: a right click opens the menu and must not also select, so it is consumed before the click sees it
-            .onSecondaryClick(v.id) { menu = true }
+            .onSecondaryClick { menu = true }
             .semantics { this.selected = selected }
             // why: a selection is of the chosen volume's chapters, so the shelf waits until it ends
             .then(

@@ -68,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -154,7 +155,7 @@ internal val TrackStatus.icon: ImageVector get() = when (this) {
 }
 
 /** ADR 0070: a list's name follows the type it holds, and a mixed list (null) takes the generic one. */
-private fun TrackStatus.label(type: ContentType?): StringResource = when (type) {
+internal fun TrackStatus.label(type: ContentType?): StringResource = when (type) {
     null -> when (this) {
         TrackStatus.CURRENT -> Res.string.tracking_current
         TrackStatus.PLANNED -> Res.string.tracking_planned
@@ -431,7 +432,7 @@ private fun TrackedCard(library: Library, w: TrackedWork, scale: ScoreScale) {
     }
     ContextMenuBox(statuses) { right ->
         Column(
-            right.clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(SeriesRoute(w.source, w.seriesId, w.title, w.poster)) }
+            right.testTag("tracked-card").clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(SeriesRoute(w.source, w.seriesId, w.title, w.poster)) }
                 .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = w.title },
         ) {
             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {

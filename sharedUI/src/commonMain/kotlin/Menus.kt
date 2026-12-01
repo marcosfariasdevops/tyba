@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -34,12 +35,17 @@ internal fun ScrollMenu(expanded: Boolean, onDismiss: () -> Unit, selected: Int 
 }
 
 /** Calls [onClick] with the pointer position on a right click (a secondary press), consumed before the node's own click sees it. */
-internal fun Modifier.onSecondaryClick(key: Any? = Unit, onClick: (at: Offset) -> Unit): Modifier = pointerInput(key) {
-    awaitEachGesture {
-        val e = awaitPointerEvent(PointerEventPass.Initial)
-        if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
-            e.changes.forEach { it.consume() }
-            onClick(e.changes.first().position)
+@Composable
+internal fun Modifier.onSecondaryClick(onClick: (at: Offset) -> Unit): Modifier {
+    // why: the gesture loop outlives a recomposition, so it reads the callback through this state and never holds a stale one
+    val current by rememberUpdatedState(onClick)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val e = awaitPointerEvent(PointerEventPass.Initial)
+            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
+                e.changes.forEach { it.consume() }
+                current(e.changes.first().position)
+            }
         }
     }
 }
