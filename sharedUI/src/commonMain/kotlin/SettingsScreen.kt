@@ -119,6 +119,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_connect
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_data
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
@@ -235,6 +236,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     DISTRACTIONS(SettingsCategory.CONTENT, Res.string.settings_section_hide),
     ARCHIVE(SettingsCategory.DATA, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DATA, Res.string.downloads_section_manual),
+    CHAPTERS(SettingsCategory.DATA, Res.string.dlset_chapters),
     LOCATION(SettingsCategory.DATA, Res.string.dlset_location),
     IMAGES(SettingsCategory.DATA, Res.string.appearance_images),
     METERED(SettingsCategory.DATA, Res.string.datasaver_metered),

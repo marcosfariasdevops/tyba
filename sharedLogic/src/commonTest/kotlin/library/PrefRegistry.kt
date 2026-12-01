@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCardPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DeleteReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RemovedDownloadsPref
@@ -124,7 +126,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         HideWatchedPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseShelfLabelsPref, BrowseTypePref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
-        DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref,
+        DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,

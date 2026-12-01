@@ -48,4 +48,13 @@
     <string name="dlset_rules_type">类型</string>
     <string name="dlset_rules_length">时长</string>
     <string name="dlset_rules_then">然后</string>
+    <string name="dlset_chapters">漫画章节</string>
+    <string name="dlset_ahead">提前下载</string>
+    <string name="dlset_ahead_hint">阅读时，保持接下来的这些章节已下载。它们属于归档：归档等待 Wi-Fi 时它们也等待，并计入归档空间。</string>
+    <string name="dlset_ahead_off">关闭</string>
+    <plurals name="dlset_ahead_value">
+        <item quantity="other">%1$d 章</item>
+    </plurals>
+    <string name="dlset_delete_read">读完后删除章节</string>
+    <string name="dlset_delete_read_hint">打开同一作品的另一章时，已读章节的下载会被删除。已固定的章节会保留。</string>
 </resources>

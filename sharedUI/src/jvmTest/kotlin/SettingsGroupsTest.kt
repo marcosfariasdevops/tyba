@@ -35,7 +35,7 @@ class SettingsGroupsTest {
             SettingsCategory.READING to listOf(SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS),
             SettingsCategory.LIBRARY to listOf(SettingsSection.SUBSCRIPTIONS, SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD, SettingsSection.HISTORY, SettingsSection.TRACKERS),
             SettingsCategory.CONTENT to listOf(SettingsSection.RATING, SettingsSection.READING, SettingsSection.TITLES, SettingsSection.DISTRACTIONS),
-            SettingsCategory.DATA to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.BACKUP),
+            SettingsCategory.DATA to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.BACKUP),
             SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.DEVICES to listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION),
             SettingsCategory.PRIVACY to listOf(SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD),

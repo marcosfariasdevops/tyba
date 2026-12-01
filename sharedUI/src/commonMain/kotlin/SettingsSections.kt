@@ -117,6 +117,8 @@ internal fun SectionContent(library: Library, section: SettingsSection, shown: S
 
         SettingsSection.MANUAL -> ManualDownloadsSection(library, shown)
 
+        SettingsSection.CHAPTERS -> DownloadChaptersSection(library, shown)
+
         SettingsSection.LOCATION -> DownloadLocationSection(library, shown)
 
         SettingsSection.IMAGES -> ImagesSection(library, shown)
