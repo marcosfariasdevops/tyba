@@ -14,6 +14,10 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
@@ -33,6 +37,10 @@ internal class Media3Frames(private val context: Context, private val engine: Me
     private var retriever: MediaMetadataRetriever? = null
     private var openUrl: String? = null
     private val keyframes = KeyframeDecoder(context, PREVIEW_WIDTH)
+    private var lastSegment: SegmentBytes? = null
+    private var lastFrame: ImageBitmap? = null
+    private var variantsOf: HlsMultivariantPlaylist? = null
+    private val variantPlaylists = mutableMapOf<String, HlsMediaPlaylist>()
 
     override suspend fun grab(millis: Long): ImageBitmap? = withContext(io) {
         when (val preview = engine.preview) {
@@ -51,12 +59,47 @@ internal class Media3Frames(private val context: Context, private val engine: Me
     private fun segmentFrame(preview: PreviewSource.Segments, millis: Long): ImageBitmap? {
         val start = SystemClock.elapsedRealtime()
         val cache = Media3SegmentCache(engine.cache)
-        val segment = cachedSegmentAt(preview.manifest, millis, preview.playing, cache) ?: return null
+        val segment = cachedSegmentAt(preview.manifest, millis, preview.playing, cache, ::hlsPlaylists) ?: return null
+        // why: the preview steps by a second and a segment lasts 2-10 s, so the same keyframe is asked for again
+        if (segment == lastSegment) lastFrame?.let { return it }
         val parts = listOfNotNull(segment.init, segment.media).map { SpanPart(Media3Spans(engine.cache, it.key), it.position, it.length) }
         // why: a read the cache cannot serve ends the stream, and the extractor then finds no whole keyframe; the next grab tries again
         val frame = runCatching { keyframes.decode(CachedBytes(JoinedSpans(parts)), segment.seekUs) }.getOrNull() ?: return null
         Diagnostics.fact("seek bar frame", "${SystemClock.elapsedRealtime() - start} ms, ${frame.decoder}")
-        return frame.bitmap.asImageBitmap()
+        return frame.bitmap.asImageBitmap().also {
+            lastSegment = segment
+            lastFrame = it
+        }
+    }
+
+    /**
+     * The media playlists of every variant playback loaded, the playing one first: Media3 keeps the first variant's playlist as the
+     * manifest's for an ended stream even after an adaptive switch, and each variant's playlist went through the cache when it loaded.
+     */
+    private fun hlsPlaylists(manifest: HlsManifest): List<HlsMediaPlaylist> {
+        val variants = manifest.multivariantPlaylist
+        if (variants !== variantsOf) {
+            variantsOf = variants
+            variantPlaylists.clear()
+        }
+        val playing = (engine.preview as? PreviewSource.Segments)?.playing
+        val loaded = variants.variants.sortedBy { it.format.id != playing }.mapNotNull { variant ->
+            val url = variant.url.toString()
+            if (url == manifest.mediaPlaylist.baseUri) manifest.mediaPlaylist else variantPlaylists[url] ?: cachedPlaylist(variants, url)?.also { variantPlaylists[url] = it }
+        }
+        return (loaded + manifest.mediaPlaylist).distinctBy { it.baseUri }
+    }
+
+    /** The media playlist at [url] when the cache holds all of it. */
+    private fun cachedPlaylist(variants: HlsMultivariantPlaylist, url: String): HlsMediaPlaylist? {
+        val spans = Media3Spans(engine.cache, url)
+        val size = spans.size
+        if (size <= 0 || size > Int.MAX_VALUE || spans.cachedLength(0, size) < size) return null
+        val bytes = ByteArray(size.toInt())
+        return runCatching {
+            spans.read(0, bytes.size, bytes, 0)
+            HlsPlaylistParser(variants, null).parse(url.toUri(), bytes.inputStream()) as? HlsMediaPlaylist
+        }.getOrNull()
     }
 
     private fun retrieverFor(url: String): MediaMetadataRetriever? {

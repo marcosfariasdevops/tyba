@@ -33,12 +33,19 @@ internal interface SegmentCache {
 /**
  * The segment holding [millis] (the player's position) in the latest [manifest] of an HLS or DASH source, from the first video rendition
  * whose initialization the [cache] holds whole and whose segment it holds from its start; [playing] (the id of the format playing) is tried
- * first. Null for a live manifest, an encrypted segment or a time no rendition has cached.
+ * first. An HLS manifest is searched in the media playlists [hlsPlaylists] gives for it. Null for a live manifest, an encrypted segment or a
+ * time no rendition has cached.
  */
 @OptIn(UnstableApi::class)
-internal fun cachedSegmentAt(manifest: Any?, millis: Long, playing: String?, cache: SegmentCache): SegmentBytes? {
+internal fun cachedSegmentAt(
+    manifest: Any?,
+    millis: Long,
+    playing: String?,
+    cache: SegmentCache,
+    hlsPlaylists: (HlsManifest) -> List<HlsMediaPlaylist> = { listOf(it.mediaPlaylist) },
+): SegmentBytes? {
     val candidates = when (manifest) {
-        is HlsManifest -> listOfNotNull(hlsSegmentAt(manifest.mediaPlaylist, millis))
+        is HlsManifest -> hlsPlaylists(manifest).mapNotNull { hlsSegmentAt(it, millis) }
         is DashManifest -> dashSegmentsAt(manifest, millis, playing)
         else -> emptyList()
     }
@@ -48,8 +55,8 @@ internal fun cachedSegmentAt(manifest: Any?, millis: Long, playing: String?, cac
 /** [segment] with its initialization's length resolved, when the cache holds that whole and the start of the media; null otherwise. */
 @OptIn(UnstableApi::class)
 private fun cached(segment: SegmentBytes, cache: SegmentCache): SegmentBytes? {
-    // why: a rendition that is one file shows whether the time is cached only once the decoder has read its index, so it is tried as it is
-    if (segment.seekUs != null) return segment
+    // why: a rendition that is one file shows whether the time is cached only once the decoder has read its index, so only its start is checked
+    if (segment.seekUs != null) return segment.takeIf { cache.cachedLength(it.media.key, it.media.position, 1) > 0 }
     val init = segment.init?.let { range ->
         val length = if (range.length == C.LENGTH_UNSET.toLong()) cache.contentLength(range.key) - range.position else range.length
         if (length <= 0 || cache.cachedLength(range.key, range.position, length) < length) return null

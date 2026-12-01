@@ -120,7 +120,8 @@ class SegmentLookupTest {
         val manifest = dash(Period("p", 0, listOf(video(single))))
         val whole = SegmentBytes(null, CachedRange("https://cdn.test/d/one.mp4", 0, UNSET), seekUs = 7_000_000 + 2_000_000)
         assertEquals(listOf(whole), dashSegmentsAt(manifest, 7_000, null))
-        assertEquals(whole, cachedSegmentAt(manifest, 7_000, null, HeldCache(emptyMap())))
+        assertEquals(whole, cachedSegmentAt(manifest, 7_000, null, HeldCache(mapOf("https://cdn.test/d/one.mp4" to listOf(0L..999L)))))
+        assertNull(cachedSegmentAt(manifest, 7_000, null, HeldCache(emptyMap())))
     }
 
     @Test fun aLiveDashManifestOrATimePastTheEndHasNone() {

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.player
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -44,7 +45,9 @@ internal class KeyframeDecoder(private val context: Context, private val width: 
             val bytesOfSample = ByteArray(extractor.sampleSize.toInt())
             val size = extractor.readSampleData(ByteBuffer.wrap(bytesOfSample), 0)
             if (size <= 0) return null
-            return decode(extractor.getTrackFormat(track), ByteBuffer.wrap(bytesOfSample, 0, size), extractor.sampleTime)
+            val format = extractor.getTrackFormat(track)
+            val rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
+            return decode(format, ByteBuffer.wrap(bytesOfSample, 0, size), extractor.sampleTime)?.let { rotated(it, rotation) }
         } finally {
             extractor.release()
         }
@@ -106,6 +109,15 @@ internal class KeyframeDecoder(private val context: Context, private val width: 
         val (y, u, v) = image.planes.map { YuvPlane(it.buffer, it.rowStride, it.pixelStride) }
         val pixels = yuvToArgb(y, u, v, PixelBox(crop.left, crop.top, crop.width(), crop.height()), outWidth, outHeight, bt601)
         return Bitmap.createBitmap(pixels, outWidth, outHeight, Bitmap.Config.ARGB_8888)
+    }
+
+    /** [frame] turned by [degrees] clockwise, as the stream asks to be shown. */
+    private fun rotated(frame: Keyframe, degrees: Int): Keyframe {
+        if (degrees % 360 == 0) return frame
+        val b = frame.bitmap
+        val turned = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+        if (turned !== b) b.recycle()
+        return Keyframe(turned, frame.decoder)
     }
 
     /** The decoders of [mime], software ones first. */
