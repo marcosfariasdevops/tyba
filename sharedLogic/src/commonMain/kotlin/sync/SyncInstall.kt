@@ -75,10 +75,11 @@ internal suspend fun installSync(sql: SyncSql) {
             st.bindLong(1, base)
             st.step()
         }
-        sql.exec("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
-        // why: rows seeded at their own time can be later than the clock, and the next local edit must be stamped after them
-        sql.exec("UPDATE sync_state SET clock = MAX(clock, (SELECT COALESCE(MAX(ts), 0) FROM sync_log)) WHERE id = 0")
     }
+    // why: once for all tables, since MAX(ts) scans the whole log; the seeding above numbers from the log's own MAX(seq), so it needs no lastSeq between tables
+    sql.exec("UPDATE sync_state SET lastSeq = MAX(lastSeq, (SELECT COALESCE(MAX(seq), 0) FROM sync_log)) WHERE id = 0")
+    // why: rows seeded at their own time can be later than the clock, and the next local edit must be stamped after them
+    sql.exec("UPDATE sync_state SET clock = MAX(clock, (SELECT COALESCE(MAX(ts), 0) FROM sync_log)) WHERE id = 0")
 }
 
 private suspend fun seqBase(sql: SyncSql): Long = sql.prepared("SELECT $SEQ_BASE") { st ->
