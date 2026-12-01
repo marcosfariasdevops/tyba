@@ -11,6 +11,7 @@ import coil3.request.transformations
 import coil3.size.Scale
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageFit
 import io.gitlab.marcosfariasdev.tyba.sharedui.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixture
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +46,7 @@ class PagePreloadTest {
 
     @Test fun aWholePageIsPreloadedAtTheSizeItIsDrawnAndTheDrawnRequestHitsIt() = runTest {
         val drawn = pageRequest(context, pages.images[2], pages.headers).newBuilder().size(viewport.width, viewport.height).scale(Scale.FIT).build()
-        val preload = pagedPreloads(context, pages, singles, 2..2, emptyList(), whole, false, Scale.FIT, viewport).single()
+        val preload = pagedPreloads(context, pages, singles, 2..2, emptyList(), whole, false, PageFit.SCREEN, viewport).single()
         assertSameEntry(drawn, preload)
         val loader = loader(backgroundScope)
         val preloaded = load(loader, preload)
@@ -59,14 +60,14 @@ class PagePreloadTest {
 
     @Test fun aTrimmedPageIsPreloadedAsTheReaderDrawsIt() {
         val drawn = pagedRequest(context, pages.images[2], pages.headers, PageRegion(CropAxes.ALL, 0, false))
-        val preload = pagedPreloads(context, pages, singles, 2..2, emptyList(), trimmed, false, Scale.FIT, viewport).single()
+        val preload = pagedPreloads(context, pages, singles, 2..2, emptyList(), trimmed, false, PageFit.SCREEN, viewport).single()
         assertSameEntry(drawn, preload)
     }
 
     @Test fun aHalfPageIsPreloadedAsTheReaderDrawsIt() {
         val layout = ReaderLayout(listOf(listOf(0), listOf(1), listOf(1), listOf(2)), listOf(0, 1, 2, 0))
         val drawn = pagedRequest(context, pages.images[1], pages.headers, PageRegion(null, 2, true))
-        assertSameEntry(drawn, pagedPreloads(context, pages, layout, 2..2, emptyList(), whole, true, Scale.FIT, viewport).single())
+        assertSameEntry(drawn, pagedPreloads(context, pages, layout, 2..2, emptyList(), whole, true, PageFit.SCREEN, viewport).single())
     }
 
     @Test fun aSliceIsPreloadedAsTheColumnDrawsIt() {

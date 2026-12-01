@@ -611,7 +611,7 @@ private fun Pages(
                 if (imagesBlocked) return@LaunchedEffect
                 // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
                 snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->
-                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, if (fit == PageFit.SCREEN) Scale.FIT else Scale.FILL, viewport).forEach { loader.enqueue(it) }
+                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, fit, viewport).forEach { loader.enqueue(it) }
                 }
             }
             slider = layout.screenOf(page)
