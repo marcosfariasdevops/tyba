@@ -49,43 +49,61 @@ class TapZonesTest {
     }
 
     @Test fun everyLayoutMirrorsInRightToLeft() {
-        for (z in TapZones.entries) for (x in GRID) for (y in GRID) {
-            assertEquals(z.at(LTR, x, y), z.at(RTL, 1 - x, y), "$z at $x,$y")
+        for (z in TapZones.entries) {
+            for (x in GRID) {
+                for (y in GRID) {
+                    assertEquals(z.at(LTR, x, y), z.at(RTL, 1 - x, y), "$z at $x,$y")
+                }
+            }
         }
     }
 
     @Test fun invertedSwapsEdgesAndOffNeverTurns() {
-        for (x in GRID) for (y in GRID) {
-            val edges = TapZones.EDGES.at(LTR, x, y)
-            val swapped = when (edges) {
-                PREV -> NEXT
-                NEXT -> PREV
-                MENU -> MENU
+        for (x in GRID) {
+            for (y in GRID) {
+                val edges = TapZones.EDGES.at(LTR, x, y)
+                val swapped = when (edges) {
+                    TapAction.PREVIOUS -> NEXT
+                    TapAction.NEXT -> PREV
+                    TapAction.MENU -> MENU
+                }
+                assertEquals(swapped, TapZones.INVERTED.at(LTR, x, y))
+                assertEquals(MENU, TapZones.OFF.at(LTR, x, y))
             }
-            assertEquals(swapped, TapZones.INVERTED.at(LTR, x, y))
-            assertEquals(MENU, TapZones.OFF.at(LTR, x, y))
         }
     }
 
     @Test fun aColumnScrollsOnItsTopAndBottomThirdsWhateverTheLayout() {
-        for (z in listOf(TapZones.EDGES, TapZones.L_SHAPED, TapZones.KINDLE, TapZones.LEFT_RIGHT)) for (x in GRID) {
-            assertEquals(PREV, z.at(ReadingMode.VERTICAL, x, 0.1f), "$z top")
-            assertEquals(MENU, z.at(ReadingMode.VERTICAL, x, 0.5f), "$z middle")
-            assertEquals(NEXT, z.at(ReadingMode.VERTICAL, x, 0.9f), "$z bottom")
+        for (z in listOf(TapZones.EDGES, TapZones.L_SHAPED, TapZones.KINDLE, TapZones.LEFT_RIGHT)) {
+            for (x in GRID) {
+                assertEquals(PREV, z.at(ReadingMode.VERTICAL, x, 0.1f), "$z top")
+                assertEquals(MENU, z.at(ReadingMode.VERTICAL, x, 0.5f), "$z middle")
+                assertEquals(NEXT, z.at(ReadingMode.VERTICAL, x, 0.9f), "$z bottom")
+            }
         }
     }
 
     @Test fun theRegionsCoverTheWindowExactlyOnce() {
-        for (z in TapZones.entries) for (m in ReadingMode.entries) for (x in GRID) for (y in GRID) {
-            val hits = tapRegions(z, m).filter { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
-            assertEquals(1, hits.size, "$z $m at $x,$y")
-            assertEquals(tapAction(z, m, x, y), hits.single().action, "$z $m at $x,$y")
+        for (z in TapZones.entries) {
+            for (m in ReadingMode.entries) {
+                for (x in GRID) {
+                    for (y in GRID) {
+                        val hits = tapRegions(z, m).filter { x >= it.left && x < it.right && y >= it.top && y < it.bottom }
+                        assertEquals(1, hits.size, "$z $m at $x,$y")
+                        assertEquals(tapAction(z, m, x, y), hits.single().action, "$z $m at $x,$y")
+                    }
+                }
+            }
         }
     }
 
     @Test fun everyRegionLiesInsideTheWindow() {
-        for (z in TapZones.entries) for (m in ReadingMode.entries) for (r in tapRegions(z, m)) {
-            assertTrue(0f <= r.left && r.left < r.right && r.right <= 1f && 0f <= r.top && r.top < r.bottom && r.bottom <= 1f, "$z $m $r")
+        for (z in TapZones.entries) {
+            for (m in ReadingMode.entries) {
+                for (r in tapRegions(z, m)) {
+                    assertTrue(0f <= r.left && r.left < r.right && r.right <= 1f && 0f <= r.top && r.top < r.bottom && r.bottom <= 1f, "$z $m $r")
+                }
+            }
         }
     }
 
