@@ -22,7 +22,7 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
     /** The comic chapter open in the reader, which covers the app while it is set (ADR 0069). */
     var reading by mutableStateOf<PlayItem?>(null)
 
-    /** The page the open comic chapter starts on when it was opened from a bookmark; null starts where history left it (ADR 0133). */
+    /** The page the open comic chapter starts on: from a bookmark (ADR 0133), or its last page when the reader went back past the first page of the next chapter (ADR 0096); null starts where history left it. */
     var readingStartPage by mutableStateOf<Int?>(null)
 
     /** The book entry open in the book reader, which covers the app while it is set (ADR 0124). */
