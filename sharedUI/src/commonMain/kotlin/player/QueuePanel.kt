@@ -157,7 +157,7 @@ fun QueuePanel(
                     Box(reorder.shift(e.id)) {
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
-                                item, { onPlay(e) }, Modifier.itemMotion(this).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                item, { onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                 status = if (isNow) {
                                     stringResource(Res.string.queue_now_playing)
                                 } else if (i == pointer + 1 && pointer >= 0) {

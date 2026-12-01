@@ -298,7 +298,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                                             player.open(item)
                                         }
                                     },
-                                    Modifier.itemMotion(this).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                    Modifier.itemMotion(this@items).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
                                     actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                                     queueActions = false,
                                     thumbnail = l.thumbnail,
