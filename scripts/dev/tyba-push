@@ -4,7 +4,7 @@
 set -eu
 tok=$(printf 'protocol=http\nhost=localhost:3000\n\n' | git credential fill | sed -n 's/^password=//p')
 ci_running() {
-  curl -sf -H "Authorization: token $tok" "http://localhost:3000/api/v1/repos/marcosfariasdev/tyba/actions/tasks" \
+  curl -sf -H "Authorization: token $tok" "http://localhost:3000/api/v1/repos/tyba/tyba/actions/tasks" \
     | python3 -c "import json,sys; sys.exit(0 if any(t['status'] in ('running','waiting','blocked') for t in json.load(sys.stdin)['workflow_runs']) else 1)"
 }
 exec 9>/tmp/tyba-gradle.lock
