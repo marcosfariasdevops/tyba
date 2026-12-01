@@ -37,6 +37,8 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.ShotsPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.card
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
@@ -522,7 +524,9 @@ class Journey {
                 repeat(2) { System.gc() }
                 val heap = (rt.totalMemory() - rt.freeMemory()) / BYTES_PER_MB
                 val rssKb = File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmRSS:") }?.filter(Char::isDigit)?.toLongOrNull()
-                val line = "$heap MB, resident ${rssKb?.let { it * KB / BYTES_PER_MB } ?: "?"} MB"
+                // why: the app's image loader is the process-wide singleton; its memory cache holds every decoded thumbnail and page
+                val images = SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache
+                val line = "$heap MB, resident ${rssKb?.let { it * KB / BYTES_PER_MB } ?: "?"} MB, image cache ${images?.size?.div(BYTES_PER_MB) ?: 0} MB in ${images?.keys?.size ?: 0} images"
                 heaps[need()] = line
                 log("      heap ${need()}: $line")
             }

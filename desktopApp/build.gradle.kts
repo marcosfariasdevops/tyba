@@ -35,6 +35,8 @@ dependencies {
     // why: gives the test the lifecycle API to run App under a RESUMED lifecycle owner (the test host never starts one)
     testImplementation(libs.navigation.compose)
     testImplementation(libs.sqlite.bundled)
+    // why: a journey's heap step reads the size of the app's image memory cache
+    testImplementation(libs.coil.compose)
     // why: the shots seed signs the fake-channel extension with a throwaway Ed25519 key
     testImplementation(libs.bouncycastle)
 }
