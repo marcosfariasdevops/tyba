@@ -87,7 +87,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,6 +177,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zone_menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zone_next
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zone_previous
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -478,8 +483,27 @@ private fun Pages(
         }
     }
 
+    val nextLabel = stringResource(Res.string.reader_tap_zone_next)
+    val previousLabel = stringResource(Res.string.reader_tap_zone_previous)
+    val menuLabel = stringResource(Res.string.reader_tap_zone_menu)
     BoxWithConstraints(
-        Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+        // why: the tap zones are gestures; screen readers get the same three moves as actions, in reading order
+        Modifier.fillMaxSize().semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(nextLabel) {
+                    moves.turn(1)
+                    true
+                },
+                CustomAccessibilityAction(previousLabel) {
+                    moves.turn(-1)
+                    true
+                },
+                CustomAccessibilityAction(menuLabel) {
+                    toggleChrome()
+                    true
+                },
+            )
+        }.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
             val volume = when (e.key) {
                 Key.VolumeUp -> true
                 Key.VolumeDown -> false
