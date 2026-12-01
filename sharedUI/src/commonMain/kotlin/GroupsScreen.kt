@@ -326,10 +326,10 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                             ).joinToString(" · ")
                             val move: (Int) -> Unit = { by -> scope.launch { library.moveGroup(g.id, i + by) } }
                             val trailing: @Composable () -> Unit = {
-                                DragGrip(reorder.handle(groupKey(g), columns == 1), reorder.dragged == groupKey(g))
+                                DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                                 GroupMenu(onEdit = { onEdit(g.id) }, onChannels = { channelsOf = g }, onDelete = { onDelete(g) })
                             }
-                            Box(reorder.shift(groupKey(g))) {
+                            Box(Modifier.reorderShift(reorder, groupKey(g))) {
                                 GroupEntry(
                                     d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
                                     stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
@@ -414,10 +414,10 @@ private fun GroupEntry(
     total: Int,
     clickLabel: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     dimmed: Boolean = false,
     icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
     selected: Boolean = false,
-    modifier: Modifier = Modifier,
     moveActions: List<CustomAccessibilityAction> = emptyList(),
     trailing: @Composable () -> Unit,
 ) {

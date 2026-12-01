@@ -60,6 +60,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberLazyReorder
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderHandle
+import io.gitlab.marcosfariasdev.tyba.sharedui.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
@@ -154,7 +156,7 @@ fun QueuePanel(
                     val item = remember(e) { e.toPlayItem() }
                     val move: (Int) -> Unit = { by -> scope.launch { library.moveInQueue(e.id, i + by) } }
                     val isNow = e.current && playing != null && e.itemId == playing.itemId && e.source == playing.source
-                    Box(reorder.shift(e.id)) {
+                    Box(Modifier.reorderShift(reorder, e.id)) {
                         SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                             MediaRow(
                                 item, { onPlay(e) }, Modifier.itemMotion(this@itemsIndexed).moveKeys(i > 0, i < entries.lastIndex, move).then(if (i <= pointer && !isNow) Modifier.alpha(PLAYED_ALPHA) else Modifier),
@@ -169,7 +171,7 @@ fun QueuePanel(
                                 actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
                                 queueActions = false,
                                 thumbnail = thumbnail,
-                                trailing = { DragGrip(reorder.handle(e.id, lockX = true), reorder.dragged == e.id) },
+                                trailing = { DragGrip(reorder.dragged == e.id, Modifier.reorderHandle(reorder, e.id, lockX = true)) },
                                 moveActions = moveActions(i > 0, i < entries.lastIndex, move),
                             )
                         }

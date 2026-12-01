@@ -288,7 +288,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                         val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
                         val move: (Int) -> Unit = { by -> scope.launch { library.moveInQueue(e.id, i + by) } }
-                        Box(reorder.shift(e.id)) {
+                        Box(Modifier.reorderShift(reorder, e.id)) {
                             SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
                                 MediaRow(
                                     item,
@@ -303,7 +303,7 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                                     queueActions = false,
                                     thumbnail = l.thumbnail,
                                     large = l.cardRows,
-                                    trailing = { DragGrip(reorder.handle(e.id, l.columns == 1), reorder.dragged == e.id) },
+                                    trailing = { DragGrip(reorder.dragged == e.id, Modifier.reorderHandle(reorder, e.id, l.columns == 1)) },
                                     moveActions = moveActions(i > 0, i < entries.lastIndex, move),
                                 )
                             }

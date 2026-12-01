@@ -120,11 +120,11 @@ internal fun <T : Any> ReorderableItems(items: List<T>, onCommit: (List<T>) -> U
 
 /** The grip of a [ReorderableItems] row. */
 @Composable
-internal fun DragGrip(reorder: RowReorder) = DragGrip(reorder.handle, reorder.dragging)
+internal fun DragGrip(reorder: RowReorder) = DragGrip(reorder.dragging, reorder.handle)
 
-/** A 48dp grip that carries [handle]; it is a picture, since the move is also an action of the row ([moveActions]). */
+/** A 48dp grip that carries the drag handle [modifier]; it is a picture, since the move is also an action of the row ([moveActions]). */
 @Composable
-internal fun DragGrip(handle: Modifier, dragging: Boolean) = Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
+internal fun DragGrip(dragging: Boolean, modifier: Modifier = Modifier) = Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
     Icon(Icons.Default.DragHandle, null, Modifier.alpha(if (dragging) 1f else 0.8f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -151,30 +151,20 @@ internal class LazyReorder(private val slots: () -> List<RowSlot>, private val o
         private set
     private var offset by mutableStateOf(Offset.Zero)
 
-    /** The grip of the row [key]; [lockX] keeps a single-column list's row in its column. */
-    fun handle(key: Any, lockX: Boolean): Modifier = Modifier.pointerInput(key, lockX) {
-        detectDragGestures(
-            onDragStart = {
-                dragged = key
-                offset = Offset.Zero
-            },
-            onDragEnd = ::drop,
-            onDragCancel = ::reset,
-        ) { change, delta ->
-            change.consume()
-            offset += if (lockX) Offset(0f, delta.y) else delta
-        }
+    internal fun start(key: Any) {
+        dragged = key
+        offset = Offset.Zero
     }
 
-    /** Lifts the row [key] over the others and moves it with the grip. */
-    fun shift(key: Any): Modifier = if (dragged == key) {
-        Modifier.zIndex(1f).graphicsLayer {
-            translationX = offset.x
-            translationY = offset.y
-        }
-    } else {
-        Modifier
+    internal fun dragBy(delta: Offset) {
+        offset += delta
     }
+
+    internal fun translation(key: Any): Offset? = if (dragged == key) offset else null
+
+    internal fun end() = drop()
+
+    internal fun cancel() = reset()
 
     private fun drop() {
         val from = dragged
@@ -189,6 +179,29 @@ internal class LazyReorder(private val slots: () -> List<RowSlot>, private val o
         dragged = null
         offset = Offset.Zero
     }
+}
+
+/** The grip of the row [key] of [reorder]; [lockX] keeps a single-column list's row in its column. */
+internal fun Modifier.reorderHandle(reorder: LazyReorder, key: Any, lockX: Boolean): Modifier = pointerInput(key, lockX) {
+    detectDragGestures(
+        onDragStart = { reorder.start(key) },
+        onDragEnd = reorder::end,
+        onDragCancel = reorder::cancel,
+    ) { change, delta ->
+        change.consume()
+        reorder.dragBy(if (lockX) Offset(0f, delta.y) else delta)
+    }
+}
+
+/** Lifts the row [key] over the others while [reorder] drags it, and moves it with the grip. */
+internal fun Modifier.reorderShift(reorder: LazyReorder, key: Any): Modifier = if (reorder.dragged == key) {
+    zIndex(1f).graphicsLayer {
+        val t = reorder.translation(key) ?: Offset.Zero
+        translationX = t.x
+        translationY = t.y
+    }
+} else {
+    this
 }
 
 @Composable
