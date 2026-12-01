@@ -83,14 +83,18 @@ class Media3Engine(private val context: Context) : PlayerEngine {
     private var controller: ListenableFuture<MediaController>? = null
     private val sessionListeners = mutableSetOf<Player.Listener>()
 
-    // why: ADR 0132, a progressive video stream from the web is read through this disk cache, so the seek bar's preview decodes frames from
-    // what playback downloaded instead of asking the network again; one cache per folder and process, and the engine is one per process
+    // why: ADR 0132 and 0143, a progressive video stream or the segments of an HLS or DASH source from the web are read through this disk
+    // cache, so the seek bar's preview decodes frames from what playback downloaded instead of asking the network again; one cache per
+    // folder and process, and the engine is one per process
     private val cacheOnce = lazy { SimpleCache(File(context.cacheDir, "playback"), LeastRecentlyUsedCacheEvictor(PREVIEW_CACHE_BYTES), StandaloneDatabaseProvider(context)) }
     val cache: SimpleCache by cacheOnce
 
-    /** The loaded progressive video stream the preview may read (from [cache] for a web URL, the file itself otherwise); null for any other source. */
-    @Volatile var previewUrl: String? = null
+    /** What the seek bar's preview may read for the loaded source; null when it shows no frame. */
+    @Volatile internal var preview: PreviewSource? = null
         private set
+
+    /** The loaded source is HLS or DASH whose segments go through [cache], so [publish] keeps [preview] on the player's latest manifest. */
+    private var segmented = false
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -184,12 +188,18 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         source.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = DefaultDataSource.Factory(context, http)
         val factory = DefaultMediaSourceFactory(upstream)
-        val previewable = source.kind == StreamKind.PROGRESSIVE && !source.live && !source.audioOnly
-        previewUrl = source.url.takeIf { previewable }
-        val videoFactory = if (previewable && isWebUrl(source.url)) {
-            DefaultMediaSourceFactory(CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR))
-        } else {
-            factory
+        val video = !source.live && !source.audioOnly
+        val progressive = video && source.kind == StreamKind.PROGRESSIVE
+        segmented = video && (source.kind == StreamKind.HLS || source.kind == StreamKind.DASH) && isWebUrl(source.url)
+        preview = if (progressive) PreviewSource.Stream(source.url) else null
+        val videoFactory = when {
+            progressive && isWebUrl(source.url) -> DefaultMediaSourceFactory(
+                CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
+            )
+
+            segmented -> DefaultMediaSourceFactory(WriteThroughDataSource(cache, upstream))
+
+            else -> factory
         }
         val item = MediaItem.Builder()
             .setUri(source.url)
@@ -259,7 +269,8 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun stop() {
         rendered = false
-        previewUrl = null
+        segmented = false
+        preview = null
         exo.stop()
         exo.clearMediaItems()
         publish()
@@ -355,6 +366,13 @@ class Media3Engine(private val context: Context) : PlayerEngine {
         if (cacheOnce.isInitialized()) cache.release()
     }
 
+    private fun followManifest() {
+        val manifest = exo.currentManifest ?: return
+        val playing = exo.videoFormat?.id
+        val now = preview
+        if (now !is PreviewSource.Segments || now.manifest !== manifest || now.playing != playing) preview = PreviewSource.Segments(manifest, playing)
+    }
+
     private fun trackList(type: Int): Pair<List<Track>, String?> {
         val out = mutableListOf<Track>()
         var selected: String? = null
@@ -373,6 +391,7 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     private fun publish() {
         if (released) return
+        if (segmented) followManifest()
         val loaded = exo.mediaItemCount > 0
         val st = exo.playbackState
         if (st == Player.STATE_ENDED && loaded) {
@@ -430,4 +449,13 @@ class Media3Engine(private val context: Context) : PlayerEngine {
             stats = stats,
         )
     }
+}
+
+/** What the seek bar's preview reads for a source (ADR 0132, 0143). */
+internal sealed interface PreviewSource {
+    /** A progressive video stream: from the playback cache for a web URL, the file itself otherwise. */
+    data class Stream(val url: String) : PreviewSource
+
+    /** An HLS or DASH source: the player's latest [manifest] (an HlsManifest or a DashManifest) and the id of the video format [playing]. */
+    class Segments(val manifest: Any, val playing: String?) : PreviewSource
 }
