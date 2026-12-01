@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -84,9 +85,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -285,75 +288,90 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
 
                 groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
 
-                else -> LazyVerticalGrid(
-                    GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = FabClearance),
-                ) {
-                    if (categories.isNotEmpty()) {
-                        item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), 0.dp) }
-                        if (groups.isEmpty()) {
-                            item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(
-                                    stringResource(Res.string.groups_yours_none),
-                                    Modifier.padding(vertical = Spacing.xs),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                else -> {
+                    val columns = LayoutScreen.GROUPS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)
+                    val gridState = rememberLazyGridState()
+                    val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
+                        val to = groups.indexOfFirst { groupKey(it) == onto }
+                        val id = groups.firstOrNull { groupKey(it) == from }?.id
+                        if (id != null && to >= 0) scope.launch { library.moveGroup(id, to) }
                     }
-                    itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
-                        val count = all.countOf(g.id)
-                        val typeNames = g.types.map { stringResource(typeLabel(it)) }
-                        val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
-                        val summary = listOfNotNull(
-                            g.rule?.let { stringResource(Res.string.groups_rule_summary, it.text) },
-                            if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
-                            if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
-                        ).joinToString(" · ")
-                        val trailing: @Composable () -> Unit = {
-                            ReorderButtons(i > 0, i < groups.lastIndex, { scope.launch { library.moveGroup(g.id, i - 1) } }, { scope.launch { library.moveGroup(g.id, i + 1) } })
-                            GroupMenu(onEdit = { onEdit(g.id) }, onChannels = { channelsOf = g }, onDelete = { onDelete(g) })
-                        }
-                        GroupEntry(
-                            d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
-                            stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
-                        )
-                    }
-                    if (categories.isNotEmpty()) {
-                        item(key = "h/categories", span = { GridItemSpan(maxLineSpan) }) {
-                            Column {
-                                SectionHeader(stringResource(Res.string.groups_categories), 0.dp)
-                                Text(
-                                    stringResource(Res.string.groups_categories_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        gridItems(categories, key = { it.id }) { c ->
-                            val count = all.countOf(c.id)
-                            val name = categoryLabelOrSourceName(c.name)
-                            val isHidden = c.autoCategory in hidden
-                            GroupEntry(
-                                d.list, name, channelsLabel(false, count), if (isHidden) stringResource(Res.string.groups_category_hidden) else "",
-                                all.membersOf(c.id), count, stringResource(Res.string.groups_category_channels), { channelsOf = c },
-                                dimmed = isHidden,
-                                icon = categoryIcon(c.name),
-                                trailing = {
-                                    CategoryMenu(
-                                        isHidden,
-                                        onHide = { scope.launch { library.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) } },
-                                        onCopy = {
-                                            scope.launch {
-                                                notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))
-                                            }
-                                        },
-                                        onChannels = { channelsOf = c },
+                    LazyVerticalGrid(
+                        GridCells.Fixed(columns),
+                        Modifier.fillMaxSize(),
+                        gridState,
+                        contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = FabClearance),
+                    ) {
+                        if (categories.isNotEmpty()) {
+                            item(key = "h/groups", span = { GridItemSpan(maxLineSpan) }) { SectionHeader(stringResource(Res.string.groups_yours), 0.dp) }
+                            if (groups.isEmpty()) {
+                                item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
+                                    Text(
+                                        stringResource(Res.string.groups_yours_none),
+                                        Modifier.padding(vertical = Spacing.xs),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                },
-                            )
+                                }
+                            }
+                        }
+                        itemsIndexed(groups, key = { _, g -> groupKey(g) }) { i, g ->
+                            val count = all.countOf(g.id)
+                            val typeNames = g.types.map { stringResource(typeLabel(it)) }
+                            val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
+                            val summary = listOfNotNull(
+                                g.rule?.let { stringResource(Res.string.groups_rule_summary, it.text) },
+                                if (typeNames.isEmpty()) null else stringResource(Res.string.groups_types_summary, typeNames.joinToString()),
+                                if (sourceNames.isEmpty()) null else stringResource(Res.string.groups_sources_summary, sourceNames.joinToString()),
+                            ).joinToString(" · ")
+                            val move: (Int) -> Unit = { by -> scope.launch { library.moveGroup(g.id, i + by) } }
+                            val trailing: @Composable () -> Unit = {
+                                DragGrip(reorder.handle(groupKey(g), columns == 1), reorder.dragged == groupKey(g))
+                                GroupMenu(onEdit = { onEdit(g.id) }, onChannels = { channelsOf = g }, onDelete = { onDelete(g) })
+                            }
+                            Box(reorder.shift(groupKey(g))) {
+                                GroupEntry(
+                                    d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
+                                    stringResource(Res.string.groups_edit), { onEdit(g.id) }, trailing = trailing,
+                                    modifier = Modifier.moveKeys(i > 0, i < groups.lastIndex, move),
+                                    moveActions = moveActions(i > 0, i < groups.lastIndex, move),
+                                )
+                            }
+                        }
+                        if (categories.isNotEmpty()) {
+                            item(key = "h/categories", span = { GridItemSpan(maxLineSpan) }) {
+                                Column {
+                                    SectionHeader(stringResource(Res.string.groups_categories), 0.dp)
+                                    Text(
+                                        stringResource(Res.string.groups_categories_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            gridItems(categories, key = { it.id }) { c ->
+                                val count = all.countOf(c.id)
+                                val name = categoryLabelOrSourceName(c.name)
+                                val isHidden = c.autoCategory in hidden
+                                GroupEntry(
+                                    d.list, name, channelsLabel(false, count), if (isHidden) stringResource(Res.string.groups_category_hidden) else "",
+                                    all.membersOf(c.id), count, stringResource(Res.string.groups_category_channels), { channelsOf = c },
+                                    dimmed = isHidden,
+                                    icon = categoryIcon(c.name),
+                                    trailing = {
+                                        CategoryMenu(
+                                            isHidden,
+                                            onHide = { scope.launch { library.setCategoryHidden(checkNotNull(c.autoCategory), !isHidden) } },
+                                            onCopy = {
+                                                scope.launch {
+                                                    notices.show(getString(Res.string.groups_category_copied, library.copyCategoryToGroup(c.id, name).name))
+                                                }
+                                            },
+                                            onChannels = { channelsOf = c },
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -383,6 +401,9 @@ private fun channelsLabel(allChannels: Boolean, count: Int): String = when {
 
 private const val SHOWN_AVATARS = 4
 
+// why: a category's id is a row id of the same table as a group's, so the grid's keys tell the two apart
+private fun groupKey(g: Group) = "group/${g.id}"
+
 @Composable
 private fun GroupEntry(
     list: Boolean,
@@ -396,6 +417,8 @@ private fun GroupEntry(
     dimmed: Boolean = false,
     icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
     selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    moveActions: List<CustomAccessibilityAction> = emptyList(),
     trailing: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -412,7 +435,10 @@ private fun GroupEntry(
     if (list) {
         ListItem(
             headlineContent = { Text(name, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("group-row").fillMaxWidth().semantics { this.selected = selected }.background(tone)
+            modifier = modifier.testTag("group-row").fillMaxWidth().semantics {
+                this.selected = selected
+                customActions = moveActions
+            }.background(tone)
                 .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
             supportingContent = {
                 Column(fade) {
@@ -434,7 +460,10 @@ private fun GroupEntry(
         )
     } else {
         Column(
-            Modifier.testTag("group-card").semantics { this.selected = selected }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
+            modifier.testTag("group-card").semantics {
+                this.selected = selected
+                customActions = moveActions
+            }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
                 .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick).padding(Spacing.sm),
         ) {
             val ring = MaterialTheme.colorScheme.surfaceContainerHigh

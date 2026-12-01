@@ -280,33 +280,33 @@ private fun QueueSection(library: Library, width: Dp, bar: SectionBar) {
                 val playedRows = entries.take(if (pointerIsCurrent) pointer else pointer + 1)
                 val upNextRows = entries.upNext()
                 val indexOf = remember(entries) { entries.withIndex().associate { (i, e) -> e.id to i } }
+                val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
+                    indexOf[onto]?.let { to -> scope.launch { library.moveInQueue(from as Long, to) } }
+                }
                 fun LazyGridScope.queueRows(l: GridLayout, rows: List<QueueEntry>, dim: Boolean) {
                     items(rows, key = { it.id }) { e ->
                         val i = indexOf.getValue(e.id)
                         val item = remember(e) { e.toPlayItem() }
-                        SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
-                            MediaRow(
-                                item,
-                                {
-                                    scope.launch {
-                                        library.playFromQueue(e.id)
-                                        player.open(item)
-                                    }
-                                },
-                                Modifier.itemMotion(this).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
-                                actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
-                                queueActions = false,
-                                thumbnail = l.thumbnail,
-                                large = l.cardRows,
-                                trailing = {
-                                    ReorderButtons(
-                                        canUp = i > 0,
-                                        canDown = i < entries.lastIndex,
-                                        onUp = { scope.launch { library.moveInQueue(e.id, i - 1) } },
-                                        onDown = { scope.launch { library.moveInQueue(e.id, i + 1) } },
-                                    )
-                                },
-                            )
+                        val move: (Int) -> Unit = { by -> scope.launch { library.moveInQueue(e.id, i + by) } }
+                        Box(reorder.shift(e.id)) {
+                            SwipeToRemove({ removeWithUndo(library, notices, scope, e, i, removed, undo) }) {
+                                MediaRow(
+                                    item,
+                                    {
+                                        scope.launch {
+                                            library.playFromQueue(e.id)
+                                            player.open(item)
+                                        }
+                                    },
+                                    Modifier.itemMotion(this).moveKeys(i > 0, i < entries.lastIndex, move).then(if (dim) Modifier.alpha(PLAYED_ALPHA) else Modifier),
+                                    actions = listOf(ItemAction(stringResource(Res.string.queue_remove), Icons.Default.Close) { scope.launch { library.removeFromQueue(e.id) } }),
+                                    queueActions = false,
+                                    thumbnail = l.thumbnail,
+                                    large = l.cardRows,
+                                    trailing = { DragGrip(reorder.handle(e.id, l.columns == 1), reorder.dragged == e.id) },
+                                    moveActions = moveActions(i > 0, i < entries.lastIndex, move),
+                                )
+                            }
                         }
                     }
                 }

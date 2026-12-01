@@ -158,7 +158,6 @@ private fun PickedLanguages(picked: List<String>, tagPrefix: String, onChange: (
         },
     ) {
         Checkbox(true, null, enabled = removable)
-        ReorderButtons(reorder.index > 0, reorder.index < reorder.last, { reorder.move(-1) }, { reorder.move(1) })
         DragGrip(reorder)
     }
 }
