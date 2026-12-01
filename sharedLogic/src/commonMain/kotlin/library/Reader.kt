@@ -101,6 +101,7 @@ public fun workReadingModePref(source: String, seriesId: String): Pref<ReadingMo
 public val WorkReaderPrefs: List<Pref<*>> = listOf(
     PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, FirstPageAlonePref, ReaderBackgroundPref, PageChipPref, TapZonesPref, SkipReadPref,
     SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref,
+    ReaderOrientationPref, VolumeKeysPref,
     BookFlowPref, BookFontPref, BookTextSizePref, BookLineSpacingPref, BookMarginsPref, BookThemePref,
 )
 

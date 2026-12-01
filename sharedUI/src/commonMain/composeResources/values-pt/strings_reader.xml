@@ -104,6 +104,16 @@
     <string name="reader_fullscreen_hint">Esconde as barras do sistema no Android e ocupa a tela toda no desktop</string>
     <string name="reader_fullscreen_enter">Entrar em tela cheia</string>
     <string name="reader_fullscreen_exit">Sair da tela cheia</string>
+    <string name="reader_orientation">Orientação</string>
+    <string name="reader_orientation_hint">Trava a tela enquanto um capítulo está aberto</string>
+    <string name="reader_orientation_system">Sistema</string>
+    <string name="reader_orientation_portrait">Retrato</string>
+    <string name="reader_orientation_landscape">Paisagem</string>
+    <string name="reader_volume_keys">Teclas de volume</string>
+    <string name="reader_volume_keys_hint">Passa as páginas com as teclas de volume; elas seguem mudando o volume enquanto algo toca</string>
+    <string name="reader_volume_keys_off">Desligado</string>
+    <string name="reader_volume_keys_on">Baixo avança</string>
+    <string name="reader_volume_keys_inverted">Cima avança</string>
     <string name="reader_bookmark_add">Marcar esta página</string>
     <string name="reader_bookmark_remove">Remover a marcação desta página</string>
     <string name="reader_page_save">Salvar página</string>

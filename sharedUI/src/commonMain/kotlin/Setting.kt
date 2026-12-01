@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
@@ -70,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeBlockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gesturePref
@@ -368,6 +370,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_grayscale_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_invert_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_section_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_skip_read
@@ -377,6 +381,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_split_wide_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_start_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ryd_enable
@@ -514,6 +520,8 @@ internal class Setting private constructor(
         val readerMode = add(SettingsSection.READER_READING, Res.string.reader_mode, pref = ReadingModePref)
         val readerTapZones = add(SettingsSection.READER_READING, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, pref = TapZonesPref)
         val readerSkipRead = add(SettingsSection.READER_READING, Res.string.reader_skip_read, Res.string.reader_skip_read_hint, pref = SkipReadPref)
+        val readerVolumeKeys = add(SettingsSection.READER_READING, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, pref = VolumeKeysPref, androidOnly = true)
+        val readerOrientation = add(SettingsSection.READER_READING, Res.string.reader_orientation, Res.string.reader_orientation_hint, pref = ReaderOrientationPref, androidOnly = true)
         val readerPerGroup = add(SettingsSection.READER_READING, Res.string.series_volume_per_group, Res.string.series_volume_per_group_hint, pref = VolumeBlockPref)
         val readerGap = add(SettingsSection.READER_LAYOUT, Res.string.reader_gap, pref = PageGapPref)
         val readerPerScreen = add(SettingsSection.READER_LAYOUT, Res.string.reader_per_screen, pref = PagesPerScreenPref)

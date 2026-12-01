@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
 import kotlinx.coroutines.flow.StateFlow
 
 /** How the player's window shows. Desktop: the window's fullscreen placement. Android: landscape immersive, and picture-in-picture. */
@@ -9,6 +10,9 @@ interface WindowMode {
 
     /** What the comic reader's fullscreen does (ADR 0133): the player's fullscreen, unless the platform has a gentler one. Android hides the system bars and leaves the orientation alone. */
     fun setImmersive(on: Boolean) = setFullscreen(on)
+
+    /** Android: holds the reader's orientation while a chapter is open; null gives the device its rotation back. The player's fullscreen still wins while it is on. Desktop: nothing. */
+    fun setReaderOrientation(orientation: ReaderOrientation?) {}
 
     /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. */
     val inPictureInPicture: StateFlow<Boolean>

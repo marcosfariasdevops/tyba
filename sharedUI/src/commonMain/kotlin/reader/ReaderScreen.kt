@@ -114,12 +114,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
@@ -136,6 +138,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
@@ -210,12 +213,19 @@ internal fun ReaderScreen(player: PlayerUi) {
     }
     // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0136)
     ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
+    // why: Android holds the orientation only while a chapter is open (the player's own fullscreen still wins); the device rotates freely again on leaving
+    val orientation = rememberReaderPref(library, ReaderOrientationPref, chapter).value
+    DisposableEffect(windowMode, orientation) {
+        windowMode.setReaderOrientation(orientation)
+        onDispose { windowMode.setReaderOrientation(null) }
+    }
     // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             ReaderChapter(
                 player.library,
                 player.platform.pageActions,
+                { player.platform.engine.state.value.playing },
                 chapter,
                 player.readingStartPage,
                 onOpen = { item, startPage ->
@@ -230,7 +240,7 @@ internal fun ReaderScreen(player: PlayerUi) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
+private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: () -> Boolean, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
@@ -288,7 +298,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
         val readMode = mode
         when {
             ready != null && readMode != null && seriesKnown ->
-                Pages(library, actions, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
+                Pages(library, actions, mediaPlaying, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.reader_cannot_open)) }
 
@@ -341,6 +351,7 @@ private const val PRELOAD_AHEAD = 3
 private fun Pages(
     library: Library,
     actions: PageActions,
+    mediaPlaying: () -> Boolean,
     chapter: PlayItem,
     ready: ChapterLoad.Ready,
     mode: ReadingMode,
@@ -383,6 +394,7 @@ private fun Pages(
     val invert = rememberReaderPref(library, InvertColorsPref, chapter).value
     val dim = rememberReaderPref(library, PageDimPref, chapter).value
     val fullscreen = rememberReaderPref(library, ReaderFullscreenPref, chapter)
+    val volumeKeys = rememberReaderPref(library, VolumeKeysPref, chapter).value
     // why: what a request found of a page's borders; it lands from a Coil thread, so the layout is drawn again once it is known
     val cropped = remember(pages) { mutableStateMapOf<Int, PageSize>() }
     val scanned = { i: Int, scan: PageScan ->
@@ -468,6 +480,17 @@ private fun Pages(
 
     BoxWithConstraints(
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+            val volume = when (e.key) {
+                Key.VolumeUp -> true
+                Key.VolumeDown -> false
+                else -> null
+            }
+            if (volume != null) {
+                // why: both edges of the key are taken, or the system would still adjust the volume on the release
+                val step = volumeKeyTurn(volumeKeys, volume, mediaPlaying()) ?: return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) moves.turn(step)
+                return@onPreviewKeyEvent true
+            }
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val visualNext = if (rtl) Key.DirectionLeft else Key.DirectionRight
             val visualBack = if (rtl) Key.DirectionRight else Key.DirectionLeft

@@ -142,3 +142,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0136](0136-reader-brightness.md) | Reader brightness is Levels' session level, not a reader setting | Accepted |
 | [0137](0137-description-arrow-ends-the-channel-row.md) | The description's arrow ends the channel row on the video page | Accepted |
 | [0138](0138-tap-zone-layouts-and-the-zones-overlay.md) | Tap-zone layouts and the zones overlay | Accepted |
+| [0139](0139-reader-orientation-and-volume-keys.md) | Reader orientation lock and volume-key paging (Android) | Accepted |
