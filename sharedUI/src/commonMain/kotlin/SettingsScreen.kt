@@ -129,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_paired
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_section_this
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_manual
@@ -258,6 +259,7 @@ internal enum class SettingsSection(val category: SettingsCategory, val title: S
     TRACKERS(SettingsCategory.TRACKERS, Res.string.trackers_title),
     ARCHIVE(SettingsCategory.DOWNLOADS, Res.string.downloads_section_archive),
     MANUAL(SettingsCategory.DOWNLOADS, Res.string.downloads_section_manual),
+    CHAPTERS(SettingsCategory.DOWNLOADS, Res.string.dlset_chapters),
     LOCATION(SettingsCategory.DOWNLOADS, Res.string.dlset_location),
 
     // why: the first section of a category is the page that opens with it, so the entry page (the search trigger) comes first and each sub-page after it

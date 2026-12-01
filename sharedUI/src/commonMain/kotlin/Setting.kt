@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveWifiOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DeleteReadPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAheadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -222,10 +224,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_up_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_up_next_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_ahead_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_archive
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_archive_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_cap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_cap_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_delete_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_delete_read_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_location
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_quality_hint
@@ -575,6 +581,8 @@ internal class Setting private constructor(
         val dlsetRules = add(SettingsSection.ARCHIVE, Res.string.dlset_rules, Res.string.dlset_rules_hint)
         val dlsetRemoved = add(SettingsSection.ARCHIVE, Res.string.dlset_removed_title, searchOnly = Res.string.dlset_removed_hint)
         val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint, pref = DownloadQualityPref)
+        val dlsetAhead = add(SettingsSection.CHAPTERS, Res.string.dlset_ahead, Res.string.dlset_ahead_hint, pref = DownloadAheadPref)
+        val dlsetDeleteRead = add(SettingsSection.CHAPTERS, Res.string.dlset_delete_read, Res.string.dlset_delete_read_hint, pref = DeleteReadPref)
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, Res.string.notify_uploads, Res.string.notify_uploads_hint, pref = NewUploadsPref)

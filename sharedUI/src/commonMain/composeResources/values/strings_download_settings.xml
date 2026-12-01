@@ -48,4 +48,14 @@
     <string name="dlset_rules_type">Type</string>
     <string name="dlset_rules_length">Length</string>
     <string name="dlset_rules_then">Then</string>
+    <string name="dlset_chapters">Comic chapters</string>
+    <string name="dlset_ahead">Download ahead</string>
+    <string name="dlset_ahead_hint">While you read, keep this many of the next chapters downloaded. They are archived: they wait for Wi-Fi when the archive does and count toward the archive space.</string>
+    <string name="dlset_ahead_off">Off</string>
+    <plurals name="dlset_ahead_value">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+    <string name="dlset_delete_read">Delete chapters once read</string>
+    <string name="dlset_delete_read_hint">A read chapter's download is deleted when you open another chapter of the same work. Pinned chapters stay.</string>
 </resources>
