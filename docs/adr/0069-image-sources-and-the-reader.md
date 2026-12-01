@@ -73,3 +73,6 @@ A comparison with Mihon's reader (removed in #305, in git history) found eight c
 
 ## Addendum 2026-11-27: the transition page is a stop
 - The next chapter no longer opens by itself when nothing is missing; one more turn or Read next opens it. See [0096](0096-chapter-transition-is-a-stop.md).
+
+## Addendum 2026-11-30: animated pages, AVIF and JPEG XL
+- Animated GIF and WebP pages play on both platforms, and AVIF and JPEG XL decode on the desktop; Android decodes AVIF from Android 12 and refuses JPEG XL as unsupported. See [0141](0141-animated-pages-avif-and-jpeg-xl.md).
