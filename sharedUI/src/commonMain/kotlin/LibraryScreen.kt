@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -43,6 +44,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -134,7 +136,7 @@ internal class SectionBar(val title: String, val onBack: (() -> Unit)?)
 
 // why: ADR 0046 follows Material's list-detail layout: the sections are the list pane and the chosen section is the detail pane, side by side on two-pane windows and one after the other (list, then detail, Back to the list) on one
 @Composable
-fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
+fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier) {
     // why: the stored start section is already loaded on the first frame, so Library opens on it in one layout, with no empty bar first (#433)
     val start = rememberPref(library, StartSectionPref).value
     var picked by rememberSaveable { mutableStateOf<LibrarySection?>(null) }
@@ -154,6 +156,7 @@ fun LibraryScreen(library: Library, onPlay: (PlayItem) -> Unit) {
             selected = if (onSection) section else null,
             onSelect = { s -> if (s == null) onSection = false else select(s) },
             tag = "library",
+            modifier = modifier,
             listWidth = Sizes.sideNav,
             anchors = LibraryPaneAnchors,
             list = {
@@ -215,20 +218,24 @@ private fun SectionList(
     onTrack: (TrackStatus) -> Unit,
     onTag: (String) -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
-        LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
-            NavigationDrawerItem(
-                label = { Text(stringResource(s.label)) },
-                selected = s == selected,
-                onClick = { onSelect(s) },
-                icon = { Icon(s.icon, null) },
-                modifier = Modifier.semantics { role = Role.RadioButton },
-            )
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            TrackingListItems(library, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
+            LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
+                NavigationDrawerItem(
+                    label = { Text(stringResource(s.label)) },
+                    selected = s == selected,
+                    onClick = { onSelect(s) },
+                    icon = { Icon(s.icon, null) },
+                    modifier = Modifier.semantics { role = Role.RadioButton },
+                )
+            }
         }
+        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 

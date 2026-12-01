@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -78,7 +80,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -322,9 +326,11 @@ internal fun ShelfPanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Comp
         main = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val shelfWidth = maxWidth
+                val shelfGrid = rememberLazyGridState()
                 LazyVerticalGrid(
                     GridCells.Adaptive(PANE_COVER + Spacing.sm * 2),
                     Modifier.fillMaxSize().selectableGroup().testTag("volume-shelf"),
+                    shelfGrid,
                     contentPadding = PaddingValues(start = (margin - Spacing.sm).coerceAtLeast(0.dp), bottom = Spacing.lg),
                 ) {
                     header?.let { h -> item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { h(shelfWidth) } }
@@ -332,6 +338,7 @@ internal fun ShelfPanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Comp
                     items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, PANE_COVER, actions) }
                     if (actions != null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, PANE_COVER, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
                 }
+                ListScrollbar(shelfGrid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
         },
         side = {
@@ -339,7 +346,11 @@ internal fun ShelfPanes(b: SeriesBody, st: ShelfState, width: Dp, header: (@Comp
                 val chaptersWidth = maxWidth
                 Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                     val layout = GridLayout(FeedDensity.LIST, chaptersWidth, multiColumnList = false, margin = Spacing.lg, fixedColumns = 1)
-                    LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("volume-chapters")) { volumeChapters(b, st, layout, open, actions) }
+                    val chaptersGrid = rememberLazyGridState()
+                    Box {
+                        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("volume-chapters"), chaptersGrid) { volumeChapters(b, st, layout, open, actions) }
+                        ListScrollbar(chaptersGrid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+                    }
                 }
             }
         },
@@ -427,7 +438,7 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
             // why: a selection is of the chosen volume's chapters, so the shelf waits until it ends
             .then(
                 if (sel) {
-                    Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
+                    Modifier.pointerHoverIcon(PointerIcon.Hand).pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
                 } else {
                     Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) }
                 },
@@ -712,7 +723,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                     body.shelfState?.custom.orEmpty().forEach { v ->
                         ListItem(
                             { Text(v.title) },
-                            Modifier.clickable {
+                            Modifier.clickable(role = Role.Button) {
                                 val ids = body.shelfState?.selected.orEmpty()
                                 scope.launch { library.moveToCustomVolume(source, seriesId, v.id, ids) }
                                 body.shelf?.clearSelection()
@@ -722,7 +733,7 @@ internal fun VolumeDialogs(library: Library, source: String, seriesId: String, b
                     }
                     ListItem(
                         { Text(stringResource(words.new)) },
-                        Modifier.clickable { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
+                        Modifier.clickable(role = Role.Button) { change(VolumeDialog.Create(body.shelfState?.selected.orEmpty())) },
                         leadingContent = { Icon(Icons.Default.Add, null) },
                     )
                 }

@@ -1,0 +1,23 @@
+<resources>
+    <string name="settings_cat_watching">Assistir e ouvir</string>
+    <string name="settings_cat_watching_hint">Reprodução, áudio e legendas, gestos, SponsorBlock, AniSkip</string>
+    <string name="settings_cat_reading">Leitura</string>
+    <string name="settings_cat_reading_hint">Padrões dos leitores de quadrinhos e de livros</string>
+    <string name="settings_cat_library">Biblioteca e feed</string>
+    <string name="settings_cat_library_hint">Inscrições, atualizações, histórico, acompanhamento</string>
+    <string name="settings_cat_content">Conteúdo e filtros</string>
+    <string name="settings_cat_content_hint">Classificação, idiomas, o que ocultar</string>
+    <string name="settings_cat_data">Downloads e dados</string>
+    <string name="settings_cat_data_hint">Downloads, economia de dados, backup</string>
+    <string name="settings_cat_sources">Fontes</string>
+    <string name="settings_cat_sources_hint">Extensões, repositórios, ordem das fontes, chaves de busca</string>
+    <string name="settings_cat_devices">Dispositivos e sincronização</string>
+    <string name="settings_cat_privacy">Privacidade e rede</string>
+    <string name="settings_cat_privacy_hint">Bloqueio do app, busca, proxy, DNS-over-HTTPS, WireGuard</string>
+    <string name="settings_cat_appearance">Aparência e acessibilidade</string>
+    <string name="settings_cat_appearance_hint">Tema, layout, idioma do app, acessibilidade</string>
+    <string name="settings_section_rating">Classificação de conteúdo</string>
+    <string name="settings_section_hide">Ocultar</string>
+    <string name="settings_section_app_language">Idioma do app</string>
+    <string name="settings_pages_integrations">Integrações de terceiros</string>
+</resources>

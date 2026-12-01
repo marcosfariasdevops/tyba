@@ -47,6 +47,13 @@ kotlin {
             // why: ADR 0030, draws the pairing QR code; only its encoder is used
             implementation(libs.zxing.core)
         }
+        androidMain.dependencies {
+            implementation(libs.coil.gif)
+        }
+        jvmMain.dependencies {
+            implementation(libs.avif)
+            implementation(libs.jxlatte)
+        }
         jvmTest.dependencies {
             implementation(projects.testing)
             // why: Compose semantics tests of the shared UI (TestHost) run on the JVM with an in-memory Room library

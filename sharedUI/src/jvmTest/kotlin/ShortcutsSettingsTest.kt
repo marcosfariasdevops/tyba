@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -21,7 +20,6 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeyCombo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Keymap
@@ -56,8 +54,9 @@ class ShortcutsSettingsTest {
     }
 
     @Test fun onlyTheDesktopListsTheCategory() {
-        assertTrue(SettingsCategory.SHORTCUTS.desktopOnly)
-        assertFalse(SettingsCategory.ABOUT.desktopOnly)
+        assertTrue(SettingsSection.SHORTCUTS.desktopOnly)
+        assertEquals(listOf(SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.desktopOnly })
+        assertFalse(Setting.shortcutsResetAll.shownOn(desktop = false))
     }
 
     @Test fun theAddBoxIsAButtonWithAFullTouchTarget() = runDesktopComposeUiTest(1100, 900) {

@@ -1,6 +1,4 @@
 <resources>
-    <string name="distractions_title">Distrações</string>
-    <string name="settings_distractions_hint">Esconda comentários, Shorts, lives, a seguir</string>
     <string name="distractions_comments">Mostrar comentários abaixo do vídeo</string>
     <string name="distractions_comments_hint">Desligado esconde os comentários abaixo do vídeo em todas as fontes. Cada fonte também pode ser desligada na página dela em Extensões.</string>
     <string name="distractions_shorts">Esconder Shorts</string>

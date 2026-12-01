@@ -14,7 +14,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_GRID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FEED_MAX_LIST
@@ -37,11 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalette
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayout
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.UiLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.appearance_high_contrast_on
@@ -80,17 +75,19 @@ private val LayoutScreen.catalogueEntry: Setting
         LayoutScreen.SEARCH -> Setting.appearanceScreenSearch
     }
 
+/** Appearance & accessibility › Theme. */
 @Composable
-internal fun AppearanceSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.THEME, shown) { ThemeRows(library) }
-    Section(SettingsSection.LAYOUT, shown) {
-        InterfaceRow(library)
-        LibraryStartRow(library)
-        if (LocalDesktop.current) CloseRow(library)
-        GroupSizeRow(Setting.seriesEpisodesPerGroup, library, EpisodeBlockPresets)
-        SettingNote(stringResource(Res.string.appearance_layout_hint))
-        LayoutScreen.entries.forEach { LayoutRow(library, it) }
-    }
+internal fun ThemeSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.THEME, shown) { ThemeRows(library) }
+
+/** Appearance & accessibility › Layout: the interface, the start section, closing the window, and each screen's layout. */
+@Composable
+internal fun LayoutSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.LAYOUT, shown) {
+    InterfaceRow(library)
+    LibraryStartRow(library)
+    if (LocalDesktop.current) CloseRow(library)
+    GroupSizeRow(Setting.seriesEpisodesPerGroup, library, EpisodeBlockPresets)
+    SettingNote(stringResource(Res.string.appearance_layout_hint))
+    LayoutScreen.entries.forEach { LayoutRow(library, it) }
 }
 
 @Composable

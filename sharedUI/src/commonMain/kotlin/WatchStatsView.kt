@@ -112,8 +112,10 @@ internal fun watchTime(millis: Long): String {
     }
 }
 
-// why: fixed hues, not theme roles, so five channels stay apart; the light set is darker to keep contrast on a light surface
+// why: fixed hues, not theme roles, so five channels stay apart
 private val darkChannelColors = listOf(Color(0xFFB9ADFF), Color(0xFFFFB1C8), Color(0xFF7FD1AE), Color(0xFFF2B872), Color(0xFF8CC8F0))
+
+// why: the same hues, darker, to keep contrast on a light surface
 private val lightChannelColors = listOf(Color(0xFF5847C2), Color(0xFFB0396B), Color(0xFF1F8A63), Color(0xFFA8620E), Color(0xFF2F6FA3))
 
 @Composable

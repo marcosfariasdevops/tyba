@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_open_in_browser
@@ -161,7 +162,7 @@ internal fun PlaybackError(error: String, membersOnly: Boolean, url: String, onR
                     if (roomy) {
                         TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
                     } else {
-                        IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) }
+                        Tip(label) { IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) } }
                     }
                 }
             }

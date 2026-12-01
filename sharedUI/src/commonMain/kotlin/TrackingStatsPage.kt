@@ -86,8 +86,8 @@ internal fun TrackingStatsPage(rows: List<TrackedWork>, type: ContentType?, scal
     Column(Modifier.fillMaxSize()) {
         AppBar(stringResource(Res.string.tracking_stats), onBack)
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // why: not the Medium bound (600dp): "wide" sets four tiles and the stat cards side by side, which are cramped under about 760dp
-            val wide = maxWidth >= 760.dp
+            // why: the Expanded bound, not Medium: "wide" sets four tiles and the stat cards side by side, which are cramped under about 760dp
+            val wide = paneSizeClass(maxWidth).atLeastExpanded
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin).padding(top = Spacing.sm, bottom = Spacing.xxl),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),

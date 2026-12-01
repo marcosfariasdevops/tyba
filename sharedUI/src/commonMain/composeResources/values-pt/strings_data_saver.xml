@@ -1,6 +1,4 @@
 <resources>
-    <string name="datasaver_title">Economia de dados</string>
-    <string name="settings_datasaver_hint">Tamanho das imagens, qualidade nos dados móveis</string>
     <string name="datasaver_metered">Nos dados móveis</string>
     <string name="datasaver_metered_hint">Usado nos dados móveis e em outras conexões limitadas, como um ponto de acesso. Igual ao Wi-Fi mantém sua escolha de sempre.</string>
     <string name="datasaver_metered_now">Você está numa conexão limitada agora, então estas escolhas valem. Igual ao Wi-Fi mantém sua escolha de sempre.</string>

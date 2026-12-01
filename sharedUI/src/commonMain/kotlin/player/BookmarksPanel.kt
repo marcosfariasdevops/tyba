@@ -41,7 +41,7 @@ internal fun BookmarksPanel(
     canAdd: Boolean,
     onAdd: () -> Unit,
     onSeek: (Long) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Bookmark?>(null) }

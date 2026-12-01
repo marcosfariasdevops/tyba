@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import coil3.PlatformContext
@@ -31,8 +32,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_changelog
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -136,4 +140,14 @@ class ScreenshotTest {
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
     @Test fun subscriptions() = every("subscriptions") { open(s(Res.string.nav_subscriptions), description = true) }
+
+    @Test fun settings() = every("settings") { open(s(Res.string.nav_settings)) }
+
+    @Test fun changelog() = every("settings-changelog") {
+        open(s(Res.string.nav_settings))
+        // why: About is the last category, below the fold of the overview and the side list
+        onAllNodes(hasText(s(Res.string.about_title)) and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForIdle()
+        open(s(Res.string.about_changelog))
+    }
 }

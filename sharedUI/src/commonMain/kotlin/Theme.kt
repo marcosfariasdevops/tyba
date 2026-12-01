@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,6 +172,22 @@ internal object Spacing {
     val xl = 24.dp
     val xxl = 32.dp
     val gutter = lg
+}
+
+/**
+ * Material's duration and easing tokens (https://m3.material.io/styles/motion/easing-and-duration/tokens-specs), for motion a
+ * [MotionScheme] spring cannot express: keyframes, infinite repeats and a screen's cross-fade. Everything else takes the theme's motionScheme.
+ */
+internal object Motion {
+    const val SHORT4 = 200
+    const val MEDIUM2 = 300
+    const val LONG1 = 450
+    const val LONG2 = 500
+    const val LONG4 = 600
+    const val EXTRA_LONG2 = 800
+    const val EXTRA_LONG3 = 900
+    val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 }
 
 internal object Sizes {

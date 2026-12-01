@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -46,7 +47,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Desktop PiP: the video, dragged by any point, with the controls on any mouse move or while paused. Double-click goes back too: the desktop's toggleMaximize leaves PiP. */
 @Composable
-fun PipOverlay(player: PlayerUi, window: WindowControls?) {
+fun PipOverlay(player: PlayerUi, window: WindowControls?, modifier: Modifier = Modifier) {
     val platform = player.platform
     val controller = player.controller
     val es by platform.engine.state.collectAsState()
@@ -75,22 +76,32 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
             platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
             AnimatedVisibility(visible || !es.playing, Modifier.fillMaxSize(), enter = fadeIn(), exit = fadeOut()) {
                 Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
-                    IconButton(platform.windowMode::exitPictureInPicture, Modifier.align(Alignment.TopEnd)) {
-                        Icon(Icons.Default.OpenInFull, stringResource(Res.string.player_pip_exit), tint = Color.White)
-                    }
-                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ controller.perform(PlayerAction.Previous) }) {
-                            Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), tint = Color.White)
-                        }
-                        IconButton({ controller.togglePlay() }) {
-                            if (es.playing) {
-                                Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
-                            } else {
-                                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
+                    Box(Modifier.align(Alignment.TopEnd)) {
+                        Tip(stringResource(Res.string.player_pip_exit)) {
+                            IconButton(platform.windowMode::exitPictureInPicture) {
+                                Icon(Icons.Default.OpenInFull, stringResource(Res.string.player_pip_exit), tint = Color.White)
                             }
                         }
-                        IconButton({ controller.perform(PlayerAction.Next) }) {
-                            Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), tint = Color.White)
+                    }
+                    Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
+                        Tip(stringResource(Res.string.player_previous)) {
+                            IconButton({ controller.perform(PlayerAction.Previous) }) {
+                                Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), tint = Color.White)
+                            }
+                        }
+                        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
+                            IconButton({ controller.togglePlay() }) {
+                                if (es.playing) {
+                                    Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), tint = Color.White)
+                                } else {
+                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), tint = Color.White)
+                                }
+                            }
+                        }
+                        Tip(stringResource(Res.string.player_next)) {
+                            IconButton({ controller.perform(PlayerAction.Next) }) {
+                                Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), tint = Color.White)
+                            }
                         }
                     }
                     SeekBar(
@@ -102,5 +113,5 @@ fun PipOverlay(player: PlayerUi, window: WindowControls?) {
             }
         }
     }
-    if (window != null) window.DragArea(Modifier.fillMaxSize(), content) else content()
+    if (window != null) window.DragArea(modifier.fillMaxSize(), content) else Box(modifier) { content() }
 }

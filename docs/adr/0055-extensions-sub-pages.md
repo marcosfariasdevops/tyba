@@ -1,6 +1,6 @@
 # 0055: Extensions is an entry page of tiles, each opening a sub-page
 
-Status: accepted, 2026-11-23. Refines [0047](0047-list-detail-library-settings-groups.md). Issue #127.
+Status: accepted, 2026-11-23; the category name (now Sources) is superseded by [0135](0135-settings-grouped-by-intent.md). Refines [0047](0047-list-detail-library-settings-groups.md). Issue #127.
 
 ## Context
 Settings > Extensions was one long page: repos, every installed extension (with a delete icon and a chevron), the source order, one search-key field per source, the available extensions and the manual install. It grew with every extension, the source order moved with up and down arrows, the search keys sat apart from the extension they belong to, and an extension's own page showed its settings as flat text rows without the tile background the rest of Settings has.

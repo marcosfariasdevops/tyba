@@ -114,20 +114,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previousEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerPrevious
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
@@ -135,6 +137,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.seriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toggleChapterBookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
@@ -146,7 +149,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_remove
@@ -205,12 +210,21 @@ internal fun ReaderScreen(player: PlayerUi) {
         if (fullscreen) windowMode.setImmersive(true)
         onDispose { if (fullscreen) windowMode.setImmersive(false) }
     }
+    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0136)
+    ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
+    // why: Android holds the orientation only while a chapter is open (the player's own fullscreen still wins); the device rotates freely again on leaving
+    val orientation = rememberReaderPref(library, ReaderOrientationPref, chapter).value
+    DisposableEffect(windowMode, orientation) {
+        windowMode.setReaderOrientation(orientation)
+        onDispose { windowMode.setReaderOrientation(null) }
+    }
     // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             ReaderChapter(
                 player.library,
                 player.platform.pageActions,
+                { player.platform.engine.state.value.playing },
                 chapter,
                 player.readingStartPage,
                 onOpen = { item, startPage ->
@@ -225,7 +239,7 @@ internal fun ReaderScreen(player: PlayerUi) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
+private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: () -> Boolean, chapter: PlayItem, startPage: Int?, onOpen: (PlayItem, Int?) -> Unit, onClose: () -> Unit) {
     var attempt by remember { mutableIntStateOf(0) }
     val load by produceState<ChapterLoad>(ChapterLoad.Loading, attempt) {
         value = ChapterLoad.Loading
@@ -253,10 +267,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
             Around(known = true)
         } else {
             Around(
-                previous = neighbour { library.previousEntry(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour {
-                    if (skipRead) library.nextUnreadEntry(chapter.source, ref, chapter.itemId) else library.nextEntry(chapter.source, ref, chapter.itemId)
-                }?.toPlayItem(chapter.source),
+                previous = neighbour { library.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
+                next = neighbour { library.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
                 known = true,
             )
         }
@@ -274,6 +286,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
 
     var chrome by remember { mutableStateOf(true) }
     var settings by remember { mutableStateOf(false) }
+    val zones = rememberReaderPref(library, TapZonesPref, chapter).value
+    val zonesHint = rememberTapZonesHint(library, zones)
     BackHandler(enabled = !settings) { onClose() }
 
     Box(Modifier.fillMaxSize()) {
@@ -281,7 +295,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
         val readMode = mode
         when {
             ready != null && readMode != null && seriesKnown ->
-                Pages(library, actions, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
+                Pages(library, actions, mediaPlaying, chapter, ready, readMode, around, ends, { chrome = !chrome }, onOpen, onClose, chrome, workTitle, chapterLabel, settings) { settings = true }
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.reader_cannot_open)) }
 
@@ -293,8 +307,9 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
             else -> Centered { LoadingIndicator() }
         }
         if (ready == null) TopBar(workTitle, chapterLabel, onClose)
+        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode)
     }
-    if (settings) ReaderSettings(library, chapter, mode ?: ReadingMode.PAGED_LTR) { settings = false }
+    if (settings) ReaderSettings(library, chapter, mode ?: ReadingMode.PAGED_LTR, onShowZones = zonesHint::show) { settings = false }
 }
 
 /** The transition pages on both sides of the open chapter. */
@@ -333,6 +348,7 @@ private const val PRELOAD_AHEAD = 3
 private fun Pages(
     library: Library,
     actions: PageActions,
+    mediaPlaying: () -> Boolean,
     chapter: PlayItem,
     ready: ChapterLoad.Ready,
     mode: ReadingMode,
@@ -375,6 +391,7 @@ private fun Pages(
     val invert = rememberReaderPref(library, InvertColorsPref, chapter).value
     val dim = rememberReaderPref(library, PageDimPref, chapter).value
     val fullscreen = rememberReaderPref(library, ReaderFullscreenPref, chapter)
+    val volumeKeys = rememberReaderPref(library, VolumeKeysPref, chapter).value
     // why: what a request found of a page's borders; it lands from a Coil thread, so the layout is drawn again once it is known
     val cropped = remember(pages) { mutableStateMapOf<Int, PageSize>() }
     val scanned = { i: Int, scan: PageScan ->
@@ -460,6 +477,17 @@ private fun Pages(
 
     BoxWithConstraints(
         Modifier.fillMaxSize().focusRequester(focus).focusable().onPreviewKeyEvent { e ->
+            val volume = when (e.key) {
+                Key.VolumeUp -> true
+                Key.VolumeDown -> false
+                else -> null
+            }
+            if (volume != null) {
+                // why: both edges of the key are taken, or the system would still adjust the volume on the release
+                val step = volumeKeyTurn(volumeKeys, volume, mediaPlaying()) ?: return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) moves.turn(step)
+                return@onPreviewKeyEvent true
+            }
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val visualNext = if (rtl) Key.DirectionLeft else Key.DirectionRight
             val visualBack = if (rtl) Key.DirectionRight else Key.DirectionLeft
@@ -587,6 +615,7 @@ private fun Pages(
         }
 
         if (dim.alpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim.alpha)).testTag("reader-dim"))
+        BrightnessDim(LocalPlayerUi.current.platform.levels)
         AnimatedVisibility(!chrome && pageChip, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             PageChip(stringResource(Res.string.reader_page_chip, page + 1, count))
         }

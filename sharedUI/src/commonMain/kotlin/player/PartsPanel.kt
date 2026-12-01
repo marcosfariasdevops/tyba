@@ -66,7 +66,7 @@ internal fun ownOrItem(own: String?, itemThumbs: List<String>): List<String> = o
 internal fun showsEntries(n: NowPlaying): Boolean = partPosition(n) == null && n.entries.size >= 2
 
 @Composable
-internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier) {
+internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onPick: (Item) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val itemThumbs = rememberThumbnailCandidates(n.item)
     val playLabel = stringResource(Terms.of(n.item.type).entry.playRes())
     val list = rememberLazyListState()
@@ -122,7 +122,7 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
 }
 
 @Composable
-internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPick: (Int) -> Unit, modifier: Modifier) {
+internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val itemThumbs = rememberThumbnailCandidates(n.item)
     val playLabel = stringResource(Res.string.a11y_part_play)
     val list = rememberLazyListState()

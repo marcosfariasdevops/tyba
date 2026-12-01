@@ -1,6 +1,4 @@
 <resources>
-    <string name="updates_title">Atualizações e notificações</string>
-    <string name="settings_updates_hint">Notificações, atualizações inteligentes, com que frequência os canais são verificados</string>
     <string name="updates_section_smart">Atualizações inteligentes</string>
     <string name="updates_section_sources">Fontes</string>
     <string name="updates_refresh_now">Atualizar agora</string>

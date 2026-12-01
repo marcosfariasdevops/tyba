@@ -32,7 +32,7 @@ class VisibilityTest {
         Case.TITLE_WORD, Case.CHANNEL_NAME_WORD -> s != Surface.CHANNEL_PAGE && s != Surface.MEDIA_LINK_PAGE
         Case.CHANNEL_NAME_WORD_NOT_MATCHED, Case.HIDDEN_SUBSCRIBED_CHANNEL -> false
         Case.HIDDEN_CHANNEL -> s == Surface.SEARCH || s == Surface.EXPLORE || s == Surface.UP_NEXT
-        Case.SHORT, Case.LIVE -> s != Surface.SMART_PLAYLIST
+        Case.SHORT, Case.LIVE -> s != Surface.SMART_PLAYLIST && s != Surface.READER
     }
 
     @Test fun everySurfaceAppliesItsRows() = runBlocking {
@@ -56,7 +56,7 @@ class VisibilityTest {
     @Test fun switchesApplyAloneToo() {
         val d = Distractions(hideShorts = true)
         for (s in Surface.entries) {
-            assertEquals(s != Surface.SMART_PLAYLIST, d.hides(s, item(short = true)), "$s short")
+            assertEquals(s != Surface.SMART_PLAYLIST && s != Surface.READER, d.hides(s, item(short = true)), "$s short")
             assertEquals(false, d.hides(s, item(type = ContentType.LIVE)), "$s live")
         }
     }

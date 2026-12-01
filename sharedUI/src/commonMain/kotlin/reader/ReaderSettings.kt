@@ -56,11 +56,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackground
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderBackgroundPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderFullscreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SplitWidePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ZoomStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
@@ -68,8 +73,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_background
@@ -108,6 +115,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_ltr
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_rtl
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_mode_vertical
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_landscape
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_portrait
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_orientation_system
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_per_screen_one
@@ -125,10 +137,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_layout
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tab_reading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_edges
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_inverted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_kindle
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_l_shaped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_left_right
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_tap_zones_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_use_defaults
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_inverted
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_volume_keys_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_center
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_zoom_left
@@ -190,6 +210,21 @@ internal val TapZones.label: StringResource get() = when (this) {
     TapZones.EDGES -> Res.string.reader_tap_edges
     TapZones.INVERTED -> Res.string.reader_tap_inverted
     TapZones.OFF -> Res.string.reader_tap_off
+    TapZones.L_SHAPED -> Res.string.reader_tap_l_shaped
+    TapZones.KINDLE -> Res.string.reader_tap_kindle
+    TapZones.LEFT_RIGHT -> Res.string.reader_tap_left_right
+}
+
+internal val ReaderOrientation.label: StringResource get() = when (this) {
+    ReaderOrientation.SYSTEM -> Res.string.reader_orientation_system
+    ReaderOrientation.PORTRAIT -> Res.string.reader_orientation_portrait
+    ReaderOrientation.LANDSCAPE -> Res.string.reader_orientation_landscape
+}
+
+internal val VolumeKeys.label: StringResource get() = when (this) {
+    VolumeKeys.OFF -> Res.string.reader_volume_keys_off
+    VolumeKeys.ON -> Res.string.reader_volume_keys_on
+    VolumeKeys.INVERTED -> Res.string.reader_volume_keys_inverted
 }
 
 // why: the same groups show in the reader sheet and in Settings > Reader (ADR 0104).
@@ -212,11 +247,13 @@ internal fun <T : Any> rememberReaderPref(library: Library, default: Pref<T>, ch
 // why: every change is saved for this work and Use defaults drops them (ADR 0104).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onDismiss: () -> Unit) {
+internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMode, onShowZones: () -> Unit, onDismiss: () -> Unit) {
     val seriesId = chapter.entry?.seriesId
     val workMode = seriesId?.let { rememberPref(library, workReadingModePref(chapter.source, it)) }
     val defaultMode = rememberPref(library, ReadingModePref)
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(chapter.source, it) } ?: flowOf(false) }.collectAsState(false)
+    val levels = LocalPlayerUi.current.platform.levels
+    val systemBrightness = rememberPref(library, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
     // why: half open, the sheet hides most of a tab
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -238,7 +275,16 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                 ReaderTab.READING -> {
                     Choice(stringResource(Res.string.reader_mode), null, ReadingMode.entries, mode, { it.label }) { m -> if (workMode != null) workMode.set(m) else defaultMode.set(m) }
                     WorkChoice(library, chapter, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    ShowTapZonesButton {
+                        onShowZones()
+                        close()
+                    }
                     WorkToggle(library, chapter, SkipReadPref, Res.string.reader_skip_read, Res.string.reader_skip_read_hint)
+                    // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold
+                    if (!LocalDesktop.current) {
+                        WorkChoice(library, chapter, VolumeKeysPref, Res.string.reader_volume_keys, Res.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
+                        WorkChoice(library, chapter, ReaderOrientationPref, Res.string.reader_orientation, Res.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
+                    }
                 }
 
                 ReaderTab.LAYOUT -> if (mode == ReadingMode.VERTICAL) {
@@ -258,6 +304,7 @@ internal fun ReaderSettings(library: Library, chapter: PlayItem, mode: ReadingMo
                     WorkToggle(library, chapter, PageChipPref, Res.string.reader_chip_setting, Res.string.reader_chip_setting_hint)
                     WorkToggle(library, chapter, GrayscalePref, Res.string.reader_grayscale, Res.string.reader_grayscale_hint)
                     WorkToggle(library, chapter, InvertColorsPref, Res.string.reader_invert, Res.string.reader_invert_hint)
+                    BrightnessRow(levels, systemBrightness)
                     WorkChoice(library, chapter, PageDimPref, Res.string.reader_dim, Res.string.reader_dim_hint, PageDim.entries) { it.label }
                     WorkToggle(library, chapter, ReaderFullscreenPref, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint)
                 }

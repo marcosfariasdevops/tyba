@@ -19,10 +19,14 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_shorts
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_content
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_library
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_privacy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_cat_watching
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_search_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.settings_section_hide
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -43,7 +47,7 @@ class SettingsSearchScreenTest {
 
     private fun ComposeUiTest.closeShowing() = onAllNodesWithContentDescription(s(Res.string.search_close)).fetchSemanticsNodes().isNotEmpty()
 
-    private val shortsLabel get() = "${s(Res.string.distractions_shorts)} — ${s(Res.string.distractions_title)}"
+    private val shortsLabel get() = "${s(Res.string.distractions_shorts)} — ${s(Res.string.settings_cat_content)} › ${s(Res.string.settings_section_hide)}"
 
     @Test fun onACompactWindowSearchOpensFullScreenListsMatchesWithTheirPlaceAndBackClosesIt() = runComposeUiTest {
         search(wide = false)
@@ -93,15 +97,15 @@ class SettingsSearchScreenTest {
         return opened
     }
 
-    @Test fun aTrackerRowOpensTheTrackersCategory() = runComposeUiTest {
-        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", "Trackers"))
+    @Test fun aTrackerRowOpensTrackingInLibraryAndFeed() = runComposeUiTest {
+        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(Res.string.settings_cat_library)))
     }
 
-    @Test fun aYouTubeExtraRowOpensItsSectionInYouTubeExtras() = runComposeUiTest {
-        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", "YouTube extras"))
+    @Test fun aDeArrowRowOpensItsPageInWatchingAndListening() = runComposeUiTest {
+        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(Res.string.settings_cat_watching)))
     }
 
     @Test fun aWireGuardRowOpensTheWireGuardPageInPrivacy() = runComposeUiTest {
-        assertEquals(SettingsSection.WIREGUARD, pickResult(s(Res.string.net_tunnel_rotate_start), "Privacy"))
+        assertEquals(SettingsSection.WIREGUARD, pickResult(s(Res.string.net_tunnel_rotate_start), s(Res.string.settings_cat_privacy)))
     }
 }

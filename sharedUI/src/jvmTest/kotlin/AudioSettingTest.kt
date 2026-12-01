@@ -24,7 +24,7 @@ class AudioSettingTest {
     @Test
     fun picksOriginalThenAutomatic() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { LanguageSettings(library, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText(s(Res.string.playback_audio)).performClick()
         onNodeWithText(s(Res.string.playback_audio_original)).performClick()
         waitUntil { runBlocking { library.prefValue(AudioLanguagePref) } == ORIGINAL_AUDIO }
@@ -38,7 +38,7 @@ class AudioSettingTest {
     fun showsAPlayerPickOutsideTheListByItsLanguage() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(AudioLanguagePref, "en-US") }
-        setContent { TestHost(library) { LanguageSettings(library, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText("English").assertExists()
     }
 
@@ -46,7 +46,7 @@ class AudioSettingTest {
     fun showsARegionalPickAsItIs() = runComposeUiTest {
         val library = testLibrary()
         runBlocking { library.set(AudioLanguagePref, "pt-BR") }
-        setContent { TestHost(library) { LanguageSettings(library, SettingsSection.AUDIO) } }
+        setContent { TestHost(library) { SectionContent(library, SettingsSection.AUDIO, SettingsSection.AUDIO) } }
         onNodeWithText(languageEntryLabel("pt-BR")).assertExists()
     }
 }

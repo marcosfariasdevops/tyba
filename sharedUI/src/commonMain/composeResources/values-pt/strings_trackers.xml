@@ -1,6 +1,4 @@
 <resources>
-    <string name="trackers_title">Rastreadores</string>
-    <string name="settings_trackers_hint">AniList e MyAnimeList</string>
     <string name="trackers_anilist">AniList</string>
     <string name="trackers_mal">MyAnimeList</string>
     <string name="trackers_anilist_hint">Enviar as mudanças da sua lista ao AniList</string>

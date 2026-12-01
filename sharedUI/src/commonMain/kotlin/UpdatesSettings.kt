@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheck
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -57,13 +56,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.WatchTier
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelUpdates
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.hasFrequentChannels
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.stopRefresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.updateOverview
@@ -172,13 +168,20 @@ private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
     pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
 }
 
+/** Library & feed › Notifications. */
 @Composable
-internal fun UpdatesSettings(library: Library, shown: SettingsSection?) {
-    Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
+internal fun NotificationsSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(library) }
+
+/** Library & feed › Smart updates, then a card for each source. */
+@Composable
+internal fun SmartUpdatesSection(library: Library, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(library) }
     if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(library)
-    Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
 }
+
+/** Library & feed › Load more as you scroll. */
+@Composable
+internal fun AutoloadSection(library: Library, shown: SettingsSection?) = Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(library) }
 
 private val AutoloadList.setting: Setting
     get() = when (this) {
@@ -272,7 +275,7 @@ private fun SourceCard(library: Library, o: SourceOverview, name: String, icon: 
             Setting.updatesRateLimit,
             onClick = {
                 requestedExtensionPage.value = o.source
-                shell.nav.openSettings(SettingsCategory.EXTENSIONS)
+                shell.nav.openSettings(SettingsCategory.SOURCES)
             },
         ) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
     }

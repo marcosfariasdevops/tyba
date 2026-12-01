@@ -32,7 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.localBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ReaderDefaultsSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.SettingsSection
@@ -58,7 +60,7 @@ class BookSettingsTest {
 
     @Test fun aChangeInTheSheetIsSavedForTheWorkAndUseDefaultsDropsIt() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, inWork) {} } }
+        setContent { TestHost(library) { BookSettingsSheet(library, inWork, {}) {} } }
         onNodeWithTag("book-use-defaults").assertIsNotEnabled()
         pickLargeSize()
         waitUntil { runBlocking { library.pref(workReaderPref(BookTextSizePref, "s", "w")).first() } == BookTextSize.L }
@@ -73,7 +75,7 @@ class BookSettingsTest {
 
     @Test fun aBookOutsideAWorkChangesTheDefault() = runComposeUiTest {
         val library = testLibrary()
-        setContent { TestHost(library) { BookSettingsSheet(library, loose) {} } }
+        setContent { TestHost(library) { BookSettingsSheet(library, loose, {}) {} } }
         pickLargeSize()
         waitUntil { runBlocking { library.pref(BookTextSizePref).first() } == BookTextSize.L }
     }
@@ -108,6 +110,8 @@ class BookSettingsTest {
     }
 
     private fun SkikoComposeUiTest.mountReader(library: Library, item: PlayItem) {
+        // why: the overlay of the tap zones would cover the first book a device opens
+        runBlocking { library.set(TapZonesSeenPref, true) }
         setContent {
             TestHost(library) {
                 val ui = LocalPlayerUi.current

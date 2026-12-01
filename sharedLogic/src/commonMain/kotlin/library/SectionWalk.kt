@@ -83,16 +83,18 @@ public class SectionWalk internal constructor(
 
     /**
      * The entry after [id]: the loaded list, else the next page, else the first entry of the next non-empty section. Entries the source lists
-     * unavailable are passed over (API 1.29.0), so the reader and the player never land on one. Null at the end or when [id] is not loaded.
+     * unavailable are passed over (API 1.29.0), so the reader and the player never land on one. With a [visit] the entry is one release of the next
+     * entry that has one to open (ADR 0140). Null at the end or when [id] is not loaded.
      */
-    public suspend fun next(id: String): Item? {
+    public suspend fun next(id: String, visit: ChapterVisit? = null): Item? {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0) return null
+        val current = items[at]
         // why: the entry ended the last page read, so the next one is first on the page after it, not in the next section
         var from = this
         var pages = 0
         while (true) {
-            from.items.drop(at + 1).firstOrNull { it.openable }?.let { return it }
+            (if (visit == null) from.items.drop(at + 1).firstOrNull { it.openable } else visit.after(from.items, current))?.let { return it }
             if (from.cursor == null || ++pages >= WALK_MAX_PAGES) break
             from = from.more()
         }
@@ -103,7 +105,7 @@ public class SectionWalk internal constructor(
             var walk = neighbour(s.id, s.number).fetch(WALK_MAX_PAGES) { false }
             var page = 0
             while (true) {
-                walk.items.firstOrNull { it.openable }?.let { return it }
+                (if (visit == null) walk.items.firstOrNull { it.openable } else visit.first(walk.items, current))?.let { return it }
                 if (walk.cursor == null || ++page >= WALK_MAX_PAGES) break
                 walk = walk.more()
             }
@@ -113,12 +115,13 @@ public class SectionWalk internal constructor(
 
     /**
      * The entry before [id]: the loaded list, else the last entry of the previous non-empty section, passing over unavailable entries.
-     * Null at the start or when [id] is not loaded.
+     * With a [visit] the entry is one release of the previous entry that has one to open (ADR 0140). Null at the start or when [id] is not loaded.
      */
-    public suspend fun previous(id: String): Item? {
+    public suspend fun previous(id: String, visit: ChapterVisit? = null): Item? {
         val at = items.indexOfFirst { it.id == id }
         if (at < 0) return null
-        items.take(at).lastOrNull { it.openable }?.let { return it }
+        val current = items[at]
+        (if (visit == null) items.take(at).lastOrNull { it.openable } else visit.before(items, current))?.let { return it }
         val sections = sections()
         val here = sections.indexOfFirst { it.id == sectionId }
         if (here < 0) return null
@@ -126,7 +129,7 @@ public class SectionWalk internal constructor(
             var walk = neighbour(s.id, s.number).fetch(WALK_MAX_PAGES) { false }
             var page = 0
             while (true) {
-                walk.items.lastOrNull { it.openable }?.let { return it }
+                (if (visit == null) walk.items.lastOrNull { it.openable } else visit.last(walk.items, current))?.let { return it }
                 if (walk.cursor == null || ++page >= WALK_MAX_PAGES) break
                 walk = walk.more()
             }
@@ -158,11 +161,11 @@ internal val Item.openable: Boolean get() = unavailable == null
  * The entry after [currentId] in the section [ref] names, else the first entry of the next section in [io.gitlab.marcosfariasdev.tyba.extensionapi.Series.sections]
  * order (an empty section is skipped); null at the very end, when [ref] has no section or [currentId] is not in its first pages. Source errors propagate.
  */
-public suspend fun Library.nextEntry(source: String, ref: EntryRef, currentId: String): Item? = SectionWalk(this, source, ref).load(currentId).next(currentId)
+public suspend fun Library.nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? = SectionWalk(this, source, ref).load(currentId).next(currentId, visit)
 
 /**
  * The entry before [currentId] in the section [ref] names, else the last entry of the section before it (an empty section is skipped, a
  * section is read up to its first few pages); null at the very start, when [ref] has no section or [currentId] is not in its first pages.
  * Source errors propagate.
  */
-public suspend fun Library.previousEntry(source: String, ref: EntryRef, currentId: String): Item? = SectionWalk(this, source, ref).load(currentId).previous(currentId)
+public suspend fun Library.previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit? = null): Item? = SectionWalk(this, source, ref).load(currentId).previous(currentId, visit)

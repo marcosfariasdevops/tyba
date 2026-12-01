@@ -1,6 +1,6 @@
 # 0079: Comic chapter downloads
 
-Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [0069](0069-image-sources-and-the-reader.md).
+Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [0069](0069-image-sources-and-the-reader.md). The "comics are manual only" point is superseded by [0142](0142-download-ahead-and-delete-after-read.md): chapters downloaded ahead are archive rows, and read chapters can be deleted.
 
 ## Context
 [0069](0069-image-sources-and-the-reader.md) left chapter downloads for later: a chapter is N images, not one file. The download queue already handles claim, parallelism, retries, pause, resume, cancel, the removed list and the relay route. The goal is to reuse all of it, so a chapter reads offline the way a downloaded video plays.
@@ -36,3 +36,6 @@ Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [006
 ## Left out
 - A real image source belongs in `tyba-extensions` ([0003](0003-extension-trust.md)); it stays open on #144.
 - Running the reader on an Android device is not checked here; it stays open on #144.
+
+## Addendum 2026-11-30: AVIF and JPEG XL
+- Downloaded AVIF and JPEG XL pages decode on the desktop like any other; see [0141](0141-animated-pages-avif-and-jpeg-xl.md).

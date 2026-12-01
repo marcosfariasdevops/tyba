@@ -51,6 +51,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
@@ -91,8 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
@@ -105,7 +106,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_broken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_drm
@@ -258,7 +261,7 @@ private fun rememberNextBookEntry(library: Library, item: PlayItem): PlayItem? {
         value = if (ref == null || item.source == LOCAL_SOURCE) {
             null
         } else {
-            bookNeighbour { if (skipRead) library.nextUnreadEntry(item.source, ref, item.itemId) else library.nextEntry(item.source, ref, item.itemId) }?.toPlayItem(item.source)
+            bookNeighbour { library.readerNext(item.source, ref, item.itemId, skipRead) }?.toPlayItem(item.source)
         }
     }
     return next
@@ -296,6 +299,7 @@ private fun BookReaderReady(
     var tocOpen by remember { mutableStateOf(false) }
     val moves = remember { BookReaderMoves() }
     val uri = LocalUriHandler.current
+    val zonesHint = rememberTapZonesHint(library, zones)
 
     val offsetNow by rememberUpdatedState(offset)
     val atEndNow by rememberUpdatedState(atEnd)
@@ -353,7 +357,8 @@ private fun BookReaderReady(
         },
     ) {
         Box(
-            Modifier.fillMaxSize().pointerInput(zones, tapMode) {
+            // why: the page is read, not pointed at; its tap zones turn pages like the arrow keys, so the pointer stays an arrow
+            Modifier.fillMaxSize().pointerHoverIcon(PointerIcon.Default).pointerInput(zones, tapMode) {
                 detectTapGestures { at ->
                     when (tapAction(zones, tapMode, at.x / size.width, at.y / size.height)) {
                         TapAction.MENU -> chrome = !chrome
@@ -375,8 +380,9 @@ private fun BookReaderReady(
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             BookBottomBar(offset, length, rtl, { moves.goTo(doc.positionOf(it)) }, onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() }, onSettings = { settingsOpen = true })
         }
+        TapZonesOverlay(zonesHint, zones, tapMode)
     }
-    if (settingsOpen) BookSettingsSheet(library, item) { settingsOpen = false }
+    if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), { moves.goTo(it) }) { tocOpen = false }
 }
 

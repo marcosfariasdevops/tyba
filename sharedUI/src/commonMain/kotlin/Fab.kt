@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -49,7 +50,9 @@ private fun Modifier.fabPlacement(scope: BoxScope): Modifier {
 
 /** A screen's one create action as Material's FAB (ADR 0054). */
 @Composable
-internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageVector = Icons.Default.Add) = FloatingActionButton(onClick, Modifier.fabPlacement(this).testTag("create-fab")) { Icon(icon, label) }
+internal fun BoxScope.CreateFab(label: String, onClick: () -> Unit, icon: ImageVector = Icons.Default.Add) = Box(Modifier.fabPlacement(this)) {
+    Tip(label) { FloatingActionButton(onClick, Modifier.testTag("create-fab")) { Icon(icon, label) } }
+}
 
 /** A screen's create actions as Material's FAB menu (ADR 0054): the FAB turns into a close button over [items]; Back closes it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)

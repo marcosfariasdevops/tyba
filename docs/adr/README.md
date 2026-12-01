@@ -7,7 +7,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0001](0001-stack.md) | Kotlin + Compose Multiplatform, Android and Linux | Accepted, partly superseded |
 | [0002](0002-extension-format.md) | Sources are sandboxed TypeScript/JS extensions | Accepted |
 | [0003](0003-extension-trust.md) | No default sources; repos trusted on first use | Accepted |
-| [0004](0004-downloads-archive.md) | Built-in downloader and archive-as-you-go | Accepted |
+| [0004](0004-downloads-archive.md) | Built-in downloader and archive-as-you-go | Accepted, partly superseded |
 | [0005](0005-user-granted-domains.md) | Users can grant domains to federated-source extensions | Accepted |
 | [0006](0006-youtube-local-and-piped.md) | YouTube extracts locally, Piped instances are opt-in | Accepted |
 | [0007](0007-third-party-integrations.md) | SponsorBlock and DeArrow are built-in, opt-in integrations | Accepted |
@@ -50,7 +50,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0044](0044-player-gesture-levels.md) | Fullscreen gestures by thirds, and app-only or system levels | Accepted |
 | [0045](0045-feed-view-button-and-rail-card.md) | One View button on the feed, and a rounded content card in the rail layout | Accepted |
 | [0046](0046-material3-adaptive-feed-first.md) | Material 3 Adaptive, feed first | Accepted |
-| [0047](0047-list-detail-library-settings-groups.md) | Library, Settings and Groups as list-detail | Accepted |
+| [0047](0047-list-detail-library-settings-groups.md) | Library, Settings and Groups as list-detail | Accepted, partly superseded |
 | [0048](0048-browse-search-and-player-supporting-pane.md) | Browse on Material's search bar, the player as a supporting pane | Accepted |
 | [0049](0049-search-and-top-app-bars.md) | Screen searches on Material's search bar, top app bars that scroll | Accepted |
 | [0050](0050-material-overlays.md) | Material's snackbar, tooltip, menu and dialog in place of hand-made overlays | Accepted |
@@ -58,13 +58,13 @@ Each record says what was decided and why. A later record that changes one says 
 | [0052](0052-one-view-button-one-search-bar.md) | One View button on every screen, one search bar layout | Accepted |
 | [0053](0053-top-bar-gap.md) | A gap above every top bar where no status bar sits | Accepted |
 | [0054](0054-one-bar-pattern.md) | One bar pattern: filters as chips, View for layout, create actions as FABs | Accepted |
-| [0055](0055-extensions-sub-pages.md) | Extensions is an entry page of tiles, each opening a sub-page | Accepted |
+| [0055](0055-extensions-sub-pages.md) | Extensions is an entry page of tiles, each opening a sub-page | Accepted, partly superseded |
 | [0056](0056-player-bar-and-details.md) | The player bar keeps the essentials; one options menu holds the rest | Accepted, partly superseded |
 | [0057](0057-rail-always-collapsed.md) | The rail is always collapsed | Accepted |
 | [0058](0058-player-page-in-the-feed-frame.md) | The player page keeps the Feed's frame | Accepted, partly superseded |
 | [0059](0059-subscriptions-list-detail-header-panes.md) | Subscriptions as list-detail, page headers as supporting panes | Accepted |
 | [0060](0060-subscriptions-full-width-view-icon.md) | Subscriptions and Groups are full-width grids again; the View button pictures the layout | Accepted |
-| [0061](0061-settings-long-lists-as-pages.md) | Long lists in Settings are pages of their own | Accepted |
+| [0061](0061-settings-long-lists-as-pages.md) | Long lists in Settings are pages of their own | Accepted, partly superseded |
 | [0062](0062-cache-spares-the-sources.md) | The cache stands in for the source while it is fresh | Accepted |
 | [0063](0063-memory-diagnostics.md) | Memory diagnostics kept on the device | Accepted |
 | [0064](0064-kmp-recommended-module-layout.md) | Module layout follows the Kotlin Multiplatform recommended structure | Accepted |
@@ -82,7 +82,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0076](0076-shared-modules-are-jvm-and-android.md) | The shared modules target the JVM and Android only | Accepted |
 | [0077](0077-source-dirs-omit-the-package-prefix.md) | Source directories omit the package prefix | Accepted |
 | [0078](0078-no-di-framework-the-library-is-passed-down.md) | No dependency-injection framework; the Library is passed down | Accepted |
-| [0079](0079-comic-chapter-downloads.md) | Comic chapter downloads | Accepted |
+| [0079](0079-comic-chapter-downloads.md) | Comic chapter downloads | Accepted, partly superseded |
 | [0080](0080-comic-volume-shelf.md) | A comic's volumes are a shelf of covers, and only the chosen volume's chapters are listed | Accepted |
 | [0081](0081-custom-covers.md) | A work's cover can be viewed large and replaced by an image of the user's own, kept on the device | Accepted |
 | [0082](0082-series-tags.md) | A series' genres are chips, and a source's tags open the works it lists under them | Accepted |
@@ -138,3 +138,12 @@ Each record says what was decided and why. A later record that changes one says 
 | [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
 | [0134](0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md) | CI reuses its configuration cache and skips the self-checks a pull request cannot affect | Accepted |
+| [0135](0135-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
+| [0136](0136-reader-brightness.md) | Reader brightness is Levels' session level, not a reader setting | Accepted |
+| [0137](0137-description-arrow-ends-the-channel-row.md) | The description's arrow ends the channel row on the video page | Accepted |
+| [0138](0138-tap-zone-layouts-and-the-zones-overlay.md) | Tap-zone layouts and the zones overlay | Accepted |
+| [0139](0139-reader-orientation-and-volume-keys.md) | Reader orientation lock and volume-key paging (Android) | Accepted |
+| [0140](0140-reader-next-and-previous-visit-one-release-per-entry.md) | The reader's next and previous visit one release of each entry | Accepted |
+| [0141](0141-animated-pages-avif-and-jpeg-xl.md) | Animated pages, AVIF and JPEG XL | Accepted |
+| [0142](0142-download-ahead-and-delete-after-read.md) | Download chapters ahead and delete them once read | Accepted |
+| [0143](0143-android-seek-bar-frames-from-hls-and-dash-segments.md) | Android previews HLS and DASH frames from the cached segments | Accepted |

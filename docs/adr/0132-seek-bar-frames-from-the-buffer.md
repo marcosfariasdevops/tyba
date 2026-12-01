@@ -1,6 +1,6 @@
 # 0132: The seek bar previews frames from what is already buffered
 
-Status: accepted, 2026-11-30. Issue #392.
+Status: accepted, 2026-11-30, amended by [0143](0143-android-seek-bar-frames-from-hls-and-dash-segments.md) (Android HLS and DASH). Issue #392.
 
 ## Context
 Hovering (desktop) or dragging (Android) the seek bar showed the time, chapter and segment, no picture. Sources rarely offer storyboards, and a frame fetched from the source would add network traffic per hover. Both engines already hold the part of the video around the playhead: mpv in its demuxer cache (64 MiB ahead, 16 MiB back), Media3 in its loaded samples, which Tyba could not read.

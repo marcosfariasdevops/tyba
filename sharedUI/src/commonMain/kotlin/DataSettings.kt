@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -136,8 +137,19 @@ import kotlin.math.roundToInt
 
 private suspend fun folder(library: Library): PlatformFile? = library.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
+/** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
 @Composable
-internal fun DataSettings(library: Library, shown: SettingsSection?) {
+@NonRestartableComposable
+internal fun SubscriptionsSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.SUBSCRIPTIONS, shown)
+
+/** Downloads & data › Backup. */
+@Composable
+@NonRestartableComposable
+internal fun BackupSection(library: Library, shown: SettingsSection?) = DataSettings(library, SettingsSection.BACKUP, shown)
+
+// why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
+@Composable
+private fun DataSettings(library: Library, section: SettingsSection, shown: SettingsSection?) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val ops = rememberActionRunner(describe = { getString(Res.string.common_failed, it.errorText()) }, report = { notices.show(it) })
@@ -267,51 +279,53 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
     }
 
     if (ops.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-    Section(SettingsSection.SUBSCRIPTIONS, shown) {
-        val mode by remember { library.categoryMode() }.collectAsState(CategoryMode.OFF)
-        val modeHint = when (mode) {
-            CategoryMode.OFF -> Res.string.data_category_off_hint
-            CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
-            CategoryMode.VIDEO -> Res.string.data_category_video_hint
-        }
-        val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
-        SettingRow(
-            Setting.failedTitle,
-            hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
-            modifier = Modifier.testTag("failed-entry"),
-            onClick = LocalShell.current.nav::openFailedSubscriptions,
-        ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
-        var adding by remember { mutableStateOf(false) }
-        ActionRow(Setting.dataAddFeed, stringResource(Res.string.data_add_feed_action), !ops.busy) { adding = true }
-        if (adding) AddFeedDialog(library) { adding = false }
-        ActionRow(Setting.dataImport, stringResource(Res.string.data_choose_file), !ops.busy) { importer.launch() }
-        ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
-        ChoiceRow(
-            Setting.dataCategoryMode,
-            listOf(
-                CategoryMode.OFF to stringResource(Res.string.data_category_off),
-                CategoryMode.CHANNEL to stringResource(Res.string.data_category_channel),
-                CategoryMode.VIDEO to stringResource(Res.string.data_category_video),
-            ),
-            mode,
-            hint = stringResource(modeHint),
-        ) { scope.launch { library.setCategoryMode(it) } }
-        var confirmClear by remember { mutableStateOf(false) }
-        ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
-        if (confirmClear) {
-            ConfirmDialog(
-                title = stringResource(Res.string.data_clear_categories_title),
-                text = stringResource(Res.string.data_clear_categories_body),
-                confirmLabel = stringResource(Res.string.data_clear_categories_action),
-                destructive = true,
-                onConfirm = {
-                    launchOp {
-                        library.clearCategories()
-                        getString(Res.string.data_categories_cleared)
-                    }
-                },
-                onDismiss = { confirmClear = false },
-            )
+    if (section == SettingsSection.SUBSCRIPTIONS) {
+        Section(SettingsSection.SUBSCRIPTIONS, shown) {
+            val mode by remember { library.categoryMode() }.collectAsState(CategoryMode.OFF)
+            val modeHint = when (mode) {
+                CategoryMode.OFF -> Res.string.data_category_off_hint
+                CategoryMode.CHANNEL -> Res.string.data_category_channel_hint
+                CategoryMode.VIDEO -> Res.string.data_category_video_hint
+            }
+            val failed by remember { library.subscriptions.failed() }.collectAsState(emptyList())
+            SettingRow(
+                Setting.failedTitle,
+                hint = if (failed.isEmpty()) stringResource(Res.string.failed_none) else stringResource(Res.string.failed_count, failed.size),
+                modifier = Modifier.testTag("failed-entry"),
+                onClick = LocalShell.current.nav::openFailedSubscriptions,
+            ) { if (failed.isNotEmpty()) Badge(containerColor = MaterialTheme.colorScheme.error) { Text("${failed.size}") } }
+            var adding by remember { mutableStateOf(false) }
+            ActionRow(Setting.dataAddFeed, stringResource(Res.string.data_add_feed_action), !ops.busy) { adding = true }
+            if (adding) AddFeedDialog(library) { adding = false }
+            ActionRow(Setting.dataImport, stringResource(Res.string.data_choose_file), !ops.busy) { importer.launch() }
+            ActionRow(Setting.dataExport, stringResource(Res.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
+            ChoiceRow(
+                Setting.dataCategoryMode,
+                listOf(
+                    CategoryMode.OFF to stringResource(Res.string.data_category_off),
+                    CategoryMode.CHANNEL to stringResource(Res.string.data_category_channel),
+                    CategoryMode.VIDEO to stringResource(Res.string.data_category_video),
+                ),
+                mode,
+                hint = stringResource(modeHint),
+            ) { scope.launch { library.setCategoryMode(it) } }
+            var confirmClear by remember { mutableStateOf(false) }
+            ActionRow(Setting.dataClearCategories, stringResource(Res.string.data_clear_categories_action), !ops.busy) { confirmClear = true }
+            if (confirmClear) {
+                ConfirmDialog(
+                    title = stringResource(Res.string.data_clear_categories_title),
+                    text = stringResource(Res.string.data_clear_categories_body),
+                    confirmLabel = stringResource(Res.string.data_clear_categories_action),
+                    destructive = true,
+                    onConfirm = {
+                        launchOp {
+                            library.clearCategories()
+                            getString(Res.string.data_categories_cleared)
+                        }
+                    },
+                    onDismiss = { confirmClear = false },
+                )
+            }
         }
     }
 
@@ -323,57 +337,59 @@ internal fun DataSettings(library: Library, shown: SettingsSection?) {
         )
     }
 
-    Section(SettingsSection.BACKUP, shown) {
-        ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !ops.busy) { pickingBackup = true }
-        ActionRow(Setting.dataRestore, stringResource(Res.string.data_choose_file), !ops.busy) { restorePicker.launch() }
-        val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
-        ActionRow(
-            Setting.dataAuto,
-            stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder),
-            !ops.busy,
-            hint = listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
-            secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
-            onSecondary = {
-                launchOp {
-                    library.set(AutoBackupFolderPref, null)
-                    getString(Res.string.data_auto_off)
-                }
-            },
-        ) { folderPicker.launch() }
-        if (folderValue != null) {
-            var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
-            val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
-            SliderSetting(
-                stringResource(Res.string.data_auto_interval),
-                stringResource(shownInterval.label),
-                intervalDrag,
-                0f..AutoBackupInterval.entries.lastIndex.toFloat(),
-                AutoBackupInterval.entries.size - 2,
-                "autobackup-interval",
-                { intervalDrag = it },
-                { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
-            )
-            var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
-            val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
-            SliderSetting(
-                stringResource(Res.string.data_auto_keep),
-                pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep),
-                keepDrag,
-                1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
-                AUTO_BACKUP_KEEP_MAX - 2,
-                "autobackup-keep",
-                { keepDrag = it },
-                { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
-            )
+    if (section == SettingsSection.BACKUP) {
+        Section(SettingsSection.BACKUP, shown) {
+            ActionRow(Setting.dataBackup, stringResource(Res.string.data_backup_action), !ops.busy) { pickingBackup = true }
+            ActionRow(Setting.dataRestore, stringResource(Res.string.data_choose_file), !ops.busy) { restorePicker.launch() }
+            val last = lastValue?.toLongOrNull()?.let { stringResource(Res.string.data_last_backup, DateFormat.getDateTimeInstance().format(Date(it))) }
+            ActionRow(
+                Setting.dataAuto,
+                stringResource(if (folderValue == null) Res.string.data_choose_folder else Res.string.data_change_folder),
+                !ops.busy,
+                hint = listOfNotNull(folderName ?: stringResource(Res.string.data_auto_hint), last.takeIf { folderValue != null }).joinToString(" · "),
+                secondary = stringResource(Res.string.data_turn_off).takeIf { folderValue != null },
+                onSecondary = {
+                    launchOp {
+                        library.set(AutoBackupFolderPref, null)
+                        getString(Res.string.data_auto_off)
+                    }
+                },
+            ) { folderPicker.launch() }
+            if (folderValue != null) {
+                var intervalDrag by remember(interval) { mutableFloatStateOf(interval.ordinal.toFloat()) }
+                val shownInterval = AutoBackupInterval.entries[intervalDrag.roundToInt().coerceIn(AutoBackupInterval.entries.indices)]
+                SliderSetting(
+                    stringResource(Res.string.data_auto_interval),
+                    stringResource(shownInterval.label),
+                    intervalDrag,
+                    0f..AutoBackupInterval.entries.lastIndex.toFloat(),
+                    AutoBackupInterval.entries.size - 2,
+                    "autobackup-interval",
+                    { intervalDrag = it },
+                    { scope.launch { library.set(AutoBackupIntervalPref, shownInterval) } },
+                )
+                var keepDrag by remember(keep) { mutableFloatStateOf(keep.toFloat()) }
+                val shownKeep = keepDrag.roundToInt().coerceIn(1, AUTO_BACKUP_KEEP_MAX)
+                SliderSetting(
+                    stringResource(Res.string.data_auto_keep),
+                    pluralStringResource(Res.plurals.data_auto_keep_value, shownKeep, shownKeep),
+                    keepDrag,
+                    1f..AUTO_BACKUP_KEEP_MAX.toFloat(),
+                    AUTO_BACKUP_KEEP_MAX - 2,
+                    "autobackup-keep",
+                    { keepDrag = it },
+                    { scope.launch { library.set(AutoBackupKeepPref, shownKeep) } },
+                )
+            }
+            // why: shown before a folder is chosen, so what the automatic backups hold can be picked first
+            SettingRow(
+                Setting.dataAutoSections,
+                autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
+                Modifier.testTag("autobackup-sections"),
+                { pickingAutoSections = true },
+                !ops.busy,
+            ) { OutlinedButton({ pickingAutoSections = true }, enabled = !ops.busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
         }
-        // why: shown before a folder is chosen, so what the automatic backups hold can be picked first
-        SettingRow(
-            Setting.dataAutoSections,
-            autoSections.sortedBy { it.ordinal }.map { stringResource(it.label) }.joinToString(", "),
-            Modifier.testTag("autobackup-sections"),
-            { pickingAutoSections = true },
-            !ops.busy,
-        ) { OutlinedButton({ pickingAutoSections = true }, enabled = !ops.busy) { Text(stringResource(Res.string.data_auto_sections_action)) } }
     }
 }
 

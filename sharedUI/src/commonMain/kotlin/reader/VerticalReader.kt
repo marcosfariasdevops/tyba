@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -41,6 +44,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PageGap
+import io.gitlab.marcosfariasdev.tyba.sharedui.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
@@ -111,7 +115,9 @@ internal fun VerticalReader(
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         Box(
+            // why: the pages are read, not pointed at, so the pointer stays an arrow over their tap and zoom gestures
             Modifier.fillMaxSize()
+                .pointerHoverIcon(PointerIcon.Default)
                 .pageMenuGesture(zoom) { at, _ ->
                     // why: the column is drawn scaled from its top, so the pointer's y is the list's times the scale
                     val y = at.y / zoom.scale
@@ -162,6 +168,7 @@ internal fun VerticalReader(
                 if (beyond) item(key = "beyond") { Box(Modifier.fillMaxWidth().fillParentMaxHeight(), contentAlignment = Alignment.Center) { LoadingIndicator() } }
             }
         }
+        ListScrollbar(list, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
