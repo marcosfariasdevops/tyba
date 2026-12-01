@@ -24,7 +24,7 @@ internal fun pagedPreloads(context: PlatformContext, pages: Pages, layout: Reade
         val region = PageRegion(drawing.crop, layout.halfOf(s), rtl)
         listOf(pagedRequest(context, pages.images[page], pages.headers, region) { drawing.scanned(page, it) }.preloadedAt(region.whole, viewport.width, viewport.height, scale))
     } else {
-        val ratios = screen.map { p -> shown[p]?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
+        val ratios = screen.map { p -> shown.getOrNull(p)?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
         // why: the same slot Spread lays its pages out in: the row is as wide as the viewport lets the pair be tall, each page its share of it
         val width = minOf(viewport.width.toFloat(), viewport.height * ratios.sum())
         screen.mapIndexed { i, page ->
@@ -40,6 +40,6 @@ internal fun columnPreloads(context: PlatformContext, pages: Pages, column: Colu
     val image = pages.images[item.page]
     val request = columnRequest(context, image, pages.headers, item, columnPx, drawing.crop) { drawing.scanned(item.page, it) }
     // why: the piece is as wide as the column and as tall as the page's shape makes it, as in ColumnPiece
-    val ratio = shown[item.page]?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
+    val ratio = shown.getOrNull(item.page)?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
     request.preloadedAt(item.count == 1 && drawing.crop == null, columnPx, (columnPx / ratio).roundToInt(), Scale.FILL)
 }
