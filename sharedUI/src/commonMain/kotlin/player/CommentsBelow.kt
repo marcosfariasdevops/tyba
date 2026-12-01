@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
@@ -24,6 +25,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -142,7 +144,12 @@ internal fun CommentsBelow(
         if (chapters != null) ChaptersBanner(chapters, onStopChapters)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             CommentOrder.entries.forEach { o ->
-                FilterChip(o == order, { onOrder(o) }, { Text(stringResource(orderName(o))) })
+                FilterChip(
+                    o == order,
+                    { onOrder(o) },
+                    { Text(stringResource(orderName(o))) },
+                    leadingIcon = if (o == order) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+                )
             }
         }
         val shown = orderThreads(state.threads, order, offered)

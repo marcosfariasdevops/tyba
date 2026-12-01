@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -85,9 +86,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -281,14 +284,23 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
             val groups = all?.userGroups
             // why: by video no channel is filed, and with categorization off they are kept but out of sight
             val categories = if (mode == CategoryMode.CHANNEL) all?.categories.orEmpty() else emptyList()
+            val columns = LayoutScreen.GROUPS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)
+            val gridState = rememberLazyGridState()
+            val reorder = rememberLazyReorder(gridState::slots) { from, onto ->
+                val own = groups.orEmpty()
+                val to = own.indexOfFirst { groupKey(it) == onto }
+                val id = own.firstOrNull { groupKey(it) == from }?.id
+                if (id != null && to >= 0) scope.launch { library.moveGroup(id, to) }
+            }
             when {
                 groups == null || mode == null -> {}
 
                 groups.isEmpty() && categories.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(Res.string.groups_empty), actionLabel = stringResource(Res.string.groups_new), onAction = { onEdit(null) })
 
                 else -> LazyVerticalGrid(
-                    GridCells.Fixed(LayoutScreen.GROUPS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
+                    GridCells.Fixed(columns),
                     Modifier.fillMaxSize(),
+                    gridState,
                     contentPadding = PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = FabClearance),
                 ) {
                     if (categories.isNotEmpty()) {
@@ -304,7 +316,7 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                             }
                         }
                     }
-                    itemsIndexed(groups, key = { _, g -> g.id }) { i, g ->
+                    itemsIndexed(groups, key = { _, g -> groupKey(g) }) { i, g ->
                         val count = all.countOf(g.id)
                         val typeNames = g.types.map { stringResource(typeLabel(it)) }
                         val sourceNames = g.sources.map { s -> sourceLabel(s, installed) }
@@ -316,14 +328,19 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
                         val edit = { onEdit(g.id) }
                         val channels = { channelsOf = g }
                         val delete = { onDelete(g) }
+                        val move: (Int) -> Unit = { by -> scope.launch { library.moveGroup(g.id, i + by) } }
                         val trailing: @Composable () -> Unit = {
-                            ReorderButtons(i > 0, i < groups.lastIndex, { scope.launch { library.moveGroup(g.id, i - 1) } }, { scope.launch { library.moveGroup(g.id, i + 1) } })
+                            DragGrip(reorder.dragged == groupKey(g), Modifier.reorderHandle(reorder, groupKey(g), columns == 1))
                             GroupMenu(edit, channels, delete)
                         }
-                        GroupEntry(
-                            d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
-                            stringResource(Res.string.groups_edit), edit, menu = { GroupMenuItems(edit, channels, delete, it) }, trailing = trailing,
-                        )
+                        Box(Modifier.reorderShift(reorder, groupKey(g))) {
+                            GroupEntry(
+                                d.list, g.name, channelsLabel(g.allChannels, count), summary, all.membersOf(g.id), count,
+                                stringResource(Res.string.groups_edit), edit, menu = { GroupMenuItems(edit, channels, delete, it) }, trailing = trailing,
+                                modifier = Modifier.moveKeys(i > 0, i < groups.lastIndex, move),
+                                moveActions = moveActions(i > 0, i < groups.lastIndex, move),
+                            )
+                        }
                     }
                     if (categories.isNotEmpty()) {
                         item(key = "h/categories", span = { GridItemSpan(maxLineSpan) }) {
@@ -388,6 +405,9 @@ private fun channelsLabel(allChannels: Boolean, count: Int): String = when {
 
 private const val SHOWN_AVATARS = 4
 
+// why: a category's id is a row id of the same table as a group's, so the grid's keys tell the two apart
+private fun groupKey(g: Group) = "group/${g.id}"
+
 @Composable
 private fun GroupEntry(
     list: Boolean,
@@ -398,9 +418,11 @@ private fun GroupEntry(
     total: Int,
     clickLabel: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     dimmed: Boolean = false,
     icon: ImageVector = Icons.AutoMirrored.Outlined.Label,
     selected: Boolean = false,
+    moveActions: List<CustomAccessibilityAction> = emptyList(),
     menu: @Composable ColumnScope.(close: () -> Unit) -> Unit,
     trailing: @Composable () -> Unit,
 ) {
@@ -419,7 +441,10 @@ private fun GroupEntry(
         if (list) {
             ListItem(
                 headlineContent = { Text(name, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                modifier = right.testTag("group-row").fillMaxWidth().semantics { this.selected = selected }.background(tone)
+                modifier = modifier.then(right).testTag("group-row").fillMaxWidth().semantics {
+                    this.selected = selected
+                    customActions = moveActions
+                }.background(tone)
                     .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick),
                 supportingContent = {
                     Column(fade) {
@@ -441,7 +466,10 @@ private fun GroupEntry(
             )
         } else {
             Column(
-                right.testTag("group-card").semantics { this.selected = selected }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
+                modifier.then(right).testTag("group-card").semantics {
+                    this.selected = selected
+                    customActions = moveActions
+                }.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(tone)
                     .clickable(interaction, LocalIndication.current, onClickLabel = clickLabel, role = Role.Button, onClick = onClick).padding(Spacing.sm),
             ) {
                 val ring = MaterialTheme.colorScheme.surfaceContainerHigh

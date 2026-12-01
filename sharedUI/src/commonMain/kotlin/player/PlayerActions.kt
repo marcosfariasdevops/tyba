@@ -67,7 +67,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SaveToPlaylistDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.SplitArrow
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
+import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
@@ -222,6 +224,8 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     var more by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val narrow = maxWidth < ACTIONS_LABELLED
+        // why: M3 keeps a few actions in the bar and the rest in the overflow; Watch later is in the item menu already, so it leaves the bar below expanded width
+        val showLater = paneSizeClass(maxWidth).atLeastExpanded
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             // why: the actions scroll sideways when even their narrow forms do not fit, and the item menu stays pinned at the end
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +265,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
                         }
                     }
                 }
-                later?.let { a ->
+                later?.takeIf { showLater }?.let { a ->
                     val label = stringResource(if (a.on) Res.string.playlists_watch_later_remove else Res.string.playlists_watch_later_add)
                     Tip(label, show = narrow) {
                         ToggleButton(a.on, { perform(a) }, Modifier.semantics { contentDescription = label }) {

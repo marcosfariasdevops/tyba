@@ -591,13 +591,18 @@ internal fun LazyGridScope.seriesBody(b: SeriesBody, layout: GridLayout, volumeA
                 edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
             ) {
                 sections.forEach { s ->
-                    Tab(s == section, { b.select(s.id) }, Modifier.height(48.dp)) {
+                    Tab(
+                        s == section,
+                        { b.select(s.id) },
+                        Modifier.height(48.dp),
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) {
                         Text(
                             s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) },
                             Modifier.padding(horizontal = Spacing.md),
                             maxLines = 1,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (s == section) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

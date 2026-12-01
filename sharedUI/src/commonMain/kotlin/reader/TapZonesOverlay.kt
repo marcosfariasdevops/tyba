@@ -27,7 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
@@ -138,4 +141,22 @@ private fun TapAction.label() = when (this) {
     TapAction.PREVIOUS -> Res.string.reader_tap_zone_previous
     TapAction.NEXT -> Res.string.reader_tap_zone_next
     TapAction.MENU -> Res.string.reader_tap_zone_menu
+}
+
+/**
+ * The tap zones as accessibility actions, for people who cannot tap them: Next page and Previous page ([turn] gets 1 or -1, in reading order,
+ * so a right-to-left chapter turns the way its pages run) and Show the bars ([toggleChrome]).
+ */
+@Composable
+internal fun Modifier.tapZoneActions(turn: (Int) -> Unit, toggleChrome: () -> Unit): Modifier {
+    val next = stringResource(Res.string.reader_tap_zone_next)
+    val previous = stringResource(Res.string.reader_tap_zone_previous)
+    val menu = stringResource(Res.string.reader_tap_zone_menu)
+    return semantics {
+        customActions = listOf(
+            CustomAccessibilityAction(next) { turn(1).let { true } },
+            CustomAccessibilityAction(previous) { turn(-1).let { true } },
+            CustomAccessibilityAction(menu) { toggleChrome().let { true } },
+        )
+    }
 }
