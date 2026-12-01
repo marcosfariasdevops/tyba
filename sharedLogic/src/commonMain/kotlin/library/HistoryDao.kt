@@ -56,6 +56,10 @@ public interface HistoryDao {
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId ORDER BY lastWatchedAtMillis DESC LIMIT 1")
     public fun observeLastOfSeries(source: String, seriesId: String): Flow<HistoryEntry?>
 
+    /** The row [deviceId] wrote last: what this device opened most recently, never a row sync brought from another one. */
+    @Query("SELECT * FROM history WHERE deviceId = :deviceId ORDER BY lastWatchedAtMillis DESC LIMIT 1")
+    public fun observeLatestOf(deviceId: String): Flow<HistoryEntry?>
+
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId")
     public fun observeOfSeries(source: String, seriesId: String): Flow<List<HistoryEntry>>
 
