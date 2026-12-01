@@ -1,6 +1,6 @@
 # 0079: Comic chapter downloads
 
-Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [0069](0069-image-sources-and-the-reader.md).
+Status: accepted, 2026-11-24. Extends [0004](0004-downloads-archive.md) and [0069](0069-image-sources-and-the-reader.md). The "comics are manual only" point is superseded by [0142](0142-download-ahead-and-delete-after-read.md): chapters downloaded ahead are archive rows, and read chapters can be deleted.
 
 ## Context
 [0069](0069-image-sources-and-the-reader.md) left chapter downloads for later: a chapter is N images, not one file. The download queue already handles claim, parallelism, retries, pause, resume, cancel, the removed list and the relay route. The goal is to reuse all of it, so a chapter reads offline the way a downloaded video plays.

@@ -7,7 +7,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0001](0001-stack.md) | Kotlin + Compose Multiplatform, Android and Linux | Accepted, partly superseded |
 | [0002](0002-extension-format.md) | Sources are sandboxed TypeScript/JS extensions | Accepted |
 | [0003](0003-extension-trust.md) | No default sources; repos trusted on first use | Accepted |
-| [0004](0004-downloads-archive.md) | Built-in downloader and archive-as-you-go | Accepted |
+| [0004](0004-downloads-archive.md) | Built-in downloader and archive-as-you-go | Accepted, partly superseded |
 | [0005](0005-user-granted-domains.md) | Users can grant domains to federated-source extensions | Accepted |
 | [0006](0006-youtube-local-and-piped.md) | YouTube extracts locally, Piped instances are opt-in | Accepted |
 | [0007](0007-third-party-integrations.md) | SponsorBlock and DeArrow are built-in, opt-in integrations | Accepted |
@@ -82,7 +82,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0076](0076-shared-modules-are-jvm-and-android.md) | The shared modules target the JVM and Android only | Accepted |
 | [0077](0077-source-dirs-omit-the-package-prefix.md) | Source directories omit the package prefix | Accepted |
 | [0078](0078-no-di-framework-the-library-is-passed-down.md) | No dependency-injection framework; the Library is passed down | Accepted |
-| [0079](0079-comic-chapter-downloads.md) | Comic chapter downloads | Accepted |
+| [0079](0079-comic-chapter-downloads.md) | Comic chapter downloads | Accepted, partly superseded |
 | [0080](0080-comic-volume-shelf.md) | A comic's volumes are a shelf of covers, and only the chosen volume's chapters are listed | Accepted |
 | [0081](0081-custom-covers.md) | A work's cover can be viewed large and replaced by an image of the user's own, kept on the device | Accepted |
 | [0082](0082-series-tags.md) | A series' genres are chips, and a source's tags open the works it lists under them | Accepted |
@@ -137,3 +137,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0131](0131-review-rows-a-long-off-type-cannot-settle.md) | Review the rows a long-off type cannot settle | Accepted |
 | [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
+| [0142](0142-download-ahead-and-delete-after-read.md) | Download chapters ahead and delete them once read | Accepted |

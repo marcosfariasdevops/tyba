@@ -1,6 +1,6 @@
 # 0004: Built-in downloader and archive-as-you-go
 
-Status: accepted, 2026-11-17.
+Status: accepted, 2026-11-17. The "never archived" of the comic chapters addendum is superseded by [0142](0142-download-ahead-and-delete-after-read.md) for chapters downloaded ahead.
 
 ## Context
 The app needs manual downloads, plus "archive as you go": keep files for what the user watched without downloading by hand. yt-dlp was requested. But bundling it puts about 1,800 extractors in the app, which breaks [0003](0003-extension-trust.md). On Android it also needs an embedded Python and a JS runtime (Deno) for YouTube.
