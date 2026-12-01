@@ -60,6 +60,7 @@ public enum class Surface(internal val hidesSwitches: Boolean, internal val hide
     SEARCH(true, true, true),
     EXPLORE(true, true, true),
     UP_NEXT(true, true, true),
+    READER(false, true, false),
     CHANNEL_PAGE(true, false, false),
     MEDIA_LINK_PAGE(true, false, false),
 }

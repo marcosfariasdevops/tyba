@@ -124,10 +124,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.missingChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.networkImagesBlocked
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.previousEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerPrevious
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readingMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePage
@@ -253,10 +252,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
             Around(known = true)
         } else {
             Around(
-                previous = neighbour { library.previousEntry(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour {
-                    if (skipRead) library.nextUnreadEntry(chapter.source, ref, chapter.itemId) else library.nextEntry(chapter.source, ref, chapter.itemId)
-                }?.toPlayItem(chapter.source),
+                previous = neighbour { library.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
+                next = neighbour { library.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
                 known = true,
             )
         }
