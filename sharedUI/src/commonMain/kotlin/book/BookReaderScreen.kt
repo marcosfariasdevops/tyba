@@ -105,7 +105,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_broken
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_drm
@@ -296,6 +298,7 @@ private fun BookReaderReady(
     var tocOpen by remember { mutableStateOf(false) }
     val moves = remember { BookReaderMoves() }
     val uri = LocalUriHandler.current
+    val zonesHint = rememberTapZonesHint(library, zones)
 
     val offsetNow by rememberUpdatedState(offset)
     val atEndNow by rememberUpdatedState(atEnd)
@@ -375,8 +378,9 @@ private fun BookReaderReady(
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             BookBottomBar(offset, length, rtl, { moves.goTo(doc.positionOf(it)) }, onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() }, onSettings = { settingsOpen = true })
         }
+        TapZonesOverlay(zonesHint, zones, tapMode)
     }
-    if (settingsOpen) BookSettingsSheet(library, item) { settingsOpen = false }
+    if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), { moves.goTo(it) }) { tocOpen = false }
 }
 

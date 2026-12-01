@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resetWorkReader
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderOverridden
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ShowTapZonesButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkChoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
@@ -144,7 +145,7 @@ private enum class BookSettingsTab(val title: StringResource) {
 /** The book reader's settings (ADR 0124): every change is saved for this work, and Use defaults drops them (ADR 0104). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BookSettingsSheet(library: Library, item: PlayItem, onDismiss: () -> Unit) {
+internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: () -> Unit = {}, onDismiss: () -> Unit) {
     val seriesId = item.entry?.seriesId
     val overridden by remember(seriesId) { seriesId?.let { library.workReaderOverridden(item.source, it) } ?: flowOf(false) }.collectAsState(false)
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
@@ -176,6 +177,10 @@ internal fun BookSettingsSheet(library: Library, item: PlayItem, onDismiss: () -
                     WorkChoice(library, item, BookFlowPref, Res.string.book_flow, null, BookFlow.entries) { it.label }
                     WorkChoice(library, item, BookThemePref, Res.string.book_theme, null, BookTheme.entries) { it.label }
                     WorkChoice(library, item, TapZonesPref, Res.string.reader_tap_zones, Res.string.reader_tap_zones_hint, TapZones.entries) { it.label }
+                    ShowTapZonesButton {
+                        onShowZones()
+                        close()
+                    }
                 }
             }
             Text(

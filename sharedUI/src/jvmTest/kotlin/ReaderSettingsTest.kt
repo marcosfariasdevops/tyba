@@ -86,4 +86,15 @@ class ReaderSettingsTest {
         waitUntil { runBlocking { library.pref(workReaderPref(GrayscalePref, "s", "w")).first() } == true }
         onNodeWithText("Fullscreen").performScrollTo().assertExists()
     }
+
+    @Test fun showTapZonesAsksTheReaderForTheOverlay() = runComposeUiTest {
+        val library = testLibrary()
+        var shown = 0
+        setContent { TestHost(library) { ReaderSettings(library, inWork, ReadingMode.PAGED_LTR, { shown++ }) {} } }
+        onNodeWithText("Left and right").assertExists()
+        onNodeWithText("Kindle-like").assertExists()
+        onNodeWithText("L-shaped").assertExists()
+        onNodeWithTag("reader-show-zones").performClick()
+        assertEquals(1, shown)
+    }
 }

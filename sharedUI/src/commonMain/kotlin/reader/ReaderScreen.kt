@@ -274,6 +274,8 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
 
     var chrome by remember { mutableStateOf(true) }
     var settings by remember { mutableStateOf(false) }
+    val zones = rememberReaderPref(library, TapZonesPref, chapter).value
+    val zonesHint = rememberTapZonesHint(library, zones)
     BackHandler(enabled = !settings) { onClose() }
 
     Box(Modifier.fillMaxSize()) {
@@ -293,8 +295,9 @@ private fun ReaderChapter(library: Library, actions: PageActions, chapter: PlayI
             else -> Centered { LoadingIndicator() }
         }
         if (ready == null) TopBar(workTitle, chapterLabel, onClose)
+        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode)
     }
-    if (settings) ReaderSettings(library, chapter, mode ?: ReadingMode.PAGED_LTR) { settings = false }
+    if (settings) ReaderSettings(library, chapter, mode ?: ReadingMode.PAGED_LTR, onShowZones = zonesHint::show) { settings = false }
 }
 
 /** The transition pages on both sides of the open chapter. */
