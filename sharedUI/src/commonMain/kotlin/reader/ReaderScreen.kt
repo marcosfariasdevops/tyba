@@ -659,6 +659,8 @@ private fun Pages(
                 openSettings = openSettings,
             )
         }
+        ReaderPlayerCard(LocalPlayerUi.current, chrome)
+        ProtoSwitcher(Modifier.align(Alignment.TopCenter))
     }
 }
 

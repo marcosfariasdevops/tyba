@@ -106,6 +106,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayerCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
@@ -381,6 +382,7 @@ private fun BookReaderReady(
             BookBottomBar(offset, length, rtl, { moves.goTo(doc.positionOf(it)) }, onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() }, onSettings = { settingsOpen = true })
         }
         TapZonesOverlay(zonesHint, zones, tapMode)
+        ReaderPlayerCard(player, chrome)
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), { moves.goTo(it) }) { tocOpen = false }

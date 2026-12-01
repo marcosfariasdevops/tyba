@@ -49,7 +49,6 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             // why: the reader covers the app full screen, so the sound of a video or song left playing would run under it
             Opening.Read -> {
                 expanded = false
-                controller.engine.pause()
                 readingBook = null
                 readingStartPage = startMillis?.toInt()
                 reading = item
@@ -58,7 +57,6 @@ class PlayerUi(val library: Library, val controller: PlayerController, val platf
             // why: the book reader covers the app like the comic reader, and only one reader is ever open
             Opening.ReadBook -> {
                 expanded = false
-                controller.engine.pause()
                 reading = null
                 readingBook = item
             }

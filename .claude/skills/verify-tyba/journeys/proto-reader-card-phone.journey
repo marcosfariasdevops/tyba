@@ -1,0 +1,54 @@
+size phone
+seed showcase
+click Browse
+card Trending 1
+wait 1000
+key Escape
+wait 800
+click Fake Channel
+tag chips-more
+click Comics
+card Fixture Comic
+click Continue Vol. 1 Ch. 1
+wait 1500
+key Home
+wait 1000
+click Variant A
+wait 500
+shot A-bars
+middle
+wait 800
+shot A-reading
+click Tuck
+wait 800
+shot A-collapsed
+desc Show player
+wait 500
+middle
+wait 800
+click Variant B
+wait 500
+shot B-bars
+middle
+wait 800
+shot B-reading
+click Tuck
+wait 800
+shot B-collapsed
+desc Show player
+wait 500
+middle
+wait 800
+click Variant C
+wait 500
+shot C-bars
+middle
+wait 800
+shot C-reading
+click Tuck
+wait 800
+shot C-collapsed
+desc Show player
+wait 500
+middle
+wait 800
