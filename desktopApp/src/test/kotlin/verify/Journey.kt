@@ -62,7 +62,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.MemoryBackupFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.start
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
@@ -72,6 +74,8 @@ import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
 import io.gitlab.marcosfariasdev.tyba.testing.plus
+import jdk.jfr.Configuration
+import jdk.jfr.Recording
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,10 +89,13 @@ import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.setMain
 import java.awt.image.BufferedImage
 import java.io.File
+import java.lang.management.ManagementFactory
 import java.util.Locale
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import androidx.compose.ui.test.click as mouseClick
@@ -110,6 +117,10 @@ private const val BULK_COPIES = 15
 private const val DAY = 86_400_000L
 private const val SWITCH_FRAMES = 60
 private const val FLING_FRAMES = 12
+private const val TURN_FRAMES = 20
+private const val BULK_HISTORY = 240
+private const val BYTES_PER_MB = 1_048_576L
+private const val KB = 1_024L
 private const val HEAD_FRAMES = 10
 private const val FLING_SHARE = 0.8f
 private const val FRAME_BUDGET_US = 16_000L
@@ -219,12 +230,22 @@ class Journey {
         val showcase = Showcase(Thumbs(File(work, "thumbs")))
         if (seed != "empty") runBlocking { fixture.seed(showcase.all(fixtures, File(work, "comic")) + Showcase.stableLook) }
         // why: forty uploads fit in a few screens; the frame timings of a long scroll need a feed as long as a real one
-        if (seed == "showcase+bulk") runBlocking { db.feed().upsertAll((1..BULK_COPIES).flatMap { k -> showcase.items.map { it.copy(itemId = "${it.itemId}-b$k", publishedAtMillis = it.publishedAtMillis?.minus(k * DAY)) } }) }
+        if (seed == "showcase+bulk") {
+            runBlocking {
+                val bulk = (1..BULK_COPIES).flatMap { k -> showcase.items.map { it.copy(itemId = "${it.itemId}-b$k", publishedAtMillis = it.publishedAtMillis?.minus(k * DAY)) } }
+                db.feed().upsertAll(bulk)
+                // why: History's grid needs as many rows as a year of use for its scroll timings to mean anything
+                val now = System.currentTimeMillis()
+                bulk.take(BULK_HISTORY).forEachIndexed { i, it -> fixture.at(now - (i + 1) * DAY / 4) { recordProgress(it.toPlayItem(), 60_000, 600_000, live = false) } }
+            }
+        }
         if (seed == "showcase+chapter") runBlocking { seedChapterDownload(db, File(out, "downloads")) }
         // why: App's start-up feed refresh would reach the network; the journey runs offline on the seeded rows
         fixture.library.start(CoroutineScope(Job().apply { cancel() }), backupFolder = MemoryBackupFolder())
         val ui = PlayerUi(fixture.library, fixture.controller, platform, fixture.downloads)
         var failure: Throwable? = null
+        // why: JOURNEY_JFR=1 (journey.sh) profiles the steps alone, without the seeding, into journey.jfr beside the evidence
+        val recording = if (System.getProperty("journey.jfr").toBoolean()) Recording(Configuration.getConfiguration("profile")).apply { start() } else null
         try {
             onEventThread {
                 runDesktopComposeUiTest((size.w * size.density).toInt(), (size.h * size.density).toInt(), effectContext = composition) {
@@ -232,7 +253,11 @@ class Journey {
                         val reg = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
                         override val lifecycle: Lifecycle get() = reg
                     }
+                    val start = System.nanoTime()
                     setContent { CompositionLocalProvider(LocalDensity provides Density(size.density), LocalLifecycleOwner provides owner) { App(fixture.library, ui, desktop = if (size.desktop) DesktopUi() else null) } }
+                    waitForIdle()
+                    startup = (System.nanoTime() - start) / NANOS_PER_MICRO
+                    log("      startup: first composition ${startup / MICROS_PER_MILLI} ms")
                     settle()
                     for ((n, line) in steps.drop(header.size)) {
                         val t0 = System.currentTimeMillis()
@@ -252,6 +277,10 @@ class Journey {
         } catch (t: Throwable) {
             failure = t
         } finally {
+            recording?.use {
+                it.dump(File(out, "journey.jfr").toPath())
+                log("      jfr ${File(out, "journey.jfr")}")
+            }
             runBlocking { fixture.close() }
             work.deleteRecursively()
         }
@@ -285,17 +314,27 @@ class Journey {
 
     private val timings = linkedMapOf<String, MutableList<Long>>()
 
+    private var startup = 0L
+
+    // why: the UI thread's own CPU time, which other processes on a shared machine (the CI runner) disturb far less than the wall time
+    private val threadCpu = ManagementFactory.getThreadMXBean()
+    private val cpus = linkedMapOf<String, Long>()
+
+    private val heaps = linkedMapOf<String, String>()
+
     // why: the first frames after a click hold the switch's own work; the later ones only what the screen draws while idle
     private val heads = linkedMapOf<String, MutableList<Long>>()
 
     /** Advances [n] frames one at a time and records each frame's wall time (composition, layout and drawing) under [label]. */
     private fun ComposeUiTest.timeFrames(label: String, n: Int) {
+        val cpu0 = threadCpu.currentThreadCpuTime
         val us = List(n) {
             val t0 = System.nanoTime()
             mainClock.advanceTimeByFrame()
             waitForIdle()
             (System.nanoTime() - t0) / NANOS_PER_MICRO
         }
+        cpus[label] = (cpus[label] ?: 0L) + (threadCpu.currentThreadCpuTime - cpu0) / NANOS_PER_MICRO
         timings.getOrPut(label) { mutableListOf() }.addAll(us)
         heads.getOrPut(label) { mutableListOf() }.add(us.take(HEAD_FRAMES).sum())
         log("      frames $label: total ${us.sum() / MICROS_PER_MILLI} ms, worst ${us.max() / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}")
@@ -303,12 +342,12 @@ class Journey {
 
     /** One line per label: frames, total, worst, the 95th percentile and the frames over the 16 ms budget, also written to perf.txt. */
     private fun perfSummary() {
-        if (timings.isEmpty()) return
-        val lines = timings.map { (label, us) ->
+        if (timings.isEmpty() && heaps.isEmpty()) return
+        val lines = listOf("perf  startup: first composition ${startup / MICROS_PER_MILLI} ms") + heaps.map { (label, mb) -> "perf  heap $label: $mb" } + timings.map { (label, us) ->
             val sorted = us.sorted()
             val p95 = sorted[(sorted.size * P95).toInt().coerceAtMost(sorted.lastIndex)]
             val head = heads.getValue(label).sorted().let { it[it.size / 2] }
-            "perf  $label: frames ${us.size}, total ${us.sum() / MICROS_PER_MILLI} ms, first $HEAD_FRAMES frames (median) ${head / MICROS_PER_MILLI} ms, worst ${sorted.last() / MICROS_PER_MILLI} ms, p95 ${p95 / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}"
+            "perf  $label: frames ${us.size}, total ${us.sum() / MICROS_PER_MILLI} ms, cpu ${cpus.getValue(label) / MICROS_PER_MILLI} ms, first $HEAD_FRAMES frames (median) ${head / MICROS_PER_MILLI} ms, worst ${sorted.last() / MICROS_PER_MILLI} ms, p95 ${p95 / MICROS_PER_MILLI} ms, over 16 ms ${us.count { it > FRAME_BUDGET_US }}"
         }
         lines.forEach(::log)
         File(out, "perf.txt").writeText(lines.joinToString("\n", postfix = "\n"))
@@ -432,8 +471,8 @@ class Journey {
             "wait" -> settle(need().toLong())
 
             // why: frames <label> <text>: clicks the tab or button with that text and times each frame after it, so a tab switch's cost shows per frame (#433)
-            "frames" -> {
-                val target = hasText(need().substringAfter(' ')) and hasClickAction()
+            "frames", "frames-card" -> {
+                val target = if (cmd == "frames") hasText(need().substringAfter(' ')) and hasClickAction() else hasContentDescription(need().substringAfter(' '), substring = true) and hasClickAction()
                 settle()
                 waitUntil(timeoutMillis = 5_000) { onAllNodes(target).fetchSemanticsNodes().isNotEmpty() }
                 mainClock.autoAdvance = false
@@ -443,20 +482,49 @@ class Journey {
                 settle()
             }
 
-            // why: fling <label> <n>: scrolls the largest list n times by most of its height and times each frame, as a user flicking through it (#434)
+            // why: fling <label> <n>: scrolls the largest list n times by most of its height and times each frame, as a user flicking through it (#434);
+            // a negative n scrolls back up, so a second pass over the same rows times the warm list instead of its idle end
             "fling" -> {
                 settle()
                 val lists = onAllNodes(hasScrollAction())
                 val nodes = lists.fetchSemanticsNodes()
                 val biggest = nodes.indices.maxBy { nodes[it].boundsInRoot.height * nodes[it].boundsInRoot.width }
-                val step = nodes[biggest].boundsInRoot.height * FLING_SHARE
+                val n = need().substringAfter(' ').toInt()
+                val step = nodes[biggest].boundsInRoot.height * FLING_SHARE * n.sign
                 mainClock.autoAdvance = false
-                repeat(need().substringAfter(' ').toInt()) {
+                repeat(abs(n)) {
                     lists[biggest].performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, step) }
                     timeFrames(need().substringBefore(' '), FLING_FRAMES)
                 }
                 mainClock.autoAdvance = true
                 settle()
+            }
+
+            // why: turns <label> <key> <n>: presses the key n times and times each page turn's frames, as a reader paging through a chapter
+            "turns" -> {
+                val (label, keyName, n) = need().split(' ').also { require(it.size == 3) { "turns needs <label> <key> <n>" } }
+                val k = keys[keyName] ?: error("key must be one of ${keys.keys}")
+                settle()
+                mainClock.autoAdvance = false
+                repeat(n.toInt()) {
+                    onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(k) }
+                    timeFrames(label, TURN_FRAMES)
+                }
+                mainClock.autoAdvance = true
+                settle()
+            }
+
+            // why: heap <label>: the heap in use after a full collection, so what a screen keeps alive shows apart from its garbage, and the
+            // process's resident memory, since Skia keeps decoded images outside the heap
+            "heap" -> {
+                settle()
+                val rt = Runtime.getRuntime()
+                repeat(2) { System.gc() }
+                val heap = (rt.totalMemory() - rt.freeMemory()) / BYTES_PER_MB
+                val rssKb = File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmRSS:") }?.filter(Char::isDigit)?.toLongOrNull()
+                val line = "$heap MB, resident ${rssKb?.let { it * KB / BYTES_PER_MB } ?: "?"} MB"
+                heaps[need()] = line
+                log("      heap ${need()}: $line")
             }
 
             "shot" -> capture(need())

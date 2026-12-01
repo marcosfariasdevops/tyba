@@ -72,6 +72,8 @@ tasks.register<Test>("journey") {
     systemProperty("fixtures.dir", rootProject.file("harness/fixtures").absolutePath)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true
+    // why: -PjourneyJfr records the journey with JFR's profile settings into journey.jfr beside its evidence, for the hot methods and allocations
+    systemProperty("journey.jfr", providers.gradleProperty("journeyJfr").isPresent)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);
