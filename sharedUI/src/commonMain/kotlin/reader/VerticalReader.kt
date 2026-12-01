@@ -179,14 +179,7 @@ private fun ColumnPiece(pages: Pages, item: ColumnItem, size: PageSize?, columnP
     var loading by remember { mutableStateOf(true) }
     val image = pages.images[item.page]
     val ratio = size?.let { it.width.toFloat() / (it.height.toFloat() / item.count) } ?: PORTRAIT_RATIO
-    val model = remember(image, item, columnPx, attempt, drawing.crop) {
-        val scanned = { s: PageScan -> drawing.scanned(item.page, s) }
-        when {
-            item.count > 1 -> sliceRequest(context, image, pages.headers, item.slice, item.count, columnPx, attempt, drawing.crop != null, scanned)
-            drawing.crop != null -> regionRequest(context, image, pages.headers, PageRegion(drawing.crop, 0, false), attempt, scanned)
-            else -> pageRequest(context, image, pages.headers, attempt)
-        }
-    }
+    val model = remember(image, item, columnPx, attempt, drawing.crop) { columnRequest(context, image, pages.headers, item, columnPx, drawing.crop, attempt) { drawing.scanned(item.page, it) } }
     Box(Modifier.fillMaxWidth().aspectRatio(ratio), contentAlignment = Alignment.Center) {
         AsyncImage(
             model = model,

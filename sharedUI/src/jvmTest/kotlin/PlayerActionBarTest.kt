@@ -53,7 +53,7 @@ class PlayerActionBarTest {
         onNodeWithText("New playlist").assertExists()
     }
 
-    @Test fun watchLaterIsInTheBarAtExpandedWidthAndOnlyInTheMenuBelowIt() = runDesktopComposeUiTest(700, 900) {
+    @Test fun watchLaterLeavesTheBarBelowExpandedWidthButStaysInTheMenu() = runDesktopComposeUiTest(700, 900) {
         player()
         onNodeWithContentDescription("Save to Watch later").assertDoesNotExist()
         onNodeWithContentDescription("More options").performClick()
@@ -61,7 +61,7 @@ class PlayerActionBarTest {
         onNodeWithContentDescription("Save to Watch later").assertExists()
     }
 
-    @Test fun theMenuOffersWatchLaterAtExpandedWidthToo() = runDesktopComposeUiTest(1300, 900) {
+    @Test fun watchLaterIsInTheBarAtExpandedWidthAndInTheMenuToo() = runDesktopComposeUiTest(1300, 900) {
         player()
         onAllNodesWithContentDescription("Save to Watch later").assertCountEquals(1)
         onNodeWithContentDescription("More options").performClick()

@@ -1,0 +1,151 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.AutoCategoryPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TybaDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.saveTracked
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.folders_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_category_copy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_view_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** A right click opens the item's overflow menu at the pointer (#485): the same items, and the item's own click does not fire. */
+@OptIn(ExperimentalTestApi::class)
+class ContextMenusTest {
+    private fun s(r: StringResource) = runBlocking { getString(r) }
+
+    private fun ComposeUiTest.counts(items: List<String>) = items.map { onAllNodesWithText(it).fetchSemanticsNodes().size }
+
+    /** [open] makes the menu appear: each of [items] is then on screen once more than before. */
+    private fun ComposeUiTest.opens(items: List<String>, open: () -> Unit) {
+        val before = counts(items)
+        open()
+        waitForIdle()
+        assertEquals(before.map { it + 1 }, counts(items))
+    }
+
+    /**
+     * Shows [content] twice over a library [seed]ed first: a right click on the [entry] opens [items] and [clicked] stays false, then the
+     * [more] button opens the same [items].
+     */
+    private fun check(
+        items: List<String>,
+        seed: suspend (Library, TybaDatabase) -> Unit,
+        content: @Composable (Library, ListStack) -> Unit,
+        ready: ComposeUiTest.() -> Unit,
+        entry: ComposeUiTest.() -> SemanticsNodeInteraction,
+        more: ComposeUiTest.() -> SemanticsNodeInteraction,
+        width: Int = 1000,
+        clicked: ComposeUiTest.(ListStack) -> Boolean,
+    ) {
+        for (viaRightClick in listOf(true, false)) {
+            runDesktopComposeUiTest(width, 2000) {
+                val db = testDatabase()
+                val lib = testLibrary(db).also { runBlocking { seed(it, db) } }
+                val stack = ListStack()
+                setContent { TestHost(lib, shell = testShell(stack = stack)) { content(lib, stack) } }
+                ready()
+                val was = clicked(stack)
+                if (viaRightClick) {
+                    opens(items) { entry().performMouseInput { rightClick() } }
+                    assertEquals(was, clicked(stack))
+                } else {
+                    opens(items) { more().performClick() }
+                }
+            }
+        }
+    }
+
+    private fun playlist(tag: String, density: FeedDensity) = check(
+        listOf(s(Res.string.folders_pick), s(Res.string.playlists_rename), s(Res.string.playlists_delete)),
+        { lib, _ ->
+            lib.createPlaylist("Road trip")
+            lib.setDensity(LayoutScreen.PLAYLISTS, density)
+        },
+        { lib, _ -> PlaylistsSection(lib, {}, 800.dp, SectionBar("Library", null)) },
+        // why: the playlist list loads on its own
+        { waitUntilAtLeastOneExists(hasTestTag(tag), 10_000) },
+        { onNode(hasTestTag(tag) and hasContentDescription("Road trip", substring = true)) },
+        { onNode(hasContentDescription(s(Res.string.common_more)) and hasAnyAncestor(hasTestTag(tag) and hasContentDescription("Road trip", substring = true))) },
+        clicked = { onAllNodes(hasContentDescription(s(Res.string.feed_view))).fetchSemanticsNodes().isNotEmpty() },
+    )
+
+    @Test fun aPlaylistCardOpensItsMenuOnARightClick() = playlist("playlist-card", FeedDensity.AUTO)
+
+    @Test fun aPlaylistRowOpensItsMenuOnARightClick() = playlist("playlist-row", FeedDensity.LIST)
+
+    private val rows = hasTestTag("group-row") or hasTestTag("group-card")
+
+    private fun groups(items: List<String>, last: Boolean) = check(
+        items,
+        { lib, db ->
+            lib.createGroup("Fun")
+            // why: a category is a group the auto-grouping made; the grouping itself needs fetched channels, so the row is written directly
+            lib.set(AutoCategoryPref, true)
+            db.groups().insert(Group(name = "News", position = 9, autoCategory = "News"))
+        },
+        { lib, _ -> GroupsScreen(lib, onBack = {}) },
+        { waitUntilAtLeastOneExists(rows) },
+        { onAllNodes(rows).let { if (last) it.onLast() else it.onFirst() } },
+        { onAllNodes(hasContentDescription(s(Res.string.common_more))).let { if (last) it.onLast() else it.onFirst() } },
+        width = 400,
+        clicked = { onAllNodes(hasTestTag("group-editor-list") or isDialog()).fetchSemanticsNodes().isNotEmpty() },
+    )
+
+    @Test fun aGroupEntryOpensItsMenuOnARightClick() = groups(listOf(s(Res.string.groups_edit), s(Res.string.groups_view_channels), s(Res.string.groups_delete)), last = false)
+
+    @Test fun aCategoryEntryOpensItsMenuOnARightClick() = groups(listOf(s(Res.string.groups_category_copy), s(Res.string.groups_category_channels)), last = true)
+
+    @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
+        TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
+        { lib, _ -> lib.saveTracked(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
+        { lib, _ -> TrackingSection(lib, TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null)) {} },
+        // why: the tracked list loads on its own
+        { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
+        { onNodeWithTag("tracked-card") },
+        { onAllNodes(hasContentDescription(s(Res.string.common_more_options))).onFirst() },
+        clicked = { it.routes.size > 1 },
+    )
+}
