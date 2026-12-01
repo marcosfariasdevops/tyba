@@ -30,6 +30,7 @@ internal fun pagedPreloads(context: PlatformContext, pages: Pages, layout: Reade
         val region = PageRegion(drawing.crop, layout.halfOf(s), rtl)
         listOf(pagedRequest(context, pages.images[page], pages.headers, region) { drawing.scanned(page, it) }.preloadedForFit(region.whole, fit, viewport))
     } else {
+        // why: no fit here, as Spread draws its pages with ContentScale.Fit and applies the fit to the whole row through zoomable
         val ratios = screen.map { p -> shown.getOrNull(p)?.let { it.width.toFloat() / it.height } ?: PORTRAIT_RATIO }
         // why: the same slot Spread lays its pages out in: the row is as wide as the viewport lets the pair be tall, each page its share of it
         val width = minOf(viewport.width.toFloat(), viewport.height * ratios.sum())
