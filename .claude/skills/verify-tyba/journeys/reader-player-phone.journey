@@ -1,0 +1,26 @@
+# ADR 0145: what plays keeps playing under the comic reader, as a floating toolbar that tucks into a handle on the edge.
+size phone
+seed showcase
+click Browse
+card Trending 1
+wait 1000
+key Escape
+wait 800
+click Fake Channel
+tag chips-more
+click Comics
+card Fixture Comic
+click Continue Vol. 1 Ch. 1
+wait 1500
+key Home
+wait 1000
+shot bars
+middle
+wait 800
+shot reading
+custom reader-player Tuck
+wait 800
+shot tucked
+desc Show the player
+wait 800
+shot shown-again
