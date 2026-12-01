@@ -38,7 +38,7 @@ The emulator starts from a fresh install, with no subscriptions or history, so t
 
 ## Current numbers
 
-Desktop, 2026-12-01, UI thread CPU time (two runs where a range is given):
+Desktop, 2026-11-30, UI thread CPU time (two runs where a range is given):
 
 | Journey | Label | CPU | p95 frame |
 |---|---|---|---|
