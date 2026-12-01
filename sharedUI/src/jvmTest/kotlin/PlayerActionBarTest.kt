@@ -4,8 +4,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -49,5 +51,22 @@ class PlayerActionBarTest {
         onAllNodes(hasText("Save") and hasClickAction()).onFirst().performClick()
         waitForIdle()
         onNodeWithText("New playlist").assertExists()
+    }
+
+    @Test fun watchLaterIsInTheBarAtExpandedWidthAndOnlyInTheMenuBelowIt() = runDesktopComposeUiTest(700, 900) {
+        player()
+        onNodeWithContentDescription("Save to Watch later").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("Save to Watch later").assertExists()
+    }
+
+    @Test fun theMenuOffersWatchLaterAtExpandedWidthToo() = runDesktopComposeUiTest(1300, 900) {
+        player()
+        onAllNodesWithContentDescription("Save to Watch later").assertCountEquals(1)
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        // why: the bar's own button and the menu's quick action
+        onAllNodesWithContentDescription("Save to Watch later").assertCountEquals(2)
     }
 }
