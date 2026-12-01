@@ -12,10 +12,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.PlatformContext
-import coil3.intercept.Interceptor
 import coil3.map.Mapper
-import coil3.request.ImageRequest
-import coil3.request.ImageResult
 import coil3.size.Scale
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
@@ -51,60 +48,77 @@ class PagePreloadLayoutTest {
 
     private val whole = PageDrawing(null, null) { _, _ -> }
 
-    /** Records the size each page's drawn request resolves to; the loader is the real one, over the fixture. */
-    private class Sizes : Interceptor {
-        val byUrl = ConcurrentHashMap<String, Size>()
+    /** The size and scale Coil resolved for each page url, as the mapper sees them in the options; the loader is the real one, over the fixture. */
+    private class Resolved {
+        @Volatile var into = ConcurrentHashMap<String, Pair<Size, Scale>>()
 
-        override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-            val size = chain.size
-            (chain.request.data as? String)?.let { byUrl[it] = size }
-            return chain.proceed()
+        fun mapper() = Mapper<String, ByteArray> { data, options ->
+            if (data.endsWith(".gif")) {
+                into[data] = Pair(options.size, options.scale)
+                fixture("still.gif")
+            } else {
+                null
+            }
         }
     }
 
-    private fun drawnAndPreloaded(layout: ReaderLayout, screen: Int, width: Int, height: Int): Pair<Map<String, Size>, Map<String, Size>> {
-        val sizes = Sizes()
+    private fun drawnAndPreloaded(layout: ReaderLayout, screen: Int, fit: PageFit = PageFit.SCREEN, shown: List<PageSize?> = List(6) { null }): Pair<Map<String, Pair<Size, Scale>>, Map<String, Pair<Size, Scale>>> {
+        val resolved = Resolved()
+        val drawn = resolved.into
         var pager: PagerState? = null
-        var result: Pair<Map<String, Size>, Map<String, Size>>? = null
+        var loaderUsed: ImageLoader? = null
+        var result: Pair<Map<String, Pair<Size, Scale>>, Map<String, Pair<Size, Scale>>>? = null
         runComposeUiTest {
             setContent {
                 val scope = rememberCoroutineScope()
                 val loader = remember {
                     ImageLoader.Builder(context).components {
-                        add(Mapper<String, ByteArray> { data, _ -> if (data.endsWith(".gif")) fixture("still.gif") else null })
-                        add(sizes)
+                        add(resolved.mapper())
                         addPlatformDecoders(scope)
                     }.memoryCache(null).diskCache(null).build()
                 }
+                loaderUsed = loader
                 TestHost(testLibrary()) {
                     // why: the box is not the window, so a preload sized from anything but the pager's own page would miss
-                    Box(Modifier.size(width.dp, height.dp)) {
+                    Box(Modifier.size(301.dp, 203.dp)) {
                         val state = rememberPagerState(initialPage = screen + LEAD) { layout.screens.size + 2 * LEAD }
                         pager = state
-                        PagedReader(pages, layout, List(6) { null }, List(6) { null }, whole, false, PageFit.SCREEN, ZoomStart.entries.first(), state, loader, {}, { _, _ -> }, {}, {}, {})
+                        PagedReader(pages, layout, shown, shown, whole, false, fit, ZoomStart.entries.first(), state, loader, {}, { _, _ -> }, {}, {}, {})
                     }
                 }
             }
-            waitUntil(timeoutMillis = 10_000) { layout.screens[screen].all { sizes.byUrl.containsKey("$it.gif") } }
+            val onShow = layout.screens[screen].map { "$it.gif" }
+            waitUntil(timeoutMillis = 10_000) { onShow.all { drawn.containsKey(it) } }
             val viewport = pager!!.pageViewport()
-            val preloaded = layout.screens[screen].associate { page ->
-                // why: a preload is built for a later screen of the same shape, so it is built here for the one on show, to compare like with like
-                val request = pagedPreloads(context, pages, layout, screen..screen, List(6) { null }, whole, false, Scale.FIT, viewport).first { it.data == "$page.gif" }
-                "$page.gif" to runBlocking { request.sizeResolver.size() }
-            }
-            result = sizes.byUrl.filterKeys { k -> layout.screens[screen].any { "$it.gif" == k } } to preloaded
+            // why: a preload is built for a later screen of the same shape, so it is built here for the one on show, to compare like with like
+            val preloads = pagedPreloads(context, pages, layout, screen..screen, shown, whole, false, fit, viewport)
+            val preloaded = ConcurrentHashMap<String, Pair<Size, Scale>>()
+            resolved.into = preloaded
+            runBlocking { preloads.forEach { loaderUsed!!.execute(it) } }
+            result = drawn.filterKeys { it in onShow } to preloaded.toMap()
         }
         return checkNotNull(result)
     }
 
-    @Test fun aSinglePageIsPreloadedAtTheSizeThePagerDrawsIt() {
-        val (drawn, preloaded) = drawnAndPreloaded(ReaderLayout(List(6) { listOf(it) }), 2, 301, 203)
-        assertEquals(drawn, preloaded)
-        assertTrue(drawn.values.single().let { it != Size.ORIGINAL })
+    private val singles = ReaderLayout(List(6) { listOf(it) })
+
+    @Test fun aSinglePageIsPreloadedAtTheSizeThePagerDrawsItInEveryFit() {
+        PageFit.entries.forEach { fit ->
+            val (drawn, preloaded) = drawnAndPreloaded(singles, 2, fit)
+            assertEquals(drawn, preloaded, "fit $fit")
+        }
     }
 
     @Test fun aSpreadIsPreloadedAtTheSizeThePagerDrawsItsPages() {
-        val (drawn, preloaded) = drawnAndPreloaded(ReaderLayout(listOf(listOf(0), listOf(1, 2), listOf(3, 4), listOf(5))), 1, 301, 203)
+        val (drawn, preloaded) = drawnAndPreloaded(ReaderLayout(listOf(listOf(0), listOf(1, 2), listOf(3, 4), listOf(5))), 1)
+        assertEquals(drawn, preloaded)
+    }
+
+    @Test fun aSpreadOfPagesOfDifferentShapesIsPreloadedAtTheSizeEachIsDrawn() {
+        val shown = listOf(null, PageSize(100, 200), PageSize(300, 200), null, null, null)
+        val (drawn, preloaded) = drawnAndPreloaded(ReaderLayout(listOf(listOf(0), listOf(1, 2), listOf(3, 4), listOf(5))), 1, shown = shown)
+        assertEquals(2, drawn.size)
+        assertTrue(drawn.getValue("1.gif").first != drawn.getValue("2.gif").first)
         assertEquals(drawn, preloaded)
     }
 }
