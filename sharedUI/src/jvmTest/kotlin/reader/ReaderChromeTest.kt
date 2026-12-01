@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -22,12 +24,12 @@ class ReaderChromeTest {
         var marked by mutableStateOf(false)
         setContent { TestHost(testLibrary()) { TopBar("Work", "Ch. 1", {}, bookmarked = marked, onBookmark = { toggles++ }) } }
         waitForIdle()
-        onNodeWithTag("reader-bookmark").assertContentDescriptionEquals("Bookmark this page")
+        onNodeWithTag("reader-bookmark").assertContentDescriptionEquals("Bookmark this page").assertIsOff()
         onNodeWithTag("reader-bookmark").performClick()
         assertEquals(1, toggles)
         marked = true
         waitForIdle()
-        onNodeWithTag("reader-bookmark").assertContentDescriptionEquals("Remove the bookmark on this page")
+        onNodeWithTag("reader-bookmark").assertContentDescriptionEquals("Remove the bookmark on this page").assertIsOn()
     }
 
     @Test fun theFullscreenButtonTogglesAndNamesTheNextState() = runComposeUiTest {

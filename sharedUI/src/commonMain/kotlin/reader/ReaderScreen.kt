@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -144,6 +146,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryLabel
@@ -709,12 +712,12 @@ internal fun TopBar(
             navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.reader_close), onClose) },
             actions = {
                 if (bookmarked != null) {
-                    IconAction(
-                        if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                        stringResource(if (bookmarked) Res.string.reader_bookmark_remove else Res.string.reader_bookmark_add),
-                        onBookmark,
-                        Modifier.testTag("reader-bookmark"),
-                    )
+                    val label = stringResource(if (bookmarked) Res.string.reader_bookmark_remove else Res.string.reader_bookmark_add)
+                    Tip(label, TooltipAnchorPosition.Below) {
+                        IconToggleButton(bookmarked, { onBookmark() }, Modifier.testTag("reader-bookmark")) {
+                            Icon(if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, label)
+                        }
+                    }
                 }
                 if (fullscreen != null) {
                     IconAction(
