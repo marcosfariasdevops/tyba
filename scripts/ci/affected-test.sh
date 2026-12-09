@@ -70,15 +70,15 @@ expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
 desktopApp/x.kt" ":testing:check :desktopApp:check coverageRatchet"
 out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
+[ "$out" = "spotless=|static=detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
+[ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
 out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:testing:check :desktopApp:check coverageRatchet|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
+[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:testing:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
 out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|check=check coverageRatchet|" ] || { echo "FAIL --all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck|static=detektChecks|check=check coverageRatchet|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
 expect "docs/a b.md" ""
@@ -94,11 +94,17 @@ rm -rf "$tmp"
 
 # The spotless and static steps name the same modules
 out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=:testing:detektChecks :desktopApp:detektChecks|" ] || { echo "FAIL static: $out"; failed=1; }
+[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=:testing:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
 out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v '^check=' | tr '\n' '|')
-[ "$out" = "spotless=spotlessCheck|static=detektChecks|" ] || { echo "FAIL static all: $out"; failed=1; }
+[ "$out" = "spotless=spotlessCheck|static=detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
 out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
-[ "$out" = "spotless=|static=|check=|" ] || { echo "FAIL none: $out"; failed=1; }
+[ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
+
+# Android lint only for the affected modules that have it (the Android library and app conventions)
+out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
+[ "$out" = ":sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint logic: $out"; failed=1; }
+out=$(printf 'extension-api/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
+[ "$out" = ":extension-api:lint :sharedLogic:lint :sharedUI:lint :androidApp:lint" ] || { echo "FAIL lint api: $out"; failed=1; }
 
 [ $failed = 0 ] && echo "affected.sh: all cases pass"
 exit $failed

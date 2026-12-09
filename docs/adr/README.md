@@ -149,7 +149,8 @@ Each record says what was decided and why. A later record that changes one says 
 | [0143](0143-android-seek-bar-frames-from-hls-and-dash-segments.md) | Android previews HLS and DASH frames from the cached segments | Accepted |
 | [0144](0144-no-desktop-menu-bar.md) | The desktop app has no menu bar | Accepted |
 | [0145](0145-audio-keeps-playing-under-the-readers.md) | Audio keeps playing under the readers | Accepted |
-| [0146](0146-github-is-the-only-forge.md) | GitHub is the only forge | Accepted |
+| [0146](0146-github-is-the-only-forge.md) | GitHub is the only forge | Accepted, partly superseded |
 | [0147](0147-dependency-floors-for-flagged-transitive-versions.md) | Dependency floors for flagged transitive versions | Accepted |
 | [0148](0148-audiobooks.md) | Audiobooks | Accepted |
 | [0149](0149-ci-keeps-the-configuration-cache.md) | CI keeps the configuration cache between runs | Accepted |
+| [0150](0150-ci-runs-static-tests-and-lint-side-by-side.md) | CI runs static checks, tests and Android lint side by side | Accepted |
