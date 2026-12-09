@@ -88,7 +88,8 @@ jobs:
           else
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
-      - if: ${{ steps.affected.outputs.check != '' }}
+      # why: a change to the detekt config alone runs the static step and no check (#545)
+      - if: ${{ steps.affected.outputs.static != '' || steps.affected.outputs.check != '' }}
         uses: ./.github/actions/gradle
       # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries. The runner image usually has them, and
       # the apt-get update alone took about 20 s of every job (#541)

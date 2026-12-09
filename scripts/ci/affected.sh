@@ -4,7 +4,8 @@
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
 # Prints three lines for $GITHUB_OUTPUT: spotless=, static= and check=, the Gradle tasks of the spotless, static and gradle steps;
-# all are empty when Gradle need not run.
+# all are empty when Gradle need not run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the
+# detekt config by the detekt tasks, so each adds that task alone.
 set -euf
 cd "$(dirname "$0")/../.."
 [ $# -eq 1 ] || { echo "usage: $0 <git range> | - | --all" >&2; exit 2; }
@@ -21,7 +22,12 @@ touches() {
         harness/fixtures/*) echo harness desktopApp ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
+        # why: only coverageRatchet reads the floors, and only detekt reads its config (#545)
+        config/coverage/floors.properties) echo ratchet ;;
+        config/detekt/*) echo detekt ;;
         scripts/* | docs/* | packaging/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml) echo none ;;
+        # why: GitHub's own files (issue and pull request templates); no workflow reads them (#545)
+        .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
         .gitignore | .gitattributes | .gitleaks.toml) echo none ;;
         */*)
             dir=${1%%/*}
@@ -65,11 +71,13 @@ case " $hit " in
         exit 0
         ;;
 esac
-touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e '' | sort -u | tr '\n' ' ' || true)
+case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
+case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
+touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="
-    echo "static="
-    echo "check="
+    if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static="; fi
+    if [ $ratchet = 1 ]; then echo "check=coverageRatchet"; else echo "check="; fi
     exit 0
 fi
 
@@ -99,7 +107,7 @@ for m in $modules; do
     check="$check :$m:check"
 done
 echo "spotless=${spotless# }"
-echo "static=${static# }"
+if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static=${static# }"; fi
 # why: Kover's merged report credits a module's classes with every module's tests, so coverageRatchet always reads them all; the
 # modules a change leaves alone take their test results from the build cache
 echo "check=${check# } coverageRatchet"
