@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
@@ -98,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_audiobook
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
@@ -172,6 +174,7 @@ internal fun typeIcon(t: ContentType): ImageVector = when (t) {
     ContentType.MUSIC -> Icons.Default.MusicNote
     ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
     ContentType.BOOK -> Icons.Default.AutoStories
+    ContentType.AUDIOBOOK -> Icons.Default.Headphones
     ContentType.PODCAST -> Icons.Default.Mic
     ContentType.VIDEO -> Icons.Default.VideoLibrary
 }
@@ -186,6 +189,7 @@ internal fun browseTypeName(t: ContentType): String = stringResource(
         ContentType.PODCAST -> Res.string.browse_type_podcast
         ContentType.COMIC -> Res.string.browse_type_comic
         ContentType.BOOK -> Res.string.browse_type_book
+        ContentType.AUDIOBOOK -> Res.string.browse_type_audiobook
     },
 )
 

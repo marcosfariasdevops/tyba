@@ -4,4 +4,9 @@
     <string name="parts_position">Parte %1$d de %2$d</string>
     <string name="episodes_position">Episódio %1$d de %2$d</string>
     <string name="a11y_part_play">Reproduzir esta parte</string>
+    <string name="chapters_position">Capítulo %1$d de %2$d</string>
+    <string name="audiobook_left">Faltam %1$s no livro</string>
+    <string name="audiobook_mark_heard">Marcar como ouvido</string>
+    <string name="audiobook_mark_unheard">Marcar como não ouvido</string>
+    <string name="a11y_chapter_play">Reproduzir este capítulo</string>
 </resources>

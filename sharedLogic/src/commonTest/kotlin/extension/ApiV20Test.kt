@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 class ApiV20Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.20.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.35.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.36.0")) }
     }
 
     private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.20.0"), code), { error("no http") }, MemoryStore())

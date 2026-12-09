@@ -94,4 +94,7 @@
     <string name="player_error_other">Couldn't play this</string>
     <string name="player_error_details">Details</string>
     <string name="player_error_hide_details">Hide details</string>
+    <string name="player_read_by">Read by %1$s</string>
+    <string name="player_sleep_end_of_chapter">End of current chapter</string>
+    <string name="player_sleep_end_chapter_label">End of chapter</string>
 </resources>

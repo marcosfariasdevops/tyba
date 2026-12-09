@@ -16,9 +16,9 @@ import kotlin.test.assertTrue
 
 class ApiV28Test {
     @Test fun minApi() {
-        assertEquals("1.34.0", API_VERSION)
+        assertEquals("1.35.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.28.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.35.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.36.0")) }
     }
 
     private suspend fun rt(code: String, filter: ContentFilter = ContentFilter(), m: Manifest = manifest(minApi = "1.28.0")) = ExtensionRuntime.load(VerifiedExtension(m, code), { error("no http") }, MemoryStore(), filter = filter)

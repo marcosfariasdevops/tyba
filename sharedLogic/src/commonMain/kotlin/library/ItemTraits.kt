@@ -23,11 +23,19 @@ private class Traits(
 
 private fun ContentType.traits(): Traits = when (this) {
     ContentType.VIDEO -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = false)
+
     ContentType.LIVE -> Traits(resumes = false, measure = Measure.TIME, downloadable = false, archivable = false, squareArt = false)
+
     ContentType.PODCAST -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = true)
+
     ContentType.MUSIC -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = true)
+
     ContentType.COMIC -> Traits(resumes = true, measure = Measure.PAGES, downloadable = true, archivable = false, squareArt = false, portraitArt = true)
+
     ContentType.BOOK -> Traits(resumes = true, measure = Measure.TEXT, downloadable = true, archivable = false, squareArt = false, portraitArt = true)
+
+    // why: ADR 0148, an audiobook plays its chapters (parts) one after another and a download takes the item's own stream, which a book of chapters has none of
+    ContentType.AUDIOBOOK -> Traits(resumes = true, measure = Measure.TIME, downloadable = false, archivable = false, squareArt = true)
 }
 
 /** Whether history keeps a place to come back to: a live stream has none; a comic keeps a page. */

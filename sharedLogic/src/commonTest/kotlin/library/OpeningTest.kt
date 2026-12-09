@@ -16,6 +16,8 @@ class OpeningTest {
 
     @Test fun aComicChapterIsRead() = assertEquals(Opening.Read, Opening.of(item(ContentType.COMIC)))
 
+    @Test fun anAudiobookPlays() = assertEquals(Opening.Play, Opening.of(item(ContentType.AUDIOBOOK)))
+
     @Test fun aBookEntryOpensTheBookReader() = assertEquals(Opening.ReadBook, Opening.of(item(ContentType.BOOK)))
 
     @Test fun anUnavailableBookIsUnavailable() = assertEquals(Opening.Unavailable, Opening.of(item(ContentType.BOOK).copy(unavailable = "gone")))

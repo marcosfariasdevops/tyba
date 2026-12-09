@@ -356,6 +356,7 @@ internal fun Thumbnail(
                 type == ContentType.LIVE -> Icons.Default.Sensors
                 type == ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
                 type == ContentType.BOOK -> Icons.Default.AutoStories
+                type == ContentType.AUDIOBOOK -> Icons.Default.Headphones
                 else -> Icons.Default.PlayArrow
             }
             // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place

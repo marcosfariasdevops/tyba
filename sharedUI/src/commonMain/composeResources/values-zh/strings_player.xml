@@ -94,4 +94,7 @@
     <string name="player_error_other">无法播放</string>
     <string name="player_error_details">详情</string>
     <string name="player_error_hide_details">隐藏详情</string>
+    <string name="player_read_by">朗读：%1$s</string>
+    <string name="player_sleep_end_of_chapter">当前章节结束时</string>
+    <string name="player_sleep_end_chapter_label">章节结束</string>
 </resources>

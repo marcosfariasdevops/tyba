@@ -159,6 +159,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
@@ -245,6 +246,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_read_by
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_saved
@@ -253,6 +255,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_seek_forward
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skipped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_chapter_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_timer
@@ -624,7 +627,7 @@ private fun Controls(
     val sleepLabel = when (val st = sleep) {
         SleepState.Off -> stringResource(Res.string.player_sleep_off)
         is SleepState.Counting -> formatTime(st.remainingMillis)
-        SleepState.EndOfItem -> stringResource(Res.string.player_sleep_end_label)
+        SleepState.EndOfItem -> stringResource(if (n.item.type == ContentType.AUDIOBOOK) Res.string.player_sleep_end_chapter_label else Res.string.player_sleep_end_label)
         SleepState.Fading -> formatTime(0)
     }
     val sleepDescription = stringResource(Res.string.player_sleep_timer)
@@ -654,7 +657,7 @@ private fun Controls(
                     }
                     when (row) {
                         is OptionRow.Menu -> {
-                            val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command), ch.checked) { controller.perform(ch.command) } }
+                            val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook = n.item.type == ContentType.AUDIOBOOK), ch.checked) { controller.perform(ch.command) } }
                             val value = when (row.id) {
                                 OptionId.QUALITY -> qualityLabel
                                 OptionId.SPEED -> c.speedLabel
@@ -953,6 +956,15 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 }
                 toggle()
             }
+        }
+        // why: ADR 0148, who reads an audiobook sits next to its author
+        n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
+            Text(
+                stringResource(Res.string.player_read_by, names.joinToString(", ")),
+                Modifier.padding(horizontal = Spacing.md).testTag("details-narrators"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         AnimatedVisibility(
             expanded,
