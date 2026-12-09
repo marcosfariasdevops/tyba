@@ -6,7 +6,7 @@ inputs:
     description: "'false' builds without the Gradle and Android SDK caches, as the release does"
     default: 'true'
   encryption-key:
-    description: The GRADLE_ENCRYPTION_KEY secret, so setup-gradle keeps the configuration cache between runs; empty keeps none
+    description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
     default: ''
 
 runs:
@@ -33,17 +33,47 @@ runs:
         printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
-    # why: every run writes the cache (#544). A pull request's entries are scoped to it, so its next push starts from its own last build
-    # instead of rebuilding from dev's, and dev, master and other pull requests never restore them. setup-gradle saves only the entries
-    # whose content changed, so the large unchanged ones (dependencies, transforms, wrapper) are not copied per pull request. Set
-    # explicitly: the default writes only on the default branch, master
+    # why: setup-gradle's default cache provider is proprietary (#559, ADR 0151), so it only installs Gradle here and the caches below
+    # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
-        cache-disabled: ${{ inputs.cache != 'true' }}
-        # why: the configuration cache holds values read at configuration time, so setup-gradle saves it only encrypted; with it each Gradle
-        # call whose task set and build files a past run saw skips configuring (#548, ADR 0149)
-        cache-encryption-key: ${{ inputs.encryption-key }}
-        cache-read-only: false
+        cache-provider: basic
+        cache-disabled: true
+    # why: what changes only with the build files: dependencies, transforms, generated API jars, the wrapper. One entry per job, since
+    # each job resolves different configurations; a key that misses restores the job's last entry and saves the grown one
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/transforms-*
+          ~/.gradle/caches/jars-*
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/wrapper/dists
+        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+        restore-keys: gradle-home-${{ github.job }}-
+    # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache and build-logic's
+    # outputs, without which the first call cannot check a configuration cache entry and configures anyway (ADR 0134). A pull
+    # request's entries are scoped to it, so its next push restores its own last build and dev's runs never see them. Small (40 to
+    # 130 MB per job), so a key per commit costs little
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/build-cache-1
+          .gradle/configuration-cache
+          build-logic/build
+        key: gradle-build-${{ github.job }}-${{ github.sha }}
+        restore-keys: gradle-build-${{ github.job }}-
+    # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0149); empty
+    # leaves Gradle its own key per Gradle home, which a new runner does not have
+    - name: encryption-key
+      if: ${{ inputs.encryption-key != '' }}
+      shell: sh
+      env:
+        KEY: ${{ inputs.encryption-key }}
+      run: echo "GRADLE_ENCRYPTION_KEY=$KEY" >> "$GITHUB_ENV"
     # why: the job's own SDK, the pinned one scripts/ci/android-sdk.sh installs, rather than whatever the runner image carries
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

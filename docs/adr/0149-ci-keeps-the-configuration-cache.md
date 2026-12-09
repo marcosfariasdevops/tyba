@@ -1,6 +1,6 @@
 # 0149: CI keeps the configuration cache between runs
 
-Status: accepted, 2026-12-09. Issue #548. Amends [0146](0146-github-is-the-only-forge.md) (the configuration cache is no longer kept between jobs).
+Status: accepted, 2026-12-09, partly superseded. Issue #548. Amends [0146](0146-github-is-the-only-forge.md) (the configuration cache is no longer kept between jobs). The `setup-gradle` cache point is superseded by [0151](0151-ci-caches-gradle-with-actions-cache.md) (`actions/cache` keeps the configuration cache; the key stays).
 
 ## Context
 The `check` job makes three Gradle calls (spotless, static, gradle) with three different task sets, so each call configured anew: the CI logs show "Calculating task graph as no cached configuration is available" in every call, about 10 s each. ADR 0146 left the configuration cache out of the Actions cache because `setup-gradle` saves it only when given an encryption key, since configuration-time values can hold secrets. Configuring reads no git state and `scripts/release/changelog.sh --no-tags` prints `CHANGELOG.md` alone, so a new commit keeps an entry valid.
