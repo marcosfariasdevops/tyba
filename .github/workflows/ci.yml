@@ -203,6 +203,28 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
+  # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to dev and master, without
+  # a cache, and off the critical path (the check job does not wait for it)
+  dependency-submission:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the JDK and Android SDK the resolution needs; dependency-submission sets Gradle up again, which costs seconds
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+      - uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-disabled: true
+
   # why: the one check branch protection requires; a job skipped because the change does not affect it counts as passed
   check:
     needs: [checks, static, tests, lint]
