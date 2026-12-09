@@ -46,6 +46,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
@@ -495,9 +496,23 @@ public class SyncService(
 
     /** Reconnects to every member now, so each exchange starts over with this device's current switches. */
     public fun syncNow() {
+        val handlers = runScope
         sessions.forEach { (id, c) ->
             restarting += id
-            c.close()
+            // why: without the Bye the peer sees a session that broke soon after it began and backs off before it dials again (#541)
+            if (handlers == null) {
+                c.close()
+            } else {
+                handlers.launch {
+                    try {
+                        c.channel.send(Message.Bye(BYE_RESTART))
+                    } catch (ignored: IOException) {
+                        // the peer is gone already; the close ends the session either way
+                    } finally {
+                        c.close()
+                    }
+                }
+            }
         }
         backoff.resetAll()
         kick.trySend(Unit)
@@ -751,10 +766,12 @@ public class SyncService(
                 throw e
             } finally {
                 // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (ADR 0102)
-                if (c.dialed && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
+                // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
+                val restart = bye == BYE_RESTART || c.peerId in restarting
+                if (c.dialed && !restart && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
                 val current = sessions.remove(c.peerId, c)
                 records.disconnected(c.peerId, current)
-                if (current && restarting.remove(c.peerId)) kick.trySend(Unit)
+                if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
             }
         } catch (e: CancellationException) {
             throw e

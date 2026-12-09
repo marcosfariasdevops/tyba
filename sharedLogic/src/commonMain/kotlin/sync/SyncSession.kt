@@ -95,6 +95,9 @@ internal const val BYE_VERSION = "version"
 internal const val BYE_NOT_PAIRED = "not paired"
 internal const val BYE_PAIRING_CLOSED = "pairing closed"
 
+/** The sender ends the session to start a new one with its current switches; the receiver dials again at once (#541). */
+internal const val BYE_RESTART = "restart"
+
 internal const val PAGE = 200
 internal const val PING_EVERY_MILLIS = 30_000L
 internal const val IDLE_PING_EVERY_MILLIS = 240_000L
