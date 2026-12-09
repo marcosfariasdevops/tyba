@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RemoteSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
@@ -158,6 +159,8 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
     p.key.endsWith(".density") -> FeedDensity.LIST
 
     p.key.startsWith("segments.") && p.key.endsWith(".color") -> 0xFF112233L
+
+    p.key.startsWith("device.audiobook.sync.") -> RemoteSync(seen = 7, pushedPartId = "c2", pushedSeconds = 12.5)
 
     else -> when (val d = p.default) {
         null -> "x"

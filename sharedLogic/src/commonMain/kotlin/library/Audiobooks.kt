@@ -50,12 +50,12 @@ public suspend fun Library.markPartHeard(item: PlayItem, part: Part, heard: Bool
  * and the chapter and position it last told the source ([pushedPartId], [pushedSeconds]).
  */
 @Serializable
-internal data class RemoteSync(val seen: Long? = null, val pushedPartId: String? = null, val pushedSeconds: Double? = null)
+public data class RemoteSync(val seen: Long? = null, val pushedPartId: String? = null, val pushedSeconds: Double? = null)
 
 private val syncJson = Json { ignoreUnknownKeys = true }
 
 // why: device scoped, since each device reads and writes the source on its own; a small row per audiobook listened to with a progress source
-internal fun remoteSyncPref(source: String, itemId: String): Pref<RemoteSync> = Pref("device.audiobook.sync.$source.$itemId", PrefScope.DEVICE, RemoteSync(), { syncJson.encodeToString(RemoteSync.serializer(), it) }) { s ->
+public fun remoteSyncPref(source: String, itemId: String): Pref<RemoteSync> = Pref("device.audiobook.sync.$source.$itemId", PrefScope.DEVICE, RemoteSync(), { syncJson.encodeToString(RemoteSync.serializer(), it) }) { s ->
     runCatching { syncJson.decodeFromString(RemoteSync.serializer(), s) }.getOrNull()
 }
 

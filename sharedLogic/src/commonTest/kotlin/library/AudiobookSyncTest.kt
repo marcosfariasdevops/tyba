@@ -3,8 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeProgressServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
@@ -24,33 +23,9 @@ globalThis.extension = {
 };
 """
 
-/** A source server that keeps one book's place, stamped with its own [clock], which need not agree with the device's. */
-private class FakeServer {
-    var clock = 0L
-    var place = ""
-    val calls = mutableListOf<String>()
-
-    fun write(partId: String, seconds: Double, finished: List<String> = emptyList()) {
-        val ids = finished.joinToString(",") { "\"$it\"" }
-        place = "{\"partId\":\"$partId\",\"positionSeconds\":$seconds,\"updatedAtMillis\":$clock,\"finishedPartIds\":[$ids]}"
-    }
-
-    val http = HttpFetcher { req ->
-        val path = req.url.removePrefix("https://example.org/")
-        synchronized(calls) { calls += path }
-        if (path.startsWith("set/")) {
-            val (_, _, part, seconds, finished) = path.split("/")
-            write(part, seconds.toDouble(), if (finished == "true") listOf(part) else emptyList())
-            HttpResponse(req.url, 200, emptyMap(), "")
-        } else {
-            HttpResponse(req.url, 200, emptyMap(), place)
-        }
-    }
-}
-
 class AudiobookSyncTest {
     private val parts = listOf(Part("c1", "One", 600), Part("c2", "Two", 1_200), Part("c3", "Three", 300))
-    private val server = FakeServer()
+    private val server = FakeProgressServer()
     private val lib = testLibrary(extensionHttp = server.http)
     private val m = manifest(minApi = "1.35.0")
     private val book = PlayItem(m.id, "b", ContentType.AUDIOBOOK, "Book", "https://example.org/b")
