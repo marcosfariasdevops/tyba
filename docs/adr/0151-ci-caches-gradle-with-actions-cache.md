@@ -8,7 +8,7 @@ Status: accepted, 2026-12-09. Issue #559. Supersedes the `setup-gradle` cache po
 ## Decision
 - `.github/actions/gradle` keeps `setup-gradle` (with `cache-provider: basic`, `cache-disabled: true`) to install Gradle, and caches with `actions/cache` (MIT) in two entries per job:
   - `gradle-home-<job>-<build files' hash>`: dependencies, transforms, generated Gradle API jars, Kotlin DSL accessors and the wrapper. A miss restores the job's newest entry, and the job saves the grown one.
-  - `gradle-build-<job>-<commit>`: the build cache, the project's `.gradle/configuration-cache` and `build-logic/build`, which the first Gradle call needs to check a configuration cache entry. Every run writes it; a miss restores the job's newest entry on the same branch, then the base branch's.
+  - `gradle-build-<job>-<commit>`: the build cache, the project's `.gradle/configuration-cache` and `build-logic/convention/build` with its execution history (`build-logic/.gradle/<version>/executionHistory`), which the first Gradle call needs to check a configuration cache entry. Every run writes it; a miss restores the job's newest entry on the same branch, then the base branch's.
 - The `GRADLE_ENCRYPTION_KEY` secret reaches Gradle as the environment variable of that name, so an entry one run saves is readable by the next.
 
 ## Consequences
