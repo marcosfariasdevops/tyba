@@ -33,4 +33,5 @@
     <string name="browse_search_everywhere">Buscar em todo lugar</string>
     <string name="browse_results_in">“%1$s” em %2$s</string>
     <string name="browse_where_all">todas as fontes</string>
+    <string name="browse_type_audiobook">Audiolivros</string>
 </resources>

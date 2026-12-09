@@ -122,6 +122,26 @@ class HarnessTest {
         replay(book, json.decodeFromString(json.encodeToString(rec)))
     }
 
+    @Test fun progressRecordsAndReplays() = runTest {
+        val ab = VerifiedExtension(
+            Manifest("test.audiobook", "Audiobook", "1.0.0", "1.35.0", listOf("example.org"), setOf(Capability.SEARCH, Capability.PROGRESS)),
+            """globalThis.extension = {
+                async progress(id) {
+                    const r = await http.get("https://example.org/progress/" + id);
+                    return { partId: r.body, positionSeconds: 12.5, updatedAtMillis: 3, finishedPartIds: ["c1"] };
+                },
+                async setProgress(id, partId, positionSeconds, finished) { await http.get("https://example.org/set/" + id + "/" + partId + "/" + positionSeconds + "/" + finished); },
+            };""",
+        )
+        val body = HttpFetcher { HttpResponse(it.url, 200, emptyMap(), "c2") }
+        val read = record(ab, "progress", listOf("b1"), body)
+        assertTrue("c2" in read.output.toString())
+        replay(ab, json.decodeFromString(json.encodeToString(read)))
+        val wrote = record(ab, "setProgress", listOf("b1", "c2", "12.5", "false"), body)
+        assertEquals("https://example.org/set/b1/c2/12.5/false", wrote.exchanges.single().request.url)
+        replay(ab, json.decodeFromString(json.encodeToString(wrote)))
+    }
+
     private fun fakeChannel() = ExtensionDir(File("fixtures/fake-channel")).load()
 
     @Test fun chatRecordsAndReplays() = runTest {

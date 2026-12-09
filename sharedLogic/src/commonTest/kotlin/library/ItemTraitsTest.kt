@@ -27,6 +27,7 @@ class ItemTraitsTest {
         ContentType.MUSIC to Row(true, false, true, true, true, true, true, OpensIn.PLAYER, Measure.TIME, false, false),
         ContentType.COMIC to Row(true, true, false, false, true, false, false, OpensIn.READER, Measure.PAGES, true, true),
         ContentType.BOOK to Row(true, false, false, false, true, false, false, OpensIn.BOOK, Measure.TEXT, true, true),
+        ContentType.AUDIOBOOK to Row(true, false, true, true, true, false, true, OpensIn.PLAYER, Measure.TIME, false, false),
     )
 
     @Test

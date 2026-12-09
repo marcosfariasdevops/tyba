@@ -173,7 +173,7 @@ internal fun TrackStatus.label(type: ContentType?): StringResource = when (type)
         else -> label(null)
     }
 
-    ContentType.PODCAST, ContentType.MUSIC -> when (this) {
+    ContentType.PODCAST, ContentType.MUSIC, ContentType.AUDIOBOOK -> when (this) {
         TrackStatus.CURRENT -> Res.string.tracking_listening
         TrackStatus.PLANNED -> Res.string.tracking_plan_listen
         TrackStatus.COMPLETED -> Res.string.tracking_listened
@@ -195,7 +195,7 @@ internal fun trackStatusLabel(status: TrackStatus, type: ContentType?): String =
 
 private fun ContentType.kindLabel(): StringResource = when (this) {
     ContentType.COMIC -> Res.string.tracking_type_comics
-    ContentType.BOOK -> Res.string.tracking_type_books
+    ContentType.BOOK, ContentType.AUDIOBOOK -> Res.string.tracking_type_books
     ContentType.PODCAST, ContentType.MUSIC -> Res.string.tracking_type_podcasts
     else -> Res.string.tracking_type_series
 }

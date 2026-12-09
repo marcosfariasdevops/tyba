@@ -5,6 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -66,6 +68,50 @@ class PairingSessionTest {
         assertNull(lb.db.sync().peer(a.id)!!.lastAddress)
         assertEquals(true, la.prefValue(SyncOnPref))
         assertEquals(true, lb.prefValue(SyncOnPref))
+    }
+
+    @Test fun theDialedPeersRowAppearsWithTheAddressToDialItAt() = runBlocking<Unit> {
+        val sb = sessionB()
+        // why: the dial loop wakes on the member row and reads the address next, so both must be there at once (#542)
+        val firstSeen = async { la.db.sync().observeDevices().filter { l -> l.any { it.id == b.id } }.first().let { la.db.sync().peer(b.id)?.lastAddress } }
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sa.answer(b.id, true)
+        sb.answer(a.id, true)
+        jobs.forEach { it.join() }
+        assertEquals("10.0.0.2:4100", withTimeout(5_000) { firstSeen.await() })
+    }
+
+    @Test fun aConnectionFromThePeerWaitsUntilItsPairingIsStored() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sb.answer(a.id, true)
+        sb.await { it is PairingState.Waiting }
+        withTimeout(5_000) { sb.awaitStored("someone-else") }
+        val waiting = async { sb.awaitStored(a.id) }
+        // why: a negative check; the wait ends only with the exchange, which needs A's answer, so any short pause shows it still waiting
+        delay(200)
+        assertFalse(waiting.isCompleted)
+        sa.answer(b.id, true)
+        withTimeout(5_000) { waiting.await() }
+        assertNotNull(lb.db.sync().device(a.id))
+        jobs.forEach { it.join() }
+    }
+
+    @Test fun aDeclinedPairingEndsTheWait() = runBlocking<Unit> {
+        val sb = sessionB()
+        val jobs = listOf(dial(), listen(sb))
+        sa.await { it is PairingState.Compare }
+        sb.await { it is PairingState.Compare }
+        sb.answer(a.id, true)
+        sb.await { it is PairingState.Waiting }
+        sa.answer(b.id, false)
+        withTimeout(5_000) { sb.awaitStored(a.id) }
+        assertNull(lb.db.sync().device(a.id))
+        jobs.forEach { it.join() }
     }
 
     @Test fun saidYesShowsWaitingUntilThePeerAnswers() = runBlocking<Unit> {

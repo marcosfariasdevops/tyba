@@ -148,7 +148,7 @@ public enum class ScoreScale(public val steps: List<Int>) {
     public fun snap(score: Int): Int = steps.minBy { kotlin.math.abs(it - score) }
 }
 
-/** The kinds of media that have a score scale of their own, in Settings order (#250). LIVE shares VIDEO's. */
+/** The kinds of media that have a score scale of their own, in Settings order (#250). LIVE shares VIDEO's, AUDIOBOOK shares BOOK's. */
 public val ScoreScaleTypes: List<ContentType> = listOf(ContentType.VIDEO, ContentType.PODCAST, ContentType.MUSIC, ContentType.COMIC, ContentType.BOOK)
 
 /** How scores of [type] show and are entered; stored scores are 0-100 whatever the scale. Comics default to 5 stars, the rest to 10 points. */
@@ -157,7 +157,7 @@ public fun scoreScalePref(type: ContentType): Pref<ScoreScale> = when (type) {
     ContentType.PODCAST -> enumPref("tracking.scoreScale.podcast", PrefScope.SYNCED, ScoreScale.POINT_10)
     ContentType.MUSIC -> enumPref("tracking.scoreScale.music", PrefScope.SYNCED, ScoreScale.POINT_10)
     ContentType.COMIC -> enumPref("tracking.scoreScale.comic", PrefScope.SYNCED, ScoreScale.STARS_5)
-    ContentType.BOOK -> enumPref("tracking.scoreScale.book", PrefScope.SYNCED, ScoreScale.STARS_5)
+    ContentType.BOOK, ContentType.AUDIOBOOK -> enumPref("tracking.scoreScale.book", PrefScope.SYNCED, ScoreScale.STARS_5)
 }
 
 // why: the user-wide scale before #250; read once by seedScoreScales, then deleted

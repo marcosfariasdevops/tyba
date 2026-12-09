@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localAudiobookMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
@@ -16,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TRANSCRIPTS_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.podcastExtras
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pullProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumePart
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,11 +29,12 @@ import java.util.Locale
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
 
 /**
- * The finished download when there is one (not [forDownload]), else the RSS enclosure, else the extension:
+ * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the extension:
  * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
  * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
  */
 public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia {
+    if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
     val local = if (forDownload) null else localMedia(item.source, item.itemId)
     if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
     if (item.source == RSS_SOURCE) return podcastMedia(item)
@@ -42,6 +45,8 @@ public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse
         if (forDownload || parts.isEmpty()) {
             ResolvedMedia(d, it.streams(item.itemId).fromExtension(), null, null)
         } else {
+            // why: ADR 0148, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
+            if (part == null) pullProgress(it, item, parts)
             val i = part ?: parts.map { p -> p.id }.let { ids -> resumePart(item, ids)?.let(ids::indexOf) } ?: 0
             ResolvedMedia(d, it.streams(parts[i].id).fromExtension(), i, null)
         }

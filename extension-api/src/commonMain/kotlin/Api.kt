@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.34.0"
+public const val API_VERSION: String = "1.35.0"
 
 @Serializable
 public enum class Capability {
@@ -43,6 +43,10 @@ public enum class Capability {
 
     @SerialName("timed-comments")
     TIMED_COMMENTS,
+
+    /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, ADR 0148). */
+    @SerialName("progress")
+    PROGRESS,
 }
 
 /**
@@ -167,11 +171,12 @@ public const val SETTING_SECRET: String = "secret"
 
 /**
  * What an item is. [COMIC] (API 1.26.0, serialized `comic`) is a work made of page images: manga, manhwa, webtoons, comics. [BOOK] (API 1.34.0,
- * serialized `book`) is a work of reflowable text (ADR 0124).
+ * serialized `book`) is a work of reflowable text (ADR 0124). [AUDIOBOOK] (API 1.35.0, serialized `audiobook`) is a book read aloud: its chapters are
+ * the [Detail.parts], played as one continuous work (ADR 0148).
  */
 // why: a newer extension's type must not fail a whole page on an older host, so an unknown one reads as VIDEO
 @Serializable(with = ContentTypeSerializer::class)
-public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC, BOOK }
+public enum class ContentType { VIDEO, LIVE, PODCAST, MUSIC, COMIC, BOOK, AUDIOBOOK }
 
 public object ContentTypeSerializer : KSerializer<ContentType> {
     override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ContentType", PrimitiveKind.STRING)
@@ -329,17 +334,17 @@ public enum class ReadingMode(public val key: String) {
 /** The source's reading mode hint for this series, or null when it gives none or one this API does not know. */
 public fun Series.resolvedReadingMode(): ReadingMode? = ReadingMode.of(readingMode)
 
-/** What a content type calls the sections of a series when the series names no term: part for music, volume for comics, season otherwise. */
+/** What a content type calls the sections of a series when the series names no term: part for music, volume for comics, books and audiobooks, season otherwise. */
 public fun ContentType.defaultSectionTerm(): SectionTerm = when (this) {
     ContentType.MUSIC -> SectionTerm.PART
-    ContentType.COMIC, ContentType.BOOK -> SectionTerm.VOLUME
+    ContentType.COMIC, ContentType.BOOK, ContentType.AUDIOBOOK -> SectionTerm.VOLUME
     else -> SectionTerm.SEASON
 }
 
-/** What a content type calls the entries of a series when the series names no term: track for music, chapter for comics, episode otherwise. */
+/** What a content type calls the entries of a series when the series names no term: track for music, chapter for comics, books and audiobooks, episode otherwise. */
 public fun ContentType.defaultEntryTerm(): EntryTerm = when (this) {
     ContentType.MUSIC -> EntryTerm.TRACK
-    ContentType.COMIC, ContentType.BOOK -> EntryTerm.CHAPTER
+    ContentType.COMIC, ContentType.BOOK, ContentType.AUDIOBOOK -> EntryTerm.CHAPTER
     else -> EntryTerm.EPISODE
 }
 
@@ -365,6 +370,7 @@ public data class ItemStats(
  * version (a scanlation or fansub group), so one entry number can come several times; [contentRating] is null when the source does not rate it.
  * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
  * means unavailable without a reason), and a null value means it can open. The host keeps an unavailable entry in the list, marks it and never opens it.
+ * API 1.35.0: [narrators] are the people who read an audiobook aloud, shown next to its author ([creator]); empty when the source does not say.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -388,6 +394,7 @@ public data class Item(
     val contentRating: ContentRating? = null,
     val stats: ItemStats? = null,
     val unavailable: String? = null,
+    val narrators: List<String> = emptyList(),
 )
 
 @Serializable
@@ -467,6 +474,23 @@ public data class Detail(
     /** The item's parts or episodes in play order (API 1.14.0). Non-empty: the host plays `streams(part.id)`, never `streams(item.id)`. */
     val parts: List<Part> = emptyList(),
     val partsKind: PartsKind = PartsKind.PARTS,
+    /** Who reads an audiobook aloud (API 1.35.0); empty: the host shows [Item.narrators]. */
+    val narrators: List<String> = emptyList(),
+)
+
+/**
+ * Where the source last saw the listening of an audiobook (API 1.35.0), what `progress(itemId)` returns: the chapter ([partId], a [Part.id]) and the
+ * position in it, when that was, and the chapters heard to the end. [updatedAtMillis] is the source's own write time of this progress, epoch
+ * milliseconds on the source's clock, and must change whenever the progress does. Since that clock may differ from the device's, the host compares
+ * it with its own time only the first time a device reads a book; after that it resumes from the source's place when [updatedAtMillis] differs from
+ * the one it last read, unless the place is the echo of its own last `setProgress`.
+ */
+@Serializable
+public data class ListeningProgress(
+    val partId: String? = null,
+    val positionSeconds: Double = 0.0,
+    val updatedAtMillis: Long = 0,
+    val finishedPartIds: List<String> = emptyList(),
 )
 
 /** One page image of a chapter (API 1.26.0). [width]/[height] in pixels when known, so the host can lay out before the image loads. */

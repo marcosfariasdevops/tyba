@@ -46,6 +46,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
 import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.NoRouteToHostException
@@ -132,6 +133,9 @@ internal const val MAX_UNADMITTED_PER_HOST = 4
 
 /** How many connections all addresses together may hold before they are admitted; a new one beyond it evicts the oldest. */
 internal const val MAX_UNADMITTED = 16
+
+/** How long [SyncService.syncNow] lets the restart Bye take before it closes the connection anyway. */
+private const val RESTART_BYE_MILLIS = 2_000L
 
 /**
  * The connections that have not been admitted yet, oldest first. A new one takes a slot and, when its address or the whole device is
@@ -495,9 +499,26 @@ public class SyncService(
 
     /** Reconnects to every member now, so each exchange starts over with this device's current switches. */
     public fun syncNow() {
+        val handlers = runScope
         sessions.forEach { (id, c) ->
             restarting += id
-            c.close()
+            // why: without the Bye the peer sees a session that broke soon after it began and backs off before it dials again (#541)
+            if (handlers == null) {
+                c.close()
+            } else {
+                handlers.launch {
+                    val bye = launch {
+                        try {
+                            c.channel.send(Message.Bye(BYE_RESTART))
+                        } catch (ignored: IOException) {
+                            // the peer is gone already; the close ends the session either way
+                        }
+                    }
+                    // why: a stalled peer whose buffer is full blocks the write; the close must not wait on it, and it ends the write too
+                    withTimeoutOrNull(RESTART_BYE_MILLIS) { bye.join() }
+                    c.close()
+                }
+            }
         }
         backoff.resetAll()
         kick.trySend(Unit)
@@ -684,6 +705,8 @@ public class SyncService(
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
             c.peerId = deviceIdOf(c.peerCert)
             if (!greets(c.peerId, me.id, expect)) return
+            // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
+            if (!c.dialed) pairingSession.awaitStored(c.peerId)
             val pairingOpen = pairingSession.acceptsRequest
             // why: ADR 0028, a device outside the group learns the name and nothing else; app and platform go to members only
             val knownMember = dao.device(c.peerId) != null
@@ -751,10 +774,12 @@ public class SyncService(
                 throw e
             } finally {
                 // why: a session that ends in a Bye or an error at once is no success, or a peer that refuses us would be dialed every round (ADR 0102)
-                if (c.dialed && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
+                // why: a session either side restarts on purpose (syncNow here, the peer's Bye) is no failed dial, and the next one starts at once
+                val restart = bye == BYE_RESTART || c.peerId in restarting
+                if (c.dialed && !restart && sessionFailed(bye != null, threw, library.clock() - started)) backoff.failed(c.peerId) else backoff.succeeded(c.peerId)
                 val current = sessions.remove(c.peerId, c)
                 records.disconnected(c.peerId, current)
-                if (current && restarting.remove(c.peerId)) kick.trySend(Unit)
+                if (current && (restarting.remove(c.peerId) || restart)) kick.trySend(Unit)
             }
         } catch (e: CancellationException) {
             throw e

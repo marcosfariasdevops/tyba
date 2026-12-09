@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -99,6 +100,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_cancel_count
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_chapters_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_chapters_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_comics_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all_body
@@ -540,12 +543,14 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, onPlay: (PlayItem) -> Unit) 
 @Composable
 private fun downloadStatus(e: DownloadEntry): String {
     val paged = e.type.readable
+    val chapters = e.type.downloadsChapters
     val total = if (paged) null else e.totalBytes?.takeIf { it > 0 }
     return when (e.status) {
         DownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)
 
         DownloadStatus.RUNNING -> when {
             paged -> e.pageCount?.let { stringResource(Res.string.downloads_pages_progress, e.pagesDone, it) } ?: bytes(e.downloadedBytes)
+            chapters -> e.pageCount?.let { stringResource(Res.string.downloads_chapters_progress, e.pagesDone, it) } ?: bytes(e.downloadedBytes)
             total != null -> stringResource(Res.string.downloads_progress, bytes(e.downloadedBytes), bytes(total))
             else -> bytes(e.downloadedBytes)
         }
@@ -561,12 +566,11 @@ private fun downloadStatus(e: DownloadEntry): String {
 
         DownloadStatus.MISSING -> stringResource(Res.string.downloads_missing)
 
-        DownloadStatus.DONE ->
-            if (paged) {
-                (e.pageCount ?: e.pagesDone).let { pluralStringResource(Res.plurals.downloads_pages_done, it, it, bytes(e.sizeBytes)) }
-            } else {
-                bytes(e.sizeBytes)
-            }
+        DownloadStatus.DONE -> when {
+            paged -> (e.pageCount ?: e.pagesDone).let { pluralStringResource(Res.plurals.downloads_pages_done, it, it, bytes(e.sizeBytes)) }
+            chapters -> (e.pageCount ?: e.pagesDone).let { pluralStringResource(Res.plurals.downloads_chapters_done, it, it, bytes(e.sizeBytes)) }
+            else -> bytes(e.sizeBytes)
+        }
     }
 }
 
@@ -592,6 +596,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
     val item = remember(e) { e.toPlayItem() }
     val done = e.status == DownloadStatus.DONE
     val total = e.totalBytes?.takeIf { it > 0 }
+    // why: an audiobook's bar counts chapters done (ADR 0148), as a comic chapter's counts pages
+    val fraction = if (e.type.downloadsChapters) pagesFraction(e.pagesDone, e.pageCount) else total?.let { (e.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
     val pinned = stringResource(Res.string.downloads_pinned)
     val audio = stringResource(Res.string.downloads_audio)
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
@@ -622,8 +628,8 @@ private fun DownloadEntryItem(e: DownloadEntry, layout: GridLayout, onPlay: (Pla
         layout = layout,
         status = listOfNotNull(downloadStatus(e), pinned.takeIf { e.pinned }, audio.takeIf { e.audioOnly }).joinToString(" · "),
         statusColor = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        progress = if (done || problem) null else total?.let { (e.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) },
-        indeterminate = e.status == DownloadStatus.RUNNING && total == null,
+        progress = if (done || problem) null else fraction,
+        indeterminate = e.status == DownloadStatus.RUNNING && fraction == null,
         actions = row.menu.map { map(it) },
         primary = row.primary?.let { map(it) },
         // why: queueing needs the file

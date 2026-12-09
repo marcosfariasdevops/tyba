@@ -7,6 +7,7 @@ import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 import org.gradle.kotlin.dsl.getByType
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 /**
  * detekt with the bug-finding rule sets and the Compose rules (ADR 0108), configured by `config/detekt/detekt.yml`, with no baseline.
@@ -32,6 +33,16 @@ class DetektPlugin : Plugin<Project> {
             val generated = layout.buildDirectory.dir("generated").get().asFile
             tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated) } }
             dependencies { add("detektPlugins", libs.findLibrary("compose-rules-detekt").get()) }
+            // why: in a multiplatform module the Android main task analysed commonMain a second time, after the JVM main task, and commonMain
+            // holds nearly all the code (#547). It keeps the Android sources only, with the Android compilation's classes on its classpath so
+            // they still resolve commonMain's types; a module without Android sources skips it
+            pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
+                val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+                tasks.withType(Detekt::class.java).matching { it.name == "detektMainAndroid" }.configureEach {
+                    setSource(layout.projectDirectory.dir("src/androidMain/kotlin"))
+                    classpath.from(kotlin.targets.getByName("android").compilations.getByName("main").output.classesDirs)
+                }
+            }
             // why: on the Android app, detektMain, detektTest and the release variants would make `check` build a release variant (ADR 0109);
             // the baseline profile module has only release variants, and `check` already compiles nonMinifiedRelease, so only that one runs;
             // androidApp has no test sources, so its test components' tasks only resolve and compile empty variants

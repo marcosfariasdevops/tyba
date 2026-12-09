@@ -26,3 +26,7 @@ Sync keeps sockets open, pings every 30 s, redials absent members and holds Wi-F
 ## Amendment (2026-11-28): a short failed session is a failed dial
 
 - A dialed session that ends in a `Bye` or an error within 30 s counts as a failed dial for the backoff; a member whose status shows a version mismatch or "not paired there" is not waited for by a catch-up.
+
+## Amendment (2026-12-09): a restart is no failed dial
+
+- Sync now, and so every switch change, ends each session with `Bye("restart")`. A session that ends in that `Bye`, or that this device restarted, is no failed dial, and the device dials again at once (#541). A device from before it reads the `Bye` as any other and backs off as before.

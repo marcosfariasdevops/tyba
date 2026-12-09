@@ -88,6 +88,15 @@ class ItemActionsTest {
         )
     }
 
+    @Test fun anAudiobookOffersOneDownloadForTheWholeBook() {
+        assertEquals(
+            listOf(Download(DownloadOffer.AVAILABLE)),
+            itemActions(item(ContentType.AUDIOBOOK), menu, ItemState(downloadKnown = true)).filterIsInstance<Download>(),
+        )
+        val inPlayer = ItemContext.Player(live = false, offline = false, audioOnly = false, choice = null)
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(ContentType.AUDIOBOOK), inPlayer, ItemState(downloadKnown = true)).filterIsInstance<Download>())
+    }
+
     @Test fun aComicChapterOffersReadingActionsOnly() {
         assertEquals(
             listOf(ItemAction.HideChannel, ItemAction.SaveToPlaylist, ItemAction.Watched(false), Download(DownloadOffer.AVAILABLE), ItemAction.OpenInBrowser),

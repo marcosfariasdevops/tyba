@@ -30,6 +30,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 - Image sources (API 1.26.0): a comic work is a series of chapters made of page images, read in a reader with vertical, left-to-right and right-to-left modes, one page or a two-page spread by window size, and the page remembered ([ADR 0069](adr/0069-image-sources-and-the-reader.md)); tap zones in six layouts (edges, inverted, L-shaped, Kindle-like, left and right, off), shown once in an overlay on each device and again from the reader sheet ([ADR 0138](adr/0138-tap-zone-layouts-and-the-zones-overlay.md)).
 - Reading to music: what plays keeps playing while a comic or book reader is open (a video as audio only), with a floating toolbar over the page (cover in a progress ring, play or pause, next) that tucks into an edge handle ([ADR 0145](adr/0145-audio-keeps-playing-under-the-readers.md)).
 - Book sources (API 1.34.0): a book work is a series of entries, each an EPUB file or an HTML chapter, read in a reader with its own renderer, paged or scrolled, with font, size, line spacing, margins and theme per work, and the place remembered as a text offset ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
+- Audiobook sources (API 1.35.0): an audiobook's chapters play one after another as one work, with its narrators next to the author, the time left in the whole book, chapters marked heard, and the place resumed per book; a source that keeps the listening position syncs it both ways, the newer place winning ([ADR 0148](adr/0148-audiobooks.md)).
 - Chapter counts and unavailable chapters (API 1.29.0): a source can show an entry's views, likes and comments beside its chapter, and mark an entry it lists but cannot open, with a reason; the app keeps it listed, marks it and never opens it.
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
@@ -82,6 +83,7 @@ Casting comes later.
 - Optional: use the user's own yt-dlp on desktop.
 - A comic chapter downloads as a folder of its pages ([ADR 0079](adr/0079-comic-chapter-downloads.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0142](adr/0142-download-ahead-and-delete-after-read.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
+- An audiobook downloads as one item, a folder of its chapters' audio, and plays from it offline; it is a manual download that is never archived ([ADR 0148](adr/0148-audiobooks.md)).
 - Archive-as-you-go is off by default:
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.

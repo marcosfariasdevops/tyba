@@ -20,10 +20,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SUBTITLES_DIR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pushProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordPartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordWatch
@@ -119,6 +121,9 @@ public data class NowPlaying(
     val entryIndex: Int? get() = entries.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
+
+    /** Who reads an audiobook aloud (API 1.35.0): the detail's narrators, else its item's; empty when the source does not say. */
+    val narrators: List<String> get() = detail?.narrators?.ifEmpty { detail.item.narrators }.orEmpty()
 
     /** What streams and comments are asked for: the part's id in parts mode, else the item's. */
     val playId: String get() = part?.id ?: item.itemId
@@ -268,10 +273,18 @@ public class PlayerController internal constructor(
         if (_nowPlaying.value?.parts?.indices?.contains(index) == true) partJob(index)
     }
 
-    private suspend fun record(np: NowPlaying, pos: Long, dur: Long?) {
+    private val pushes = ProgressPush()
+
+    /** Saves the place; [force] is false only for a save while playing, so an audiobook's source hears of it at [ProgressPush]'s pace. */
+    private suspend fun record(np: NowPlaying, pos: Long, dur: Long?, force: Boolean = true) {
         val p = np.part ?: return library.recordProgress(np.item, pos, dur, false)
         val kind = if (np.detail?.partsKind == PartsKind.EPISODES) "episodes" else "parts"
         library.recordPartProgress(np.item, PartRef(p.id, checkNotNull(np.partIndex) { "a part is playing without an index" } + 1, np.parts.size, kind), pos, dur)
+        if (np.item.type == ContentType.AUDIOBOOK && pushes.due(library.clock(), force)) {
+            val finished = Progress.reached(np.item.type, pos, dur)
+            // why: ADR 0148, the source's answer never holds up playback
+            scope.launch { library.pushProgress(np.item, p.id, pos, finished) }
+        }
     }
 
     private fun titled(np: NowPlaying): PlayItem = titled(np.item, np.detail, np.partIndex)
@@ -638,7 +651,7 @@ public class PlayerController internal constructor(
         val s = session ?: return
         val t = s.tick(es, library.clock(), np.live, np.segments, actions)
         if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
-        if (t.recordProgress) record(np, es.positionMillis, es.durationMillis)
+        if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)
         when (val d = t.skip) {
             SkipDecision.None -> {}

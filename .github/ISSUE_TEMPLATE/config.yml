@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Suggest an idea
+    url: https://github.com/marcosfariasdevops/tyba/discussions/categories/ideas
+    about: A short idea for the app, its interface or a new feature. Others can upvote and discuss it there.
   - name: Report a security vulnerability
     url: https://github.com/marcosfariasdevops/tyba/security/advisories/new
     about: Report it privately, never in a public issue.

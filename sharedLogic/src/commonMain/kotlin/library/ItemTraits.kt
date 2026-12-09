@@ -23,11 +23,19 @@ private class Traits(
 
 private fun ContentType.traits(): Traits = when (this) {
     ContentType.VIDEO -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = false)
+
     ContentType.LIVE -> Traits(resumes = false, measure = Measure.TIME, downloadable = false, archivable = false, squareArt = false)
+
     ContentType.PODCAST -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = true)
+
     ContentType.MUSIC -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = true, squareArt = true)
+
     ContentType.COMIC -> Traits(resumes = true, measure = Measure.PAGES, downloadable = true, archivable = false, squareArt = false, portraitArt = true)
+
     ContentType.BOOK -> Traits(resumes = true, measure = Measure.TEXT, downloadable = true, archivable = false, squareArt = false, portraitArt = true)
+
+    // why: ADR 0148, an audiobook downloads as a folder of its chapters, by hand only: it is listened to over days, so no archive rule picks it
+    ContentType.AUDIOBOOK -> Traits(resumes = true, measure = Measure.TIME, downloadable = true, archivable = false, squareArt = true)
 }
 
 /** Whether history keeps a place to come back to: a live stream has none; a comic keeps a page. */
@@ -45,8 +53,11 @@ public val ContentType.hasDuration: Boolean get() = measure == Measure.TIME
 /** Whether the player seeks this type by time: not a live stream, and not pages. */
 public val ContentType.seeksByTime: Boolean get() = resumes && measure == Measure.TIME
 
-/** Whether an item of this type can be saved for offline use. A comic chapter downloads as a folder of pages (ADR 0079). */
+/** Whether an item of this type can be saved for offline use. A comic chapter downloads as a folder of pages (ADR 0079), an audiobook as a folder of chapters (ADR 0148). */
 public val ContentType.downloadable: Boolean get() = traits().downloadable
+
+/** Whether a download of this type is a folder of every part's stream rather than the item's own stream: audiobooks (ADR 0148). */
+public val ContentType.downloadsChapters: Boolean get() = this == ContentType.AUDIOBOOK
 
 /** Whether archive rules may pick this type (ADR 0036). */
 public val ContentType.archivable: Boolean get() = traits().archivable

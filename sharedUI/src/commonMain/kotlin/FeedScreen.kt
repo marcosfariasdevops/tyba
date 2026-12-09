@@ -127,6 +127,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_content_types
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_audiobook
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_book
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_comic
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.type_live
@@ -156,6 +157,7 @@ internal fun typeLabel(t: ContentType): StringResource = when (t) {
     ContentType.MUSIC -> Res.string.type_music
     ContentType.COMIC -> Res.string.type_comic
     ContentType.BOOK -> Res.string.type_book
+    ContentType.AUDIOBOOK -> Res.string.type_audiobook
 }
 
 internal fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v

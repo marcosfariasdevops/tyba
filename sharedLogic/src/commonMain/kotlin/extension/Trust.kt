@@ -36,7 +36,10 @@ public const val LOCAL_REPO: String = "local:"
  * The official extension repo (ADR 0120): pre-added with this pinned key, so it never asks for trust on first use.
  * The key is release-critical: rotating it means an app release.
  */
-public const val OFFICIAL_REPO_URL: String = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
+public const val OFFICIAL_REPO_URL: String = "https://marcosfariasdevops.github.io/tyba-official-extensions/index.json"
+
+// why: the repo's first home (GitLab Pages) now only redirects; installs made before the move still store it
+private const val OLD_OFFICIAL_REPO_URL = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
 
 /** The Ed25519 public key (base64) of [OFFICIAL_REPO_URL]; see ADR 0120. */
 public const val OFFICIAL_REPO_KEY: String = "YWMBT5N16kYiNiggoVWeCOisk4KEmsg5DGfS5k+fG6E="
@@ -44,8 +47,20 @@ public const val OFFICIAL_REPO_KEY: String = "YWMBT5N16kYiNiggoVWeCOisk4KEmsg5DG
 // why: a removal is the user's choice on this device and must survive upgrades; device-scoped, so neither synced nor backed up
 internal val OfficialRepoRemovedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}repos.officialRemoved", PrefScope.DEVICE, false)
 
-/** Adds the official repo unless the user removed it; an existing row is kept. */
+/**
+ * Adds the official repo unless the user removed it; an existing row is kept.
+ * A row stored under the old GitLab Pages URL moves to [OFFICIAL_REPO_URL] first, with its installed extensions (same key).
+ */
 public suspend fun Library.seedOfficialRepo() {
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val dao = db.extensions()
+            val old = dao.repo(OLD_OFFICIAL_REPO_URL) ?: return@immediateTransaction
+            dao.insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, old.addedAtMillis)))
+            dao.moveInstalled(OLD_OFFICIAL_REPO_URL, OFFICIAL_REPO_URL)
+            dao.deleteRepo(OLD_OFFICIAL_REPO_URL)
+        }
+    }
     if (prefValue(OfficialRepoRemovedPref)) return
     db.extensions().insertRepos(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, clock())))
 }

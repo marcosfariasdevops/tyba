@@ -61,6 +61,8 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if ((m.nsfw || m.sources.any { it.nsfw != null }) && semver(m.minApi) < semver("1.28.0")) throw ExtensionRejected("${m.id} sets nsfw but targets API ${m.minApi}; nsfw needs 1.28.0")
     if ((m.types.isNotEmpty() || m.sources.any { it.types != null }) && semver(m.minApi) < semver("1.31.0")) throw ExtensionRejected("${m.id} lists types but targets API ${m.minApi}; types needs 1.31.0")
     if ((ContentType.BOOK in m.types || m.sources.any { ContentType.BOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.34.0")) throw ExtensionRejected("${m.id} lists book but targets API ${m.minApi}; book needs 1.34.0")
+    if ((ContentType.AUDIOBOOK in m.types || m.sources.any { ContentType.AUDIOBOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} lists audiobook but targets API ${m.minApi}; audiobook needs 1.35.0")
+    if (Capability.PROGRESS in m.capabilities && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} declares progress but targets API ${m.minApi}; progress needs 1.35.0")
     m.sources.forEach { s ->
         if (!SOURCE_ID.matches(s.id)) throw ExtensionRejected("${m.id}: bad source id: ${s.id}")
         if (s.name.isBlank()) throw ExtensionRejected("${m.id}: source ${s.id} has no name")

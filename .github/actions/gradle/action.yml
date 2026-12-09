@@ -5,6 +5,9 @@ inputs:
   cache:
     description: "'false' builds without the Gradle and Android SDK caches, as the release does"
     default: 'true'
+  encryption-key:
+    description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
+    default: ''
 
 runs:
   using: composite
@@ -18,8 +21,6 @@ runs:
         distribution: jdkfile
         jdkFile: ${{ runner.temp }}/jdk.tar.gz
         java-version: '25'
-    # why: pull requests only read the cache; the pushes to dev and master, which run every module, write it, so the repository's 10 GB
-    # of cache hold the integration branches' entries and not one copy per pull request
     # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
     # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
     # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
@@ -32,10 +33,52 @@ runs:
         printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
           'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
           >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+    # why: setup-gradle's default cache provider is proprietary (#559, ADR 0151), so it only installs Gradle here and the caches below
+    # are actions/cache's (MIT). basic names the MIT provider, and cache-disabled keeps it from saving one entry all three jobs race for
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
-        cache-disabled: ${{ inputs.cache != 'true' }}
-        cache-read-only: ${{ github.event_name == 'pull_request' }}
+        cache-provider: basic
+        cache-disabled: true
+    # why: what changes only with the build files: dependencies, transforms, generated API jars, the version catalog's accessors, the
+    # wrapper. One entry per job, since each job resolves different configurations; a key that misses restores the job's last entry and
+    # saves the grown one. The accessors are here because a configuration cache entry points at them and is discarded without them
+    # (#554); the old ones a restored entry carries go in Gradle's cleanup of what has not been used for 7 days. This file is in the key
+    # so a change to the paths saves a new entry instead of hitting one that lacks them
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/*/transforms
+          ~/.gradle/caches/jars-*
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/caches/*/dependencies-accessors
+          ~/.gradle/wrapper/dists
+        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
+        restore-keys: gradle-home-${{ github.job }}-
+    # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
+    # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
+    # configures anyway (ADR 0134, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
+    # dev's runs never see them. 40 to 130 MB per job when measured, bounded by Gradle's 7-day cleanup of unused build cache entries
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches/build-cache-1
+          .gradle/configuration-cache
+          build-logic/convention/build
+          build-logic/.gradle/*/executionHistory
+        key: gradle-build-${{ github.job }}-${{ github.sha }}
+        restore-keys: gradle-build-${{ github.job }}-
+    # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0149); empty
+    # leaves Gradle its own key per Gradle home, which a new runner does not have
+    - name: encryption-key
+      if: ${{ inputs.encryption-key != '' }}
+      shell: sh
+      env:
+        KEY: ${{ inputs.encryption-key }}
+      run: echo "GRADLE_ENCRYPTION_KEY=$KEY" >> "$GITHUB_ENV"
     # why: the job's own SDK, the pinned one scripts/ci/android-sdk.sh installs, rather than whatever the runner image carries
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
