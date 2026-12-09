@@ -27,6 +27,10 @@ packaging/flatpak/x.yml
 .github/workflows/nightly.yml
 .github/workflows/release.yml
 .claude/skills/a/SKILL.md" ""
+expect ".github/ISSUE_TEMPLATE/bug_report.yml
+.github/ISSUE_TEMPLATE/config.yml
+.github/pull_request_template.md
+CODE_OF_CONDUCT.md" ""
 
 # Global files run everything
 expect "build.gradle.kts" "$all"
@@ -34,7 +38,7 @@ expect "settings.gradle.kts" "$all"
 expect "gradle.properties" "$all"
 expect "gradle/libs.versions.toml" "$all"
 expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$all"
-expect "config/coverage/floors.properties" "$all"
+expect "config/lint/lint.xml" "$all"
 expect ".editorconfig" "$all"
 expect ".github/workflows/ci.yml" "$all"
 expect ".github/actions/gradle/action.yml" "$all"
@@ -60,6 +64,17 @@ expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
 expect "desktopApp/x.kt
 docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
+
+# Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
+expect "config/coverage/floors.properties" "coverageRatchet"
+expect "config/coverage/floors.properties
+desktopApp/x.kt" ":testing:check :desktopApp:check coverageRatchet"
+out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=|static=detektChecks|check=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
+out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=|static=detektChecks|check=coverageRatchet|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
+out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=:testing:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks|check=:testing:check :desktopApp:check coverageRatchet|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # A push to dev or master
 out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
