@@ -88,7 +88,8 @@ jobs:
           else
             sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
           fi
-      - if: ${{ steps.affected.outputs.check != '' }}
+      # why: a change to the detekt config alone runs the static step and no check (#545)
+      - if: ${{ steps.affected.outputs.static != '' || steps.affected.outputs.check != '' }}
         uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
