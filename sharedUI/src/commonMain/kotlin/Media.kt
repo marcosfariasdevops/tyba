@@ -917,7 +917,7 @@ internal fun mediaDescription(title: String, meta: String?, durationSeconds: Lon
 ).joinToString(", ")
 
 @Composable
-private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean, selected: Boolean? = null): Modifier {
+private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
     val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(Res.string.series_badge) else null)
     val channel = if (creatorLink) creatorLink(item) else null
     val channelLabel = creatorLinkLabel(item)
@@ -937,7 +937,7 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
                 menu.atButton = true
                 true
             },
-        )
+        ) + moves
     }
 }
 
@@ -1063,6 +1063,8 @@ internal fun MediaRow(
     selected: Boolean? = null,
     /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    /** Accessibility actions that move the row ([moveActions]), after the row's own. */
+    moveActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -1072,7 +1074,7 @@ internal fun MediaRow(
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected)) {
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
         }

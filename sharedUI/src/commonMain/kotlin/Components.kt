@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -33,7 +32,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -125,8 +123,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_no_extension
@@ -560,13 +556,3 @@ internal fun groupSegment(groups: List<Group>, selected: Long?, title: String, o
     collapseRank = 1,
     title = title,
 )
-
-// why: stacked, so reordering costs a row one icon's width instead of two
-@Composable
-internal fun ReorderButtons(canUp: Boolean, canDown: Boolean, onUp: () -> Unit, onDown: () -> Unit) {
-    val size = Modifier.requiredSize(width = 40.dp, height = 32.dp)
-    Column {
-        IconAction(Icons.Default.KeyboardArrowUp, stringResource(Res.string.common_move_up), onUp, size, enabled = canUp)
-        IconAction(Icons.Default.KeyboardArrowDown, stringResource(Res.string.common_move_down), onDown, size, enabled = canDown)
-    }
-}

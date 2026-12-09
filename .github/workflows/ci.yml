@@ -1,0 +1,127 @@
+name: ci
+
+# The gate (ADR 0146): every pull request, drafts included, and every push to dev and master run it on GitHub's runners. Branch
+# protection on dev and master requires the check job.
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+# why: a newer push to a pull request makes the running job's result stale. A push to dev or master runs to the end: the release
+# gate waits for the run of the tagged commit, which a later push must not cancel
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # why: the commit lint, gitleaks, the doc check and affected.sh read the range from the base branch, and nightly-test.sh reads
+          # older commits
+          fetch-depth: 0
+          persist-credentials: false
+      # why: the checks that take seconds run first, so a bad commit message, a leaked secret or a dead doc link fails before the build.
+      # A push to dev or master carries commits its pull request linted already
+      - name: commits
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/commits.sh "origin/$BASE_REF..HEAD"
+      # why: the gitleaks binary runs with the job's rights, so the download must be the exact file that was reviewed
+      - name: gitleaks
+        env:
+          GITLEAKS: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS/gitleaks_${GITLEAKS}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: secrets
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .'
+      # why: a push to dev or master scans the whole history (about 10 s), so a secret that reached it any other way is found too
+      - name: secrets (history)
+        if: ${{ github.event_name == 'push' }}
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
+      # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0134); a push runs them in full
+      - name: docs
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
+      - name: affected-test
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then
+            echo "affected-test.sh: nothing it reads changed, skipped"
+          else
+            sh scripts/ci/affected-test.sh
+          fi
+      - name: nightly-test
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then
+            echo "nightly-test.sh: nothing it reads changed, skipped"
+          else
+            sh scripts/ci/nightly-test.sh
+          fi
+      # why: a pull request runs Gradle for the modules it touches and the modules that depend on them, and not at all when it touches
+      # nothing Gradle reads (ADR 0123). A push to dev or master runs every module: it tests the tree several merges left, it is the run
+      # that fills the Gradle cache pull requests read, and the release waits for master's
+      - name: affected
+        id: affected
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            sh scripts/ci/affected.sh "origin/$BASE_REF...HEAD" | tee -a "$GITHUB_OUTPUT"
+          else
+            sh scripts/ci/affected.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.affected.outputs.check != '' }}
+        uses: ./.github/actions/gradle
+      # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries
+      - name: desktop-libs
+        if: ${{ steps.affected.outputs.check != '' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 >/dev/null
+      # why: formatting fails in seconds, before detekt compiles for type resolution (#482); detekt fails in minutes, before the tests
+      # run; the gradle step then finds them up to date (#438)
+      - name: spotless
+        if: ${{ steps.affected.outputs.spotless != '' }}
+        env:
+          TASKS: ${{ steps.affected.outputs.spotless }}
+        run: ./gradlew --continue $TASKS
+      - name: static
+        if: ${{ steps.affected.outputs.static != '' }}
+        env:
+          TASKS: ${{ steps.affected.outputs.static }}
+        run: ./gradlew --continue $TASKS
+      # why: --continue reports every failing task in one run, and coverageRatchet holds each module to its coverage floor (ADR 0110)
+      - name: gradle
+        if: ${{ steps.affected.outputs.check != '' }}
+        env:
+          TASKS: ${{ steps.affected.outputs.check }}
+        run: ./gradlew --continue $TASKS
+      # why: a failed test or screenshot leaves its report and diff images in the build directories, which the log does not show
+      - name: reports
+        if: ${{ failure() && steps.affected.outputs.check != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            */build/reports
+            */build/outputs/roborazzi
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,14 +1,8 @@
 #!/bin/sh
-# Runs ./gradlew for tyba only while no Forgejo CI job is running on this machine (both at once OOM-kill it),
-# serialised with every other local Gradle run through /tmp/tyba-gradle.lock. Usage: tyba-gradle <gradle args>
+# Runs ./gradlew for tyba serialised with every other local Gradle run through /tmp/tyba-gradle.lock: parallel agents share the
+# machine's 12 GB, and two builds at once OOM-kill it. Gives up after 20 minutes (TYBA_GRADLE_TIMEOUT, in seconds). Usage: tyba-gradle <gradle args>
 set -eu
-tok=$(printf 'protocol=http\nhost=localhost:3000\n\n' | git credential fill | sed -n 's/^password=//p')
-ci_running() {
-  curl -sf -H "Authorization: token $tok" "http://localhost:3000/api/v1/repos/marcosfariasdev/tyba/actions/tasks?limit=20" \
-    | python3 -c "import json,sys; sys.exit(0 if any(t['status'] in ('running','waiting','blocked') for t in json.load(sys.stdin)['workflow_runs']) else 1)"
-}
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/.local/opt/android-sdk}"
 exec 9>/tmp/tyba-gradle.lock
 flock 9
-while ci_running; do echo "tyba-gradle: CI is running, waiting" >&2; sleep 30; done
 timeout "${TYBA_GRADLE_TIMEOUT:-1200}" ./gradlew "$@"

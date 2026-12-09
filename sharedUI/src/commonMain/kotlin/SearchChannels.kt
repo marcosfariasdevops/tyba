@@ -99,7 +99,7 @@ internal fun ChannelBubble(channel: ChannelRoute, size: Dp) {
     Box {
         Column(
             Modifier.width(size + 24.dp).clip(MaterialTheme.shapes.medium)
-                .menuGestures("${channel.source}/${channel.creatorId}", { menu = true }) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
+                .menuGestures({ menu = true }) { shell.nav.openChannel(channel) }.padding(vertical = Spacing.xs),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Avatar(name, channel.avatar, size)

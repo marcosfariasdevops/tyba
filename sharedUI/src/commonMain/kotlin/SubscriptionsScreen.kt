@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -64,10 +63,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -258,7 +253,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                                 sub.uploadGapMillis?.let { " · " + stringResource(Res.string.subs_upload_gap, span(it)) }.orEmpty()
                                             val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(Res.string.series_badge) + " · " + status else status
                                             val open = { shell.nav.openSubscription(sub) }
-                                            val gestures = Modifier.menuGestures(row.key, { menu = true }, open)
+                                            val gestures = Modifier.menuGestures({ menu = true }, open)
                                             Box {
                                                 if (d.list) {
                                                     ChannelRow(sub, label, categoriesOf[sub.key], gestures)
@@ -277,7 +272,7 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                             val c = row.link
                                             val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
                                             Box {
-                                                MediaLinkEntry(library, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures(row.key, { menu = true }, open))
+                                                MediaLinkEntry(library, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures({ menu = true }, open))
                                                 DropdownMenu(menu, { menu = false }) {
                                                     DropdownMenuItem({ Text(stringResource(Res.string.media_link_open)) }, {
                                                         menu = false
@@ -365,16 +360,8 @@ private fun CategoryIcons(categories: Set<String>) {
 // why: right-click and long-press open the menu; a plain click opens the channel
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun Modifier.menuGestures(key: String, onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
-    .pointerInput(key) {
-        awaitEachGesture {
-            val e = awaitPointerEvent(PointerEventPass.Initial)
-            if (e.type == PointerEventType.Press && e.buttons.isSecondaryPressed) {
-                e.changes.forEach { it.consume() }
-                onMenu()
-            }
-        }
-    }
+internal fun Modifier.menuGestures(onMenu: () -> Unit, onOpen: () -> Unit): Modifier = this
+    .onSecondaryClick { onMenu() }
     .combinedClickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onLongClickLabel = stringResource(Res.string.common_more), onLongClick = onMenu, onClick = onOpen)
 
 @Composable

@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,7 +90,7 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
 
         else -> Column(Modifier.fillMaxSize().barScroll(scroll)) {
             AppBar(bar.title, bar.onBack, scroll = scroll)
-            if (!groups.isNullOrEmpty()) ViewChips(byChannel) { byChannel = it }
+            if (!groups.isNullOrEmpty()) ViewSwitch(byChannel) { byChannel = it }
             val listLayout = gridLayout(FeedDensity.LIST, width, multiColumnList = false)
             when {
                 groups == null || channels == null -> MediaGrid(listLayout) { loadingSkeletons(listLayout) }
@@ -129,11 +131,15 @@ internal fun BookmarksSection(library: Library, width: Dp, bar: SectionBar) {
 }
 
 @Composable
-private fun ViewChips(byChannel: Boolean, onByChannel: (Boolean) -> Unit) = Row(
+private fun ViewSwitch(byChannel: Boolean, onByChannel: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    FilterChip(byChannel, { onByChannel(true) }, { Text(stringResource(Res.string.bookmarks_by_channel)) })
-    FilterChip(!byChannel, { onByChannel(false) }, { Text(stringResource(Res.string.bookmarks_all)) })
+    val views = listOf(true to Res.string.bookmarks_by_channel, false to Res.string.bookmarks_all)
+    SingleChoiceSegmentedButtonRow {
+        views.forEachIndexed { i, (channel, name) ->
+            SegmentedButton(byChannel == channel, { onByChannel(channel) }, SegmentedButtonDefaults.itemShape(i, views.size)) { Text(stringResource(name), maxLines = 1) }
+        }
+    }
 }

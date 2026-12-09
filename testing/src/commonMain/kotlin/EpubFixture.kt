@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -16,8 +17,13 @@ public val TINY_PNG: ByteArray = (
 
 private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
+private val TEST_EPUB_ENTRY_TIME: LocalDateTime = LocalDateTime.of(2020, 1, 1, 0, 0)
+
+// why: a ZipEntry with no time takes the clock's, so two calls a 2-second tick apart gave different bytes and a different book hash (#518)
+private fun entry(name: String) = ZipEntry(name).apply { timeLocal = TEST_EPUB_ENTRY_TIME }
+
 private fun ZipOutputStream.put(name: String, data: ByteArray) {
-    putNextEntry(ZipEntry(name))
+    putNextEntry(entry(name))
     write(data)
     closeEntry()
 }
@@ -90,7 +96,7 @@ public fun testEpub(
     ZipOutputStream(out).use { zip ->
         val mime = "application/epub+zip".encodeToByteArray()
         zip.putNextEntry(
-            ZipEntry("mimetype").apply {
+            entry("mimetype").apply {
                 method = ZipEntry.STORED
                 size = mime.size.toLong()
                 compressedSize = mime.size.toLong()

@@ -1,0 +1,51 @@
+name: gradle
+description: The JDK, Gradle and Android SDK every Gradle job needs (run after actions/checkout)
+
+inputs:
+  cache:
+    description: "'false' builds without the Gradle and Android SDK caches, as the release does"
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: jdk
+      shell: sh
+      run: sh scripts/ci/jdk.sh "$RUNNER_TEMP/jdk.tar.gz"
+    # why: the major only names the tool cache entry; the archive is the exact build scripts/ci/jdk.sh fetched
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: jdkfile
+        jdkFile: ${{ runner.temp }}/jdk.tar.gz
+        java-version: '25'
+    # why: pull requests only read the cache; the pushes to dev and master, which run every module, write it, so the repository's 10 GB
+    # of cache hold the integration branches' entries and not one copy per pull request
+    # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
+    # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
+    # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
+    # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties. No periodic GC
+    # or heap-free ratios: they hand an idle daemon's heap back to the dev machine, and the runner ends with the job
+    - name: ci-properties
+      shell: sh
+      run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+        printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
+          'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
+          >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+    - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      with:
+        cache-disabled: ${{ inputs.cache != 'true' }}
+        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    # why: the job's own SDK, the pinned one scripts/ci/android-sdk.sh installs, rather than whatever the runner image carries
+    - if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/android-sdk
+        key: android-sdk-${{ hashFiles('scripts/ci/android-sdk.sh') }}
+    # why: AGP fails when ANDROID_HOME and ANDROID_SDK_ROOT (which the runner image sets) name different SDKs
+    - name: android-sdk
+      shell: sh
+      run: |
+        echo "ANDROID_HOME=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/android-sdk" >> "$GITHUB_ENV"
+        ANDROID_HOME="$RUNNER_TEMP/android-sdk" sh scripts/ci/android-sdk.sh

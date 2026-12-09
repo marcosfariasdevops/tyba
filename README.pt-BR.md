@@ -52,5 +52,6 @@ Os documentos estão em inglês.
 - [Estado](STATE.md): o que falta e os limites conhecidos.
 - [Glossário](GLOSSARY.md): as palavras que o código e os documentos usam.
 - [AGENTS.md](AGENTS.md): como trabalhar no repositório (branches, checks, releases).
+- [Como contribuir](CONTRIBUTING.md), o [Código de Conduta](CODE_OF_CONDUCT.md) e a [política de segurança](SECURITY.md): relate uma vulnerabilidade em privado, nunca numa issue pública.
 
 Licença: GPL-3.0. A API de extensões é Apache-2.0.

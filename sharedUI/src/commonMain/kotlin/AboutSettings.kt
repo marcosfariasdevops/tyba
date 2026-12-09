@@ -41,7 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_native
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.about_version
 import org.jetbrains.compose.resources.stringResource
 
-internal const val SOURCE_URL = "https://gitlab.com/marcosFariasDev/tyba"
+internal const val SOURCE_URL = "https://github.com/marcosfariasdevops/tyba"
 
 // why: the Gradle library list sees only :sharedUI's dependencies, not what the Flatpak builds natively or what only :androidApp/:desktopApp link
 private val NativeProjects = listOf(

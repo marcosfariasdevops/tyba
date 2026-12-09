@@ -258,22 +258,26 @@ internal class SyncSession(
             if (first && full.isNotEmpty()) {
                 // why: the delta round below ends the batch, so these pages say more and carry the delta cursor; tables go parents first
                 val order = Tables.synced.map { it.name }.filter { it in full }
+                // why: counted once per table and lowered by each page, so a page costs no COUNT over the log
+                val delta = store.count(after, peerId, tables)
                 for ((i, table) in order.withIndex()) {
                     var from = asked.fullFrom[table] ?: 0L
-                    val later = order.drop(i + 1).toSet()
+                    val later = store.count(0, EVERY_DEVICE, order.drop(i + 1).toSet())
+                    var left = store.count(from, EVERY_DEVICE, setOf(table))
                     while (true) {
                         // why: a full pull replaces the receiver's copy of a type (ADR 0113), so it also carries the rows the receiver wrote itself
                         val page = store.after(from, EVERY_DEVICE, pageSize, setOf(table))
                         if (page.isEmpty()) break
                         from = page.last().seq
-                        val left = store.count(from, EVERY_DEVICE, setOf(table)) + store.count(0, EVERY_DEVICE, later) + store.count(after, peerId, tables)
-                        channel.send(Message.Changes(page, more = true, upTo = after, remaining = left, fullTable = table))
+                        left = (left - page.size).coerceAtLeast(0)
+                        channel.send(Message.Changes(page, more = true, upTo = after, remaining = left + later + delta, fullTable = table))
                         onCount(page.size, 0)
                     }
                 }
             }
             var open = first
             first = false
+            var pending: Long? = null
             while (true) {
                 val page = store.after(after, peerId, pageSize, tables)
                 if (page.isEmpty()) {
@@ -282,7 +286,9 @@ internal class SyncSession(
                 }
                 after = page.last().seq
                 open = page.size == pageSize
-                channel.send(Message.Changes(page, more = open, upTo = after, remaining = if (open) store.count(after, peerId, tables) else 0))
+                // why: counted at the first full page and lowered by each later one, so a round of one page costs no COUNT over the log
+                pending = if (!open) 0 else pending?.let { (it - page.size).coerceAtLeast(0) } ?: store.count(after, peerId, tables)
+                channel.send(Message.Changes(page, more = open, upTo = after, remaining = pending))
                 onCount(page.size, 0)
                 if (!open) break
             }

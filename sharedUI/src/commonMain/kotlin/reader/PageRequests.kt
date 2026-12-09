@@ -14,6 +14,7 @@ import coil3.request.maxBitmapSize
 import coil3.request.transformations
 import coil3.size.Dimension
 import coil3.size.Precision
+import coil3.size.Scale
 import coil3.size.Size
 import coil3.transform.Transformation
 import com.github.panpf.zoomimage.compose.coil.CoilComposeSubsamplingImageGenerator
@@ -30,6 +31,23 @@ internal fun pageRequest(context: PlatformContext, page: PageImage, headers: Map
     .apply { extras[ContentImage] = true }
     .memoryCacheKeyExtra("attempt", attempt.toString())
     .build()
+
+/** The request the pager draws [region] of [image] with: the page as it is, or the part of it the region names. */
+internal fun pagedRequest(context: PlatformContext, image: PageImage, headers: Map<String, String>, region: PageRegion, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = if (region.whole) pageRequest(context, image, headers, attempt) else regionRequest(context, image, headers, region, attempt, onScan)
+
+/** The request the vertical column draws [item] of [image] with, [columnPx] wide, its borders trimmed on [crop]. */
+internal fun columnRequest(context: PlatformContext, image: PageImage, headers: Map<String, String>, item: ColumnItem, columnPx: Int, crop: CropAxes?, attempt: Int = 0, onScan: (PageScan) -> Unit = {}): ImageRequest = when {
+    item.count > 1 -> sliceRequest(context, image, headers, item.slice, item.count, columnPx, attempt, crop != null, onScan)
+    crop != null -> regionRequest(context, image, headers, PageRegion(crop, 0, false), attempt, onScan)
+    else -> pageRequest(context, image, headers, attempt)
+}
+
+/**
+ * [request] for a preload: a whole page has no size of its own (the layout gives it one when it is drawn), so it is given the [width] x [height]
+ * the reader draws it at, with the same [scale]; Coil then decodes it as small as the drawn request would, and the memory cache entry is the one that hits.
+ * A slice or a region carries its size, and its key, in the request already.
+ */
+internal fun ImageRequest.preloadedAt(whole: Boolean, width: Int, height: Int, scale: Scale): ImageRequest = if (whole) newBuilder().size(width.coerceAtLeast(1), height.coerceAtLeast(1)).scale(scale).build() else this
 
 /**
  * Slice [index] of [count] of a strip, decoded [columnPx] wide: the bitmap cap is lifted so the whole strip decodes at that width, then
