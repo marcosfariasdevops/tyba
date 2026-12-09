@@ -5,6 +5,9 @@ inputs:
   cache:
     description: "'false' builds without the Gradle and Android SDK caches, as the release does"
     default: 'true'
+  encryption-key:
+    description: The GRADLE_ENCRYPTION_KEY secret, so setup-gradle keeps the configuration cache between runs; empty keeps none
+    default: ''
 
 runs:
   using: composite
@@ -37,6 +40,9 @@ runs:
     - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
         cache-disabled: ${{ inputs.cache != 'true' }}
+        # why: the configuration cache holds values read at configuration time, so setup-gradle saves it only encrypted; with it each Gradle
+        # call whose task set and build files a past run saw skips configuring (#548, ADR 0149)
+        cache-encryption-key: ${{ inputs.encryption-key }}
         cache-read-only: false
     # why: the job's own SDK, the pinned one scripts/ci/android-sdk.sh installs, rather than whatever the runner image carries
     - if: ${{ inputs.cache == 'true' }}
