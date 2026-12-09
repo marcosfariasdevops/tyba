@@ -1,9 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BRepo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -17,6 +19,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+
+private const val OLD_URL = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
 
 class OfficialRepoTest {
     private fun serving(key: String): Library = testLibrary(
@@ -39,6 +43,31 @@ class OfficialRepoTest {
         assertEquals(1, repos.size)
         assertEquals(OFFICIAL_REPO_URL, repos[0].url)
         assertEquals(OFFICIAL_REPO_KEY, repos[0].publicKey)
+    }
+
+    @Test fun anOldGitlabRowMovesToTheNewUrlWithItsExtensions() = runBlocking {
+        val l = testLibrary()
+        val dao = l.db.extensions()
+        dao.insertRepos(listOf(Repo(OLD_URL, OFFICIAL_REPO_KEY, 42)))
+        dao.upsertInstalled(InstalledExtension("ext.one", OLD_URL, "One", "1.0.0", "{}", "", "sig", 7))
+        l.seedOfficialRepo()
+        l.seedOfficialRepo()
+        assertEquals(listOf(Repo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY, 42)), dao.listRepos())
+        assertEquals(OFFICIAL_REPO_URL, dao.installed("ext.one")?.repoUrl)
+        assertEquals(listOf("ext.one"), dao.installedFrom(OFFICIAL_REPO_URL).map { it.id })
+    }
+
+    @Test fun aRemovedOfficialRepoIsNotBroughtBackByTheMove() = runBlocking {
+        val l = testLibrary()
+        l.set(OfficialRepoRemovedPref, true)
+        l.seedOfficialRepo()
+        assertTrue(l.db.extensions().listRepos().isEmpty())
+    }
+
+    @Test fun aFreshInstallSeedsTheNewUrl() = runBlocking {
+        val l = testLibrary()
+        l.seedOfficialRepo()
+        assertEquals(listOf("https://marcosfariasdevops.github.io/tyba-official-extensions/index.json"), l.db.extensions().listRepos().map { it.url })
     }
 
     @Test fun aRemovedRepoStaysRemovedUntilReAdded() = runBlocking {

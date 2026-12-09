@@ -36,6 +36,9 @@ public interface ExtensionDao {
     @Query("SELECT * FROM extensions WHERE repoUrl = :repoUrl")
     public suspend fun installedFrom(repoUrl: String): List<InstalledExtension>
 
+    @Query("UPDATE extensions SET repoUrl = :to WHERE repoUrl = :from")
+    public suspend fun moveInstalled(from: String, to: String)
+
     @Upsert public suspend fun upsertInstalled(ext: InstalledExtension)
 
     @Query("DELETE FROM extensions WHERE id = :id")
