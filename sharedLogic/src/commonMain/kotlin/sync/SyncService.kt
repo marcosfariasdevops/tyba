@@ -134,6 +134,9 @@ internal const val MAX_UNADMITTED_PER_HOST = 4
 /** How many connections all addresses together may hold before they are admitted; a new one beyond it evicts the oldest. */
 internal const val MAX_UNADMITTED = 16
 
+/** How long [SyncService.syncNow] lets the restart Bye take before it closes the connection anyway. */
+private const val RESTART_BYE_MILLIS = 2_000L
+
 /**
  * The connections that have not been admitted yet, oldest first. A new one takes a slot and, when its address or the whole device is
  * full, evicts the oldest holder (so a silent host cannot lock the user's own devices out). Safe from any thread.
@@ -504,13 +507,16 @@ public class SyncService(
                 c.close()
             } else {
                 handlers.launch {
-                    try {
-                        c.channel.send(Message.Bye(BYE_RESTART))
-                    } catch (ignored: IOException) {
-                        // the peer is gone already; the close ends the session either way
-                    } finally {
-                        c.close()
+                    val bye = launch {
+                        try {
+                            c.channel.send(Message.Bye(BYE_RESTART))
+                        } catch (ignored: IOException) {
+                            // the peer is gone already; the close ends the session either way
+                        }
                     }
+                    // why: a stalled peer whose buffer is full blocks the write; the close must not wait on it, and it ends the write too
+                    withTimeoutOrNull(RESTART_BYE_MILLIS) { bye.join() }
+                    c.close()
                 }
             }
         }
