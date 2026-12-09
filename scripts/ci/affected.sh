@@ -1,12 +1,13 @@
 #!/bin/sh
 # why: a pull request runs Gradle only for the modules it touches and the modules that depend on them, and not at all when it touches
 # nothing Gradle reads (#451, ADR 0123). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
-# Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-")
+# Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
+# a push to dev or master)
 # Prints three lines for $GITHUB_OUTPUT: spotless=, static= and check=, the Gradle tasks of the spotless, static and gradle steps;
 # all are empty when Gradle need not run.
 set -euf
 cd "$(dirname "$0")/../.."
-[ $# -eq 1 ] || { echo "usage: $0 <git range> | -" >&2; exit 2; }
+[ $# -eq 1 ] || { echo "usage: $0 <git range> | - | --all" >&2; exit 2; }
 
 # The modules, from settings.gradle.kts: include(":a", ":b") -> "a b"
 modules=$(sed -n 's/^include(\(.*\))/\1/p' settings.gradle.kts | tr -d '": ' | tr ',' ' ')
@@ -20,7 +21,7 @@ touches() {
         harness/fixtures/*) echo harness desktopApp ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
-        scripts/* | docs/* | packaging/* | .claude/* | .forgejo/workflows/nightly.yml | .forgejo/workflows/release.yml) echo none ;;
+        scripts/* | docs/* | packaging/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml) echo none ;;
         .gitignore | .gitattributes | .gitleaks.toml) echo none ;;
         */*)
             dir=${1%%/*}
@@ -42,7 +43,12 @@ deps() {
 }
 
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
-if [ "$1" = - ]; then changed=$(cat); else changed=$(git diff --no-renames --name-only "$1"); fi
+case $1 in
+    -) changed=$(cat) ;;
+    # why: a root build file counts as global, so --all takes the same path as a change to one
+    --all) changed=build.gradle.kts ;;
+    *) changed=$(git diff --no-renames --name-only "$1") ;;
+esac
 
 hit=
 while IFS= read -r path; do
