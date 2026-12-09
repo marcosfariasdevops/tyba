@@ -1,0 +1,142 @@
+name: nightly
+
+# why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0110).
+# A scheduled workflow runs from the default branch's copy of this file; the jobs check out dev, where the work lands. The jobs run side by
+# side on GitHub's runners (ADR 0146): fuzzing every night, since a longer run reaches more inputs; the release builds and PIT only when dev
+# changed the modules they cover since they last passed (by hand: always), since the same code gives the same result (ADR 0125).
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: The jobs to run, separated by spaces
+        default: fuzz release-builds pitest
+      groups:
+        description: The PIT groups to run (scripts/ci/nightly.sh), separated by spaces; empty for all
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  NIGHTLY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+
+jobs:
+  fuzz:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'fuzz') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+      # why: Jazzer continues from its corpus, so the cache keeps it and each night starts where the last stopped; a key per run saves the
+      # grown corpus, and the newest one is restored
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sharedLogic/.cifuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: fuzz
+        run: |
+          mkdir -p sharedLogic/.cifuzz-corpus
+          ./gradlew :sharedLogic:jvmTest -Pfuzz --tests '*fuzz.*'
+      # why: a finding fails the job, and the corpus that led to it is worth keeping
+      - if: ${{ always() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: sharedLogic/.cifuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+
+  # why: R8 and ProGuard ran only on a v* tag in release.yml, so a shrink break reached users first; here it fails a night instead
+  release-builds:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+          # why: nightly.sh compares the commit a job last passed with this one
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-release-builds-${{ github.run_id }}
+          restore-keys: nightly-release-builds-
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed release-builds androidApp desktopApp | tee -a "$GITHUB_OUTPUT"
+      - if: ${{ steps.changed.outputs.run == 'true' }}
+        uses: ./.github/actions/gradle
+      # why: the release signingConfig needs a key; a throwaway one proves the shrunk build without the release secrets
+      - name: android
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: |
+          ks="$(mktemp -d)/nightly.jks"
+          keytool -genkeypair -keystore "$ks" -storepass nightly -keypass nightly -alias nightly -keyalg RSA -keysize 2048 -validity 1 -dname CN=nightly
+          TYBA_APK_KS="$ks" TYBA_APK_PASS=nightly TYBA_APK_ALIAS=nightly ./gradlew :androidApp:assembleRelease
+      - name: desktop
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: ./gradlew :desktopApp:proguardReleaseJars
+      # why: the runner has no libmpv, so the app may exit on its own; only a class-loading error or a JVM crash is a shrink break
+      - name: smoke
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null
+          export HOME="$(mktemp -d)"
+          cd "$GITHUB_WORKSPACE"
+          code=0
+          timeout 45 xvfb-run -a java -Xmx768m -cp "desktopApp/build/compose/tmp/main-release/proguard/*" io.gitlab.marcosfariasdev.tyba.desktop.MainKt > smoke.log 2>&1 || code=$?
+          echo "exit code: $code"
+          if grep -Eq 'ClassNotFoundException|NoClassDefFoundError|NoSuchMethodError|NoSuchFieldError|VerifyError|ExceptionInInitializerError|AbstractMethodError' smoke.log \
+            || ls hs_err_pid*.log >/dev/null 2>&1; then
+            echo "shrunk desktop app failed to start cleanly"
+            tail -n 100 smoke.log
+            exit 1
+          fi
+      - name: passed
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: sh scripts/ci/nightly.sh passed release-builds
+      # why: a failed group or build must not lose what the others recorded, so the state is saved whatever the result
+      - if: ${{ always() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-release-builds-${{ github.run_id }}
+
+  # why: the budget bounds it: it runs the groups whose sources changed, the one tried longest ago first, and leaves the groups that do
+  # not fit in PIT_BUDGET_MINUTES for the next night
+  pitest:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'pitest') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      PIT_BUDGET_MINUTES: 40
+      PIT_GROUPS: ${{ github.event.inputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+          # why: nightly.sh compares the commit a job last passed with this one
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-pitest-${{ github.run_id }}
+          restore-keys: nightly-pitest-
+      - name: pitest
+        run: sh scripts/ci/nightly.sh pitest
+      # why: a failed group or build must not lose what the others recorded, so the state is saved whatever the result
+      - if: ${{ always() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-pitest-${{ github.run_id }}

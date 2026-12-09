@@ -1,15 +1,16 @@
 #!/bin/sh
-# why: the nightly shares the only runner with pull request CI, so it does only the work dev's changes call for and stops within a time
-# budget (#459, ADR 0125). State lives in the runner's cache: the commit each job and each PIT group last passed.
+# why: the release builds and PIT give the same result on the same code, so they run only when dev's changes call for them, and PIT
+# stops within a time budget (#459, ADRs 0125 and 0146). The state is the commit each job and each PIT group last passed; the nightly
+# workflow keeps it between nights with actions/cache.
 # Usage:
 #   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
-# NIGHTLY_STATE (default /ci-cache/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
+# NIGHTLY_STATE (default $RUNNER_TEMP/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
 # PIT_BUDGET_MINUTES (default 20) bounds the pitest command and PIT_GROUPS (names separated by spaces, default all) limits it; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
 set -eu
 cd "$(dirname "$0")/../.."
-state=${NIGHTLY_STATE:-/ci-cache/tyba-nightly}
+state=${NIGHTLY_STATE:-${RUNNER_TEMP:-/tmp}/tyba-nightly}
 
 # why: the threshold is each group's percentage of killed mutants with the tests of its own packages (docs/testing.md); raise it when a
 # group's score rises, never lower it; it sits 2 points under the measured score, since timed-out mutants vary a little. sync.* and library.* are left out because their mutation runs do not finish within the budget
@@ -75,7 +76,7 @@ pitest() {
         echo "pitest $name: exit $code after $(( $(date +%s) - t0 ))s"
         if [ $code -eq 124 ]; then
             echo "pitest $name: cut off by the budget, tried again first the next night"
-            # why: timeout stops the Gradle client, not the daemon and PIT's minions, which would share the 6 GB container with the next job
+            # why: timeout stops the Gradle client, not the daemon and PIT's minions, which would hold the runner's memory beside the next group
             ./gradlew --stop </dev/null || true
         fi
         if [ $code -eq 0 ]; then passed "pitest-$name"; elif [ $code -ne 124 ]; then failed="$failed $name"; fi
