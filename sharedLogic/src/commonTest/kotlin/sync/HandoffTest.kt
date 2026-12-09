@@ -74,9 +74,11 @@ class HandoffTest {
         threads.close()
     }
 
-    private suspend fun pairedPair(): Pair<Player, Player> {
+    /** Two paired players with handoff running; [first] runs on the first one before either handoff starts. */
+    private suspend fun pairedPair(first: suspend (Player) -> Unit = {}): Pair<Player, Player> {
         val a = Player("Desktop", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
         val b = Player("Phone", scope, now, threads.dispatcher.limitedParallelism(1)).also { players += it }
+        first(a)
         b.library.deviceSync.openPairing()
         a.library.deviceSync.pair(b.address())
         val codeA = a.library.deviceSync.pairing.await { it as? PairingState.Compare }
@@ -97,18 +99,21 @@ class HandoffTest {
     }
 
     @Test fun theIdleDeviceTakesUpThePeersItemPausedAndCatchesUpOnPlay() = runBlocking<Unit> {
-        val (a, b) = pairedPair()
-        a.controller.play(episode("e1"))
-        a.engine.seekTo(600_000)
-        val aid = a.library.deviceSync.identity().id
-        b.library.deviceSync.remote.await { it[aid]?.takeIf { p -> p.positionMillis >= 600_000 } }
+        // why: a is at 600 s before its handoff starts, so the only playback b can take up is at 600 s. Seeking after the start let b
+        // take up a's first playback at 0 s and press play before its handoff saw the 600 s one, so it never caught up (#541)
+        val (a, b) = pairedPair { a ->
+            a.controller.play(episode("e1"))
+            a.engine.seekTo(600_000)
+        }
         b.controller.nowPlaying.await { it?.takeIf { n -> n.item.itemId == "e1" && !n.loading } }
+        assertEquals(600_000L, b.engine.state.value.positionMillis)
         assertEquals(false, b.engine.state.value.playing)
         assertEquals(HandoffEvent.Prepared("Desktop"), b.events.await { it.firstOrNull() })
 
+        // why: a minute passes while a plays, so on play b catches up to where a is by now
+        now.addAndGet(60_000)
         b.controller.togglePlay()
-        // why: b loaded at a's position or seeked there on play, depending on which update came first
-        b.engine.state.await { it.positionMillis.takeIf { p -> p >= 600_000 } }
+        b.engine.state.await { it.positionMillis.takeIf { p -> p == 660_000L } }
         a.engine.state.await { it.playing.takeIf { p -> !p } }
         assertEquals(HandoffEvent.PlayingElsewhere("Phone"), a.events.await { it.firstOrNull() })
     }
