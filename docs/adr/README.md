@@ -152,3 +152,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0146](0146-github-is-the-only-forge.md) | GitHub is the only forge | Accepted |
 | [0147](0147-dependency-floors-for-flagged-transitive-versions.md) | Dependency floors for flagged transitive versions | Accepted |
 | [0148](0148-audiobooks.md) | Audiobooks | Accepted |
+| [0149](0149-ci-keeps-the-configuration-cache.md) | CI keeps the configuration cache between runs | Accepted |
