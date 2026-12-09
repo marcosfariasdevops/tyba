@@ -90,6 +90,8 @@ jobs:
           fi
       - if: ${{ steps.affected.outputs.check != '' }}
         uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries. The runner image usually has them, and
       # the apt-get update alone took about 20 s of every job (#541)
       - name: desktop-libs
