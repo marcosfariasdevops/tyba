@@ -151,3 +151,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0145](0145-audio-keeps-playing-under-the-readers.md) | Audio keeps playing under the readers | Accepted |
 | [0146](0146-github-is-the-only-forge.md) | GitHub is the only forge | Accepted |
 | [0147](0147-dependency-floors-for-flagged-transitive-versions.md) | Dependency floors for flagged transitive versions | Accepted |
+| [0148](0148-audiobooks.md) | Audiobooks | Accepted |
