@@ -81,6 +81,14 @@ public interface DownloadDao {
     )
     public suspend fun completeChapterIfRunning(source: String, itemId: String, path: String, sizeBytes: Long, pageCount: Int, completedAtMillis: Long): Int
 
+    /** Marks a RUNNING audiobook row DONE with its folder of [chapterCount] chapters and its detail; returns the rows changed (0 when it is no longer RUNNING). */
+    @Query(
+        "UPDATE downloads SET status = 'DONE', path = :path, sizeBytes = :sizeBytes, downloadedBytes = :sizeBytes, totalBytes = :sizeBytes, " +
+            "pagesDone = :chapterCount, pageCount = :chapterCount, completedAtMillis = :completedAtMillis, detailJson = :detailJson, error = NULL " +
+            "WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'",
+    )
+    public suspend fun completeAudiobookIfRunning(source: String, itemId: String, path: String, sizeBytes: Long, chapterCount: Int, completedAtMillis: Long, detailJson: String?): Int
+
     /** Puts a RUNNING row back to QUEUED for a retry at [retryAtMillis]; returns the rows changed (0 when it is no longer RUNNING). */
     @Query("UPDATE downloads SET status = 'QUEUED', attempts = :attempts, retryAtMillis = :retryAtMillis WHERE source = :source AND itemId = :itemId AND status = 'RUNNING'")
     public suspend fun requeueIfRunning(source: String, itemId: String, attempts: Int, retryAtMillis: Long): Int

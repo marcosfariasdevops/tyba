@@ -25,6 +25,11 @@
         <item quantity="one">%1$d page · %2$s</item>
         <item quantity="other">%1$d pages · %2$s</item>
     </plurals>
+    <string name="downloads_chapters_progress">ch. %1$d/%2$d</string>
+    <plurals name="downloads_chapters_done">
+        <item quantity="one">%1$d chapter · %2$s</item>
+        <item quantity="other">%1$d chapters · %2$s</item>
+    </plurals>
     <string name="downloads_filter_comics">Comics</string>
     <string name="downloads_filter_videos">Videos</string>
     <string name="downloads_in_progress">In progress · %1$d</string>

@@ -6,18 +6,19 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import java.io.File
 
 public data class LocalMedia(val path: String, val audioOnly: Boolean, val detail: Detail?, val subtitles: List<Subtitle>)
 
-/** The finished download of an item, when its file is still on disk; sidecar subtitles whose file is gone are dropped. */
+/** The finished download of an item, when its file is still on disk; sidecar subtitles whose file is gone are dropped. An audiobook's folder is not one file ([localAudiobook]). */
 public suspend fun Library.localMedia(source: String, itemId: String): LocalMedia? {
     val e = db.downloads().get(source, itemId) ?: return null
-    if (e.type.readable) return null
+    if (e.type.readable || e.type.downloadsChapters) return null
     val path = e.path ?: return null
-    if (e.status != DownloadStatus.DONE || !File(path).exists()) return null
+    if (e.status != DownloadStatus.DONE || !File(path).isFile) return null
     return LocalMedia(path, e.audioOnly, decodeDetail(e.detailJson), decodeSubtitles(e.subtitlesJson).filter { File(it.url).exists() })
 }
 

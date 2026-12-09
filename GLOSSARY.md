@@ -175,6 +175,10 @@ _Avoid_: episode pager, season cursor
 A comic chapter saved for offline reading: a folder of page files with a `pages.json`, tracked by one manual download row with pages done and page count. The reader reads it before the network (ADR 0079).
 _Avoid_: chapter archive, page cache
 
+**Audiobook download**:
+An audiobook saved for offline listening: a folder of one audio file per chapter with a `parts.json`, tracked by one manual download row with chapters done and chapter count. The player plays each chapter from its file (ADR 0148).
+_Avoid_: book archive, chapter downloads (each chapter is not a row)
+
 **Backup table**:
 One table a backup carries, with its section, its shape in the file, its export and how a restore merges or replaces it: the newer row wins, the union, a match by name, appended, or the backup's values win. A table the file lacks is never touched (ADR 0090).
 _Avoid_: backup field, backup section (a section holds several tables)

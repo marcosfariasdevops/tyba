@@ -136,8 +136,8 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             // why: the menu has no retry or progress entry, so it offers only a fresh download
             if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
-                // why: a chapter has no audio to keep (ADR 0079)
-                if (!item.type.readable) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
+                // why: a chapter has no audio to keep (ADR 0079); an audiobook is audio already, one Download for the whole book (ADR 0148)
+                if (!item.type.readable && !item.type.downloadsChapters) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }
             add(ItemAction.OpenInBrowser)
         }
@@ -146,7 +146,8 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
-            if (offer != null) add(ItemAction.Download(offer, context.audioOnly))
+            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (ADR 0148)
+            if (offer != null) add(ItemAction.Download(offer, context.audioOnly || item.type.downloadsChapters))
         }
     }
 }
