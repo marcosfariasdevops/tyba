@@ -12,7 +12,7 @@ Status: accepted, 2026-12-09. Issue #559. Supersedes the `setup-gradle` cache po
 - The `GRADLE_ENCRYPTION_KEY` secret reaches Gradle as the environment variable of that name, so an entry one run saves is readable by the next.
 
 ## Consequences
-- No proprietary code runs in CI; `cache-provider` would be the place to look first if `setup-gradle` changes its default again.
-- Each job's Gradle home entry is about as large as the one `setup-gradle` wrote (600 to 800 MB), but only a build file change writes a new one. The build entries are 40 to 130 MB, so one per commit stays well under the repository's 10 GB.
+- The Gradle cache no longer runs proprietary code: with `basic` and the cache disabled, `setup-gradle` does not load `gradle-actions-caching`. `cache-provider` is the place to look first if `setup-gradle` changes its default again.
+- Each job's Gradle home entry is about as large as the one `setup-gradle` wrote (600 to 800 MB), and only a build file change writes a new one: about 2 GB for the three `ci` jobs per scope, plus the nightly jobs' in theirs. The build entries measured 40 to 130 MB; Gradle's cleanup drops build cache entries unused for 7 days, which is the only bound on their growth. All of it shares the repository's 10 GB with the Android SDK and nightly state, and GitHub evicts the least recently used entries beyond it.
 - `actions/cache` saves whole entries, so a job that adds a few dependencies uploads its whole Gradle home again; `setup-gradle`'s enhanced provider saved only the parts that changed.
 - Whether the configuration cache is now reused, and what it saves, is measured in [build performance](../build-performance.md#configuration-cache-and-the-seconds-long-checks).
