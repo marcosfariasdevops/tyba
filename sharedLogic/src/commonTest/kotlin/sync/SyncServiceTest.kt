@@ -222,6 +222,20 @@ class SyncServiceTest {
         eventually<Subscription> { b.library.db.subscriptions().get("yt", "waits") }
     }
 
+    // why: each restart used to end the peer's session with an error soon after it began, which it took for a failed dial and backed off 15 s
+    @Test fun restartingTheSessionsReconnectsAtOnce() = runBlocking<Unit> {
+        val a = node("A")
+        val b = node("B")
+        pair(a, b)
+        val aid = a.id()
+        repeat(3) {
+            eventually { b.sync.status.value[aid]?.takeIf { it.connected && it.caughtUp } }
+            b.sync.syncNow()
+        }
+        b.library.db.subscriptions().upsert(Subscription("yt", "after", "After"))
+        eventually<Subscription> { a.library.db.subscriptions().get("yt", "after") }
+    }
+
     @Test fun aThirdDeviceJoinsTheWholeGroup() = runBlocking<Unit> {
         val a = node("A")
         val b = node("B")
