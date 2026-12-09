@@ -146,7 +146,8 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
-            if (offer != null) add(ItemAction.Download(offer, context.audioOnly && !item.type.downloadsChapters))
+            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (ADR 0148)
+            if (offer != null) add(ItemAction.Download(offer, context.audioOnly || item.type.downloadsChapters))
         }
     }
 }

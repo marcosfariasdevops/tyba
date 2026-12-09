@@ -498,7 +498,7 @@ public class DownloadManager(
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                     return
                 }
-                // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
+                // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context; bytes go unreported because the bar counts chapters (pagesDone) on purpose, the book's byte total being unknown up front
                 val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), relay?.http ?: http) { _, _ -> } }
                 dao.setPages(e.source, e.itemId, ++done, count)
                 art.file.name
@@ -512,7 +512,7 @@ public class DownloadManager(
         val folder = File(dir, base)
         folder.deleteRecursively()
         check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
-        val size = names.sumOf { File(folder, it).length() }
+        val size = (names + AUDIOBOOK_INDEX).sumOf { File(folder, it).length() }
         // why: a pause after the check above still wins, and then the folder is not a download
         if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.path, size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteRecursively()
     }

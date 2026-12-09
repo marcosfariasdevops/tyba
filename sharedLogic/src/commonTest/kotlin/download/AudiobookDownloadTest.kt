@@ -134,7 +134,7 @@ class AudiobookDownloadTest {
         assertEquals(listOf("c1", "c2", "c3"), index.parts.map { it.id })
         assertEquals(listOf("001.mp3", "002.mp3", "003.mp3"), index.parts.map { it.file })
         assertEquals(listOf(60L, 120L, 180L), index.parts.map { it.durationSeconds })
-        assertEquals(listOf("c1", "c2", "c3").sumOf { t.audio(it).length.toLong() }, r.sizeBytes)
+        assertEquals(listOf("c1", "c2", "c3").sumOf { t.audio(it).length.toLong() } + File(folder, "parts.json").length(), r.sizeBytes)
         assertEquals(listOf("Reader"), decodeDetail(r.detailJson)!!.narrators)
         assertTrue(t.a.list()!!.none { it.endsWith(".part") })
     }
