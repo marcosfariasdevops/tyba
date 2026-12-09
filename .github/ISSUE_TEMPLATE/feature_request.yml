@@ -1,0 +1,25 @@
+name: Feature request
+description: Something Tyba should do, or do differently.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A new source is an extension, not a change to the app: ask for one in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions/issues).
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way. The problem matters more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: How the app could help, if you have an idea.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do now
+      description: How you work around it today.
