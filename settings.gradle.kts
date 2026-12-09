@@ -11,7 +11,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "tyba"
-
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":extension-api", ":sharedLogic", ":testing", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
 

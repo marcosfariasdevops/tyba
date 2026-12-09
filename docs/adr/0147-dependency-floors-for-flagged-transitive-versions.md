@@ -13,7 +13,7 @@ GitHub's dependency graph of `master` raised 12 Dependabot alerts, every one on 
 ## Consequences
 - The flagged versions leave the build classpath, the tests and the dependency graph GitHub reads, and the alerts close once the change reaches `master`.
 - A plugin runs on a newer patch or minor of a library than it was tested with; CI's full build is what tells us it still works.
-- Guava resolves as `-jre` everywhere; its Gradle metadata still gives Android builds the Android variant.
+- The floor compares only the numbers, so a request for Guava below 33.7.2 resolves to `33.7.2-jre`, and one for 33.7.2 or later keeps its own flavour; Guava's Gradle metadata gives Android builds the Android variant either way.
 
 ## Alternatives
 - Dismiss the alerts as build-only: true today, but a dismissed alert hides the next one on the same package, and the APK signing path does run the old Bouncy Castle.
