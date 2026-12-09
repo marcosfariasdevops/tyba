@@ -42,11 +42,13 @@ They are cheap (under 1 s together) and come from plugins: `kmpPartiallyResolved
 
 ## CI
 
-One `check` job on GitHub's `ubuntu-24.04` runner (4 cores, 16 GB) runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then the spotless, static and gradle steps, with the settings of `gradle.properties` ([ADR 0146](adr/0146-github-is-the-only-forge.md)). On a pull request the doc check and the self-tests pass at once when it changes nothing they read ([ADR 0134](adr/0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md)), and `scripts/ci/affected.sh` picks the Gradle steps' tasks from the changed files: none for a change Gradle does not read, `spotlessCheck`, `detektChecks` and `check coverageRatchet` for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the same tasks of the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A push to `dev` or `master` runs every module and fills the Gradle cache a new pull request starts from; each pull request then writes its own entries, which only its later pushes restore. A newer push cancels the running job (`concurrency` in `ci.yml`). It stays one job:
+The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each), with the settings of `gradle.properties` ([ADR 0146](adr/0146-github-is-the-only-forge.md)), as five jobs ([ADR 0150](adr/0150-ci-runs-static-tests-and-lint-side-by-side.md)):
 
-- Separate jobs would each set up the JDK, the Android SDK and Gradle, restore the cache and configure again.
-- `check` is the required check on `dev` and `master`. A path filter on the workflow leaves pull requests waiting on a check that never reports, so the job skips its Gradle steps instead.
-- The static step runs in the same job and daemon as `check`, so it costs no extra configuration, and `check` finds its tasks up to date.
+- `checks` runs the commit lint, gitleaks, the doc check and the self-tests of `affected.sh` and `nightly.sh`, then `affected.sh`. On a pull request the doc check and the self-tests pass at once when it changes nothing they read ([ADR 0134](adr/0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md)).
+- `static` (spotless, then detekt), `tests` (`check coverageRatchet` without detekt and Android lint) and `lint` (Android lint) then run side by side, each with its own Gradle setup and cache entries. `affected.sh` picks each job's tasks from the changed files: none for a change Gradle does not read, every module for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A job with no tasks is skipped.
+- `check`, the one check branch protection requires, passes when every other job passed or was skipped.
+
+A push to `dev` or `master` runs every module and fills the Gradle cache a new pull request starts from; each pull request then writes its own entries, which only its later pushes restore. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`). Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the three jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
 
 ### Where the time goes
 

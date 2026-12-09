@@ -3,9 +3,10 @@
 # nothing Gradle reads (#451, ADR 0123). A file it does not know counts as global, so a new kind of file runs everything until it is listed.
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
-# Prints three lines for $GITHUB_OUTPUT: spotless=, static= and check=, the Gradle tasks of the spotless, static and gradle steps;
-# all are empty when Gradle need not run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the
-# detekt config by the detekt tasks, so each adds that task alone.
+# Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
+# (#546); all are empty when Gradle need not run. The tests job runs check without detekt and Android lint, which the other two
+# run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
+# tasks, so each adds that task alone.
 set -euf
 cd "$(dirname "$0")/../.."
 [ $# -eq 1 ] || { echo "usage: $0 <git range> | - | --all" >&2; exit 2; }
@@ -69,6 +70,7 @@ case " $hit " in
         echo "spotless=spotlessCheck"
         echo "static=detektChecks"
         echo "check=check coverageRatchet"
+        echo "lint=lint"
         exit 0
         ;;
 esac
@@ -79,6 +81,7 @@ if [ -z "$touched" ]; then
     echo "spotless="
     if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static="; fi
     if [ $ratchet = 1 ]; then echo "check=coverageRatchet"; else echo "check="; fi
+    echo "lint="
     exit 0
 fi
 
@@ -100,15 +103,18 @@ done
 affected="$affected testing "
 
 # In settings.gradle.kts order, so the output is stable
-spotless='' static='' check=''
+spotless='' static='' check='' lint=''
 for m in $modules; do
     case $affected in *" $m "*) ;; *) continue ;; esac
     spotless="$spotless :$m:spotlessCheck"
     static="$static :$m:detektChecks"
     check="$check :$m:check"
+    # why: only the Android library and app conventions add Android lint, so only those modules have a lint task
+    grep -qE 'id\("tyba\.(kmp\.library|android\.application)"\)' "$m/build.gradle.kts" && lint="$lint :$m:lint"
 done
 echo "spotless=${spotless# }"
 if [ $detekt = 1 ]; then echo "static=detektChecks"; else echo "static=${static# }"; fi
 # why: Kover's merged report credits a module's classes with every module's tests, so coverageRatchet always reads them all; the
 # modules a change leaves alone take their test results from the build cache
 echo "check=${check# } coverageRatchet"
+echo "lint=${lint# }"
