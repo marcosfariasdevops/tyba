@@ -109,5 +109,5 @@ Casting comes later.
 
 ## Infrastructure
 - Private repos `tyba` and `tyba-extensions` until the first public release. Rename or move `tyba-extensions` to a separate group before going public, so the app project is shielded from takedowns.
-- Forgejo Actions runs the full check on every pull request, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the release. The APK signing key lives in a CI secret, with an offline backup.
+- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
 - `tyba-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.
