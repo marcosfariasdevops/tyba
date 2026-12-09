@@ -106,8 +106,10 @@ internal class PairingSession(
                     val asked = CompletableDeferred<Boolean>()
                     pending = peer.id to asked
                     _state.value = PairingState.Compare(code, peer.id, peer.name)
+                    val answer = withTimeoutOrNull(answerTimeoutMillis) { asked.await() }
                     // why: set before the yes is sent, so the peer cannot have both answers and dial while this side still looks unpaired
-                    withTimeoutOrNull(answerTimeoutMillis) { asked.await() }.also { if (it == true) accepted.value = peer.id }
+                    if (answer == true) accepted.value = peer.id
+                    answer
                 },
                 onAccepted = { _state.value = PairingState.Waiting(peer.name) },
             )
