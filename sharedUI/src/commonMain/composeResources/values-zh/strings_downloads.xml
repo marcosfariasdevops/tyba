@@ -24,6 +24,10 @@
     <plurals name="downloads_pages_done">
         <item quantity="other">%1$d 页 · %2$s</item>
     </plurals>
+    <string name="downloads_chapters_progress">第 %1$d/%2$d 章</string>
+    <plurals name="downloads_chapters_done">
+        <item quantity="other">%1$d 章 · %2$s</item>
+    </plurals>
     <string name="downloads_filter_comics">漫画</string>
     <string name="downloads_filter_videos">视频</string>
     <string name="downloads_in_progress">进行中 · %1$d</string>
