@@ -83,6 +83,7 @@ Casting comes later.
 - Optional: use the user's own yt-dlp on desktop.
 - A comic chapter downloads as a folder of its pages ([ADR 0079](adr/0079-comic-chapter-downloads.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0142](adr/0142-download-ahead-and-delete-after-read.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([ADR 0124](adr/0124-books-and-the-epub-reader.md)).
+- An audiobook downloads as one item, a folder of its chapters' audio, and plays from it offline; it is a manual download that is never archived ([ADR 0148](adr/0148-audiobooks.md)).
 - Archive-as-you-go is off by default:
   - It saves an item after 30 s of watching, or every item from creators marked "always archive".
   - It saves at the quality being watched, with a 10 GB default cap that evicts the oldest-watched first.
