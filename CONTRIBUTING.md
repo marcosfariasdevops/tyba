@@ -8,7 +8,7 @@ For anything beyond a small fix, open an issue first and say what you plan, so w
 
 ## Building and checking
 
-You need JDK 25 and the Android SDK (`local.properties` with `sdk.dir`). Then:
+You need the JDK that `jdkBuild` in `desktopApp/build.gradle.kts` names and the Android SDK (`local.properties` with `sdk.dir`). Then:
 
 ```sh
 sh scripts/dev/setup.sh                       # once: the git hooks and tyba-gradle
