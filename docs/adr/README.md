@@ -114,7 +114,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0108](0108-detekt-finds-bugs-not-style.md) | detekt finds bugs; style, naming and complexity are not its job | Accepted |
 | [0109](0109-android-lint-on-the-kmp-libraries.md) | Android Lint on the KMP libraries, Android target only, no release-feed rules | Accepted |
 | [0110](0110-one-gate-for-every-module.md) | One gate for every module | Accepted |
-| [0111](0111-drop-mstack.md) | Drop mstack | Accepted |
+| [0111](0111-drop-mstack.md) | Drop mstack | Accepted, partly superseded |
 | [0112](0112-android-10-minimum-for-tls-1-3-sync.md) | Android 10 minimum for TLS 1.3 sync | Accepted |
 | [0113](0113-sync-log-follows-the-tables.md) | The sync log follows the tables | Accepted |
 | [0114](0114-every-work-is-a-shelf-grouped-by-presets.md) | Every work with entries is a shelf, grouped by presets or per work | Accepted |
@@ -125,7 +125,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0119](0119-one-row-per-entry.md) | One row per entry, with every translation's flag | Accepted |
 | [0120](0120-official-extension-repo.md) | One official extension repo, pre-added | Accepted |
 | [0121](0121-server-text-and-secret-settings.md) | Server, text and secret settings | Accepted |
-| [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted |
+| [0122](0122-ci-skips-gradle-on-wip-and-master-pushes.md) | CI skips Gradle on WIP pull requests and on master pushes | Accepted, partly superseded |
 | [0123](0123-ci-builds-only-affected-modules.md) | CI builds only the modules a pull request affects | Accepted |
 | [0124](0124-books-and-the-epub-reader.md) | Books and the EPUB reader | Accepted |
 | [0125](0125-nightly-runs-what-changed-within-a-budget.md) | The nightly runs only what dev changed, within a time budget | Accepted |
@@ -137,7 +137,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0131](0131-review-rows-a-long-off-type-cannot-settle.md) | Review the rows a long-off type cannot settle | Accepted |
 | [0132](0132-seek-bar-frames-from-the-buffer.md) | The seek bar previews frames from what is already buffered | Accepted |
 | [0133](0133-reader-tier-b.md) | Reader features of Tier B | Accepted |
-| [0134](0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md) | CI reuses its configuration cache and skips the self-checks a pull request cannot affect | Accepted |
+| [0134](0134-ci-reuses-configuration-and-skips-unaffected-self-checks.md) | CI reuses its configuration cache and skips the self-checks a pull request cannot affect | Accepted, partly superseded |
 | [0135](0135-settings-grouped-by-intent.md) | Settings grouped by what the user wants to do | Accepted |
 | [0136](0136-reader-brightness.md) | Reader brightness is Levels' session level, not a reader setting | Accepted |
 | [0137](0137-description-arrow-ends-the-channel-row.md) | The description's arrow ends the channel row on the video page | Accepted |
@@ -149,3 +149,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0143](0143-android-seek-bar-frames-from-hls-and-dash-segments.md) | Android previews HLS and DASH frames from the cached segments | Accepted |
 | [0144](0144-no-desktop-menu-bar.md) | The desktop app has no menu bar | Accepted |
 | [0145](0145-audio-keeps-playing-under-the-readers.md) | Audio keeps playing under the readers | Accepted |
+| [0146](0146-github-is-the-only-forge.md) | GitHub is the only forge | Accepted |

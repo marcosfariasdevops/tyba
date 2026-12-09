@@ -1,6 +1,6 @@
 # 0134: CI reuses its configuration cache and skips the self-checks a pull request cannot affect
 
-Status: accepted, 2026-11-30. Issue #482. Amends [0123](0123-ci-builds-only-affected-modules.md) (`affected-test.sh` runs in every job).
+Status: accepted, 2026-11-30. Issue #482. Amends [0123](0123-ci-builds-only-affected-modules.md) (`affected-test.sh` runs in every job). The cache volume and one-worker points are superseded by [0146](0146-github-is-the-only-forge.md): GitHub's runners keep no volume, and the job runs with `gradle.properties`' settings.
 
 ## Context
 After ADRs 0110, 0122 and 0123 a pull request whose tasks all came from the build cache still took about 42 s (runs 860 to 894): about 9 s of checks before Gradle, and 2 to 7 s of configuration in each Gradle call, because the configuration cache lived in the checkout's `.gradle` and every job checked out anew. The doc check and the self-tests of `affected.sh` and `nightly.sh` ran in every job, though most pull requests change no file they read. A formatting finding showed only after detekt's compiles, since spotless and detekt shared one call. The measurements are in [build performance](../build-performance.md#configuration-cache-and-the-seconds-long-checks).
