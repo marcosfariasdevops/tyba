@@ -23,7 +23,8 @@ runs:
     # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
     # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
     # why: #535, the Kotlin daemon's 1536 MB (sized for the 12 GB dev machine) ran out of heap compiling sharedUI and sharedLogic's
-    # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties
+    # tests in full-module runs; the runner has 16 GB for this one job. The Gradle home's value overrides gradle.properties. No periodic GC
+    # or heap-free ratios: they hand an idle daemon's heap back to the dev machine, and the runner ends with the job
     - name: ci-properties
       shell: sh
       run: |
