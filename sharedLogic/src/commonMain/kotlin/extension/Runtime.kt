@@ -8,6 +8,7 @@ import com.dokar.quickjs.binding.define
 import com.dokar.quickjs.binding.function
 import com.fleeksoft.ksoup.Ksoup
 import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatBatch
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
@@ -92,7 +94,8 @@ private val PRELUDE = """
     const ext = globalThis.extension;
     if (!ext || typeof ext[fn] !== "function") throw new Error("extension does not implement " + fn);
     // why: QuickJS rejects an async call that ran out of memory with null, which would reach Kotlin with no message
-    try { return JSON.stringify(await ext[fn](...args)); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
+    // why: a call with no result (setProgress) resolves undefined, which JSON.stringify would pass on as no string at all
+    try { return JSON.stringify((await ext[fn](...args)) ?? null); } catch (e) { throw e === null ? new Error("$QUICKJS_OUT_OF_MEMORY") : e; }
   };
 })();
 """
@@ -214,6 +217,19 @@ public class ExtensionRuntime private constructor(
         val epub = it.epub
         if (epub != null && !epub.startsWith("https://") && !epub.startsWith("http://")) throw ExtensionRejected("${manifest.id}.book: epub is not an http(s) URL")
     }
+
+    // why: ADR 0148, only a source that declares progress on a 1.35.0 manifest and exports both calls is asked; an older bundle never is
+    public suspend fun hasProgress(): Boolean = semver(manifest.minApi) >= semver("1.35.0") && Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
+        implements("progress") && implements("setProgress")
+
+    /** Where the source last saw the listening of audiobook [itemId] (API 1.35.0); null when it has no place for it. */
+    public suspend fun progress(itemId: String): ListeningProgress? = call("progress", JsonPrimitive(itemId))
+
+    /** Tells the source where the listening of [itemId] stands (API 1.35.0): chapter [partId], [positionSeconds] into it, [finished] when it was heard to the end. */
+    public suspend fun setProgress(itemId: String, partId: String, positionSeconds: Double, finished: Boolean) {
+        call<JsonElement>("setProgress", JsonPrimitive(itemId), JsonPrimitive(partId), JsonPrimitive(positionSeconds), JsonPrimitive(finished))
+    }
+
     public suspend fun posts(creatorId: String, cursor: String? = null): Page<Post> = call("posts", JsonPrimitive(creatorId), cursor.js())
     public suspend fun detail(id: String): Detail = call("detail", JsonPrimitive(id))
     public suspend fun streams(id: String): Streams = call("streams", JsonPrimitive(id))

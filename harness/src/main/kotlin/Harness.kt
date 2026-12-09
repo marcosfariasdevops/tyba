@@ -27,6 +27,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.encodeToJsonElement
 import org.bouncycastle.math.ec.rfc8032.Ed25519
 import java.io.File
@@ -86,6 +87,8 @@ suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElem
         "tagged" -> json.encodeToJsonElement(tagged(arg(0), args.getOrNull(1)))
         "pages" -> json.encodeToJsonElement(pages(arg(0)))
         "book" -> json.encodeToJsonElement(book(arg(0)))
+        "progress" -> json.encodeToJsonElement(progress(arg(0)))
+        "setProgress" -> setProgress(arg(0), arg(1), arg(2).toDouble(), arg(3).toBooleanStrict()).let { JsonNull }
         "comments" -> json.encodeToJsonElement(comments(arg(0), args.getOrNull(1), args.getOrNull(2)?.let { requireNotNull(CommentSort.of(it)) { "comments: unknown sort $it" } }))
         "detail" -> json.encodeToJsonElement(detail(arg(0)))
         "streams" -> json.encodeToJsonElement(streams(arg(0)))
