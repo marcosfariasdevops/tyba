@@ -23,8 +23,8 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Parallel execution | `org.gradle.parallel=true` | Modules build at the same time |
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | A CI job's Gradle calls share one daemon, which ends with the job's machine |
+| Build cache | `org.gradle.caching=true`, local cache only | CI keeps the Gradle home, build cache included, in the Actions cache (GitHub's `setup-gradle` action in `.github/actions/gradle`): every run writes it; a pull request's entries are scoped to that pull request, so its next push starts from its own last build |
 | Build cache | `org.gradle.caching=true`, local cache only | CI keeps the Gradle home, build cache included, in the Actions cache (GitHub's `setup-gradle` action in `.github/actions/gradle`): pushes to `dev` and `master` write it, pull requests read it |
-| Configuration cache | `org.gradle.configuration-cache=true`; CI keeps it between runs, encrypted ([ADR 0149](adr/0149-ci-keeps-the-configuration-cache.md)) | A run with the same task set and build files as an earlier one skips configuration (about 10 s a call on CI). Spotless writes LF line endings (`lineEndings = UNIX`, what its git-attributes default resolved to), so configuring reads no git state and a new commit keeps the entry |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
@@ -48,7 +48,7 @@ The `ci` workflow runs on GitHub's `ubuntu-24.04` runners (4 cores, 16 GB each),
 - `static` (spotless, then detekt), `tests` (`check coverageRatchet` without detekt and Android lint) and `lint` (Android lint) then run side by side, each with its own Gradle setup and cache entries. `affected.sh` picks each job's tasks from the changed files: none for a change Gradle does not read, every module for a global file, only `coverageRatchet` for the coverage floors and only `detektChecks` for the detekt config, and otherwise the touched modules, their dependents and `:testing` ([ADR 0123](adr/0123-ci-builds-only-affected-modules.md)). A job with no tasks is skipped.
 - `check`, the one check branch protection requires, passes when every other job passed or was skipped.
 
-A push to `dev` or `master` runs every module, and writes the Gradle cache the pull requests read. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`). Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the three jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
+A push to `dev` or `master` runs every module and fills the Gradle cache a new pull request starts from; each pull request then writes its own entries, which only its later pushes restore. A newer push to a pull request cancels its running jobs (`concurrency` in `ci.yml`). Each Gradle job pays its own setup (about 40 s: the JDK, the Android SDK and Gradle from the cache, then configuration) and compiles what its tasks need, so the three jobs compile `sharedLogic` and `sharedUI` each; the wall time is the longest job instead of the sum.
 
 ### Where the time goes
 
