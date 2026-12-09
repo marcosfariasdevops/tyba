@@ -24,7 +24,7 @@ To see where time goes: `./gradlew <tasks> --profile` writes `build/reports/prof
 | Tooling parallelism | `org.gradle.tooling.parallel=true` | Gradle 9.4 deprecates taking it from `org.gradle.parallel` |
 | Daemon | Default (on) | A CI job's Gradle calls share one daemon, which ends with the job's machine |
 | Build cache | `org.gradle.caching=true`, local cache only | CI keeps the Gradle home, build cache included, in the Actions cache (GitHub's `setup-gradle` action in `.github/actions/gradle`): pushes to `dev` and `master` write it, pull requests read it |
-| Configuration cache | `org.gradle.configuration-cache=true`; not kept between CI jobs ([ADR 0146](adr/0146-github-is-the-only-forge.md)) | A second run with the same inputs skips configuration (about 5 s a call), so a CI job configures once and its later calls reuse the entry. Spotless writes LF line endings (`lineEndings = UNIX`, what its git-attributes default resolved to), so configuring reads no git state and a new commit keeps the entry |
+| Configuration cache | `org.gradle.configuration-cache=true`; CI keeps it between runs, encrypted ([ADR 0149](adr/0149-ci-keeps-the-configuration-cache.md)) | A run with the same task set and build files as an earlier one skips configuration (about 10 s a call on CI). Spotless writes LF line endings (`lineEndings = UNIX`, what its git-attributes default resolved to), so configuring reads no git state and a new commit keeps the entry |
 | Incremental custom tasks | `FetchWireproxy` and `Jmods` are `@CacheableTask`, `aboutFiles` declares its inputs and outputs | A new worktree takes downloads from the cache |
 | Heap | `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` | See #277 |
 | No work at configuration time | `providers.exec` only for `scripts/release/changelog.sh` (a few `git` calls; `--no-tags`, so only `CHANGELOG.md`, outside packaging) | It is a configuration cache input, so it reruns on every build to check it. Cheap |
@@ -70,7 +70,7 @@ A job's time is its cache misses. What `affected.sh` saves is the tasks a change
 
 ### Configuration cache and the seconds-long checks
 
-A CI job checks out anew, so its first Gradle call configures ("no cached configuration is available", 2 to 7 s); the calls after it in the same job reuse the entry. GitHub's `setup-gradle` action could carry the configuration cache between jobs, but only with an encryption key secret, which the repository does not set. Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF.
+A CI job checks out anew, so its first Gradle call configures ("no cached configuration is available", 2 to 7 s); the job's calls run different task sets, so each one configured until `setup-gradle` carried the configuration cache between runs with the `GRADLE_ENCRYPTION_KEY` secret ([ADR 0149](adr/0149-ci-keeps-the-configuration-cache.md)). Spotless's default line endings had made every configuration read `.git/HEAD` (through JGit), so a new commit invalidated the entry; it now writes LF.
 
 The doc check (1.6 s), `affected-test.sh` (3.5 s) and `nightly-test.sh` (0.5 s) ran in every job on the local runner, about 5 s of each cached job; on a pull request they now pass at once unless it changes a file they read.
 
