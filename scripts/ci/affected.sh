@@ -4,8 +4,9 @@
 # Usage: sh scripts/ci/affected.sh <git range>   (or the changed paths, one per line, on stdin with "-"; --all for every module, as on
 # a push to dev or master)
 # Prints four lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
-# (#546); all are empty when Gradle need not run. The tests job runs check without detekt and Android lint, which the other two run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the
-# detekt config by the detekt tasks, so each adds that task alone.
+# (#546); all are empty when Gradle need not run. The tests job runs check without detekt and Android lint, which the other two
+# run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
+# tasks, so each adds that task alone.
 set -euf
 cd "$(dirname "$0")/../.."
 [ $# -eq 1 ] || { echo "usage: $0 <git range> | - | --all" >&2; exit 2; }
