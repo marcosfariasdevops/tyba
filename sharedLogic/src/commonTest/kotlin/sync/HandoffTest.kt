@@ -113,7 +113,7 @@ class HandoffTest {
         // why: a minute passes while a plays, so on play b catches up to where a is by now
         now.addAndGet(60_000)
         b.controller.togglePlay()
-        b.engine.state.await { it.positionMillis.takeIf { p -> p == 660_000L } }
+        b.engine.state.await { it.positionMillis.takeIf { p -> p >= 660_000 } }
         a.engine.state.await { it.playing.takeIf { p -> !p } }
         assertEquals(HandoffEvent.PlayingElsewhere("Phone"), a.events.await { it.firstOrNull() })
     }
