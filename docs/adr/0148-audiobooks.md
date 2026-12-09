@@ -24,7 +24,8 @@ Two official extensions wait for a way to list audiobooks: LibriVox (public-doma
 - Optional capability `progress`, with two calls:
   - `progress(itemId)` returns `ListeningProgress` (`partId`, `positionSeconds`, `updatedAtMillis`, `finishedPartIds`) or null;
   - `setProgress(itemId, partId, positionSeconds, finished)` returns nothing.
-- **Pull.** When an audiobook opens without a chapter picked, the host asks `progress`. When its `updatedAtMillis` is newer than the local history row, its chapter and position become the local place and its finished chapters are marked heard; otherwise the local place stands. The call waits at most 5 seconds.
+- **Pull.** When an audiobook opens without a chapter picked, the host asks `progress`. When the source's place changed, its chapter and position become the local place and its finished chapters are marked heard; otherwise the local place stands. The call waits at most 5 seconds.
+- **Two clocks.** `updatedAtMillis` is the source's own write time of that progress, on the source's clock, and changes whenever the progress does. The device's clock may differ, so the two are compared only the first time a device reads a book's place: the source's wins when it is later than the local history row. After that the device keeps the last `updatedAtMillis` it read (a device setting per book), and the source's place counts as changed when its time differs from that one, whichever clock runs ahead. A place that matches the device's own last `setProgress` (same chapter, within a second) is the echo of that push and changes nothing.
 - **Push.** The host calls `setProgress` when it saves the place: at most once a minute while playing, and always on a pause, a stop, a chapter's end and a chapter marked heard or not heard.
 - A failure of either call is logged and never stops or delays playback beyond the pull's wait.
 - **Compat rule.** A manifest that names `audiobook` in `types` or in a source's `types`, or declares `progress`, needs `minApi` 1.35.0, or it is refused. The host calls `progress` and `setProgress` only on a source that declares the capability on a 1.35.0 manifest and exports both functions. A host on 1.34.0 or older refuses a 1.35.0 extension with "update the app", as for every minor. Narrators need no gate: an older host ignores them.
@@ -39,4 +40,6 @@ Two official extensions wait for a way to list audiobooks: LibriVox (public-doma
 ## Consequences
 - Every `when` over `ContentType` handles `AUDIOBOOK`. Every device in a sync group needs a version that knows the type, as for books.
 - An audiobook's first chapter can wait up to 5 seconds for a slow server.
+- On a device's first read of a book's place a skewed source clock can still decide which place wins; after that only a change at the source does.
+- Two devices that listen while the source is unreachable both keep their own place; the first to reach the source again sets it, and the other adopts it on its next open.
 - Downloading an audiobook for offline listening is not possible yet.

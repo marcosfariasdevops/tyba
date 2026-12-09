@@ -480,8 +480,10 @@ public data class Detail(
 
 /**
  * Where the source last saw the listening of an audiobook (API 1.35.0), what `progress(itemId)` returns: the chapter ([partId], a [Part.id]) and the
- * position in it, when that was ([updatedAtMillis], epoch milliseconds), and the chapters heard to the end. The host resumes from it when it is newer
- * than its own place.
+ * position in it, when that was, and the chapters heard to the end. [updatedAtMillis] is the source's own write time of this progress, epoch
+ * milliseconds on the source's clock, and must change whenever the progress does. Since that clock may differ from the device's, the host compares
+ * it with its own time only the first time a device reads a book; after that it resumes from the source's place when [updatedAtMillis] differs from
+ * the one it last read, unless the place is the echo of its own last `setProgress`.
  */
 @Serializable
 public data class ListeningProgress(

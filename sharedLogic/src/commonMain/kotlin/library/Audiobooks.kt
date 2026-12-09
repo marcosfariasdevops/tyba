@@ -11,6 +11,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.math.abs
 
 /** Where the listening of an audiobook stands in the whole book (ADR 0148): [elapsedMillis] of [totalMillis], the sum of its chapters' lengths. */
 public data class BookPlace(val elapsedMillis: Long, val totalMillis: Long) {
@@ -43,12 +46,41 @@ public suspend fun Library.markPartHeard(item: PlayItem, part: Part, heard: Bool
 }
 
 /**
- * Takes the source's place for audiobook [item] (chapters [parts]) when it is newer than this device's history row (ADR 0148): its chapter and
- * position become the history row, and its heard chapters are marked. Returns whether it did. A source that says nothing older changes nothing.
+ * What this device knows of an audiobook's place at its source (ADR 0148): the source's [ListeningProgress.updatedAtMillis] it last read ([seen]),
+ * and the chapter and position it last told the source ([pushedPartId], [pushedSeconds]).
+ */
+@Serializable
+internal data class RemoteSync(val seen: Long? = null, val pushedPartId: String? = null, val pushedSeconds: Double? = null)
+
+private val syncJson = Json { ignoreUnknownKeys = true }
+
+// why: device scoped, since each device reads and writes the source on its own; a small row per audiobook listened to with a progress source
+internal fun remoteSyncPref(source: String, itemId: String): Pref<RemoteSync> = Pref("device.audiobook.sync.$source.$itemId", PrefScope.DEVICE, RemoteSync(), { syncJson.encodeToString(RemoteSync.serializer(), it) }) { s ->
+    runCatching { syncJson.decodeFromString(RemoteSync.serializer(), s) }.getOrNull()
+}
+
+// why: the source may round the position it stores, so its echo of our own push is matched within this many seconds
+private const val ECHO_SECONDS = 1.0
+
+/**
+ * Takes the source's place for audiobook [item] (chapters [parts]) when it changed there (ADR 0148): its chapter and position become the history
+ * row, and its heard chapters are marked. Returns whether it did.
+ * [ListeningProgress.updatedAtMillis] is the source's own write time, on the source's clock, so it is compared with the local clock only the first
+ * time this device reads the book's place. After that the place counts as changed when its time differs from the one last read, so a source clock
+ * that runs ahead or behind neither wins every time nor never. A place that is only the echo of this device's last push changes nothing.
  */
 public suspend fun Library.adoptProgress(item: PlayItem, parts: List<Part>, remote: ListeningProgress): Boolean {
-    val local = db.history().get(item.source, item.itemId)?.lastWatchedAtMillis ?: 0
-    if (remote.updatedAtMillis <= local) return false
+    val pref = remoteSyncPref(item.source, item.itemId)
+    val sync = prefValue(pref)
+    set(pref, sync.copy(seen = remote.updatedAtMillis))
+    val echo = remote.partId != null && remote.partId == sync.pushedPartId && sync.pushedSeconds?.let { abs(it - remote.positionSeconds) <= ECHO_SECONDS } == true
+    val seen = sync.seen
+    val changed = when {
+        echo -> false
+        seen != null -> remote.updatedAtMillis != seen
+        else -> remote.updatedAtMillis > (db.history().get(item.source, item.itemId)?.lastWatchedAtMillis ?: 0)
+    }
+    if (!changed) return false
     val at = parts.indexOfFirst { it.id == remote.partId }
     if (at >= 0) {
         val p = parts[at]
@@ -82,7 +114,12 @@ internal suspend fun Library.pullProgress(rt: ExtensionRuntime, item: PlayItem, 
 public suspend fun Library.pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean) {
     if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
     try {
-        callSourceOrNull(item.source, item.sourceId) { rt -> if (rt.hasProgress()) rt.setProgress(item.itemId, partId, positionMillis / MILLIS.toDouble(), finished) }
+        val seconds = positionMillis / MILLIS.toDouble()
+        val told = callSourceOrNull(item.source, item.sourceId) { rt -> rt.hasProgress().also { if (it) rt.setProgress(item.itemId, partId, seconds, finished) } } == true
+        if (told) {
+            val pref = remoteSyncPref(item.source, item.itemId)
+            set(pref, prefValue(pref).copy(pushedPartId = partId, pushedSeconds = seconds))
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
