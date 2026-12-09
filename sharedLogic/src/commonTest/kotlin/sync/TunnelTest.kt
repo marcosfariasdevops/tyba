@@ -37,9 +37,9 @@ import kotlin.test.assertTrue
 private class RelayNode(name: String, dial: ((String, Int) -> Upstream)? = null) {
     val library: Library = testLibrary(clock = { System.currentTimeMillis() })
     val sync = if (dial == null) {
-        SyncService(library, platformName = name, port = 0)
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100)
     } else {
-        SyncService(library, platformName = name, port = 0, tunnelDial = dial)
+        SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, tunnelDial = dial)
     }
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
