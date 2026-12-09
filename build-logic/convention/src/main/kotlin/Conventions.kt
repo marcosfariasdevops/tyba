@@ -7,6 +7,7 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.tasks.testing.Test
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.kotlin.dsl.apply
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
@@ -30,6 +31,9 @@ private fun Project.kotlinToolchain() {
         val tmp = temporaryDir
         systemProperty("java.io.tmpdir", tmp.absolutePath)
         doFirst { tmp.listFiles()?.forEach { it.deleteRecursively() } }
+        // why: the short format names only the exception and the test's first line, which a helper shares between many waits; the message
+        // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
+        testLogging { exceptionFormat = TestExceptionFormat.FULL }
     }
 }
 
