@@ -14,7 +14,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,26 +32,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PartProgress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.playRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_chapter_play
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_part_play
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.audiobook_left
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.audiobook_mark_heard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.audiobook_mark_unheard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chapters_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.parts_position
 import org.jetbrains.compose.resources.stringResource
@@ -53,10 +68,30 @@ import org.jetbrains.compose.resources.stringResource
 /** (1-based index, count) of the playing part when the item has 2+ parts, else null. */
 internal fun partPosition(n: NowPlaying): Pair<Int, Int>? = n.partIndex?.takeIf { n.parts.size >= 2 }?.let { it + 1 to n.parts.size }
 
-/** "Part 3 of 12" / "Episode 3 of 12". */
+/** "Part 3 of 12" / "Episode 3 of 12" / "Chapter 3 of 12" (an audiobook, ADR 0148). */
 @Composable
 internal fun partLabel(n: NowPlaying): String? = partPosition(n)?.let { (i, c) ->
-    stringResource(if (n.detail?.partsKind == PartsKind.EPISODES) Res.string.episodes_position else Res.string.parts_position, i, c)
+    val res = when {
+        n.item.type == ContentType.AUDIOBOOK -> Res.string.chapters_position
+        n.detail?.partsKind == PartsKind.EPISODES -> Res.string.episodes_position
+        else -> Res.string.parts_position
+    }
+    stringResource(res, i, c)
+}
+
+/** An audiobook's place in the whole book, above its chapters (ADR 0148): a bar over the sum of the chapters and the time left. Nothing when a chapter has no length. */
+@Composable
+internal fun BookProgress(n: NowPlaying, positionMillis: Long, modifier: Modifier = Modifier) {
+    val place = n.partIndex?.let { bookPlace(n.parts, it, positionMillis) } ?: return
+    Column(modifier.fillMaxWidth().testTag("book-progress").padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
+        LinearProgressIndicator({ place.fraction }, Modifier.fillMaxWidth())
+        Text(
+            stringResource(Res.string.audiobook_left, formatTime(place.remainingMillis)),
+            Modifier.padding(top = Spacing.xs),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 /** A row's own still when it has one (never replaced by DeArrow), else the item's [itemThumbs]. */
@@ -122,13 +157,22 @@ internal fun EntriesList(n: NowPlaying, progress: Map<String, HistoryEntry>, onP
 }
 
 @Composable
-internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun PartsList(
+    n: NowPlaying,
+    progress: Map<String, PartProgress>,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    positionMillis: Long = 0,
+    onHeard: ((Int, Boolean) -> Unit)? = null,
+) {
     val itemThumbs = rememberThumbnailCandidates(n.item)
-    val playLabel = stringResource(Res.string.a11y_part_play)
+    val audiobook = n.item.type == ContentType.AUDIOBOOK
+    val playLabel = stringResource(if (audiobook) Res.string.a11y_chapter_play else Res.string.a11y_part_play)
     val list = rememberLazyListState()
     // why: opening the tab lands on the part playing now, not the first one
     LaunchedEffect(Unit) { n.partIndex?.takeIf { it > 0 }?.let { list.scrollToItem(it) } }
     LazyColumn(modifier, list, contentPadding = PaddingValues(horizontal = Spacing.sm, vertical = Spacing.xs)) {
+        if (audiobook) item(key = "book", contentType = "book") { BookProgress(n, positionMillis) }
         itemsIndexed(n.parts, key = { _, p -> p.id }) { i, p ->
             val current = i == n.partIndex
             val done = progress[p.id]
@@ -160,7 +204,19 @@ internal fun PartsList(n: NowPlaying, progress: Map<String, PartProgress>, onPic
                         color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
                 }
+                if (onHeard != null) HeardToggle(done?.finished == true) { onHeard(i, it) }
             }
+        }
+    }
+}
+
+/** Marks a chapter heard or not heard (ADR 0148): a filled check while heard. */
+@Composable
+private fun HeardToggle(heard: Boolean, onChange: (Boolean) -> Unit) {
+    val label = stringResource(if (heard) Res.string.audiobook_mark_unheard else Res.string.audiobook_mark_heard)
+    Tip(label) {
+        IconToggleButton(heard, onChange, Modifier.testTag("chapter-heard")) {
+            Icon(if (heard) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle, label)
         }
     }
 }

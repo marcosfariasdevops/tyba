@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.markPartHeard
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.observePartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.queue
@@ -186,7 +187,13 @@ internal fun SidePanel(
                 EntriesList(n, progress, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
             } else {
                 val progress by remember(n.item) { player.library.observePartProgress(n.item.source, n.item.itemId) }.collectAsState(emptyMap())
-                PartsList(n, progress, player.controller::playPart, content)
+                // why: ADR 0148, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
+                val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
+                    null
+                } else {
+                    { i, heard -> n.parts.getOrNull(i)?.let { p -> scope.launch { player.library.markPartHeard(n.item, p, heard) } } }
+                }
+                PartsList(n, progress, player.controller::playPart, content, positionMillis, onHeard)
             }
 
             PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
@@ -218,6 +225,8 @@ private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == Parts
 private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
     PanelTab.PARTS -> if (showsEntries(n)) {
         Terms.of(n.item.type).entry.titleRes()
+    } else if (n.item.type == ContentType.AUDIOBOOK) {
+        Res.string.player_chapters
     } else if (isEpisodesTab(n)) {
         Res.string.player_episodes
     } else {

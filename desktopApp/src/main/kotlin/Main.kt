@@ -215,7 +215,7 @@ fun main() {
                 CloseAction.Minimize -> state.isMinimized = true
 
                 // why: the video surface goes with the hidden window, so video pauses rather than play unseen; audio does not need it
-                CloseAction.Hide -> if (player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST } != true) platform.engine.pause()
+                CloseAction.Hide -> if (player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST || it.item.type == ContentType.AUDIOBOOK } != true) platform.engine.pause()
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP

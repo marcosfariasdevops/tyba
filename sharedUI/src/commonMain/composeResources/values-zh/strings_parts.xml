@@ -4,4 +4,9 @@
     <string name="parts_position">第 %1$d P，共 %2$d P</string>
     <string name="episodes_position">第 %1$d 集，共 %2$d 集</string>
     <string name="a11y_part_play">播放此分P</string>
+    <string name="chapters_position">第 %1$d 章，共 %2$d 章</string>
+    <string name="audiobook_left">本书剩余 %1$s</string>
+    <string name="audiobook_mark_heard">标记为已听</string>
+    <string name="audiobook_mark_unheard">标记为未听</string>
+    <string name="a11y_chapter_play">播放此章节</string>
 </resources>

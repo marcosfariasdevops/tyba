@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.chapters_position
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.entry_chapter_short
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.episodes_position
@@ -319,6 +320,11 @@ private fun runFacts(r: HistoryRow.Run): List<CardFact> {
 private fun historyMeta(e: HistoryEntry): String? {
     val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: e.creatorName, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
-    val label = stringResource(if (e.partsKind == "episodes") Res.string.episodes_position else Res.string.parts_position, e.partIndex ?: 1, count)
+    val res = when {
+        e.type == ContentType.AUDIOBOOK -> Res.string.chapters_position
+        e.partsKind == "episodes" -> Res.string.episodes_position
+        else -> Res.string.parts_position
+    }
+    val label = stringResource(res, e.partIndex ?: 1, count)
     return listOfNotNull(label, who).joinToString(" · ")
 }

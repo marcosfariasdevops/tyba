@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_loop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_normalize_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_quality
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip_silence
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_of_chapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_of_item
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_extend
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_minutes
@@ -154,7 +155,7 @@ internal fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean,
 
 /** What a menu row shows for [command]: "Auto", "720p", "Normal", "1.25×", the audio name, "Off", "10 minutes", "End of item", "+5 minutes". */
 @Composable
-internal fun choiceLabel(command: PlayerCommand): String = when (command) {
+internal fun choiceLabel(command: PlayerCommand, audiobook: Boolean = false): String = when (command) {
     is PlayerCommand.SetQuality -> when (val q = command.quality) {
         Quality.Auto -> stringResource(Res.string.pickers_auto)
         is Quality.Max -> "${q.height}p"
@@ -170,7 +171,8 @@ internal fun choiceLabel(command: PlayerCommand): String = when (command) {
 
     is PlayerCommand.SleepIn -> stringResource(Res.string.player_sleep_minutes, command.minutes)
 
-    PlayerCommand.SleepAtEnd -> stringResource(Res.string.player_sleep_end_of_item)
+    // why: ADR 0148, an audiobook's item ends at each chapter
+    PlayerCommand.SleepAtEnd -> stringResource(if (audiobook) Res.string.player_sleep_end_of_chapter else Res.string.player_sleep_end_of_item)
 
     is PlayerCommand.SleepExtend -> stringResource(Res.string.player_sleep_extend, command.minutes)
 
