@@ -1,0 +1,20 @@
+# The lowest version Gradle may resolve for each module, in any configuration, the build classpath included (ADR 0147).
+# A dependency that asks for less gets this one. Each line: group:name:version, and why. Drop a line once nothing asks for less.
+# AGP 9.5.1 (bundletool), GHSA-xxph-c9ww-hj94; Roborazzi's Truth brings 28.1-android to the sharedUI tests, GHSA-7g45-4rm6-3mm3, GHSA-5mg8-w23w-74h3
+com.google.guava:guava:33.7.2-jre
+# Kover 0.9.11's reporter, GHSA-27j2-h3m2-8237
+org.freemarker:freemarker:2.3.35
+# AGP 9.5.1 (builder, APK signing), GHSA-qp49-qgx5-5m26 and others; the app already asks for 1.87
+org.bouncycastle:bcprov-jdk18on:1.87
+org.bouncycastle:bcpkix-jdk18on:1.87
+org.bouncycastle:bcutil-jdk18on:1.87
+# AGP 9.5.1, the Wire decoder overflow (incomplete fix of CVE-2026-45799)
+com.squareup.wire:wire-runtime:6.4.5
+com.squareup.wire:wire-runtime-jvm:6.4.5
+# AGP 9.5.1 (bundletool), DoS through compressed JWE content
+org.bitbucket.b_c:jose4j:0.9.6
+# AGP 9.5.1 (jetifier), XXE in JDOM
+org.jdom:jdom2:2.0.6.1
+# Android lint 32.5.1 (sdklib)
+org.apache.commons:commons-lang3:3.18.0
+org.apache.httpcomponents:httpclient:4.5.14
