@@ -49,7 +49,7 @@ runs:
       with:
         path: |
           ~/.gradle/caches/modules-2
-          ~/.gradle/caches/transforms-*
+          ~/.gradle/caches/*/transforms
           ~/.gradle/caches/jars-*
           ~/.gradle/caches/*/generated-gradle-jars
           ~/.gradle/caches/*/kotlin-dsl
