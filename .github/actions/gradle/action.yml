@@ -57,17 +57,18 @@ runs:
           ~/.gradle/wrapper/dists
         key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
         restore-keys: gradle-home-${{ github.job }}-
-    # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache and build-logic's
-    # outputs, without which the first call cannot check a configuration cache entry and configures anyway (ADR 0134). A pull
-    # request's entries are scoped to it, so its next push restores its own last build and dev's runs never see them. 40 to 130 MB
-    # per job when measured, bounded by Gradle's 7-day cleanup of unused build cache entries
+    # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
+    # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
+    # configures anyway (ADR 0134, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
+    # dev's runs never see them. 40 to 130 MB per job when measured, bounded by Gradle's 7-day cleanup of unused build cache entries
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.gradle/caches/build-cache-1
           .gradle/configuration-cache
-          build-logic/build
+          build-logic/convention/build
+          build-logic/.gradle/*/executionHistory
         key: gradle-build-${{ github.job }}-${{ github.sha }}
         restore-keys: gradle-build-${{ github.job }}-
     # why: configuration-time values can hold secrets, so Gradle encrypts the configuration cache with this key (ADR 0149); empty
