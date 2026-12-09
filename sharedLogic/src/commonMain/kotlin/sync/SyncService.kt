@@ -705,6 +705,8 @@ public class SyncService(
             c.peerCert = c.socket.session.peerCertificates.single() as X509Certificate
             c.peerId = deviceIdOf(c.peerCert)
             if (!greets(c.peerId, me.id, expect)) return
+            // why: a peer that just paired dials as soon as it has stored this device, maybe before this side has stored it (#542)
+            if (!c.dialed) pairingSession.awaitStored(c.peerId)
             val pairingOpen = pairingSession.acceptsRequest
             // why: ADR 0028, a device outside the group learns the name and nothing else; app and platform go to members only
             val knownMember = dao.device(c.peerId) != null

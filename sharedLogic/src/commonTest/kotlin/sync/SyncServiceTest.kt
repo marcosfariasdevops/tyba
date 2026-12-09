@@ -37,9 +37,15 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class Node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) {
+private class Node(
+    name: String,
+    greetingTimeoutMillis: Int = 15_000,
+    host: SyncHost = SyncHost(deviceName = name),
+    clock: () -> Long = { System.currentTimeMillis() },
+    dialEveryMillis: Long = 100,
+) {
     val library: Library = testLibrary(clock = clock, syncHost = host)
-    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = 100, greetingTimeoutMillis = greetingTimeoutMillis)
+    val sync = SyncService(library, platformName = name, port = 0, dialEveryMillis = dialEveryMillis, greetingTimeoutMillis = greetingTimeoutMillis)
     suspend fun address() = "127.0.0.1:${sync.boundPort.first { it != null }}"
     suspend fun id() = sync.identity().id
 }
@@ -79,7 +85,13 @@ class SyncServiceTest {
     }
 
     private val nodes = mutableListOf<Node>()
-    private fun node(name: String, greetingTimeoutMillis: Int = 15_000, host: SyncHost = SyncHost(deviceName = name), clock: () -> Long = { System.currentTimeMillis() }) = Node(name, greetingTimeoutMillis, host, clock).also { nodes += it }
+    private fun node(
+        name: String,
+        greetingTimeoutMillis: Int = 15_000,
+        host: SyncHost = SyncHost(deviceName = name),
+        clock: () -> Long = { System.currentTimeMillis() },
+        dialEveryMillis: Long = 100,
+    ) = Node(name, greetingTimeoutMillis, host, clock, dialEveryMillis).also { nodes += it }
 
     // why: a node that believes it is in A's group while A does not know it, so A answers every session with Bye("not paired")
     private suspend fun strangerThatBelievesItIsPaired(clock: () -> Long): Pair<Node, Node> {
@@ -419,6 +431,17 @@ class SyncServiceTest {
         channel.send(Message.Confirm(true))
         assertEquals("First", eventually { b.sync.pairing.value as? PairingState.Paired }.peerName)
         channel.close()
+    }
+
+    // why: a dial round (and the 15 s backoff after a refused dial) is longer than eventually's 10 s, so only a connect started at once passes (#542)
+    @Test fun theFirstConnectAfterPairingStartsAtOnce() = runBlocking<Unit> {
+        repeat(3) {
+            val a = node("A$it", dialEveryMillis = 60_000)
+            val b = node("B$it", dialEveryMillis = 60_000)
+            pair(a, b)
+            assertTrue(eventually { a.sync.status.value[b.id()]?.connected?.takeIf { c -> c } })
+            assertTrue(eventually { b.sync.status.value[a.id()]?.connected?.takeIf { c -> c } })
+        }
     }
 
     @Test fun playbackTravelsAndPausesTheOtherDevice() = runBlocking<Unit> {
