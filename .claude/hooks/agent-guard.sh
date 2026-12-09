@@ -38,7 +38,7 @@ read_only_bash() {
         [ "$role" = reviewer ] || deny "gh is not read-only"
         case "${2:-} ${3:-}" in
           "pr view" | "pr diff" | "pr checks" | "issue view" | "run view" | "run list") ;;
-          "pr review") case " $* " in *" --comment "* | *" -c "*) ;; *) deny "post the review with gh pr review <n> --comment" ;; esac ;;
+          "pr review") case " $* " in *" --approve"* | *" -a "* | *" --request-changes"* | *" -r "*) deny "post a --comment review only" ;; *" --comment "* | *" -c "*) ;; *) deny "post the review with gh pr review <n> --comment" ;; esac ;;
           *) deny "gh ${2:-} ${3:-} is not allowed: read the pull request, its issue and CI, and post one comment review" ;;
         esac ;;
       *) deny "$1 is not on the read-only list (ls, cat, head, tail, wc, rg, grep, find, sed, awk, jq, git log/show/diff/grep/status/blame)" ;;
