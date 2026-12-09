@@ -5,6 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        A short idea of a line or two goes to [Ideas](https://github.com/marcosfariasdevops/tyba/discussions/categories/ideas), where others can upvote it. This form is for a concrete problem the app does not solve yet.
+
         A new source is an extension, not a change to the app: ask for one in [tyba-official-extensions](https://github.com/marcosfariasdevops/tyba-official-extensions/issues).
   - type: textarea
     id: problem
