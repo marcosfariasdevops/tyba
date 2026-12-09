@@ -52,5 +52,6 @@ sh scripts/package/portable.sh                # Windows 和 macOS 安装包，�
 - [状态](STATE.md)：尚未完成的功能和已知限制。
 - [术语表](GLOSSARY.md)：代码和文档中使用的术语。
 - [AGENTS.md](AGENTS.md)：如何参与本仓库的开发（分支、检查、发布）。
+- [贡献指南](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md)和[安全策略](SECURITY.md)：请私下报告安全漏洞，切勿在公开 issue 中提交。
 
 许可证：GPL-3.0。扩展 API 为 Apache-2.0。

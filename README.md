@@ -52,5 +52,6 @@ The docs are in English.
 - [State](STATE.md): what is missing and the known limits.
 - [Glossary](GLOSSARY.md): the words the code and the docs use.
 - [AGENTS.md](AGENTS.md): how to work on the repo (branches, checks, releases).
+- [Contributing](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md): report a vulnerability privately, never in a public issue.
 
 License: GPL-3.0. The extension API is Apache-2.0.
