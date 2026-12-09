@@ -77,7 +77,7 @@ jobs:
           fi
       # why: a pull request runs Gradle for the modules it touches and the modules that depend on them, and not at all when it touches
       # nothing Gradle reads (ADR 0123). A push to dev or master runs every module: it tests the tree several merges left, it is the run
-      # that fills the Gradle cache pull requests read, and the release waits for master's
+      # that fills the Gradle cache new pull requests start from, and the release waits for master's
       - name: affected
         id: affected
         env:
