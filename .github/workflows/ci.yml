@@ -216,6 +216,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # why: the JDK and Android SDK the resolution needs; dependency-submission sets Gradle up again, which costs seconds
       - uses: ./.github/actions/gradle
         with:
           cache: 'false'
