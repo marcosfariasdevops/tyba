@@ -39,8 +39,10 @@ runs:
       with:
         cache-provider: basic
         cache-disabled: true
-    # why: what changes only with the build files: dependencies, transforms, generated API jars, the wrapper. One entry per job, since
-    # each job resolves different configurations; a key that misses restores the job's last entry and saves the grown one
+    # why: what changes only with the build files: dependencies, transforms, generated API jars, the version catalog's accessors, the
+    # wrapper. One entry per job, since each job resolves different configurations; a key that misses restores the job's last entry and
+    # saves the grown one. The accessors are here because a configuration cache entry points at them and is discarded without them
+    # (#554). This file is in the key so a change to the paths saves a new entry instead of hitting one that lacks them
     - if: ${{ inputs.cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -50,8 +52,9 @@ runs:
           ~/.gradle/caches/jars-*
           ~/.gradle/caches/*/generated-gradle-jars
           ~/.gradle/caches/*/kotlin-dsl
+          ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
-        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+        key: gradle-home-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', '.github/actions/gradle/action.yml') }}
         restore-keys: gradle-home-${{ github.job }}-
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache and build-logic's
     # outputs, without which the first call cannot check a configuration cache entry and configures anyway (ADR 0134). A pull
