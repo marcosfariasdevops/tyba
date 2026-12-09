@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MAX_EPUB_BYTES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DownloadStatus
@@ -28,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.chapterPages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadable
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.nextUnreadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openable
@@ -43,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.workReaderSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.resolveMedia
@@ -131,7 +134,7 @@ public class DownloadManager(
         library.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         val e = dao.get(item.source, item.itemId)
         when {
-            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable, defaultHeight(), library.clock()))
+            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), library.clock()))
 
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
@@ -390,6 +393,7 @@ public class DownloadManager(
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
             if (e.type.paged) return processChapter(e, dir, base)
             if (e.type == ContentType.BOOK) return processBook(e, dir, base)
+            if (e.type.downloadsChapters) return processAudiobook(e, dir, base)
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
                 streams,
@@ -466,6 +470,51 @@ public class DownloadManager(
         val size = names.sumOf { File(folder, it).length() }
         // why: a pause after the check above still wins, and then the folder is not a download
         if (dao.completeChapterIfRunning(e.source, e.itemId, folder.path, size, count, library.clock()) == 0) folder.deleteRecursively()
+    }
+
+    // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0079, 0148)
+    private suspend fun processAudiobook(e: DownloadEntry, dir: File, base: String) {
+        val detail = library.callSource(e.source) { it.detail(e.itemId) }
+        val parts = detail.parts
+        if (parts.isEmpty()) {
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
+            return
+        }
+        val count = parts.size
+        val chapters = parts.map { AudiobookChapter(it.id, it.title, it.durationSeconds) }
+        val temp = audiobookTempDir(dir, base)
+        // why: another chapter list is another edition of the book, so the files already there may not match
+        if (readAudiobookIndex(temp)?.parts?.map { it.id } != parts.map { it.id }) temp.deleteRecursively()
+        temp.mkdirs()
+        writeAudiobookIndex(temp, AudiobookIndex(chapters))
+        var done = parts.indices.count { finishedChapterFile(temp, it, count) != null }
+        dao.setPages(e.source, e.itemId, done, count)
+        val relay = library.sourceRelay.proxyFor(e.source)
+        val names = parts.mapIndexed { i, part ->
+            finishedChapterFile(temp, i, count)?.name ?: run {
+                val streams = library.callSource(e.source) { it.streams(part.id) }.fromExtension().copy(subtitles = emptyList())
+                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, library.playbackPrefs().savedAudio, systemLanguage()), host.manifests != null)
+                if (choice == DownloadChoice.Unavailable) {
+                    dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
+                    return
+                }
+                // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
+                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), relay?.http ?: http) { _, _ -> } }
+                dao.setPages(e.source, e.itemId, ++done, count)
+                art.file.name
+            }
+        }
+        writeAudiobookIndex(temp, AudiobookIndex(chapters.mapIndexed { i, c -> c.copy(file = names[i]) }))
+        if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
+            temp.deleteRecursively()
+            return
+        }
+        val folder = File(dir, base)
+        folder.deleteRecursively()
+        check(temp.renameTo(folder)) { "cannot move ${temp.name} to ${folder.name}" }
+        val size = names.sumOf { File(folder, it).length() }
+        // why: a pause after the check above still wins, and then the folder is not a download
+        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.path, size, count, library.clock(), encodeDetail(detail)) == 0) folder.deleteRecursively()
     }
 
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0079, 0124)

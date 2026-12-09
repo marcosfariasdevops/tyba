@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localAudiobookMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.localMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
@@ -28,11 +29,12 @@ import java.util.Locale
 public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
 
 /**
- * The finished download when there is one (not [forDownload]), else the RSS enclosure, else the extension:
+ * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the extension:
  * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
  * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
  */
 public suspend fun Library.resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia {
+    if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
     val local = if (forDownload) null else localMedia(item.source, item.itemId)
     if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
     if (item.source == RSS_SOURCE) return podcastMedia(item)

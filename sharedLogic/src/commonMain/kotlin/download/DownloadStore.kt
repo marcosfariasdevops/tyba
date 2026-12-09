@@ -23,6 +23,10 @@ internal class DownloadStore(private val library: Library, private val host: Dow
 
     private fun bookDir(path: String?): File? = markedDir(path) { it.isBookDir() }
 
+    private fun audiobookDir(path: String?): File? = markedDir(path) { it.isAudiobookDir() }
+
+    private fun folderOf(path: String?): File? = chapterDir(path) ?: bookDir(path) ?: audiobookDir(path)
+
     private fun markedDir(path: String?, marked: (File) -> Boolean): File? {
         val f = path?.takeIf(::managed)?.let(::File) ?: return null
         val canonical = f.canonicalFile
@@ -37,11 +41,12 @@ internal class DownloadStore(private val library: Library, private val host: Dow
 
     /** The row's file and subtitle sidecars when managed, and the temp files of [base] in [dir]. */
     fun deleteFiles(e: DownloadEntry, base: String, dir: File) {
-        e.path?.takeIf(::managed)?.let(::File)?.let { f -> if (f.isDirectory) (chapterDir(e.path) ?: bookDir(e.path))?.deleteRecursively() else f.delete() }
+        e.path?.takeIf(::managed)?.let(::File)?.let { f -> if (f.isDirectory) folderOf(e.path)?.deleteRecursively() else f.delete() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) File(it.url).delete() }
         listOf("part", "video.part", "audio.part", "part.total", "video.part.total", "audio.part.total").forEach { File(dir, "$base.$it").delete() }
         chapterTempDir(dir, base).deleteRecursively()
         bookTempDir(dir, base).deleteRecursively()
+        audiobookTempDir(dir, base).deleteRecursively()
         listOf("epub.part", "epub.part.total").forEach { File(dir, "$base.$it").delete() }
     }
 
@@ -82,9 +87,9 @@ internal class DownloadStore(private val library: Library, private val host: Dow
 
     private fun subtitleUrlsChanged(old: DownloadEntry, copy: DownloadEntry): List<String> = decodeSubtitles(old.subtitlesJson).zip(decodeSubtitles(copy.subtitlesJson)).filter { (o, n) -> o.url != n.url }.map { it.first.url }
 
-    // why: a chapter folder and a book folder are copied the same way, each found by its own index file
+    // why: a chapter, book and audiobook folder are copied the same way, each found by its own index file
     private fun copyFolder(e: DownloadEntry, target: File): DownloadEntry? {
-        val old = (chapterDir(e.path) ?: bookDir(e.path)) ?: return null
+        val old = folderOf(e.path) ?: return null
         val copy = File(target, old.name)
         try {
             old.copyRecursively(copy, overwrite = true)
