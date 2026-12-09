@@ -2,7 +2,8 @@
 # PreToolUse hook for the agent roles in .claude/agents: sh .claude/hooks/agent-guard.sh read-only|reviewer|test-writer|implementer
 # Reads the tool call as JSON on stdin and denies it (exit 2, reason on stderr) when the role must not make it:
 # - read-only: no edits; Bash only through read-only commands, without redirections into files
-# - reviewer: read-only, plus mktemp, files written outside the repository and tea for posting the review
+# - reviewer: read-only, plus mktemp, files written outside the repository, and gh to read the pull request, its issue and CI and to post
+#   one comment review
 # - test-writer: never sees implementation (src/<target>Main, src/main), only tests and the testing module
 # - implementer: never sees tests (src/<target>Test, src/test, *Test.kt, testing/)
 set -eu
@@ -32,7 +33,14 @@ read_only_bash() {
       sed) case " $* " in *" -i"*) deny "sed -i edits files" ;; esac ;;
       git) case ${2:-} in log | show | diff | grep | status | blame | rev-parse | ls-files | branch | merge-base | describe) ;; *) deny "git ${2:-} is not read-only" ;; esac ;;
       cd) ;;
-      tea | mktemp) [ "$role" = reviewer ] || deny "$1 is not read-only" ;;
+      mktemp) [ "$role" = reviewer ] || deny "$1 is not read-only" ;;
+      gh)
+        [ "$role" = reviewer ] || deny "gh is not read-only"
+        case "${2:-} ${3:-}" in
+          "pr view" | "pr diff" | "pr checks" | "issue view" | "run view" | "run list") ;;
+          "pr review") case " $* " in *" --approve"* | *" -a "* | *" --request-changes"* | *" -r "*) deny "post a --comment review only" ;; *" --comment "* | *" -c "*) ;; *) deny "post the review with gh pr review <n> --comment" ;; esac ;;
+          *) deny "gh ${2:-} ${3:-} is not allowed: read the pull request, its issue and CI, and post one comment review" ;;
+        esac ;;
       *) deny "$1 is not on the read-only list (ls, cat, head, tail, wc, rg, grep, find, sed, awk, jq, git log/show/diff/grep/status/blame)" ;;
     esac
   done || exit 2

@@ -24,7 +24,8 @@ docs/adr/0001-x.md" ""
 expect "scripts/check/docs.sh
 scripts/release/tag.sh
 packaging/flatpak/x.yml
-.forgejo/workflows/nightly.yml
+.github/workflows/nightly.yml
+.github/workflows/release.yml
 .claude/skills/a/SKILL.md" ""
 
 # Global files run everything
@@ -35,8 +36,8 @@ expect "gradle/libs.versions.toml" "$all"
 expect "build-logic/convention/src/main/kotlin/Conventions.kt" "$all"
 expect "config/coverage/floors.properties" "$all"
 expect ".editorconfig" "$all"
-expect ".forgejo/workflows/ci.yml" "$all"
-expect ".forgejo/ci.Containerfile" "$all"
+expect ".github/workflows/ci.yml" "$all"
+expect ".github/actions/gradle/action.yml" "$all"
 expect "scripts/ci/affected.sh" "$all"
 expect "some-new-dir/file" "$all"
 expect "docs/a.md
@@ -59,6 +60,10 @@ expect "testing/src/jvmMain/kotlin/Fakes.kt" "$logic"
 expect "extension-api/src/commonMain/kotlin/A.kt" ":extension-api:check $logic"
 expect "desktopApp/x.kt
 docs/a.md" ":testing:check :desktopApp:check coverageRatchet"
+
+# A push to dev or master
+out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
+[ "$out" = "spotless=spotlessCheck|static=detektChecks|check=check coverageRatchet|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
 expect "docs/a b.md" ""

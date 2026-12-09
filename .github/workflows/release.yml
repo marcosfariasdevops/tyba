@@ -1,0 +1,146 @@
+name: release
+
+# A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0146): the
+# gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs and the portable Windows and macOS
+# packages, and the flatpak job the Linux bundle.
+on:
+  push:
+    tags: ['v*']
+
+# why: one run per tag; a second one waits rather than racing the first's uploads
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CI_COMMIT_TAG: ${{ github.ref_name }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # why: the tag name goes into file names and the release; only 1.2.3, 1.2.3-alpha.1 and 1.2.3-beta.1 release
+      - name: name
+        run: |
+          printf '%s\n' "$CI_COMMIT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[0-9]+)?$' || { echo "not a release tag: $CI_COMMIT_TAG" >&2; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a v* tag pushed from any commit would build and sign, so the tagged commit must be on master
+      - name: tag-on-master
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/master || { echo "release tags must point at a commit on master" >&2; exit 1; }
+      # why: ci.yml runs every module on the push of master that carries the tagged commit; the release waits for that run and stops unless
+      # it passed, rather than run it again
+      - name: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 120); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
+            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $GITHUB_SHA"; exit 0; }
+            if [ -n "$runs" ] && ! printf '%s\n' "$runs" | grep -qv '^completed '; then
+              echo "ci.yml did not pass on $GITHUB_SHA: fix master and tag again" >&2
+              exit 1
+            fi
+            echo "waiting for ci.yml on $GITHUB_SHA"
+            sleep 30
+          done
+          echo "no finished ci.yml run on $GITHUB_SHA after an hour" >&2
+          exit 1
+
+  packages:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      # why: a release builds from nothing cached, so no cache entry another workflow wrote can reach a signed package
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends p7zip-full wixl imagemagick librsvg2-bin >/dev/null
+      - name: android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          TYBA_APK_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          test -n "$KEYSTORE_B64" || { echo "set the ANDROID_KEYSTORE_B64 and ANDROID_KEYSTORE_PASS secrets"; exit 1; }
+          ks=$(mktemp)
+          trap 'rm -f "$ks"' EXIT
+          echo "$KEYSTORE_B64" | base64 -d > "$ks"
+          # why: the signingConfig needs the key's alias; the keystore holds the one release key, so it is read from there
+          TYBA_APK_ALIAS=$(keytool -list -keystore "$ks" -storepass "$TYBA_APK_PASS" | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
+          TYBA_APK_KS="$ks" TYBA_APK_ALIAS="$TYBA_APK_ALIAS" ./gradlew -q -PappVersion="$(sh scripts/release/version.sh)" :androidApp:releaseApks
+          mkdir -p dist && cp androidApp/build/apk/*.apk dist/
+      - name: windows-macos
+        run: |
+          sh scripts/package/portable.sh
+          cp build/portable/tyba-*.zip build/portable/tyba-*.msi build/portable/tyba-*.tar.gz dist/
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
+  # bubblewrap needs the privileged container, which GitHub's runners allow
+  flatpak:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    container:
+      image: registry.fedoraproject.org/fedora:45@sha256:e211ec1185709f42dadf927dafd2bc672923511c7367c6747975f76878fb71e3
+      options: --privileged
+    env:
+      JAVA_HOME: /usr/lib/jvm/java-25-openjdk
+      ANDROID_HOME: /opt/android-sdk
+      FLATPAK_BUILDER: flatpak-builder
+    steps:
+      # why: git before the checkout, so it clones with history and tags instead of downloading a tarball; the container's root does not
+      # own the workspace, so git is told to trust it
+      - name: tools
+        run: |
+          dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh >/dev/null
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh, metainfo.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      - name: android-sdk
+        run: sh scripts/ci/android-sdk.sh
+      - name: linux
+        # why: flatpak-builder hard-links between its state dir and build/, so the state dir must be on the workspace's filesystem
+        run: |
+          export TYBA_FLATPAK_STATE="$PWD/build/flatpak-builder"
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          dbus-run-session sh scripts/package/flatpak.sh --bundle
+          mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-x64.flatpak"
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*

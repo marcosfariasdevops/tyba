@@ -1,6 +1,6 @@
 # 0125: The nightly runs only what dev changed, within a time budget
 
-Status: accepted, 2026-11-30. Issue #459. Amends [0110](0110-one-gate-for-every-module.md) (the nightly runs PIT by package group and long fuzzing every night).
+Status: accepted, 2026-11-30. Issue #459. Amends [0110](0110-one-gate-for-every-module.md) (the nightly runs PIT by package group and long fuzzing every night). Amended by [0146](0146-github-is-the-only-forge.md): the jobs run side by side on GitHub's runners, fuzzing runs every night, the state and the corpus live in the Actions cache, and PIT has 40 minutes.
 
 ## Context
 The first scheduled nightly (run 815, 2026-11-30) held the only runner for 1 h 46 min and was cancelled, while five pull request runs waited about 1.5 h behind it. `release-builds` failed in 2 s on a `keytool` flag. `fuzz` took 14 min, 6 of them forking a JVM for every non-fuzz test class. Each PIT group ran the coverage of all 5624 `:sharedLogic` test classes (about 5 min) and started from nothing; `library.*` (2439 mutation units) hit its 60-minute timeout unfinished and `player.*` ran 32 more minutes. A nightly that runs everything, every night, from scratch does not fit beside pull request CI on one runner.
