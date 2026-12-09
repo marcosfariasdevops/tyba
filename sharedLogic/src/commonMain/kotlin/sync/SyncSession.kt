@@ -41,6 +41,9 @@ internal interface MessageChannel {
     fun readTimeout(millis: Int) {}
 }
 
+/** How long closing a connection waits for the peer's close_notify. */
+private const val CLOSE_WAIT_MILLIS = 1
+
 /** The production [MessageChannel]: length-prefixed frames over a TLS socket. */
 internal class SocketChannel(private val socket: SSLSocket, private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO) : MessageChannel {
     // why: a tunnel reads raw bytes from here after its last frame, so bytes the buffer already took are not lost
@@ -54,6 +57,9 @@ internal class SocketChannel(private val socket: SSLSocket, private val ioDispat
     override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { output.writeMessage(m) } }
     override suspend fun receive(): Message? = withContext(ioDispatcher) { input.readMessage(maxFrameBytes) }
     override fun close() {
+        // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
+        // user (a pairing code, up to 2 min) or a silent member (90 s) answers late. Nothing is read after close, so the wait is cut short (#541)
+        runCatching { socket.soTimeout = CLOSE_WAIT_MILLIS }
         runCatching { socket.close() }
     }
     override fun readTimeout(millis: Int) {
