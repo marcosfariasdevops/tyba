@@ -11,7 +11,6 @@ ADR 0003 ships no repo, so a first run is empty until the user finds a repo URL.
 - **Nothing is installed by default.** The user picks extensions from the repo, as from any other.
 - **The user can remove the repo** and re-add it with one action in Settings > Extensions.
 - Every other repo works as ADR 0003 says: added by URL, trusted on first use.
-
 - **The URL moved with the forge (#533).** The repo started on GitLab Pages (`https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json`), which now only redirects. The key is unchanged. At every start the app moves a repo row stored under the old URL, and the extensions installed from it, to the new URL; a repo the user removed stays removed.
 
 ## Alternatives
