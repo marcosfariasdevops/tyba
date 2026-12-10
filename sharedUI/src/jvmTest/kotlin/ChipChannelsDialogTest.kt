@@ -1,8 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -16,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
-import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
@@ -44,7 +42,7 @@ class ChipChannelsDialogTest {
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    @Test fun chipInspectableFiresOnLongPressAndSecondaryClick() = runComposeUiTest {
+    @Test fun chipInspectableFiresOnLongPress() = runDesktopComposeUiTest(1000, 800) {
         var fired = 0
         setContent {
             TestHost(testLibrary()) {
@@ -54,12 +52,21 @@ class ChipChannelsDialogTest {
         onNodeWithText("chip").performTouchInput { longClick() }
         waitForIdle()
         assertEquals(1, fired)
-        onNodeWithText("chip").performMouseInput { rightClick() }
-        waitForIdle()
-        assertEquals(2, fired)
     }
 
-    @Test fun manualGroupChipLongPressOpensTheDialog() = runComposeUiTest {
+    @Test fun chipInspectableFiresOnSecondaryClick() = runDesktopComposeUiTest(1000, 800) {
+        var fired = 0
+        setContent {
+            TestHost(testLibrary()) {
+                Text("chip", Modifier.size(80.dp).chipInspectable("k", "Inspect") { fired++ })
+            }
+        }
+        onNodeWithText("chip").performMouseInput { rightClick() }
+        waitForIdle()
+        assertEquals(1, fired)
+    }
+
+    @Test fun manualGroupChipLongPressOpensTheDialog() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
         val library = testLibrary(db)
         runBlocking {
@@ -73,7 +80,7 @@ class ChipChannelsDialogTest {
         onNodeWithTag("chip-channels-dialog").assertExists()
     }
 
-    @Test fun ruleGroupChipRightClickOpensTheDialog() = runComposeUiTest {
+    @Test fun ruleGroupChipRightClickOpensTheDialog() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
         val library = testLibrary(db)
         runBlocking {
@@ -87,25 +94,25 @@ class ChipChannelsDialogTest {
         onNodeWithTag("chip-channels-dialog").assertExists()
     }
 
-    @Test fun autoCategoryChipLongPressAndRightClickFireInspect() = runComposeUiTest {
+    @Test fun autoCategoryChipLongPressFiresInspect() = runDesktopComposeUiTest(1000, 800) {
         var inspected: String? = null
-        setContent {
-            TestHost(testLibrary()) {
-                Box(Modifier.width(600.dp)) {
-                    OverflowChipRow(listOf(categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }))
-                }
-            }
-        }
+        val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
+        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { chip.content() } }
         onNodeWithText("Xyzzy").performTouchInput { longClick() }
         waitForIdle()
         assertEquals("Xyzzy", inspected)
-        inspected = null
+    }
+
+    @Test fun autoCategoryChipRightClickFiresInspect() = runDesktopComposeUiTest(1000, 800) {
+        var inspected: String? = null
+        val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
+        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { chip.content() } }
         onNodeWithText("Xyzzy").performMouseInput { rightClick() }
         waitForIdle()
         assertEquals("Xyzzy", inspected)
     }
 
-    @Test fun userGroupDialogListsItsChannelsAndManageFocusesTheGroup() = runComposeUiTest {
+    @Test fun userGroupDialogListsItsChannelsAndManageFocusesTheGroup() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
         val library = testLibrary(db)
         val group = runBlocking {
@@ -125,7 +132,7 @@ class ChipChannelsDialogTest {
         assertEquals(GroupsFocus.UserGroup(group.id), managed)
     }
 
-    @Test fun categoryDialogListsTheCategorysChannels() = runComposeUiTest {
+    @Test fun categoryDialogListsTheCategorysChannels() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
         val library = testLibrary(db)
         val group = runBlocking {
@@ -144,7 +151,7 @@ class ChipChannelsDialogTest {
         onNodeWithText("Alpha").assertDoesNotExist()
     }
 
-    @Test fun tappingAChannelOpensIt() = runComposeUiTest {
+    @Test fun tappingAChannelOpensIt() = runDesktopComposeUiTest(1000, 800) {
         val db = testDatabase()
         val library = testLibrary(db)
         val group = runBlocking {

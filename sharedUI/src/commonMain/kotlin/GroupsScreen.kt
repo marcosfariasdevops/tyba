@@ -69,13 +69,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -218,10 +219,12 @@ internal fun GroupsScreen(
     // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    LaunchedEffect(focus) {
+    // why: onFocusConsumed is a lambda parameter; remembering it keeps the side effect from capturing a stale one
+    val consumeFocus by rememberUpdatedState(onFocusConsumed)
+    SideEffect {
         if (focus is GroupsFocus.UserGroup) {
             selected = focus.groupId
-            onFocusConsumed()
+            consumeFocus()
         }
     }
     fun closeEditor() {
@@ -297,11 +300,12 @@ private fun GroupsList(
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     var channelsOf by remember { mutableStateOf<Group?>(null) }
-    LaunchedEffect(focusCategory, grouped) {
-        val target = focusCategory ?: return@LaunchedEffect
-        val all = grouped ?: return@LaunchedEffect
+    val consumeCategoryFocus by rememberUpdatedState(onFocusCategoryConsumed)
+    SideEffect {
+        val target = focusCategory ?: return@SideEffect
+        val all = grouped ?: return@SideEffect
         channelsOf = all.categories.firstOrNull { it.autoCategory == target || it.name == target }
-        onFocusCategoryConsumed()
+        consumeCategoryFocus()
     }
     val d = rememberDensity(library, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin
