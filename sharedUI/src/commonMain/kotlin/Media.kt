@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -167,6 +168,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.maxColumnsFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.squareArt
@@ -232,6 +234,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_moved_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
@@ -317,7 +320,8 @@ internal fun Thumbnail(
     membersOnly: Boolean = false,
     series: Boolean = false,
     aspect: Float = 16f / 9f,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect)
+    pinned: ByteArray? = null,
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -338,6 +342,7 @@ internal fun Thumbnail(
     aspect: Float = 16f / 9f,
     itemSource: String? = null,
     decorative: Boolean = false,
+    pinned: ByteArray? = null,
 ) {
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
     var loadKey by remember(candidates) { mutableIntStateOf(0) }
@@ -365,9 +370,13 @@ internal fun Thumbnail(
             // why: only when there is no image to wait for, so a loading thumbnail looks like its skeleton and fills in place
             if (candidates.isEmpty()) Icon(fallback, null, Modifier.align(Alignment.Center).fillMaxHeight(0.4f).aspectRatio(1f), tint = MaterialTheme.colorScheme.outline)
             val artAlpha = if (watched) 0.4f else 1f
+            // why: a pinned variant is the user's own choice, so it wins over the source's image and never waits on a fetch
+            if (pinned != null) {
+                AsyncImage(pinned, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
+            }
             val squareArt = type.squareArt
             // why: square art on flat bars looks heavy, so the bars show a faint blurred copy of the art
-            if (url != null && !broken && squareArt) {
+            if (pinned == null && url != null && !broken && squareArt) {
                 key(url, loadKey) {
                     // why: a blur hides the detail, so the art is decoded at a thumbnail size and blurred once there, not on every frame (#486)
                     AsyncImage(
@@ -380,7 +389,7 @@ internal fun Thumbnail(
                 }
             }
             // why: keyed by the URL and the retry count so a retry builds a new request; Coil does not cache a failure
-            if (url != null && !broken) {
+            if (pinned == null && url != null && !broken) {
                 key(url, loadKey) {
                     when (type) {
                         ContentType.MUSIC -> VinylWithCoverLabel(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.88f))
@@ -614,6 +623,7 @@ internal fun ItemMenu(
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
     val touch = !LocalShell.current.rail || !LocalDesktop.current
+    var variantsOpen by remember { mutableStateOf(false) }
     val run: (ItemOffer) -> Unit = {
         onDismiss()
         perform(it)
@@ -622,12 +632,13 @@ internal fun ItemMenu(
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
         val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
+    if (variantsOpen) ThumbnailVariantsDialog(item) { variantsOpen = false }
 }
 
 private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
@@ -646,6 +657,7 @@ private fun ItemMenuBody(
     run: (ItemOffer) -> Unit,
     modifier: Modifier,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
+    onThumbnails: () -> Unit,
 ) {
     val shown = rememberBranded(item)
     val quick = listOfNotNull(
@@ -697,6 +709,10 @@ private fun ItemMenuBody(
                 onDismiss()
                 x.onClick()
             }
+        }
+        MenuRow(stringResource(Res.string.thumbnails_title), Icons.Default.Image) {
+            onDismiss()
+            onThumbnails()
         }
         if (channel != null && item.creatorName == null) {
             MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
@@ -975,6 +991,7 @@ internal fun MediaCard(
     creatorAvatar: CreatorAvatar? = null,
     portrait: Boolean = false,
     beside: List<CardFact>? = null,
+    pinned: ByteArray? = null,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -1001,7 +1018,7 @@ internal fun MediaCard(
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * PORTRAIT_ASPECT).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = PORTRAIT_ASPECT, itemSource = item.source, decorative = true, pinned = pinned)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: shown.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -1014,7 +1031,7 @@ internal fun MediaCard(
             }
         } else {
             Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
@@ -1076,6 +1093,7 @@ internal fun MediaRow(
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),
+    pinned: ByteArray? = null,
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -1087,7 +1105,7 @@ internal fun MediaRow(
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1312,6 +1330,7 @@ internal fun MediaEntry(
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
+    val pinned by remember(library, item.source, item.itemId) { library.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
     val shown = progress ?: itemStatus.progress
     var channelList by remember { mutableStateOf<Triple<String, String, List<CreatorRef>>?>(null) }
     CompositionLocalProvider(LocalChannelList provides { src, id, chs -> channelList = Triple(src, id, chs) }) {
@@ -1319,7 +1338,7 @@ internal fun MediaEntry(
             MediaRow(
                 item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
                 watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-                creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
+                creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned,
                 trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
             )
         } else {
@@ -1327,7 +1346,7 @@ internal fun MediaEntry(
                 item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
                 compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
                 watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-                creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
+                creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned,
                 beside = beside.takeUnless { layout.compact },
             )
         }

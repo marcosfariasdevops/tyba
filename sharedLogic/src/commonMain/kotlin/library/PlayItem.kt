@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 
 /** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
 public data class PlayItem(
@@ -33,6 +34,8 @@ public data class PlayItem(
     override val thumbnails: List<SizedImage> = emptyList(),
     /** Every channel the item credits (API 1.37.0), the primary [creatorId]/[creatorName] among them; empty: the single creator. */
     override val creators: List<CreatorRef> = emptyList(),
+    /** Every distinct thumbnail variant (API 1.38.0); in memory only, never stored. */
+    override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
 ) : ItemRow
 
 /** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */

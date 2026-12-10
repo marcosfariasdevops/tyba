@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.37.0"
+public const val API_VERSION: String = "1.38.0"
 
 @Serializable
 public enum class Capability {
@@ -229,6 +229,17 @@ public data class FeedSection(
 @Serializable
 public data class SizedImage(val url: String, val width: Int? = null, val height: Int? = null)
 
+/**
+ * One distinct thumbnail variant of an item (API 1.38.0): a source's A/B-tested image, a service's alternative, or the user's own.
+ * [images] are its resolutions ([SizedImage]); [label] names it when the source or service does.
+ */
+@Serializable
+public data class ThumbnailVariant(
+    val id: String,
+    val images: List<SizedImage> = emptyList(),
+    val label: String? = null,
+)
+
 @Serializable
 public data class CreatorRef(
     val id: String,
@@ -398,6 +409,8 @@ public data class Item(
     val stats: ItemStats? = null,
     val unavailable: String? = null,
     val narrators: List<String> = emptyList(),
+    /** Every distinct thumbnail variant the source offers (API 1.38.0); empty means [thumbnail] and [thumbnails] are all there is. */
+    val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
 )
 
 @Serializable

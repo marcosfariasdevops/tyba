@@ -444,4 +444,29 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v44To45AddsPinnedThumbnails() = runBlocking<Unit> {
+        val file = fileAt(44) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        db.pinnedThumbnails().upsert(PinnedThumbnail("rss", "i", "a", byteArrayOf(1, 2), 3))
+        assertEquals("a", db.pinnedThumbnails().observe("rss", "i").first()?.variantId)
+        db.pinnedThumbnails().delete("rss", "i")
+        assertEquals(null, db.pinnedThumbnails().observe("rss", "i").first())
+        db.close()
+        file.delete()
+    }
+
+    @Test fun v43To44AddsThumbnailVariantsWithAnEmptyDefault() = runBlocking<Unit> {
+        val file = fileAt(43) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val item = db.feed().observe().first().single()
+        assertEquals(emptyList(), item.thumbnailVariants)
+        db.close()
+        file.delete()
+    }
 }
