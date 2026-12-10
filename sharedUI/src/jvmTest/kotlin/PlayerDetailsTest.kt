@@ -14,6 +14,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -41,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.VideoDetails
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -118,5 +121,25 @@ class PlayerDetailsTest {
         show { Page(emptyList()) }
         waitForText("No comments")
         onNodeWithText("The description text").assertDoesNotExist()
+    }
+
+    @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
+        val lib = testLibrary()
+        runBlocking { lib.subscribe("s", CreatorRef("UC1", "Alice")) }
+        show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
+        waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
+        onNodeWithText("Unsubscribe").performClick()
+        waitUntil { runCatching { onNodeWithText("Unsubscribe?").assertExists() }.isSuccess }
+        onAllNodesWithText("Unsubscribe").onLast().performClick()
+        waitUntil { runBlocking { lib.subscriptions.of("s", "UC1").first() } == null }
+        onNodeWithText("Subscribe").assertExists()
+    }
+
+    @Test fun aMultiChannelItemOpensTheChannelListFromItsControl() = runComposeUiTest {
+        val multi = item.copy(creatorId = "UC1", creatorName = "Alice", creators = listOf(CreatorRef("UC1", "Alice"), CreatorRef("UC2", "Bob")))
+        show(now = playing.copy(item = multi)) { Page(emptyList()) }
+        onNodeWithText("Subscribe").performClick()
+        waitUntil { runCatching { onNodeWithTag("channel-list-dialog").assertExists() }.isSuccess }
+        onNodeWithTag("channel-list-dialog").assertExists()
     }
 }

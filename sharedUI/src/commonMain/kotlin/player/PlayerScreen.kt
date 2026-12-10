@@ -86,6 +86,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarDuration
@@ -194,6 +195,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
@@ -203,6 +205,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowTitleBar
@@ -226,6 +229,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
@@ -273,6 +278,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -926,6 +934,9 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     val reduce = reduceMotion()
     // why: a multi-channel item opens the channel list instead of jumping to the primary (ADR 0154)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
+    var subscribing by remember(n.item) { mutableStateOf(false) }
+    var confirmUnsub by remember(n.item) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
             Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -946,6 +957,10 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
+        val primary = targets.singleOrNull()
+        val subscribed by remember(primary) {
+            primary?.let { library.subscriptions.of(it.source, it.creator.id) } ?: flowOf(null)
+        }.collectAsState(null)
         val openChannel = if (targets.size > 1) {
             { channelsDialog = targets }
         } else {
@@ -957,7 +972,20 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
                 supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
                 leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
-                trailingContent = toggle,
+                trailingContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (targets.size > 1) {
+                            FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(Res.string.channel_subscribe)) }
+                        } else if (primary != null) {
+                            if (subscribed != null) {
+                                OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
+                            } else {
+                                FilledTonalButton({ subscribing = true }) { Text(stringResource(Res.string.channel_subscribe)) }
+                            }
+                        }
+                        toggle()
+                    }
+                },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(Res.string.channel_open), role = Role.Button, onClick = openChannel) },
             )
@@ -967,6 +995,19 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                     if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
                 }
                 toggle()
+            }
+        }
+        if (subscribing) primary?.let { SubscribeDialog(library, it.source, it.creator, onDismiss = { subscribing = false }) }
+        if (confirmUnsub) {
+            primary?.let { one ->
+                ConfirmDialog(
+                    title = stringResource(Res.string.subs_unsub_title),
+                    text = stringResource(Res.string.subs_unsub_body, one.creator.name),
+                    confirmLabel = stringResource(Res.string.subs_unsubscribe),
+                    destructive = true,
+                    onConfirm = { scope.launch { library.subscriptions.remove(one.source, one.creator.id) } },
+                    onDismiss = { confirmUnsub = false },
+                )
             }
         }
         channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }

@@ -158,3 +158,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0152](0152-filter-icon-overflow-chip.md) | Filter icon button replaces the +N overflow chip | Accepted |
 | [0153](0153-clickable-handle-mentions.md) | Clickable @handle mentions resolved by extensions with Browse search fallback | Accepted |
 | [0154](0154-multi-creator-items.md) | Multi-creator items and one channel list dialog | Accepted |
+| [0155](0155-subscribe-on-the-channel-row.md) | The channel row carries the subscribe control before the description arrow | Accepted |
