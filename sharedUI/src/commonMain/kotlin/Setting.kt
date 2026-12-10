@@ -242,6 +242,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_removed_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_rules_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_save_variants
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_save_variants_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlset_wifi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_add_title
