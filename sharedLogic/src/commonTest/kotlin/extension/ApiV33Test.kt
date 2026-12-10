@@ -22,9 +22,9 @@ class ApiV33Test {
     private suspend fun read(key: String, settings: Map<String, String>) = ExtensionRuntime.load(VerifiedExtension(selfHosted(), readBundle), none, MemoryStore(), settings = settings).use { it.search(key).items.single().id }
 
     @Test fun minApi() {
-        assertEquals("1.36.0", API_VERSION)
+        assertEquals("1.37.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.33.0", userDomains = true))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.37.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.38.0")) }
     }
 
     @Test fun theNewTypesAreGated() {
