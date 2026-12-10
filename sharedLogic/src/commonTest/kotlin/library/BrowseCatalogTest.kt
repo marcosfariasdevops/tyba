@@ -1,15 +1,25 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
+import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -24,6 +34,7 @@ private fun catSec(id: String, type: ContentType? = null) = FeedSection(id, id, 
 private fun catSource(key: String, vararg types: ContentType) = BrowseSource(key, null, key, null, setOf(Capability.FEED), types = types.toSet())
 
 private class CatalogFx(scope: TestScope) {
+    val sectionErrors = mutableMapOf<String, String>()
     val sections = mutableMapOf<String, List<FeedSection>>()
     val pages = mutableMapOf<Triple<String, String, String?>, Page<Item>>()
     val loads = mutableListOf<Triple<String, String, String?>>()
@@ -39,6 +50,8 @@ private class CatalogFx(scope: TestScope) {
     val silentPages = mutableSetOf<String>()
     val sectionLoads = mutableListOf<String>()
     val titles = MutableSharedFlow<String>()
+    val unconfigured = MutableStateFlow<Set<String>>(emptySet())
+    val settingsChanged = MutableSharedFlow<String>()
 
     /** While set, every page load waits for it. */
     var gate: CompletableDeferred<Unit>? = null
@@ -47,7 +60,7 @@ private class CatalogFx(scope: TestScope) {
         { k ->
             sectionLoads += k
             if (k in silent) awaitCancellation()
-            sections[k] ?: error("no sections for $k")
+            sectionErrors[k]?.let { error(it) } ?: sections[k] ?: error("no sections for $k")
         },
         { k, s, c ->
             loads += Triple(k, s, c)
@@ -67,6 +80,8 @@ private class CatalogFx(scope: TestScope) {
             labels.value = it
         },
         titlesChanged = titles,
+        unconfiguredExtensions = unconfigured,
+        settingsChanged = settingsChanged,
     )
     val state get() = catalog.state.value!!
     fun source(key: String) = state.sources.first { it.key == key }
@@ -442,5 +457,105 @@ class BrowseCatalogTest {
         assertEquals(listOf("new"), shelf.value.items.map { it.item.id })
         assertEquals(listOf("b1"), other.value.items.map { it.item.id })
         assertEquals(listOf(Triple<String, String, String?>("a#1", "s", null)), f.loads)
+    }
+
+    @Test fun needsSetupMarksSetupErrorsAndUnconfiguredExtensions() = runTest {
+        val f = CatalogFx(this)
+        f.sectionErrors["a"] = "Error: Jellyfin: set the server address, user name and password in this extension's settings"
+        f.sectionErrors["b"] = "HTTP 400"
+        f.sectionErrors["c#1"] = "Missing config"
+        f.unconfigured.value = setOf("c")
+        f.catalog.show(listOf(catSource("a"), catSource("b"), catSource("c#1")))
+        runCurrent()
+        assertTrue(f.source("a").needsSetup)
+        assertFalse(f.source("b").needsSetup)
+        assertTrue(f.source("c#1").needsSetup)
+        assertTrue(looksLikeSetupError("Error: plex: set your Plex token in the extension settings"))
+        assertFalse(looksLikeSetupError("HTTP 503"))
+    }
+
+    @Test fun retrySourceRefetchesFailedSourceAndIgnoresSucceededOnes() = runTest {
+        val f = CatalogFx(this)
+        f.sectionErrors["a"] = "HTTP 500"
+        f.sections["b"] = listOf(catSec("t", ContentType.VIDEO))
+        f.catalog.show(listOf(catSource("a"), catSource("b")))
+        runCurrent()
+        assertEquals("HTTP 500", f.source("a").error)
+        val loadsBefore = f.sectionLoads.size
+        f.catalog.retrySource("b")
+        runCurrent()
+        assertEquals(loadsBefore, f.sectionLoads.size)
+        f.sectionErrors.remove("a")
+        f.sections["a"] = listOf(catSec("s", ContentType.VIDEO))
+        f.catalog.retrySource("a")
+        runCurrent()
+        assertNull(f.source("a").error)
+        assertFalse(f.source("a").needsSetup)
+        assertEquals(listOf("s"), f.source("a").sections?.map { it.id })
+    }
+
+    @Test fun retryShelfRefetchesAFailedShelf() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s1", ContentType.VIDEO))
+        f.catalog.show(listOf(catSource("a")))
+        val pin = ShelfPin("a", "s1")
+        val shelf = f.catalog.shelf(pin)
+        runCurrent()
+        assertEquals("no page a/s1", shelf.value.error)
+        f.pages[Triple("a", "s1", null)] = Page(listOf(catItem("1")))
+        f.catalog.retryShelf(pin)
+        runCurrent()
+        assertNull(shelf.value.error)
+        assertEquals(listOf("1"), shelf.value.items.map { it.item.id })
+    }
+
+    @Test fun settingsChangedReloadsFailedSourcesAndShelvesForThatExtension() = runTest {
+        val f = CatalogFx(this)
+        f.sectionErrors["a#1"] = "Error: set address in this extension's settings"
+        f.sections["a#2"] = listOf(catSec("s", ContentType.VIDEO))
+        f.sectionErrors["b"] = "HTTP 500"
+        f.catalog.show(listOf(catSource("a#1"), catSource("a#2"), catSource("b")))
+        val shelf = f.catalog.shelf(ShelfPin("a#2", "s"))
+        runCurrent()
+        assertEquals("no page a#2/s", shelf.value.error)
+        f.sectionLoads.clear()
+        f.sectionErrors.remove("a#1")
+        f.sections["a#1"] = listOf(catSec("s1", ContentType.VIDEO))
+        f.pages[Triple("a#2", "s", null)] = Page(listOf(catItem("ok")))
+        f.settingsChanged.emit("a")
+        runCurrent()
+        assertNull(f.source("a#1").error)
+        assertEquals(listOf("ok"), shelf.value.items.map { it.item.id })
+        assertEquals("HTTP 500", f.source("b").error)
+        assertEquals(listOf("a#1"), f.sectionLoads)
+    }
+
+    @Test fun serverSettingHelpersAndExtensionSettingsChangedFlow() = runBlocking<Unit> {
+        val manifest = Manifest(
+            id = "a",
+            name = "A",
+            version = "1.0.0",
+            minApi = "1.33.0",
+            domains = emptyList(),
+            capabilities = setOf(Capability.FEED),
+            userDomains = true,
+            settings = listOf(SettingSpec("server", SETTING_SERVER, "Server"), SettingSpec("user", SETTING_TEXT, "User")),
+        )
+        assertTrue(hasUnsetServerSetting(manifest, emptyMap()))
+        assertTrue(hasUnsetServerSetting(manifest, mapOf(extensionSettingKey("a", "server") to "   ")))
+        assertFalse(hasUnsetServerSetting(manifest, mapOf(extensionSettingKey("a", "server") to "https://nas.local")))
+        assertEquals("foo.ext", extensionIdFromSettingKey("ext.foo.ext.setting.server"))
+        assertEquals("foo.ext", extensionIdFromSettingKey("device.ext.foo.ext.secret.token"))
+        assertNull(extensionIdFromSettingKey("browse.shelves"))
+
+        val lib = testLibrary()
+        lib.extensionSettingsChanged().test {
+            expectNoEvents()
+            lib.set(extensionSettingPref("a", "server"), "https://nas.local")
+            assertEquals("a", awaitItem())
+            lib.db.extensions().addGrants(listOf(Grant("a", "nas.local")))
+            assertEquals("a", awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

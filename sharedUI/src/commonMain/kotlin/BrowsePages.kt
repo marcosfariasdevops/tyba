@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.installedExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.portraitArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pair
@@ -45,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -154,6 +152,7 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
     val end by feed.end.collectAsState()
     val more by feed.more.collectAsState()
     val subscribe = rememberSubscribe(library)
+    val shell = LocalShell.current
     val pin = ShelfPin(route.source, route.section)
     val section = view.state.sectionOf(pin)
     val ext = parseSourceKey(route.source).first
@@ -169,7 +168,13 @@ internal fun BrowseSectionScreen(library: Library, session: BrowseSession, route
             }
             LoadingBar(st.loading)
             st.error?.let { msg ->
-                Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+                BrowseInlineError(
+                    msg,
+                    sourceName = sourceName,
+                    onOpenSettings = { openExtensionSettings(shell, route.source) },
+                    onRetry = { feed.loadMore() },
+                    tag = "section-error",
+                )
             }
             val layout = gridLayout(env.density, width)
             when {
@@ -208,6 +213,7 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
     val end by search.end.collectAsState()
     val more by search.more.collectAsState()
     val subscribe = rememberSubscribe(library)
+    val shell = LocalShell.current
     val texts = LocalExtensionTexts.current
     val browse = rememberBrowseSources(library).orEmpty()
     val name = browse.firstOrNull { it.key == route.source }?.let { texts.of(it.extensionId, it.name) } ?: route.source
@@ -217,7 +223,15 @@ internal fun BrowseResultsScreen(library: Library, session: BrowseSession, route
         Column(Modifier.fillMaxSize()) {
             AppBar(stringResource(Res.string.browse_results_in, route.query, name), onBack = onBack)
             LoadingBar(st.loading)
-            st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(LocalGridMargin.current), color = MaterialTheme.colorScheme.error) }
+            st.error?.let {
+                BrowseInlineError(
+                    it,
+                    sourceName = name,
+                    onOpenSettings = { openExtensionSettings(shell, route.source) },
+                    onRetry = { search.submit(route.query) },
+                    tag = "results-error",
+                )
+            }
             val layout = gridLayout(env.density, width)
             val list = st.results
             when {

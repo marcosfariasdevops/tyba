@@ -2,7 +2,6 @@
     <string name="browse_search">Search</string>
     <string name="browse_no_extensions">No installed extension can search. Install one in Settings › Extensions.</string>
     <string name="browse_hint_all">Search all sources</string>
-    <string name="browse_source_failed">%1$s: %2$s</string>
     <string name="browse_channels">Channels</string>
     <string name="browse_no_results">No results</string>
     <string name="browse_failed">Search failed: %1$s</string>
@@ -12,5 +11,18 @@
     <string name="browse_open_extensions">Open Extensions</string>
     <string name="explore_none">No installed extension has feeds to explore. Search instead.</string>
     <string name="explore_empty">Nothing here right now</string>
-    <string name="explore_failed">Could not load: %1$s</string>
+    <string name="browse_source_setup">Set up</string>
+    <string name="browse_source_needs_setup">Needs setup</string>
+    <string name="browse_source_unavailable">Could not load</string>
+    <string name="browse_source_load_failed">Could not load %1$s</string>
+    <plurals name="browse_sources_need_setup">
+        <item quantity="one">%1$d source needs setup</item>
+        <item quantity="other">%1$d sources need setup</item>
+    </plurals>
+    <plurals name="browse_sources_failed">
+        <item quantity="one">%1$d source could not load</item>
+        <item quantity="other">%1$d sources could not load</item>
+    </plurals>
+    <string name="browse_notices_expand">Show details</string>
+    <string name="browse_notices_collapse">Hide details</string>
 </resources>
