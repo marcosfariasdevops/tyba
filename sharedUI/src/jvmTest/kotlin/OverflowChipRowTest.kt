@@ -10,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -50,11 +52,11 @@ class OverflowChipRowTest {
         assertEquals(50 + 10 + 50 + 10 + 50, rowWidth(slots, 10, 3, emptySet()))
     }
 
-    @Test fun overflowGoesBehindMoreAndAPickStaysInline() = runComposeUiTest {
+    @Test fun overflowGoesBehindFilterIconAndAPickStaysInline() = runComposeUiTest {
         var picked by mutableStateOf(setOf<String>())
         val names = (1..12).map { "Category $it" }
         setContent {
-            TestHost(testLibrary()) {
+            TestHost(testLibrary(), shell = testShell(expanded = true)) {
                 Box(Modifier.width(360.dp)) {
                     OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
                 }
@@ -62,8 +64,12 @@ class OverflowChipRowTest {
         }
         val more = onNodeWithTag("chips-more")
         more.assertExists()
+        more.assertIsNotSelected()
+        onNodeWithText("+", substring = true).assertDoesNotExist()
         onNodeWithText("Category 12").assertDoesNotExist()
         more.performClick()
+        waitForIdle()
+        more.assertIsSelected()
         onNodeWithText("Categories").assertExists()
         onNodeWithText("Category 12").performClick()
         assertEquals(setOf("Category 12"), picked)
@@ -72,6 +78,25 @@ class OverflowChipRowTest {
         val hiddenNow = onNodeWithTag("chips-more").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
         val count = Regex("\\d+").find(hiddenNow)!!.value.toInt()
         assertEquals(runBlocking { getString(Res.string.chips_more_filters, count) }, hiddenNow)
+        onNodeWithTag("chips-more").assertIsSelected()
+    }
+
+    @Test fun compactOverflowOpensAllFiltersInBottomSheet() = runComposeUiTest {
+        var picked by mutableStateOf(setOf<String>())
+        val names = (1..12).map { "Category $it" }
+        setContent {
+            TestHost(testLibrary(), shell = testShell()) {
+                Box(Modifier.width(360.dp)) {
+                    OverflowChipRow(listOf(ChipSegment(names.map { n -> RowChip(n, n in picked) { FilterChip(n in picked, { picked = picked.toggle(n) }, { Text(n) }) } }, 0, "Categories")))
+                }
+            }
+        }
+        onNodeWithTag("chips-more").performClick()
+        waitForIdle()
+        onNodeWithText("Categories").assertExists()
+        onAllNodesWithText("Category 1").onFirst().assertExists()
+        onNodeWithText("Category 12").performClick()
+        assertEquals(setOf("Category 12"), picked)
     }
 
     @Test fun noMoreChipWhenEverythingFits() = runComposeUiTest {

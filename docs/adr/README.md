@@ -57,7 +57,7 @@ Each record says what was decided and why. A later record that changes one says 
 | [0051](0051-pane-size-classes.md) | Pane size classes for content, pull to refresh on network lists | Accepted |
 | [0052](0052-one-view-button-one-search-bar.md) | One View button on every screen, one search bar layout | Accepted |
 | [0053](0053-top-bar-gap.md) | A gap above every top bar where no status bar sits | Accepted |
-| [0054](0054-one-bar-pattern.md) | One bar pattern: filters as chips, View for layout, create actions as FABs | Accepted |
+| [0054](0054-one-bar-pattern.md) | One bar pattern: filters as chips, View for layout, create actions as FABs | Accepted, partly superseded |
 | [0055](0055-extensions-sub-pages.md) | Extensions is an entry page of tiles, each opening a sub-page | Accepted, partly superseded |
 | [0056](0056-player-bar-and-details.md) | The player bar keeps the essentials; one options menu holds the rest | Accepted, partly superseded |
 | [0057](0057-rail-always-collapsed.md) | The rail is always collapsed | Accepted |
@@ -155,3 +155,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0149](0149-ci-keeps-the-configuration-cache.md) | CI keeps the configuration cache between runs | Accepted, partly superseded |
 | [0150](0150-ci-runs-static-tests-and-lint-side-by-side.md) | CI runs static checks, tests and Android lint side by side | Accepted |
 | [0151](0151-ci-caches-gradle-with-actions-cache.md) | CI caches Gradle with actions/cache, not setup-gradle's proprietary provider | Accepted |
+| [0152](0152-filter-icon-overflow-chip.md) | Filter icon button replaces the +N overflow chip | Accepted |
