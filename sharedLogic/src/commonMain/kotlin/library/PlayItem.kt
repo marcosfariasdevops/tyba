@@ -30,7 +30,22 @@ public data class PlayItem(
     val unavailable: String? = null,
     /** The sizes of [thumbnail] (API 1.16.0); stored on every row made from it. */
     override val thumbnails: List<SizedImage> = emptyList(),
+    /** Every channel the item credits (API 1.37.0), the primary [creatorId]/[creatorName] among them; empty: the single creator. */
+    override val creators: List<CreatorRef> = emptyList(),
 ) : ItemRow
+
+/** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
+public fun PlayItem.creatorChannels(): List<CreatorRef> = creators.ifEmpty {
+    creatorId?.let { listOf(CreatorRef(it, creatorName.orEmpty())) }.orEmpty()
+}
+
+/** A label for a list of channels: empty for none, the name for one, `A & B` for two and `A +N` for more. */
+public fun List<CreatorRef>.channelLabel(): String = when (size) {
+    0 -> ""
+    1 -> first().name
+    2 -> "${this[0].name} & ${this[1].name}"
+    else -> "${first().name} +${size - 1}"
+}
 
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
 
