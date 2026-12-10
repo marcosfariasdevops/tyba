@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.38.0"
+public const val API_VERSION: String = "1.39.0"
 
 @Serializable
 public enum class Capability {
@@ -47,6 +47,10 @@ public enum class Capability {
     /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, ADR 0148). */
     @SerialName("progress")
     PROGRESS,
+
+    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0158). */
+    @SerialName("webview")
+    WEBVIEW,
 }
 
 /**
@@ -56,6 +60,7 @@ public enum class Capability {
  * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
+ * [webViewUrl] (API 1.39.0): optional starting URL for interactive WebView sessions; defaults to the extension's first allowed domain when null.
  */
 @Serializable
 public data class Manifest(
@@ -81,6 +86,7 @@ public data class Manifest(
     val types: List<ContentType> = emptyList(),
     @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
+    val webViewUrl: String? = null,
 )
 
 /** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
@@ -764,4 +770,45 @@ public data class Comment(
     val pinned: Boolean = false,
     val byCreator: Boolean = false,
     val hearted: Boolean = false,
+)
+
+/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewRequest(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    val waitForSelector: String? = null,
+    val script: String? = null,
+    val intercept: List<String> = emptyList(),
+    val timeoutMillis: Long? = null,
+)
+
+/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class InterceptedRequest(
+    val url: String,
+    val method: String = "GET",
+    val headers: Map<String, String> = emptyMap(),
+)
+
+/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewCookie(
+    val name: String,
+    val value: String,
+    val domain: String,
+    val path: String = "/",
+    val expiresAtMillis: Long? = null,
+    val secure: Boolean = false,
+    val httpOnly: Boolean = false,
+)
+
+/** Result returned by `webview.load` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewResult(
+    val url: String,
+    val html: String = "",
+    val scriptResult: String? = null,
+    val intercepted: List<InterceptedRequest> = emptyList(),
+    val userAgent: String? = null,
 )

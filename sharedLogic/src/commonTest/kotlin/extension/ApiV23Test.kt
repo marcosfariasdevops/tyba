@@ -6,6 +6,6 @@ import kotlin.test.assertFailsWith
 class ApiV23Test {
     @Test fun minApi() {
         requireLoadable(manifest(minApi = "1.23.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.39.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.40.0")) }
     }
 }
