@@ -45,6 +45,7 @@ public data class WebViewSessionSummary(
 }
 
 /** Per-extension isolated disk storage directory for native WebView engines. */
+// why: under the cache dir on purpose; the saved cookie jar and User-Agent live in prefs, so the OS clearing it only drops engine caches
 public fun Library.webViewStorageDir(extensionId: String): File = File(File(cacheDir, "webview"), sanitizedExtensionStorageName(extensionId))
 
 /** Observes how many cookies and whether a `User-Agent` are stored for [extensionId]. */

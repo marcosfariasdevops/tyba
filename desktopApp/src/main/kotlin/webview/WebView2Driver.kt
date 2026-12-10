@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.desktop.webview
 import com.sun.jna.NativeLibrary
 import java.io.File
 import java.net.URI
-import java.util.concurrent.TimeUnit
 
 internal object WebView2Driver {
     private const val PROCESS_GRACE_MILLIS = 5_000L
@@ -54,7 +53,7 @@ internal object WebView2Driver {
             Add-Type -AssemblyName System.Web.Extensions
             ${'$'}ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
             ${'$'}ser.MaxJsonLength = 67108864
-            ${'$'}cmd = ${'$'}ser.DeserializeObject(${'$'}env:TYBA_WV_CMD)
+            ${'$'}cmd = ${'$'}ser.DeserializeObject([System.IO.File]::ReadAllText(${'$'}env:TYBA_WV_CMD_FILE))
             ${'$'}code = @'
             using System;
             using System.Collections.Generic;
@@ -369,7 +368,7 @@ internal object WebView2Driver {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; cancelled = ${'$'}true }))
             } elseif (${'$'}runner.Ok -and ${'$'}runner.ResultJson) {
                 ${'$'}payload = ${'$'}ser.DeserializeObject(${'$'}ser.DeserializeObject(${'$'}runner.ResultJson))
-                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; intercepted = @(${'$'}payload['intercepted']) }))
+                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; cookieJarRead = ${'$'}false; intercepted = @(${'$'}payload['intercepted']) }))
             } else {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}false; error = (${'$'}runner.Error ?? 'WebView2 exited without a result') }))
             }
@@ -385,30 +384,20 @@ internal object WebView2Driver {
         }
         File(command.storageDir).mkdirs()
         val script = buildWebView2Script(command)
-        val process = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", "-")
-            .apply { environment()["TYBA_WV_CMD"] = helperJson.encodeToString(HelperCommand.serializer(), command) }
-            .redirectErrorStream(false)
-            .start()
+        // why: the command goes in a file, not an environment variable, since Windows caps a variable at 32,767 characters
+        val commandFile = File.createTempFile("tyba-webview", ".json")
         return try {
-            process.outputStream.bufferedWriter().use { it.write(script) }
-            val timeout = command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS)
-            if (timeout != null) {
-                if (!process.waitFor(timeout, TimeUnit.MILLISECONDS)) {
-                    process.destroyForcibly()
-                    return HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
-                }
-            } else {
-                process.waitFor()
-            }
-            val stdout = process.inputStream.bufferedReader().readText().trim()
-            val stderr = process.errorStream.bufferedReader().readText().trim()
-            if (stdout.isEmpty()) {
-                HelperResult(ok = false, error = stderr.ifEmpty { "WebView2 exited with code ${process.exitValue()}" })
-            } else {
-                helperJson.decodeFromString(HelperResult.serializer(), stdout)
+            commandFile.writeText(helperJson.encodeToString(HelperCommand.serializer(), command))
+            val builder = ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command", "-")
+                .apply { environment()["TYBA_WV_CMD_FILE"] = commandFile.absolutePath }
+            val run = runCaptured(builder, script, command.timeoutMillis?.plus(PROCESS_GRACE_MILLIS))
+            when {
+                run.timedOut -> HelperResult(ok = false, error = "WebView2 timed out after ${command.timeoutMillis}ms")
+                run.stdout.isEmpty() -> HelperResult(ok = false, error = run.stderr.ifEmpty { "WebView2 exited with code ${run.exitCode}" })
+                else -> helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
             }
         } finally {
-            if (process.isAlive) process.destroyForcibly()
+            commandFile.delete()
         }
     }
 }

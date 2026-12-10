@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.ktor.http.Url
 
 private const val MAX_INTERCEPT_REGEX_LEN = 256
+private const val INTERCEPT_REGEX_BUDGET_NANOS = 50_000_000L
 private const val STORAGE_HASH_HEX_CHARS = 12
 
 /**
@@ -73,7 +74,14 @@ public data class WebViewPolicy(
         if (regexBody != null && regexBody.first.length <= MAX_INTERCEPT_REGEX_LEN) {
             val options = if (regexBody.second) setOf(RegexOption.IGNORE_CASE) else emptySet()
             val compiled = runCatching { Regex(regexBody.first, options) }.getOrNull()
-            if (compiled != null) return compiled.containsMatchIn(url)
+            // why: an extension pattern can backtrack catastrophically; a match past the time budget counts as no match
+            if (compiled != null) {
+                return try {
+                    compiled.containsMatchIn(DeadlineChars(url, System.nanoTime() + INTERCEPT_REGEX_BUDGET_NANOS))
+                } catch (_: RegexBudgetExceeded) {
+                    false
+                }
+            }
         }
         return url.contains(pattern, ignoreCase = true)
     }
@@ -84,4 +92,20 @@ public fun sanitizedExtensionStorageName(extensionId: String): String {
     val safe = extensionId.lowercase().replace(Regex("[^a-z0-9_-]"), "_").trim('_').ifEmpty { "ext" }.take(48)
     val hash = sha256(extensionId.encodeToByteArray()).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }.take(STORAGE_HASH_HEX_CHARS)
     return "$safe-$hash"
+}
+
+private class RegexBudgetExceeded : RuntimeException()
+
+/** A [CharSequence] that throws once [deadlineNanos] passes, so a regex scanning it stops instead of running on. */
+private class DeadlineChars(private val chars: CharSequence, private val deadlineNanos: Long) : CharSequence {
+    override val length: Int get() = chars.length
+
+    override fun get(index: Int): Char {
+        if (System.nanoTime() > deadlineNanos) throw RegexBudgetExceeded()
+        return chars[index]
+    }
+
+    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = DeadlineChars(chars.subSequence(startIndex, endIndex), deadlineNanos)
+
+    override fun toString(): String = chars.toString()
 }

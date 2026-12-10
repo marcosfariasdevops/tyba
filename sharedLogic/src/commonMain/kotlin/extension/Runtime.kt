@@ -124,6 +124,10 @@ private val PRELUDE = """
 
 private const val MEMORY_LIMIT = 64L * 1024 * 1024
 
+// why: a WebView page lands in QuickJS whole; cap it well under MEMORY_LIMIT so one large page cannot exhaust the runtime
+private const val MAX_WEBVIEW_HTML_CHARS = 8 * 1024 * 1024
+private const val MAX_WEBVIEW_INTERCEPTED = 500
+
 private const val QUICKJS_OUT_OF_MEMORY = "out of memory"
 
 // why: quickjs-kt 1.0.18 never frees the value an asyncFunction resolves with, so a runtime that fetched 1 MB pages ran out of its
@@ -410,7 +414,8 @@ public class ExtensionRuntime private constructor(
                         session.replace(filteredCookies, ua)
                         val filteredResult = outcome.result.copy(
                             url = runCatching { policy.canonicalAllowedUrl(outcome.result.url) }.getOrDefault(canonicalUrl),
-                            intercepted = outcome.result.intercepted.filter { policy.isUrlAllowed(it.url) },
+                            html = outcome.result.html.take(MAX_WEBVIEW_HTML_CHARS),
+                            intercepted = outcome.result.intercepted.filter { policy.isUrlAllowed(it.url) }.take(MAX_WEBVIEW_INTERCEPTED),
                             userAgent = ua,
                         )
                         responses.put(lenientJson.encodeToString(filteredResult))

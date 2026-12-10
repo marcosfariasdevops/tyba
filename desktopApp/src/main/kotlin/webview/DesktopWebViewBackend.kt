@@ -9,14 +9,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
-import java.util.concurrent.TimeUnit
 
 internal fun interface DesktopWebViewRunner {
     suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult
@@ -27,37 +25,18 @@ internal class ProcessDesktopWebViewRunner(
     private val commandLine: () -> List<String> = { helperProcessCommand() },
 ) : DesktopWebViewRunner {
     override suspend fun run(command: HelperCommand, timeoutMillis: Long?): HelperResult = withContext(ioDispatcher) {
-        val process = ProcessBuilder(commandLine())
-            .redirectErrorStream(false)
-            .start()
-        try {
-            runInterruptible {
-                process.outputStream.bufferedWriter().use { w ->
-                    w.write(helperJson.encodeToString(HelperCommand.serializer(), command))
-                    w.flush()
-                }
-                if (timeoutMillis != null) {
-                    val done = process.waitFor(timeoutMillis + PROCESS_GRACE_MILLIS, TimeUnit.MILLISECONDS)
-                    if (!done) {
-                        process.destroyForcibly()
-                        throw ExtensionRejected("WebView timed out after ${timeoutMillis}ms")
-                    }
-                } else {
-                    process.waitFor()
-                }
-                val stdout = process.inputStream.bufferedReader().readText().trim()
-                val stderr = process.errorStream.bufferedReader().readText().trim()
-                if (stdout.isEmpty()) {
-                    throw ExtensionRejected(stderr.ifEmpty { "WebView helper exited with code ${process.exitValue()}" })
-                }
-                helperJson.decodeFromString(HelperResult.serializer(), stdout)
-            }
-        } catch (e: CancellationException) {
-            process.destroyForcibly()
-            throw e
-        } finally {
-            if (process.isAlive) process.destroyForcibly()
+        val run = runInterruptible {
+            runCaptured(
+                ProcessBuilder(commandLine()),
+                helperJson.encodeToString(HelperCommand.serializer(), command),
+                timeoutMillis?.plus(PROCESS_GRACE_MILLIS),
+            )
         }
+        if (run.timedOut) throw ExtensionRejected("WebView timed out after ${timeoutMillis}ms")
+        if (run.stdout.isEmpty()) {
+            throw ExtensionRejected(run.stderr.ifEmpty { "WebView helper exited with code ${run.exitCode}" })
+        }
+        helperJson.decodeFromString(HelperResult.serializer(), run.stdout)
     }
 
     private companion object {
@@ -110,7 +89,7 @@ internal class DesktopWebViewBackend(
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView load failed")
         val finalUrl = res.url.takeIf { policy.isUrlAllowed(it) } ?: request.url
         val intercepted = res.intercepted.filter { policy.matchesIntercept(it.url, request.intercept) }
-        val filteredCookies = helperCookies(res, finalUrl, policy)
+        val filteredCookies = helperCookies(res, finalUrl, policy, command.cookies)
         return WebViewLoadOutcome(
             result = WebViewResult(
                 url = finalUrl,
@@ -152,7 +131,7 @@ internal class DesktopWebViewBackend(
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView session failed")
         if (res.cancelled) return WebViewSessionSnapshot(cancelled = true)
         return WebViewSessionSnapshot(
-            cookies = helperCookies(res, res.url.takeIf { policy.isUrlAllowed(it) } ?: url, policy),
+            cookies = helperCookies(res, res.url.takeIf { policy.isUrlAllowed(it) } ?: url, policy, command.cookies),
             userAgent = res.userAgent,
             cancelled = false,
         )
@@ -165,11 +144,20 @@ internal class DesktopWebViewBackend(
     }
 }
 
-/** The engine's cookie jar when the driver read it, else the page's `document.cookie` under [pageUrl]'s host; only allowed domains. */
-internal fun helperCookies(res: HelperResult, pageUrl: String, policy: WebViewPolicy): List<WebViewCookie> {
-    val cookies = res.cookies.ifEmpty {
-        val host = runCatching { URI(pageUrl).host }.getOrNull().orEmpty()
-        parseCookieHeaderPairs(res.pageCookie, host)
+/**
+ * The engine's cookie jar when the driver read it. Otherwise [seeded] updated with the page's `document.cookie` under
+ * [pageUrl]'s host: that view has no HttpOnly cookies, so replacing the jar with it would sign the user out.
+ */
+internal fun helperCookies(res: HelperResult, pageUrl: String, policy: WebViewPolicy, seeded: List<WebViewCookie>): List<WebViewCookie> {
+    val cookies = if (res.cookieJarRead) {
+        res.cookies
+    } else {
+        val host = runCatching { URI(pageUrl).host }.getOrNull().orEmpty().lowercase()
+        val page = parseCookieHeaderPairs(res.pageCookie, host)
+        seeded.filterNot { old ->
+            val domain = old.domain.trim().lowercase().trimStart('.')
+            page.any { it.name == old.name } && (host == domain || host.endsWith(".$domain"))
+        } + page
     }
     return cookies.filter(policy::isCookieAllowed)
 }

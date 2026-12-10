@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 internal enum class DesktopOs {
     LINUX,
@@ -63,9 +64,37 @@ internal data class HelperResult(
     val cookies: List<WebViewCookie> = emptyList(),
     val userAgent: String? = null,
     val cancelled: Boolean = false,
-    // why: WebView2 and WKWebView have no hook into the network layer here, so they report the page's document.cookie
+    // why: WebView2 is driven without its cookie manager, so it reports the page's document.cookie and cookieJarRead = false
     val pageCookie: String? = null,
+    val cookieJarRead: Boolean = true,
 )
+
+/** Runs [builder] with [stdin] and its output sent to temp files, so a page larger than the pipe buffer cannot stall the helper. */
+internal fun runCaptured(builder: ProcessBuilder, stdin: String, timeoutMillis: Long?): CapturedRun {
+    val out = File.createTempFile("tyba-webview", ".out")
+    val err = File.createTempFile("tyba-webview", ".err")
+    try {
+        val process = builder.redirectOutput(out).redirectError(err).start()
+        try {
+            process.outputStream.bufferedWriter().use { it.write(stdin) }
+            val finished = if (timeoutMillis != null) {
+                process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)
+            } else {
+                process.waitFor()
+                true
+            }
+            if (!finished) return CapturedRun(timedOut = true, exitCode = null, stdout = "", stderr = "")
+            return CapturedRun(timedOut = false, exitCode = process.exitValue(), stdout = out.readText().trim(), stderr = err.readText().trim())
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
+    } finally {
+        out.delete()
+        err.delete()
+    }
+}
+
+internal data class CapturedRun(val timedOut: Boolean, val exitCode: Int?, val stdout: String, val stderr: String)
 
 internal val helperJson: Json = Json { ignoreUnknownKeys = true }
 
@@ -78,7 +107,7 @@ internal fun extractPageScript(userScript: String?): String {
     val runUser = if (userScript.isNullOrBlank()) {
         "null"
     } else {
-        "(() => { try { const r = ($userScript); return r === undefined || r === null ? null : (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { return null; } })()"
+        "(() => { try { const r = (\n$userScript\n); return r === undefined || r === null ? null : (typeof r === 'string' ? r : JSON.stringify(r)); } catch (e) { return null; } })()"
     }
     return """
         JSON.stringify({

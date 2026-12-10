@@ -160,6 +160,8 @@ class ApiV39Test {
         assertTrue(policy.matchesIntercept("https://example.org/master.M3U8", listOf(".m3u8")))
         assertTrue(policy.matchesIntercept("https://example.org/video.mpd?x=1", listOf("/\\.mpd(\\?|$)/i")))
         assertFalse(policy.matchesIntercept("https://evil.org/master.m3u8", listOf(".m3u8")))
+        // A catastrophically backtracking pattern gives up within its time budget instead of hanging
+        assertFalse(policy.matchesIntercept("https://example.org/" + "a".repeat(64) + "!", listOf("/(a+)+$/")))
         assertFalse(policy.isCookieAllowed(WebViewCookie("", "v", "example.org")))
         assertFalse(policy.isCookieAllowed(WebViewCookie("k", "v", "evil.org")))
 

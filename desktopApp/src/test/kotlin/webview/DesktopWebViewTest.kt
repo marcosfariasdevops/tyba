@@ -127,6 +127,12 @@ class DesktopWebViewTest {
         )
         val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
         assertTrue("boom" in err.message.orEmpty())
+
+        // A page larger than the pipe buffer still comes back instead of stalling the helper
+        val bigRunner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "cat >/dev/null; printf '{\"ok\":true,\"html\":\"'; head -c 300000 /dev/zero | tr '\\0' a; printf '\"}'") },
+        )
+        assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
     }
 
     @Test fun desktopBackendFiltersAllowlistAndPropagatesCookiesAndCancellations() = runTest {
@@ -218,19 +224,24 @@ class DesktopWebViewTest {
                         InterceptedRequest("https://cdn.example.org/app.js"),
                     ),
                     pageCookie = "sid=1; theme=dark",
+                    cookieJarRead = false,
                 )
             }
+            val seeded = listOf(
+                WebViewCookie("auth", "secret", "example.org", httpOnly = true),
+                WebViewCookie("sid", "old", ".example.org"),
+            )
             val outcome = WebViewProxy(policy).use { proxy ->
-                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), emptyList(), root)
+                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), seeded, root)
             }
             assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), outcome.result.intercepted)
-            assertEquals(listOf("sid", "theme"), outcome.cookies.map { it.name })
-            assertEquals(setOf("www.example.org"), outcome.cookies.map { it.domain }.toSet())
+            // HttpOnly cookies the page cannot see survive; the page's values replace same-named ones
+            assertEquals(listOf("auth" to "secret", "sid" to "1", "theme" to "dark"), outcome.cookies.map { it.name to it.value })
 
             val interactive = WebViewProxy(policy).use { proxy ->
-                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), root)
+                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", seeded, root)
             }
-            assertEquals(listOf("sid", "theme"), interactive.cookies.map { it.name })
+            assertEquals(listOf("auth", "sid", "theme"), interactive.cookies.map { it.name })
         } finally {
             root.deleteRecursively()
         }
