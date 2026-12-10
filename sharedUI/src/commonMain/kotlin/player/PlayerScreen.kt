@@ -285,18 +285,22 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     )
     val panelOpen = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
     val panelHidden = fullscreen || s.theater
-    val sheetOpen = !multiPane && panelOpen && !panelHidden
+    // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
+    var desktopPanelOpen by remember { mutableStateOf(true) }
+    var lastMultiPane by remember { mutableStateOf(multiPane) }
+    // why: hide the supporting pane synchronously on the frame a two-pane window shrinks to one pane so SupportingPaneScaffold never mounts and disposes a transient levitated Popup before navigateBack runs
+    val collapsingToSinglePane = lastMultiPane && !multiPane
+    val sheetOpen = !multiPane && panelOpen && !panelHidden && !collapsingToSinglePane
     if (!panelHidden && s.drawerTab != null) {
         SideEffect { s.closeDrawer() }
     }
-    // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
-    var desktopPanelOpen by remember { mutableStateOf(true) }
     LaunchedEffect(multiPane) {
         if (!multiPane && panelOpen) {
             panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
         } else if (multiPane && desktopPanelOpen && !panelOpen) {
             panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
         }
+        lastMultiPane = multiPane
     }
     fun togglePanel() {
         val open = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
@@ -488,7 +492,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                     if (s.drawerTab != null) s.closeDrawer() else togglePanel()
                 }
                 // why: theater and fullscreen show the main pane only; on two panes Material always shows the supporting pane, so a closed panel is hidden here
-                val paneValue = if (panelHidden || (multiPane && !panelOpen)) MainOnly else panes.scaffoldValue
+                val paneValue = if (panelHidden || collapsingToSinglePane || (multiPane && !panelOpen)) MainOnly else panes.scaffoldValue
                 var sheetHeight by remember { mutableStateOf(Dp.Unspecified) }
                 val page = rememberScrollState()
                 val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)

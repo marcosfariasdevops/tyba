@@ -188,7 +188,7 @@ class PlayerHudTest {
 
         onNodeWithTag("hud-drawer-tab-queue").performClick()
         waitForIdle()
-        onNodeWithText("Clear queue").assertExists()
+        onNodeWithText("Clear played").assertExists()
 
         onNodeWithContentDescription("Close").performClick()
         waitForIdle()
