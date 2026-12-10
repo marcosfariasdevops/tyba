@@ -1002,6 +1002,7 @@ internal fun MediaCard(
     beside: List<CardFact>? = null,
     pinned: ByteArray? = null,
     copies: List<FeedItem> = emptyList(),
+    largeAvatar: Boolean = false,
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -1050,7 +1051,7 @@ internal fun MediaCard(
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm))
+                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp)
                     Column(Modifier.weight(1f)) {
                         TitleRow(shown.title)
                         if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1196,7 +1197,7 @@ internal fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, Sizes.avatar) }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size) } } }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list
@@ -1364,7 +1365,7 @@ internal fun MediaEntry(
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned, copies = copies,
-            beside = beside.takeUnless { layout.compact },
+            beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }
 }

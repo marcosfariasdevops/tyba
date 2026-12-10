@@ -1,17 +1,34 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/** #578: the compact Feed's channel strip orders by newest, filters inline on a tap and opens on a long press. */
+/** #578: the compact Feed's channel strip orders by newest, filters inline, scopes to groups, and single-column cards use 40dp avatars. */
 @OptIn(ExperimentalTestApi::class)
 class FeedChannelStripTest {
     private fun item(id: String, creator: String, name: String, at: Long) = FeedItem("s", id, creator, name, ContentType.VIDEO, id, "u", publishedAtMillis = at, fetchedAtMillis = at)
@@ -22,11 +39,24 @@ class FeedChannelStripTest {
     }
 
     @Test fun aTapSelectsTheChannelAndASecondTapClearsIt() = runDesktopComposeUiTest(1000, 800) {
-        var selected: String? = null
+        var selected by mutableStateOf<String?>(null)
         val channel = StripChannel("s", "c1", "Alice", null, 1)
         setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), selected, onSelect = { selected = it }, onOpen = {}, onAll = {}) } }
         onNodeWithText("Alice").performClick()
+        waitForIdle()
         assertEquals("s/c1", selected)
+        onNodeWithText("Alice").performClick()
+        waitForIdle()
+        assertEquals(null, selected)
+    }
+
+    @Test fun tappingAllCallsOnAll() = runDesktopComposeUiTest(1000, 800) {
+        var allCalled = false
+        val channel = StripChannel("s", "c1", "Alice", null, 1)
+        setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = {}, onAll = { allCalled = true }) } }
+        onNodeWithText("All").performClick()
+        waitForIdle()
+        assertTrue(allCalled)
     }
 
     @Test fun aLongPressOpensTheChannel() = runDesktopComposeUiTest(1000, 800) {
@@ -35,5 +65,65 @@ class FeedChannelStripTest {
         setContent { TestHost(testLibrary(), shell = testShell(expanded = true)) { FeedChannelStrip(listOf(channel), null, onSelect = {}, onOpen = { opened = it }, onAll = {}) } }
         onNodeWithText("Alice").performTouchInput { longClick() }
         assertEquals("c1", opened?.creatorId)
+    }
+
+    @Test fun compactFeedStripFiltersInlineAndScopesToActiveGroup() = runDesktopComposeUiTest(411, 891) {
+        val db = testDatabase()
+        val lib = testLibrary(db)
+        val now = System.currentTimeMillis()
+        val subAlpha = Subscription("rss", "c1", "Alpha")
+        val subBeta = Subscription("rss", "c2", "Beta")
+        runBlocking {
+            db.subscriptions().insertIgnore(listOf(subAlpha, subBeta))
+            db.feed().upsertAll(
+                listOf(
+                    FeedItem("rss", "v1", "c1", "Alpha", ContentType.VIDEO, "Alpha Video", "https://e/1", publishedAtMillis = now, fetchedAtMillis = now),
+                    FeedItem("rss", "v2", "c2", "Beta", ContentType.VIDEO, "Beta Video", "https://e/2", publishedAtMillis = now - 1_000, fetchedAtMillis = now),
+                ),
+            )
+            lib.createGroup("OnlyAlpha", members = listOf(subAlpha.key))
+        }
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                CompositionLocalProvider(LocalCompactWindow provides true) {
+                    FeedScreen(lib, onOpenSubscriptions = {})
+                }
+            }
+        }
+        waitUntil { onAllNodesWithTag("feed-channel-strip").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Beta").assertExists()
+        onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
+        onNode(hasContentDescription("Beta Video", substring = true)).assertExists()
+
+        onNodeWithText("Alpha").performClick()
+        waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("Alpha Video", substring = true)).assertExists()
+
+        onNodeWithText("Alpha").performClick()
+        waitUntil { onAllNodes(hasContentDescription("Beta Video", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+
+        if (onAllNodesWithText("OnlyAlpha").fetchSemanticsNodes().isEmpty()) {
+            onNodeWithTag("chips-more").performClick()
+            waitUntil { onAllNodesWithText("OnlyAlpha").fetchSemanticsNodes().isNotEmpty() }
+        }
+        onNodeWithText("OnlyAlpha").performClick()
+        waitUntil { onAllNodesWithText("Beta").fetchSemanticsNodes().isEmpty() }
+        onNodeWithText("Alpha").assertExists()
+    }
+
+    @Test fun cardAvatarIs40DpOnSingleColumnAnd28DpOnMultiColumn() = runDesktopComposeUiTest(1000, 800) {
+        val lib = testLibrary()
+        val item = PlayItem("s", "v", ContentType.VIDEO, "T", "https://e/v", creatorId = "c", creatorName = "Alice")
+        var singleColumn by mutableStateOf(true)
+        setContent {
+            TestHost(lib, shell = testShell(expanded = true)) {
+                MediaCard(item, onClick = {}, creatorAvatar = CreatorAvatar(null), largeAvatar = singleColumn)
+            }
+        }
+        onNodeWithTag("card-avatar").assertWidthIsEqualTo(Sizes.avatar)
+        singleColumn = false
+        waitForIdle()
+        onNodeWithTag("card-avatar").assertWidthIsEqualTo(28.dp)
     }
 }
