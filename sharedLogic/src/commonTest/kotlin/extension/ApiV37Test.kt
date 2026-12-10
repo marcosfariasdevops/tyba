@@ -11,9 +11,9 @@ import kotlin.test.assertFailsWith
 
 class ApiV37Test {
     @Test fun minApi() {
-        assertEquals("1.37.0", API_VERSION)
-        requireLoadable(manifest(minApi = "1.37.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.38.0")) }
+        assertEquals("1.38.0", API_VERSION)
+        requireLoadable(manifest(minApi = "1.38.0"))
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.39.0")) }
     }
 
     @Test fun creatorsDeserializeOnItemAndPost() {

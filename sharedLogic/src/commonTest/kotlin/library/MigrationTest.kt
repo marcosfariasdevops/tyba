@@ -444,4 +444,16 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v43To44AddsThumbnailVariantsWithAnEmptyDefault() = runBlocking<Unit> {
+        val file = fileAt(43) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val item = db.feed().observe().first().single()
+        assertEquals(emptyList(), item.thumbnailVariants)
+        db.close()
+        file.delete()
+    }
 }
