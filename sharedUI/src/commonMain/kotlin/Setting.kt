@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReaderOrientationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReuseHeadersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SkipReadPref
@@ -596,6 +597,7 @@ internal class Setting private constructor(
         val dlsetRules = add(SettingsSection.ARCHIVE, Res.string.dlset_rules, Res.string.dlset_rules_hint)
         val dlsetRemoved = add(SettingsSection.ARCHIVE, Res.string.dlset_removed_title, searchOnly = Res.string.dlset_removed_hint)
         val dlsetQuality = add(SettingsSection.MANUAL, Res.string.dlset_quality, Res.string.dlset_quality_hint, pref = DownloadQualityPref)
+        val dlsetSaveVariants = add(SettingsSection.MANUAL, Res.string.dlset_save_variants, Res.string.dlset_save_variants_hint, pref = SaveThumbnailVariantsPref)
         val dlsetAhead = add(SettingsSection.CHAPTERS, Res.string.dlset_ahead, Res.string.dlset_ahead_hint, pref = DownloadAheadPref)
         val dlsetDeleteRead = add(SettingsSection.CHAPTERS, Res.string.dlset_delete_read, Res.string.dlset_delete_read_hint, pref = DeleteReadPref)
         val dlsetLocation = add(SettingsSection.LOCATION, Res.string.dlset_location)

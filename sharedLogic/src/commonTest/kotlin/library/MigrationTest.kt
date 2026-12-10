@@ -445,6 +445,17 @@ class MigrationTest {
         file.delete()
     }
 
+    @Test fun v45To46AddsStoredThumbnails() = runBlocking<Unit> {
+        val file = fileAt(45) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        db.storedThumbnails().upsertAll(listOf(StoredThumbnail("rss", "i", "a", byteArrayOf(1, 2), 3)))
+        assertEquals(listOf("a"), db.storedThumbnails().observe("rss", "i").first().map { it.variantId })
+        db.close()
+        file.delete()
+    }
+
     @Test fun v44To45AddsPinnedThumbnails() = runBlocking<Unit> {
         val file = fileAt(44) {
             execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
