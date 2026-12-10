@@ -169,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
@@ -953,7 +954,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         val name = n.item.creatorName
         if (name != null) {
             ListItem(
-                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
+                headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
                 supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
                 leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
                 trailingContent = toggle,
