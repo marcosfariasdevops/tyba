@@ -237,6 +237,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay

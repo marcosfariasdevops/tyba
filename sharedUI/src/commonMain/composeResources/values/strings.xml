@@ -56,5 +56,5 @@
     <string name="thumbnails_title">Thumbnails</string>
     <string name="thumbnails_pin">Pin</string>
     <string name="thumbnails_pinned">Pinned</string>
-    <string name="thumbnails_reset">Use the source\'s image</string>
+    <string name="thumbnails_reset">Use the source image</string>
 </resources>
