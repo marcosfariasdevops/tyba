@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -132,7 +134,7 @@ internal fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { ent
 
 /** The line under an item's title: an entry names its series and place, anything else its creator. */
 @Composable
-internal fun creatorLine(item: PlayItem): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.creatorName
+internal fun creatorLine(item: PlayItem): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.creatorChannels().channelLabel().ifEmpty { null }
 
 /** "p. 8/20" for a comic chapter read part way, from its history row (ADR 0069); null for anything else. */
 @Composable

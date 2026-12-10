@@ -18,9 +18,9 @@ class ApiV36Test {
     private suspend fun rt(code: String) = ExtensionRuntime.load(VerifiedExtension(manifest(minApi = "1.17.0"), code), { error("no http") }, MemoryStore())
 
     @Test fun minApi() {
-        assertEquals("1.36.0", API_VERSION)
-        requireLoadable(manifest(minApi = "1.36.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.37.0")) }
+        assertEquals("1.37.0", API_VERSION)
+        requireLoadable(manifest(minApi = "1.37.0"))
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.38.0")) }
     }
 
     @Test fun resolveHandleReturnsTargetOrNullWithoutMinApiBump() = runTest {

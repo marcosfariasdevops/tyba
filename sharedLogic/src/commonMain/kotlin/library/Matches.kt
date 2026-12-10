@@ -84,6 +84,9 @@ public interface MatchDao {
     public suspend fun deleteAll()
 }
 
+/** The other copies of an item over its media links (ADR 0071), for the channel list (ADR 0154). */
+public suspend fun Library.channelCopies(source: String, itemId: String): List<FeedItem> = db.matches().copiesOf(source, itemId)
+
 /**
  * Matched items by their key and groups, for the "also on" icons, Play on and one copy per video or entry in a list. Built from every media
  * link's rows (the Feed's view, [matchIndex]) or from one link's ([matchIndex] with a link id); an item may be in several groups.

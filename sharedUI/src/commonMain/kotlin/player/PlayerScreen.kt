@@ -161,6 +161,7 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
@@ -168,6 +169,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemBrightnessPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -190,6 +193,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
@@ -215,6 +219,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
@@ -919,6 +924,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
+    // why: a multi-channel item opens the channel list instead of jumping to the primary (ADR 0154)
+    var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
             Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -938,11 +945,16 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         }
         // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val openChannel = creatorLink(n.item)
+        val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
+        val openChannel = if (targets.size > 1) {
+            { channelsDialog = targets }
+        } else {
+            creatorLink(n.item)
+        }
         val name = n.item.creatorName
         if (name != null) {
             ListItem(
-                headlineContent = { Text(name, style = MaterialTheme.typography.titleSmall) },
+                headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
                 supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
                 leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar) },
                 trailingContent = toggle,
@@ -957,6 +969,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 toggle()
             }
         }
+        channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
         // why: ADR 0148, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(

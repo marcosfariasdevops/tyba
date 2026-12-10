@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemStats
@@ -30,7 +31,32 @@ public data class PlayItem(
     val unavailable: String? = null,
     /** The sizes of [thumbnail] (API 1.16.0); stored on every row made from it. */
     override val thumbnails: List<SizedImage> = emptyList(),
+    /** Every channel the item credits (API 1.37.0), the primary [creatorId]/[creatorName] among them; empty: the single creator. */
+    override val creators: List<CreatorRef> = emptyList(),
 ) : ItemRow
+
+/** The channels to show for this item: [creators] when the source gave them, else its single [creatorId]/[creatorName]; empty when it names none. */
+public fun PlayItem.creatorChannels(): List<CreatorRef> = creators.ifEmpty {
+    creatorId?.let { listOf(CreatorRef(it, creatorName.orEmpty())) }.orEmpty()
+}
+
+/** A label for a list of channels: empty for none, the name for one, `A & B` for two and `A +N` for more. */
+public fun List<CreatorRef>.channelLabel(): String = when (size) {
+    0 -> ""
+    1 -> first().name
+    2 -> "${this[0].name} & ${this[1].name}"
+    else -> "${first().name} +${size - 1}"
+}
+
+/** A channel an item can open, with the source it lives on (ADR 0154): the item's own source or a copy's. */
+public data class ChannelTarget(val source: String, val creator: CreatorRef)
+
+/** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */
+public fun channelTargets(source: String, creators: List<CreatorRef>, copies: List<FeedItem> = emptyList()): List<ChannelTarget> = (creators.map { ChannelTarget(source, it) } + copies.map { ChannelTarget(it.source, CreatorRef(it.creatorId, it.creatorName)) })
+    .distinctBy { it.source to it.creator.id }
+
+/** [channelTargets] for this item, its single creator as the fallback. */
+public fun PlayItem.channelTargets(copies: List<FeedItem> = emptyList()): List<ChannelTarget> = channelTargets(source, creatorChannels(), copies)
 
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
 

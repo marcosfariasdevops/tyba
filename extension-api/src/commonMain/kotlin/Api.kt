@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.36.0"
+public const val API_VERSION: String = "1.37.0"
 
 @Serializable
 public enum class Capability {
@@ -371,6 +371,7 @@ public data class ItemStats(
  * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
  * means unavailable without a reason), and a null value means it can open. The host keeps an unavailable entry in the list, marks it and never opens it.
  * API 1.35.0: [narrators] are the people who read an audiobook aloud, shown next to its author ([creator]); empty when the source does not say.
+ * API 1.37.0: [creators] are every channel the source credits (a collaboration video's co-authors), the primary [creator] among them; empty means use [creator].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -380,6 +381,8 @@ public data class Item(
     val title: String,
     val url: String,
     val creator: CreatorRef? = null,
+    /** Every channel the source credits (API 1.37.0), the primary [creator] among them; empty means use [creator]. */
+    val creators: List<CreatorRef> = emptyList(),
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
@@ -680,6 +683,8 @@ public data class Post(
     val id: String,
     val url: String,
     val creator: CreatorRef? = null,
+    /** Every channel the source credits (API 1.37.0), the primary [creator] among them; empty means use [creator]. */
+    val creators: List<CreatorRef> = emptyList(),
     val text: String = "",
     val publishedAtMillis: Long? = null,
     val images: List<String> = emptyList(),
