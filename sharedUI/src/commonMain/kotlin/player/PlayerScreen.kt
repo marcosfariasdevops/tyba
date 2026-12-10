@@ -21,15 +21,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,48 +35,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.BrightnessMedium
-import androidx.compose.material.icons.filled.ClosedCaption
-import androidx.compose.material.icons.filled.ClosedCaptionOff
 import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.SpeakerNotesOff
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -87,14 +62,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.DockedEdge
@@ -131,7 +103,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -153,7 +124,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -176,12 +146,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookmarksOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
@@ -235,37 +205,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ask_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_brightness
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_collapsed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_hide
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_description_show
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_exit_fullscreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_fullscreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_live
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_mute
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_no_description
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_open_chapters
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pause
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_pip
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_play
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_previous
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_hide
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_read_by
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_screenshot_saved
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_seek_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_seek_forward
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_skipped
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_chapter_label
@@ -273,18 +228,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_timer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stats
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_theater
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_through
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
-import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -334,6 +286,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val panelOpen = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
     val panelHidden = fullscreen || s.theater
     val sheetOpen = !multiPane && panelOpen && !panelHidden
+    LaunchedEffect(panelHidden) {
+        if (!panelHidden) s.closeDrawer()
+    }
     // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
     var desktopPanelOpen by remember { mutableStateOf(true) }
     LaunchedEffect(multiPane) {
@@ -366,7 +321,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         focus.requestFocus()
         onDispose {}
     }
-    DisposableEffect(playing, s.menu, s.controlsFocused) {
+    DisposableEffect(playing, s.menu, s.drawerTab, s.controlsFocused) {
         s.syncAutoHide(playing)
         onDispose {}
     }
@@ -378,7 +333,13 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         .onPreviewKeyEvent { e ->
             s.poke()
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
-                if (sheetOpen) togglePanel() else s.collapse()
+                if (s.drawerTab != null) {
+                    s.closeDrawer()
+                } else if (sheetOpen) {
+                    togglePanel()
+                } else {
+                    s.collapse()
+                }
                 true
             } else {
                 false
@@ -425,7 +386,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             .pointerInput(Unit) {
                                 detectTapGestures(
                                     onDoubleTap = { at -> s.doubleTap(forward = at.x > size.width / 2, seekGesture = gestures.on(Gesture.DOUBLE_TAP_SEEK)) },
-                                    onTap = { s.tap() },
+                                    onTap = { if (s.drawerTab != null) s.closeDrawer() else s.tap() },
                                 )
                             },
                     ) {
@@ -450,25 +411,59 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             if (s.showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
                         }
                         AnimatedVisibility(
-                            s.controlsShown || !playing,
+                            s.controlsShown || !playing || s.drawerTab != null,
                             Modifier.fillMaxSize(),
                             enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
                             exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
                         ) {
                             if (n != null) {
                                 Controls(
-                                    n, es, comments, multiPane, fullscreen, n.error != null, s.menu, { s.menu = it }, s.theater, panelOpen,
-                                    onCollapse = s::collapse, onTheater = s::toggleTheater,
+                                    player = player,
+                                    n = n,
+                                    es = es,
+                                    comments = comments,
+                                    wide = multiPane,
+                                    fullscreen = fullscreen,
+                                    failed = n.error != null,
+                                    menu = s.menu,
+                                    setMenu = { s.menu = it },
+                                    theater = s.theater,
+                                    panelOpen = panelOpen,
+                                    drawerTab = s.drawerTab,
+                                    lastDrawerTab = s.lastDrawerTab,
+                                    showRemainingTime = s.showRemainingTime,
+                                    onToggleRemainingTime = s::toggleRemainingTime,
+                                    onCollapse = s::collapse,
+                                    onTheater = s::toggleTheater,
                                     onFullscreen = s::toggleFullscreen,
                                     onPip = platform.windowMode::enterPictureInPicture,
-                                    onPanel = ::togglePanel, onChapterSeek = { if (panelOpen) s.showChapters() },
-                                    bookmarks = bookmarks, onBookmark = s::addBookmark,
-                                    onShoot = s::shoot, onStats = s::toggleStats, onFocusWithin = { s.controlsFocused = it }, controller = controller, scope = scope,
+                                    onPanel = ::togglePanel,
+                                    onChapterSeek = {
+                                        if (panelHidden) {
+                                            if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
+                                        } else if (panelOpen) {
+                                            s.showChapters()
+                                        }
+                                    },
+                                    bookmarks = bookmarks,
+                                    onBookmark = s::addBookmark,
+                                    onShoot = s::shoot,
+                                    onStats = s::toggleStats,
+                                    onFocusWithin = { s.controlsFocused = it },
+                                    controller = controller,
+                                    scope = scope,
                                     centerPlay = s.touch,
                                     onChapters = {
-                                        s.showChapters()
-                                        if (!panelOpen) togglePanel()
+                                        if (panelHidden) {
+                                            s.openDrawer(PlayerDrawerTab.CHAPTERS)
+                                        } else {
+                                            s.showChapters()
+                                            if (!panelOpen) togglePanel()
+                                        }
                                     },
+                                    onOpenDrawer = s::openDrawer,
+                                    onToggleDrawer = s::toggleDrawer,
+                                    onCloseDrawer = s::closeDrawer,
                                 )
                             }
                         }
@@ -487,7 +482,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
                 val latest = rememberUpdatedState(drawVideo)
                 val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
-                BackHandler(enabled = sheetOpen) { togglePanel() }
+                BackHandler(enabled = sheetOpen || s.drawerTab != null) {
+                    if (s.drawerTab != null) s.closeDrawer() else togglePanel()
+                }
                 // why: theater and fullscreen show the main pane only; on two panes Material always shows the supporting pane, so a closed panel is hidden here
                 val paneValue = if (panelHidden || (multiPane && !panelOpen)) MainOnly else panes.scaffoldValue
                 var sheetHeight by remember { mutableStateOf(Dp.Unspecified) }
@@ -621,7 +618,8 @@ private suspend fun SnackbarHostState.show(s: PlayerSnack) {
 
 @Composable
 private fun Controls(
-    n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying,
+    player: PlayerUi,
+    n: NowPlaying,
     es: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState,
     comments: CommentsUi,
     wide: Boolean,
@@ -631,6 +629,10 @@ private fun Controls(
     setMenu: (Menu?) -> Unit,
     theater: Boolean,
     panelOpen: Boolean,
+    drawerTab: PlayerDrawerTab?,
+    lastDrawerTab: PlayerDrawerTab,
+    showRemainingTime: Boolean,
+    onToggleRemainingTime: () -> Unit,
     onCollapse: () -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
@@ -642,16 +644,19 @@ private fun Controls(
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
-    controller: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController,
-    scope: kotlinx.coroutines.CoroutineScope,
+    controller: PlayerController,
+    scope: CoroutineScope,
     centerPlay: Boolean,
     onChapters: () -> Unit,
+    onOpenDrawer: (PlayerDrawerTab) -> Unit,
+    onToggleDrawer: (PlayerDrawerTab) -> Unit,
+    onCloseDrawer: () -> Unit,
 ) {
     val chapters = n.chapters
-    val library = LocalPlayerUi.current.library
+    val library = player.library
     val segmentColors by remember(library) { library.segmentColors() }.collectAsState(emptyMap())
     val c = controller.controls.collectAsState().value ?: controlState(n, es)
-    val frames = LocalPlayerUi.current.platform.frames
+    val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
     val loop by controller.loop.collectAsState()
@@ -674,14 +679,16 @@ private fun Controls(
     val translations = c.translations
     val heights = c.qualityHeights
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(Res.string.pickers_auto)
+    val overlayDrawerAvailable = fullscreen || theater
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
-            // why: ADR 0051, the bar's own width class: compact moves captions and options up beside the title and drops volume (a phone has its buttons), medium shows the mute button, expanded adds the slider
+            // why: ADR 0051, the bar's own width class: compact moves captions and options to the top-right pill and drops volume
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
             val showVolume = barClass.atLeastMedium
             val volumeSlider = barClass.atLeastExpanded
-            // why: ADR 0056, the bar keeps what a viewer reaches for while watching; every other setting is one row of the options menu, a sheet on touch and on a compact bar
+            val inset = if (narrow || maxHeight < 480.dp) Spacing.sm else Spacing.md
+            // why: ADR 0056 & 0159, the bar keeps what a viewer reaches for while watching; every other setting is in Options (menu/sheet or overlay drawer)
             val optionRows = buildList {
                 options.forEach { row ->
                     if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
@@ -718,157 +725,120 @@ private fun Controls(
                 if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(Res.string.player_screenshot), onShoot))
                 add(OptRow.Act(Icons.Default.Info, stringResource(Res.string.player_stats), onStats))
             }
-            val pickers: @Composable () -> Unit = {
-                if (c.subtitlesMenu) {
-                    Box {
-                        Tip(stringResource(Res.string.player_subtitles)) {
-                            IconButton({ setMenu(Menu.Subtitles) }) {
-                                Icon(if (es.selectedSubtitle != null) Icons.Default.ClosedCaption else Icons.Default.ClosedCaptionOff, stringResource(Res.string.player_subtitles))
-                            }
-                        }
-                        SubtitleMenu(
-                            menu == Menu.Subtitles,
-                            { setMenu(null) },
-                            es.subtitleTracks,
-                            es.selectedSubtitle,
-                            controller::selectSubtitle,
-                            onTranslate = if (translations.isEmpty()) null else ({ setMenu(Menu.Translate) }),
-                        )
-                        TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
-                    }
-                }
-                Box {
-                    Tip(stringResource(Res.string.player_settings)) { IconButton({ setMenu(Menu.Settings) }) { Icon(Icons.Default.Settings, stringResource(Res.string.player_settings)) } }
-                    PlayerOptions(menu == Menu.Settings, { setMenu(null) }, sheet = centerPlay || narrow, optionRows)
-                }
+            HudTopChrome(
+                n = n,
+                fullscreen = fullscreen,
+                narrow = narrow,
+                failed = failed,
+                inset = inset,
+                onCollapse = onCollapse,
+                pickers = {
+                    HudPickers(
+                        c = c,
+                        es = es,
+                        n = n,
+                        translations = translations,
+                        overlayDrawerAvailable = overlayDrawerAvailable,
+                        menu = menu,
+                        setMenu = setMenu,
+                        optionRows = optionRows,
+                        sheetOptions = centerPlay || narrow,
+                        controller = controller,
+                        onToggleDrawer = onToggleDrawer,
+                    )
+                },
+                modifier = Modifier.align(Alignment.TopStart),
+            )
+            // why: on touch or compact widths the bottom capsule drops transport buttons, so play/prev/next sit centered over the video
+            if ((centerPlay || narrow) && !failed && !n.loading && !es.buffering && drawerTab == null) {
+                HudCenterTransport(es.playing, controller, Modifier.align(Alignment.Center))
             }
-            Row(
-                Modifier.align(Alignment.TopStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-                    // why: the bar only swallows clicks meant for the video under it; its background is no target, so it keeps the arrow
-                    .pointerHoverIcon(PointerIcon.Default)
-                    .pointerInput(Unit) { detectTapGestures {} }
-                    // why: the row sits on the video's top edge; without an inset the collapse button and title touch the player's corner
-                    .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // why: ADR 0073, the back arrow sits before the title on the video's bar; in fullscreen it is the collapse arrow, as the page is not in sight
-                Tip(stringResource(if (fullscreen) Res.string.player_collapse else Res.string.nav_back)) {
-                    IconButton(onCollapse) {
-                        if (fullscreen) {
-                            Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.player_collapse))
-                        } else {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back))
-                        }
-                    }
-                }
-                Text(rememberBranded(n.item).title, Modifier.weight(1f).semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (fullscreen) PlayerActions(n, compact = true)
-                if (narrow && !failed) pickers()
-            }
-            // why: on touch the bar's buttons are small targets, so play and pause also sit in the middle, where the thumb taps; the spinner takes that spot while loading
-            if (centerPlay && !failed && !n.loading && !es.buffering) {
-                Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                    Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }, Modifier.size(IconButtonDefaults.mediumContainerSize())) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous), Modifier.size(36.dp)) } }
-                    Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
-                        // why: the one control the thumb aims for over moving video; 72dp sits between the 56dp skips and the 96dp large token, which would cover too much of a phone's picture
-                        IconButton({ controller.togglePlay() }, Modifier.padding(horizontal = 24.dp).size(72.dp).background(Color(0x66000000), CircleShape)) {
-                            if (es.playing) {
-                                Icon(Icons.Default.Pause, stringResource(Res.string.player_pause), Modifier.size(48.dp))
-                            } else {
-                                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play), Modifier.size(48.dp))
-                            }
-                        }
-                    }
-                    Tip(stringResource(Res.string.player_next)) { IconButton({ controller.perform(PlayerAction.Next) }, Modifier.size(IconButtonDefaults.mediumContainerSize())) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next), Modifier.size(36.dp)) } }
-                }
+            if (overlayDrawerAvailable && !failed) {
+                HudSideDrawer(
+                    drawerTab = drawerTab,
+                    maxWidth = maxWidth,
+                    maxHeight = maxHeight,
+                    n = n,
+                    es = es,
+                    c = c,
+                    chapters = chapters,
+                    translations = translations,
+                    optionRows = optionRows,
+                    library = library,
+                    onSelectTab = onOpenDrawer,
+                    onClose = onCloseDrawer,
+                    onOpenTranslate = { setMenu(Menu.Translate) },
+                    onSelectSubtitle = controller::selectSubtitle,
+                    onSeek = { ms ->
+                        if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
+                        controller.seekTo(ms)
+                    },
+                    onPlayQueue = { scope.launch { library.playFromQueue(it.id)?.let(player::open) } },
+                )
             }
             if (!failed) {
-                Column(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                        // why: a click between the bar's buttons is aimed at the bar, so it neither pauses nor hides the controls; no target, so the arrow
-                        .pointerHoverIcon(PointerIcon.Default)
-                        .pointerInput(Unit) { detectTapGestures {} }
-                        .padding(start = 8.dp, end = 8.dp, top = 32.dp),
-                ) {
-                    SeekBar(
-                        es.positionMillis, es.durationMillis, es.bufferedMillis, chapters, n.segments,
-                        onSeek = { ms ->
-                            if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
-                            controller.seekTo(ms)
-                        }, seekableStartMillis = es.seekableStartMillis, segmentColors = segmentColors,
-                        marks = bookmarks.map { it.positionMillis },
-                        comments = if (c.live) emptyList() else timedBelow,
-                        preview = preview.takeIf { !c.live },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Tip(stringResource(Res.string.player_previous)) { IconButton({ controller.perform(PlayerAction.Previous) }) { Icon(Icons.Default.SkipPrevious, stringResource(Res.string.player_previous)) } }
-                        Tip(stringResource(if (es.playing) Res.string.player_pause else Res.string.player_play)) {
-                            IconButton({ controller.togglePlay() }) {
-                                if (es.playing) {
-                                    Icon(Icons.Default.Pause, stringResource(Res.string.player_pause))
-                                } else {
-                                    Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_play))
-                                }
-                            }
-                        }
-                        Tip(stringResource(Res.string.player_next)) { IconButton({ controller.perform(PlayerAction.Next) }) { Icon(Icons.Default.SkipNext, stringResource(Res.string.player_next)) } }
-                        if (showVolume) VolumeControl(c, controller, slider = volumeSlider)
-                        if (c.live) {
-                            FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(Res.string.player_live)) }, Modifier.padding(start = 8.dp))
+                val panelIndicatorOpen = if (overlayDrawerAvailable) drawerTab != null else panelOpen
+                val handlePanel = {
+                    if (overlayDrawerAvailable) {
+                        val target = if (lastDrawerTab == PlayerDrawerTab.CHAPTERS && chapters.isEmpty()) {
+                            PlayerDrawerTab.QUEUE
+                        } else if (lastDrawerTab == PlayerDrawerTab.SUBTITLES && !c.subtitlesMenu) {
+                            PlayerDrawerTab.QUEUE
                         } else {
-                            Text(formatTime(es.positionMillis) + " / " + formatTime(es.durationMillis ?: 0), Modifier.padding(start = 8.dp), maxLines = 1)
+                            lastDrawerTab
                         }
-                        if (sleep != SleepState.Off) {
-                            Text(
-                                sleepLabel,
-                                Modifier.padding(start = 8.dp).semantics { contentDescription = sleepDescription },
-                                maxLines = 1,
-                            )
-                        }
-                        chapterAt(es.positionMillis, chapters)?.let {
-                            val open = stringResource(Res.string.player_open_chapters)
-                            Box(Modifier.weight(1f)) {
-                                // why: the default button is 40dp tall, 14sp and primary-coloured; the bar's time text and icon buttons are 48dp, body-sized and in the content colour
-                                TextButton(
-                                    onChapters,
-                                    Modifier.padding(start = 4.dp).heightIn(min = 48.dp).semantics {
-                                        onClick(open) {
-                                            onChapters()
-                                            true
-                                        }
-                                    },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-                                    contentPadding = PaddingValues(horizontal = 8.dp),
-                                ) {
-                                    Text(it.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = LocalTextStyle.current)
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                                }
-                            }
-                        } ?: Spacer(Modifier.weight(1f))
-                        if (!narrow) pickers()
-                        Tip(stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show)) {
-                            IconButton(onPanel) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ViewSidebar,
-                                    stringResource(if (panelOpen) Res.string.player_queue_hide else Res.string.player_queue_show),
-                                )
-                            }
-                        }
-                        if (!n.audioOnly) Tip(stringResource(Res.string.player_pip)) { IconButton(onPip) { Icon(Icons.Default.PictureInPictureAlt, stringResource(Res.string.player_pip)) } }
-                        Tip(stringResource(if (fullscreen) Res.string.player_exit_fullscreen else Res.string.player_fullscreen)) {
-                            IconButton(onFullscreen) {
-                                if (fullscreen) {
-                                    Icon(Icons.Default.FullscreenExit, stringResource(Res.string.player_exit_fullscreen))
-                                } else {
-                                    Icon(Icons.Default.Fullscreen, stringResource(Res.string.player_fullscreen))
-                                }
-                            }
-                        }
+                        onToggleDrawer(target)
+                    } else {
+                        onPanel()
                     }
                 }
+                HudBottomCapsule(
+                    n = n,
+                    es = es,
+                    c = c,
+                    chapters = chapters,
+                    segmentColors = segmentColors,
+                    bookmarks = bookmarks,
+                    timedBelow = timedBelow,
+                    preview = preview,
+                    narrow = narrow,
+                    showVolume = showVolume,
+                    volumeSlider = volumeSlider,
+                    showRemainingTime = showRemainingTime,
+                    onToggleRemainingTime = onToggleRemainingTime,
+                    sleep = sleep,
+                    sleepLabel = sleepLabel,
+                    sleepDescription = sleepDescription,
+                    fullscreen = fullscreen,
+                    panelOpen = panelIndicatorOpen,
+                    inset = inset,
+                    controller = controller,
+                    onChapterSeek = onChapterSeek,
+                    onChapters = onChapters,
+                    onPanel = handlePanel,
+                    onPip = onPip,
+                    onFullscreen = onFullscreen,
+                    pickers = {
+                        if (!narrow) {
+                            HudPickers(
+                                c = c,
+                                es = es,
+                                n = n,
+                                translations = translations,
+                                overlayDrawerAvailable = overlayDrawerAvailable,
+                                menu = menu,
+                                setMenu = setMenu,
+                                optionRows = optionRows,
+                                sheetOptions = centerPlay || narrow,
+                                controller = controller,
+                                onToggleDrawer = onToggleDrawer,
+                            )
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
             }
+            TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
         }
     }
 }
@@ -909,28 +879,6 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(Color.White))
         }
         Icon(icon, null, tint = Color.White)
-    }
-}
-
-@Composable
-private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean) {
-    Tip(stringResource(if (c.muted) Res.string.player_unmute else Res.string.player_mute)) {
-        IconButton(controller::toggleMute) {
-            if (c.muted) {
-                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(Res.string.player_unmute))
-            } else {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_mute))
-            }
-        }
-    }
-    if (slider) {
-        val label = stringResource(Res.string.player_volume)
-        Slider(
-            c.volume,
-            controller::setVolume,
-            Modifier.width(96.dp).semantics { contentDescription = label },
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White),
-        )
     }
 }
 
