@@ -1,9 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -13,14 +23,22 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -54,6 +72,38 @@ class PlayerPanesTest {
             }
         }
         waitForIdle()
+    }
+
+    private fun SkikoComposeUiTest.resizablePlayer(widthState: () -> Int, heightDp: Int = 900, panelWidthIndex: Int = 1): Library {
+        val library = testLibrary()
+        library.set(PlayerPanelWidthPref, panelWidthIndex)
+        setContent {
+            val baseWindow = LocalWindowInfo.current
+            val density = LocalDensity.current.density
+            val w = widthState()
+            val resizedWindow = remember(baseWindow, w, heightDp, density) {
+                object : WindowInfo by baseWindow {
+                    override val containerSize: IntSize = IntSize((w * density).roundToInt(), (heightDp * density).roundToInt())
+                    override val containerDpSize: DpSize = DpSize(w.dp, heightDp.dp)
+                }
+            }
+            CompositionLocalProvider(LocalWindowInfo provides resizedWindow) {
+                Box(Modifier.width(w.dp).height(heightDp.dp)) {
+                    TestHost(library, desktop = true) {
+                        ui = LocalPlayerUi.current
+                        DisposableEffect(Unit) {
+                            ui.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"))
+                            ui.platform.engine.pause()
+                            ui.expanded = true
+                            onDispose {}
+                        }
+                        ExpandedPlayer(ui, titleBar = false)
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        return library
     }
 
     private fun SkikoComposeUiTest.panelButton(open: Boolean) = onNodeWithContentDescription(if (open) "Hide panel" else "Show panel")
@@ -106,5 +156,40 @@ class PlayerPanesTest {
         onNodeWithTag("player-pane-handle").assertIsNotDisplayed()
         theater()
         onNodeWithTag("player-panel").assertExists()
+    }
+
+    @Test fun restoresAnchoredPanelWidthAndPrefAfterTwoPaneClamp() = runDesktopComposeUiTest(1400, 900) {
+        var widthDp by mutableIntStateOf(1400)
+        val library = resizablePlayer({ widthDp })
+        val initialMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
+        val initialPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
+        widthDp = 900
+        waitForIdle()
+        widthDp = 1400
+        waitForIdle()
+        val restoredMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
+        val restoredPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
+        assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
+        assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
+        assertEquals(1, library.pref(PlayerPanelWidthPref))
+    }
+
+    @Test fun restoresSidePanelAfterCrossingBelowTwoPaneBreakpoint() = runDesktopComposeUiTest(1300, 900) {
+        var widthDp by mutableIntStateOf(1300)
+        val library = resizablePlayer({ widthDp })
+        val initialMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
+        val initialPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
+        widthDp = 600
+        waitForIdle()
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        widthDp = 1300
+        waitForIdle()
+        onNodeWithTag("player-panel").assertExists()
+        val restoredMain = onNodeWithTag("player-main-pane").fetchSemanticsNode().boundsInRoot
+        val restoredPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
+        assertTrue(restoredPanel.left >= restoredMain.right, "panel at ${restoredPanel.left}, expected right of ${restoredMain.right}")
+        assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
+        assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
+        assertEquals(1, library.pref(PlayerPanelWidthPref))
     }
 }

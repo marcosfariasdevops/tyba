@@ -32,9 +32,14 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,6 +103,25 @@ internal fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, ta
     )
 }
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+private fun RestoreAnchorOnResize(
+    expansion: PaneExpansionState,
+    widthPx: Int,
+    twoPane: Boolean,
+    preferredAnchor: PaneExpansionAnchor? = null,
+    onSettledWidth: (Int) -> Unit = {},
+) {
+    // why: Material's PaneExpansionState clamps pixel widths when a window shrinks and keeps the clamped width when it widens back
+    LaunchedEffect(expansion, widthPx, twoPane, preferredAnchor) {
+        if (!twoPane || widthPx <= 0) return@LaunchedEffect
+        val target = preferredAnchor ?: expansion.currentAnchor
+        if (target != null) expansion.animateTo(target)
+        withFrameNanos {}
+        onSettledWidth(widthPx)
+    }
+}
+
 /**
  * The one supporting-pane scaffold (ADR 0048, 0059): [main] with [side] beside it as a pane, snapping to [SidePaneAnchors] and resized by
  * [PaneDragHandle]. The caller picks the [directive] and the [value] that decides which panes show; [value] also keys the expansion state. Panes are
@@ -115,13 +139,18 @@ internal fun SidePaneScaffold(
     sideModifier: @Composable PaneScaffoldScope.() -> Modifier = { Modifier.preferredWidth(Sizes.sidePanel) },
     sideDragToResize: (@Composable (DragToResizeState) -> Unit)? = null,
     expansion: PaneExpansionState = rememberPaneExpansionState(keyProvider = value, anchors = SidePaneAnchors),
+    preferredAnchor: PaneExpansionAnchor? = null,
+    onSettledWidth: (Int) -> Unit = {},
     main: @Composable () -> Unit,
     side: @Composable () -> Unit,
 ) {
+    var widthPx by remember { mutableIntStateOf(0) }
+    val twoPane = directive.maxHorizontalPartitions > 1 && value.primary == PaneAdaptedValue.Expanded && value.secondary == PaneAdaptedValue.Expanded
+    RestoreAnchorOnResize(expansion, widthPx, twoPane, preferredAnchor, onSettledWidth)
     SupportingPaneScaffold(
         directive = directive,
         value = value,
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { widthPx = it.width },
         mainPane = { AnimatedPane(Modifier.testTag("$tag-main-pane")) { main() } },
         supportingPane = {
             AnimatedPane(sideModifier().then(if (sideTag != null) Modifier.testTag(sideTag) else Modifier), dragToResizeHandle = sideDragToResize) { side() }
@@ -231,6 +260,9 @@ internal fun <K : Any> ListDetail(
     if (selected != null) last.value = selected
     val shown = selected ?: if (twoPane) null else last.value
     val back: (() -> Unit)? = if (twoPane) null else ({ onSelect(null) })
+    val expansion = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = anchors)
+    var widthPx by remember { mutableIntStateOf(0) }
+    RestoreAnchorOnResize(expansion, widthPx, twoPane)
     ListDetailPaneScaffold(
         directive = directive,
         scaffoldState = navigator.scaffoldState,
@@ -244,8 +276,8 @@ internal fun <K : Any> ListDetail(
                 BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back)) }
             }
         },
-        paneExpansionState = rememberPaneExpansionState(keyProvider = navigator.scaffoldValue, anchors = anchors),
+        paneExpansionState = expansion,
         paneExpansionDragHandle = { state -> PaneDragHandle(state, tag) },
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { widthPx = it.width },
     )
 }

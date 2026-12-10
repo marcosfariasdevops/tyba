@@ -116,6 +116,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -145,6 +146,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -332,7 +334,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val panelOpen = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
     val panelHidden = fullscreen || s.theater
     val sheetOpen = !multiPane && panelOpen && !panelHidden
+    // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
+    var desktopPanelOpen by remember { mutableStateOf(true) }
+    LaunchedEffect(multiPane) {
+        if (!multiPane && panelOpen) {
+            panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
+        } else if (multiPane && desktopPanelOpen && !panelOpen) {
+            panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
+        }
+    }
     fun togglePanel() {
+        if (multiPane) desktopPanelOpen = !panelOpen
         scope.launch {
             if (panelOpen) {
                 panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
@@ -483,9 +495,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 val seekFromPage = seekAndScrollTop(controller::seekTo, page, scope, reduce)
                 // why: the width the panel was dragged to stays for the next video and the next session
                 val panelWidth = rememberPref(player.library, PlayerPanelWidthPref)
-                val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices))
+                val savedAnchorIndex = panelWidth.value.coerceIn(SidePaneAnchors.indices)
+                val savedAnchor = SidePaneAnchors[savedAnchorIndex]
+                val expansion = rememberPaneExpansionState(keyProvider = paneValue, anchors = SidePaneAnchors, initialAnchoredIndex = savedAnchorIndex)
+                var settledWidthPx by remember { mutableIntStateOf(0) }
+                var currentWidthPx by remember { mutableIntStateOf(0) }
                 LaunchedEffect(expansion) {
-                    snapshotFlow { expansion.currentAnchor }.collect { a -> SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set) }
+                    snapshotFlow { expansion.currentAnchor }.collect { a ->
+                        if (multiPane && !panelHidden && panelOpen && currentWidthPx > 0 && currentWidthPx == settledWidthPx) {
+                            SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set)
+                        }
+                    }
                 }
                 // why: ADR 0073, the page sits on the chrome with the window buttons above; the rail's column is gone and the back arrow lives in the video's bar
                 val paged = !fullscreen
@@ -504,8 +524,13 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         value = paneValue,
                         tag = "player",
                         sideTag = null,
-                        modifier = Modifier.weight(1f).then(if (framed) Modifier.padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(if (framed) Modifier.padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.sm) else Modifier)
+                            .onSizeChanged { currentWidthPx = it.width },
                         expansion = expansion,
+                        preferredAnchor = savedAnchor,
+                        onSettledWidth = { settledWidthPx = it },
                         sideModifier = {
                             if (!multiPane) {
                                 Modifier.preferredWidth(1f).preferredHeight(sheetHeight).levitatedSheet()
