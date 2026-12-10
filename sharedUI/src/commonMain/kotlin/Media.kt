@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
@@ -614,6 +615,7 @@ internal fun ItemMenu(
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
     val touch = !LocalShell.current.rail || !LocalDesktop.current
+    var variantsOpen by remember { mutableStateOf(false) }
     val run: (ItemOffer) -> Unit = {
         onDismiss()
         perform(it)
@@ -622,12 +624,13 @@ internal fun ItemMenu(
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
         val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection) }
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
+    if (variantsOpen) ThumbnailVariantsDialog(item) { variantsOpen = false }
 }
 
 private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
@@ -646,6 +649,7 @@ private fun ItemMenuBody(
     run: (ItemOffer) -> Unit,
     modifier: Modifier,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
+    onThumbnails: () -> Unit,
 ) {
     val shown = rememberBranded(item)
     val quick = listOfNotNull(
@@ -697,6 +701,10 @@ private fun ItemMenuBody(
                 onDismiss()
                 x.onClick()
             }
+        }
+        MenuRow(stringResource(Res.string.thumbnails_title), Icons.Default.Image) {
+            onDismiss()
+            onThumbnails()
         }
         if (channel != null && item.creatorName == null) {
             MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {

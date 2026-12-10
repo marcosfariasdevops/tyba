@@ -32,8 +32,11 @@ public interface PinnedThumbnailDao {
     public suspend fun delete(source: String, itemId: String)
 }
 
+/** The pin row (variant id and image) for item [itemId] on [source], or null. */
+public fun Library.pinnedThumbnailRow(source: String, itemId: String): Flow<PinnedThumbnail?> = db.pinnedThumbnails().observe(source, itemId)
+
 /** The image the user pinned for item [itemId] on [source], or null to show the source's own. */
-public fun Library.pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?> = db.pinnedThumbnails().observe(source, itemId).map { it?.image }
+public fun Library.pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?> = pinnedThumbnailRow(source, itemId).map { it?.image }
 
 /** Pins [image] (the variant [variantId], or the source's own when null) for item [itemId] on [source]. */
 public suspend fun Library.setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray) {
