@@ -3,6 +3,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
@@ -46,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -55,6 +58,9 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,13 +80,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.chaptersInComment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.commentTimes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.orderThreads
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
+import io.gitlab.marcosfariasdev.tyba.sharedui.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_busy
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_post_likes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_below_none
@@ -230,13 +239,32 @@ private fun ThreadView(t: CommentThread, context: LinkContext, item: PlayItem, o
 @Composable
 private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek: (Long) -> Unit, use: ChaptersUse, reply: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val name = c.author?.name.orEmpty()
+    val author = c.author
+    val name = author?.name.orEmpty()
+    val shell = LocalShell.current
+    val openAuthor = author?.takeIf { it.id.isNotBlank() }?.let { a ->
+        { shell.nav.openChannel(ChannelRoute(item.source, a.id, a.name, a.avatar)) }
+    }
+    val openLabel = stringResource(Res.string.channel_open)
+    // why: an author with no id has no channel page, so avatar and name keep plain non-interactive semantics and cursor
+    val authorClick = if (openAuthor == null) {
+        Modifier
+    } else {
+        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClickLabel = openLabel, role = Role.Button, onClick = openAuthor)
+    }
+    val avatarClick = if (openAuthor == null) {
+        Modifier
+    } else {
+        Modifier.semantics { contentDescription = name.ifBlank { openLabel } }.then(authorClick)
+    }
     val listed = remember(c.text) { chaptersInComment(c.text) }
     val chapters = listed?.mapIndexed { i, ch -> if (ch.title.isBlank()) ch.copy(title = stringResource(Res.string.comments_chapter_numbered, i + 1)) else ch }
     val using = use.current?.commentId == c.id
     CommentMenuArea(c, chapters, using, use, onSeek) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Avatar(name, c.author?.avatar, if (reply) 28.dp else 36.dp)
+            Box(Modifier.testTag("comment-avatar-${c.id}").clip(CircleShape).then(avatarClick)) {
+                Avatar(name, author?.avatar, if (reply) 28.dp else 36.dp)
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Surface(
                     shape = MaterialTheme.shapes.large.copy(topStart = MaterialTheme.shapes.extraSmall.topStart),
@@ -245,7 +273,13 @@ private fun CommentView(c: Comment, context: LinkContext, item: PlayItem, onSeek
                 ) {
                     Column(Modifier.widthIn(min = 120.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                name,
+                                Modifier.weight(1f, fill = false).clip(MaterialTheme.shapes.extraSmall).then(if (name.isNotBlank()) authorClick else Modifier),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(Res.string.comments_pinned), Modifier.size(14.dp))
                         }
                         var expanded by remember(c.id) { mutableStateOf(false) }
