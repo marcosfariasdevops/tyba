@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCopies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
@@ -53,6 +54,9 @@ internal fun rememberChannelTargets(source: String, itemId: String?, creators: L
 internal fun ChannelListDialog(targets: List<ChannelTarget>, onDismiss: () -> Unit) {
     val library = LocalPlayerUi.current.library
     val shell = LocalShell.current
+    // why: a source only earns a badge when the channels span several, so a single-source list stays clean (ADR 0154)
+    val installed = rememberInstalled(library).orEmpty()
+    val multiSource = remember(targets) { targets.map { it.source }.distinct().size > 1 }
     AdaptiveDialog(
         title = stringResource(Res.string.groups_channels),
         onDismiss = onDismiss,
@@ -64,6 +68,7 @@ internal fun ChannelListDialog(targets: List<ChannelTarget>, onDismiss: () -> Un
                 ChannelListRow(
                     library = library,
                     target = target,
+                    sourceName = if (multiSource) sourceLabel(target.source, installed) else null,
                     onOpen = {
                         onDismiss()
                         shell.nav.openChannel(ChannelRoute(target.source, target.creator.id, target.creator.name, target.creator.avatar))
@@ -75,13 +80,14 @@ internal fun ChannelListDialog(targets: List<ChannelTarget>, onDismiss: () -> Un
 }
 
 @Composable
-private fun ChannelListRow(library: Library, target: ChannelTarget, onOpen: () -> Unit) {
+private fun ChannelListRow(library: Library, target: ChannelTarget, sourceName: String?, onOpen: () -> Unit) {
     val channel = target.creator
     val subscribed by remember(target.source, channel.id) { library.subscriptions.of(target.source, channel.id) }.collectAsState(null)
     var subscribing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     ListItem(
         headlineContent = { Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = sourceName?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         leadingContent = { Avatar(channel.name, channel.avatar, Sizes.avatar) },
         trailingContent = {
             if (subscribed != null) {
