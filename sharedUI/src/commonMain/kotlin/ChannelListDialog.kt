@@ -35,18 +35,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Lists every channel an item credits (ADR 0154): its [creators], plus the channel of each linked or deduplicated copy, each with
- * an avatar, a name, a tap that opens the channel and a Subscribe or Unsubscribe button. A single channel never opens this.
- */
+/** The channels to list for an item (ADR 0154): its native [creators] plus each linked copy's channel on its own source, loaded once. */
 @Composable
-internal fun ChannelListDialog(source: String, itemId: String?, creators: List<CreatorRef>, onDismiss: () -> Unit) {
+internal fun rememberChannelTargets(source: String, itemId: String?, creators: List<CreatorRef>): List<ChannelTarget> {
     val library = LocalPlayerUi.current.library
-    val shell = LocalShell.current
     val copies by produceState(emptyList<FeedItem>(), source, itemId) {
         value = itemId?.let { library.channelCopies(source, it) }.orEmpty()
     }
-    val channels = remember(source, creators, copies) { channelTargets(source, creators, copies) }
+    return remember(source, creators, copies) { channelTargets(source, creators, copies) }
+}
+
+/**
+ * Lists every channel an item credits (ADR 0154): its native creators plus the channel of each linked or deduplicated copy, each with
+ * an avatar, a name, a tap that opens the channel and a Subscribe or Unsubscribe button. A single channel never opens this.
+ */
+@Composable
+internal fun ChannelListDialog(targets: List<ChannelTarget>, onDismiss: () -> Unit) {
+    val library = LocalPlayerUi.current.library
+    val shell = LocalShell.current
     AdaptiveDialog(
         title = stringResource(Res.string.groups_channels),
         onDismiss = onDismiss,
@@ -54,7 +60,7 @@ internal fun ChannelListDialog(source: String, itemId: String?, creators: List<C
         tag = "channel-list-dialog",
     ) {
         LazyColumn {
-            items(channels, key = { "${it.source}/${it.creator.id}" }) { target ->
+            items(targets, key = { "${it.source}/${it.creator.id}" }) { target ->
                 ChannelListRow(
                     library = library,
                     target = target,

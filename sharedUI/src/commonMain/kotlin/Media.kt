@@ -1332,7 +1332,7 @@ internal fun MediaEntry(
             )
         }
     }
-    channelList?.let { (src, id, chs) -> ChannelListDialog(src, id, chs, onDismiss = { channelList = null }) }
+    channelList?.let { (src, id, chs) -> ChannelListDialog(rememberChannelTargets(src, id, chs), onDismiss = { channelList = null }) }
 }
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */

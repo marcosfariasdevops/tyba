@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +19,7 @@ class ChannelListDialogTest {
         val opened = mutableListOf<ChannelRoute>()
         setContent {
             TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
-                ChannelListDialog("rss", null, listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")), onDismiss = {})
+                ChannelListDialog(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }

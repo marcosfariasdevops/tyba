@@ -38,8 +38,8 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
@@ -60,12 +60,13 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // why: a post can credit several channels; the row opens the list when it does (ADR 0154)
     val channels = post.creators.ifEmpty { listOfNotNull(post.creator) }
-    var channelsDialog by remember(post.id) { mutableStateOf<List<CreatorRef>?>(null) }
+    val targets = rememberChannelTargets(source, post.video?.id, channels)
+    var channelsDialog by remember(post.id) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannels: () -> Unit = {
-        if (channels.size > 1) {
-            channelsDialog = channels
+        if (targets.size > 1) {
+            channelsDialog = targets
         } else {
-            channels.firstOrNull()?.let { c -> shell.nav.openChannel(ChannelRoute(source, c.id, c.name, c.avatar)) }
+            targets.firstOrNull()?.let { t -> shell.nav.openChannel(ChannelRoute(t.source, t.creator.id, t.creator.name, t.creator.avatar)) }
         }
     }
     OutlinedCard({ uri.openWeb(post.url) }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
@@ -79,7 +80,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
                 if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
-            channelsDialog?.let { ChannelListDialog(source, post.video?.id, it, onDismiss = { channelsDialog = null }) }
+            channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }

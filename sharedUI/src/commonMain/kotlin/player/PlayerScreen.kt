@@ -160,8 +160,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
@@ -218,6 +218,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberChannelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.bookmarks_add
@@ -923,7 +924,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
     // why: a multi-channel item opens the channel list instead of jumping to the primary (ADR 0154)
-    var channelsDialog by remember(n.item) { mutableStateOf<List<CreatorRef>?>(null) }
+    var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
             Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -943,9 +944,9 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         }
         // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val channels = n.item.creatorChannels()
-        val openChannel = if (channels.size > 1) {
-            { channelsDialog = channels }
+        val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
+        val openChannel = if (targets.size > 1) {
+            { channelsDialog = targets }
         } else {
             creatorLink(n.item)
         }
@@ -967,7 +968,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 toggle()
             }
         }
-        channelsDialog?.let { ChannelListDialog(n.item.source, n.item.itemId, it, onDismiss = { channelsDialog = null }) }
+        channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
         // why: ADR 0148, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(
