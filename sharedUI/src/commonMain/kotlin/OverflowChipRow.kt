@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -85,12 +85,13 @@ private sealed interface Slot {
     data object More : Slot
 }
 
-// why: as many filter chips as fit, then "+N" with the rest in a popup; a mouse cannot swipe a row sideways, and a measured rule fits any width
+// why: as many filter chips as fit, then a compact filter icon trigger (ADR 0152) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
 @Composable
 internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
     val dividers = segments.indices.filter { segments[it].divider }.toSet()
+    val hasActive = flat.any { (_, chip) -> chip.selected && !chip.pinned }
     SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(horizontal = LocalGridMargin.current)) { c ->
         val loose = Constraints(maxHeight = c.maxHeight)
         val spacing = Spacing.sm.roundToPx()
@@ -100,7 +101,7 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
             val silent = Modifier.clearAndSetSemantics {}
             flat.forEach { (_, chip) -> Box(silent) { chip.content() } }
             Box(silent) { RowDivider() }
-            Box(silent) { MoreChip(collapsible, false) {} }
+            Box(silent) { MoreChip(collapsible, false, false) {} }
         }.map { it.measure(loose).width }
         val divider = probes[flat.size]
         val moreGuess = probes[flat.size + 1]
@@ -109,15 +110,14 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
             ChipSlot(si, probes[i], rank != null && !chip.pinned && !chip.selected, rank ?: Int.MAX_VALUE)
         }
         val hidden = hiddenChips(slots, c.maxWidth, spacing, divider, dividers, moreGuess)
-        val hiddenKeys = flat.filterIndexed { i, _ -> i in hidden }.map { (si, chip) -> si to chip.key }.toSet()
         val more = if (hidden.isEmpty()) {
             null
         } else {
             subcompose(Slot.More) {
                 Box {
                     DisposableEffect(Unit) { onDispose { open = false } }
-                    MoreChip(hidden.size, open) { open = true }
-                    if (open) ChipPopup({ open = false }) { HiddenChips(segments, hiddenKeys) }
+                    MoreChip(hidden.size, open, hasActive) { open = true }
+                    if (open) ChipPopup({ open = false }) { FilterChips(segments) }
                 }
             }.single().measure(loose)
         }
@@ -148,29 +148,27 @@ internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = M
 private fun RowDivider() = VerticalDivider(Modifier.padding(horizontal = Spacing.xs).height(Spacing.xl))
 
 @Composable
-private fun MoreChip(count: Int, open: Boolean, onClick: () -> Unit) {
+private fun MoreChip(count: Int, open: Boolean, active: Boolean, onClick: () -> Unit) {
     val label = if (count == 1) stringResource(Res.string.chips_more_filter_one) else stringResource(Res.string.chips_more_filters, count)
     FilterChip(
-        open,
+        open || active,
         onClick,
-        { Text("+$count") },
+        { Icon(Icons.Default.Tune, null, Modifier.size(FilterChipDefaults.IconSize)) },
         Modifier.testTag("chips-more").semantics { contentDescription = label },
-        trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HiddenChips(segments: List<ChipSegment>, hidden: Set<Pair<Int, Any>>) {
-    segments.forEachIndexed { si, seg ->
-        val chips = seg.chips.filter { (si to it.key) in hidden }
-        if (chips.isEmpty()) return@forEachIndexed
+private fun FilterChips(segments: List<ChipSegment>) {
+    segments.forEach { seg ->
+        if (seg.chips.isEmpty()) return@forEach
         seg.title?.let { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 seg.help?.let { HelpButton(t, it, Modifier.padding(start = Spacing.xs)) }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips.forEach { it.content() } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { seg.chips.forEach { it.content() } }
     }
 }
