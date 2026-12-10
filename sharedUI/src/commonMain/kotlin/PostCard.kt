@@ -79,7 +79,7 @@ internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier)
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
                 if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
-            channelsDialog?.let { ChannelListDialog(source, it, onDismiss = { channelsDialog = null }) }
+            channelsDialog?.let { ChannelListDialog(source, post.video?.id, it, onDismiss = { channelsDialog = null }) }
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }

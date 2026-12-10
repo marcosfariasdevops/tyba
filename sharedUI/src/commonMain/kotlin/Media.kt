@@ -901,7 +901,7 @@ private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
     val channels = item.creatorChannels()
     val open: (() -> Unit)? = when {
         !enabled -> null
-        channels.size > 1 -> ({ showChannels(item.source, channels) })
+        channels.size > 1 -> ({ showChannels(item.source, item.itemId, channels) })
         else -> creatorLink(item)
     }
     if (open == null) return cleared
@@ -1184,7 +1184,7 @@ internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
 internal val LocalCompactWindow = compositionLocalOf { false }
 
 /** Opens the multi-channel list from a card (ADR 0154); the card surface provides it so [channelClick] can show the dialog. */
-internal val LocalChannelList = compositionLocalOf<(String, List<CreatorRef>) -> Unit> { { _, _ -> } }
+internal val LocalChannelList = compositionLocalOf<(String, String, List<CreatorRef>) -> Unit> { { _, _, _ -> } }
 
 /** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
@@ -1313,8 +1313,8 @@ internal fun MediaEntry(
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
     val shown = progress ?: itemStatus.progress
-    var channelList by remember { mutableStateOf<Pair<String, List<CreatorRef>>?>(null) }
-    CompositionLocalProvider(LocalChannelList provides { src, chs -> channelList = src to chs }) {
+    var channelList by remember { mutableStateOf<Triple<String, String, List<CreatorRef>>?>(null) }
+    CompositionLocalProvider(LocalChannelList provides { src, id, chs -> channelList = Triple(src, id, chs) }) {
         if (layout.list) {
             MediaRow(
                 item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
@@ -1332,7 +1332,7 @@ internal fun MediaEntry(
             )
         }
     }
-    channelList?.let { (src, chs) -> ChannelListDialog(src, chs, onDismiss = { channelList = null }) }
+    channelList?.let { (src, id, chs) -> ChannelListDialog(src, id, chs, onDismiss = { channelList = null }) }
 }
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */

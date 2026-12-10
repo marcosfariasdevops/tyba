@@ -48,6 +48,16 @@ public fun List<CreatorRef>.channelLabel(): String = when (size) {
     else -> "${first().name} +${size - 1}"
 }
 
+/** A channel an item can open, with the source it lives on (ADR 0154): the item's own source or a copy's. */
+public data class ChannelTarget(val source: String, val creator: CreatorRef)
+
+/** Every channel an item credits: its [creators] on [source], then each copy's channel on its own source, deduplicated. */
+public fun channelTargets(source: String, creators: List<CreatorRef>, copies: List<FeedItem> = emptyList()): List<ChannelTarget> = (creators.map { ChannelTarget(source, it) } + copies.map { ChannelTarget(it.source, CreatorRef(it.creatorId, it.creatorName)) })
+    .distinctBy { it.source to it.creator.id }
+
+/** [channelTargets] for this item, its single creator as the fallback. */
+public fun PlayItem.channelTargets(copies: List<FeedItem> = emptyList()): List<ChannelTarget> = channelTargets(source, creatorChannels(), copies)
+
 public fun PlayItem.toQueueEntry(position: Int): QueueEntry = QueueEntry(0, position, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry = entry, thumbnails = thumbnails)
 
 public fun PlayItem.toDownloadEntry(kind: DownloadKind, audioOnly: Boolean, height: Int?, nowMillis: Long): DownloadEntry = DownloadEntry(

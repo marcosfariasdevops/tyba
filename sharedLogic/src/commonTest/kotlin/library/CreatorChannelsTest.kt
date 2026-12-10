@@ -30,4 +30,17 @@ class CreatorChannelsTest {
         assertEquals("Alpha & Beta", listOf(a, b).channelLabel())
         assertEquals("Alpha +2", listOf(a, b, CreatorRef("c", "Gamma")).channelLabel())
     }
+
+    @Test fun aCopyAddsItsOwnSourceChannel() {
+        val copy = FeedItem("yt", "v", "ytc", "YT Channel", ContentType.VIDEO, "T", "https://e/v")
+        assertEquals(
+            listOf("rss" to "a", "yt" to "ytc"),
+            channelTargets("rss", listOf(a), listOf(copy)).map { it.source to it.creator.id },
+        )
+    }
+
+    @Test fun theSameChannelOnBothSourcesAppearsOnce() {
+        val copy = FeedItem("rss", "v", "a", "Alpha", ContentType.VIDEO, "T", "https://e/v")
+        assertEquals(1, channelTargets("rss", listOf(a), listOf(copy)).size)
+    }
 }

@@ -18,7 +18,7 @@ class ChannelListDialogTest {
         val opened = mutableListOf<ChannelRoute>()
         setContent {
             TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
-                ChannelListDialog("rss", listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")), onDismiss = {})
+                ChannelListDialog("rss", null, listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")), onDismiss = {})
             }
         }
         waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }

@@ -967,7 +967,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 toggle()
             }
         }
-        channelsDialog?.let { ChannelListDialog(n.item.source, it, onDismiss = { channelsDialog = null }) }
+        channelsDialog?.let { ChannelListDialog(n.item.source, n.item.itemId, it, onDismiss = { channelsDialog = null }) }
         // why: ADR 0148, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(

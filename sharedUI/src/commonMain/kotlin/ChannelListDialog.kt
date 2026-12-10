@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -20,7 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
@@ -31,13 +36,17 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Lists the channels an item credits (ADR 0154): avatar, name, a tap that opens the channel and a Subscribe or Unsubscribe
- * button per channel. A single channel never opens this; its target goes to the channel directly.
+ * Lists every channel an item credits (ADR 0154): its [creators], plus the channel of each linked or deduplicated copy, each with
+ * an avatar, a name, a tap that opens the channel and a Subscribe or Unsubscribe button. A single channel never opens this.
  */
 @Composable
-internal fun ChannelListDialog(source: String, channels: List<CreatorRef>, onDismiss: () -> Unit) {
+internal fun ChannelListDialog(source: String, itemId: String?, creators: List<CreatorRef>, onDismiss: () -> Unit) {
     val library = LocalPlayerUi.current.library
     val shell = LocalShell.current
+    val copies by produceState(emptyList<FeedItem>(), source, itemId) {
+        value = itemId?.let { library.channelCopies(source, it) }.orEmpty()
+    }
+    val channels = remember(source, creators, copies) { channelTargets(source, creators, copies) }
     AdaptiveDialog(
         title = stringResource(Res.string.groups_channels),
         onDismiss = onDismiss,
@@ -45,14 +54,13 @@ internal fun ChannelListDialog(source: String, channels: List<CreatorRef>, onDis
         tag = "channel-list-dialog",
     ) {
         LazyColumn {
-            items(channels, key = { it.id }) { channel ->
+            items(channels, key = { "${it.source}/${it.creator.id}" }) { target ->
                 ChannelListRow(
                     library = library,
-                    source = source,
-                    channel = channel,
+                    target = target,
                     onOpen = {
                         onDismiss()
-                        shell.nav.openChannel(ChannelRoute(source, channel.id, channel.name, channel.avatar))
+                        shell.nav.openChannel(ChannelRoute(target.source, target.creator.id, target.creator.name, target.creator.avatar))
                     },
                 )
             }
@@ -61,8 +69,9 @@ internal fun ChannelListDialog(source: String, channels: List<CreatorRef>, onDis
 }
 
 @Composable
-private fun ChannelListRow(library: Library, source: String, channel: CreatorRef, onOpen: () -> Unit) {
-    val subscribed by remember(source, channel.id) { library.subscriptions.of(source, channel.id) }.collectAsState(null)
+private fun ChannelListRow(library: Library, target: ChannelTarget, onOpen: () -> Unit) {
+    val channel = target.creator
+    val subscribed by remember(target.source, channel.id) { library.subscriptions.of(target.source, channel.id) }.collectAsState(null)
     var subscribing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     ListItem(
@@ -70,7 +79,7 @@ private fun ChannelListRow(library: Library, source: String, channel: CreatorRef
         leadingContent = { Avatar(channel.name, channel.avatar, Sizes.avatar) },
         trailingContent = {
             if (subscribed != null) {
-                OutlinedButton({ scope.launch { library.subscriptions.remove(source, channel.id) } }) {
+                OutlinedButton({ scope.launch { library.subscriptions.remove(target.source, channel.id) } }) {
                     Text(stringResource(Res.string.channel_unsubscribe))
                 }
             } else {
@@ -80,5 +89,5 @@ private fun ChannelListRow(library: Library, source: String, channel: CreatorRef
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onOpen),
     )
-    if (subscribing) SubscribeDialog(library, source, channel, onDismiss = { subscribing = false })
+    if (subscribing) SubscribeDialog(library, target.source, channel, onDismiss = { subscribing = false })
 }
