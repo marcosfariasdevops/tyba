@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DeviceFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.HistoryPausedPref
@@ -44,6 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StatsPeriod
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.collapseRuns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deviceChoices
@@ -197,11 +200,12 @@ internal fun HistorySection(library: Library, onPlay: (PlayItem) -> Unit, width:
                                     item,
                                     { onPlay(item) },
                                     layout,
-                                    meta = historyMeta(e),
+                                    meta = historyMeta(e, extras.copies),
                                     portrait = e.type.portraitArt,
                                     beside = if (e.type.readable) chapterFacts(e) else null,
                                     source = extras.source,
                                     actions = listOf(remove) + extras.actions,
+                                    copies = extras.copies,
                                 )
                             }
                         }
@@ -317,8 +321,9 @@ private fun runFacts(r: HistoryRow.Run): List<CardFact> {
 
 /** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable
-private fun historyMeta(e: HistoryEntry): String? {
-    val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: e.creatorName, pageProgress(e)).joinToString(" · ").ifEmpty { null }
+private fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): String? {
+    val creator = e.toPlayItem().channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { e.creatorName }
+    val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: creator, pageProgress(e)).joinToString(" · ").ifEmpty { null }
     val count = e.partCount?.takeIf { it >= 2 } ?: return who
     val res = when {
         e.type == ContentType.AUDIOBOOK -> Res.string.chapters_position

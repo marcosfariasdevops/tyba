@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -87,8 +88,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun rememberMatchIndex(library: Library): MatchIndex = rememberRetained("matchIndex", library, MatchIndex.EMPTY) { library.matchIndex() }.value
 
-/** What a list shows for an item's other copies: its source badge with theirs beside it, and a Play on action per copy. */
-internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>)
+/** What a list shows for an item's other copies: its source badge with theirs beside it, a Play on action per copy, and the copies themselves. */
+internal class CopyExtras(val source: SourceBadge, val actions: List<ItemAction>, val copies: List<FeedItem> = emptyList())
 
 @Composable
 internal fun copyExtras(source: String, itemId: String, index: MatchIndex, installed: List<InstalledExtension>, icons: Map<String, ByteArray>): CopyExtras {
@@ -101,7 +102,7 @@ internal fun copyExtras(source: String, itemId: String, index: MatchIndex, insta
     return remember(player, others, names, playOn, own, icons, source) {
         val also = others.mapIndexed { i, copy -> SourceBadge(names[i], icons[copy.source]) }
         val actions = others.mapIndexed { i, copy -> ItemAction(playOn[i], Icons.Default.PlayArrow) { player.open(copy.toPlayItem()) } }
-        CopyExtras(SourceBadge(own, icons[source], also), actions)
+        CopyExtras(SourceBadge(own, icons[source], also), actions, others)
     }
 }
 
