@@ -115,11 +115,20 @@ private fun RestoreAnchorOnResize(
 ) {
     // why: Material's PaneExpansionState clamps pixel widths when a window shrinks and keeps the clamped width when it widens back
     val onSettled by rememberUpdatedState(onSettledWidth)
+    var lastWidthPx by remember { mutableIntStateOf(0) }
     LaunchedEffect(expansion, widthPx, twoPane, preferredAnchor) {
-        if (!twoPane || widthPx <= 0) return@LaunchedEffect
+        if (widthPx <= 0) return@LaunchedEffect
+        if (!twoPane) {
+            lastWidthPx = widthPx
+            return@LaunchedEffect
+        }
         val target = preferredAnchor ?: expansion.currentAnchor
-        if (target != null) expansion.animateTo(target)
-        withFrameNanos {}
+        val widened = lastWidthPx in 1 until widthPx
+        if (target != null && (widened || expansion.currentAnchor != target)) {
+            expansion.animateTo(target)
+            withFrameNanos {}
+        }
+        lastWidthPx = widthPx
         onSettled(widthPx)
     }
 }

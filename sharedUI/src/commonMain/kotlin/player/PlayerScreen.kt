@@ -502,7 +502,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 var currentWidthPx by remember { mutableIntStateOf(0) }
                 LaunchedEffect(expansion) {
                     snapshotFlow { expansion.currentAnchor }.collect { a ->
-                        if (multiPane && !panelHidden && panelOpen && currentWidthPx > 0 && currentWidthPx == settledWidthPx) {
+                        if (multiPane && !panelHidden && panelOpen && currentWidthPx > 0 && (settledWidthPx == 0 || currentWidthPx == settledWidthPx)) {
                             SidePaneAnchors.indexOf(a).takeIf { it >= 0 && it != panelWidth.value }?.let(panelWidth::set)
                         }
                     }
