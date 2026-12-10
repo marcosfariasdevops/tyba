@@ -2,6 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -210,16 +213,16 @@ class BrowseErrorsTest {
             retrySource = { retried += it },
         )
         val env = ShelfEnv(400.dp, emptyList(), mapOf("jellyfin" to "Jellyfin", "broken" to "Broken"), emptyMap(), FeedDensity.AUTO) {}
+        var source by mutableStateOf(setupSource)
         setContent {
             TestHost(testLibrary()) {
-                Column {
-                    SourcePageBody(view, setupSource, rememberLazyGridState(), env) {}
-                    SourcePageBody(view, failedSource, rememberLazyGridState(), env) {}
-                }
+                SourcePageBody(view, source, rememberLazyGridState(), env) {}
             }
         }
         onNodeWithTag("source-error-jellyfin-setup").assertExists()
         onNodeWithText("Set the server address, user name and password in this extension's settings").assertExists()
+        source = failedSource
+        waitForIdle()
         onNodeWithTag("source-error-broken-retry").performClick()
         assertEquals(listOf("broken"), retried)
         onNodeWithTag("source-error-broken-details").performClick()
