@@ -92,3 +92,5 @@ The technical documentation is in English:
 - [Glossary](GLOSSARY.md): the terms used across the code and docs.
 - [AGENTS.md](AGENTS.md): how to work on the repository (branches, checks, releases).
 - [Contributing](CONTRIBUTING.md), [Code of Conduct](CODE_OF_CONDUCT.md), and [Security Policy](SECURITY.md): report vulnerabilities privately, never in a public issue.
+
+License: [GPL-3.0](LICENSE). The extension API is Apache-2.0.

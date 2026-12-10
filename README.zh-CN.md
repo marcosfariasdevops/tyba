@@ -14,13 +14,15 @@
     <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · 简体中文
   </p>
   <p>
-    <a href="#安装">安装</a> ·
-    <a href="#功能">功能</a> ·
-    <a href="#扩展">扩展</a> ·
-    <a href="#从源码构建">从源码构建</a> ·
-    <a href="#文档">文档</a>
+    <a href="#install">安装</a> ·
+    <a href="#features">功能</a> ·
+    <a href="#extensions">扩展</a> ·
+    <a href="#build-from-source">从源码构建</a> ·
+    <a href="#documentation">文档</a>
   </p>
 </div>
+
+<a id="install"></a>
 
 ## 安装
 
@@ -48,6 +50,8 @@
 > [!NOTE]
 > Windows 和 macOS 安装包目前尚未签名，首次打开时系统会弹出安全警告。
 
+<a id="features"></a>
+
 ## 功能
 
 - **按时间排序的动态，没有推荐算法**：统一订阅动态覆盖视频、直播、播客（原生 RSS 与 OPML）、漫画、图书与有声书，支持自定义分组、规则与筛选。
@@ -57,6 +61,8 @@
 - **隐私与网络**：可选应用锁、HTTP/SOCKS5 代理、DNS-over-HTTPS 以及内置 WireGuard 隧道。
 - **多语言界面**：支持英语、巴西葡萄牙语与简体中文；默认跟随系统语言，也可以在 **设置 › 外观与无障碍 › 应用语言** 中选择。
 
+<a id="extensions"></a>
+
 ## 扩展
 
 `tyba` 本身不包含任何爬虫代码或内置内容源；所有内容源均由签名扩展提供。
@@ -65,6 +71,8 @@
 
 > [!IMPORTANT]
 > 手动安装的扩展没有签名，也不会自动更新（[ADR 0009](docs/adr/0009-manual-install.md)）。
+
+<a id="build-from-source"></a>
 
 ## 从源码构建
 
@@ -81,6 +89,8 @@ sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 
 
 `./gradlew :harness:installDist` 会构建 `tyba-harness`，用于录制和回放扩展的 HTTP 流量，并为存储库的 `index.json` 签名。
 
+<a id="documentation"></a>
+
 ## 文档
 
 技术文档为英文：
@@ -92,3 +102,5 @@ sh scripts/package/portable.sh        # Windows 和 macOS 安装包，输出到 
 - [术语表](GLOSSARY.md)：代码和文档中使用的术语。
 - [AGENTS.md](AGENTS.md)：如何参与本仓库的开发（分支、检查、发布）。
 - [贡献指南](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md) 与 [安全策略](SECURITY.md)：请私下报告安全漏洞，切勿在公开 issue 中提交。
+
+许可证：[GPL-3.0](LICENSE)。扩展 API 为 Apache-2.0。

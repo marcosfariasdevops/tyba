@@ -14,13 +14,15 @@
     <a href="README.md">English</a> · Português (Brasil) · <a href="README.zh-CN.md">简体中文</a>
   </p>
   <p>
-    <a href="#instalação">Instalação</a> ·
-    <a href="#recursos">Recursos</a> ·
-    <a href="#extensões">Extensões</a> ·
-    <a href="#compilar-a-partir-do-código-fonte">Compilar a partir do código-fonte</a> ·
-    <a href="#documentação">Documentação</a>
+    <a href="#install">Instalação</a> ·
+    <a href="#features">Recursos</a> ·
+    <a href="#extensions">Extensões</a> ·
+    <a href="#build-from-source">Compilar a partir do código-fonte</a> ·
+    <a href="#documentation">Documentação</a>
   </p>
 </div>
+
+<a id="install"></a>
 
 ## Instalação
 
@@ -48,6 +50,8 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 > [!NOTE]
 > Os pacotes de Windows e macOS ainda não são assinados, então o sistema exibe um aviso de segurança na primeira vez que você os abre.
 
+<a id="features"></a>
+
 ## Recursos
 
 - **Feed cronológico, sem algoritmo**: feed unificado de inscrições para vídeos, lives, podcasts (RSS e OPML nativos), quadrinhos, livros e audiolivros, com grupos personalizados, regras e filtros.
@@ -57,6 +61,8 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 - **Privacidade e rede**: bloqueio opcional do app, proxy HTTP/SOCKS5, DNS-over-HTTPS e túnel WireGuard integrado.
 - **Idiomas**: interface em inglês, português do Brasil e chinês simplificado; segue o idioma do sistema ou pode ser escolhida em **Configurações › Aparência e acessibilidade › Idioma do app**.
 
+<a id="extensions"></a>
+
 ## Extensões
 
 O `tyba` não traz código de scraping nem fontes embutidas; todas as fontes vêm de extensões assinadas.
@@ -65,6 +71,8 @@ O repositório oficial (seus próprios servidores e mídia em domínio público)
 
 > [!IMPORTANT]
 > Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0009](docs/adr/0009-manual-install.md)).
+
+<a id="build-from-source"></a>
 
 ## Compilar a partir do código-fonte
 
@@ -81,6 +89,8 @@ O build do Flatpak precisa do `org.flatpak.Builder` e dos runtimes `org.freedesk
 
 `./gradlew :harness:installDist` gera o `tyba-harness`, que grava e reproduz o tráfego HTTP de uma extensão e assina o `index.json` de um repositório.
 
+<a id="documentation"></a>
+
 ## Documentação
 
 Os documentos técnicos estão em inglês:
@@ -92,3 +102,5 @@ Os documentos técnicos estão em inglês:
 - [Glossário](GLOSSARY.md): os termos que o código e os documentos usam.
 - [AGENTS.md](AGENTS.md): como trabalhar no repositório (branches, verificações, releases).
 - [Como contribuir](CONTRIBUTING.md), [Código de Conduta](CODE_OF_CONDUCT.md) e [Política de Segurança](SECURITY.md): relate vulnerabilidades em privado, nunca em uma issue pública.
+
+Licença: [GPL-3.0](LICENSE). A API de extensões é Apache-2.0.
