@@ -233,11 +233,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_moved_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_now
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.time_weeks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
