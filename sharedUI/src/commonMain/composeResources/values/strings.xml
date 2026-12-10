@@ -57,4 +57,6 @@
     <string name="thumbnails_pin">Pin</string>
     <string name="thumbnails_pinned">Pinned</string>
     <string name="thumbnails_reset">Use the source image</string>
+    <string name="dlset_save_variants">Keep every thumbnail variant</string>
+    <string name="dlset_save_variants_hint">Saves each variant's image to this device when you open an item's thumbnails, so a losing variant stays after the source drops it.</string>
 </resources>

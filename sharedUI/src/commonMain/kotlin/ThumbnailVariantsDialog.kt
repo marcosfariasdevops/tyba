@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,11 +27,14 @@ import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SaveThumbnailVariantsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearPinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pinnedThumbnailRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setPinnedThumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.storeThumbnailVariants
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.appHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.thumbnails_pin
@@ -64,6 +68,18 @@ internal fun ThumbnailVariantsDialog(item: PlayItem, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val pinned by remember(item.source, item.itemId) { library.pinnedThumbnailRow(item.source, item.itemId) }.collectAsState(null)
     val choices = remember(item) { item.thumbnailChoices() }
+    val saveAll = rememberPref(library, SaveThumbnailVariantsPref).value
+    // why: the opt-in setting keeps every variant's image on disk once the user opens the chooser, so a losing variant stays after the source drops it
+    LaunchedEffect(saveAll, item) {
+        if (!saveAll) return@LaunchedEffect
+        val images = buildMap {
+            for (choice in choices) {
+                val url = choice.best ?: continue
+                runCatching { appHttpClient().get(url).body<ByteArray>() }.getOrNull()?.let { put(choice.id ?: "own", it) }
+            }
+        }
+        if (images.isNotEmpty()) library.storeThumbnailVariants(item.source, item.itemId, images)
+    }
     AdaptiveDialog(
         title = stringResource(Res.string.thumbnails_title),
         onDismiss = onDismiss,
