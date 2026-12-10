@@ -23,7 +23,11 @@ public class Upstream(public val socket: Socket, public val input: InputStream)
  * A loopback HTTP proxy: each CONNECT, or plain-http request in absolute form, goes to a connection [dial] opens for its host and port.
  * Clients that take only an HTTP proxy (mpv, ffmpeg, OkHttp) point here; a random password per run keeps other local programs out.
  */
-public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closeable {
+public class LoopbackProxy(
+    private val dial: (String, Int) -> Upstream,
+    private val allowHost: (String) -> Boolean,
+) : Closeable {
+    public constructor(dial: (String, Int) -> Upstream) : this(dial, { true })
     public val user: String = "tyba"
 
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
@@ -61,13 +65,19 @@ public class LoopbackProxy(private val dial: (String, Int) -> Upstream) : Closea
             out.write("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
             return
         }
+        val targetEndpoint = if (method == "CONNECT") {
+            hostPort(target, 443)
+        } else {
+            runCatching { URI(target) }.getOrNull()
+                ?.takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }
+                ?.let { it.host.removeSurrounding("[", "]") to (if (it.port > 0) it.port else 80) }
+        }
+        if (targetEndpoint != null && !allowHost(targetEndpoint.first)) {
+            out.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+            return
+        }
         val upstream = runCatching {
-            if (method == "CONNECT") {
-                hostPort(target, 443).let { (h, p) -> dial(h, p) }
-            } else {
-                URI(target).takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }?.let { dial(it.host.removeSurrounding("[", "]"), if (it.port > 0) it.port else 80) }
-                    ?: throw IOException("not a proxy request")
-            }
+            targetEndpoint?.let { (h, p) -> dial(h, p) } ?: throw IOException("not a proxy request")
         }
         val failure = upstream.exceptionOrNull() as? IOException
         if (upstream.getOrNull() == null) {
