@@ -132,7 +132,7 @@ internal fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { ent
 
 /** The line under an item's title: an entry names its series and place, anything else its creator. */
 @Composable
-internal fun creatorLine(item: PlayItem): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.creatorName
+internal fun creatorLine(item: PlayItem): String? = item.entry?.let { entryMeta(it, Terms.of(item.type)) } ?: item.creatorChannels().channelLabel().ifEmpty { null }
 
 /** "p. 8/20" for a comic chapter read part way, from its history row (ADR 0069); null for anything else. */
 @Composable

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
@@ -54,16 +56,30 @@ import org.jetbrains.compose.resources.stringResource
 internal fun PostCard(post: Post, source: String, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
     val player = LocalPlayerUi.current
+    val shell = LocalShell.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // why: a post can credit several channels; the row opens the list when it does (ADR 0154)
+    val channels = post.creators.ifEmpty { listOfNotNull(post.creator) }
+    var channelsDialog by remember(post.id) { mutableStateOf<List<CreatorRef>?>(null) }
+    val openChannels: () -> Unit = {
+        if (channels.size > 1) {
+            channelsDialog = channels
+        } else {
+            channels.firstOrNull()?.let { c -> shell.nav.openChannel(ChannelRoute(source, c.id, c.name, c.avatar)) }
+        }
+    }
     OutlinedCard({ uri.openWeb(post.url) }, modifier.fillMaxWidth().membersOnlyOutline(post.membersOnly, CardDefaults.outlinedShape)) {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val name = post.creator?.name.orEmpty()
-                Avatar(name, post.creator?.avatar, Sizes.avatar)
-                Text(name, Modifier.weight(1f).padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.weight(1f).clickable(enabled = channels.isNotEmpty(), onClick = openChannels), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(name, post.creator?.avatar, Sizes.avatar)
+                    Text(name, Modifier.padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 post.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted) }
                 if (post.membersOnly) Box(Modifier.padding(start = Spacing.sm)) { MembersOnlyBadge() }
             }
+            channelsDialog?.let { ChannelListDialog(source, it, onDismiss = { channelsDialog = null }) }
             if (post.text.isNotBlank()) {
                 var expanded by remember(post.id) { mutableStateOf(false) }
                 var overflow by remember(post.id) { mutableStateOf(false) }

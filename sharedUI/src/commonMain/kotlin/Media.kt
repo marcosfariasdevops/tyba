@@ -96,6 +96,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -147,6 +148,7 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
@@ -894,7 +896,14 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
 @Composable
 private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
     val cleared = clearAndSetSemantics {}
-    val open = (if (enabled) creatorLink(item) else null) ?: return cleared
+    val showChannels = LocalChannelList.current
+    val channels = item.creatorChannels()
+    val open: (() -> Unit)? = when {
+        !enabled -> null
+        channels.size > 1 -> ({ showChannels(item.source, channels) })
+        else -> creatorLink(item)
+    }
+    if (open == null) return cleared
     return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
 }
 
@@ -1173,6 +1182,9 @@ internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
 /** Whether the window is compact (a phone in portrait), from the window size class and not the device; the app sets it (#444). */
 internal val LocalCompactWindow = compositionLocalOf { false }
 
+/** Opens the multi-channel list from a card (ADR 0154); the card surface provides it so [channelClick] can show the dialog. */
+internal val LocalChannelList = compositionLocalOf<(String, List<CreatorRef>) -> Unit> { { _, _ -> } }
+
 /** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
 internal fun gridLayout(density: FeedDensity, width: Dp, multiColumnList: Boolean = true) = GridLayout(density, width, multiColumnList, LocalGridMargin.current, compactWindow = LocalCompactWindow.current)
@@ -1300,22 +1312,26 @@ internal fun MediaEntry(
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
     val shown = progress ?: itemStatus.progress
-    if (layout.list) {
-        MediaRow(
-            item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
-            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
-            trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
-        )
-    } else {
-        MediaCard(
-            item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-            compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
-            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
-            beside = beside.takeUnless { layout.compact },
-        )
+    var channelList by remember { mutableStateOf<Pair<String, List<CreatorRef>>?>(null) }
+    CompositionLocalProvider(LocalChannelList provides { src, chs -> channelList = src to chs }) {
+        if (layout.list) {
+            MediaRow(
+                item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+                watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
+                creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait,
+                trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
+            )
+        } else {
+            MediaCard(
+                item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+                compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+                watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
+                creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait,
+                beside = beside.takeUnless { layout.compact },
+            )
+        }
     }
+    channelList?.let { (src, chs) -> ChannelListDialog(src, chs, onDismiss = { channelList = null }) }
 }
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */

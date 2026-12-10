@@ -160,6 +160,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GestureSettings
@@ -190,6 +191,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.LocalNotices
@@ -919,6 +921,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
+    // why: a multi-channel item opens the channel list instead of jumping to the primary (ADR 0154)
+    var channelsDialog by remember(n.item) { mutableStateOf<List<CreatorRef>?>(null) }
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
             Text(rememberBranded(n.item).title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -938,7 +942,12 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         }
         // why: ADR 0058, views, date and category sit under the channel's name; ADR 0137, the description's arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val openChannel = creatorLink(n.item)
+        val channels = n.item.creatorChannels()
+        val openChannel = if (channels.size > 1) {
+            { channelsDialog = channels }
+        } else {
+            creatorLink(n.item)
+        }
         val name = n.item.creatorName
         if (name != null) {
             ListItem(
@@ -957,6 +966,7 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                 toggle()
             }
         }
+        channelsDialog?.let { ChannelListDialog(n.item.source, it, onDismiss = { channelsDialog = null }) }
         // why: ADR 0148, who reads an audiobook sits next to its author
         n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
             Text(
