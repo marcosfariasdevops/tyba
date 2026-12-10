@@ -12,12 +12,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -42,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.player.CommentsBelow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class CommentsBelowTest {
@@ -228,5 +235,86 @@ class CommentsBelowTest {
         onNodeWithText("Stop using chapters").performClick()
         onNodeWithText("3 chapters from @alice").assertDoesNotExist()
         onNodeWithText("Use 3 chapters").assertExists()
+    }
+
+    @Test fun tappingCommentOrReplyAuthorNameOrAvatarOpensItsChannel() = runComposeUiTest {
+        val opened = mutableListOf<ChannelRoute>()
+        val feed = mapOf<String?, Page<Comment>>(
+            null to Page(
+                listOf(
+                    Comment(
+                        "a",
+                        "top comment",
+                        CreatorRef("UC1", "@alice", "https://example.com/a.png"),
+                        replies = 1,
+                        repliesCursor = "ra",
+                    ),
+                ),
+            ),
+            "ra" to Page(
+                listOf(
+                    Comment("a.1", "reply comment", CreatorRef("UC3", "@carol", "https://example.com/c.png")),
+                ),
+            ),
+        )
+        val library = testLibrary()
+        setContent {
+            TestHost(library, shell = testShell(openChannel = { opened += it })) {
+                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+            }
+        }
+        waitUntil { runCatching { onNodeWithText("top comment").assertExists() }.isSuccess }
+        val alice = ChannelRoute("s", "UC1", "@alice", "https://example.com/a.png")
+        assertEquals(Role.Button, onNodeWithText("@alice").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+        assertEquals(Role.Button, onNodeWithTag("comment-avatar-a").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+        onNodeWithText("@alice").performClick()
+        onNodeWithTag("comment-avatar-a").performClick()
+        assertEquals(listOf(alice, alice), opened)
+
+        opened.clear()
+        onNodeWithText("1 reply").performClick()
+        waitUntil { runCatching { onNodeWithText("reply comment").assertExists() }.isSuccess }
+        val carol = ChannelRoute("s", "UC3", "@carol", "https://example.com/c.png")
+        assertEquals(Role.Button, onNodeWithText("@carol").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+        assertEquals(Role.Button, onNodeWithTag("comment-avatar-a.1").assertHasClickAction().fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+        onNodeWithText("@carol").performClick()
+        onNodeWithTag("comment-avatar-a.1").performClick()
+        assertEquals(listOf(carol, carol), opened)
+    }
+
+    @Test fun blankOrMissingAuthorIdStaysNonInteractive() = runComposeUiTest {
+        val opened = mutableListOf<ChannelRoute>()
+        val feed = mapOf<String?, Page<Comment>>(
+            null to Page(
+                listOf(
+                    Comment("blank", "from blank id", CreatorRef("   ", "@anon"), replies = 1, repliesCursor = "rb"),
+                    Comment("missing", "from null author", author = null),
+                ),
+            ),
+            "rb" to Page(
+                listOf(Comment("blank.1", "reply blank id", CreatorRef("", "@guest"))),
+            ),
+        )
+        val library = testLibrary()
+        setContent {
+            TestHost(library, shell = testShell(openChannel = { opened += it })) {
+                Page { CommentsBelow(threads(library) { feed.getValue(it) }, item, {}, it) }
+            }
+        }
+        waitUntil { runCatching { onNodeWithText("from blank id").assertExists() }.isSuccess }
+        onNodeWithText("1 reply").performClick()
+        waitUntil { runCatching { onNodeWithText("reply blank id").assertExists() }.isSuccess }
+
+        for (name in listOf("@anon", "@guest")) {
+            val node = onNodeWithText(name).assertHasNoClickAction()
+            assertNull(node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+            node.performClick()
+        }
+        for (tag in listOf("comment-avatar-blank", "comment-avatar-missing", "comment-avatar-blank.1")) {
+            val node = onNodeWithTag(tag).assertHasNoClickAction()
+            assertNull(node.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+            node.performClick()
+        }
+        assertEquals(emptyList(), opened)
     }
 }
