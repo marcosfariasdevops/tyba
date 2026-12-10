@@ -37,17 +37,40 @@ internal object WebKitGtkDriver {
         true
     }.getOrDefault(false)
 
+    /** The native libraries one run drives; tests pass fakes, the helper the loaded GTK stack. */
+    internal class GtkLibs(
+        val gtk: GtkLib,
+        val wk: WebKitLib,
+        val glib: GLib,
+        val gobj: GObjectLib,
+        val soup: SoupLib?,
+        val isGtk4: Boolean,
+    )
+
     fun run(command: HelperCommand): HelperResult {
         val stack = webKitLibraryCandidates().firstOrNull { canLoad(it.webkit) && canLoad(it.gtk) }
             ?: return HelperResult(ok = false, error = "WebKitGTK (webkitgtk-6.0 or webkit2gtk-4.1) is not installed")
-        val policy = command.toPolicy()
-        val gtk = Native.load(stack.gtk, GtkLib::class.java)
-        val wk = Native.load(stack.webkit, WebKitLib::class.java)
-        val glib = Native.load("glib-2.0", GLib::class.java)
-        val gobj = Native.load("gobject-2.0", GObjectLib::class.java)
-        val soup = runCatching { Native.load(stack.soup, SoupLib::class.java) }.getOrNull()
+        val libs = GtkLibs(
+            gtk = Native.load(stack.gtk, GtkLib::class.java),
+            wk = Native.load(stack.webkit, WebKitLib::class.java),
+            glib = Native.load("glib-2.0", GLib::class.java),
+            gobj = Native.load("gobject-2.0", GObjectLib::class.java),
+            soup = runCatching { Native.load(stack.soup, SoupLib::class.java) }.getOrNull(),
+            isGtk4 = stack.isGtk4,
+        )
+        return run(command, libs)
+    }
 
-        if (stack.isGtk4) gtk.gtk_init() else gtk.gtk_init_check(0, Pointer.NULL)
+    internal fun run(command: HelperCommand, libs: GtkLibs): HelperResult {
+        val policy = command.toPolicy()
+        val gtk = libs.gtk
+        val wk = libs.wk
+        val glib = libs.glib
+        val gobj = libs.gobj
+        val soup = libs.soup
+        val isGtk4 = libs.isGtk4
+
+        if (isGtk4) gtk.gtk_init() else gtk.gtk_init_check(0, Pointer.NULL)
 
         val storage = File(command.storageDir).apply { mkdirs() }
         val dataDir = File(storage, "data").apply { mkdirs() }.absolutePath
@@ -57,7 +80,7 @@ internal object WebKitGtkDriver {
             ?: return HelperResult(ok = false, error = "Failed to create WebKitGTK proxy settings")
         val cookieManager: Pointer?
         val webView: Pointer
-        if (stack.isGtk4) {
+        if (isGtk4) {
             val session = wk.webkit_network_session_new(dataDir, cacheDir)
             wk.webkit_network_session_set_proxy_settings(session, WEBKIT_PROXY_MODE_CUSTOM, proxySettings)
             cookieManager = wk.webkit_network_session_get_cookie_manager(session)
@@ -157,7 +180,7 @@ internal object WebKitGtkDriver {
             val window = gtk.gtk_window_new(0)
             gtk.gtk_window_set_title(window, command.title)
             gtk.gtk_window_set_default_size(window, 1024, 720)
-            if (stack.isGtk4) {
+            if (isGtk4) {
                 val box = gtk.gtk_box_new(1, 0)
                 val bar = gtk.gtk_box_new(0, 6)
                 val doneBtn = gtk.gtk_button_new_with_label("Done")
@@ -277,40 +300,40 @@ internal object WebKitGtkDriver {
         val userAgent: String? = null,
     )
 
-    private fun interface PolicyCallback : Callback {
+    internal fun interface PolicyCallback : Callback {
         fun invoke(webView: Pointer?, decision: Pointer?, decisionType: Int): Int
     }
 
-    private fun interface ResourceLoadCallback : Callback {
+    internal fun interface ResourceLoadCallback : Callback {
         fun invoke(webView: Pointer?, resource: Pointer?, request: Pointer?)
     }
 
-    private fun interface LoadChangedCallback : Callback {
+    internal fun interface LoadChangedCallback : Callback {
         fun invoke(webView: Pointer?, loadEvent: Int)
     }
 
-    private fun interface AsyncReadyCallback : Callback {
+    internal fun interface AsyncReadyCallback : Callback {
         fun invoke(source: Pointer?, res: Pointer?, userData: Pointer?)
     }
 
-    private fun interface TimeoutCallback : Callback {
+    internal fun interface TimeoutCallback : Callback {
         fun invoke(userData: Pointer?): Int
     }
 
-    private fun interface ClickedCallback : Callback {
+    internal fun interface ClickedCallback : Callback {
         fun invoke(button: Pointer?, userData: Pointer?)
     }
 
-    private fun interface CloseRequestCallback : Callback {
+    internal fun interface CloseRequestCallback : Callback {
         fun invoke(window: Pointer?, userData: Pointer?): Int
     }
 
-    private fun interface DeleteEventCallback : Callback {
+    internal fun interface DeleteEventCallback : Callback {
         fun invoke(window: Pointer?, event: Pointer?): Int
     }
 
     @Suppress("FunctionName")
-    private interface GtkLib : Library {
+    internal interface GtkLib : Library {
         fun gtk_init()
         fun gtk_init_check(argc: Int, argv: Pointer?): Int
         fun gtk_window_new(type: Int): Pointer
@@ -327,7 +350,7 @@ internal object WebKitGtkDriver {
     }
 
     @Suppress("FunctionName")
-    private interface GLib : Library {
+    internal interface GLib : Library {
         fun g_main_loop_new(context: Pointer?, isRunning: Int): Pointer
         fun g_main_loop_run(loop: Pointer)
         fun g_main_loop_quit(loop: Pointer)
@@ -338,12 +361,12 @@ internal object WebKitGtkDriver {
     }
 
     @Suppress("FunctionName")
-    private interface GObjectLib : Library {
+    internal interface GObjectLib : Library {
         fun g_signal_connect_data(instance: Pointer, detailedSignal: String, handler: Callback, data: Pointer?, destroyData: Pointer?, connectFlags: Int): Long
     }
 
     @Suppress("FunctionName")
-    private interface SoupLib : Library {
+    internal interface SoupLib : Library {
         fun soup_cookie_parse(header: String, origin: Pointer?): Pointer?
         fun soup_cookie_free(cookie: Pointer)
         fun soup_cookie_get_name(cookie: Pointer): String?
@@ -355,7 +378,7 @@ internal object WebKitGtkDriver {
     }
 
     @Suppress("FunctionName", "LongParameterList")
-    private interface WebKitLib : Library {
+    internal interface WebKitLib : Library {
         fun webkit_network_proxy_settings_new(defaultProxyUri: String, ignoreHosts: Array<String>?): Pointer?
         fun webkit_network_proxy_settings_free(settings: Pointer)
         fun webkit_network_session_new(dataDir: String, cacheDir: String): Pointer
