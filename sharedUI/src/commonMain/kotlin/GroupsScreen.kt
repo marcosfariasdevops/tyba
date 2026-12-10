@@ -206,12 +206,24 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun GroupsScreen(
+    library: Library,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    focus: GroupsFocus? = null,
+    onFocusConsumed: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LaunchedEffect(focus) {
+        if (focus is GroupsFocus.UserGroup) {
+            selected = focus.groupId
+            onFocusConsumed()
+        }
+    }
     fun closeEditor() {
         selected = null
     }
@@ -224,7 +236,15 @@ fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modi
 
     Box(modifier) {
         when (selected) {
-            null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
+            null -> GroupsList(
+                library,
+                onBack,
+                onEdit = { selected = it ?: NEW_GROUP },
+                onDelete = { deleting = it },
+                focusCategory = (focus as? GroupsFocus.AutoCategory)?.category,
+                onFocusCategoryConsumed = onFocusConsumed,
+            )
+
             else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
         }
     }
@@ -261,7 +281,14 @@ fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modi
 private const val NEW_GROUP = -1L
 
 @Composable
-private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
+private fun GroupsList(
+    library: Library,
+    onBack: () -> Unit,
+    onEdit: (Long?) -> Unit,
+    onDelete: (Group) -> Unit,
+    focusCategory: String? = null,
+    onFocusCategoryConsumed: () -> Unit = {},
+) {
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
@@ -270,6 +297,12 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     var channelsOf by remember { mutableStateOf<Group?>(null) }
+    LaunchedEffect(focusCategory, grouped) {
+        val target = focusCategory ?: return@LaunchedEffect
+        val all = grouped ?: return@LaunchedEffect
+        channelsOf = all.categories.firstOrNull { it.autoCategory == target || it.name == target }
+        onFocusCategoryConsumed()
+    }
     val d = rememberDensity(library, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin
 

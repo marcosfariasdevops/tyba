@@ -24,6 +24,12 @@ internal object Routes {
 /** A top-level place in the navigation bar or rail. */
 internal enum class Destination(val route: String) { Feed(Routes.FEED), Library(Routes.LIBRARY), Browse(Routes.BROWSE) }
 
+/** Which group or auto-category [GroupsScreen] should open focused on. */
+internal sealed interface GroupsFocus {
+    data class UserGroup(val groupId: Long) : GroupsFocus
+    data class AutoCategory(val category: String) : GroupsFocus
+}
+
 /** The back stack the [Navigator] drives: `NavController` in the app, a list in tests. A route is a [String] or a typed route object. */
 internal interface NavStack {
     /** The top entry's route, or null while the stack is empty. */
@@ -56,6 +62,7 @@ internal class Navigator(
     var lastDestination by mutableStateOf(lastDestination)
         private set
     var settingsSection by mutableStateOf(settingsSection)
+    var groupsFocus by mutableStateOf<GroupsFocus?>(null)
     private var here by mutableStateOf(stack.top)
 
     private val reselectedRoutes = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -115,7 +122,10 @@ internal class Navigator(
     }
 
     fun openSubscriptions() = open(Routes.SUBSCRIPTIONS, singleTop = true)
-    fun openGroups() = open(Routes.GROUPS)
+    fun openGroups(focus: GroupsFocus? = null) {
+        groupsFocus = focus
+        open(Routes.GROUPS)
+    }
     fun openFailedSubscriptions() = open(Routes.FAILED_SUBSCRIPTIONS, singleTop = true)
     fun openTunnelInfo() = open(Routes.TUNNEL_INFO, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)

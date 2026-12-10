@@ -190,6 +190,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
         }
     }
 
+    var inspecting by remember { mutableStateOf<ChipInspect?>(null) }
+
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
         val scroll = rememberBarScroll()
@@ -214,8 +216,8 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
                                         divider = true,
                                     )
                                 },
-                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title)) { scopeState.set(filter.selectGroup(it)) },
-                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories)) { scopeState.set(filter.toggleCategory(it)) },
+                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(Res.string.groups_title), onInspect = { inspecting = ChipInspect.UserGroup(it) }) { scopeState.set(filter.selectGroup(it)) },
+                                categorySegment(filter.categories, filter.selection.categories, stringResource(Res.string.groups_categories), onInspect = { inspecting = ChipInspect.AutoCategory(it) }) { scopeState.set(filter.toggleCategory(it)) },
                             ),
                         )
                     }
@@ -343,6 +345,15 @@ fun SubscriptionsScreen(library: Library, onManageGroups: () -> Unit, onBack: ()
             destructive = true,
             onConfirm = { scope.launch { library.subscriptions.remove(sub.source, sub.creatorId) } },
             onDismiss = { unsubFor = null },
+        )
+    }
+
+    inspecting?.let { target ->
+        ChipChannelsDialog(
+            library = library,
+            target = target,
+            onDismiss = { inspecting = null },
+            onManage = { shell.nav.openGroups(it) },
         )
     }
 }

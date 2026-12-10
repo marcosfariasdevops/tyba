@@ -1,0 +1,166 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.GroupRule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RuleField
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_edit
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** #580: a long press, a secondary click or the accessibility action on a group or category chip lists its channels. */
+@OptIn(ExperimentalTestApi::class)
+class ChipChannelsDialogTest {
+    private val lofi = Subscription("rss", "https://h/lofi", "Lofi beats")
+    private val alpha = Subscription("rss", "https://h/alpha", "Alpha")
+
+    private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
+
+    @Test fun chipInspectableFiresOnLongPressAndSecondaryClick() = runComposeUiTest {
+        var fired = 0
+        setContent {
+            TestHost(testLibrary()) {
+                Text("chip", Modifier.size(80.dp).chipInspectable("k", "Inspect") { fired++ })
+            }
+        }
+        onNodeWithText("chip").performTouchInput { longClick() }
+        waitForIdle()
+        assertEquals(1, fired)
+        onNodeWithText("chip").performMouseInput { rightClick() }
+        waitForIdle()
+        assertEquals(2, fired)
+    }
+
+    @Test fun manualGroupChipLongPressOpensTheDialog() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            library.createGroup("Lofi", members = listOf(lofi.key))
+        }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        waitUntil { onAllNodesWithText("Lofi").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Lofi").performTouchInput { longClick() }
+        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("chip-channels-dialog").assertExists()
+    }
+
+    @Test fun ruleGroupChipRightClickOpensTheDialog() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            library.createGroup("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
+        }
+        setContent { TestHost(library, shell = testShell(expanded = true)) { SubscriptionsScreen(library, onManageGroups = {}, onBack = {}) } }
+        waitUntil { onAllNodesWithText("Beats").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Beats").performMouseInput { rightClick() }
+        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("chip-channels-dialog").assertExists()
+    }
+
+    @Test fun autoCategoryChipLongPressAndRightClickFireInspect() = runComposeUiTest {
+        var inspected: String? = null
+        setContent {
+            TestHost(testLibrary()) {
+                Box(Modifier.width(600.dp)) {
+                    OverflowChipRow(listOf(categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }))
+                }
+            }
+        }
+        onNodeWithText("Xyzzy").performTouchInput { longClick() }
+        waitForIdle()
+        assertEquals("Xyzzy", inspected)
+        inspected = null
+        onNodeWithText("Xyzzy").performMouseInput { rightClick() }
+        waitForIdle()
+        assertEquals("Xyzzy", inspected)
+    }
+
+    @Test fun userGroupDialogListsItsChannelsAndManageFocusesTheGroup() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        val group = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            val id = library.createGroup("Lofi", members = listOf(lofi.key))
+            library.groupedSubscriptions().first().groups.first { it.id == id }
+        }
+        var managed: GroupsFocus? = null
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChipChannelsDialog(library, ChipInspect.UserGroup(group), onDismiss = {}, onManage = { managed = it })
+            }
+        }
+        waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertDoesNotExist()
+        onNodeWithText(s(Res.string.groups_edit)).performClick()
+        assertEquals(GroupsFocus.UserGroup(group.id), managed)
+    }
+
+    @Test fun categoryDialogListsTheCategorysChannels() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        val group = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi, alpha))
+            val id = db.groups().insert(Group(name = "Gaming", position = 9, autoCategory = "gaming"))
+            db.groups().addMembers(listOf(GroupMember(id, lofi.source, lofi.creatorId)))
+            library.groupedSubscriptions().first().groups.first { it.id == id }
+        }
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChipChannelsDialog(library, ChipInspect.AutoCategory(group.autoCategory!!), onDismiss = {}, onManage = {})
+            }
+        }
+        waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("Lofi beats").assertCountEquals(1)
+        onNodeWithText("Alpha").assertDoesNotExist()
+    }
+
+    @Test fun tappingAChannelOpensIt() = runComposeUiTest {
+        val db = testDatabase()
+        val library = testLibrary(db)
+        val group = runBlocking {
+            db.subscriptions().insertIgnore(listOf(lofi))
+            val id = library.createGroup("Lofi", members = listOf(lofi.key))
+            library.groupedSubscriptions().first().groups.first { it.id == id }
+        }
+        val opened = mutableListOf<ChannelRoute>()
+        setContent {
+            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+                ChipChannelsDialog(library, ChipInspect.UserGroup(group), onDismiss = {}, onManage = {})
+            }
+        }
+        waitUntil { onAllNodesWithText("Lofi beats").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Lofi beats").performClick()
+        waitUntil { opened.isNotEmpty() }
+        assertEquals("rss", opened.single().source)
+    }
+}

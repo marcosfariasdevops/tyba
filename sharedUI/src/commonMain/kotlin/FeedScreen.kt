@@ -256,6 +256,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val hideWatched = rememberPref(library, HideWatchedPref)
+    var inspecting by remember { mutableStateOf<ChipInspect?>(null) }
     val margin = LocalShell.current.window.windowMargin
     BoxWithConstraints(modifier.fillMaxSize().testTag("feed-main-pane")) {
         val width = maxWidth
@@ -269,7 +270,11 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                     if (subs == null) {
                         ChipBarSkeleton()
                     } else if (!subs.isNullOrEmpty()) {
-                        FilterBar(filter, FeedNarrowing(sources, installed, filter.selection.sources, { scopeState.set(filter.toggleSource(it)) }, hideWatched.value, hideWatched::set)) { scopeState.set(it) }
+                        FilterBar(
+                            filter,
+                            FeedNarrowing(sources, installed, filter.selection.sources, { scopeState.set(filter.toggleSource(it)) }, hideWatched.value, hideWatched::set),
+                            onInspect = { inspecting = it },
+                        ) { scopeState.set(it) }
                     }
                 },
                 search = search.spec(
@@ -358,6 +363,14 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                 }
             }
         }
+    }
+    inspecting?.let { target ->
+        ChipChannelsDialog(
+            library = library,
+            target = target,
+            onDismiss = { inspecting = null },
+            onManage = { shell.nav.openGroups(it) },
+        )
     }
 }
 
@@ -448,7 +461,7 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
 
 // why: on a narrow row, categories and frequencies go behind the filter icon first, then groups, then types
 @Composable
-private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (FeedFilter) -> Unit) {
+private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
     val groups = scope.groups.orEmpty()
     val types = ChipSegment(
@@ -474,11 +487,11 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (
     )
     OverflowChipRow(
         listOfNotNull(
-            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title)) { onChange(scope.selectGroup(it)) },
+            if (groups.isEmpty()) null else groupSegment(groups, filter.groupId, stringResource(Res.string.groups_title), onInspect = { onInspect(ChipInspect.UserGroup(it)) }) { onChange(scope.selectGroup(it)) },
             types,
             narrowingSegment(narrowing),
             frequencySegment(filter.frequencies) { f -> onChange(scope.toggleFrequency(f)) },
-            categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories)) { c -> onChange(scope.toggleCategory(c)) },
+            categorySegment(scope.categories, filter.categories, stringResource(Res.string.groups_categories), onInspect = { onInspect(ChipInspect.AutoCategory(it)) }) { c -> onChange(scope.toggleCategory(c)) },
         ),
     )
 }
