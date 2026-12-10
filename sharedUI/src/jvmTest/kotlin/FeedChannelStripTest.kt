@@ -121,9 +121,9 @@ class FeedChannelStripTest {
                 MediaCard(item, onClick = {}, creatorAvatar = CreatorAvatar(null), largeAvatar = singleColumn)
             }
         }
-        onNodeWithTag("card-avatar").assertWidthIsEqualTo(Sizes.avatar)
+        onNodeWithTag("card-avatar", useUnmergedTree = true).assertWidthIsEqualTo(Sizes.avatar)
         singleColumn = false
         waitForIdle()
-        onNodeWithTag("card-avatar").assertWidthIsEqualTo(28.dp)
+        onNodeWithTag("card-avatar", useUnmergedTree = true).assertWidthIsEqualTo(28.dp)
     }
 }
