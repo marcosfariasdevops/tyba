@@ -87,8 +87,7 @@ class ThumbnailVariantsDialogTest {
     }
 
     @Test fun saveVariantsStoresAndShowsDroppedVariantsOffline() = runDesktopComposeUiTest(1000, 800) {
-        val db = testDatabase()
-        val lib = testLibrary(db)
+        val lib = testLibrary()
         runBlocking { lib.set(SaveThumbnailVariantsPref, true) }
         val bytesByUrl = mapOf(
             "https://e/primary.jpg" to byteArrayOf(10),
