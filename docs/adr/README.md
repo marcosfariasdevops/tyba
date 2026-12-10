@@ -160,3 +160,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0154](0154-multi-creator-items.md) | Multi-creator items and one channel list dialog | Accepted |
 | [0155](0155-subscribe-on-the-channel-row.md) | The channel row carries the subscribe control before the description arrow | Accepted |
 | [0156](0156-thumbnail-variants.md) | A thumbnail has distinct variants, not only several sizes | Accepted |
+| [0157](0157-compact-feed-channel-strip.md) | A compact Feed shows its channels, and cards carry their avatar | Accepted |
