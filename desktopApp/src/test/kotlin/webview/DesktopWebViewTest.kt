@@ -56,6 +56,8 @@ class DesktopWebViewTest {
         assertEquals("Boolean(document.querySelector(\"#player\"))", selectorPollScript("#player"))
         assertTrue("navigator.userAgent" in extractPageScript("document.title"))
         assertTrue("null" in extractPageScript(null))
+        assertTrue("__tybaTakeIntercepted" in extractPageScript(null))
+        assertTrue("document.cookie" in extractPageScript(null))
         assertTrue("__tybaHooked" in interceptHookScript())
         assertTrue(helperProcessCommand("/bin/java", "app.jar").contains("io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt"))
         assertEquals(
@@ -198,6 +200,37 @@ class DesktopWebViewTest {
             assertTrue(storageDir.exists())
             backend.clearStorage("ext.one", storageDir)
             assertFalse(storageDir.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun desktopBackendFallsBackToPageCookiesAndKeepsOnlyRequestedIntercepts() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv-page").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            val backend = DesktopWebViewBackend(root, { DesktopOs.WINDOWS }, { true }) { _, _ ->
+                HelperResult(
+                    ok = true,
+                    url = "https://www.example.org/watch",
+                    intercepted = listOf(
+                        InterceptedRequest("https://cdn.example.org/a.m3u8"),
+                        InterceptedRequest("https://cdn.example.org/app.js"),
+                    ),
+                    pageCookie = "sid=1; theme=dark",
+                )
+            }
+            val outcome = WebViewProxy(policy).use { proxy ->
+                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), emptyList(), root)
+            }
+            assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), outcome.result.intercepted)
+            assertEquals(listOf("sid", "theme"), outcome.cookies.map { it.name })
+            assertEquals(setOf("www.example.org"), outcome.cookies.map { it.domain }.toSet())
+
+            val interactive = WebViewProxy(policy).use { proxy ->
+                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), root)
+            }
+            assertEquals(listOf("sid", "theme"), interactive.cookies.map { it.name })
         } finally {
             root.deleteRecursively()
         }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
 internal fun interface DesktopWebViewRunner {
@@ -108,8 +109,8 @@ internal class DesktopWebViewBackend(
         val res = runner.run(command, request.timeoutMillis)
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView load failed")
         val finalUrl = res.url.takeIf { policy.isUrlAllowed(it) } ?: request.url
-        val intercepted = res.intercepted.filter { policy.isUrlAllowed(it.url) }
-        val filteredCookies = res.cookies.filter(policy::isCookieAllowed)
+        val intercepted = res.intercepted.filter { policy.matchesIntercept(it.url, request.intercept) }
+        val filteredCookies = helperCookies(res, finalUrl, policy)
         return WebViewLoadOutcome(
             result = WebViewResult(
                 url = finalUrl,
@@ -151,7 +152,7 @@ internal class DesktopWebViewBackend(
         if (!res.ok) throw ExtensionRejected(res.error ?: "WebView session failed")
         if (res.cancelled) return WebViewSessionSnapshot(cancelled = true)
         return WebViewSessionSnapshot(
-            cookies = res.cookies.filter(policy::isCookieAllowed),
+            cookies = helperCookies(res, res.url.takeIf { policy.isUrlAllowed(it) } ?: url, policy),
             userAgent = res.userAgent,
             cancelled = false,
         )
@@ -162,6 +163,15 @@ internal class DesktopWebViewBackend(
         // why: remove any legacy cache dir left under the top-level cacheDir/webview as well
         cacheDir.resolve("webview").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
     }
+}
+
+/** The engine's cookie jar when the driver read it, else the page's `document.cookie` under [pageUrl]'s host; only allowed domains. */
+internal fun helperCookies(res: HelperResult, pageUrl: String, policy: WebViewPolicy): List<WebViewCookie> {
+    val cookies = res.cookies.ifEmpty {
+        val host = runCatching { URI(pageUrl).host }.getOrNull().orEmpty()
+        parseCookieHeaderPairs(res.pageCookie, host)
+    }
+    return cookies.filter(policy::isCookieAllowed)
 }
 
 internal fun isNativeEngineAvailable(os: DesktopOs): Boolean = when (os) {

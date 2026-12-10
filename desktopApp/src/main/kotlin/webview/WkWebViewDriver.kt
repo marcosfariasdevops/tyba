@@ -156,7 +156,7 @@ internal object WkWebViewDriver {
                                 outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
                               }
                             }
-                            finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: [], cookies: outCookies, userAgent: payload.userAgent || null });
+                            finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null });
                           });
                         });
                       };
@@ -175,7 +175,7 @@ internal object WkWebViewDriver {
                   'doneClicked:': {
                     types: ['void', ['id']],
                     implementation: function(_) {
-                      wvRef.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
+                      webView.evaluateJavaScriptCompletionHandler(${helperJson.encodeToString(extractScript)}, (res, err) => {
                         const payload = err ? { url: cmd.url, html: '' } : JSON.parse(ObjC.unwrap(res) || '{}');
                         cookieStore.getAllCookies((nsCookies) => {
                           const outCookies = [];
@@ -186,7 +186,7 @@ internal object WkWebViewDriver {
                               outCookies.push({ name: ObjC.unwrap(c.name), value: ObjC.unwrap(c.value), domain: dom, path: ObjC.unwrap(c.path) || '/', secure: Boolean(c.isSecure), httpOnly: Boolean(c.isHTTPOnly) });
                             }
                           }
-                          finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: [], cookies: outCookies, userAgent: payload.userAgent || null, cancelled: false });
+                          finishWith({ ok: true, url: isUrlAllowed(payload.url) ? payload.url : cmd.url, html: payload.html || '', scriptResult: payload.scriptResult || null, intercepted: payload.intercepted || [], cookies: outCookies, userAgent: payload.userAgent || null, cancelled: false });
                         });
                       });
                     }
@@ -200,7 +200,6 @@ internal object WkWebViewDriver {
                 }
               });
 
-              const wvRef = webView;
               const delegate = $.TybaWkNavDelegate.alloc.init;
               webView.navigationDelegate = delegate;
 

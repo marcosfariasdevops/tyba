@@ -369,7 +369,7 @@ internal object WebView2Driver {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; cancelled = ${'$'}true }))
             } elseif (${'$'}runner.Ok -and ${'$'}runner.ResultJson) {
                 ${'$'}payload = ${'$'}ser.DeserializeObject(${'$'}ser.DeserializeObject(${'$'}runner.ResultJson))
-                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; cookies = @(); intercepted = @() }))
+                Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}true; url = ${'$'}payload['url']; html = ${'$'}payload['html']; scriptResult = ${'$'}payload['scriptResult']; userAgent = ${'$'}payload['userAgent']; pageCookie = ${'$'}payload['pageCookie']; intercepted = @(${'$'}payload['intercepted']) }))
             } else {
                 Write-Output (${'$'}ser.Serialize(@{ ok = ${'$'}false; error = (${'$'}runner.Error ?? 'WebView2 exited without a result') }))
             }

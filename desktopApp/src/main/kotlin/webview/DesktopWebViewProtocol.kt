@@ -63,6 +63,8 @@ internal data class HelperResult(
     val cookies: List<WebViewCookie> = emptyList(),
     val userAgent: String? = null,
     val cancelled: Boolean = false,
+    // why: WebView2 and WKWebView have no hook into the network layer here, so they report the page's document.cookie
+    val pageCookie: String? = null,
 )
 
 internal val helperJson: Json = Json { ignoreUnknownKeys = true }
@@ -83,7 +85,9 @@ internal fun extractPageScript(userScript: String?): String {
           url: String(location.href || ""),
           html: document.documentElement ? document.documentElement.outerHTML : "",
           scriptResult: $runUser,
-          userAgent: navigator.userAgent || null
+          userAgent: navigator.userAgent || null,
+          intercepted: typeof globalThis.__tybaTakeIntercepted === "function" ? globalThis.__tybaTakeIntercepted() : [],
+          pageCookie: String(document.cookie || "")
         })
     """.trimIndent()
 }
