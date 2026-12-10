@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,7 +79,7 @@ class PlayerHudTest {
                             positionMillis = 90_000L,
                             durationMillis = 600_000L,
                             bufferedMillis = 300_000L,
-                            subtitleTracks = listOf(Track("en", "en", "English"), Track("pt", "pt", "Portuguese")),
+                            subtitleTracks = listOf(Track("en", "English", "en"), Track("pt", "Portuguese", "pt")),
                         )
                     }
                     if (fullscreen) hostUi.platform.windowMode.setFullscreen(true)
@@ -150,8 +151,7 @@ class PlayerHudTest {
         val hudMid = (bottomHud.left + bottomHud.right) / 2f
         val playMid = (play.left + play.right) / 2f
         assertTrue(abs(playMid - hudMid) <= 4f, "play button center $playMid expected near HUD center $hudMid")
-        onNodeWithTag("hud-chapter-pill").assertExists()
-        onNodeWithText("Deep Dive").assertExists()
+        onNodeWithTag("hud-chapter-pill").assertExists().assertTextEquals("Deep Dive")
     }
 
     @Test
@@ -240,7 +240,7 @@ class PlayerHudTest {
             moveTo(Offset(bufferedX, seekBounds.height / 2f))
         }
         waitUntil { runCatching { onNodeWithTag("seek-frame").assertExists() }.isSuccess }
-        val frame = onNodeWithTag("seek-frame").fetchSemanticsNode().boundsInRoot
+        val frame = onNodeWithTag("seek-frame-image", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(frame.bottom <= seekBounds.top, "frame preview bottom ${frame.bottom} should float above seek bar top ${seekBounds.top}")
         assertTrue(frame.height > 40f, "frame preview should not be clipped by bottom HUD capsule")
     }

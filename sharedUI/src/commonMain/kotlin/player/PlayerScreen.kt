@@ -286,8 +286,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val panelOpen = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
     val panelHidden = fullscreen || s.theater
     val sheetOpen = !multiPane && panelOpen && !panelHidden
-    LaunchedEffect(panelHidden) {
-        if (!panelHidden) s.closeDrawer()
+    if (!panelHidden && s.drawerTab != null) {
+        SideEffect { s.closeDrawer() }
     }
     // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
     var desktopPanelOpen by remember { mutableStateOf(true) }
@@ -299,9 +299,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         }
     }
     fun togglePanel() {
-        if (multiPane) desktopPanelOpen = !panelOpen
+        val open = panes.currentDestination?.pane == SupportingPaneScaffoldRole.Supporting
+        if (multiPane) desktopPanelOpen = !open
         scope.launch {
-            if (panelOpen) {
+            if (open) {
                 panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
             } else {
                 panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
@@ -439,6 +440,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                     onPip = platform.windowMode::enterPictureInPicture,
                                     onPanel = ::togglePanel,
                                     onChapterSeek = {
+                                        // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
                                         if (panelHidden) {
                                             if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                         } else if (panelOpen) {
@@ -780,14 +782,8 @@ private fun Controls(
                 val panelIndicatorOpen = if (overlayDrawerAvailable) drawerTab != null else panelOpen
                 val handlePanel = {
                     if (overlayDrawerAvailable) {
-                        val target = if (lastDrawerTab == PlayerDrawerTab.CHAPTERS && chapters.isEmpty()) {
-                            PlayerDrawerTab.QUEUE
-                        } else if (lastDrawerTab == PlayerDrawerTab.SUBTITLES && !c.subtitlesMenu) {
-                            PlayerDrawerTab.QUEUE
-                        } else {
-                            lastDrawerTab
-                        }
-                        onToggleDrawer(target)
+                        val available = availableDrawerTabs(c.subtitlesMenu, chapters.isNotEmpty())
+                        onToggleDrawer(resolveDrawerTab(lastDrawerTab, available))
                     } else {
                         onPanel()
                     }

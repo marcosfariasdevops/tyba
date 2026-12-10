@@ -120,7 +120,7 @@ private fun FrameCard(frame: ImageBitmap, fraction: Float, widthPx: Int, modifie
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
     ) {
-        Image(frame, null, Modifier.size(frameSize(frame.width, frame.height)), contentScale = ContentScale.Crop)
+        Image(frame, null, Modifier.size(frameSize(frame.width, frame.height)).testTag("seek-frame-image"), contentScale = ContentScale.Crop)
     }
 }
 

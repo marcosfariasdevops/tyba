@@ -99,4 +99,6 @@
     <string name="player_sleep_end_chapter_label">章节结束</string>
     <string name="player_time_show_remaining">显示剩余时间</string>
     <string name="player_time_show_duration">显示总时长</string>
+    <string name="player_time_remaining">剩余时间</string>
+    <string name="player_time_duration">总时长</string>
 </resources>

@@ -64,6 +64,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,11 +79,13 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -129,6 +132,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_queue_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translate
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_duration
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_remaining
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_show_duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_time_show_remaining
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_unmute
@@ -141,15 +146,19 @@ private val HUD_COMPACT_CAPSULE_SHAPE = RoundedCornerShape(20.dp)
 private val HUD_DRAWER_SHAPE = RoundedCornerShape(24.dp)
 
 @Composable
+@ReadOnlyComposable
 internal fun hudCapsuleColor(): Color = if (LocalAccessibility.current.highContrast) Color.Black else Color(0xB8111118)
 
 @Composable
+@ReadOnlyComposable
 internal fun hudDrawerColor(): Color = if (LocalAccessibility.current.highContrast) Color.Black else Color(0xD9111118)
 
 @Composable
+@ReadOnlyComposable
 internal fun hudBorderColor(): Color = if (LocalAccessibility.current.highContrast) Color.White else Color.White.copy(alpha = 0.16f)
 
 @Composable
+@ReadOnlyComposable
 internal fun hudDarkColorScheme(): ColorScheme {
     val a = LocalAccessibility.current
     return when {
@@ -457,11 +466,13 @@ private fun HudSeekRow(
         if (!c.live) {
             val endText = if (showRemainingTime) formatRemainingTime(es.positionMillis, es.durationMillis) else formatTime(es.durationMillis ?: 0)
             val toggleLabel = stringResource(if (showRemainingTime) Res.string.player_time_show_duration else Res.string.player_time_show_remaining)
+            val modeDescription = stringResource(if (showRemainingTime) Res.string.player_time_remaining else Res.string.player_time_duration)
             Text(
                 endText,
                 Modifier
                     .clip(MaterialTheme.shapes.small)
                     .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggleRemainingTime)
+                    .semantics { stateDescription = modeDescription }
                     .padding(horizontal = 6.dp, vertical = 4.dp)
                     .testTag("hud-time-end"),
                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -479,46 +490,38 @@ private fun ThreeZoneRow(
     modifier: Modifier = Modifier,
 ) {
     Layout(
-        contents = listOf(left, center, right),
+        content = {
+            Box(Modifier.layoutId("left")) { left() }
+            Box(Modifier.layoutId("center")) { center() }
+            Box(Modifier.layoutId("right")) { right() }
+        },
         modifier = modifier.fillMaxWidth(),
-    ) { (leftMeasurables, centerMeasurables, rightMeasurables), constraints ->
+    ) { measurables, constraints ->
         val maxWidth = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val centerPlaceables = centerMeasurables.map { it.measure(loose) }
-        val centerW = centerPlaceables.sumOf { it.width }
-        val centerH = centerPlaceables.maxOfOrNull { it.height } ?: 0
+        val centerMeasurable = measurables.first { it.layoutId == "center" }
+        val rightMeasurable = measurables.first { it.layoutId == "right" }
+        val leftMeasurable = measurables.first { it.layoutId == "left" }
 
-        val rightPlaceables = rightMeasurables.map { it.measure(loose.copy(maxWidth = (maxWidth - centerW).coerceAtLeast(0))) }
-        val rightW = rightPlaceables.sumOf { it.width }
-        val rightH = rightPlaceables.maxOfOrNull { it.height } ?: 0
-
+        val centerPlaceable = centerMeasurable.measure(loose)
+        val centerW = centerPlaceable.width
+        val rightPlaceable = rightMeasurable.measure(loose.copy(maxWidth = (maxWidth - centerW).coerceAtLeast(0)))
+        val rightW = rightPlaceable.width
         // why: cap the left zone at the centered transport's left edge so long chapter titles ellipsize before pushing Play off-center
         val maxLeft = minOf((maxWidth - centerW) / 2, maxWidth - centerW - rightW).coerceAtLeast(0)
-        val leftPlaceables = leftMeasurables.map { it.measure(loose.copy(maxWidth = maxLeft)) }
-        val leftW = leftPlaceables.sumOf { it.width }
-        val leftH = leftPlaceables.maxOfOrNull { it.height } ?: 0
+        val leftPlaceable = leftMeasurable.measure(loose.copy(maxWidth = maxLeft))
+        val leftW = leftPlaceable.width
 
-        val height = maxOf(constraints.minHeight, leftH, centerH, rightH)
+        val height = maxOf(constraints.minHeight, leftPlaceable.height, centerPlaceable.height, rightPlaceable.height)
         val idealCenterX = (maxWidth - centerW) / 2
         val maxCenterX = (maxWidth - rightW - centerW).coerceAtLeast(leftW)
         val centerX = idealCenterX.coerceIn(leftW, maxCenterX)
+        val rightX = (maxWidth - rightW).coerceAtLeast(centerX + centerW)
 
         layout(maxWidth, height) {
-            var lx = 0
-            leftPlaceables.forEach {
-                it.placeRelative(lx, (height - it.height) / 2)
-                lx += it.width
-            }
-            var cx = centerX
-            centerPlaceables.forEach {
-                it.placeRelative(cx, (height - it.height) / 2)
-                cx += it.width
-            }
-            var rx = maxWidth - rightW
-            rightPlaceables.forEach {
-                it.placeRelative(rx, (height - it.height) / 2)
-                rx += it.width
-            }
+            leftPlaceable.placeRelative(0, (height - leftPlaceable.height) / 2)
+            centerPlaceable.placeRelative(centerX, (height - centerPlaceable.height) / 2)
+            rightPlaceable.placeRelative(rightX, (height - rightPlaceable.height) / 2)
         }
     }
 }
@@ -675,15 +678,8 @@ internal fun BoxScope.HudSideDrawer(
     onPlayQueue: (QueueEntry) -> Unit,
 ) {
     val reduce = reduceMotion()
-    val tabs = remember(c.subtitlesMenu, chapters) {
-        buildList {
-            add(PlayerDrawerTab.OPTIONS)
-            if (c.subtitlesMenu) add(PlayerDrawerTab.SUBTITLES)
-            if (chapters.isNotEmpty()) add(PlayerDrawerTab.CHAPTERS)
-            add(PlayerDrawerTab.QUEUE)
-        }
-    }
-    val active = drawerTab?.let { if (it in tabs) it else PlayerDrawerTab.QUEUE }
+    val tabs = remember(c.subtitlesMenu, chapters) { availableDrawerTabs(c.subtitlesMenu, chapters.isNotEmpty()) }
+    val active = drawerTab?.let { resolveDrawerTab(it, tabs) }
     val drawerWidth = if (maxWidth >= 600.dp) {
         minOf(360.dp, (maxWidth * 0.42f).coerceAtLeast(260.dp))
     } else {
@@ -807,3 +803,12 @@ private fun drawerTabLabel(tab: PlayerDrawerTab) = when (tab) {
     PlayerDrawerTab.CHAPTERS -> Res.string.player_chapters
     PlayerDrawerTab.QUEUE -> Res.string.queue_title
 }
+
+internal fun availableDrawerTabs(subtitlesMenu: Boolean, hasChapters: Boolean): List<PlayerDrawerTab> = buildList {
+    add(PlayerDrawerTab.OPTIONS)
+    if (subtitlesMenu) add(PlayerDrawerTab.SUBTITLES)
+    if (hasChapters) add(PlayerDrawerTab.CHAPTERS)
+    add(PlayerDrawerTab.QUEUE)
+}
+
+internal fun resolveDrawerTab(requested: PlayerDrawerTab, available: List<PlayerDrawerTab>): PlayerDrawerTab = if (requested in available) requested else PlayerDrawerTab.QUEUE
