@@ -19,7 +19,7 @@ runs:
     - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: jdkfile
-        jdkFile: ${{ runner.temp }}/jdk.tar.gz
+        jdk-file: ${{ runner.temp }}/jdk.tar.gz
         java-version: '25'
     # why: with an empty cache a job fetches every dependency, and Maven Central answers bursts with 429; Gradle's own 3 tries at
     # 125 ms apart give up too soon. In the job's Gradle home, so the repository's builds keep the defaults
