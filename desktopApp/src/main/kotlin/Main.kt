@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.tray.SniTray
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
+import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -89,7 +90,9 @@ fun main() {
     }
     installCrashLog(crashes, scope) { outOfMemoryNotice(crashes.directory.path) }
     openDiagnostics(desktopDataDir(), appVersion::get, scope)
-    val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() })
+    val library = openLibrary(desktopDataDir(), appVersion = runBlocking { appVersion() }).also {
+        it.webView = DesktopWebViewBackend(it.cacheDir)
+    }
     trackMetered(library, scope)
     var windowState: WindowState? = null
     val platform = DesktopPlayerPlatform(scope) { windowState }

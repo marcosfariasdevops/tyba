@@ -8,6 +8,7 @@ plugins {
     id("tyba.jvm")
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {
