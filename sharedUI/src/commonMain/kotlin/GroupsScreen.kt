@@ -69,13 +69,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -206,12 +207,32 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun GroupsScreen(
+    library: Library,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    focus: GroupsFocus? = null,
+    onFocusConsumed: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var deleting by remember { mutableStateOf<Group?>(null) }
     // why: ADR 0060, the groups fill the window like Subscriptions, and the group being edited ([NEW_GROUP] for a new one) replaces them as a page of its own
     var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // why: onFocusConsumed is a lambda parameter; remembering it keeps the side effect from capturing a stale one
+    val consumeFocus by rememberUpdatedState(onFocusConsumed)
+    var appliedFocus by remember { mutableStateOf<Long?>(null) }
+    SideEffect {
+        val target = focus as? GroupsFocus.UserGroup
+        // why: apply each incoming focus once, so a recomposition after the editor opens does not re-run it
+        if (target == null) {
+            appliedFocus = null
+        } else if (appliedFocus != target.groupId) {
+            appliedFocus = target.groupId
+            selected = target.groupId
+            consumeFocus()
+        }
+    }
     fun closeEditor() {
         selected = null
     }
@@ -224,7 +245,15 @@ fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modi
 
     Box(modifier) {
         when (selected) {
-            null -> GroupsList(library, onBack, onEdit = { selected = it ?: NEW_GROUP }, onDelete = { deleting = it })
+            null -> GroupsList(
+                library,
+                onBack,
+                onEdit = { selected = it ?: NEW_GROUP },
+                onDelete = { deleting = it },
+                focusCategory = (focus as? GroupsFocus.AutoCategory)?.category,
+                onFocusCategoryConsumed = onFocusConsumed,
+            )
+
             else -> if (draft != null) GroupEditor(library, draft, onDone = ::closeEditor, onLeave = ::leaveEditor)
         }
     }
@@ -261,7 +290,14 @@ fun GroupsScreen(library: Library, onBack: () -> Unit, modifier: Modifier = Modi
 private const val NEW_GROUP = -1L
 
 @Composable
-private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> Unit, onDelete: (Group) -> Unit) {
+private fun GroupsList(
+    library: Library,
+    onBack: () -> Unit,
+    onEdit: (Long?) -> Unit,
+    onDelete: (Group) -> Unit,
+    focusCategory: String? = null,
+    onFocusCategoryConsumed: () -> Unit = {},
+) {
     // why: null until loaded, so the first frame is not the empty state
     val grouped by remember { library.groupedSubscriptions() }.collectAsState(null)
     val mode by remember { library.categoryMode() }.collectAsState(null)
@@ -270,6 +306,22 @@ private fun GroupsList(library: Library, onBack: () -> Unit, onEdit: (Long?) -> 
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     var channelsOf by remember { mutableStateOf<Group?>(null) }
+    val consumeCategoryFocus by rememberUpdatedState(onFocusCategoryConsumed)
+    var appliedCategory by remember { mutableStateOf<String?>(null) }
+    SideEffect {
+        val target = focusCategory
+        // why: apply each incoming category focus once, so closing the sheet is not undone by the next recomposition
+        if (target == null) {
+            appliedCategory = null
+        } else if (appliedCategory != target) {
+            val all = grouped
+            if (all != null) {
+                appliedCategory = target
+                channelsOf = all.categories.firstOrNull { it.autoCategory == target }
+                consumeCategoryFocus()
+            }
+        }
+    }
     val d = rememberDensity(library, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin
 

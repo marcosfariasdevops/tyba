@@ -7,8 +7,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -138,6 +140,10 @@ public data class FeedItem(
     /** Which entry of which series this item is (API 1.24.0); null for anything else. */
     @ColumnInfo(name = "episode") override val entry: EntryRef? = null,
     @ColumnInfo(defaultValue = "[]") override val thumbnails: List<SizedImage> = emptyList(),
+    /** Every channel the item credits (API 1.37.0); stored so a feed card can offer the choice without fetching the detail. */
+    @ColumnInfo(defaultValue = "[]") override val creators: List<CreatorRef> = emptyList(),
+    /** Every distinct thumbnail variant (API 1.38.0), beside the resolutions of the single [thumbnail]. */
+    @ColumnInfo(defaultValue = "[]") override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
 ) : ItemRow
 
 /**
@@ -441,6 +447,16 @@ public class Converters {
 
     // why: a row whose JSON no longer reads keeps its single thumbnail
     @TypeConverter public fun toSizes(v: String): List<SizedImage> = runCatching { rulesJson.decodeFromString(ListSerializer(SizedImage.serializer()), v) }.getOrDefault(emptyList())
+
+    @TypeConverter public fun fromCreators(v: List<CreatorRef>): String = rulesJson.encodeToString(ListSerializer(CreatorRef.serializer()), v)
+
+    // why: a row whose JSON no longer reads keeps its single creator
+    @TypeConverter public fun toCreators(v: String): List<CreatorRef> = runCatching { rulesJson.decodeFromString(ListSerializer(CreatorRef.serializer()), v) }.getOrDefault(emptyList())
+
+    @TypeConverter public fun fromThumbnailVariants(v: List<ThumbnailVariant>): String = rulesJson.encodeToString(ListSerializer(ThumbnailVariant.serializer()), v)
+
+    // why: a row whose JSON no longer reads keeps its single thumbnail
+    @TypeConverter public fun toThumbnailVariants(v: String): List<ThumbnailVariant> = runCatching { rulesJson.decodeFromString(ListSerializer(ThumbnailVariant.serializer()), v) }.getOrDefault(emptyList())
 
     @TypeConverter public fun fromRules(v: SmartRules?): String? = v?.let { rulesJson.encodeToString(SmartRules.serializer(), it) }
 

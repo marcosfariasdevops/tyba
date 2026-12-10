@@ -273,6 +273,16 @@ internal object Tables {
             BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (ADR 0081)"),
             SyncRole.Local("images of the user's own, too large for the change log (ADR 0081)"),
         ),
+        Table(
+            "pinned_thumbnails",
+            BackupRole.Left("pinned images on this device; a backup stays a small text file (ADR 0156)"),
+            SyncRole.Local("pinned images are a device choice (ADR 0156)"),
+        ),
+        Table(
+            "stored_thumbnails",
+            BackupRole.Left("kept variant images on this device; a backup stays a small text file (ADR 0156)"),
+            SyncRole.Local("kept variant images are a device choice (ADR 0156)"),
+        ),
         Table("custom_volumes", BackupRole.Mapped(setOf("source", "seriesId", "id", "title", "position", "fromNumber", "toNumber", "itemIds", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("series_grouping", BackupRole.Mapped(setOf("source", "seriesId", "blockSize", "overSource", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY)),
         Table("extension_store", BackupRole.Mapped(setOf("extensionId", "key", "value")), SyncRole.Local("an extension's private state on this device")),

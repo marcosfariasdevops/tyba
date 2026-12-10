@@ -89,4 +89,16 @@
     <string name="error_details">Details</string>
     <string name="error_details_title">Error details</string>
     <string name="error_copy">Copy</string>
+    <string name="ext_webview_open">Open browser session</string>
+    <string name="ext_webview_open_button">Open</string>
+    <string name="ext_webview_hint">Sign in or verify access in an isolated browser</string>
+    <string name="ext_webview_unavailable">No WebView engine is available on this device</string>
+    <plurals name="ext_webview_saved">
+        <item quantity="one">%1$d cookie saved</item>
+        <item quantity="other">%1$d cookies saved</item>
+    </plurals>
+    <string name="ext_webview_clear">Clear browser data</string>
+    <string name="ext_webview_clear_hint">Remove saved cookies and browser storage for this extension</string>
+    <string name="ext_webview_synced">Browser session updated</string>
+    <string name="ext_webview_cleared">Browser data cleared</string>
 </resources>

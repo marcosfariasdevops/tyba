@@ -21,4 +21,11 @@
         <item quantity="other">%1$d novos envios</item>
     </plurals>
     <string name="scan_preview_description">Visualização da câmera para escanear um QR code</string>
+    <string name="webview_done">Concluir</string>
+    <string name="webview_cancel">Cancelar</string>
+    <string name="webview_back">Voltar</string>
+    <string name="webview_forward">Avançar</string>
+    <string name="webview_reload">Recarregar</string>
+    <string name="webview_clear_cookies">Limpar cookies</string>
+    <string name="webview_blocked_domain">Navegação bloqueada fora dos domínios da extensão: %1$s</string>
 </resources>

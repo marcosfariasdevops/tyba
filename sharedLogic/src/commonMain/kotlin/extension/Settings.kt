@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
+import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Pref
@@ -34,3 +35,13 @@ public fun commentsPref(extensionId: String): Pref<Boolean> = boolPref("ext.$ext
 public suspend fun Library.rateLimitOf(extensionId: String): RateLimit = prefValue(rateLimitPref(extensionId))
 
 public suspend fun Library.extensionSettings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> db.settings().get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
+
+/** Whether [manifest] declares a `server` setting whose key is missing or blank in [settings]. */
+public fun hasUnsetServerSetting(manifest: Manifest, settings: Map<String, String>): Boolean = manifest.settings.any { it.type == SETTING_SERVER && settings[extensionSettingKey(manifest.id, it.key)].isNullOrBlank() }
+
+/** Extracts the extension id from an extension setting or secret key, or null for any other preference key. */
+internal fun extensionIdFromSettingKey(key: String): String? = when {
+    key.startsWith("ext.") && ".setting." in key -> key.removePrefix("ext.").substringBefore(".setting.").ifEmpty { null }
+    key.startsWith("${DEVICE_PREFIX}ext.") && ".secret." in key -> key.removePrefix("${DEVICE_PREFIX}ext.").substringBefore(".secret.").ifEmpty { null }
+    else -> null
+}

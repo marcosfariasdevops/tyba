@@ -26,6 +26,8 @@ scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
 .github/workflows/release.yml
+.github/workflows/pr-agent.yml
+.pr_agent.toml
 .claude/skills/a/SKILL.md" ""
 expect ".github/ISSUE_TEMPLATE/bug_report.yml
 .github/ISSUE_TEMPLATE/config.yml

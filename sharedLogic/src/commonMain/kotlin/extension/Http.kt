@@ -29,7 +29,13 @@ public data class HttpRequest(
 )
 
 @Serializable
-public data class HttpResponse(val url: String, val status: Int, val headers: Map<String, String>, val body: String)
+public data class HttpResponse(
+    val url: String,
+    val status: Int,
+    val headers: Map<String, String>,
+    val body: String,
+    val setCookies: List<String> = emptyList(),
+)
 
 public fun interface HttpFetcher {
     public suspend fun fetchWithoutRedirects(request: HttpRequest): HttpResponse
@@ -82,7 +88,8 @@ public class KtorFetcher(
             val bytes = res.bodyAsChannel().readBuffer(MAX_EXTENSION_BODY_BYTES + 1).readByteArray()
             if (bytes.size > MAX_EXTENSION_BODY_BYTES) throw tooBig
             val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
-            HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(bytes) else bytes.toString(res.charset() ?: Charsets.UTF_8))
+            val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
+            HttpResponse(request.url, res.status.value, headers, if (request.binary) Base64.encode(bytes) else bytes.toString(res.charset() ?: Charsets.UTF_8), setCookies)
         }
     }
 }

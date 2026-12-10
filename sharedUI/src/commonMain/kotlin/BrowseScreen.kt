@@ -328,7 +328,7 @@ internal fun BrowseScreen(library: Library, session: BrowseSession) {
 
             type == null -> {
                 LoadingBar(view.state.loading)
-                HomeLoading(view.state, env) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
+                HomeLoading(view.state, env, onRetry = view.retrySource) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_none)) }
             }
 
             else -> {

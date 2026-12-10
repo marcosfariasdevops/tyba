@@ -89,4 +89,17 @@
     <string name="error_details">Detalhes</string>
     <string name="error_details_title">Detalhes do erro</string>
     <string name="error_copy">Copiar</string>
+    <string name="ext_webview_open">Abrir sessão do navegador</string>
+    <string name="ext_webview_open_button">Abrir</string>
+    <string name="ext_webview_hint">Entre ou verifique o acesso em um navegador isolado</string>
+    <string name="ext_webview_unavailable">Nenhum motor WebView disponível neste dispositivo</string>
+    <plurals name="ext_webview_saved">
+        <item quantity="one">%1$d cookie salvo</item>
+        <item quantity="many">%1$d de cookies salvos</item>
+        <item quantity="other">%1$d cookies salvos</item>
+    </plurals>
+    <string name="ext_webview_clear">Limpar dados do navegador</string>
+    <string name="ext_webview_clear_hint">Remover cookies e armazenamento do navegador desta extensão</string>
+    <string name="ext_webview_synced">Sessão do navegador atualizada</string>
+    <string name="ext_webview_cleared">Dados do navegador limpos</string>
 </resources>

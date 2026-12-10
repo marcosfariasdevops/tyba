@@ -402,8 +402,8 @@ fun App(library: Library, player: PlayerUi, modifier: Modifier = Modifier, deskt
                                             )
                                         }
                                     }
-                                    composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = navigator::openGroups, onBack = back) }
-                                    composable(Routes.GROUPS) { GroupsScreen(library, onBack = back) }
+                                    composable(Routes.SUBSCRIPTIONS) { SubscriptionsScreen(library, onManageGroups = { navigator.openGroups() }, onBack = back) }
+                                    composable(Routes.GROUPS) { GroupsScreen(library, onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                                     composable(Routes.LIBRARY) { Tab(tabs, Routes.LIBRARY) { LibraryScreen(library, onPlay = player::open) } }
                                     composable(Routes.BROWSE) { Tab(tabs, Routes.BROWSE) { BrowseScreen(library, search) } }
                                     composable<ChannelRoute> { entry -> ChannelScreen(library, entry.toRoute(), onBack = back, onOpenPlaylist = navigator::openPlaylist) }

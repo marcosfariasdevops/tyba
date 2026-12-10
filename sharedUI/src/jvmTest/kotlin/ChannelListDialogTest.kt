@@ -1,0 +1,153 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.source_rss
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/** #577: the channel list dialog, multi-channel cards/menus, posts, and unsubscribe confirmation. */
+@OptIn(ExperimentalTestApi::class)
+class ChannelListDialogTest {
+    private fun s(r: org.jetbrains.compose.resources.StringResource) = runBlocking { getString(r) }
+
+    @Test fun listsEachChannelAndOpensTheTappedOne() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val opened = mutableListOf<ChannelRoute>()
+        setContent {
+            TestHost(library, shell = testShell(expanded = true, openChannel = { opened += it })) {
+                ChannelListDialog(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Beta").assertExists()
+        onNodeWithText("Alpha").performClick()
+        waitUntil { opened.isNotEmpty() }
+        assertEquals("a", opened.single().creatorId)
+    }
+
+    @Test fun subscribeOpensDialogAndUnsubscribeRequiresConfirmation() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChannelListDialog(listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))), onDismiss = {})
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("Subscribe")[0].performClick()
+        waitUntil { onAllNodesWithTag("subscribe-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("Subscribe").onLast().performClick()
+        waitUntil { runBlocking { library.subscriptions.of("rss", "a").first() } != null }
+
+        onNodeWithText("Unsubscribe").performClick()
+        waitUntil { onAllNodesWithText("Unsubscribe?").fetchSemanticsNodes().isNotEmpty() }
+        assertNotNull(runBlocking { library.subscriptions.of("rss", "a").first() })
+        onAllNodesWithText("Unsubscribe").onLast().performClick()
+        waitUntil { runBlocking { library.subscriptions.of("rss", "a").first() } == null }
+        assertNull(runBlocking { library.subscriptions.of("rss", "a").first() })
+    }
+
+    @Test fun crossSourceTargetsShowSourceBadgesAndSingleSourceOmitsThem() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val rssLabel = s(Res.string.source_rss)
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChannelListDialog(
+                    listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("peertube", CreatorRef("b", "Beta"))),
+                    onDismiss = {},
+                )
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(rssLabel).assertExists()
+        onNodeWithText("peertube").assertExists()
+    }
+
+    @Test fun singleSourceTargetsOmitSourceBadges() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val rssLabel = s(Res.string.source_rss)
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                ChannelListDialog(
+                    listOf(ChannelTarget("rss", CreatorRef("a", "Alpha")), ChannelTarget("rss", CreatorRef("b", "Beta"))),
+                    onDismiss = {},
+                )
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText(rssLabel).assertDoesNotExist()
+    }
+
+    @Test fun mediaCardAndItemMenuOpenChannelListForLinkedCopies() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val item = PlayItem("rss", "v1", ContentType.VIDEO, "Collab video", "https://e/v1", creatorId = "a", creatorName = "Alpha")
+        val copy = FeedItem("peertube", "v2", "b", "Beta", ContentType.VIDEO, "Collab video", "https://p/v2", fetchedAtMillis = 1L)
+        val copies = listOf(copy)
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                MediaCard(item, onClick = {}, meta = creatorLine(item, copies), copies = copies)
+            }
+        }
+        val card = onNode(hasContentDescription("Alpha & Beta", substring = true))
+        card.assertExists()
+        val channelAction = card.fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == s(Res.string.channel_open) }
+        runOnUiThread { channelAction.action() }
+        waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertExists()
+        onNodeWithText("Beta").assertExists()
+        onNodeWithText(s(Res.string.common_done)).performClick()
+        waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isEmpty() }
+
+        onNodeWithContentDescription(s(Res.string.common_more)).performClick()
+        waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha & Beta").performClick()
+        waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("channel-list-dialog").assertExists()
+    }
+
+    @Test fun postCardWithMultipleCreatorsOpensChannelListDialog() = runDesktopComposeUiTest(1000, 800) {
+        val library = testLibrary(testDatabase())
+        val post = Post(
+            id = "p1",
+            url = "https://e/p1",
+            creator = CreatorRef("a", "Alpha"),
+            creators = listOf(CreatorRef("a", "Alpha"), CreatorRef("b", "Beta")),
+            text = "Hello",
+        )
+        setContent {
+            TestHost(library, shell = testShell(expanded = true)) {
+                PostCard(post, "rss")
+            }
+        }
+        waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha & Beta").performClick()
+        waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Alpha").assertExists()
+        onNodeWithText("Beta").assertExists()
+    }
+}

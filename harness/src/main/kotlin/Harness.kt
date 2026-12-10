@@ -3,9 +3,13 @@ package io.gitlab.marcosfariasdev.tyba.harness
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ChatEndpoint
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CommentSort
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -13,8 +17,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryWebViewSessionStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.nextBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requireLoadable
@@ -44,6 +54,9 @@ internal val json = Json {
 data class Exchange(val request: HttpRequest, val response: HttpResponse)
 
 @Serializable
+data class WebViewExchange(val request: WebViewRequest, val outcome: WebViewLoadOutcome)
+
+@Serializable
 data class Recording(
     val call: String,
     val args: List<String?>,
@@ -54,6 +67,9 @@ data class Recording(
     val chatOutputs: List<JsonElement> = emptyList(),
     val settings: Map<String, String> = emptyMap(),
     val sourceId: String? = null,
+    val webViewExchanges: List<WebViewExchange> = emptyList(),
+    val cookies: List<WebViewCookie> = emptyList(),
+    val userAgent: String? = null,
 )
 
 class ExtensionDir(val dir: File) {
@@ -116,15 +132,65 @@ suspend fun record(
     grants: List<String> = emptyList(),
     settings: Map<String, String> = emptyMap(),
     sourceId: String? = null,
+    webView: WebViewBackend? = null,
+    cookies: List<WebViewCookie> = emptyList(),
+    userAgent: String? = null,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }
-    val output = ExtensionRuntime.load(ext, tap, MemoryStore(), grants, settings, sourceId = sourceId).use { it.invoke(call, args) }
+    val wvExchanges = mutableListOf<WebViewExchange>()
+    val tapWebView = webView?.let { backend ->
+        object : WebViewBackend {
+            override val available: Boolean get() = backend.available
+            override suspend fun loadHeadless(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                request: WebViewRequest,
+                cookies: List<WebViewCookie>,
+                storageDir: File,
+            ): WebViewLoadOutcome = backend.loadHeadless(policy, proxy, request, cookies, storageDir).also { out ->
+                synchronized(wvExchanges) { wvExchanges += WebViewExchange(request, out) }
+            }
+
+            override suspend fun openInteractive(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                url: String,
+                title: String,
+                cookies: List<WebViewCookie>,
+                storageDir: File,
+            ): WebViewSessionSnapshot = backend.openInteractive(policy, proxy, url, title, cookies, storageDir)
+
+            override suspend fun clearStorage(extensionId: String, storageDir: File) = backend.clearStorage(extensionId, storageDir)
+        }
+    }
+    val session = MemoryWebViewSessionStore(cookies, userAgent)
+    val output = ExtensionRuntime.load(
+        ext,
+        tap,
+        MemoryStore(),
+        grants,
+        settings,
+        sourceId = sourceId,
+        webView = tapWebView,
+        webViewSession = session,
+    ).use { it.invoke(call, args) }
     // why: a secret setting must not land in a file that is committed; replay is given it on the command line (ADR 0121)
     val secrets = settings.filterKeys { k -> ext.manifest.settings.any { it.key == k && it.type == SETTING_SECRET } }
     val kept = settings - secrets.keys
     val savedOutput = json.parseToJsonElement(redact(json.encodeToString(output), secrets))
-    return Recording(call, args.map { a -> a?.let { redact(it, secrets) } }, exchanges.map { it.mapText { t -> redact(t, secrets) } }, savedOutput, grants, settings = kept, sourceId = sourceId)
+    return Recording(
+        call = call,
+        args = args.map { a -> a?.let { redact(it, secrets) } },
+        exchanges = exchanges.map { it.mapText { t -> redact(t, secrets) } },
+        output = savedOutput,
+        grants = grants,
+        settings = kept,
+        sourceId = sourceId,
+        webViewExchanges = wvExchanges.map { it.mapText { t -> redact(t, secrets) } },
+        cookies = cookies.map { it.copy(value = redact(it.value, secrets)) },
+        userAgent = userAgent?.let { redact(it, secrets) },
+    )
 }
 
 private fun placeholder(key: String, form: String = "") = "{{secret:$key$form}}"
@@ -144,7 +210,31 @@ private val JS_KEPT = mapOf("%21" to "!", "%27" to "'", "%28" to "(", "%29" to "
 
 private fun Exchange.mapText(f: (String) -> String) = Exchange(
     HttpRequest(f(request.url), request.method, request.headers.mapValues { f(it.value) }, request.body?.let(f), request.binary),
-    HttpResponse(f(response.url), response.status, response.headers.mapValues { f(it.value) }, f(response.body)),
+    HttpResponse(f(response.url), response.status, response.headers.mapValues { f(it.value) }, f(response.body), response.setCookies.map(f)),
+)
+
+private fun WebViewExchange.mapText(f: (String) -> String) = WebViewExchange(
+    request = WebViewRequest(
+        url = f(request.url),
+        headers = request.headers.mapValues { f(it.value) },
+        waitForSelector = request.waitForSelector?.let(f),
+        script = request.script?.let(f),
+        intercept = request.intercept.map(f),
+        timeoutMillis = request.timeoutMillis,
+    ),
+    outcome = WebViewLoadOutcome(
+        result = WebViewResult(
+            url = f(outcome.result.url),
+            html = f(outcome.result.html),
+            scriptResult = outcome.result.scriptResult?.let(f),
+            intercepted = outcome.result.intercepted.map {
+                InterceptedRequest(f(it.url), it.method, it.headers.mapValues { h -> f(h.value) })
+            },
+            userAgent = outcome.result.userAgent?.let(f),
+        ),
+        cookies = outcome.cookies.map { it.copy(value = f(it.value)) },
+        userAgent = outcome.userAgent?.let(f),
+    ),
 )
 
 /** Swaps each secret value in [text], in every encoding, for its placeholder. */
@@ -227,7 +317,45 @@ suspend fun replay(ext: VerifiedExtension, rec: Recording, settings: Map<String,
     }
     val args = rec.args.map { a -> a?.let { restore(it, values) } }
     val expected = json.parseToJsonElement(restore(json.encodeToString(rec.output), values))
-    ExtensionRuntime.load(ext, offline, MemoryStore(), rec.grants, rec.settings + settings, sourceId = rec.sourceId).use { rt ->
+    val unusedWebView = rec.webViewExchanges.map { it.mapText { t -> restore(t, values) } }.toMutableList()
+    val offlineWebView = object : WebViewBackend {
+        override suspend fun loadHeadless(
+            policy: WebViewPolicy,
+            proxy: WebViewProxy,
+            request: WebViewRequest,
+            cookies: List<WebViewCookie>,
+            storageDir: File,
+        ): WebViewLoadOutcome {
+            val hit = synchronized(unusedWebView) {
+                unusedWebView.firstOrNull { it.request == request }?.also { unusedWebView.remove(it) }
+            } ?: throw ReplayFailure("unrecorded webview load: ${request.url}")
+            return hit.outcome
+        }
+
+        override suspend fun openInteractive(
+            policy: WebViewPolicy,
+            proxy: WebViewProxy,
+            url: String,
+            title: String,
+            cookies: List<WebViewCookie>,
+            storageDir: File,
+        ): WebViewSessionSnapshot = throw ReplayFailure("interactive webview cannot replay offline")
+
+        override suspend fun clearStorage(extensionId: String, storageDir: File) {}
+    }
+    val initialCookies = rec.cookies.map { it.copy(value = restore(it.value, values)) }
+    val initialUa = rec.userAgent?.let { restore(it, values) }
+    val session = MemoryWebViewSessionStore(initialCookies, initialUa)
+    ExtensionRuntime.load(
+        ext,
+        offline,
+        MemoryStore(),
+        rec.grants,
+        rec.settings + settings,
+        sourceId = rec.sourceId,
+        webView = offlineWebView,
+        webViewSession = session,
+    ).use { rt ->
         val output = rt.invoke(rec.call, args)
         if (output != expected) {
             throw ReplayFailure("output changed\n--- recorded\n${json.encodeToString(rec.output)}\n--- now\n${json.encodeToString(output)}")

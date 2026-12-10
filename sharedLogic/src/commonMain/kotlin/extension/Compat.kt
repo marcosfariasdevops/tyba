@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SERVER
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
+import io.ktor.http.Url
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
@@ -63,6 +64,19 @@ public fun requireLoadable(m: Manifest, api: String = API_VERSION) {
     if ((ContentType.BOOK in m.types || m.sources.any { ContentType.BOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.34.0")) throw ExtensionRejected("${m.id} lists book but targets API ${m.minApi}; book needs 1.34.0")
     if ((ContentType.AUDIOBOOK in m.types || m.sources.any { ContentType.AUDIOBOOK in it.types.orEmpty() }) && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} lists audiobook but targets API ${m.minApi}; audiobook needs 1.35.0")
     if (Capability.PROGRESS in m.capabilities && semver(m.minApi) < semver("1.35.0")) throw ExtensionRejected("${m.id} declares progress but targets API ${m.minApi}; progress needs 1.35.0")
+    if (Capability.WEBVIEW in m.capabilities && semver(m.minApi) < semver("1.39.0")) throw ExtensionRejected("${m.id} declares webview but targets API ${m.minApi}; webview needs 1.39.0")
+    m.webViewUrl?.let { raw ->
+        if (semver(m.minApi) < semver("1.39.0") || Capability.WEBVIEW !in m.capabilities) {
+            throw ExtensionRejected("${m.id} sets webViewUrl without webview capability on API 1.39.0")
+        }
+        val url = runCatching { Url(raw) }.getOrNull()
+        if (url == null || url.protocol.name !in setOf("http", "https") || url.host.isBlank() || url.user != null || url.password != null) {
+            throw ExtensionRejected("${m.id}: bad webViewUrl")
+        }
+        if (m.domains.isNotEmpty() && !hostAllowed(url.host, m.domains)) {
+            throw ExtensionRejected("${m.id}: webViewUrl host not in manifest domains")
+        }
+    }
     m.sources.forEach { s ->
         if (!SOURCE_ID.matches(s.id)) throw ExtensionRejected("${m.id}: bad source id: ${s.id}")
         if (s.name.isBlank()) throw ExtensionRejected("${m.id}: source ${s.id} has no name")

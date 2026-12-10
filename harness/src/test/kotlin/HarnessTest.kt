@@ -1,15 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.harness
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.decodeKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.verifyExtension
@@ -285,5 +293,81 @@ class HarnessTest {
         f.writeText("junk")
         assertFailsWith<IllegalStateException> { subtitleCommand(f.path, null) {} }
         f.delete()
+    }
+
+    @Test fun webViewRecordsAndReplaysWithSyncedCookiesAndSecretRedaction() = runTest {
+        val m = Manifest(
+            "test.wv",
+            "WebView",
+            "1.0.0",
+            "1.39.0",
+            listOf("example.org"),
+            setOf(Capability.STREAMS, Capability.WEBVIEW),
+            settings = listOf(SettingSpec("token", "secret", "Token")),
+        )
+        val code = """
+            globalThis.extension = {
+              async streams(id) {
+                const page = await webview.load("https://example.org/watch/" + id + "?t=" + settings.get("token"), {
+                  waitForSelector: "#player",
+                  script: "document.title",
+                  intercept: [".m3u8"],
+                });
+                const api = await http.get("https://example.org/api/" + id);
+                return {
+                  streams: [{ url: page.intercepted[0].url + "?api=" + api.body, kind: "hls" }],
+                };
+              },
+            };
+        """
+        val ext = VerifiedExtension(m, code)
+        val liveBackend = object : WebViewBackend {
+            override suspend fun loadHeadless(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                request: io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest,
+                cookies: List<WebViewCookie>,
+                storageDir: File,
+            ) = WebViewLoadOutcome(
+                result = WebViewResult(
+                    url = request.url,
+                    html = "<div id='player'>pw=s3cret</div>",
+                    scriptResult = "Title",
+                    intercepted = listOf(InterceptedRequest("https://cdn.example.org/master.m3u8")),
+                    userAgent = "HarnessBrowser/1.0",
+                ),
+                cookies = listOf(WebViewCookie("cf", "s3cret", "example.org")),
+                userAgent = "HarnessBrowser/1.0",
+            )
+
+            override suspend fun openInteractive(
+                policy: WebViewPolicy,
+                proxy: WebViewProxy,
+                url: String,
+                title: String,
+                cookies: List<WebViewCookie>,
+                storageDir: File,
+            ): WebViewSessionSnapshot = error("unused")
+
+            override suspend fun clearStorage(extensionId: String, storageDir: File) {}
+        }
+        val http = HttpFetcher { req ->
+            assertEquals("cf=s3cret", req.headers["Cookie"])
+            assertEquals("HarnessBrowser/1.0", req.headers["User-Agent"])
+            HttpResponse(req.url, 200, emptyMap(), "ok")
+        }
+        val rec = record(ext, "streams", listOf("v1"), http, settings = mapOf("token" to "s3cret"), webView = liveBackend)
+        assertEquals(1, rec.webViewExchanges.size)
+        assertEquals(1, rec.exchanges.size)
+        val saved = json.encodeToString(rec)
+        assertTrue("s3cret" !in saved && "{{secret:token}}" in saved)
+        val decoded = json.decodeFromString<Recording>(saved)
+        assertFailsWith<ReplayFailure> { replay(ext, decoded) }
+        replay(ext, decoded, settings = mapOf("token" to "s3cret"))
+
+        val badMismatch = assertFailsWith<ReplayFailure> {
+            replay(ext, decoded.copy(args = listOf("v2")), settings = mapOf("token" to "s3cret"))
+        }
+        assertTrue("unrecorded webview load" in badMismatch.message.orEmpty())
     }
 }

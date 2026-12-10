@@ -1,6 +1,6 @@
 # 0054: One bar pattern: filters as chips, View for layout, create actions as FABs
 
-Status: accepted, 2026-11-23. Supersedes the View overlay of [0045](0045-feed-view-button-and-rail-card.md) and the Feed's supporting pane of [0046](0046-material3-adaptive-feed-first.md); refines [0052](0052-one-view-button-one-search-bar.md). Issue #123.
+Status: accepted, 2026-11-23, partly superseded. Supersedes the View overlay of [0045](0045-feed-view-button-and-rail-card.md) and the Feed's supporting pane of [0046](0046-material3-adaptive-feed-first.md); refines [0052](0052-one-view-button-one-search-bar.md). Issue #123. The "+N" overflow chip presentation is superseded by [0152](0152-filter-icon-overflow-chip.md).
 
 ## Context
 After ADR 0052 every screen had a View button, but the Feed's opened a pane with three tabs (Filter, Layout, Actions) and every other screen's opened only Layout, so the same button meant two things. Create actions sat in the bar as a + (a menu of three on Playlists, a single action on Groups) next to an import link, and destructive bulk actions (Clear history, Clear queue) sat in the bar in different places. Material 3 filters content with filter chips, puts a screen's primary create action in a FAB (a FAB menu for two to six related ones), and keeps rarer actions in the bar's overflow menu.

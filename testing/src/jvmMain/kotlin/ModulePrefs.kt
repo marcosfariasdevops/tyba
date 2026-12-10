@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveRulesPref
@@ -13,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ImageQuality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RemoteSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohActivePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohChoice
@@ -211,6 +213,7 @@ private val samples: Map<String, Any> by lazy {
         AutoBackupSectionsPref.key to setOf(BackupSection.TITLES),
         VolumeBlockPref.key to 25,
         extensionSettingPref(SAMPLE_ID, "region").key to "BR",
+        webViewCookiesPref(SAMPLE_ID).key to listOf(WebViewCookie("sid", "v", "example.com")),
         workReadingModePref(SAMPLE_ID, SAMPLE_ID).key to ReadingMode.VERTICAL,
         workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID).key to PageGap.LARGE,
         DeviceNamePref.key to "Desk",

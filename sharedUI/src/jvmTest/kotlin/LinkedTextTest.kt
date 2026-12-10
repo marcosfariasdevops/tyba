@@ -61,6 +61,21 @@ class FindLinksTest {
         assertEquals(listOf(45L, 723L, 3725L), times.map { it.seconds })
         assertEquals("1:02:05", text.substring(times[2].start, times[2].end))
     }
+
+    @Test fun handlesDetectedAtBoundariesAndExcludedInEmailsAndUrls() {
+        fun handles(text: String) = findLinks(text, timestamps = false).filterIsInstance<HandleLink>().map { it.handle }
+        assertEquals(listOf("@alice"), handles("@alice hello"))
+        assertEquals(listOf("@bob", "@carol.dev"), handles("Thanks (@bob) and \"@carol.dev\"."))
+        assertEquals(listOf("@dave"), handles("Check [@dave] at 1:23"))
+        assertEquals(emptyList(), handles("mail user@domain.com or foo.bar@example.org"))
+        assertEquals(emptyList(), handles("See https://youtube.com/@alice and https://user:pass@host.test/x"))
+        assertEquals(emptyList(), handles("bare @ or @. or @a@b.test"))
+        assertEquals(emptyList(), handles("https://a.test/x@alice"))
+        assertEquals(emptyList(), handles("@alice@example.com"))
+        val text = "Shoutout to @linus_tech!"
+        val h = findLinks(text, false).filterIsInstance<HandleLink>().single()
+        assertEquals("@linus_tech", text.substring(h.start, h.end))
+    }
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -74,9 +89,14 @@ class LinkedTextTest {
         }
     }
 
-    private fun library(): Library {
+    private fun library(withResolveHandle: Boolean = true): Library {
         val lib = testLibrary()
-        val code = """globalThis.extension = { async resolveUrl(url) { const m = /claims\.test\/c\/(\w+)/.exec(url); if (m) return { kind: "creator", id: m[1] }; const v = /claims\.test\/v\/(\w+)/.exec(url); return v ? { kind: "item", id: v[1] } : null; },
+        val handleFn = if (withResolveHandle) {
+            """async resolveHandle(handle) { return handle.toLowerCase() === "@alice" ? { kind: "creator", id: "UC_alice" } : null; },"""
+        } else {
+            ""
+        }
+        val code = """globalThis.extension = { $handleFn async resolveUrl(url) { const m = /claims\.test\/c\/(\w+)/.exec(url); if (m) return { kind: "creator", id: m[1] }; const v = /claims\.test\/v\/(\w+)/.exec(url); return v ? { kind: "item", id: v[1] } : null; },
           async detail(id) { return { item: { id, type: "video", title: "Video " + id, url: "https://claims.test/v/" + id } }; } };"""
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"1.17.0","domains":["claims.test"],"capabilities":["creator","detail"]}"""
         runBlocking { lib.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("claims.test")) }
@@ -86,9 +106,16 @@ class LinkedTextTest {
     // why: the dialog is composed only after LinkResolver answers, which on a cold JVM (the test run alone) takes up to LINK_RESOLVE_MILLIS (3 s) of wall-clock time; waitForIdle does not wait for it (#384)
     private fun ComposeUiTest.awaitText(text: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun ComposeUiTest.show(lib: Library, text: String, uris: Uris, opened: MutableList<ChannelRoute> = mutableListOf()) = setContent {
-        TestHost(lib, shell = testShell(openChannel = { opened += it })) {
-            CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, LinkContext(null)) }
+    private fun ComposeUiTest.show(
+        lib: Library,
+        text: String,
+        uris: Uris,
+        opened: MutableList<ChannelRoute> = mutableListOf(),
+        context: LinkContext = LinkContext(null),
+        stack: ListStack = ListStack(),
+    ) = setContent {
+        TestHost(lib, shell = testShell(stack = stack, openChannel = { opened += it })) {
+            CompositionLocalProvider(LocalUriHandler provides uris) { LinkedText(text, context) }
         }
     }
 
@@ -139,6 +166,36 @@ class LinkedTextTest {
         awaitText(s(Res.string.common_cancel))
         onNodeWithText(s(Res.string.common_cancel)).performClick()
         onNodeWithText(s(Res.string.link_open_title)).assertDoesNotExist()
+        assertEquals(emptyList(), uris.opened)
+    }
+
+    @Test fun aClaimedHandleOpensTheChannel() = runComposeUiTest {
+        val opened = mutableListOf<ChannelRoute>()
+        val uris = Uris()
+        show(library(), "@alice", uris, opened, context = LinkContext("c.ext"))
+        onNodeWithText("@alice").performClick()
+        waitUntil(timeoutMillis = 15_000) { opened.isNotEmpty() }
+        assertEquals(ChannelRoute("c.ext", "UC_alice"), opened.single())
+        assertEquals(emptyList(), uris.opened)
+    }
+
+    @Test fun anUnclaimedHandleFallsBackToSourceBrowseSearch() = runComposeUiTest {
+        val stack = ListStack()
+        val uris = Uris()
+        show(library(), "@unknown", uris, context = LinkContext("c.ext"), stack = stack)
+        onNodeWithText("@unknown").performClick()
+        waitUntil(timeoutMillis = 15_000) { stack.top is BrowseResultsRoute }
+        assertEquals(BrowseResultsRoute("c.ext", "@unknown"), stack.top)
+        assertEquals(emptyList(), uris.opened)
+    }
+
+    @Test fun aSourceWithoutResolveHandleFallsBackToBrowseSearch() = runComposeUiTest {
+        val stack = ListStack()
+        val uris = Uris()
+        show(library(withResolveHandle = false), "@alice", uris, context = LinkContext("c.ext"), stack = stack)
+        onNodeWithText("@alice").performClick()
+        waitUntil(timeoutMillis = 15_000) { stack.top is BrowseResultsRoute }
+        assertEquals(BrowseResultsRoute("c.ext", "@alice"), stack.top)
         assertEquals(emptyList(), uris.opened)
     }
 }

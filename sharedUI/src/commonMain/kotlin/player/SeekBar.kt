@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -119,7 +120,7 @@ private fun FrameCard(frame: ImageBitmap, fraction: Float, widthPx: Int, modifie
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
     ) {
-        Image(frame, null, Modifier.size(frameSize(frame.width, frame.height)), contentScale = ContentScale.Crop)
+        Image(frame, null, Modifier.size(frameSize(frame.width, frame.height)).testTag("seek-frame-image"), contentScale = ContentScale.Crop)
     }
 }
 
@@ -176,6 +177,8 @@ internal fun formatTime(ms: Long): String {
         "$m:${sec.toString().padStart(2, '0')}"
     }
 }
+
+internal fun formatRemainingTime(positionMillis: Long, durationMillis: Long?): String = "-${formatTime(((durationMillis ?: 0L) - positionMillis).coerceAtLeast(0L))}"
 
 /** [chapters] must be sorted by start. */
 internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? = chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
@@ -242,8 +245,8 @@ fun SeekBar(
     var widthPx by remember { mutableIntStateOf(0) }
     val shown = dragFraction ?: frac(positionMillis)
 
-    val inactive = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
-    val buffered = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f)
+    val inactive = LocalContentColor.current.copy(alpha = 0.28f)
+    val buffered = LocalContentColor.current.copy(alpha = 0.52f)
     val played = MaterialTheme.colorScheme.primary
     val markColor = MaterialTheme.colorScheme.tertiary
     val desc = stringResource(Res.string.seekbar_description)

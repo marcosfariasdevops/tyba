@@ -22,7 +22,7 @@ History, Downloads and Browse results share the Feed's grid and layout menu (`Me
 
 ## Chip rows
 
-Filter chip rows (Feed, Subscriptions, the Browse type bar and a source's section chips) never scroll sideways, on touch or pointer: they show as many chips as fit on one line, then a "+N" chip whose popup holds the rest under segment headers. Categories collapse first, then groups, then (only on the narrowest windows) content types; "All", the Browse source chip and every picked chip stay inline. Form chip rows (the group editor) wrap instead. The Browse channel strip stays a scrolling strip of avatars. ([#7](https://gitlab.com/marcosFariasDev/tyba/-/work_items/7))
+Filter chip rows (Feed, Subscriptions, the Browse type bar and a source's section chips) never scroll sideways, on touch or pointer: they show as many chips as fit on one line, then a filter icon chip whose adaptive popup or bottom sheet holds all filters under segment headers ([ADR 0152](adr/0152-filter-icon-overflow-chip.md)). Categories collapse first, then groups, then (only on the narrowest windows) content types; "All", the Browse source chip and every picked chip stay inline. Form chip rows (the group editor) wrap instead. The Browse channel strip stays a scrolling strip of avatars. ([#7](https://gitlab.com/marcosFariasDev/tyba/-/work_items/7))
 
 ## Channel page
 

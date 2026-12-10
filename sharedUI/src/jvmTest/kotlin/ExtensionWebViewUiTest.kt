@@ -1,0 +1,112 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.PluralStringResource
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+@OptIn(ExperimentalTestApi::class)
+class ExtensionWebViewUiTest {
+    private val withoutWebView = """{"id":"plain","name":"Plain","version":"1.0.0","minApi":"1.38.0","domains":["example.org"],"capabilities":["search"]}"""
+    private val withWebView = """{"id":"wv","name":"WebExt","version":"1.0.0","minApi":"1.39.0","domains":["example.org"],"capabilities":["search","webview"]}"""
+
+    private fun s(r: StringResource) = runBlocking { getString(r) }
+    private fun p(r: PluralStringResource, n: Int) = runBlocking { getPluralString(r, n, n) }
+
+    private fun openExt(manifestJson: String, id: String, name: String, webView: WebViewBackend?, block: androidx.compose.ui.test.ComposeUiTest.(io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library) -> Unit) = runDesktopComposeUiTest(400, 1600) {
+        val db = testDatabase()
+        val library = testLibrary(db).apply { this.webView = webView }
+        runBlocking {
+            db.extensions().insertRepos(listOf(Repo(LOCAL_REPO, "")))
+            db.extensions().upsertInstalled(InstalledExtension(id, LOCAL_REPO, name, "1.0.0", manifestJson, "globalThis.extension = {};", "", 0))
+        }
+        requestedExtensionPage.value = null
+        setContent { TestHost(library) { SettingsScreen(library, SettingsSection.INSTALLED, {}, null) } }
+        waitForIdle()
+        onNodeWithText(name, substring = true).performClick()
+        waitForIdle()
+        block(library)
+    }
+
+    @Test fun plainExtensionDoesNotShowWebViewRow() = openExt(withoutWebView, "plain", "Plain", FakeWebViewBackend()) {
+        onNodeWithText(s(Res.string.ext_webview_open)).assertDoesNotExist()
+        onNodeWithTag("ext-webview-open").assertDoesNotExist()
+    }
+
+    @Test fun webViewButtonIsDisabledWhenBackendUnavailable() = openExt(withWebView, "wv", "WebExt", FakeWebViewBackend(available = false)) {
+        onNodeWithText(s(Res.string.ext_webview_unavailable)).performScrollTo().assertIsDisplayed()
+        onNodeWithTag("ext-webview-open").assertIsNotEnabled()
+    }
+
+    @Test fun interactiveWebViewSavesCookiesAndClearRemovesThem() {
+        val fake = FakeWebViewBackend(
+            onOpenInteractive = { _, _, _, _, _, _ ->
+                WebViewSessionSnapshot(
+                    cookies = listOf(WebViewCookie("sid", "xyz", "example.org")),
+                    userAgent = "Browser/2.0",
+                    cancelled = false,
+                )
+            },
+        )
+        openExt(withWebView, "wv", "WebExt", fake) { library ->
+            onNodeWithText(s(Res.string.ext_webview_hint)).performScrollTo().assertIsDisplayed()
+            onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
+            // why: openInteractiveWebView binds a loopback proxy socket and persists cookies through Room before updating UI state
+            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 && runBlocking { library.prefValue(webViewCookiesPref("wv")).size } == 1 }
+            waitForIdle()
+
+            assertEquals(1, fake.interactiveCalls.size)
+            assertEquals(1, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            onNodeWithText(p(Res.plurals.ext_webview_saved, 1)).performScrollTo().assertIsDisplayed()
+
+            onNodeWithTag("ext-webview-clear").performScrollTo().performClick()
+            // why: clearWebViewSession awaits storeWrites and calls clearStorage before removing the row
+            waitUntil(timeoutMillis = 5_000) { fake.clearedIds.isNotEmpty() && runBlocking { library.prefValue(webViewCookiesPref("wv")).isEmpty() } }
+            waitForIdle()
+
+            assertEquals(0, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            assertEquals(listOf("wv"), fake.clearedIds)
+            onNodeWithTag("ext-webview-clear").assertDoesNotExist()
+        }
+    }
+
+    @Test fun cancelledInteractiveWebViewLeavesSessionEmpty() {
+        val fake = FakeWebViewBackend(
+            onOpenInteractive = { _, _, _, _, _, _ -> WebViewSessionSnapshot(cancelled = true) },
+        )
+        openExt(withWebView, "wv", "WebExt", fake) { library ->
+            onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
+            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 }
+            waitForIdle()
+            assertEquals(0, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            onNodeWithTag("ext-webview-clear").assertDoesNotExist()
+        }
+    }
+}

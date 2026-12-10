@@ -2,7 +2,6 @@
     <string name="browse_search">Buscar</string>
     <string name="browse_no_extensions">Nenhuma extensão instalada pode buscar. Instale uma em Configurações › Extensões.</string>
     <string name="browse_hint_all">Buscar em todas as fontes</string>
-    <string name="browse_source_failed">%1$s: %2$s</string>
     <string name="browse_channels">Canais</string>
     <string name="browse_no_results">Nenhum resultado</string>
     <string name="browse_failed">Falha na busca: %1$s</string>
@@ -12,5 +11,18 @@
     <string name="browse_open_extensions">Abrir Extensões</string>
     <string name="explore_none">Nenhuma extensão instalada tem feeds para explorar. Use a busca.</string>
     <string name="explore_empty">Nada por aqui agora</string>
-    <string name="explore_failed">Não foi possível carregar: %1$s</string>
+    <string name="browse_source_setup">Configurar</string>
+    <string name="browse_source_needs_setup">Precisa configurar</string>
+    <string name="browse_source_unavailable">Não foi possível carregar</string>
+    <string name="browse_source_load_failed">Não foi possível carregar %1$s</string>
+    <plurals name="browse_sources_need_setup">
+        <item quantity="one">%1$d fonte precisa ser configurada</item>
+        <item quantity="other">%1$d fontes precisam ser configuradas</item>
+    </plurals>
+    <plurals name="browse_sources_failed">
+        <item quantity="one">%1$d fonte não pôde ser carregada</item>
+        <item quantity="other">%1$d fontes não puderam ser carregadas</item>
+    </plurals>
+    <string name="browse_notices_expand">Mostrar detalhes</string>
+    <string name="browse_notices_collapse">Ocultar detalhes</string>
 </resources>

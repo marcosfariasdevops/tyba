@@ -141,8 +141,18 @@ internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, rep
 }
 
 // why: grants are keyed by id with no foreign key, so a later unsigned install of the same id must not inherit them
-public suspend fun Library.uninstall(id: String): Unit = db.useWriterConnection { tx ->
-    tx.immediateTransaction { dropExtension(db.extensions(), id) }
+public suspend fun Library.uninstall(id: String) {
+    awaitStoreWrites()
+    db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            dropExtension(db.extensions(), id)
+            db.settings().delete(webViewCookiesPref(id).key)
+            db.settings().delete(webViewUserAgentPref(id).key)
+        }
+    }
+    val dir = webViewStorageDir(id)
+    webView?.clearStorage(id, dir)
+    dir.deleteRecursively()
 }
 
 internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
@@ -150,9 +160,26 @@ internal suspend fun dropExtension(dao: ExtensionDao, id: String) {
     dao.deleteInstalled(id)
 }
 
-public suspend fun Library.removeRepo(url: String): Unit = db.useWriterConnection { tx ->
-    tx.immediateTransaction { dropRepo(db.extensions(), url) }
+public suspend fun Library.removeRepo(url: String) {
+    awaitStoreWrites()
+    val removedIds = db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            val dao = db.extensions()
+            val ids = dao.installedFrom(url).map { it.id }
+            dropRepo(dao, url)
+            for (id in ids) {
+                db.settings().delete(webViewCookiesPref(id).key)
+                db.settings().delete(webViewUserAgentPref(id).key)
+            }
+            ids
+        }
+    }
     if (url == OFFICIAL_REPO_URL) set(OfficialRepoRemovedPref, true)
+    for (id in removedIds) {
+        val dir = webViewStorageDir(id)
+        webView?.clearStorage(id, dir)
+        dir.deleteRecursively()
+    }
 }
 
 // the FK cascades the repo's extensions and their store

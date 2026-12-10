@@ -48,15 +48,21 @@ internal fun ErrorNote(full: String, summary: String = errorSummary(full), onRet
         }
     }
     if (details) {
-        val copy = rememberTextCopier()
-        AdaptiveDialog(
-            stringResource(Res.string.error_details_title),
-            { details = false },
-            confirmButton = { TextButton({ details = false }) { Text(stringResource(Res.string.common_close)) } },
-            dismissButton = { TextButton({ copy(full) }, Modifier.testTag("$tag-copy")) { Text(stringResource(Res.string.error_copy)) } },
-            tag = "$tag-dialog",
-        ) {
-            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(full, style = MaterialTheme.typography.bodyMedium) }
-        }
+        ErrorDetailsDialog(full, tag) { details = false }
+    }
+}
+
+/** Adaptive dialog displaying the full [full] error text with a Copy action, tagged `$tag-dialog` and `$tag-copy`. */
+@Composable
+internal fun ErrorDetailsDialog(full: String, tag: String, onDismiss: () -> Unit) {
+    val copy = rememberTextCopier()
+    AdaptiveDialog(
+        stringResource(Res.string.error_details_title),
+        onDismiss,
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.common_close)) } },
+        dismissButton = { TextButton({ copy(full) }, Modifier.testTag("$tag-copy")) { Text(stringResource(Res.string.error_copy)) } },
+        tag = "$tag-dialog",
+    ) {
+        SelectionContainer(Modifier.verticalScroll(rememberScrollState())) { Text(full, style = MaterialTheme.typography.bodyMedium) }
     }
 }

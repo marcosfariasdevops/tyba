@@ -50,8 +50,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -69,6 +71,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -126,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_failed_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_no_extension
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_has_rule
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_kept_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
@@ -434,7 +438,9 @@ internal fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
     Alignment.CenterVertically,
 ) {
     // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
-    repeat(4) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
+    repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
+    // why: ADR 0152, the overflow trigger at the end of the row is a compact filter icon chip
+    SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 
 /** A progress bar laid over the top of what follows, so content does not move when loading starts or ends. */
@@ -526,25 +532,52 @@ internal fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.ava
     }
 }
 
-/** Material's menu popup under the chip it belongs to, holding chips instead of items, for choices too many for one line; call it inside a Box with the chip. */
+/**
+ * Adaptive overflow container for [OverflowChipRow] (ADR 0152): a [ModalBottomSheet] on compact windows, or Material's menu popup
+ * from medium width up (matching ADR 0126); call it inside a Box with the chip.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// why: a popup or a sheet, never both; a window class change moves the content to another window, which keeps no slot state anyway
+@Suppress("ContentSlotReused")
 internal fun ChipPopup(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    DropdownMenu(true, onDismiss) {
-        // why: the menu sizes to its content, so the chips' own width cap is what keeps a long list wrapping instead of running off the window
-        Column(Modifier.widthIn(max = 520.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
+    if (dialogFits()) {
+        DropdownMenu(true, onDismiss) {
+            // why: the menu sizes to its content, so the chips' own width cap is what keeps a long list wrapping instead of running off the window
+            Column(Modifier.widthIn(max = 520.dp).padding(horizontal = Spacing.md, vertical = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.sm), content = content)
+        }
+    } else {
+        ModalBottomSheet(
+            onDismiss,
+            sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                content = content,
+            )
+        }
     }
 }
 
 /** "All" (kept inline) then one chip per group, pick one; collapses after the categories. */
-internal fun groupSegment(groups: List<Group>, selected: Long?, title: String, onSelect: (Long?) -> Unit) = ChipSegment(
+internal fun groupSegment(
+    groups: List<Group>,
+    selected: Long?,
+    title: String,
+    onInspect: ((Group) -> Unit)? = null,
+    onSelect: (Long?) -> Unit,
+) = ChipSegment(
     listOf(RowChip("all", selected == null, pinned = true) { FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(Res.string.common_all)) }) }) +
         groups.map { g ->
             RowChip("group/${g.id}", selected == g.id) {
+                val inspectLabel = stringResource(Res.string.groups_channels)
                 // why: a sparkle tells a group that follows a rule (ADR 0033) from one picked by hand
                 FilterChip(
                     selected == g.id,
                     { onSelect(g.id) },
                     { Text(g.name) },
+                    modifier = if (onInspect == null) Modifier else Modifier.chipInspectable("group/${g.id}", inspectLabel) { onInspect(g) },
                     leadingIcon = if (g.rule != null) {
                         { Icon(Icons.Default.AutoAwesome, stringResource(Res.string.groups_has_rule), Modifier.size(16.dp)) }
                     } else {

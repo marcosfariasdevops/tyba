@@ -6,13 +6,20 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionIdFromSettingKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.hasUnsetServerSetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -29,10 +36,25 @@ public data class FeedState(
 /** One section of a source: [type] is what its items are, or null while it cannot be told yet. */
 public data class CatalogSection(val id: String, val title: String, val type: ContentType?)
 
+private val SETUP_ERROR_MARKERS = listOf("extension's settings", "extension settings", "not configured")
+
+/** Whether a source error message asks the user to configure the extension in its settings. */
+public fun looksLikeSetupError(error: String): Boolean {
+    val lower = error.lowercase()
+    return SETUP_ERROR_MARKERS.any { it in lower }
+}
+
 /**
  * One source in Browse: [types] are the ones it declares, else those of its sections; [sections] is null while they load or when they failed, and [error] says why.
+ * [needsSetup] is true when the failure indicates missing extension settings (such as a server address or token).
  */
-public data class CatalogSource(val key: String, val types: Set<ContentType>, val sections: List<CatalogSection>?, val error: String?)
+public data class CatalogSource(
+    val key: String,
+    val types: Set<ContentType>,
+    val sections: List<CatalogSection>?,
+    val error: String?,
+    val needsSetup: Boolean = false,
+)
 
 /**
  * What Browse shows. [types]: [BROWSE_TYPE_ORDER] filtered to the types any source has. [pins]: the shelves in order, the stored ones or each source's first section;
@@ -75,6 +97,8 @@ public class BrowseCatalog internal constructor(
     labels: Flow<List<ShelfLabel>> = flowOf(emptyList()),
     private val saveLabels: suspend (List<ShelfLabel>) -> Unit = {},
     titlesChanged: Flow<String> = flowOf(),
+    unconfiguredExtensions: Flow<Set<String>> = flowOf(emptySet()),
+    settingsChanged: Flow<String> = flowOf(),
 ) {
     private var given: List<BrowseSource> = emptyList()
     private var rank: List<String> = emptyList()
@@ -83,6 +107,7 @@ public class BrowseCatalog internal constructor(
     private var pinsRead = false
     private var stored: List<ShelfPin>? = null
     private var known: List<ShelfLabel> = emptyList()
+    private var unconfigured: Set<String> = emptySet()
 
     /** A section of a source: what a shelf, a feed and a first page are keyed by. */
     private data class ShelfKey(val sourceKey: String, val sectionId: String)
@@ -158,6 +183,52 @@ public class BrowseCatalog internal constructor(
         }
         scope.launch { labels.collect { known = it } }
         scope.launch { titlesChanged.collect(::reloadTitles) }
+        scope.launch {
+            unconfiguredExtensions.collect {
+                unconfigured = it
+                update()
+            }
+        }
+        scope.launch { settingsChanged.collect(::reloadExtension) }
+    }
+
+    /** Retries loading the sections of a failed [sourceKey]. */
+    public fun retrySource(sourceKey: String) {
+        val src = sources[sourceKey] ?: return
+        if (src.inFlight > 0 || src.sections?.isFailure != true) return
+        src.sections = null
+        src.sectionsAsked = true
+        src.sectionsQueued = true
+        update()
+    }
+
+    /** Retries loading the first page of a failed shelf [pin]. */
+    public fun retryShelf(pin: ShelfPin) {
+        val key = ShelfKey(pin.sourceKey, pin.sectionId)
+        val l = shelves[key] ?: return
+        if (l.first?.error == null) return
+        loadFirst(key, retry = true)
+        publish(key)
+        update()
+    }
+
+    private fun reloadExtension(extensionId: String) {
+        shown.forEach { s ->
+            if (parseSourceKey(s.key).first != extensionId) return@forEach
+            val src = sources[s.key] ?: return@forEach
+            if (src.inFlight == 0 && src.sections?.isFailure == true) {
+                src.sections = null
+                src.sectionsAsked = true
+                src.sectionsQueued = true
+            }
+        }
+        shelves.entries
+            .filter { (k, l) -> parseSourceKey(k.sourceKey).first == extensionId && l.first?.error != null }
+            .forEach { (k, _) ->
+                loadFirst(k, retry = true)
+                publish(k)
+            }
+        update()
     }
 
     // why: the pages shelves and feeds asked for load again in the new titles language, in the order they were asked; their old items stay until the new page arrives (ADR 0127)
@@ -341,7 +412,10 @@ public class BrowseCatalog internal constructor(
                 val page = loads(ShelfKey(s.key, sec.id)).first?.takeIf { !it.loading && it.error == null }?.items?.map { it.item }
                 CatalogSection(sec.id, sec.title, sectionType(sec.type, s.types, page))
             }
-            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, res?.exceptionOrNull()?.errorText())
+            val err = res?.exceptionOrNull()?.errorText()
+            val extId = parseSourceKey(s.key).first
+            val needsSetup = err != null && (extId in unconfigured || looksLikeSetupError(err))
+            CatalogSource(s.key, sourceTypes(s.types, list.orEmpty().map { it.type }), list, err, needsSetup = needsSetup)
         }
         val byKey = catalog.associateBy { it.key }
         val pins = (stored ?: defaults()).filter { p ->
@@ -431,6 +505,29 @@ public class BrowseCatalog internal constructor(
     }
 }
 
+/** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */
+internal fun Library.extensionSettingsChanged(): Flow<String> = flow {
+    var previous: Map<String, Map<String, String>>? = null
+    combine(prefRows.filterNotNull(), grants()) { rows, grantList ->
+        val byExtension = mutableMapOf<String, MutableMap<String, String>>()
+        rows.forEach { (key, value) ->
+            val ext = extensionIdFromSettingKey(key) ?: return@forEach
+            byExtension.getOrPut(ext) { mutableMapOf() }[key] = value
+        }
+        grantList.groupBy { it.extensionId }.forEach { (ext, list) ->
+            byExtension.getOrPut(ext) { mutableMapOf() }["grants"] = list.map { it.domain }.sorted().joinToString("\n")
+        }
+        byExtension.toMap()
+    }.collect { current ->
+        val prev = previous
+        previous = current
+        if (prev == null) return@collect
+        (prev.keys + current.keys).forEach { ext ->
+            if (prev[ext] != current[ext]) emit(ext)
+        }
+    }
+}
+
 /** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (ADR 0062) and keeping the pins in [BrowseShelvesPref]. */
 public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
     scope,
@@ -449,4 +546,11 @@ public fun Library.browseCatalog(scope: CoroutineScope): BrowseCatalog = BrowseC
     pref(BrowseShelfLabelsPref),
     { set(BrowseShelfLabelsPref, it) },
     titlesChanged,
+    combine(installedExtensions(), prefRows.filterNotNull()) { exts, rows ->
+        exts.mapNotNull { ext ->
+            val m = runCatching { ext.parsedManifest() }.getOrNull() ?: return@mapNotNull null
+            ext.id.takeIf { hasUnsetServerSetting(m, rows) }
+        }.toSet()
+    }.distinctUntilChanged(),
+    extensionSettingsChanged(),
 )

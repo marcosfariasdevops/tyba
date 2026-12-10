@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 
 /**
  * The item fields every row that snapshots an item carries, under the names its columns already have.
@@ -27,10 +29,16 @@ public interface ItemRow {
 
     /** Null for rows that do not store it. */
     public val entry: EntryRef? get() = null
+
+    /** Every channel the item credits (API 1.37.0); empty for rows that carry only the single [creatorId]/[creatorName]. */
+    public val creators: List<CreatorRef> get() = emptyList()
+
+    /** The distinct thumbnail variants of the item (API 1.38.0); empty for rows that carry only [thumbnails]. */
+    public val thumbnailVariants: List<ThumbnailVariant> get() = emptyList()
 }
 
 /** The one conversion from a stored row to what the player and the cards take. */
-public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails)
+public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants)
 
 /** The playlist row for this item at [position]. */
 public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails)

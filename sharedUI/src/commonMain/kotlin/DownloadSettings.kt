@@ -95,6 +95,7 @@ internal fun ManualDownloadsSection(library: Library, shown: SettingsSection?) =
         library,
         listOf<Pair<Quality?, String>>(null to stringResource(Res.string.dlset_quality_follow)) + qualityOptions(),
     )
+    SwitchRow(Setting.dlsetSaveVariants, library)
 }
 
 /** Downloads & data › Chapters: download the next chapters ahead and delete the read ones (ADR 0142). */

@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.35.0"
+public const val API_VERSION: String = "1.39.0"
 
 @Serializable
 public enum class Capability {
@@ -47,6 +47,10 @@ public enum class Capability {
     /** The source keeps the listening position of an audiobook and the host syncs it both ways through `progress` and `setProgress` (API 1.35.0, ADR 0148). */
     @SerialName("progress")
     PROGRESS,
+
+    /** The extension may load allowlisted pages in a sandboxed host WebView for headless extraction or interactive sign-in (API 1.39.0, ADR 0158). */
+    @SerialName("webview")
+    WEBVIEW,
 }
 
 /**
@@ -56,6 +60,7 @@ public enum class Capability {
  * [nsfw] (API 1.28.0): the source is mostly adult content, so the host hides it unless the user's age rating allows erotica.
  * [types] (API 1.31.0): the content types the source offers; empty when it does not say. A [SourceSpec.types] overrides it.
  * [origin]: optional, informative; older hosts ignore it, so it needs no minApi.
+ * [webViewUrl] (API 1.39.0): optional starting URL for interactive WebView sessions; defaults to the extension's first allowed domain when null.
  */
 @Serializable
 public data class Manifest(
@@ -81,6 +86,7 @@ public data class Manifest(
     val types: List<ContentType> = emptyList(),
     @Serializable(with = LenientOriginSerializer::class)
     val origin: ExtensionOrigin? = null,
+    val webViewUrl: String? = null,
 )
 
 /** Where a generated extension comes from (for example a port of a Mihon source): [name] is shown as "From [name]", [url] (http or https) is where to read or report the upstream code. The host reads nothing else from it. A blank [name] (a generator that emits other keys only) shows nothing, but never rejects the manifest. */
@@ -229,6 +235,17 @@ public data class FeedSection(
 @Serializable
 public data class SizedImage(val url: String, val width: Int? = null, val height: Int? = null)
 
+/**
+ * One distinct thumbnail variant of an item (API 1.38.0): a source's A/B-tested image, a service's alternative, or the user's own.
+ * [images] are its resolutions ([SizedImage]); [label] names it when the source or service does.
+ */
+@Serializable
+public data class ThumbnailVariant(
+    val id: String,
+    val images: List<SizedImage> = emptyList(),
+    val label: String? = null,
+)
+
 @Serializable
 public data class CreatorRef(
     val id: String,
@@ -371,6 +388,7 @@ public data class ItemStats(
  * API 1.29.0: [stats] are the counts the source shows for the item; [unavailable] says why the source lists it but cannot open it (an empty string
  * means unavailable without a reason), and a null value means it can open. The host keeps an unavailable entry in the list, marks it and never opens it.
  * API 1.35.0: [narrators] are the people who read an audiobook aloud, shown next to its author ([creator]); empty when the source does not say.
+ * API 1.37.0: [creators] are every channel the source credits (a collaboration video's co-authors), the primary [creator] among them; empty means use [creator].
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -380,6 +398,8 @@ public data class Item(
     val title: String,
     val url: String,
     val creator: CreatorRef? = null,
+    /** Every channel the source credits (API 1.37.0), the primary [creator] among them; empty means use [creator]. */
+    val creators: List<CreatorRef> = emptyList(),
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
@@ -395,6 +415,8 @@ public data class Item(
     val stats: ItemStats? = null,
     val unavailable: String? = null,
     val narrators: List<String> = emptyList(),
+    /** Every distinct thumbnail variant the source offers (API 1.38.0); empty means [thumbnail] and [thumbnails] are all there is. */
+    val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
 )
 
 @Serializable
@@ -662,7 +684,7 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 }
 
 /**
- * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator, playlist or series (API 1.24.0) a link names.
+ * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, ADR 0153): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
  * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
  */
 @Serializable
@@ -680,6 +702,8 @@ public data class Post(
     val id: String,
     val url: String,
     val creator: CreatorRef? = null,
+    /** Every channel the source credits (API 1.37.0), the primary [creator] among them; empty means use [creator]. */
+    val creators: List<CreatorRef> = emptyList(),
     val text: String = "",
     val publishedAtMillis: Long? = null,
     val images: List<String> = emptyList(),
@@ -746,4 +770,45 @@ public data class Comment(
     val pinned: Boolean = false,
     val byCreator: Boolean = false,
     val hearted: Boolean = false,
+)
+
+/** Parameters passed to `webview.load(url, opts)` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewRequest(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    val waitForSelector: String? = null,
+    val script: String? = null,
+    val intercept: List<String> = emptyList(),
+    val timeoutMillis: Long? = null,
+)
+
+/** One sub-resource request observed by `webview.load` matching `intercept` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class InterceptedRequest(
+    val url: String,
+    val method: String = "GET",
+    val headers: Map<String, String> = emptyMap(),
+)
+
+/** One HTTP cookie held in an extension's isolated WebView cookie jar (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewCookie(
+    val name: String,
+    val value: String,
+    val domain: String,
+    val path: String = "/",
+    val expiresAtMillis: Long? = null,
+    val secure: Boolean = false,
+    val httpOnly: Boolean = false,
+)
+
+/** Result returned by `webview.load` (API 1.39.0, ADR 0158). */
+@Serializable
+public data class WebViewResult(
+    val url: String,
+    val html: String = "",
+    val scriptResult: String? = null,
+    val intercepted: List<InterceptedRequest> = emptyList(),
+    val userAgent: String? = null,
 )

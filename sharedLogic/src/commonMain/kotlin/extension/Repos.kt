@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
@@ -114,6 +115,16 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
     } catch (e: ExtensionRejected) {
         throw ExtensionUnloadable(extensionId, e.errorText(), e)
     }
+    val webViewSession = if (Capability.WEBVIEW in verified.manifest.capabilities) {
+        DbWebViewSessionStore(
+            extensionId,
+            prefValue(webViewCookiesPref(extensionId)),
+            prefValue(webViewUserAgentPref(extensionId)),
+            this,
+        )
+    } else {
+        null
+    }
     return ExtensionRuntime.load(
         verified,
         RateLimitedHttp(sourceRelay.fetcher(extensionId, extensionHttp), extensionId, rateLimitOf(extensionId), pacers) { sourceRelay.peerFor(extensionId) },
@@ -128,5 +139,9 @@ public suspend fun Library.openRuntime(extensionId: String, sourceId: String? = 
             adultSource = verified.manifest.isAdult(sourceId ?: verified.manifest.defaultSource()),
             readingLanguages = readingLanguagesFor(prefValue(ReadingLanguagesPref), java.util.Locale.getDefault().toLanguageTag()),
         ),
+        webView = webView,
+        webViewSession = webViewSession,
+        webViewStorageDir = webViewStorageDir(extensionId),
+        clock = clock,
     )
 }
