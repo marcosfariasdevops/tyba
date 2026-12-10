@@ -184,7 +184,7 @@ class WebViewActivity : ComponentActivity() {
         val cm = cookieManager
         val ua = webView?.settings?.userAgentString
         if (req != null && cm != null) {
-            val cookies = readCookies(cm, req.policy, visitedHosts.toList())
+            val cookies = readCookies(cm, req.policy, visitedHosts.toList(), req.cookies)
             req.completion.complete(WebViewSessionSnapshot(cookies = cookies, userAgent = ua, cancelled = false))
         } else {
             req?.completion?.complete(WebViewSessionSnapshot(cancelled = true))

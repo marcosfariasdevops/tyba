@@ -96,7 +96,10 @@ public fun sanitizedExtensionStorageName(extensionId: String): String {
 
 private class RegexBudgetExceeded : RuntimeException()
 
-/** A [CharSequence] that throws once [deadlineNanos] passes, so a regex scanning it stops instead of running on. */
+/**
+ * A [CharSequence] that throws once [deadlineNanos] passes, so a regex scanning it stops instead of running on.
+ * why: a clock read per character is fine for URL-length input and needs no thread to interrupt the match.
+ */
 private class DeadlineChars(private val chars: CharSequence, private val deadlineNanos: Long) : CharSequence {
     override val length: Int get() = chars.length
 

@@ -158,7 +158,7 @@ class AndroidWebViewBackend(
                 val scriptResult = request.script?.takeIf { it.isNotBlank() }?.let { evalJs(created, it) }
                 val html = evalJs(created, "document.documentElement ? document.documentElement.outerHTML : ''").orEmpty()
                 val userAgent = created.settings.userAgentString
-                val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList())
+                val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList(), cookies)
                 WebViewLoadOutcome(
                     result = WebViewResult(
                         url = finalUrl,
@@ -336,6 +336,7 @@ internal fun readCookies(
     cookieManager: CookieManager,
     policy: WebViewPolicy,
     extraHosts: Collection<String> = emptyList(),
+    seeded: List<WebViewCookie> = emptyList(),
 ): List<WebViewCookie> {
     cookieManager.flush()
     val byKey = LinkedHashMap<Triple<String, String, String>, WebViewCookie>()
@@ -343,8 +344,14 @@ internal fun readCookies(
         val host = runCatching { URI(origin).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
         val header = cookieManager.getCookie(origin)
         for (c in parseCookieHeader(header, host)) {
-            if (policy.isCookieAllowed(c)) {
-                byKey[Triple(c.name, c.domain, c.path)] = c
+            // why: getCookie gives only name=value, so a cookie we seeded keeps its domain, path, expiry and flags
+            val known = seeded.firstOrNull { s ->
+                val d = s.domain.trim().lowercase().trimStart('.')
+                s.name == c.name && (host.lowercase() == d || host.lowercase().endsWith(".$d"))
+            }
+            val merged = known?.copy(value = c.value) ?: c
+            if (policy.isCookieAllowed(merged)) {
+                byKey[Triple(merged.name, merged.domain, merged.path)] = merged
             }
         }
     }

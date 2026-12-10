@@ -29,7 +29,7 @@ Any browser runtime embedded or driven by `tyba` must preserve the extension san
   1. QuickJS host calls (`webview.load`, `webview.cookies`) validate URLs before invoking any backend (`http`/`https` only, no `userInfo`, host matched by `hostAllowed` or exact `server` host).
   2. Native WebView navigation and sub-resource hooks block non-allowlisted navigations, redirects, sub-resources, popups (`new window` ignored), and non-HTTP schemes (`file://`, `content://`, `intent:`, `javascript:`, `data:`).
   3. The loopback proxy (`LoopbackProxy` / `WebViewProxy`) enforces `allowHost` on every `CONNECT` and plain-HTTP request and rejects disallowed hosts with `403 Forbidden` before dialing.
-  4. Backend results (`intercepted` requests and `cookies`) are filtered again by `WebViewPolicy` in `sharedLogic` before reaching QuickJS or disk.
+  4. Backend results (`intercepted` requests and `cookies`) are filtered again by `WebViewPolicy` in `sharedLogic` before reaching QuickJS or disk. An `intercept` regex gets 50 ms per URL; a match past that budget counts as no match.
 
 ### Fail-Closed `AppNetwork` Routing via `LoopbackProxy`
 - Every WebView session runs behind a per-session `WebViewProxy` (`LoopbackProxy` on `127.0.0.1` with a random per-run Basic `Proxy-Authorization` credential).
