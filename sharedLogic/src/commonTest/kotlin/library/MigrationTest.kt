@@ -431,4 +431,17 @@ class MigrationTest {
         db.close()
         file.delete()
     }
+
+    @Test fun v42To43AddsCreatorsWithAnEmptyDefault() = runBlocking<Unit> {
+        val file = fileAt(42) {
+            execSQL("INSERT INTO subscriptions (source, creatorId, name, addedAtMillis) VALUES ('rss', 'c', 'C', 1)")
+            execSQL("INSERT INTO feed_items (source, itemId, creatorId, creatorName, type, title, url, fetchedAtMillis) VALUES ('rss', 'i', 'c', 'C', 'VIDEO', 't', 'u', 0)")
+        }
+        val db = Room.databaseBuilder<TybaDatabase>(file.path).tyba()
+        val item = db.feed().observe().first().single()
+        assertEquals("i", item.itemId)
+        assertEquals(emptyList(), item.creators)
+        db.close()
+        file.delete()
+    }
 }
