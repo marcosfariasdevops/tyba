@@ -1175,7 +1175,7 @@ internal fun MediaRow(
 }
 
 @Composable
-private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, 28.dp) }
+private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier) = Box(modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, Sizes.avatar) }
 
 internal class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
     val list = density.list

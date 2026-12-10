@@ -256,6 +256,9 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
     val sources = subs.orEmpty().map { it.source }.distinct()
 
     val hideWatched = rememberPref(library, HideWatchedPref)
+    val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
+    val strip = remember(items, avatars) { stripChannels(items.orEmpty(), avatars) }
+    var channelFilter by rememberSaveable(filter.selection, searched) { mutableStateOf<String?>(null) }
     var inspecting by remember { mutableStateOf<ChipInspect?>(null) }
     val margin = LocalShell.current.window.windowMargin
     BoxWithConstraints(modifier.fillMaxSize().testTag("feed-main-pane")) {
@@ -304,6 +307,15 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                     onLater = { scope.launch { library.declineArchiveOffer() } },
                 )
             }
+            if (LocalCompactWindow.current && strip.isNotEmpty()) {
+                FeedChannelStrip(
+                    strip,
+                    channelFilter,
+                    onSelect = { channelFilter = it },
+                    onOpen = { shell.nav.openChannel(ChannelRoute(it.source, it.creatorId, it.name, it.avatar)) },
+                    onAll = onOpenSubscriptions,
+                )
+            }
             RefreshBox(refreshing, ::refresh) {
                 val current = items
                 val layout = gridLayout(density, width)
@@ -327,7 +339,6 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                         EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_items), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
 
                     FeedView.ITEMS -> if (current != null) {
-                        val avatars = remember(subs) { subs.orEmpty().associate { (it.source to it.creatorId) to it.avatar } }
                         val zone = remember { ZoneId.systemDefault() }
                         val today by produceState(dayOf(library, zone), library, zone) {
                             while (true) {
@@ -335,7 +346,8 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                                 delay(untilMidnight(library, zone))
                             }
                         }
-                        val days = remember(current, today) { groupByDay(current, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
+                        val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
+                        val days = remember(visible, today) { groupByDay(visible, today, zone) { it.publishedAtMillis ?: it.fetchedAtMillis } }
                         MediaGrid(layout, gridState, margin) {
                             days.forEach { (day, dayItems) ->
                                 sectionHeader("day/$day", layout) { dayLabel(day) }
