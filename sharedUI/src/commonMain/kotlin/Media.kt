@@ -638,7 +638,7 @@ internal fun ItemMenu(
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
-    if (variantsOpen) ThumbnailVariantsDialog(item) { variantsOpen = false }
+    if (variantsOpen) ThumbnailVariantsDialog(item, onDismiss = { variantsOpen = false })
 }
 
 private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||

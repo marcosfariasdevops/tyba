@@ -144,7 +144,7 @@ internal fun ThumbnailVariantsDialog(
     var pinningKey by remember { mutableStateOf<String?>(null) }
 
     // why: the opt-in setting keeps every variant's image on disk once the user opens the chooser, so a losing variant stays after the source drops it
-    LaunchedEffect(saveAll, item, deArrowThumbnail, stored) {
+    LaunchedEffect(saveAll, item, deArrowThumbnail, stored.keys) {
         if (!saveAll) return@LaunchedEffect
         val images = buildMap {
             for (choice in choices) {
