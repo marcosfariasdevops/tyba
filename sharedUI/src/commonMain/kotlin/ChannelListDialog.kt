@@ -33,6 +33,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -84,6 +87,7 @@ private fun ChannelListRow(library: Library, target: ChannelTarget, sourceName: 
     val channel = target.creator
     val subscribed by remember(target.source, channel.id) { library.subscriptions.of(target.source, channel.id) }.collectAsState(null)
     var subscribing by remember { mutableStateOf(false) }
+    var confirmUnsub by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     ListItem(
         headlineContent = { Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -91,7 +95,7 @@ private fun ChannelListRow(library: Library, target: ChannelTarget, sourceName: 
         leadingContent = { Avatar(channel.name, channel.avatar, Sizes.avatar) },
         trailingContent = {
             if (subscribed != null) {
-                OutlinedButton({ scope.launch { library.subscriptions.remove(target.source, channel.id) } }) {
+                OutlinedButton({ confirmUnsub = true }) {
                     Text(stringResource(Res.string.channel_unsubscribe))
                 }
             } else {
@@ -102,4 +106,14 @@ private fun ChannelListRow(library: Library, target: ChannelTarget, sourceName: 
         modifier = Modifier.clickable(onClick = onOpen),
     )
     if (subscribing) SubscribeDialog(library, target.source, channel, onDismiss = { subscribing = false })
+    if (confirmUnsub) {
+        ConfirmDialog(
+            title = stringResource(Res.string.subs_unsub_title),
+            text = stringResource(Res.string.subs_unsub_body, channel.name),
+            confirmLabel = stringResource(Res.string.subs_unsubscribe),
+            destructive = true,
+            onConfirm = { scope.launch { library.subscriptions.remove(target.source, channel.id) } },
+            onDismiss = { confirmUnsub = false },
+        )
+    }
 }

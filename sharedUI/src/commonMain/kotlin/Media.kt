@@ -97,7 +97,6 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -149,10 +148,11 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.size.Size
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ItemFeedback
@@ -162,8 +162,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.QueueChange
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.columnsFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.itemStatusNow
@@ -479,6 +480,13 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
     return { shell.nav.openChannel(ChannelRoute(item.source, id, item.creatorName)) }
 }
 
+/** Opens [ChannelListDialog] when an item has two or more channels (native co-authors or linked copies); otherwise falls back to [creatorLink]. */
+@Composable
+private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
+    if (item.entry != null) return creatorLink(item)
+    return if (targets.size > 1) ({ onOpenDialog(targets) }) else creatorLink(item)
+}
+
 /** The words for [creatorLink]: the series for an entry, else the channel. */
 @Composable
 private fun creatorLinkLabel(item: PlayItem): String = stringResource(if (item.entry != null) Res.string.series_open else Res.string.channel_open)
@@ -616,9 +624,15 @@ internal fun ItemMenu(
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    copies: List<FeedItem> = emptyList(),
 ) {
     val actions = rememberItemActions()
-    val channel = if (creatorLink) creatorLink(item) else null
+    val targets = remember(item, copies) { item.channelTargets(copies) }
+    var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
+    val channel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
+    val channelName = remember(targets, item.creatorName) {
+        targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null }
+    }
     var saving by remember { mutableStateOf(false) }
     val perform = rememberItemPerform(actions, item) { saving = true }
     val context = ItemContext.Menu(queueActions, creatorLink)
@@ -632,13 +646,14 @@ internal fun ItemMenu(
         // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
         val offered by remember(actions, item, context) { actions.offered(item, context) }.collectAsState(remember(actions, item, context) { actions.offeredNow(item, context) })
         if (touch) {
-            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
+            ModalBottomSheet(onDismiss) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, onThumbnails = { variantsOpen = true }) }
         } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
+            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, onThumbnails = { variantsOpen = true }) }
         }
     }
     if (saving) SaveToPlaylistDialog(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsDialog(item, onDismiss = { variantsOpen = false })
+    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }
 
 private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
@@ -652,6 +667,7 @@ private fun ItemMenuBody(
     item: PlayItem,
     extra: List<ItemAction>,
     channel: (() -> Unit)?,
+    channelName: String?,
     offered: List<ItemOffer>,
     onDismiss: () -> Unit,
     run: (ItemOffer) -> Unit,
@@ -673,7 +689,7 @@ private fun ItemMenuBody(
             }
             Column(Modifier.weight(1f)) {
                 Text(shown.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-                item.creatorName?.let { name ->
+                channelName?.let { name ->
                     val open = channel
                     Text(
                         name,
@@ -714,7 +730,7 @@ private fun ItemMenuBody(
             onDismiss()
             onThumbnails()
         }
-        if (channel != null && item.creatorName == null) {
+        if (channel != null && channelName == null) {
             MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
                 onDismiss()
                 channel()
@@ -911,15 +927,8 @@ private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean
 
 // why: its own click target, so a click on the creator does not also play the item; screen readers get the card's custom action instead, so the node is cleared
 @Composable
-private fun Modifier.channelClick(item: PlayItem, enabled: Boolean): Modifier {
+private fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
     val cleared = clearAndSetSemantics {}
-    val showChannels = LocalChannelList.current
-    val channels = item.creatorChannels()
-    val open: (() -> Unit)? = when {
-        !enabled -> null
-        channels.size > 1 -> ({ showChannels(item.source, item.itemId, channels) })
-        else -> creatorLink(item)
-    }
     if (open == null) return cleared
     return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
 }
@@ -944,9 +953,8 @@ internal fun mediaDescription(title: String, meta: String?, durationSeconds: Lon
 ).joinToString(", ")
 
 @Composable
-private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, creatorLink: Boolean, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
+private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
     val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(Res.string.series_badge) else null)
-    val channel = if (creatorLink) creatorLink(item) else null
     val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(Res.string.a11y_media_more)
     return semantics(mergeDescendants = true) {
@@ -954,7 +962,7 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
         if (selected != null) this.selected = selected
         if (clickable) role = Role.Button
         customActions = listOfNotNull(
-            channel?.let { open ->
+            openChannel?.let { open ->
                 CustomAccessibilityAction(channelLabel) {
                     open()
                     true
@@ -992,6 +1000,7 @@ internal fun MediaCard(
     portrait: Boolean = false,
     beside: List<CardFact>? = null,
     pinned: ByteArray? = null,
+    copies: List<FeedItem> = emptyList(),
 ) {
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
@@ -1000,6 +1009,9 @@ internal fun MediaCard(
     val menu = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
+    val targets = remember(item, copies) { item.channelTargets(copies) }
+    var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
+    val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
         Text(title, Modifier.weight(1f).clearAndSetSemantics {}, style = titleStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1007,11 +1019,11 @@ internal fun MediaCard(
         if (!compact) {
             Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, copies = copies)
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1023,7 +1035,9 @@ internal fun MediaCard(
                         TitleRow(item.entry?.seriesTitle ?: shown.title)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                             beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
-                            item.creatorName?.let { CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, creatorLink)) }
+                            targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
+                                CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, openChannel))
+                            }
                         }
                         if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1038,14 +1052,15 @@ internal fun MediaCard(
                     if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm))
                     Column(Modifier.weight(1f)) {
                         TitleRow(shown.title)
-                        if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, creatorLink), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (meta != null) Text(meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, copies = copies) }
     }
+    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }
 
 /** One fact about an item, shown behind its [icon] on a line of its own (a comic chapter's place and page). */
@@ -1094,6 +1109,7 @@ internal fun MediaRow(
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),
     pinned: ByteArray? = null,
+    copies: List<FeedItem> = emptyList(),
 ) {
     val tap = onClick
     val shown = rememberBranded(item)
@@ -1103,14 +1119,17 @@ internal fun MediaRow(
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val shape = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
-    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, creatorLink, selected, moveActions)) {
+    val targets = remember(item, copies) { item.channelTargets(copies) }
+    var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
+    val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
+    Box(modifier.fillMaxWidth().then(shape).background(hoverTone(interaction)).mediaGestures(menu, interaction, tap, onSelect).mediaSemantics(item, shown.title, meta, status, watched, downloaded, menu, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, portrait)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = if (portrait) PORTRAIT_ASPECT else 16f / 9f, itemSource = item.source, decorative = true, pinned = pinned)
         }
         val overflow: @Composable () -> Unit = {
             Box {
                 IconAction(Icons.Default.MoreVert, stringResource(Res.string.common_more), { menu.atButton = true }, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, menuSection)
+                ItemMenu(menu.atButton, { menu.atButton = false }, item, actions, queueActions, creatorLink, menuSection, copies = copies)
             }
         }
         // why: a large row is a card with its artwork and creator avatar on top, which a list item's centred slots don't lay out; the list rows are Material list items
@@ -1124,7 +1143,7 @@ internal fun MediaRow(
                     (
                         {
                             Column {
-                                if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, creatorLink), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                if (meta != null) MetaLine(metaLeading) { Text(meta, Modifier.channelClick(item, openChannel), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -1156,7 +1175,7 @@ internal fun MediaRow(
                         MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
                             Text(
                                 meta,
-                                Modifier.channelClick(item, creatorLink),
+                                Modifier.channelClick(item, openChannel),
                                 style = small,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1170,8 +1189,9 @@ internal fun MediaRow(
                 overflow()
             }
         }
-        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, menuSection) }
+        PointerMenu(menu) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, actions, queueActions, creatorLink, menuSection, copies = copies) }
     }
+    channelsDialog?.let { ChannelListDialog(it, onDismiss = { channelsDialog = null }) }
 }
 
 @Composable
@@ -1200,9 +1220,6 @@ internal val LocalGridMargin = compositionLocalOf { Spacing.gutter }
 
 /** Whether the window is compact (a phone in portrait), from the window size class and not the device; the app sets it (#444). */
 internal val LocalCompactWindow = compositionLocalOf { false }
-
-/** Opens the multi-channel list from a card (ADR 0154); the card surface provides it so [channelClick] can show the dialog. */
-internal val LocalChannelList = compositionLocalOf<(String, String, List<CreatorRef>) -> Unit> { { _, _, _ -> } }
 
 /** A [GridLayout] whose full-width text sits on the window's margin. */
 @Composable
@@ -1326,32 +1343,29 @@ internal fun MediaEntry(
     portrait: Boolean = false,
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it [portrait]. */
     beside: List<CardFact>? = null,
+    copies: List<FeedItem> = emptyList(),
 ) {
     val library = LocalPlayerUi.current.library
     val itemStatus by remember(library, item.source, item.itemId) { library.itemStatus(item.source, item.itemId) }
         .collectAsState(library.itemStatusNow(item.source, item.itemId))
     val pinned by remember(library, item.source, item.itemId) { library.pinnedThumbnail(item.source, item.itemId) }.collectAsState(null)
     val shown = progress ?: itemStatus.progress
-    var channelList by remember { mutableStateOf<Triple<String, String, List<CreatorRef>>?>(null) }
-    CompositionLocalProvider(LocalChannelList provides { src, id, chs -> channelList = Triple(src, id, chs) }) {
-        if (layout.list) {
-            MediaRow(
-                item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
-                watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
-                creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned,
-                trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
-            )
-        } else {
-            MediaCard(
-                item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-                compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
-                watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-                creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned,
-                beside = beside.takeUnless { layout.compact },
-            )
-        }
+    if (layout.list) {
+        MediaRow(
+            item, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = actions, queueActions = queueActions,
+            creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail, large = layout.cardRows, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned, copies = copies,
+            trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
+        )
+    } else {
+        MediaCard(
+            item, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
+            compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+            watched = itemStatus.watched, downloaded = itemStatus.downloaded, actions = listOfNotNull(primary) + actions, queueActions = queueActions,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, portrait = portrait, pinned = pinned, copies = copies,
+            beside = beside.takeUnless { layout.compact },
+        )
     }
-    channelList?.let { (src, id, chs) -> ChannelListDialog(rememberChannelTargets(src, id, chs), onDismiss = { channelList = null }) }
 }
 
 /** The width over the height of a portrait card's artwork, a comic page's shape. */

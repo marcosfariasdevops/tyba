@@ -354,7 +354,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                                 items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item ->
                                     val play = remember(item) { item.toPlayItem() }
                                     val extras = copyExtras(item.source, item.itemId, matches, installed, icons)
-                                    val creator = creatorLine(play)
+                                    val creator = creatorLine(play, extras.copies)
                                     val open = remember(play, player) { { player.open(play) } }
                                     val avatar = remember(avatars[item.source to item.creatorId]) { CreatorAvatar(avatars[item.source to item.creatorId]) }
                                     MediaEntry(
@@ -366,6 +366,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
                                         actions = extras.actions,
                                         source = extras.source,
                                         creatorAvatar = avatar,
+                                        copies = extras.copies,
                                     )
                                 }
                             }
