@@ -26,11 +26,11 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml) echo none ;;
+        scripts/* | docs/* | packaging/* | .claude/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
-        .gitignore | .gitattributes | .gitleaks.toml) echo none ;;
+        .gitignore | .gitattributes | .gitleaks.toml | .pr_agent.toml) echo none ;;
         */*)
             dir=${1%%/*}
             for m in $modules; do [ "$m" = "$dir" ] && { echo "$m"; return; }; done
