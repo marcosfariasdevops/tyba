@@ -32,9 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerUi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -76,7 +80,7 @@ class PlayerPanesTest {
 
     private fun SkikoComposeUiTest.resizablePlayer(widthState: () -> Int, heightDp: Int = 900, panelWidthIndex: Int = 1): Library {
         val library = testLibrary()
-        library.set(PlayerPanelWidthPref, panelWidthIndex)
+        runBlocking { library.set(PlayerPanelWidthPref, panelWidthIndex) }
         setContent {
             val baseWindow = LocalWindowInfo.current
             val density = LocalDensity.current.density
@@ -171,7 +175,7 @@ class PlayerPanesTest {
         val restoredPanel = onNodeWithTag("player-panel").fetchSemanticsNode().boundsInRoot
         assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
         assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
-        assertEquals(1, library.pref(PlayerPanelWidthPref))
+        assertEquals(1, runBlocking { library.pref(PlayerPanelWidthPref).first() })
     }
 
     @Test fun restoresSidePanelAfterCrossingBelowTwoPaneBreakpoint() = runDesktopComposeUiTest(1300, 900) {
@@ -190,6 +194,6 @@ class PlayerPanesTest {
         assertTrue(restoredPanel.left >= restoredMain.right, "panel at ${restoredPanel.left}, expected right of ${restoredMain.right}")
         assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
         assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
-        assertEquals(1, library.pref(PlayerPanelWidthPref))
+        assertEquals(1, runBlocking { library.pref(PlayerPanelWidthPref).first() })
     }
 }

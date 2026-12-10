@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -113,12 +114,13 @@ private fun RestoreAnchorOnResize(
     onSettledWidth: (Int) -> Unit = {},
 ) {
     // why: Material's PaneExpansionState clamps pixel widths when a window shrinks and keeps the clamped width when it widens back
+    val onSettled by rememberUpdatedState(onSettledWidth)
     LaunchedEffect(expansion, widthPx, twoPane, preferredAnchor) {
         if (!twoPane || widthPx <= 0) return@LaunchedEffect
         val target = preferredAnchor ?: expansion.currentAnchor
         if (target != null) expansion.animateTo(target)
         withFrameNanos {}
-        onSettledWidth(widthPx)
+        onSettled(widthPx)
     }
 }
 
