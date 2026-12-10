@@ -61,7 +61,7 @@ class WebKitGtkDriverTest {
         assertEquals(listOf(WebViewCookie("sid", "v", "example.org", "/", null, secure = true, httpOnly = true)), res.cookies)
         assertEquals(listOf("seed=1"), fake.seeded.map { it.substringBefore(';') })
         assertEquals("http://tyba:secret@127.0.0.1:4321", fake.proxyUri)
-        assertTrue(fake.loaded == "https://example.org/watch")
+        assertEquals("https://example.org/watch", fake.loaded)
     }
 
     @Test fun headlessGtk3WaitsForTheSelectorAndTimesOut() {

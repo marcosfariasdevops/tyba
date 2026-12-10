@@ -344,7 +344,8 @@ internal fun readCookies(
         val host = runCatching { URI(origin).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: continue
         val header = cookieManager.getCookie(origin)
         for (c in parseCookieHeader(header, host)) {
-            // why: getCookie gives only name=value, so a cookie we seeded keeps its domain, path, expiry and flags
+            // why: getCookie gives only name=value, so a cookie we seeded keeps its domain, path, expiry and flags; the match is by name
+            // and host only, so same-named seeded cookies on other paths fold into the first, which a jar of a few cookies per site tolerates
             val known = seeded.firstOrNull { s ->
                 val d = s.domain.trim().lowercase().trimStart('.')
                 s.name == c.name && (host.lowercase() == d || host.lowercase().endsWith(".$d"))
