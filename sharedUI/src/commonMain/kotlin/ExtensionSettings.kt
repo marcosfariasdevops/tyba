@@ -130,7 +130,8 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
 internal fun ExtensionSettings(library: Library, section: SettingsSection? = null) {
     val allRepos by remember { library.extensionRepos() }.collectAsState(emptyList())
     val repos = allRepos.filter { !it.isLocal }
-    val installed = rememberInstalled(library).orEmpty()
+    val installedList = rememberInstalled(library)
+    val installed = installedList.orEmpty()
     val grants by remember { library.grants() }.collectAsState(emptyList())
     val r = rememberActionRunner()
     var offered by remember { mutableStateOf<List<Available>?>(null) }
@@ -177,9 +178,9 @@ internal fun ExtensionSettings(library: Library, section: SettingsSection? = nul
         onDispose {}
     }
     val open = installed.firstOrNull { it.id == openId }
-    // why: the extension was uninstalled while its page was open
-    DisposableEffect(open) {
-        if (open == null) openId = null
+    // why: the extension was uninstalled while its page was open; wait until the installed list has loaded before clearing
+    DisposableEffect(installedList, open) {
+        if (installedList != null && open == null) openId = null
         onDispose {}
     }
 

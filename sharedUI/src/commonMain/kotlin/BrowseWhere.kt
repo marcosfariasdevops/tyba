@@ -22,6 +22,9 @@ internal fun pickedType(types: List<ContentType>, stored: ContentType?): Content
 /** The sources a type's home lists as tiles: those that offer [type]. */
 internal fun typeSources(type: ContentType?, sources: List<CatalogSource>): List<CatalogSource> = if (type == null) emptyList() else sources.filter { type in it.types }
 
+/** The sources that failed to load and belong to [type] (or whose type is unknown because loading failed before any type was known). */
+internal fun typeFailedSources(type: ContentType?, sources: List<CatalogSource>): List<CatalogSource> = sources.filter { it.error != null && (type == null || it.types.isEmpty() || type in it.types) }
+
 /** The section [pin] points at, or null while its source's sections load. */
 internal fun CatalogState.sectionOf(pin: ShelfPin): CatalogSection? = sources.firstOrNull { it.key == pin.sourceKey }?.sections?.firstOrNull { it.id == pin.sectionId }
 

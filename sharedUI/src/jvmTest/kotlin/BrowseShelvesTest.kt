@@ -181,7 +181,8 @@ class BrowseShelvesTest {
         var state by mutableStateOf(CatalogState(listOf(failed, pending), emptyList(), emptyList(), hidden = false, loading = true))
         val bEnv = ShelfEnv(400.dp, emptyList(), mapOf("b" to "Beta"), emptyMap(), FeedDensity.AUTO) {}
         setContent { TestHost(testLibrary()) { HomeLoading(state, bEnv) { androidx.compose.material3.Text("Nothing to explore") } } }
-        onNodeWithText("Could not load: Beta: HTTP 400").assertExists()
+        onNodeWithText("Could not load Beta").assertExists()
+        onNodeWithText("HTTP 400").assertExists()
         onNodeWithText("Nothing to explore").assertDoesNotExist()
         state = state.copy(loading = false)
         waitForIdle()

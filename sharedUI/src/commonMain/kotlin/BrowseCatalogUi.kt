@@ -97,7 +97,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_needs_setup
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_audiobook
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_book
@@ -112,7 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_move_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -127,6 +127,8 @@ internal class CatalogView(
     val move: (ShelfPin, Int) -> Unit,
     val labels: Map<ShelfPin, ShelfLabel> = emptyMap(),
     val provisional: Boolean = false,
+    val retrySource: (String) -> Unit = {},
+    val retryShelf: (ShelfPin) -> Unit = {},
 )
 
 // why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
@@ -151,6 +153,8 @@ internal fun rememberCatalogView(library: Library, session: BrowseSession, feeda
                 { p -> session.scope.launch { session.catalog.togglePin(p) } },
                 { p, by -> session.scope.launch { session.catalog.movePin(p, by) } },
                 labels,
+                retrySource = session.catalog::retrySource,
+                retryShelf = session.catalog::retryShelf,
             )
         }
     }
@@ -232,10 +236,13 @@ private fun SourceTiles(sources: List<CatalogSource>, env: ShelfEnv, onOpen: (St
                         Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                             ExtensionIcon(name, env.icons[s.key], 36.dp)
                             Spacer(Modifier.width(Spacing.md))
+                            val sections = s.sections
                             Column {
                                 Text(name, style = MaterialTheme.typography.titleSmall)
-                                s.sections?.let {
-                                    Text(pluralStringResource(Res.plurals.browse_sections, it.size, it.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                when {
+                                    sections != null -> Text(pluralStringResource(Res.plurals.browse_sections, sections.size, sections.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    s.needsSetup -> Text(stringResource(Res.string.browse_source_needs_setup), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                    s.error != null -> Text(stringResource(Res.string.browse_source_unavailable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 }
                             }
                             Spacer(Modifier.width(Spacing.xs))
@@ -377,6 +384,7 @@ internal fun Shelf(
     rows: Int = 1,
 ) {
     val texts = LocalExtensionTexts.current
+    val shell = LocalShell.current
     val section = view.state.sectionOf(pin)
     val feed by remember(view, pin) { view.shelf(pin) }.collectAsState()
     val title = (section?.title ?: view.labels[pin]?.title)?.let { texts.of(parseSourceKey(pin.sourceKey).first, it) }
@@ -390,7 +398,13 @@ internal fun Shelf(
             TextButton(onOpenSection) { Text(stringResource(Res.string.browse_see_all)) }
         }
         feed.error?.let { msg ->
-            Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+            BrowseInlineError(
+                msg,
+                sourceName = env.names[pin.sourceKey],
+                onOpenSettings = { openExtensionSettings(shell, pin.sourceKey) },
+                onRetry = { view.retryShelf(pin) },
+                tag = "shelf-error-${pin.sourceKey}-${pin.sectionId}",
+            )
         }
         if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -407,26 +421,38 @@ internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int =
     ShelfRow(FeedState(), type, env, rows)
 }
 
-/** The sources whose sections could not be listed, one line each with the source's error. */
+/** The sources whose sections could not be listed, shown as compact setup/error cards. */
 @Composable
-internal fun SourceErrors(sources: List<CatalogSource>, env: ShelfEnv) = Column(Modifier.fillMaxWidth()) {
+internal fun SourceErrors(
+    sources: List<CatalogSource>,
+    env: ShelfEnv,
+    onRetry: ((String) -> Unit)? = null,
+    expandedByDefault: Boolean = false,
+) {
     val texts = LocalExtensionTexts.current
-    sources.forEach { s ->
-        val msg = s.error ?: return@forEach
+    val shell = LocalShell.current
+    val issues = sources.mapNotNull { s ->
+        val msg = s.error ?: return@mapNotNull null
         val name = env.names[s.key] ?: texts.of(parseSourceKey(s.key).first, s.key)
-        Text(
-            stringResource(Res.string.explore_failed, stringResource(Res.string.browse_source_failed, name, msg)),
-            Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
+        BrowseIssue(s.key, name, env.icons[s.key], msg, s.needsSetup)
     }
+    BrowseSourceNotices(
+        issues,
+        onOpenSettings = { openExtensionSettings(shell, it) },
+        onRetry = onRetry,
+        expandedByDefault = expandedByDefault,
+    )
 }
 
 /** Browse's home before any type is known: skeleton shelves while the catalog loads, the sources that failed, then "nothing to explore" once all has settled. */
 @Composable
-internal fun HomeLoading(state: CatalogState, env: ShelfEnv, onNone: @Composable () -> Unit) = Column(Modifier.fillMaxWidth()) {
-    SourceErrors(state.sources, env)
+internal fun HomeLoading(
+    state: CatalogState,
+    env: ShelfEnv,
+    onRetry: ((String) -> Unit)? = null,
+    onNone: @Composable () -> Unit,
+) = Column(Modifier.fillMaxWidth()) {
+    SourceErrors(state.sources, env, onRetry = onRetry, expandedByDefault = true)
     if (state.loading) repeat(2) { SkeletonShelf(env) } else onNone()
 }
 
@@ -442,10 +468,11 @@ internal fun TypeHome(
 ) {
     val tiles = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type, view.labels)
+    val failed = typeFailedSources(type, view.state.sources)
     Box(Modifier.fillMaxWidth()) {
         LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
             if (tiles.isNotEmpty()) item(key = "tiles", contentType = "tiles") { SourceTiles(tiles, env, onOpenSource) }
-            if (view.state.sources.any { it.error != null }) item(key = "errors", contentType = "errors") { SourceErrors(view.state.sources, env) }
+            if (failed.isNotEmpty()) item(key = "errors", contentType = "errors") { SourceErrors(failed, env, onRetry = view.retrySource) }
             if (view.state.hidden) {
                 item(key = "hidden", contentType = "note") {
                     Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -472,6 +499,7 @@ internal fun SourcePageBody(
     onOpenSection: (String) -> Unit,
 ) = Column(Modifier.fillMaxWidth()) {
     val texts = LocalExtensionTexts.current
+    val shell = LocalShell.current
     val ext = parseSourceKey(source.key).first
     val pins = view.state.pins.filter { it.sourceKey == source.key }
     val rest = source.sections.orEmpty().filter { s -> pins.none { it.sectionId == s.id } }
@@ -480,7 +508,15 @@ internal fun SourcePageBody(
         return@Column
     }
     source.error?.let { msg ->
-        Text(stringResource(Res.string.explore_failed, msg), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
+        val name = env.names[source.key] ?: texts.of(ext, source.key)
+        BrowseInlineError(
+            msg,
+            sourceName = name,
+            needsSetup = source.needsSetup,
+            onOpenSettings = { openExtensionSettings(shell, source.key) },
+            onRetry = { view.retrySource(source.key) },
+            tag = "source-error-${source.key}",
+        )
     }
     if (source.sections == null && source.error == null) {
         Row(Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

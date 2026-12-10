@@ -36,14 +36,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.groupBySource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.looksLikeSetupError
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.LocalPlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_head
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_search_everywhere
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all_n
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_channels_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_hide_subscribed
@@ -70,18 +69,19 @@ internal fun SearchResults(
     val more by session.search.more.collectAsState()
     val margin = LocalGridMargin.current
     val library = LocalPlayerUi.current.library
+    val shell = LocalShell.current
     val density = rememberDensity(library, LayoutScreen.SEARCH)
     val layout = gridLayout(density, env.width)
     val hide = rememberPref(library, HideSubscribedInSearchPref)
-    st.failed.forEach { (s, msg) ->
-        Text(
-            stringResource(Res.string.browse_source_failed, env.names[s] ?: s, msg),
-            Modifier.padding(horizontal = margin),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
-        )
+    if (st.failed.isNotEmpty()) {
+        val issues = st.failed.map { (s, msg) ->
+            BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg))
+        }
+        BrowseSourceNotices(issues, onOpenSettings = { openExtensionSettings(shell, it) })
     }
-    st.error?.let { Text(stringResource(Res.string.browse_failed, it), Modifier.padding(margin), color = MaterialTheme.colorScheme.error) }
+    st.error?.let {
+        BrowseInlineError(it, onRetry = { session.submit(st.searched) }, tag = "search-error")
+    }
     val list = st.results?.let { if (hide.value) withoutSubscribed(it, env.subs) else it }
     val channels = list?.let { searchChannels(it, env.subs, st.searched, keys, hide.value) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
