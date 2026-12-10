@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_sports
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_tech
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_travel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cat_vehicles
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.groups_channels
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -107,16 +108,29 @@ internal fun feedSectionIcon(title: String): ImageVector {
 internal fun categoryLabelOrSourceName(category: String): String = LocalExtensionTexts.current.anySource(category) ?: CategoryKind.of(category)?.let { stringResource(it.label) } ?: category
 
 @Composable
-internal fun CategoryChip(category: String, selected: Boolean, onClick: () -> Unit) = FilterChip(
+internal fun CategoryChip(category: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = FilterChip(
     selected,
     onClick,
     { Text(categoryLabelOrSourceName(category)) },
+    modifier = modifier,
     leadingIcon = { Icon(categoryIcon(category), null, Modifier.size(18.dp)) },
 )
 
 /** Category chips (callers pass them most used first) as the row segment that collapses first. */
-internal fun categorySegment(categories: List<String>, picked: Set<String>, title: String, onToggle: (String) -> Unit) = ChipSegment(
-    categories.map { c -> RowChip("cat/$c", c in picked) { CategoryChip(c, c in picked) { onToggle(c) } } },
+internal fun categorySegment(
+    categories: List<String>,
+    picked: Set<String>,
+    title: String,
+    onInspect: ((String) -> Unit)? = null,
+    onToggle: (String) -> Unit,
+) = ChipSegment(
+    categories.map { c ->
+        RowChip("cat/$c", c in picked) {
+            val inspectLabel = stringResource(Res.string.groups_channels)
+            val mod = if (onInspect == null) Modifier else Modifier.chipInspectable("cat/$c", inspectLabel) { onInspect(c) }
+            CategoryChip(c, c in picked, mod) { onToggle(c) }
+        }
+    },
     collapseRank = 0,
     title = title,
     divider = true,
