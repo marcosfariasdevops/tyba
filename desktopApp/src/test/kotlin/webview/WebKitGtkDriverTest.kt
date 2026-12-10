@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Drives [WebKitGtkDriver.run] through hand-written fakes of the GTK, GLib, WebKit and libsoup bindings. */
+/** Drives [WebKitGtkDriver.run] through hand-written stand-ins for the GTK, GLib, WebKit and libsoup bindings. */
 class WebKitGtkDriverTest {
     private val storage = createTempDirectory("tyba-wkgtk").toFile()
 
@@ -40,7 +40,7 @@ class WebKitGtkDriverTest {
     )
 
     @Test fun headlessGtk4LoadFiltersNavigationInterceptsAndReadsTheCookieJar() {
-        val fake = FakeGtk(isGtk4 = true)
+        val fake = ScriptedGtk(isGtk4 = true)
         fake.onRun = {
             assertEquals(0, fake.decide("https://example.org/next"))
             assertEquals(1, fake.decide("https://evil.org/phish"))
@@ -65,7 +65,7 @@ class WebKitGtkDriverTest {
     }
 
     @Test fun headlessGtk3WaitsForTheSelectorAndTimesOut() {
-        val fake = FakeGtk(isGtk4 = false)
+        val fake = ScriptedGtk(isGtk4 = false)
         fake.selectorFound = false
         fake.onRun = {
             fake.loadChanged(LOAD_FINISHED)
@@ -77,7 +77,7 @@ class WebKitGtkDriverTest {
         assertTrue(found.ok, found.error)
         assertEquals("<html/>", found.html)
 
-        val slow = FakeGtk(isGtk4 = false)
+        val slow = ScriptedGtk(isGtk4 = false)
         slow.onRun = { slow.fireTimeout(0) }
         val timedOut = WebKitGtkDriver.run(command(timeoutMillis = 2_000L), slow.libs)
         assertFalse(timedOut.ok)
@@ -85,18 +85,18 @@ class WebKitGtkDriverTest {
     }
 
     @Test fun interactiveSessionsReturnCookiesOnDoneAndCancelOnClose() {
-        val done = FakeGtk(isGtk4 = true)
+        val done = ScriptedGtk(isGtk4 = true)
         done.onRun = { done.click() }
         val doneRes = WebKitGtkDriver.run(command(mode = "interactive"), done.libs)
         assertFalse(doneRes.cancelled)
         assertEquals("UA/1", doneRes.userAgent)
         assertEquals(listOf("sid"), doneRes.cookies.map { it.name })
 
-        val closed = FakeGtk(isGtk4 = true)
+        val closed = ScriptedGtk(isGtk4 = true)
         closed.onRun = { closed.signal<WebKitGtkDriver.CloseRequestCallback>("close-request").invoke(null, null) }
         assertTrue(WebKitGtkDriver.run(command(mode = "interactive"), closed.libs).cancelled)
 
-        val gtk3 = FakeGtk(isGtk4 = false)
+        val gtk3 = ScriptedGtk(isGtk4 = false)
         gtk3.onRun = { gtk3.signal<WebKitGtkDriver.DeleteEventCallback>("delete-event").invoke(null, null) }
         val gtk3Res = WebKitGtkDriver.run(command(mode = "interactive"), gtk3.libs)
         assertFalse(gtk3Res.cancelled)
@@ -104,16 +104,16 @@ class WebKitGtkDriverTest {
     }
 
     @Test fun missingProxySupportOrSoupOrResultFailsClosed() {
-        val noProxy = FakeGtk(isGtk4 = true, proxySupported = false)
+        val noProxy = ScriptedGtk(isGtk4 = true, proxySupported = false)
         assertFalse(WebKitGtkDriver.run(command(), noProxy.libs).ok)
 
-        val noSoup = FakeGtk(isGtk4 = true, withSoup = false)
+        val noSoup = ScriptedGtk(isGtk4 = true, withSoup = false)
         noSoup.onRun = { noSoup.loadChanged(LOAD_FINISHED) }
         val res = WebKitGtkDriver.run(command(), noSoup.libs)
         assertTrue(res.ok)
         assertTrue(res.cookies.isEmpty())
 
-        val silent = FakeGtk(isGtk4 = true)
+        val silent = ScriptedGtk(isGtk4 = true)
         val none = WebKitGtkDriver.run(command(), silent.libs)
         assertFalse(none.ok)
         assertTrue("without a result" in none.error.orEmpty())
@@ -124,8 +124,8 @@ class WebKitGtkDriverTest {
     }
 }
 
-/** In-memory GTK/WebKit stand-in: hands out fake pointers, records signal handlers and answers scripts. */
-private class FakeGtk(isGtk4: Boolean, private val proxySupported: Boolean = true, withSoup: Boolean = true) {
+/** A GTK/WebKit stand-in, like the libmpv ones in player/: hands out fake pointers, records signal handlers and answers scripts. */
+private class ScriptedGtk(isGtk4: Boolean, private val proxySupported: Boolean = true, withSoup: Boolean = true) {
     private var next = 100L
     private fun ptr() = Pointer(next++)
     private val handlers = mutableMapOf<String, Callback>()
