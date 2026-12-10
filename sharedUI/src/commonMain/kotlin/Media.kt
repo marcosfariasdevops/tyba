@@ -482,6 +482,7 @@ internal fun creatorLink(item: PlayItem): (() -> Unit)? {
 
 /** Opens [ChannelListDialog] when an item has two or more channels (native co-authors or linked copies); otherwise falls back to [creatorLink]. */
 @Composable
+@ReadOnlyComposable
 private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
     if (item.entry != null) return creatorLink(item)
     return if (targets.size > 1) ({ onOpenDialog(targets) }) else creatorLink(item)
