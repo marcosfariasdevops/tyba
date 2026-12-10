@@ -13,7 +13,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonNames
 
-public const val API_VERSION: String = "1.35.0"
+public const val API_VERSION: String = "1.36.0"
 
 @Serializable
 public enum class Capability {
@@ -662,7 +662,7 @@ public object UrlKindSerializer : KSerializer<UrlKind> {
 }
 
 /**
- * The answer of `resolveUrl(url)` (API 1.17.0): the item, creator, playlist or series (API 1.24.0) a link names.
+ * The answer of `resolveUrl(url)` (API 1.17.0) and `resolveHandle(handle)` (API 1.36.0, ADR 0153): the item, creator, playlist or series (API 1.24.0) a link or `@handle` names.
  * [id] is what `detail`/`streams`, `creator` or `playlist` take for that [kind]. [timeSeconds]: a start time the link carries (`t=`), items only.
  */
 @Serializable
