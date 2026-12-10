@@ -29,6 +29,28 @@ log() { git log --no-merges --format='%h%x1f%s%x1f%b%x1e' ${1:+"$1..HEAD"}; }
 # Reads log records; prints the bump (0 none, 1 patch, 2 minor, 3 major) in "bump" mode, the notes in "notes" mode.
 summarize() {
   awk -v mode="$1" 'BEGIN { RS = "\036"; FS = "\037"; n = split("Breaking changes|Features|Fixes|Performance", titles, "|") }
+    # why: GitHub turns a bare @name in release notes into a mention and lists that account as a contributor (e.g. @env -> github.com/env)
+    function escape_mentions(s,    k, i, parts, out, p, res, prev, before, token) {
+      k = split(s, parts, "`")
+      out = ""
+      for (i = 1; i <= k; i++) {
+        p = parts[i]
+        if (i % 2 == 1) {
+          res = ""; prev = ""
+          while (match(p, /@[A-Za-z0-9]([A-Za-z0-9_\/-]*[A-Za-z0-9])?/)) {
+            before = RSTART > 1 ? substr(p, RSTART - 1, 1) : prev
+            token = substr(p, RSTART, RLENGTH)
+            res = res substr(p, 1, RSTART - 1)
+            res = res (before ~ /[A-Za-z0-9_]/ ? token : "`" token "`")
+            prev = substr(token, length(token), 1)
+            p = substr(p, RSTART + RLENGTH)
+          }
+          p = res p
+        }
+        out = out (i > 1 ? "`" : "") p
+      }
+      return out
+    }
     {
       sub(/^\n+/, "")
       if ($1 == "") next
@@ -44,6 +66,7 @@ summarize() {
       if (level > bump) bump = level
       if (!section) next
       while (match(text, / \(#[0-9]+\)$/)) text = substr(text, 1, RSTART - 1)
+      text = escape_mentions(text)
       refs = ""; delete seen; all = subject "\n" body
       while (match(all, /#[0-9]+/)) {
         before = RSTART > 1 ? substr(all, RSTART - 1, 1) : ""
