@@ -9,7 +9,7 @@ On compact windows the Feed goes from the top bar and filter chips straight to t
 - On compact windows a horizontal strip above the grid shows the channels of the current feed, ordered by each channel's newest item, each a large avatar (Sizes.avatar, 40 dp) with a one-line name; an all entry ends the strip and opens Subscriptions.
 - A tap filters the feed inline to that channel; a second tap clears it, and the selected channel is marked. A long press opens the channel.
 - The strip follows the active filter: it is built from the items the feed already filtered, so a group or category narrows it too.
-- `CardAvatar` on cards uses Sizes.avatar, so a channel's icon reads under a full-width card.
+- `CardAvatar` on single-column cards uses `Sizes.avatar` (40 dp), so a channel's icon reads under a full-width mobile card, while multi-column cards and list rows keep 28 dp.
 
 ## Consequences
 - A compact user reaches a channel's uploads and page from the Feed.
