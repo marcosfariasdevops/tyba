@@ -117,6 +117,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -284,6 +285,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowMargin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -958,9 +960,15 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val targets = rememberChannelTargets(n.item.source, n.item.itemId, n.item.creatorChannels())
         val primary = targets.singleOrNull()
-        val subscribed by remember(primary) {
-            primary?.let { library.subscriptions.of(it.source, it.creator.id) } ?: flowOf(null)
-        }.collectAsState(null)
+        // why: while the flow has not emitted the control is hidden, so an already-followed channel never flashes Subscribe
+        val isSubscribed by produceState<Boolean?>(null, primary) {
+            val one = primary
+            if (one == null) {
+                value = false
+            } else {
+                library.subscriptions.of(one.source, one.creator.id).collect { value = it != null }
+            }
+        }
         val openChannel = if (targets.size > 1) {
             { channelsDialog = targets }
         } else {
@@ -976,8 +984,8 @@ internal fun VideoDetails(n: NowPlaying, comments: CommentsUi, onSeek: (Long) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (targets.size > 1) {
                             FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(Res.string.channel_subscribe)) }
-                        } else if (primary != null) {
-                            if (subscribed != null) {
+                        } else if (primary != null && isSubscribed != null) {
+                            if (isSubscribed == true) {
                                 OutlinedButton({ confirmUnsub = true }) { Text(stringResource(Res.string.channel_unsubscribe)) }
                             } else {
                                 FilledTonalButton({ subscribing = true }) { Text(stringResource(Res.string.channel_subscribe)) }
