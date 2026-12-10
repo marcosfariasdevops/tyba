@@ -40,6 +40,7 @@ private const val LINK_CACHE_ENTRIES = 256
 
 public class LinkResolver(private val library: Library, private val limitMillis: Long = LINK_RESOLVE_MILLIS) {
     private val cache = lruMap<Pair<String, LinkContext>, LinkResolution>(LINK_CACHE_ENTRIES)
+    private val handleCache = lruMap<Pair<String, LinkContext>, LinkResolution>(LINK_CACHE_ENTRIES)
     private val lock = Mutex()
 
     public suspend fun resolve(url: String, context: LinkContext = LinkContext(null)): LinkResolution {
@@ -55,6 +56,40 @@ public class LinkResolver(private val library: Library, private val limitMillis:
         // why: a failure can be a network blip, so only definite answers are kept for the session
         if (result !is LinkResolution.Failed) lock.withLock { cache[key] = result }
         return result
+    }
+
+    /** Resolves a `@handle` mention against [context]'s source (ADR 0153), lazily and cached per session. */
+    public suspend fun resolveHandle(handle: String, context: LinkContext): LinkResolution {
+        if (context.source == null) return LinkResolution.Unclaimed
+        val key = handle.lowercase() to context
+        lock.withLock { handleCache[key] }?.let { return it }
+        val lookup = library.scope.async { lookupHandle(handle, context) }
+        // why: the limit is wall-clock time, also under a test's virtual clock, and a stuck extension must not hold the tap
+        val result = withContext(library.defaultDispatcher) { withTimeoutOrNull(limitMillis) { lookup.await() } }
+        if (result == null) {
+            lookup.cancel()
+            return LinkResolution.Unclaimed
+        }
+        // why: a failure can be a network blip, so only definite answers are kept for the session
+        if (result !is LinkResolution.Failed) lock.withLock { handleCache[key] = result }
+        return result
+    }
+
+    private suspend fun lookupHandle(handle: String, context: LinkContext): LinkResolution {
+        val source = context.source ?: return LinkResolution.Unclaimed
+        val ext = library.db.extensions().observeInstalled().first().firstOrNull { it.id == source } ?: return LinkResolution.Unclaimed
+        // why: a bundle that never names resolveHandle cannot implement it; skipping it saves starting its runtime on every tap
+        if ("resolveHandle" !in ext.code) return LinkResolution.Unclaimed
+        return try {
+            library.callSourceOrNull(ext.id, context.sourceId) { rt ->
+                rt.resolveHandle(handle)?.takeIf { it.kind != UrlKind.OTHER && it.id.isNotBlank() }?.let { LinkResolution.Claimed(LinkClaim(ext.id, rt.sourceId, it)) }
+            } ?: LinkResolution.Unclaimed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // why: the failure is reported, never fatal here; CancellationException is rethrown above
+            LinkResolution.Failed(ext.id, e.errorText())
+        }
     }
 
     private suspend fun lookup(url: String, context: LinkContext): LinkResolution {

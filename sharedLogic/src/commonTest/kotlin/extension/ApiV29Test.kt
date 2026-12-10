@@ -10,9 +10,9 @@ import kotlin.test.assertNull
 
 class ApiV29Test {
     @Test fun minApi() {
-        assertEquals("1.35.0", API_VERSION)
+        assertEquals("1.36.0", API_VERSION)
         requireLoadable(manifest(minApi = "1.29.0"))
-        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.36.0")) }
+        assertFailsWith<ExtensionRejected> { requireLoadable(manifest(minApi = "1.37.0")) }
     }
 
     private val code = """

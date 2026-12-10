@@ -171,6 +171,9 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
     public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
 
+    // why: extensions before API 1.36.0 lack resolveHandle (ADR 0153); tapping a @handle falls back to Browse search
+    public suspend fun resolveHandle(handle: String): UrlTarget? = if (implements("resolveHandle")) call("resolveHandle", JsonPrimitive(handle)) else null
+
     // why: extensions before API 1.18.0 lack comments; their items have none
     public suspend fun hasComments(): Boolean = implements("comments")
 

@@ -155,3 +155,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0149](0149-ci-keeps-the-configuration-cache.md) | CI keeps the configuration cache between runs | Accepted, partly superseded |
 | [0150](0150-ci-runs-static-tests-and-lint-side-by-side.md) | CI runs static checks, tests and Android lint side by side | Accepted |
 | [0151](0151-ci-caches-gradle-with-actions-cache.md) | CI caches Gradle with actions/cache, not setup-gradle's proprietary provider | Accepted |
+| [0153](0153-clickable-handle-mentions.md) | Clickable @handle mentions resolved by extensions with Browse search fallback | Accepted |

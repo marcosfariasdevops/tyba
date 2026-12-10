@@ -57,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.UrlKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.callSourceOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkClaim
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.LinkResolution
@@ -85,7 +86,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** A tappable span of free text: a web link, or a timestamp in the current item. */
+/** A tappable span of free text: a web link, a timestamp in the current item, or a `@handle` mention. */
 internal sealed interface TextLink {
     val start: Int
     val end: Int
@@ -93,10 +94,13 @@ internal sealed interface TextLink {
 
 internal data class UrlLink(override val start: Int, override val end: Int, val url: String) : TextLink
 internal data class TimeLink(override val start: Int, override val end: Int, val seconds: Long) : TextLink
+internal data class HandleLink(override val start: Int, override val end: Int, val handle: String) : TextLink
 
 private const val TRAILING = ".,;:!?'\"*"
+private const val HANDLE_OPENERS = "([{<'\"«“‘"
+private val HANDLE_PATTERN = Regex("""@[\p{L}\p{N}_][\p{L}\p{N}._-]{0,63}""")
 
-/** The `http(s)://` and bare `www.` links in [text], trailing punctuation left out, and with [timestamps] the `m:ss` / `h:mm:ss` outside them. */
+/** The `http(s)://` and bare `www.` links in [text], trailing punctuation left out, `@handle` mentions outside them, and with [timestamps] the `m:ss` / `h:mm:ss` outside URLs. */
 internal fun findLinks(text: String, timestamps: Boolean): List<TextLink> {
     val urls = URL_PATTERN.findAll(text).mapNotNull { m ->
         val raw = trimUrl(m.value)
@@ -104,9 +108,22 @@ internal fun findLinks(text: String, timestamps: Boolean): List<TextLink> {
         val url = if (raw.startsWith("www.", ignoreCase = true)) "https://$raw" else raw
         UrlLink(m.range.first, m.range.first + raw.length, url)
     }.toList()
-    if (!timestamps) return urls
-    val times = timestampsIn(text).map { TimeLink(it.start, it.end, it.seconds) }
-    return (urls + times).sortedBy { it.start }
+    val times = if (timestamps) timestampsIn(text).map { TimeLink(it.start, it.end, it.seconds) } else emptyList()
+    val occupied = urls + times
+    val handles = HANDLE_PATTERN.findAll(text).mapNotNull { m ->
+        val start = m.range.first
+        if (start > 0) {
+            val prev = text[start - 1]
+            if (!prev.isWhitespace() && prev !in HANDLE_OPENERS) return@mapNotNull null
+        }
+        val raw = m.value.trimEnd('.', '-')
+        if (raw.length < 2) return@mapNotNull null
+        val end = start + raw.length
+        if (text.getOrNull(end) == '@') return@mapNotNull null
+        if (occupied.any { o -> start < o.end && end > o.start }) return@mapNotNull null
+        HandleLink(start, end, raw)
+    }.toList()
+    return (occupied + handles).sortedBy { it.start }
 }
 
 private fun trimUrl(s: String): String {
@@ -223,8 +240,30 @@ internal fun LinkedText(
         }
     }
 
+    fun openHandle(handle: String) {
+        if (resolving != null) return
+        val source = context.source ?: return
+        resolving = handle
+        scope.launch {
+            try {
+                when (val r = player.links.resolveHandle(handle, context)) {
+                    is LinkResolution.Claimed -> openClaim(r.claim, handle)
+                    is LinkResolution.Failed -> notices.show(r.error)
+                    LinkResolution.Unclaimed -> shell.nav.openBrowseResults(BrowseResultsRoute(sourceKey(source, context.sourceId), handle))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // why: the failure is reported, never fatal here; CancellationException is rethrown above
+                notices.show(e.errorText())
+            } finally {
+                resolving = null
+            }
+        }
+    }
+
     val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
-    val annotated = remember(text, links, resolving, linkStyle) {
+    val annotated = remember(text, links, resolving, linkStyle, context.source) {
         buildAnnotatedString {
             var at = 0
             for (link in links) {
@@ -237,6 +276,13 @@ internal fun LinkedText(
                     }
 
                     is TimeLink -> withLink(LinkAnnotation.Clickable("t${link.seconds}", linkStyle) { onSeek?.invoke(link.seconds * 1000) }) { append(shown) }
+
+                    is HandleLink -> if (context.source != null) {
+                        withLink(LinkAnnotation.Clickable("h:${link.start}:${link.handle}", linkStyle) { openHandle(link.handle) }) { append(shown) }
+                        if (resolving == link.handle) appendInlineContent(SPINNER, "…")
+                    } else {
+                        append(shown)
+                    }
                 }
                 at = link.end
             }
