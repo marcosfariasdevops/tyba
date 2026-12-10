@@ -48,8 +48,8 @@ Any browser runtime embedded or driven by `tyba` must preserve the extension san
 ### Native Multiplatform Backends
 - **Android**: `android.webkit.WebView` with `androidx.webkit` `ProxyController` (`removeImplicitRules()`) and `ProfileStore` multi-profile isolation when available, serialized with a mutex when falling back to shared cookie/proxy state.
 - **Linux (Desktop & Flatpak)**: `WebKitGTK` 6.0 (or 4.1 fallback) loaded via JNA inside an isolated child JVM process so GTK4/GTK3 never collides with AWT/Swing; the Flatpak runtime moves to `org.gnome.Platform` `51` so WebKitGTK 6.0 is available from the runtime without bundling a browser.
-- **Windows**: Edge `WebView2` via JNA/COM in the isolated helper process with per-extension `userDataFolder` and `--proxy-server`.
-- **macOS**: `WKWebView` + `Network.framework` (`nw_proxy_config_create_http_connect`) via JNA/Objective-C runtime in the isolated helper process with per-extension `WKWebsiteDataStore`.
+- **Windows**: Edge `WebView2` driven via PowerShell STA (`Add-Type` WinForms + `WebView2Loader.dll` COM interop) inside the isolated helper process with per-extension `userDataFolder` and `--proxy-server`.
+- **macOS**: `WKWebView` + `Network.framework` (`nw_proxy_config_create_http_connect` + credentials) driven via `osascript` JXA Objective-C bridge inside the isolated helper process with per-extension `WKWebsiteDataStore`.
 
 ## Alternatives
 - **Bundling JCEF or Chromium.** Rejected: adds >100 MB per platform and breaks portable packaging size goals ([ADR 0106](0106-windows-and-macos-portable-packages.md)).
