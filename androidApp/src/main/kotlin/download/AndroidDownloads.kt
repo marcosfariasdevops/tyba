@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.reach.SyncNetworkMonitor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.openLibrary
+import io.gitlab.marcosfariasdev.tyba.webview.AndroidWebViewBackend
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ object AndroidDownloads {
 
     @Synchronized fun library(context: Context): Library = library ?: openLibrary(context.applicationContext).also {
         library = it
+        it.webView = AndroidWebViewBackend(context.applicationContext)
         AndroidUploads.attach(context, it)
         Reachable.attach(context, it)
         relayOnlyUnmetered(context.applicationContext, it)

@@ -1,0 +1,276 @@
+package io.gitlab.marcosfariasdev.tyba.desktop.webview
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.InterceptedRequest
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
+import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
+import kotlinx.coroutines.test.runTest
+import java.io.File
+import kotlin.io.path.createTempDirectory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class DesktopWebViewTest {
+    @Test fun detectDesktopOsHandlesLinuxWindowsMacAndOther() {
+        assertEquals(DesktopOs.LINUX, detectDesktopOs("Linux"))
+        assertEquals(DesktopOs.WINDOWS, detectDesktopOs("Windows 11"))
+        assertEquals(DesktopOs.MACOS, detectDesktopOs("Mac OS X"))
+        assertEquals(DesktopOs.MACOS, detectDesktopOs("Darwin"))
+        assertEquals(DesktopOs.OTHER, detectDesktopOs("FreeBSD"))
+    }
+
+    @Test fun protocolRoundTripAndScriptHelpers() {
+        val cmd = HelperCommand(
+            mode = "headless",
+            extensionId = "ext.one",
+            url = "https://example.org/watch",
+            title = "Ext",
+            proxyHost = "127.0.0.1",
+            proxyPort = 8080,
+            proxyUser = "tyba",
+            proxyPassword = "secret",
+            domains = listOf("example.org"),
+            exactHosts = listOf("nas"),
+            headers = mapOf("Accept" to "text/html"),
+            waitForSelector = "#player",
+            script = "document.title",
+            intercept = listOf(".m3u8"),
+            timeoutMillis = 5_000L,
+            cookies = listOf(WebViewCookie("sid", "123", "example.org")),
+            storageDir = "/tmp/wv",
+        )
+        val encoded = helperJson.encodeToString(HelperCommand.serializer(), cmd)
+        val decoded = helperJson.decodeFromString(HelperCommand.serializer(), encoded)
+        assertEquals(cmd, decoded)
+        val policy = decoded.toPolicy()
+        assertTrue(policy.isUrlAllowed("https://sub.example.org/a"))
+        assertTrue(policy.isHostAllowed("nas"))
+        assertFalse(policy.isUrlAllowed("https://evil.org/"))
+
+        assertEquals("Boolean(document.querySelector(\"#player\"))", selectorPollScript("#player"))
+        assertTrue("navigator.userAgent" in extractPageScript("document.title"))
+        assertTrue("null" in extractPageScript(null))
+        assertTrue("__tybaTakeIntercepted" in extractPageScript(null))
+        assertTrue("document.cookie" in extractPageScript(null))
+        assertTrue("__tybaHooked" in interceptHookScript())
+        assertTrue(helperProcessCommand("/bin/java", "app.jar").contains("io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt"))
+        assertEquals(
+            listOf(WebViewCookie("a", "1", "example.org"), WebViewCookie("b", "2=3", "example.org")),
+            parseCookieHeaderPairs("a=1; b=2=3; bad", "Example.org"),
+        )
+        assertEquals(emptyList(), parseCookieHeaderPairs(null, "example.org"))
+        assertEquals(emptyList(), parseCookieHeaderPairs("a=1", ""))
+    }
+
+    @Test fun executeHelperCommandHandlesSuccessAndBadJsonOrUnsupportedOs() {
+        val cmd = HelperCommand("headless", "ext", "https://example.org", "Ext", "127.0.0.1", 1234, "tyba", "pw", storageDir = "/tmp")
+        val json = helperJson.encodeToString(HelperCommand.serializer(), cmd)
+        val ok = executeHelperCommand(json, DesktopOs.LINUX) { os, c ->
+            assertEquals(DesktopOs.LINUX, os)
+            HelperResult(ok = true, url = c.url, html = "<html/>")
+        }
+        assertTrue(ok.ok)
+        assertEquals("<html/>", ok.html)
+
+        val badJson = executeHelperCommand("{not json", DesktopOs.LINUX)
+        assertFalse(badJson.ok)
+        assertTrue(!badJson.error.isNullOrBlank())
+
+        val unsupported = executeHelperCommand(json, DesktopOs.OTHER)
+        assertFalse(unsupported.ok)
+        assertTrue("Unsupported" in unsupported.error.orEmpty())
+    }
+
+    @Test fun driverHelpersBuildFailClosedProxyConfigsAndValidateLoopbackAuth() {
+        val cmd = HelperCommand("headless", "ext.id", "https://example.org", "Ext", "127.0.0.1", 9999, "tyba", "pw", storageDir = "/tmp")
+        assertEquals("http://tyba:pw@127.0.0.1:9999", WebKitGtkDriver.webKitProxyUri(cmd))
+        assertEquals(listOf("webkitgtk-6.0", "webkit2gtk-4.1"), WebKitGtkDriver.webKitLibraryCandidates().map { it.webkit })
+
+        assertEquals("--proxy-server=http://127.0.0.1:9999 --proxy-bypass-list=<-loopback>", WebView2Driver.webView2BrowserArgs("127.0.0.1", 9999))
+        assertTrue(WebView2Driver.isWindowsLoopbackAuth("http://127.0.0.1:9999", "127.0.0.1", 9999))
+        assertFalse(WebView2Driver.isWindowsLoopbackAuth("https://example.org:9999", "127.0.0.1", 9999))
+        assertFalse(WebView2Driver.isWindowsLoopbackAuth(null, "127.0.0.1", 9999))
+        val winScript = WebView2Driver.buildWebView2Script(cmd.copy(waitForSelector = "#ready", script = "1+1"))
+        assertTrue("CreateCoreWebView2EnvironmentWithOptions" in winScript)
+        assertTrue("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS" in winScript)
+        assertTrue("--proxy-server=http://127.0.0.1:9999" in winScript)
+        assertFalse("pw" in winScript)
+
+        assertEquals(WkWebViewDriver.macDataStoreUuid("ext.id"), WkWebViewDriver.macDataStoreUuid("ext.id"))
+        assertEquals("127.0.0.1:9999", WkWebViewDriver.macProxyEndpoint(cmd))
+        val macScript = WkWebViewDriver.buildWkWebViewScript(cmd.copy(mode = "interactive", waitForSelector = "#ready"))
+        assertTrue("nw_proxy_config_create_http_connect" in macScript)
+        assertTrue("WKWebsiteDataStore" in macScript)
+        assertTrue("decidePolicyForNavigationAction" in macScript)
+        assertFalse("pw" in macScript)
+        assertFalse(WebView2Driver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
+        assertFalse(WkWebViewDriver.isAvailable() && DesktopOs.current() == DesktopOs.LINUX)
+    }
+
+    @Test fun processRunnerExchangesJsonAndHandlesErrorsAndTimeouts() = runTest {
+        val cmd = HelperCommand("headless", "ext.one", "https://example.org", "Ext", "127.0.0.1", 8080, "tyba", "pw", storageDir = "/tmp")
+        val okRunner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "cat >/dev/null; printf '%s\\n' '{\"ok\":true,\"url\":\"https://example.org\",\"html\":\"<b>ok</b>\"}'") },
+        )
+        val ok = okRunner.run(cmd, 5_000L)
+        assertTrue(ok.ok)
+        assertEquals("<b>ok</b>", ok.html)
+
+        val errRunner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "cat >/dev/null; echo 'boom' >&2; exit 2") },
+        )
+        val err = assertFailsWith<ExtensionRejected> { errRunner.run(cmd, 5_000L) }
+        assertTrue("boom" in err.message.orEmpty())
+
+        // A page larger than the pipe buffer still comes back instead of stalling the helper
+        val bigRunner = ProcessDesktopWebViewRunner(
+            commandLine = { listOf("sh", "-c", "cat >/dev/null; printf '{\"ok\":true,\"html\":\"'; head -c 300000 /dev/zero | tr '\\0' a; printf '\"}'") },
+        )
+        assertEquals(300_000, bigRunner.run(cmd, 5_000L).html.length)
+    }
+
+    @Test fun desktopBackendFiltersAllowlistAndPropagatesCookiesAndCancellations() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            var seenCmd: HelperCommand? = null
+            val backend = DesktopWebViewBackend(
+                cacheDir = root,
+                osProvider = { DesktopOs.LINUX },
+                engineAvailable = { true },
+                runner = DesktopWebViewRunner { cmd, _ ->
+                    seenCmd = cmd
+                    HelperResult(
+                        ok = true,
+                        url = "https://evil.org/phish",
+                        html = "<video/>",
+                        scriptResult = "42",
+                        intercepted = listOf(
+                            InterceptedRequest("https://cdn.example.org/stream.m3u8"),
+                            InterceptedRequest("https://evil.org/tracker.m3u8"),
+                        ),
+                        cookies = listOf(
+                            WebViewCookie("sid", "ok", "example.org"),
+                            WebViewCookie("leak", "no", "evil.org"),
+                        ),
+                        userAgent = "WebKitGTK/1.0",
+                    )
+                },
+            )
+            assertTrue(backend.available)
+            val storageDir = File(root, "ext-one")
+            val outcome = WebViewProxy(policy).use { proxy ->
+                backend.loadHeadless(
+                    policy = policy,
+                    proxy = proxy,
+                    request = WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8"), timeoutMillis = 4_000L),
+                    cookies = listOf(WebViewCookie("old", "1", "example.org"), WebViewCookie("bad", "2", "evil.org")),
+                    storageDir = storageDir,
+                )
+            }
+            assertEquals("headless", seenCmd?.mode)
+            assertEquals(listOf(WebViewCookie("old", "1", "example.org")), seenCmd?.cookies)
+            // Disallowed redirect URL falls back to request.url, and disallowed intercepted/cookies are stripped
+            assertEquals("https://example.org/watch", outcome.result.url)
+            assertEquals(listOf(InterceptedRequest("https://cdn.example.org/stream.m3u8")), outcome.result.intercepted)
+            assertEquals(listOf(WebViewCookie("sid", "ok", "example.org")), outcome.cookies)
+            assertEquals("WebKitGTK/1.0", outcome.userAgent)
+
+            // Interactive flow & cancellation
+            val interactive = WebViewProxy(policy).use { proxy ->
+                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), storageDir)
+            }
+            assertFalse(interactive.cancelled)
+            assertEquals(listOf(WebViewCookie("sid", "ok", "example.org")), interactive.cookies)
+
+            val cancelledBackend = DesktopWebViewBackend(
+                cacheDir = root,
+                osProvider = { DesktopOs.LINUX },
+                engineAvailable = { true },
+                runner = DesktopWebViewRunner { _, _ -> HelperResult(ok = true, cancelled = true) },
+            )
+            val cancelled = WebViewProxy(policy).use { proxy ->
+                cancelledBackend.openInteractive(policy, proxy, "https://example.org/login", "Ext", emptyList(), storageDir)
+            }
+            assertTrue(cancelled.cancelled)
+            assertTrue(cancelled.cookies.isEmpty())
+            assertNull(cancelled.userAgent)
+
+            // clearStorage removes directory
+            assertTrue(storageDir.exists())
+            backend.clearStorage("ext.one", storageDir)
+            assertFalse(storageDir.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun desktopBackendFallsBackToPageCookiesAndKeepsOnlyRequestedIntercepts() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv-page").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            val backend = DesktopWebViewBackend(root, { DesktopOs.WINDOWS }, { true }) { _, _ ->
+                HelperResult(
+                    ok = true,
+                    url = "https://www.example.org/watch",
+                    intercepted = listOf(
+                        InterceptedRequest("https://cdn.example.org/a.m3u8"),
+                        InterceptedRequest("https://cdn.example.org/app.js"),
+                    ),
+                    pageCookie = "sid=1; theme=dark",
+                    cookieJarRead = false,
+                )
+            }
+            val seeded = listOf(
+                WebViewCookie("auth", "secret", "example.org", httpOnly = true),
+                WebViewCookie("sid", "old", ".example.org"),
+            )
+            val outcome = WebViewProxy(policy).use { proxy ->
+                backend.loadHeadless(policy, proxy, WebViewRequest("https://example.org/watch", intercept = listOf(".m3u8")), seeded, root)
+            }
+            assertEquals(listOf(InterceptedRequest("https://cdn.example.org/a.m3u8")), outcome.result.intercepted)
+            // HttpOnly cookies the page cannot see survive; the page's values replace same-named ones
+            assertEquals(listOf("auth" to "secret", "sid" to "1", "theme" to "dark"), outcome.cookies.map { it.name to it.value })
+
+            val interactive = WebViewProxy(policy).use { proxy ->
+                backend.openInteractive(policy, proxy, "https://example.org/login", "Ext", seeded, root)
+            }
+            assertEquals(listOf("auth", "sid", "theme"), interactive.cookies.map { it.name })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test fun desktopBackendFailsClosedWhenEngineMissingOrHelperErrors() = runTest {
+        val root = createTempDirectory("tyba-desktop-wv-fail").toFile()
+        try {
+            val policy = WebViewPolicy("ext.one", listOf("example.org"))
+            val unavailable = DesktopWebViewBackend(root, { DesktopOs.OTHER }, ::isNativeEngineAvailable) { _, _ -> error("unused") }
+            assertFalse(unavailable.available)
+            WebViewProxy(policy).use { proxy ->
+                assertFailsWith<ExtensionRejected> {
+                    unavailable.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root)
+                }
+                assertFailsWith<ExtensionRejected> {
+                    unavailable.openInteractive(policy, proxy, "https://example.org", "Ext", emptyList(), root)
+                }
+            }
+
+            val failing = DesktopWebViewBackend(root, { DesktopOs.LINUX }, { true }) { _, _ -> HelperResult(ok = false, error = "boom") }
+            WebViewProxy(policy).use { proxy ->
+                val e = assertFailsWith<ExtensionRejected> {
+                    failing.loadHeadless(policy, proxy, WebViewRequest("https://example.org"), emptyList(), root)
+                }
+                assertTrue("boom" in e.message.orEmpty())
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}

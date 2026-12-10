@@ -17,4 +17,11 @@
         <item quantity="other">%1$d 个新上传</item>
     </plurals>
     <string name="scan_preview_description">用于扫描二维码的相机画面</string>
+    <string name="webview_done">完成</string>
+    <string name="webview_cancel">取消</string>
+    <string name="webview_back">后退</string>
+    <string name="webview_forward">前进</string>
+    <string name="webview_reload">刷新</string>
+    <string name="webview_clear_cookies">清除 Cookie</string>
+    <string name="webview_blocked_domain">已阻止跳转到扩展允许域名之外的页面：%1$s</string>
 </resources>

@@ -89,4 +89,15 @@
     <string name="error_details">详细信息</string>
     <string name="error_details_title">错误详情</string>
     <string name="error_copy">复制</string>
+    <string name="ext_webview_open">打开浏览器会话</string>
+    <string name="ext_webview_open_button">打开</string>
+    <string name="ext_webview_hint">在隔离浏览器中登录或验证访问</string>
+    <string name="ext_webview_unavailable">此设备上没有可用的 WebView 引擎</string>
+    <plurals name="ext_webview_saved">
+        <item quantity="other">已保存 %1$d 个 Cookie</item>
+    </plurals>
+    <string name="ext_webview_clear">清除浏览器数据</string>
+    <string name="ext_webview_clear_hint">移除此扩展已保存的 Cookie 和浏览器存储</string>
+    <string name="ext_webview_synced">浏览器会话已更新</string>
+    <string name="ext_webview_cleared">浏览器数据已清除</string>
 </resources>

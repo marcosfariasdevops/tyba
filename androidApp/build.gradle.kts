@@ -185,6 +185,8 @@ dependencies {
     // why: ADR 0143, MediaExtractorCompat reads an HLS or DASH segment from the playback cache with the extractors playback uses
     implementation(libs.media3.inspector)
     implementation(libs.work.runtime)
+    // why: ADR 0158, ProxyController and ProfileStore for sandboxed AppNetwork-routed WebView
+    implementation(libs.androidx.webkit)
     // why: compiles the baseline profiles that Compose and AndroidX ship, which a sideloaded install never gets from the Play Store
     implementation(libs.profileinstaller)
     implementation(libs.biometric)

@@ -28,9 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_CHOICE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_REGION
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_SECRET
@@ -39,10 +41,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TEXT
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SETTING_TOGGLE
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SettingSpec
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.addGrant
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.clearWebViewSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.commentsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.iconBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.observeWebViewSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.openInteractiveWebView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parsedManifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.removeGrant
@@ -86,9 +92,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_remove_instance
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_settings_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_uninstall_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_clear
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_clear_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_cleared
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_open_button
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_saved
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_synced
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_webview_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.extension_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_back
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** One extension: its header, then its settings, instances and domains as grouped tiles like the rest of Settings, and Uninstall. */
@@ -126,6 +143,12 @@ internal fun ExtensionPage(library: Library, ext: InstalledExtension, grants: Li
             CommentsRow(library, ext.id)
             val declared = m?.settings.orEmpty()
             declared.forEach { DeclaredSettingRow(library, ext.id, it, declared) }
+            if (m != null && Capability.WEBVIEW in m.capabilities) {
+                WebViewRows(library, ext.id, r)
+            }
+        }
+        if (m?.userDomains != true) {
+            r.error?.let { ErrorNote(it, stringResource(Res.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         }
         if (m?.userDomains == true) {
             SectionHeader(stringResource(Res.string.ext_instances_title), inset)
@@ -259,5 +282,48 @@ private fun DeclaredSettingRow(library: Library, extensionId: String, spec: Sett
         SETTING_SERVER -> ServerSettingField(title.orEmpty(), hint, stored, "ext-setting-${spec.key}", ::save)
 
         SETTING_SECRET -> SecretSettingField(library, extensionId, spec, title.orEmpty(), hint, rememberCleartextServer(library, extensionId, specs))
+    }
+}
+
+@Composable
+private fun WebViewRows(library: Library, extensionId: String, runner: ActionRunner) {
+    val notices = LocalNotices.current
+    val session by remember(library, extensionId) { library.observeWebViewSession(extensionId) }.collectAsState(WebViewSessionSummary())
+    val webViewAvailable = library.webView?.available == true
+    val hint = when {
+        !webViewAvailable -> stringResource(Res.string.ext_webview_unavailable)
+        session.cookieCount > 0 -> pluralStringResource(Res.plurals.ext_webview_saved, session.cookieCount, session.cookieCount)
+        else -> stringResource(Res.string.ext_webview_hint)
+    }
+    SettingRow(stringResource(Res.string.ext_webview_open), hint, enabled = webViewAvailable) {
+        FilledTonalButton(
+            onClick = {
+                runner.run {
+                    val outcome = library.openInteractiveWebView(extensionId)
+                    if (!outcome.cancelled) notices.show(getString(Res.string.ext_webview_synced))
+                }
+            },
+            modifier = Modifier.testTag("ext-webview-open"),
+            enabled = !runner.busy && webViewAvailable,
+        ) {
+            Text(stringResource(Res.string.ext_webview_open_button))
+        }
+    }
+    if (session.hasData) {
+        SettingRow(stringResource(Res.string.ext_webview_clear), stringResource(Res.string.ext_webview_clear_hint)) {
+            IconAction(
+                Icons.Default.Delete,
+                stringResource(Res.string.ext_webview_clear),
+                {
+                    runner.run {
+                        library.clearWebViewSession(extensionId)
+                        notices.show(getString(Res.string.ext_webview_cleared))
+                    }
+                },
+                TrailingIcon.testTag("ext-webview-clear"),
+                enabled = !runner.busy,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

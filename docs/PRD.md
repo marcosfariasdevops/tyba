@@ -35,7 +35,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 - Tags (API 1.31.0): a series' genres and tags show as chips on its page; a source that lists works by tag opens them from the chip.
 - Titles and descriptions in a preferred language (the app language by default, or as the creator wrote them), for sources that translate them ([ADR 0041](adr/0041-content-language.md)).
 - Reading languages and an age rating limit: sources that publish in several languages show entries in the user's, and items rated above the limit, or adult sources below Erotica, are hidden ([ADR 0075](adr/0075-content-languages-and-age-ratings.md)); a work can override them from its page ([ADR 0089](adr/0089-per-work-reading-languages.md)).
-- Comments ([ADR 0018](adr/0018-comments.md)) and live chat ([ADR 0010](adr/0010-live-chat.md)), read-only. Signing in to a source comes later.
+- Comments ([ADR 0018](adr/0018-comments.md)) and live chat ([ADR 0010](adr/0010-live-chat.md)), read-only. Extensions that declare `webview` (API 1.39.0) can extract pages headlessly or open an isolated interactive browser session to sign in, sharing cookies and `User-Agent` back to the extension while upholding the domain allowlist and `AppNetwork` routing ([ADR 0158](adr/0158-extension-webview.md)).
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.

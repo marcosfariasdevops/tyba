@@ -66,6 +66,12 @@
             android:name=".scan.ScanActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- why: ADR 0158, interactive sign-in / verification WebView for extensions declaring Capability.WEBVIEW -->
+        <activity
+            android:name=".webview.WebViewActivity"
+            android:exported="false"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <!-- why: the share sheet hands crash reports to other apps as content URIs, so no storage permission and no path leaks -->
         <provider
             android:name="androidx.core.content.FileProvider"
