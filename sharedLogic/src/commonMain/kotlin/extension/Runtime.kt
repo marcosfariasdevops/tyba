@@ -95,13 +95,14 @@ private val PRELUDE = """
   if (h.hasWebView()) {
     const webview = Object.freeze({
       async load(url, opts = {}) {
+        const o = opts ?? {};
         const req = {
           url: String(url),
-          headers: opts.headers ?? {},
-          waitForSelector: opts.waitForSelector ?? null,
-          script: opts.script ?? null,
-          intercept: Array.isArray(opts.intercept) ? opts.intercept.map(String) : [],
-          timeoutMillis: typeof opts.timeoutMillis === "number" ? Math.trunc(opts.timeoutMillis) : null,
+          headers: o.headers ?? {},
+          waitForSelector: o.waitForSelector ?? null,
+          script: o.script ?? null,
+          intercept: Array.isArray(o.intercept) ? o.intercept.map(String) : [],
+          timeoutMillis: typeof o.timeoutMillis === "number" ? Math.trunc(o.timeoutMillis) : null,
         };
         return JSON.parse(h.takeResponse(await h.webViewLoad(JSON.stringify(req))));
       },

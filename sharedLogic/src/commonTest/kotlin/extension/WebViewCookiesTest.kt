@@ -104,4 +104,12 @@ class WebViewCookiesTest {
             parseSetCookie(raw, url, 1_000_000L)
         }
     }
+
+    @Test fun parseSetCookieGuardsNegativeAndOverflowMaxAge() {
+        val url = Url("https://example.org/watch")
+        val now = 1_700_000_000_000L
+        assertTrue(parseSetCookie("a=1; Max-Age=-1", url, now)?.delete == true)
+        assertTrue(parseSetCookie("a=1; Max-Age=-999999999999999999", url, now)?.delete == true)
+        assertEquals(Long.MAX_VALUE, parseSetCookie("a=1; Max-Age=999999999999999999", url, now)?.cookie?.expiresAtMillis)
+    }
 }

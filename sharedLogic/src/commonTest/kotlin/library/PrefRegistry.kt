@@ -29,6 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceTitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewCookiesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewUserAgentPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
@@ -110,7 +112,7 @@ internal val CoreFamilies: Set<String> = setOf(
     "AudiobooksKt.remoteSyncPref", "AutoloadKt.autoloadPref", "DataSaverKt.meteredImagePref", "FeedDensityKt.getPref", "HeavyLoadKt.sourceStatsPref", "HistoryRetentionKt.historyKeepPref", "HistoryRetentionKt.historyRecordPref",
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
-    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf",
+    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -128,7 +130,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         NewUploadsPref, NotifyForPref, BackgroundCheckPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseShelfLabelsPref, BrowseTypePref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref, SaveThumbnailVariantsPref,
-        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID),
+        rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID), webViewCookiesPref(SAMPLE_ID), webViewUserAgentPref(SAMPLE_ID),
         AppLockPref, LockTimeoutPref, LockSecretPref, LockSecretKindPref, LockRecoveryPref, LockFailuresPref, LockRetryAtPref,
         ProxyPref, ProxyUserPref, ProxyPasswordPref, DohPref, DohUrlPref, DohTrustedUrlPref, DohActivePref, TunnelOnPref, TunnelServersPref, TunnelCurrentPref,
         TunnelSourcePref, TunnelProviderPref, TunnelRelaysPref, TunnelFilterPref, TunnelFreeOnlyPref, TunnelProviderCurrentPref, TunnelRotateVideoPref,

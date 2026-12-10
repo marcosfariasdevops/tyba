@@ -136,26 +136,34 @@ internal class DbWebViewSessionStore(
     private val library: Library,
 ) : WebViewSessionStore {
     private val memory = MemoryWebViewSessionStore(initialCookies, initialUserAgent)
+    private val lock = Any()
     private val cookiesPref = webViewCookiesPref(extensionId)
     private val uaPref = webViewUserAgentPref(extensionId)
 
-    override fun snapshot(): WebViewSessionSnapshot = memory.snapshot()
+    override fun snapshot(): WebViewSessionSnapshot = synchronized(lock) { memory.snapshot() }
 
     override fun replace(cookies: List<WebViewCookie>, userAgent: String?) {
-        memory.replace(cookies, userAgent)
-        persist(cookies, userAgent)
+        synchronized(lock) {
+            memory.replace(cookies, userAgent)
+            persist(cookies, userAgent)
+        }
     }
 
     override fun applySetCookies(requestUrl: Url, headers: List<String>, policy: WebViewPolicy, nowMillis: Long) {
-        val before = memory.snapshot().cookies
-        memory.applySetCookies(requestUrl, headers, policy, nowMillis)
-        val after = memory.snapshot().cookies
-        if (before != after) persist(after, memory.snapshot().userAgent)
+        synchronized(lock) {
+            val snap = memory.snapshot()
+            val before = snap.cookies
+            memory.applySetCookies(requestUrl, headers, policy, nowMillis)
+            val after = memory.snapshot().cookies
+            if (before != after) persist(after, snap.userAgent)
+        }
     }
 
     override fun clear() {
-        memory.clear()
-        persist(emptyList(), null)
+        synchronized(lock) {
+            memory.clear()
+            persist(emptyList(), null)
+        }
     }
 
     private fun persist(cookies: List<WebViewCookie>, userAgent: String?) {

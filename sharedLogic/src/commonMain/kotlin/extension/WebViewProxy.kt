@@ -24,7 +24,13 @@ public fun dialWebViewUpstream(host: String, port: Int): Upstream {
     if (AppNetwork.proxy() != null) return dialLikeApp(host, port)
     val addrs = PublicOnlyDns(Dns { AppNetwork.lookup(it) }).lookup(host)
     val socket = addrs.firstNotNullOfOrNull { addr ->
-        runCatching { Socket().apply { connect(InetSocketAddress(addr, port), DIAL_TIMEOUT_MILLIS) } }.getOrNull()
+        val candidate = Socket()
+        runCatching {
+            candidate.connect(InetSocketAddress(addr, port), DIAL_TIMEOUT_MILLIS)
+            candidate
+        }.onFailure {
+            runCatching { candidate.close() }
+        }.getOrNull()
     } ?: throw IOException("cannot reach $host")
     return Upstream(socket, BufferedInputStream(socket.getInputStream()))
 }

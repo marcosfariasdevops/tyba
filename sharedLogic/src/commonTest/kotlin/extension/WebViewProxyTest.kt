@@ -122,5 +122,10 @@ class WebViewProxyTest {
         assertFailsWith<UnknownHostException> {
             dialWebViewUpstream("localhost.localdomain", 443)
         }
+        val policy = WebViewPolicy("ext", listOf("example.org"))
+        WebViewProxy(policy).use { proxy ->
+            assertEquals("127.0.0.1:${proxy.port}", proxy.hostPort())
+            assertTrue(proxy.address().startsWith("http://"))
+        }
     }
 }

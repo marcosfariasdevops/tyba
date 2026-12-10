@@ -18,6 +18,7 @@
     </plurals>
     <string name="scan_preview_description">用于扫描二维码的相机画面</string>
     <string name="webview_done">完成</string>
+    <string name="webview_cancel">取消</string>
     <string name="webview_back">后退</string>
     <string name="webview_forward">前进</string>
     <string name="webview_reload">刷新</string>

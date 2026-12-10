@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.R
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewSessionSnapshot
 import kotlinx.coroutines.launch
 import java.net.URI
-import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Interactive browser session Activity for extensions declaring `Capability.WEBVIEW` (ADR 0158).
@@ -36,7 +36,7 @@ class WebViewActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var cookieManager: CookieManager? = null
     private var webStorage: WebStorage? = null
-    private val visitedHosts = Collections.synchronizedSet(mutableSetOf<String>())
+    private val visitedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private var finished = false
 
     private lateinit var titleView: TextView
@@ -67,7 +67,7 @@ class WebViewActivity : ComponentActivity() {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             setBackgroundColor(0xFFF3F3F5.toInt())
         }
-        val cancelButton = toolbarButton("✕", getString(R.string.webview_done)) { cancelAndFinish() }
+        val cancelButton = toolbarButton("✕", getString(R.string.webview_cancel)) { cancelAndFinish() }
         titleView = TextView(this).apply {
             text = req.title
             textSize = 16f
@@ -120,11 +120,15 @@ class WebViewActivity : ComponentActivity() {
             },
         )
 
-        val profile = attachProfile(wv, req.policy.extensionId)
-        val cm = (profile?.cookieManager ?: CookieManager.getInstance()).also { cookieManager = it }
-        val ws = (profile?.webStorage ?: WebStorage.getInstance()).also { webStorage = it }
+        val storage = attachProfileStorage(wv, req.policy.extensionId)
+        val cm = storage.cookieManager.also { cookieManager = it }
+        val ws = storage.webStorage.also { webStorage = it }
         lifecycleScope.launch {
-            if (profile == null) clearFallbackStorage(cm, ws)
+            if (storage.profile == null) {
+                clearFallbackStorage(cm, ws)
+            } else {
+                clearCookiesOnly(cm)
+            }
             seedCookies(cm, req.policy, req.cookies)
             configureSandboxedSettings(wv.settings)
             wv.webViewClient = createPolicyClient(
@@ -140,6 +144,7 @@ class WebViewActivity : ComponentActivity() {
                     forwardButton.isEnabled = wv.canGoForward()
                     titleView.text = wv.title?.takeIf { t -> t.isNotBlank() } ?: req.title
                 },
+                onRenderProcessGoneCallback = { cancelAndFinish() },
             )
             wv.webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -179,7 +184,7 @@ class WebViewActivity : ComponentActivity() {
         val cm = cookieManager
         val ua = webView?.settings?.userAgentString
         if (req != null && cm != null) {
-            val cookies = readCookies(cm, req.policy, visitedHosts)
+            val cookies = readCookies(cm, req.policy, visitedHosts.toList())
             req.completion.complete(WebViewSessionSnapshot(cookies = cookies, userAgent = ua, cancelled = false))
         } else {
             req?.completion?.complete(WebViewSessionSnapshot(cancelled = true))

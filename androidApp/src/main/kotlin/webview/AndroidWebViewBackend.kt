@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.http.SslError
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sanitizedExtensionSt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -101,19 +103,22 @@ class AndroidWebViewBackend(
         if (!available) throw ExtensionRejected("Android WebView proxy override is not supported on this device")
         storageDir.mkdirs()
         val intercepted = Collections.synchronizedList(mutableListOf<InterceptedRequest>())
-        val visitedHosts = Collections.synchronizedSet(mutableSetOf<String>())
+        val visitedHosts: MutableSet<String> = ConcurrentHashMap.newKeySet()
         runCatching { URI(request.url).host }.getOrNull()?.takeIf { it.isNotBlank() }?.let { visitedHosts += it }
 
         withContext(mainDispatcher) {
-            setProxyOverride(proxy)
             var webView: WebView? = null
             try {
+                setProxyOverride(proxy)
                 val created = WebView(context)
                 webView = created
-                val profile = attachProfile(created, policy.extensionId)
-                val cookieManager = profile?.cookieManager ?: CookieManager.getInstance()
-                val webStorage = profile?.webStorage ?: WebStorage.getInstance()
-                if (profile == null) clearFallbackStorage(cookieManager, webStorage)
+                val storage = attachProfileStorage(created, policy.extensionId)
+                val cookieManager = storage.cookieManager
+                if (storage.profile == null) {
+                    clearFallbackStorage(cookieManager, storage.webStorage)
+                } else {
+                    clearCookiesOnly(cookieManager)
+                }
                 seedCookies(cookieManager, policy, cookies)
                 configureSandboxedSettings(created.settings)
 
@@ -125,28 +130,35 @@ class AndroidWebViewBackend(
                     intercepted = intercepted,
                     visitedHosts = visitedHosts,
                     onPageFinishedCallback = { if (!pageFinished.isCompleted) pageFinished.complete(Unit) },
+                    onRenderProcessGoneCallback = {
+                        if (!pageFinished.isCompleted) {
+                            pageFinished.completeExceptionally(ExtensionRejected("Android WebView render process exited"))
+                        }
+                    },
                 )
                 created.loadUrl(request.url, request.headers)
 
                 val timeout = request.timeoutMillis ?: 30_000L
-                val completed = withTimeoutOrNull(timeout) {
+                val selector = request.waitForSelector?.takeIf { it.isNotBlank() }
+                var selectorMatched = selector == null
+                withTimeoutOrNull(timeout) {
                     pageFinished.await()
-                    val selector = request.waitForSelector
-                    if (!selector.isNullOrBlank()) {
+                    if (selector != null) {
                         waitForSelector(created, selector)
+                        selectorMatched = true
                     }
                     if (request.intercept.isNotEmpty() && intercepted.isEmpty()) {
                         waitForIntercept(intercepted)
                     }
                 }
-                if (completed == null && request.waitForSelector != null && pageFinished.isCompleted.not()) {
+                if (!pageFinished.isCompleted || !selectorMatched) {
                     throw ExtensionRejected("webview load timed out for ${request.url}")
                 }
                 val finalUrl = created.url?.takeIf { policy.isUrlAllowed(it) } ?: request.url
                 val scriptResult = request.script?.takeIf { it.isNotBlank() }?.let { evalJs(created, it) }
                 val html = evalJs(created, "document.documentElement ? document.documentElement.outerHTML : ''").orEmpty()
                 val userAgent = created.settings.userAgentString
-                val updatedCookies = readCookies(cookieManager, policy, visitedHosts)
+                val updatedCookies = readCookies(cookieManager, policy, visitedHosts.toList())
                 WebViewLoadOutcome(
                     result = WebViewResult(
                         url = finalUrl,
@@ -159,9 +171,11 @@ class AndroidWebViewBackend(
                     userAgent = userAgent,
                 )
             } finally {
-                webView?.stopLoading()
-                webView?.destroy()
-                clearProxyOverride()
+                withContext(NonCancellable) {
+                    webView?.stopLoading()
+                    webView?.destroy()
+                    clearProxyOverride()
+                }
             }
         }
     }
@@ -185,19 +199,19 @@ class AndroidWebViewBackend(
         }
         val req = InteractiveWebViewRequest(id, policy, proxy, url, title, cookies, profileName, deferred)
         WebViewSessionRegistry.put(req)
-        withContext(mainDispatcher) {
-            setProxyOverride(proxy)
-            val intent = Intent(context, WebViewActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(WebViewActivity.EXTRA_SESSION_ID, id)
-            }
-            context.startActivity(intent)
-        }
         try {
+            withContext(mainDispatcher) {
+                setProxyOverride(proxy)
+                val intent = Intent(context, WebViewActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    putExtra(WebViewActivity.EXTRA_SESSION_ID, id)
+                }
+                context.startActivity(intent)
+            }
             deferred.await()
         } finally {
             WebViewSessionRegistry.remove(id)
-            withContext(mainDispatcher) { clearProxyOverride() }
+            withContext(NonCancellable + mainDispatcher) { clearProxyOverride() }
         }
     }
 
@@ -215,19 +229,25 @@ class AndroidWebViewBackend(
     }
 
     private suspend fun setProxyOverride(proxy: WebViewProxy) {
-        val config = ProxyConfig.Builder()
-            .addProxyRule("http://${proxy.hostPort()}")
-            // why: ADR 0158, strip Chromium's implicit loopback/local bypass rules so all traffic flows through LoopbackProxy
-            .removeImplicitRules()
-            .build()
-        suspendCancellableCoroutine { cont ->
-            ProxyController.getInstance().setProxyOverride(config, directExecutor) {
-                if (cont.isActive) cont.resume(Unit)
+        // why: lint's RequiresFeature check reads an enclosing if or an early return, not an early throw
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            val config = ProxyConfig.Builder()
+                .addProxyRule("http://${proxy.hostPort()}")
+                // why: ADR 0158, strip Chromium's implicit loopback/local bypass rules so all traffic flows through LoopbackProxy
+                .removeImplicitRules()
+                .build()
+            suspendCancellableCoroutine { cont ->
+                ProxyController.getInstance().setProxyOverride(config, directExecutor) {
+                    if (cont.isActive) cont.resume(Unit)
+                }
             }
+            return
         }
+        throw ExtensionRejected("Android WebView proxy override is not supported on this device")
     }
 
     private suspend fun clearProxyOverride() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return
         suspendCancellableCoroutine { cont ->
             ProxyController.getInstance().clearProxyOverride(directExecutor) {
                 if (cont.isActive) cont.resume(Unit)
@@ -257,14 +277,22 @@ class AndroidWebViewBackend(
     }
 }
 
+internal data class ProfileStorage(
+    val profile: Profile?,
+    val cookieManager: CookieManager,
+    val webStorage: WebStorage,
+)
+
 internal fun profileNameOf(extensionId: String): String = "ext_${sanitizedExtensionStorageName(extensionId)}"
 
-internal fun attachProfile(webView: WebView, extensionId: String): Profile? {
-    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return null
+internal fun attachProfileStorage(webView: WebView, extensionId: String): ProfileStorage {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        return ProfileStorage(null, CookieManager.getInstance(), WebStorage.getInstance())
+    }
     val name = profileNameOf(extensionId)
     val profile = ProfileStore.getInstance().getOrCreateProfile(name)
     WebViewCompat.setProfile(webView, name)
-    return profile
+    return ProfileStorage(profile, profile.cookieManager, profile.webStorage)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -279,14 +307,18 @@ internal fun configureSandboxedSettings(settings: WebSettings) {
     settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
 }
 
-internal suspend fun clearFallbackStorage(cookieManager: CookieManager, webStorage: WebStorage) {
-    webStorage.deleteAllData()
+internal suspend fun clearCookiesOnly(cookieManager: CookieManager) {
     suspendCancellableCoroutine { cont ->
         cookieManager.removeAllCookies {
             cookieManager.flush()
             if (cont.isActive) cont.resume(Unit)
         }
     }
+}
+
+internal suspend fun clearFallbackStorage(cookieManager: CookieManager, webStorage: WebStorage) {
+    webStorage.deleteAllData()
+    clearCookiesOnly(cookieManager)
 }
 
 internal fun seedCookies(cookieManager: CookieManager, policy: WebViewPolicy, cookies: List<WebViewCookie>) {
@@ -327,6 +359,7 @@ internal fun createPolicyClient(
     visitedHosts: MutableSet<String>? = null,
     onBlockedNavigation: ((String) -> Unit)? = null,
     onPageFinishedCallback: ((String?) -> Unit)? = null,
+    onRenderProcessGoneCallback: (() -> Unit)? = null,
 ): WebViewClient = object : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val target = request.url.toString()
@@ -370,5 +403,10 @@ internal fun createPolicyClient(
 
     override fun onPageFinished(view: WebView, url: String?) {
         onPageFinishedCallback?.invoke(url)
+    }
+
+    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        onRenderProcessGoneCallback?.invoke()
+        return true
     }
 }

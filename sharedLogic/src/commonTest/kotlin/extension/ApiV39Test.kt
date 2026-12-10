@@ -268,6 +268,34 @@ class ApiV39Test {
             lib.uninstall(m2.id)
             assertTrue(m2.id in fake.clearedIds)
             assertTrue(lib.prefValue(webViewCookiesPref(m2.id)).isEmpty())
+
+            // Null opts on webview.load does not throw TypeError, and default FakeWebViewBackend handles headless/interactive calls
+            val defaultFake = FakeWebViewBackend()
+            val nullOptsCode = """
+                globalThis.extension = {
+                  async search() {
+                    const r = await webview.load("https://example.org/p", null);
+                    return { items: [{ id: r.url, type: "video", title: r.html, url: r.url }] };
+                  },
+                };
+            """.trimIndent()
+            ExtensionRuntime.load(VerifiedExtension(m1, nullOptsCode), { error("unused") }, MemoryStore(), webView = defaultFake).use { rt ->
+                val page = rt.search("q")
+                assertEquals("https://example.org/p", page.items.single().id)
+            }
+            WebViewProxy(WebViewPolicy(m1.id, listOf("example.org"))).use { proxy ->
+                val snap = defaultFake.openInteractive(WebViewPolicy(m1.id, listOf("example.org")), proxy, "https://example.org", "T", emptyList(), cacheDir)
+                assertFalse(snap.cancelled)
+            }
+
+            // Explicit URL & error branches on openInteractiveWebView
+            val explicitSnap = lib.openInteractiveWebView(m1.id, "https://example.org/explicit")
+            assertFalse(explicitSnap.cancelled)
+            assertFails { lib.openInteractiveWebView("missing.ext") }
+            fake.available = false
+            assertFails { lib.openInteractiveWebView(m1.id) }
+            fake.available = true
+            lib.removeRepo("https://r/index.json")
         } finally {
             cacheDir.deleteRecursively()
         }

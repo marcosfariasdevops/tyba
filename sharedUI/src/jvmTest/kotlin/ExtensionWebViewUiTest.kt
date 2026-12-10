@@ -96,4 +96,17 @@ class ExtensionWebViewUiTest {
             onNodeWithTag("ext-webview-clear").assertDoesNotExist()
         }
     }
+
+    @Test fun cancelledInteractiveWebViewLeavesSessionEmpty() {
+        val fake = FakeWebViewBackend(
+            onOpenInteractive = { _, _, _, _, _, _ -> WebViewSessionSnapshot(cancelled = true) },
+        )
+        openExt(withWebView, "wv", "WebExt", fake) { library ->
+            onNodeWithTag("ext-webview-open").performScrollTo().assertIsEnabled().performClick()
+            waitUntil(timeoutMillis = 5_000) { fake.interactiveCalls.size == 1 }
+            waitForIdle()
+            assertEquals(0, runBlocking { library.prefValue(webViewCookiesPref("wv")).size })
+            onNodeWithTag("ext-webview-clear").assertDoesNotExist()
+        }
+    }
 }

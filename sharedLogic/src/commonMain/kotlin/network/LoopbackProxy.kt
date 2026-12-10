@@ -69,7 +69,7 @@ public class LoopbackProxy(
             hostPort(target, 443)
         } else {
             runCatching { URI(target) }.getOrNull()
-                ?.takeIf { it.scheme == "http" && !it.host.isNullOrEmpty() }
+                ?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
                 ?.let { it.host.removeSurrounding("[", "]") to (if (it.port > 0) it.port else 80) }
         }
         if (targetEndpoint != null && !allowHost(targetEndpoint.first)) {

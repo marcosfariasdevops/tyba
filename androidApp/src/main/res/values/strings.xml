@@ -21,6 +21,7 @@
     </plurals>
     <string name="scan_preview_description">Camera view for scanning a QR code</string>
     <string name="webview_done">Done</string>
+    <string name="webview_cancel">Cancel</string>
     <string name="webview_back">Back</string>
     <string name="webview_forward">Forward</string>
     <string name="webview_reload">Reload</string>

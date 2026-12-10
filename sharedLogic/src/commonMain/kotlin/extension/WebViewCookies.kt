@@ -117,6 +117,10 @@ internal fun parseSetCookie(header: String, requestUrl: Url, nowMillis: Long): P
 }
 
 private fun Long.saturatingPlusMillis(seconds: Long): Long {
+    if (seconds <= 0L) {
+        val minSeconds = (Long.MIN_VALUE - this) / 1000L
+        return if (seconds <= minSeconds) Long.MIN_VALUE else this + seconds * 1000L
+    }
     val maxSeconds = (Long.MAX_VALUE - this) / 1000L
     return if (seconds >= maxSeconds) Long.MAX_VALUE else this + seconds * 1000L
 }
