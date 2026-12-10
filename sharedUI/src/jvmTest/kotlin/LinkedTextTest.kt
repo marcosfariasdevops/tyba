@@ -70,6 +70,8 @@ class FindLinksTest {
         assertEquals(emptyList(), handles("mail user@domain.com or foo.bar@example.org"))
         assertEquals(emptyList(), handles("See https://youtube.com/@alice and https://user:pass@host.test/x"))
         assertEquals(emptyList(), handles("bare @ or @. or @a@b.test"))
+        assertEquals(emptyList(), handles("https://a.test/x@alice"))
+        assertEquals(emptyList(), handles("@alice@example.com"))
         val text = "Shoutout to @linus_tech!"
         val h = findLinks(text, false).filterIsInstance<HandleLink>().single()
         assertEquals("@linus_tech", text.substring(h.start, h.end))

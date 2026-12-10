@@ -263,7 +263,7 @@ internal fun LinkedText(
     }
 
     val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
-    val annotated = remember(text, links, resolving, linkStyle, context.source) {
+    val annotated = remember(text, links, resolving, linkStyle, context.source, context.sourceId) {
         buildAnnotatedString {
             var at = 0
             for (link in links) {
