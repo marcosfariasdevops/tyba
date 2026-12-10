@@ -221,9 +221,15 @@ internal fun GroupsScreen(
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     // why: onFocusConsumed is a lambda parameter; remembering it keeps the side effect from capturing a stale one
     val consumeFocus by rememberUpdatedState(onFocusConsumed)
+    var appliedFocus by remember { mutableStateOf<Long?>(null) }
     SideEffect {
-        if (focus is GroupsFocus.UserGroup) {
-            selected = focus.groupId
+        val target = focus as? GroupsFocus.UserGroup
+        // why: apply each incoming focus once, so a recomposition after the editor opens does not re-run it
+        if (target == null) {
+            appliedFocus = null
+        } else if (appliedFocus != target.groupId) {
+            appliedFocus = target.groupId
+            selected = target.groupId
             consumeFocus()
         }
     }
@@ -301,11 +307,20 @@ private fun GroupsList(
     val notices = LocalNotices.current
     var channelsOf by remember { mutableStateOf<Group?>(null) }
     val consumeCategoryFocus by rememberUpdatedState(onFocusCategoryConsumed)
+    var appliedCategory by remember { mutableStateOf<String?>(null) }
     SideEffect {
-        val target = focusCategory ?: return@SideEffect
-        val all = grouped ?: return@SideEffect
-        channelsOf = all.categories.firstOrNull { it.autoCategory == target || it.name == target }
-        consumeCategoryFocus()
+        val target = focusCategory
+        // why: apply each incoming category focus once, so closing the sheet is not undone by the next recomposition
+        if (target == null) {
+            appliedCategory = null
+        } else if (appliedCategory != target) {
+            val all = grouped
+            if (all != null) {
+                appliedCategory = target
+                channelsOf = all.categories.firstOrNull { it.autoCategory == target }
+                consumeCategoryFocus()
+            }
+        }
     }
     val d = rememberDensity(library, LayoutScreen.GROUPS)
     val margin = LocalShell.current.window.windowMargin

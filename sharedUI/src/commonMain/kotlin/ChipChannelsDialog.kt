@@ -20,7 +20,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,11 +66,15 @@ internal fun Modifier.chipInspectable(key: Any, label: String, onInspect: () -> 
                 true
             },
         )
-    }.onSecondaryClick { inspect() }.pointerInput(key) {
+    }.pointerInput(key) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            // the secondary click is onSecondaryClick's; this loop only detects the touch long press
-            if (currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+            val first = awaitPointerEvent(PointerEventPass.Initial)
+            if (first.type == PointerEventType.Press && first.buttons.isSecondaryPressed) {
+                inspect()
+                consumeUntilReleased(first)
+                return@awaitEachGesture
+            }
+            val down = first.changes.firstOrNull { it.pressed } ?: return@awaitEachGesture
             val slop = viewConfiguration.touchSlop
             val releasedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 while (true) {
@@ -79,14 +86,21 @@ internal fun Modifier.chipInspectable(key: Any, label: String, onInspect: () -> 
             }
             if (releasedEarly == null) {
                 inspect()
-                // why: consume the release after a long press so FilterChip's own click handler does not also toggle the chip
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    event.changes.forEach { it.consume() }
-                    if (event.changes.all { !it.pressed }) break
-                }
+                consumeUntilReleased()
             }
         }
+    }
+}
+
+// why: awaitEachGesture cancels this coroutine when the gesture is cancelled, so the loop waits on events instead of spinning;
+// consuming the release keeps the chip's own click handler from also seeing the long press or secondary click
+private suspend fun AwaitPointerEventScope.consumeUntilReleased(first: PointerEvent? = null) {
+    first?.changes?.forEach { it.consume() }
+    if (first != null && first.changes.all { !it.pressed }) return
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        event.changes.forEach { it.consume() }
+        if (event.changes.all { !it.pressed }) break
     }
 }
 
@@ -115,7 +129,7 @@ internal fun ChipChannelsDialog(
                 is ChipInspect.UserGroup -> all.membersOf(target.group.id)
 
                 is ChipInspect.AutoCategory -> {
-                    val catGroup = all.categories.firstOrNull { it.autoCategory == target.category || it.name == target.category }
+                    val catGroup = all.categories.firstOrNull { it.autoCategory == target.category }
                     if (catGroup != null) {
                         all.membersOf(catGroup.id)
                     } else {
