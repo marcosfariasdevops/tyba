@@ -250,7 +250,7 @@ private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) 
 internal fun chapterEndMillis(chapters: List<Chapter>, i: Int, durationMillis: Long?): Long? = chapters.getOrNull(i + 1)?.let { (it.startSeconds * 1000).toLong() } ?: durationMillis
 
 @Composable
-private fun ChapterList(
+internal fun ChapterList(
     chapters: List<Chapter>,
     fallbackThumbnails: List<String>,
     itemSource: String,

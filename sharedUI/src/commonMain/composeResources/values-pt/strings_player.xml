@@ -97,4 +97,8 @@
     <string name="player_read_by">Narrado por %1$s</string>
     <string name="player_sleep_end_of_chapter">Fim do capítulo atual</string>
     <string name="player_sleep_end_chapter_label">Fim do capítulo</string>
+    <string name="player_time_show_remaining">Mostrar tempo restante</string>
+    <string name="player_time_show_duration">Mostrar duração total</string>
+    <string name="player_time_remaining">Tempo restante</string>
+    <string name="player_time_duration">Duração total</string>
 </resources>

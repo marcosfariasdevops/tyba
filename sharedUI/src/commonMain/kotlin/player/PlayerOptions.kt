@@ -87,69 +87,74 @@ internal fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean,
     if (!open) return
     var sub by remember { mutableStateOf<OptRow.Sub?>(null) }
     val body: @Composable ColumnScope.() -> Unit = {
-        val s = sub
-        if (s == null) {
-            rows.forEach { r ->
-                when (r) {
-                    is OptRow.Sub -> ListItem(
-                        headlineContent = { Text(r.label) },
-                        leadingContent = { Icon(r.icon, null) },
-                        trailingContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(r.value, style = MaterialTheme.typography.labelLarge)
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                            }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { sub = r },
-                    )
-
-                    is OptRow.Toggle -> ListItem(
-                        headlineContent = { Text(r.label) },
-                        leadingContent = { Icon(r.icon, null) },
-                        trailingContent = { Switch(r.on, null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.toggleable(r.on, role = Role.Switch) { r.flip() },
-                    )
-
-                    is OptRow.Act -> ListItem(
-                        headlineContent = { Text(r.label) },
-                        leadingContent = { Icon(r.icon, null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable {
-                            onDismiss()
-                            r.run()
-                        },
-                    )
-
-                    OptRow.Divider -> HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ sub = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
-                Text(s.label, style = MaterialTheme.typography.titleMedium)
-            }
-            Column(Modifier.selectableGroup()) {
-                s.choices.forEach { c ->
-                    ListItem(
-                        headlineContent = { Text(c.label) },
-                        leadingContent = { RadioButton(c.selected, null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
-                            c.pick()
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        }
+        PlayerOptionsBody(rows, onDismiss, sub, { sub = it })
     }
     if (sheet) {
         ModalBottomSheet(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = Spacing.xxl), content = body) }
     } // why: Material's menu is at most 280dp wide and keeps its own shape
     else {
         DropdownMenu(true, onDismiss) { Column(Modifier.width(280.dp), content = body) }
+    }
+}
+
+/** Shared drill-in body used by [PlayerOptions] and the fullscreen/theater side drawer. */
+@Composable
+internal fun PlayerOptionsBody(rows: List<OptRow>, onDismiss: () -> Unit, sub: OptRow.Sub?, onSub: (OptRow.Sub?) -> Unit) {
+    if (sub == null) {
+        rows.forEach { r ->
+            when (r) {
+                is OptRow.Sub -> ListItem(
+                    headlineContent = { Text(r.label) },
+                    leadingContent = { Icon(r.icon, null) },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.value, style = MaterialTheme.typography.labelLarge)
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                        }
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onSub(r) },
+                )
+
+                is OptRow.Toggle -> ListItem(
+                    headlineContent = { Text(r.label) },
+                    leadingContent = { Icon(r.icon, null) },
+                    trailingContent = { Switch(r.on, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.toggleable(r.on, role = Role.Switch) { r.flip() },
+                )
+
+                is OptRow.Act -> ListItem(
+                    headlineContent = { Text(r.label) },
+                    leadingContent = { Icon(r.icon, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable {
+                        onDismiss()
+                        r.run()
+                    },
+                )
+
+                OptRow.Divider -> HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
+            }
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ onSub(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.nav_back)) }
+            Text(sub.label, style = MaterialTheme.typography.titleMedium)
+        }
+        Column(Modifier.selectableGroup()) {
+            sub.choices.forEach { c ->
+                ListItem(
+                    headlineContent = { Text(c.label) },
+                    leadingContent = { RadioButton(c.selected, null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
+                        c.pick()
+                        onDismiss()
+                    },
+                )
+            }
+        }
     }
 }
 

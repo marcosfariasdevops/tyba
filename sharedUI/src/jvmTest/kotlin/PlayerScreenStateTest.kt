@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.Menu
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerDrawerTab
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerScreenState
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerSnack
@@ -304,5 +305,36 @@ class PlayerScreenStateTest {
         t.s.syncAutoHide(playing = true)
         advanceTimeBy(10_000)
         assertTrue(t.s.controlsShown)
+    }
+
+    @Test fun toggleRemainingTimeFlipsState() = runTest {
+        val t = screen()
+        assertFalse(t.s.showRemainingTime)
+        t.s.toggleRemainingTime()
+        assertTrue(t.s.showRemainingTime)
+        t.s.toggleRemainingTime()
+        assertFalse(t.s.showRemainingTime)
+    }
+
+    @Test fun openDrawerKeepsControlsShownWhilePlayingAndCollapseClosesItFirst() = runTest {
+        val t = screen()
+        t.platform.windowMode.setFullscreen(true)
+        t.s.openDrawer(PlayerDrawerTab.CHAPTERS)
+        t.s.syncAutoHide(playing = true)
+        advanceTimeBy(10_000)
+        assertTrue(t.s.controlsShown)
+        assertEquals(PlayerDrawerTab.CHAPTERS, t.s.drawerTab)
+
+        t.s.collapse()
+        assertNull(t.s.drawerTab)
+        assertTrue(t.fullscreen)
+        assertEquals(0, t.collapsed)
+
+        t.s.collapse()
+        assertFalse(t.fullscreen)
+        assertEquals(0, t.collapsed)
+
+        t.s.collapse()
+        assertEquals(1, t.collapsed)
     }
 }

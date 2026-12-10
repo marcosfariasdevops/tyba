@@ -22,6 +22,8 @@ import kotlin.time.TimeSource
 
 internal enum class Menu { Settings, Subtitles, Translate }
 
+internal enum class PlayerDrawerTab { OPTIONS, SUBTITLES, CHAPTERS, QUEUE }
+
 internal const val SEEK_STEP_MS = 10_000L
 private const val FLASH_MS = 500L
 private const val SEEK_BADGE_MS = 800L
@@ -63,6 +65,12 @@ internal class PlayerScreenState(
     var showStats by mutableStateOf(false)
         private set
     var menu by mutableStateOf<Menu?>(null)
+    var showRemainingTime by mutableStateOf(false)
+        private set
+    var drawerTab by mutableStateOf<PlayerDrawerTab?>(null)
+        private set
+    var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
+        private set
 
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
@@ -117,14 +125,40 @@ internal class PlayerScreenState(
         }
     }
 
-    /** Back or Escape: leaves fullscreen first, then collapses the player. */
+    /** Back or Escape: closes the overlay drawer first, then leaves fullscreen, then collapses the player. */
     fun collapse() {
-        if (windowMode.fullscreen.value) windowMode.setFullscreen(false) else onCollapse()
+        if (drawerTab != null) {
+            drawerTab = null
+        } else if (windowMode.fullscreen.value) {
+            windowMode.setFullscreen(false)
+        } else {
+            onCollapse()
+        }
     }
 
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() {
         theater = !theater
+        menu = null
+        if (!theater && !windowMode.fullscreen.value) drawerTab = null
+    }
+
+    fun toggleRemainingTime() {
+        showRemainingTime = !showRemainingTime
+    }
+
+    fun openDrawer(tab: PlayerDrawerTab) {
+        drawerTab = tab
+        lastDrawerTab = tab
+        menu = null
+    }
+
+    fun toggleDrawer(tab: PlayerDrawerTab) {
+        if (drawerTab == tab) drawerTab = null else openDrawer(tab)
+    }
+
+    fun closeDrawer() {
+        drawerTab = null
     }
 
     /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
@@ -168,8 +202,8 @@ internal class PlayerScreenState(
     /** A key press or pointer event: keeps the controls up. */
     fun poke() = updateAutoHide(autoHide.interact(now()))
 
-    /** Call when playback, [menu] or [controlsFocused] changes. */
-    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null, controlsFocused, now()))
+    /** Call when playback, [menu], [drawerTab] or [controlsFocused] changes. */
+    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null || drawerTab != null, controlsFocused, now()))
 
     /** A pointer event on the video; [touch] says whether it came from a touchscreen, null when it carries no pointer. */
     fun pointer(touch: Boolean?) {

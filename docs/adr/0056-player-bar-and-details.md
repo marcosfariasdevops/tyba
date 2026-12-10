@@ -1,6 +1,6 @@
 # 0056: The player bar keeps the essentials; one options menu holds the rest
 
-Status: accepted, 2026-11-23; the Save point is superseded by [0058](0058-player-page-in-the-feed-frame.md). Continues [0046](0046-material3-adaptive-feed-first.md) and [0050](0050-material-overlays.md). Issue #128.
+Status: accepted, 2026-11-23; the Save point is superseded by [0058](0058-player-page-in-the-feed-frame.md); the Bar and Options points are superseded by [0159](0159-floating-player-hud-and-fullscreen-drawer.md). Continues [0046](0046-material3-adaptive-feed-first.md) and [0050](0050-material-overlays.md). Issue #128.
 
 ## Context
 The control bar could carry about 15 buttons on a wide window: captions, comments mode, audio language, speed, quality, a settings menu, theater, bookmark, panel, PiP and fullscreen beside the transport. Its settings menu opened further dropdowns. Under the title, five tonal buttons scrolled sideways on a phone, and the item menu's other actions (play next, queue, mark watched, open in browser, hide channel) were missing. A stats card repeated the like and chapter counts. A prototype (`proto/128-player-m3`) was tried, and the tester picked it.
