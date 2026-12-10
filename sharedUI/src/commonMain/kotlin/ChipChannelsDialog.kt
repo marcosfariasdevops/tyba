@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -52,37 +53,38 @@ internal sealed interface ChipInspect {
  * Intercepts touch long-press and desktop secondary-click on [PointerEventPass.Initial] without triggering
  * the underlying chip's toggle click, and exposes an accessibility custom action with [label].
  */
-internal fun Modifier.chipInspectable(key: Any, label: String, onInspect: () -> Unit): Modifier = semantics {
-    customActions = listOf(
-        CustomAccessibilityAction(label) {
-            onInspect()
-            true
-        },
-    )
-}.pointerInput(key) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (currentEvent.buttons.isSecondaryPressed) {
-            currentEvent.changes.forEach { it.consume() }
-            onInspect()
-            return@awaitEachGesture
-        }
-        val slop = viewConfiguration.touchSlop
-        val releasedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
-                if (!change.pressed || change.changedToUpIgnoreConsumed()) return@withTimeoutOrNull true
-                if ((change.position - down.position).getDistance() > slop) return@withTimeoutOrNull true
+@Composable
+internal fun Modifier.chipInspectable(key: Any, label: String, onInspect: () -> Unit): Modifier {
+    val inspect by rememberUpdatedState(onInspect)
+    return semantics {
+        customActions = listOf(
+            CustomAccessibilityAction(label) {
+                inspect()
+                true
+            },
+        )
+    }.onSecondaryClick { inspect() }.pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // the secondary click is onSecondaryClick's; this loop only detects the touch long press
+            if (currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
+            val slop = viewConfiguration.touchSlop
+            val releasedEarly = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
+                    if (!change.pressed || change.changedToUpIgnoreConsumed()) return@withTimeoutOrNull true
+                    if ((change.position - down.position).getDistance() > slop) return@withTimeoutOrNull true
+                }
             }
-        }
-        if (releasedEarly == null) {
-            onInspect()
-            // why: consume the release after a long press so FilterChip's own click handler does not also toggle the chip
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-                if (event.changes.all { !it.pressed }) break
+            if (releasedEarly == null) {
+                inspect()
+                // why: consume the release after a long press so FilterChip's own click handler does not also toggle the chip
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                    if (event.changes.all { !it.pressed }) break
+                }
             }
         }
     }
