@@ -446,7 +446,7 @@ private fun narrowingSegment(n: FeedNarrowing) = ChipSegment(
     divider = true,
 )
 
-// why: on a narrow row, categories and frequencies go behind "+N" first, then groups, then types
+// why: on a narrow row, categories and frequencies go behind the filter icon first, then groups, then types
 @Composable
 private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (FeedFilter) -> Unit) {
     val filter = scope.selection
@@ -467,7 +467,7 @@ private fun FilterBar(scope: LibraryScope, narrowing: FeedNarrowing, onChange: (
                 )
             }
         },
-        // why: types collapse only when nothing else is left to, so the "+N" chip stays on screen on the narrowest phone
+        // why: types collapse only when nothing else is left to, so the filter icon chip stays on screen on the narrowest phone
         collapseRank = 2,
         title = stringResource(Res.string.groups_content_types),
         divider = true,
