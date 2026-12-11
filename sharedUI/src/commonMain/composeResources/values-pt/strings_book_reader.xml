@@ -9,4 +9,8 @@
     <string name="book_jump_back">Voltar ao ponto anterior</string>
     <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
     <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
+    <string name="book_note_title">Nota de rodapé</string>
+    <string name="book_note_open">Ir para a nota</string>
+    <string name="book_status_chapter_time">Capítulo · %1$d min restantes</string>
+    <string name="book_status_total_time">Livro · %1$d min restantes</string>
 </resources>

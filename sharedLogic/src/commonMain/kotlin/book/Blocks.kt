@@ -48,7 +48,14 @@ public val Block.text: String
         is Block.Image, Block.Rule -> ""
     }
 
-public data class BookChapter(val href: String, val title: String?, val blocks: List<Block>, val anchors: Map<String, Int> = emptyMap()) {
+public data class BookChapter(
+    val href: String,
+    val title: String?,
+    val blocks: List<Block>,
+    val anchors: Map<String, Int> = emptyMap(),
+    val notes: Map<String, String> = emptyMap(),
+    val noteLinks: Set<String> = emptySet(),
+) {
     /** Offset of each block's first character, plus the chapter length last (cached, see Offsets.kt). */
     internal val blockStarts: IntArray by lazy { cumulative(blocks.map { it.length + 1 }) }
 }
@@ -72,4 +79,10 @@ public data class BookDocument(
 public data class BookPosition(val chapter: Int, val block: Int, val char: Int = 0)
 
 /** The result of converting one chapter's markup: blocks, anchor ids to block index, and a title guess. */
-public data class ChapterBlocks(val blocks: List<Block>, val anchors: Map<String, Int>, val title: String?)
+public data class ChapterBlocks(
+    val blocks: List<Block>,
+    val anchors: Map<String, Int>,
+    val title: String?,
+    val notes: Map<String, String> = emptyMap(),
+    val noteLinks: Set<String> = emptySet(),
+)

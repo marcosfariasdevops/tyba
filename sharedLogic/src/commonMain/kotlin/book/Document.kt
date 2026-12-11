@@ -26,7 +26,14 @@ private fun readEpubChapter(pkg: EpubPackage, href: String, tocTitle: String?): 
         if (e.reason == BookRejection.TOO_LARGE) throw e
         null
     }
-    return BookChapter(href, tocTitle ?: parsed?.title, parsed?.blocks.orEmpty(), parsed?.anchors.orEmpty())
+    return BookChapter(
+        href,
+        tocTitle ?: parsed?.title,
+        parsed?.blocks.orEmpty(),
+        parsed?.anchors.orEmpty(),
+        parsed?.notes.orEmpty(),
+        parsed?.noteLinks.orEmpty(),
+    )
 }
 
 private fun epubTarget(pkg: EpubPackage, chapter: String, raw: String): String? {

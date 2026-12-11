@@ -78,11 +78,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNotOnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPageSlice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingPace
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTimeIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
@@ -96,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreadScreens
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cyclePagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.length
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.notePreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.offsetOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openBook
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.pageOf
@@ -148,6 +152,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_reader_unsupported
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_retry
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -361,6 +367,12 @@ private fun BookReaderReady(
     var chrome by remember { mutableStateOf(true) }
     var settingsOpen by remember { mutableStateOf(false) }
     var tocOpen by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<BookNote?>(null) }
+    val timeIndex by produceState<BookReadingTimeIndex?>(null, doc) {
+        value = withContext(Dispatchers.Default) { BookReadingTimeIndex(doc) }
+    }
+    val pace = remember(doc) { BookReadingPace() }
+    var readingSince by remember(doc) { mutableStateOf<TimeMark?>(null) }
     var pageProgress by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
     val jumpHistory = remember { mutableStateListOf<Int>() }
     val moves = remember { BookReaderMoves() }
@@ -381,10 +393,12 @@ private fun BookReaderReady(
             jumpHistory += offsetNow
             if (jumpHistory.size > MAX_JUMP_HISTORY) jumpHistory.removeAt(0)
         }
+        readingSince = null
         moves.goTo(target)
     }
     val jumpBack = {
         if (jumpHistory.isNotEmpty()) {
+            readingSince = null
             moves.goTo(doc.positionOf(jumpHistory.removeAt(jumpHistory.lastIndex)))
         }
     }
@@ -394,7 +408,9 @@ private fun BookReaderReady(
             if (isWebUrl(target)) {
                 uri.openWeb(target)
             } else {
-                bookLinkTarget(doc, doc.positionOf(offsetNow).chapter, target)?.let(jumpWithHistory)
+                val chapter = doc.positionOf(offsetNow).chapter
+                val preview = doc.notePreview(chapter, target)
+                if (preview != null) note = preview else bookLinkTarget(doc, chapter, target)?.let(jumpWithHistory)
             }
             Unit
         }
@@ -405,6 +421,13 @@ private fun BookReaderReady(
     val readNext: () -> Unit = { next?.let { player.readingBook = it } }
     val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
+        if (at != offset) {
+            val elapsed = readingSince?.elapsedNow()?.inWholeSeconds
+            if (elapsed != null && !settingsOpen && !tocOpen && note == null) {
+                timeIndex?.let { pace.record(it.wordsBetween(offset, at), elapsed) }
+            }
+            readingSince = TimeSource.Monotonic.markNow()
+        }
         offset = at
         atEnd = end
     }
@@ -427,6 +450,7 @@ private fun BookReaderReady(
 
     val handleEscape = {
         when {
+            note != null -> note = null
             settingsOpen -> settingsOpen = false
             tocOpen -> tocOpen = false
             prefs.fullscreen.value -> prefs.fullscreen.set(false)
@@ -438,8 +462,8 @@ private fun BookReaderReady(
     val rtl = prefs.flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
     // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    DisposableEffect(settingsOpen, tocOpen) {
-        if (!settingsOpen && !tocOpen) focus.requestFocus()
+    DisposableEffect(settingsOpen, tocOpen, note != null) {
+        if (!settingsOpen && !tocOpen && note == null) focus.requestFocus() else readingSince = null
         onDispose {}
     }
     val tapMode = when {
@@ -512,7 +536,8 @@ private fun BookReaderReady(
         AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             val range = if (prefs.flow == BookFlow.PAGED) pageProgress?.let { it.first to it.second } else null
             val totalPages = if (prefs.flow == BookFlow.PAGED) pageProgress?.third ?: 0 else 0
-            BookStatusBar(chapterTitle, range, totalPages, bookPercent(offset, length), prefs.style.content)
+            val remaining = timeIndex?.remaining(if (atEnd) length else offset, pace.wordsPerMinute)
+            BookStatusBar(chapterTitle, range, totalPages, bookPercent(offset, length), prefs.style.content, remaining)
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             BookTopBar(
@@ -542,6 +567,16 @@ private fun BookReaderReady(
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
     if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), jumpWithHistory) { tocOpen = false }
+    note?.let { preview ->
+        BookNoteSheet(
+            preview.text,
+            onOpen = {
+                note = null
+                jumpWithHistory(preview.position)
+            },
+            onDismiss = { note = null },
+        )
+    }
 }
 
 /**

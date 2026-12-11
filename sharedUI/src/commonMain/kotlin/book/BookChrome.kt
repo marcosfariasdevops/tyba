@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
@@ -52,8 +53,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_chapter_time
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_spread
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_total_time
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_enter
@@ -181,6 +184,7 @@ internal fun BookStatusBar(
     totalPages: Int,
     percent: Int,
     contentColor: Color,
+    remaining: BookReadingTime?,
     modifier: Modifier = Modifier,
 ) {
     val progress = when {
@@ -192,28 +196,37 @@ internal fun BookStatusBar(
 
         else -> stringResource(Res.string.book_row_percent, percent)
     }
-    Row(
+    Column(
         modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .heightIn(min = BookStatusBarHeight)
             .padding(horizontal = Spacing.md)
             .testTag("book-status-bar"),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
+        BookStatusLine(chapterTitle.orEmpty(), progress, contentColor)
+        if (remaining != null) {
+            BookStatusLine(
+                stringResource(Res.string.book_status_chapter_time, remaining.chapterMinutes),
+                stringResource(Res.string.book_status_total_time, remaining.bookMinutes),
+                contentColor,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookStatusLine(start: String, end: String, contentColor: Color) {
+    val color = contentColor.copy(alpha = STATUS_ALPHA)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            chapterTitle.orEmpty(),
+            start,
             Modifier.weight(1f).padding(end = Spacing.sm),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelSmall,
-            color = contentColor.copy(alpha = STATUS_ALPHA),
+            color = color,
         )
-        Text(
-            progress,
-            maxLines = 1,
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor.copy(alpha = STATUS_ALPHA),
-        )
+        Text(end, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = color)
     }
 }

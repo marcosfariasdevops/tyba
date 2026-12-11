@@ -119,11 +119,13 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
     private val blocks = ArrayList<Block>()
     private val anchors = LinkedHashMap<String, Int>()
     private val pending = ArrayList<String>()
+    private val notes = LinkedHashMap<String, String>()
+    private val noteLinks = LinkedHashSet<String>()
 
     fun finish(docTitle: String): ChapterBlocks {
         if (blocks.isNotEmpty()) pending.forEach { anchors[it] = blocks.lastIndex }
         val heading = blocks.firstNotNullOfOrNull { (it as? Block.Heading)?.text?.takeIf { t -> t.isNotBlank() } }
-        return ChapterBlocks(blocks, anchors, heading ?: docTitle.takeIf { it.isNotBlank() })
+        return ChapterBlocks(blocks, anchors, heading ?: docTitle.takeIf { it.isNotBlank() }, notes, noteLinks)
     }
 
     private fun emit(b: Block) {
@@ -168,9 +170,10 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
 
     private fun handle(el: Element, scope: Scope, marks: Set<TextMark>, link: String?) {
         if (isDropped(el)) return
+        val blockElement = isBlock(el)
+        if (blockElement) flush(scope)
         registerIds(el)
-        if (isBlock(el)) {
-            flush(scope)
+        if (blockElement) {
             block(el, scope.ctx.copy(centered = scope.ctx.centered || isCentered(el)))
         } else {
             inline(el, scope, marks, link)
@@ -186,6 +189,7 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
 
             else -> {
                 val href = if (tag == "a" && el.hasAttr("href")) resolve(el.attr("href")) else null
+                if (href != null && el.isNoteReference()) noteLinks += href
                 val inner = marks + listOfNotNull(MARKS[tag])
                 walkChildren(el, scope, inner, href ?: link)
             }
@@ -294,7 +298,10 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
     }
 
     private fun registerIds(el: Element) {
-        el.attr("id").takeIf { it.isNotEmpty() }?.let { pending += it }
+        el.attr("id").takeIf { it.isNotEmpty() }?.let { id ->
+            pending += id
+            if (el.isNote()) el.text().takeIf { it.isNotBlank() }?.let { notes[id] = it }
+        }
         if (el.normalName() == "a") el.attr("name").takeIf { it.isNotEmpty() }?.let { pending += it }
     }
 
@@ -311,3 +318,9 @@ private class HtmlConverter(private val resolve: (String) -> String?) {
 
     private fun isCentered(el: Element): Boolean = el.normalName() == "center" || el.attr("style").lowercase().filterNot { it.isWhitespace() }.contains("text-align:center")
 }
+
+private fun Element.isNote(): Boolean =
+    attr("epub:type").split(' ').any { it == "footnote" || it == "endnote" } ||
+        attr("role") in setOf("doc-footnote", "doc-endnote")
+
+private fun Element.isNoteReference(): Boolean = "noteref" in attr("epub:type").split(' ') || attr("role") == "doc-noteref"
