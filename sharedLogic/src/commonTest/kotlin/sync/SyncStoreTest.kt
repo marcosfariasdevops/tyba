@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.installUnsigned
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Grant
@@ -29,13 +30,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.StoredValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addBookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.addToPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.builtinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.clearSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.createPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deleteBookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.deletePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.prefValue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pruneHistory
@@ -43,10 +47,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromHistory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -235,6 +241,24 @@ class SyncStoreTest {
         a.library.clearSeriesGrouping("rss", "s")
         pull(b, a)
         assertEquals(emptyList(), b.library.db.seriesGrouping().listAll())
+    }
+
+    @Test fun bookHighlightIdentityColorAndDeleteTravelBetweenPeers() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
+        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        pull(b, a)
+        assertEquals(a.library.bookHighlightsOf(item).first(), b.library.bookHighlightsOf(item).first())
+        assertEquals(id, b.library.bookHighlightsOf(item).first().single().id)
+
+        b.library.setBookHighlightColor(id, BookHighlightColor.PINK)
+        pull(a, b)
+        assertEquals(BookHighlightColor.PINK, a.library.bookHighlightsOf(item).first().single().color)
+
+        a.library.deleteBookHighlight(id)
+        pull(b, a)
+        assertTrue(b.library.bookHighlightsOf(item).first().isEmpty())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
