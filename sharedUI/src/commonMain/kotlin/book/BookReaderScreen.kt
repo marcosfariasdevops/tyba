@@ -861,7 +861,8 @@ private fun BookScrollMode(
             jumpJob = scope.launch {
                 val index = indexOf(p)
                 list.scrollToItem(index)
-                if (p.char > 0 && index < total && doc.chapters[p.chapter].blocks[p.block].length > 1) {
+                val block = doc.chapters.getOrNull(p.chapter)?.blocks?.getOrNull(p.block)
+                if (p.char > 0 && index < total && block != null && block.length > 1) {
                     val layout = snapshotFlow { layouts[index] }.filterNotNull().first()
                     val line = layout.getLineForOffset(p.char.coerceAtMost(layout.layoutInput.text.length))
                     val y = layout.getLineTop(line).toInt() + topPadding(index, p.chapter, p.block)

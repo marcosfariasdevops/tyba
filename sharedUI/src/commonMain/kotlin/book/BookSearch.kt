@@ -35,6 +35,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -68,9 +70,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_limited
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_pending
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_search_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.search_close
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val SEARCH_DELAY_MS = 150L
@@ -80,7 +84,8 @@ private const val SEARCH_DELAY_MS = 150L
 internal fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val state = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val target = state.targetValue
-    LaunchedEffect(target) { if (target == SearchBarValue.Collapsed) onDismiss() }
+    val dismissNow by rememberUpdatedState(onDismiss)
+    LaunchedEffect(target) { if (target == SearchBarValue.Collapsed) dismissNow() }
 
     var query by remember { mutableStateOf("") }
     val needle = query.trim()
@@ -104,14 +109,16 @@ internal fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) 
             onSearch = { results?.chapters?.firstOrNull()?.matches?.firstOrNull()?.let { select(it.offset) } },
             expanded = true,
             onExpandedChange = { if (!it) onDismiss() },
-            modifier = Modifier.testTag("book-search-input").onPreviewKeyEvent { event ->
+            modifier = Modifier.testTag("book-search-input").semantics { contentDescription = hint }.onPreviewKeyEvent { event ->
                 val escape = event.type == KeyEventType.KeyDown && event.key == Key.Escape
                 if (escape) onDismiss()
                 escape
             },
             placeholder = { SearchHint(hint) },
             leadingIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_close), onDismiss) },
-            trailingIcon = if (query.isEmpty()) null else {
+            trailingIcon = if (query.isEmpty()) {
+                null
+            } else {
                 { IconAction(Icons.Default.Clear, stringResource(Res.string.search_clear), { query = "" }) }
             },
         )
@@ -141,9 +148,19 @@ private fun BookSearchResultsList(
         LazyColumn(state = list, modifier = Modifier.fillMaxWidth().testTag("book-search-results")) {
             when {
                 results == null -> item { BookSearchStatus(stringResource(Res.string.book_search_pending)) }
+
                 results.chapters.isEmpty() -> item { BookSearchStatus(stringResource(Res.string.book_search_empty)) }
+
                 else -> {
-                    if (results.hasMore) item { BookSearchStatus(stringResource(Res.string.book_search_limited)) }
+                    item {
+                        val count = results.chapters.sumOf { it.matches.size }
+                        val status = if (results.hasMore) {
+                            stringResource(Res.string.book_search_limited)
+                        } else {
+                            pluralStringResource(Res.plurals.book_search_results, count, count)
+                        }
+                        BookSearchStatus(status)
+                    }
                     for (group in results.chapters) {
                         item(key = "chapter-${group.chapter}") {
                             val title = doc.chapters[group.chapter].title?.takeIf { it.isNotBlank() }
@@ -162,10 +179,12 @@ private fun BookSearchResultsList(
                                         background = MaterialTheme.colorScheme.secondaryContainer,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    Text(buildAnnotatedString {
-                                        append(hit.snippet)
-                                        addStyle(highlight, hit.matchStart, hit.matchEnd)
-                                    })
+                                    Text(
+                                        buildAnnotatedString {
+                                            append(hit.snippet)
+                                            addStyle(highlight, hit.matchStart, hit.matchEnd)
+                                        },
+                                    )
                                 },
                                 modifier = Modifier.clickable(role = Role.Button) { onPick(hit.offset) },
                             )

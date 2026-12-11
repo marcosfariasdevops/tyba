@@ -51,4 +51,8 @@
     <string name="book_search_empty">No matches</string>
     <string name="book_search_limited">Showing the first 500 matches. Refine your search for more.</string>
     <string name="book_search_chapter">Chapter %1$d</string>
+    <plurals name="book_search_results">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
 </resources>

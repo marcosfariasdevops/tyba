@@ -51,4 +51,7 @@
     <string name="book_search_empty">未找到匹配项</string>
     <string name="book_search_limited">仅显示前 500 项匹配结果。请缩小搜索范围。</string>
     <string name="book_search_chapter">第 %1$d 章</string>
+    <plurals name="book_search_results">
+        <item quantity="other">%1$d 项匹配结果</item>
+    </plurals>
 </resources>

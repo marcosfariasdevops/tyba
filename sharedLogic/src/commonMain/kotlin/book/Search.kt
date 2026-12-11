@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.book
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,7 +18,11 @@ private const val SNIPPET_CONTEXT = 40
 private const val CANCELLATION_INTERVAL = 1024
 
 /** Searches rendered text in the open document, in reading order, without loading any resources. */
-public suspend fun BookDocument.searchBook(query: String, maxMatches: Int = MAX_SEARCH_MATCHES): BookSearchResults = withContext(Dispatchers.Default) {
+public suspend fun BookDocument.searchBook(
+    query: String,
+    maxMatches: Int = MAX_SEARCH_MATCHES,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): BookSearchResults = withContext(dispatcher) {
     require(maxMatches > 0)
     val needle = query.trim()
     if (needle.isEmpty()) return@withContext BookSearchResults(emptyList(), false)

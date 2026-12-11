@@ -51,4 +51,8 @@
     <string name="book_search_empty">Nenhuma correspondência</string>
     <string name="book_search_limited">Mostrando as primeiras 500 correspondências. Refine a busca para encontrar mais.</string>
     <string name="book_search_chapter">Capítulo %1$d</string>
+    <plurals name="book_search_results">
+        <item quantity="one">%1$d correspondência</item>
+        <item quantity="other">%1$d correspondências</item>
+    </plurals>
 </resources>
