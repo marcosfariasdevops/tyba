@@ -72,6 +72,12 @@ class Helpers(unittest.TestCase):
         self.assertEqual(timings.workflow_name({"path": "dynamic/github-code-scanning/codeql", "name": "PR #3"}), "codeql (dynamic)")
         self.assertEqual(timings.workflow_name({"name": "ci"}), "ci")
 
+    def test_parse_remote_checks_host_not_substring(self):
+        self.assertEqual(timings.parse_remote("https://github.com/o/r.git"), ("o/r", "github"))
+        self.assertEqual(timings.parse_remote("git@github.com:o/r.git"), ("o/r", "github"))
+        self.assertEqual(timings.parse_remote("https://evil.com/github.com/r"), ("github.com/r", "forgejo"))
+        self.assertEqual(timings.parse_remote("https://forge.example/o/r.git"), ("o/r", "forgejo"))
+
 
 class GitHub(unittest.TestCase):
     def test_runs_are_normalised_and_filtered_by_workflow(self):

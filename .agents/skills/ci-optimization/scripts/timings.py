@@ -62,11 +62,18 @@ def api_runner(argv):
     return json.loads(out)
 
 
+def parse_remote(url):
+    m = re.match(r"^(?:https?://(?:[^@/]+@)?([^/]+)/|(?:ssh://)?[^@]+@([^:/]+)[:/](?:\d+/)?)([^/]+/[^/]+?)(?:\.git)?/?$", url.strip())
+    if not m:
+        m_repo = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", url)
+        return (m_repo.group(1) if m_repo else None), "forgejo"
+    host = (m.group(1) or m.group(2)).split(":")[0].lower()
+    return m.group(3), ("github" if host == "github.com" else "forgejo")
+
+
 def remote_repo():
     url = subprocess.run(["git", "remote", "get-url", "origin"], check=True, capture_output=True, text=True).stdout.strip()
-    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", url)
-    forge = "github" if "github.com" in url else "forgejo"
-    return (m.group(1) if m else None), forge
+    return parse_remote(url)
 
 
 def workflow_name(run):
