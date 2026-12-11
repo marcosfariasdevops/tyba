@@ -64,16 +64,19 @@ private class Html(val record: Boolean) {
                 val wrap = INLINE_TAGS[tag]
                 when {
                     tag == "image" -> image(node)
+
                     tag == "a" -> {
                         out.append("<a href=\"").append(esc(node.hrefValue().orEmpty())).append("\">")
                         inline(node, depth + 1)
                         out.append("</a>")
                     }
+
                     wrap != null -> {
                         out.append('<').append(wrap).append('>')
                         inline(node, depth + 1)
                         out.append("</").append(wrap).append('>')
                     }
+
                     else -> inline(node, depth + 1)
                 }
             }
@@ -96,25 +99,35 @@ private class Html(val record: Boolean) {
         if (depth > MAX_DEPTH) throw broken("elements nested too deep")
         when (el.local()) {
             "section" -> section(el, level, depth)
+
             "title" -> title(el, level, inSection = false)
+
             "p" -> paragraph(el, depth)
+
             "subtitle" -> paragraph(el, depth, "h6")
+
             "text-author" -> {
                 out.append("<p><em>")
                 inline(el, depth)
                 out.append("</em></p>")
             }
+
             "image" -> image(el)
+
             "empty-line" -> Unit
+
             "poem" -> poem(el, level, depth)
+
             "epigraph", "cite", "annotation" -> {
                 out.append("<blockquote>")
                 el.children().forEach { block(it, level, depth + 1) }
                 out.append("</blockquote>")
             }
+
             "table" -> el.select("tr").forEach { row ->
                 out.append("<p>").append(esc(row.children().joinToString(" | ") { it.plain() })).append("</p>")
             }
+
             else -> el.children().forEach { block(it, level, depth + 1) }
         }
     }
@@ -156,8 +169,7 @@ private fun charsetOf(bytes: ByteArray): Charset {
 
 private fun specs(bodies: List<Element>): List<Spec> {
     val list = ArrayList<Spec>()
-    fun add(source: List<Element>, title: String?, depth: Int, lead: List<Element> = emptyList()) =
-        list.add(Spec("c${list.size}", title, source, depth, lead))
+    fun add(source: List<Element>, title: String?, depth: Int, lead: List<Element> = emptyList()) = list.add(Spec("c${list.size}", title, source, depth, lead))
     for (body in bodies) {
         if (body.attr("name").lowercase() in notesBodies) continue
         val sections = body.kids("section")
