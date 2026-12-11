@@ -50,6 +50,17 @@ public data class PlaybackStats(
     val streamKind: String? = null,
 )
 
+/** How the video picture fits its viewport. */
+public enum class VideoScaleMode { FIT, CROP, STRETCH }
+
+/** Visual appearance of subtitles rendered by the player. */
+public data class SubtitleAppearance(val scale: Float = 1f, val backgroundAlpha: Float = 0.65f)
+
+/** Segment repeat bounds in milliseconds. */
+public data class AbLoop(val startMillis: Long? = null, val endMillis: Long? = null) {
+    public val active: Boolean get() = startMillis != null && endMillis != null && endMillis > startMillis
+}
+
 public data class EngineState(
     val loaded: Boolean = false,
     // why: an engine reports a position while it still opens the source (0, the requested start, or the previous source's); only after this does it follow the picture
@@ -79,6 +90,9 @@ public data class EngineState(
     val subtitleTracks: List<Track> = emptyList(),
     val selectedSubtitle: String? = null,
     val stats: PlaybackStats = PlaybackStats(),
+    val videoScaleMode: VideoScaleMode = VideoScaleMode.FIT,
+    val volumeBoost: Float = 1f,
+    val subtitleDelayMillis: Long = 0L,
 )
 
 public sealed interface EngineEvent {
@@ -128,6 +142,21 @@ public interface PlayerEngine {
 
     /** One frame forward or back; only while paused. */
     public fun frameStep(forward: Boolean)
+
+    /** Range of supported subtitle delays in milliseconds. */
+    public val subtitleDelayRange: LongRange get() = -10_000L..10_000L
+
+    /** Sets how the video picture scales inside its viewport. */
+    public fun setVideoScaleMode(mode: VideoScaleMode) {}
+
+    /** Multiplies output loudness above 100 % (`1f..2f`). */
+    public fun setVolumeBoost(boost: Float) {}
+
+    /** Shifts subtitle display relative to audio in milliseconds. */
+    public fun setSubtitleDelay(delayMillis: Long) {}
+
+    /** Applies subtitle text scale and background opacity. */
+    public fun setSubtitleAppearance(appearance: SubtitleAppearance) {}
 
     /** Enables the notification's next/previous buttons. */
     public fun setQueueNavigation(hasPrevious: Boolean, hasNext: Boolean)

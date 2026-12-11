@@ -265,8 +265,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_double_tap
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_double_tap_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_enabled
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_enabled_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_hold_speed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_hold_speed_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_minimize
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_minimize_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_pinch_zoom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_pinch_zoom_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_swipe_down
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_swipe_up
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.gestures_volume
@@ -523,6 +527,8 @@ internal class Setting private constructor(
         val gesturesVolumeScope = add(SettingsSection.GESTURES, Res.string.gestures_volume_scope, Res.string.gestures_volume_scope_hint, pref = SystemVolumePref, androidOnly = true)
         val gesturesBrightnessScope = add(SettingsSection.GESTURES, Res.string.gestures_brightness_scope, Res.string.gestures_brightness_scope_hint, pref = SystemBrightnessPref, androidOnly = true)
         val gesturesDoubleTap = add(SettingsSection.GESTURES, Res.string.gestures_double_tap, Res.string.gestures_double_tap_hint, pref = gesturePref(Gesture.DOUBLE_TAP_SEEK))
+        val gesturesHoldSpeed = add(SettingsSection.GESTURES, Res.string.gestures_hold_speed, Res.string.gestures_hold_speed_hint, pref = gesturePref(Gesture.HOLD_SPEED))
+        val gesturesPinchZoom = add(SettingsSection.GESTURES, Res.string.gestures_pinch_zoom, Res.string.gestures_pinch_zoom_hint, pref = gesturePref(Gesture.PINCH_ZOOM))
         val linksTitle = add(SettingsSection.LINKS, Res.string.links_title, Res.string.links_trusted)
 
         val readerReading = add(SettingsSection.READER_READING, Res.string.reader_tab_reading, help = Res.string.reader_defaults_hint)

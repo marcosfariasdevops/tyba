@@ -180,6 +180,24 @@ internal fun formatTime(ms: Long): String {
 
 internal fun formatRemainingTime(positionMillis: Long, durationMillis: Long?): String = "-${formatTime(((durationMillis ?: 0L) - positionMillis).coerceAtLeast(0L))}"
 
+internal fun formatEndsAt(
+    positionMillis: Long,
+    durationMillis: Long?,
+    speed: Float,
+    nowWallClockMillis: Long = System.currentTimeMillis(),
+    offsetMillis: Int = java.util.TimeZone.getDefault().getOffset(nowWallClockMillis),
+): String? {
+    if (durationMillis == null || durationMillis <= 0L) return null
+    val remainingMediaMs = (durationMillis - positionMillis).coerceAtLeast(0L)
+    val safeSpeed = speed.coerceAtLeast(0.25f)
+    val remainingRealMs = (remainingMediaMs / safeSpeed).toLong()
+    val endLocalMillis = nowWallClockMillis + remainingRealMs + offsetMillis
+    val totalMinutes = endLocalMillis.floorDiv(60_000L).mod(24 * 60)
+    val hour = totalMinutes / 60
+    val minute = totalMinutes % 60
+    return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+}
+
 /** [chapters] must be sorted by start. */
 internal fun chapterAt(positionMillis: Long, chapters: List<Chapter>): Chapter? = chapters.lastOrNull { it.startSeconds * 1000 <= positionMillis }
 
@@ -233,6 +251,8 @@ fun SeekBar(
     comments: List<Comment> = emptyList(),
     /** Frames of the buffered part: hovering or dragging over a buffered time shows its frame above the label. Ignored when [compact]. */
     preview: SeekPreview<ImageBitmap>? = null,
+    loopStartMillis: Long? = null,
+    loopEndMillis: Long? = null,
 ) {
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
@@ -249,6 +269,7 @@ fun SeekBar(
     val buffered = LocalContentColor.current.copy(alpha = 0.52f)
     val played = MaterialTheme.colorScheme.primary
     val markColor = MaterialTheme.colorScheme.tertiary
+    val loopColor = MaterialTheme.colorScheme.secondary
     val desc = stringResource(Res.string.seekbar_description)
     val state = stringResource(Res.string.a11y_sr_seek_state, formatTime(positionMillis - seekableStartMillis), formatTime(range))
 
@@ -389,6 +410,21 @@ fun SeekBar(
             }
             // why: a bookmark is a thin tick taller than the track, so it reads on any chapter span and under the played colour
             if (enabled && !compact) {
+                if (loopStartMillis != null && loopEndMillis != null && loopEndMillis > loopStartMillis) {
+                    val xA = frac(loopStartMillis) * w
+                    val xB = frac(loopEndMillis) * w
+                    val bandH = 6.dp.toPx()
+                    drawRoundRect(
+                        loopColor.copy(alpha = 0.55f),
+                        Offset(xA, size.height / 2 - bandH / 2),
+                        Size((xB - xA).coerceAtLeast(2.dp.toPx()), bandH),
+                        CornerRadius(bandH / 2),
+                    )
+                }
+                listOfNotNull(loopStartMillis, loopEndMillis?.takeIf { loopStartMillis == null || it > loopStartMillis }).forEach { pos ->
+                    val x = frac(pos) * w
+                    drawRoundRect(loopColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
+                }
                 marks.forEach {
                     val x = frac(it) * w
                     drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))

@@ -46,6 +46,10 @@
     <string name="playback_audio_original">Original</string>
     <string name="gestures_double_tap">Toque duplo para avançar e voltar</string>
     <string name="gestures_double_tap_hint">Toque duas vezes na metade esquerda ou direita do vídeo para voltar ou avançar 10 s</string>
+    <string name="gestures_hold_speed">Segurar para acelerar</string>
+    <string name="gestures_hold_speed_hint">Mantenha pressionado o vídeo para reproduzir em 2× até soltar</string>
+    <string name="gestures_pinch_zoom">Pinça para ajustar zoom</string>
+    <string name="gestures_pinch_zoom_hint">Faça gesto de pinça no vídeo para alternar entre Ajustar e Preencher</string>
     <string name="playback_skip_silence">Pular silêncio</string>
     <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop vale só para áudio sem vídeo.</string>
     <string name="playback_keep_awake">Manter ativo durante a reprodução</string>

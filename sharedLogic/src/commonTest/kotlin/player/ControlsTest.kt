@@ -68,9 +68,21 @@ class ControlsTest {
 
     @Test fun speedLabels() {
         assertEquals("1×", speedLabel(1f))
+        assertEquals("1.15×", speedLabel(1.15f))
         assertEquals("1.25×", speedLabel(1.25f))
+        assertEquals("1.5×", speedLabel(1.5f))
         assertEquals("2×", speedLabel(2f))
         assertEquals("1.25×", controlState(np, s.copy(speed = 1.25f)).speedLabel)
+    }
+
+    @Test fun scaleBoostAndSubtitleDelayCarryThroughControlState() {
+        val c = controlState(
+            np,
+            s.copy(videoScaleMode = VideoScaleMode.CROP, volumeBoost = 1.5f, subtitleDelayMillis = -750L),
+        )
+        assertEquals(VideoScaleMode.CROP, c.videoScaleMode)
+        assertEquals(1.5f, c.volumeBoost)
+        assertEquals(-750L, c.subtitleDelayMillis)
     }
 
     @Test fun volumeAndMuted() {

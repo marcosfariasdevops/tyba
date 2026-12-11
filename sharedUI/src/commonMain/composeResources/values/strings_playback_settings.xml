@@ -46,6 +46,10 @@
     <string name="playback_audio_original">Original</string>
     <string name="gestures_double_tap">Double-tap to seek</string>
     <string name="gestures_double_tap_hint">Double-tap the left or right half of the video to go back or forward 10 s</string>
+    <string name="gestures_hold_speed">Hold to speed up</string>
+    <string name="gestures_hold_speed_hint">Press and hold on the video to play at 2× speed until released</string>
+    <string name="gestures_pinch_zoom">Pinch to zoom</string>
+    <string name="gestures_pinch_zoom_hint">Pinch on the video to switch between Fit and Fill</string>
     <string name="playback_skip_silence">Skip silence</string>
     <string name="playback_skip_silence_hint">Cuts quiet stretches. On desktop it applies to audio without video.</string>
     <string name="playback_keep_awake">Keep awake while playing</string>

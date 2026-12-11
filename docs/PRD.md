@@ -17,7 +17,7 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 
 ### Platforms
 - Android 10+ (API 29): bottom nav on phones and portrait tablets, navigation rail on landscape tablets; Settings can pin either layout.
-- Player touch gestures, each switchable in Settings > Watching & listening > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s.
+- Player touch gestures, each switchable in Settings > Watching & listening > Gestures: swipe up for fullscreen, swipe down to leave it (middle third in fullscreen) or, outside fullscreen, to shrink to the mini-player, drag the left third of the fullscreen video for brightness and the right third for volume (app only or system on Android, ADR 0044), double-tap the left or right half to go back or forward 10 s, hold on the video to play faster, and pinch to zoom between Fit and Fill.
 - Desktop (Linux, Windows, macOS): navigation rail plus a side panel, keyboard shortcuts for the app and the player, listed by `?` ([navigation](navigation.md)).
 - Three destinations on every size (Feed, Library, Browse), with Settings on the rail or behind a gear on phones. Subscriptions is a sub-screen of Feed, opened from its top bar. ([navigation](navigation.md))
 - Out of v1: Android TV, iOS.
@@ -66,12 +66,12 @@ A content aggregator for **video, live, podcasts, comics and books** (manga, web
 
 ### Player
 Media3 on Android, libmpv on desktop (vlcj as fallback, [ADR 0001](adr/0001-stack.md)). The target feature set matches FreeTube's player:
-- quality and audio-track picker
+- quality and audio-track picker, video scale mode (Fit, Fill / Crop, Stretch), volume boost up to 200%, subtitle styling (size and background opacity) and subtitle delay
 - chapters on the seek bar, and a frame preview over its buffered part ([ADR 0132](adr/0132-seek-bar-frames-from-the-buffer.md), [0143](adr/0143-android-seek-bar-frames-from-hls-and-dash-segments.md))
 - skip segments (a "segment provider" extension hook, plus built-in SponsorBlock, [ADR 0007](adr/0007-third-party-integrations.md), and AniSkip for anime, [ADR 0118](adr/0118-aniskip-read-only-opt-in.md))
 - DeArrow titles and thumbnails ([ADR 0007](adr/0007-third-party-integrations.md))
 - Return YouTube Dislike counts ([ADR 0008](adr/0008-return-youtube-dislike.md))
-- speed, resume position (an item shorter than 5 min, or left past 90 % of its length, starts over), a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows
+- fine speed control (`0.25×`–`3×` in `0.05×` steps) and hold-to-speed, A–B loop, lock controls, remaining and speed-adjusted finish time, resume position (an item shorter than 5 min, or left past 90 % of its length, starts over), a persisted queue that keeps played items dimmed above the current one (up to 50), with a snackbar and a Library nav bounce when something is added; a video above one scrolling page of details and comments, with a side panel of Chapters, Up next (the source's suggestions, tap to play, no autoplay) and Queue tabs beside it on two-pane windows and as a bottom sheet under the video on one-pane windows; adaptive Material 3 Expressive player controls with a side sheet (medium/expanded) or bottom sheet (compact) in fullscreen and theater modes ([ADR 0160](adr/0160-material3-expressive-player-controls.md))
 - background audio, PiP (Android)
 - keyboard shortcuts, screenshot, theater/fullscreen, stats overlay
 
