@@ -34,5 +34,6 @@ Every size has the same three destinations: Feed, Library and Browse ([navigatio
 
 - The Windows and macOS packages are not signed or notarized, so the system warns the first time one opens.
 - Windows and macOS run the same desktop app and are tested less than Android and Linux; [State](../STATE.md) lists what is unverified there.
+- The Windows 10 minimum is a promise, not a check: the `.msi` and the launcher do not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle.
 - On GNOME without a tray extension there is no tray, so minimizing when the window closes only minimizes it.
