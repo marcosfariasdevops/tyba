@@ -12,6 +12,7 @@ public class Fb2Book(public val document: BookDocument, public val images: Map<S
 
 private const val IMAGE_PREFIX = "fb2:"
 private const val MAX_DEPTH = 64
+private const val TOC_TITLE_MAX = 60
 private const val ENCODING_SCAN = 200
 private val encodingDeclaration = Regex("""encoding\s*=\s*["']([A-Za-z0-9._:-]+)["']""")
 private val INLINE_TAGS = mapOf("emphasis" to "em", "strong" to "strong", "strikethrough" to "s", "sub" to "sub", "sup" to "sup", "code" to "code")
@@ -194,7 +195,9 @@ public fun readFb2(bytes: ByteArray): Fb2Book {
 }
 
 private fun read(bytes: ByteArray): Fb2Book {
-    val xml = String(bytes, charsetOf(bytes)).trimStart(Char(0xFEFF))
+    val utf16 = bytes.size >= 2 && ((bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) || (bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()))
+    // why: a UTF-16 file cannot be searched for its encoding declaration as bytes, so its byte order mark decides
+    val xml = (if (utf16) decodeText(bytes) else String(bytes, charsetOf(bytes))).trimStart(Char(0xFEFF))
     val root = Ksoup.parse(xml, parser = Parser.xmlParser()).getAllElements().firstOrNull { it.local() == "fictionbook" } ?: throw broken("not a FictionBook document")
     val bodies = root.kids("body")
     if (bodies.isEmpty()) throw broken("no body")
@@ -237,5 +240,11 @@ private fun read(bytes: ByteArray): Fb2Book {
     val title = info?.kids("book-title")?.firstOrNull()?.plain()?.takeIf { it.isNotEmpty() } ?: "Untitled"
     val language = info?.kids("lang")?.firstOrNull()?.plain()?.takeIf { it.isNotEmpty() }
     val used = binaries.filterKeys { k -> chapters.any { c -> c.blocks.any { it is Block.Image && it.src == k } } }
+    // why: a book whose sections have no titles still gets a table of contents, named by the first words of each chapter
+    if (toc.isEmpty()) {
+        specs.forEachIndexed { i, s ->
+            if (s.depth == 1) toc += TocEntry(s.title ?: chapters[i].blocks.firstOrNull { it.text.isNotBlank() }?.text?.take(TOC_TITLE_MAX) ?: "Chapter ${toc.size + 1}", i)
+        }
+    }
     return Fb2Book(BookDocument(title, authors, language, description, chapters, toc), used)
 }
