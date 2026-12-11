@@ -33,6 +33,16 @@ class BookSearchTest {
         }
     }
 
+    @Test fun aSnippetKeepsWholeSurrogatePairsAtItsEdges() = runTest {
+        val text = "😀" + "a".repeat(39) + "🔎" + "b".repeat(39) + "😀"
+        val doc = BookDocument("Book", chapters = listOf(BookChapter("c", null, listOf(Block.Preformatted(text)))))
+
+        val hit = doc.searchBook("🔎").chapters.single().matches.single()
+
+        assertEquals(text, hit.snippet)
+        assertEquals("🔎", hit.snippet.substring(hit.matchStart, hit.matchEnd))
+    }
+
     @Test fun boundsSnippetsAndReportsOnlyWhenResultsWereOmitted() = runTest {
         val content = "x".repeat(100) + " needle " + "y".repeat(100) + " needle"
         val doc = BookDocument("Book", chapters = listOf(BookChapter("c", null, listOf(Block.Preformatted(content)))))
