@@ -114,6 +114,60 @@ jobs:
           path: ${{ runner.temp }}/tyba-nightly
           key: nightly-release-builds-${{ github.run_id }}
 
+  # why: the arm64 Flatpak builds on GitHub's arm64 runner, which the x64 release-builds job cannot reach, so a break in it fails a night
+  # and not a release (ADR 0163). Its own state, so the x64 job passing does not mark this one. By hand it also keeps the bundle, to try it
+  # on a real aarch64 machine before a release.
+  flatpak-arm64:
+    if: ${{ github.event_name != 'workflow_dispatch' || contains(github.event.inputs.jobs, 'release-builds') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    container:
+      image: registry.fedoraproject.org/fedora:45@sha256:e211ec1185709f42dadf927dafd2bc672923511c7367c6747975f76878fb71e3
+      options: --privileged
+    env:
+      JAVA_HOME: /usr/lib/jvm/java-25-openjdk
+      ANDROID_HOME: /opt/android-sdk
+      FLATPAK_BUILDER: flatpak-builder
+    steps:
+      - name: tools
+        run: |
+          dnf install -y -q flatpak flatpak-builder java-25-openjdk-devel java-25-openjdk-jmods git dbus-daemon xz bzip2 elfutils patch unzip curl jq gh >/dev/null
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
+          # why: nightly.sh compares the commit a job last passed with this one
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-flatpak-arm64-${{ github.run_id }}
+          restore-keys: nightly-flatpak-arm64-
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed flatpak-arm64 androidApp desktopApp | tee -a "$GITHUB_OUTPUT"
+      - if: ${{ steps.changed.outputs.run == 'true' }}
+        uses: ./.github/actions/flatpak
+        with:
+          arch: arm64
+      - name: passed
+        if: ${{ steps.changed.outputs.run == 'true' }}
+        run: sh scripts/ci/nightly.sh passed flatpak-arm64
+      - name: bundle
+        if: ${{ github.event_name == 'workflow_dispatch' && steps.changed.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tyba-linux-arm64-flatpak
+          path: dist/*.flatpak
+          retention-days: 7
+      # why: a failed build must not lose what the others recorded, so the state is saved whatever the result
+      - if: ${{ always() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-flatpak-arm64-${{ github.run_id }}
+
   # why: the budget bounds it: it runs the groups whose sources changed, the one tried longest ago first, and leaves the groups that do
   # not fit in PIT_BUDGET_MINUTES for the next night
   pitest:
