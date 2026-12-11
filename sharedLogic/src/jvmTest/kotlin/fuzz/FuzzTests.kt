@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import com.code_intelligence.jazzer.junit.FuzzTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readFb2
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
@@ -107,5 +108,12 @@ class ParseEpubPackageFuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun readEpubPackage(data: FuzzedDataProvider) {
         rejecting(BookRejected::class) { readEpubPackage(data.consumeRemainingAsBytes()).use { p -> p.spine.forEach { p.text(it) } } }
+    }
+}
+
+class ParseFb2FuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun readFb2(data: FuzzedDataProvider) {
+        rejecting(BookRejected::class) { readFb2(data.consumeRemainingAsBytes()) }
     }
 }
