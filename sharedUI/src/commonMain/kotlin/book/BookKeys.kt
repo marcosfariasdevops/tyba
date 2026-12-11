@@ -24,6 +24,7 @@ internal enum class BookKeyAction {
     TOGGLE_FULLSCREEN,
     TOGGLE_TOC,
     TOGGLE_SETTINGS,
+    TOGGLE_BOOKMARK,
     CYCLE_SPREAD,
     TOGGLE_CHROME,
     JUMP_BACK,
@@ -56,6 +57,7 @@ internal fun bookKeyAction(key: Key, ctrl: Boolean, shift: Boolean, alt: Boolean
         Key.F11, Key.F -> BookKeyAction.TOGGLE_FULLSCREEN
         Key.T -> BookKeyAction.TOGGLE_TOC
         Key.S -> BookKeyAction.TOGGLE_SETTINGS
+        Key.B -> BookKeyAction.TOGGLE_BOOKMARK
         Key.D -> BookKeyAction.CYCLE_SPREAD
         Key.M, Key.Enter, Key.NumPadEnter -> BookKeyAction.TOGGLE_CHROME
         Key.Backspace -> BookKeyAction.JUMP_BACK
