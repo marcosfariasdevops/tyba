@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -44,19 +49,37 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_page
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_spread
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_enter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_exit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_next_chapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_previous_chapter
 import org.jetbrains.compose.resources.stringResource
+
+private const val STATUS_ALPHA = 0.6f
 
 /** The share of [length] that [offset] has read, 0 to 100. */
 internal fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (ADR 0050 overlays, ADR 0124): back, the work and the chapter. */
+/** The top bar over a book (ADR 0050 overlays, ADR 0124, ADR 0162): back, the work and the chapter, jump-back and fullscreen. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BookTopBar(workTitle: String, chapterTitle: String?, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BookTopBar(
+    workTitle: String,
+    chapterTitle: String?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    canJumpBack: Boolean = false,
+    onJumpBack: () -> Unit = {},
+    fullscreen: Boolean = false,
+    onFullscreen: (() -> Unit)? = null,
+) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(modifier.fillMaxWidth().background(bar).testTag("book-top-bar")) {
         WindowButtonStrip()
@@ -70,6 +93,19 @@ internal fun BookTopBar(workTitle: String, chapterTitle: String?, onClose: () ->
                 }
             },
             navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.reader_close), onClose) },
+            actions = {
+                if (canJumpBack) {
+                    IconAction(Icons.AutoMirrored.Filled.Undo, stringResource(Res.string.book_jump_back), onJumpBack, Modifier.testTag("book-jump-back"))
+                }
+                if (onFullscreen != null) {
+                    IconAction(
+                        if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                        stringResource(if (fullscreen) Res.string.reader_fullscreen_exit else Res.string.reader_fullscreen_enter),
+                        onFullscreen,
+                        Modifier.testTag("book-fullscreen"),
+                    )
+                }
+            },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         )
@@ -77,17 +113,37 @@ internal fun BookTopBar(workTitle: String, chapterTitle: String?, onClose: () ->
 }
 
 /**
- * The bottom bar over a book: a slider over the whole entry, [offset] of [length] characters, and the percent read. Letting go of the slider calls
- * [onSeek] with the text offset it stopped at. [rtl] runs the slider right to left, as the pages turn. Contents shows when there is [onToc].
+ * The bottom bar over a book: previous/next chapter, a slider over the whole entry, [offset] of [length] characters, and the percent read.
+ * Letting go of the slider calls [onSeek] with the text offset it stopped at. [rtl] runs the slider and chapter buttons right to left, as the pages turn.
+ * Contents shows when there is [onToc].
  */
 @Composable
-internal fun BookBottomBar(offset: Int, length: Int, rtl: Boolean, onSeek: (Int) -> Unit, onToc: (() -> Unit)?, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+internal fun BookBottomBar(
+    offset: Int,
+    length: Int,
+    rtl: Boolean,
+    onSeek: (Int) -> Unit,
+    onToc: (() -> Unit)?,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPreviousChapter: (() -> Unit)? = null,
+    onNextChapter: (() -> Unit)? = null,
+) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Surface(color = bar, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.fillMaxWidth().testTag("book-bottom-bar")) {
         Row(
-            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = Spacing.md).heightIn(min = 64.dp),
+            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = Spacing.sm).heightIn(min = 64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // why: right to left, the next chapter lies to the left, matching the slider and tap zones
+            val left = if (rtl) onNextChapter else onPreviousChapter
+            val right = if (rtl) onPreviousChapter else onNextChapter
+            IconAction(
+                Icons.Default.SkipPrevious,
+                stringResource(if (rtl) Res.string.reader_next_chapter else Res.string.reader_previous_chapter),
+                { left?.invoke() },
+                enabled = left != null,
+            )
             var dragging by remember { mutableStateOf<Float?>(null) }
             val shown = dragging?.toInt() ?: offset
             val label = stringResource(Res.string.book_row_percent, bookPercent(shown, length))
@@ -101,12 +157,63 @@ internal fun BookBottomBar(offset: Int, length: Int, rtl: Boolean, onSeek: (Int)
                     },
                     valueRange = 0f..length.coerceAtLeast(1).toFloat(),
                     enabled = length > 0,
-                    modifier = Modifier.weight(1f).semantics { contentDescription = label }.testTag("book-slider"),
+                    modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs).semantics { contentDescription = label }.testTag("book-slider"),
                 )
             }
-            Text(label, Modifier.padding(start = Spacing.sm).widthIn(min = 48.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            Text(label, Modifier.padding(horizontal = Spacing.xs).widthIn(min = 44.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
+            IconAction(
+                Icons.Default.SkipNext,
+                stringResource(if (rtl) Res.string.reader_previous_chapter else Res.string.reader_next_chapter),
+                { right?.invoke() },
+                enabled = right != null,
+            )
             if (onToc != null) IconAction(Icons.AutoMirrored.Filled.List, stringResource(Res.string.book_toc), onToc)
             IconAction(Icons.Default.Tune, stringResource(Res.string.book_settings), onSettings)
         }
+    }
+}
+
+/** Subtle status footer drawn while the reader bars are hidden (ADR 0162). */
+@Composable
+internal fun BookStatusBar(
+    chapterTitle: String?,
+    pageRange: Pair<Int, Int>?,
+    totalPages: Int,
+    percent: Int,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val progress = when {
+        pageRange != null && totalPages > 0 && pageRange.first == pageRange.second ->
+            stringResource(Res.string.book_status_page, pageRange.first, totalPages, percent)
+
+        pageRange != null && totalPages > 0 ->
+            stringResource(Res.string.book_status_spread, pageRange.first, pageRange.second, totalPages, percent)
+
+        else -> stringResource(Res.string.book_row_percent, percent)
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .heightIn(min = BookStatusBarHeight)
+            .padding(horizontal = Spacing.md)
+            .testTag("book-status-bar"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            chapterTitle.orEmpty(),
+            Modifier.weight(1f).padding(end = Spacing.sm),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor.copy(alpha = STATUS_ALPHA),
+        )
+        Text(
+            progress,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor.copy(alpha = STATUS_ALPHA),
+        )
     }
 }

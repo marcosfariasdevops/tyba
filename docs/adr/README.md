@@ -165,3 +165,4 @@ Each record says what was decided and why. A later record that changes one says 
 | [0159](0159-floating-player-hud-and-fullscreen-drawer.md) | Floating player HUD capsule and fullscreen/theater side drawer | Superseded |
 | [0160](0160-material3-expressive-player-controls.md) | Adaptive Material Design 3 Expressive player controls | Accepted |
 | [0161](0161-pokuar-media-graph-amendments.md) | Amend 0072 for pokuar: CC0 seed sources, provenance, lookup, sign-in and private tracker | Accepted |
+| [0162](0162-ebook-reader-spreads-typography-and-controls.md) | Ebook reader dual-page spreads, bundled fonts, fine typography, themes and controls | Accepted |

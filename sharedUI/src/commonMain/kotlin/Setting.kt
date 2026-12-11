@@ -1,10 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignmentPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFontPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMarginsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPagesPerScreenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
@@ -144,12 +149,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_explore
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_feed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.autoload_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_alignment
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_column_width
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_defaults_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_flow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_font
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_line_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_margins
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_paragraph_spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_size
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_bar_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_theme
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_headers_hint
@@ -553,11 +563,16 @@ internal class Setting private constructor(
         val readerFullscreen = add(SettingsSection.READER_DISPLAY, Res.string.reader_fullscreen, Res.string.reader_fullscreen_hint, pref = ReaderFullscreenPref)
         val readerBooks = add(SettingsSection.READER_BOOKS, Res.string.reader_section_books, help = Res.string.book_defaults_hint)
         val bookFlow = add(SettingsSection.READER_BOOKS, Res.string.book_flow, pref = BookFlowPref)
+        val bookPagesPerScreen = add(SettingsSection.READER_BOOKS, Res.string.reader_per_screen, pref = BookPagesPerScreenPref)
         val bookFont = add(SettingsSection.READER_BOOKS, Res.string.book_font, pref = BookFontPref)
         val bookSize = add(SettingsSection.READER_BOOKS, Res.string.book_size, pref = BookTextSizePref)
+        val bookAlignment = add(SettingsSection.READER_BOOKS, Res.string.book_alignment, pref = BookAlignmentPref)
         val bookLineSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_line_spacing, pref = BookLineSpacingPref)
+        val bookParagraphSpacing = add(SettingsSection.READER_BOOKS, Res.string.book_paragraph_spacing, pref = BookParagraphSpacingPref)
         val bookMargins = add(SettingsSection.READER_BOOKS, Res.string.book_margins, pref = BookMarginsPref)
+        val bookColumnWidth = add(SettingsSection.READER_BOOKS, Res.string.book_column_width, pref = BookColumnWidthPref)
         val bookTheme = add(SettingsSection.READER_BOOKS, Res.string.book_theme, pref = BookThemePref)
+        val bookStatusBar = add(SettingsSection.READER_BOOKS, Res.string.book_status_bar, Res.string.book_status_bar_hint, pref = BookStatusBarPref)
 
         val langTitle = add(SettingsSection.LANGUAGE, Res.string.lang_title, Res.string.lang_hint)
         val playbackAudio = add(SettingsSection.AUDIO, Res.string.playback_audio, Res.string.playback_audio_hint)

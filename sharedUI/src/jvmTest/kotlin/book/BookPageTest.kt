@@ -15,18 +15,22 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookAlignment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookColumnWidth
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFont
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookLineSpacing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookMargins
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPageSlice
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSize
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTheme
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
@@ -56,8 +60,8 @@ class BookPageTest {
 
     private fun chapterOf(vararg blocks: Block) = BookChapter("c.xhtml", null, blocks.toList())
 
-    private fun measure(setup: Setup, chapter: BookChapter): List<MeasuredBlock> {
-        val widthPx = bookColumnWidthPx((widthDp * setup.density.density).toInt(), setup.style, setup.density)
+    private fun measure(setup: Setup, chapter: BookChapter, spread: Boolean = false): List<MeasuredBlock> {
+        val widthPx = bookColumnWidthPx((widthDp * setup.density.density).toInt(), setup.style, setup.density, spread)
         return measureChapter(chapter, setup.style, setup.measurer, widthPx, heightDp * setup.density.density, setup.density)
     }
 
@@ -69,7 +73,7 @@ class BookPageTest {
     private fun androidx.compose.ui.test.ComposeUiTest.withSetup(block: (Setup) -> Unit) {
         var setup: Setup? = null
         setContent {
-            val style = bookStyle(BookFont.SERIF, BookTextSize.M, BookLineSpacing.NORMAL, BookMargins.NARROW, BookTheme.LIGHT)
+            val style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NARROW, BookTheme.LIGHT)
             setup = Setup(style, rememberTextMeasurer(), LocalDensity.current)
         }
         waitForIdle()
@@ -132,7 +136,7 @@ class BookPageTest {
             setContent { Host(openWithImage(), chapter, measured, paginate(measured, 10_000f).single(), setup.style) { opened += it } }
             // why: a touch lands on a glyph only at a pixel the layout decides; the click handler is the annotation's listener, so the test calls that listener from the semantics text
             val text = onNodeWithText("here", substring = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
-            val link = text.getLinkAnnotations(0, text.length).single().item as androidx.compose.ui.text.LinkAnnotation.Clickable
+            val link = text.getLinkAnnotations(0, text.length).single().item as LinkAnnotation.Clickable
             link.linkInteractionListener?.onClick(link)
             assertEquals(listOf("c2.xhtml#n1"), opened)
         }
@@ -149,12 +153,75 @@ class BookPageTest {
         }
     }
 
-    @Test fun theSepiaThemeUsesTheSepiaPaper() = runComposeUiTest {
-        var style: BookStyle? = null
-        setContent { style = bookStyle(BookFont.SANS, BookTextSize.L, BookLineSpacing.LOOSE, BookMargins.WIDE, BookTheme.SEPIA) }
+    @Test fun themesUseTheirPaperAndInk() = runComposeUiTest {
+        val styles = mutableMapOf<BookTheme, BookStyle>()
+        setContent {
+            for (theme in BookTheme.entries) {
+                styles[theme] = bookStyle(
+                    BookFont.SANS,
+                    20,
+                    BookLineSpacing.LOOSE,
+                    BookMargins.WIDE,
+                    theme,
+                    BookAlignment.JUSTIFIED,
+                    BookParagraphSpacing.LOOSE,
+                    BookColumnWidth.WIDE,
+                )
+            }
+        }
         waitForIdle()
-        assertEquals(SepiaPaper, style?.background)
-        assertEquals(SepiaInk, style?.content)
-        assertEquals(48.dp, style?.margin)
+        assertEquals(SepiaPaper, styles[BookTheme.SEPIA]?.background)
+        assertEquals(SepiaInk, styles[BookTheme.SEPIA]?.content)
+        assertEquals(CreamPaper, styles[BookTheme.CREAM]?.background)
+        assertEquals(CreamInk, styles[BookTheme.CREAM]?.content)
+        assertEquals(SlatePaper, styles[BookTheme.SLATE]?.background)
+        assertEquals(SlateInk, styles[BookTheme.SLATE]?.content)
+        assertEquals(BlackPaper, styles[BookTheme.BLACK]?.background)
+        assertEquals(BlackInk, styles[BookTheme.BLACK]?.content)
+        assertEquals(48.dp, styles[BookTheme.SEPIA]?.margin)
+        assertEquals(820.dp, styles[BookTheme.SEPIA]?.maxColumn)
+        assertEquals(TextAlign.Justify, styles[BookTheme.SEPIA]?.body?.textAlign)
+    }
+
+    @Test fun bundledFontsLoadAndMeasureCleanly() = runComposeUiTest {
+        val chapter = chapterOf(p("Typography sample with regular, bold and italic words."))
+        val measured = mutableMapOf<BookFont, List<MeasuredBlock>>()
+        setContent {
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            for (font in BookFont.entries) {
+                val style = bookStyle(font, 18, BookLineSpacing.NORMAL, BookMargins.NORMAL, BookTheme.LIGHT)
+                measured[font] = measureChapter(chapter, style, measurer, 300, 400f, density)
+            }
+        }
+        waitForIdle()
+        for (font in BookFont.entries) {
+            assertTrue(measured.getValue(font).single().lineBottoms.isNotEmpty(), "$font should measure at least one line")
+        }
+    }
+
+    @Test fun spreadPageDrawsTwoSlicesSideBySide() = runComposeUiTest {
+        val spreadWidth = 900
+        val chapter = chapterOf(p("Left-slot-text"), p("Right-slot-text"))
+        var setup: Setup? = null
+        setContent {
+            val style = bookStyle(BookFont.SERIF, 18, BookLineSpacing.NORMAL, BookMargins.NARROW, BookTheme.LIGHT)
+            setup = Setup(style, rememberTextMeasurer(), LocalDensity.current)
+        }
+        waitForIdle()
+        val s = checkNotNull(setup)
+        val widthPx = bookColumnWidthPx((spreadWidth * s.density.density).toInt(), s.style, s.density, spread = true)
+        val measured = measureChapter(chapter, s.style, s.measurer, widthPx, heightDp * s.density.density, s.density)
+        val leftSlice = BookPageSlice(PageMark(0, 0), PageMark(1, 0))
+        val rightSlice = BookPageSlice(PageMark(1, 0), PageMark(2, 0))
+        setContent {
+            Box(Modifier.size(spreadWidth.dp, heightDp.dp)) {
+                BookSpreadPage(openWithImage(), chapter, measured, leftSlice, rightSlice, s.style, {})
+            }
+        }
+        waitForIdle()
+        val leftNode = onNodeWithText("Left-slot-text").fetchSemanticsNode()
+        val rightNode = onNodeWithText("Right-slot-text").fetchSemanticsNode()
+        assertTrue(leftNode.positionInRoot.x < rightNode.positionInRoot.x, "left slice renders left of right slice")
     }
 }

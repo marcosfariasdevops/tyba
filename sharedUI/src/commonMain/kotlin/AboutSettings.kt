@@ -99,6 +99,11 @@ internal fun AboutSettings(shown: SettingsSection?) {
                 }
                 item { SectionHeader(stringResource(Res.string.about_assets)) }
                 item { SettingRow("country-flag-icons", "MIT", onClick = { uri.openWeb("https://github.com/catamphetamine/country-flag-icons") }) }
+                item { SettingRow("Literata", "SIL OFL 1.1", onClick = { uri.openWeb("https://github.com/googlefonts/literata") }) }
+                item { SettingRow("Source Serif 4", "SIL OFL 1.1", onClick = { uri.openWeb("https://github.com/adobe-fonts/source-serif") }) }
+                item { SettingRow("Inter", "SIL OFL 1.1", onClick = { uri.openWeb("https://github.com/rsms/inter") }) }
+                item { SettingRow("Atkinson Hyperlegible Next", "SIL OFL 1.1", onClick = { uri.openWeb("https://github.com/googlefonts/atkinson-hyperlegible-next") }) }
+                item { SettingRow("Lexend", "SIL OFL 1.1", onClick = { uri.openWeb("https://github.com/googlefonts/lexend") }) }
                 item { SectionHeader(stringResource(Res.string.about_gradle)) }
             })
         }

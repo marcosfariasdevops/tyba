@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.Block
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
@@ -11,9 +12,24 @@ import kotlin.math.min
 
 private const val PLACEHOLDER_RATIO = 2f / 3f
 
-/** The width of the text column inside a page [totalWidthPx] wide: at most the style's column, less the margins on both sides. */
-internal fun bookColumnWidthPx(totalWidthPx: Int, style: BookStyle, density: Density): Int = with(density) {
-    (min(totalWidthPx, style.maxColumn.roundToPx()) - 2 * style.margin.roundToPx()).coerceAtLeast(0)
+/** Space between the two columns in a dual-page spread (ADR 0162). */
+internal val BookSpreadGutter: Dp = 24.dp
+
+/** Height reserved at the bottom of paged mode for [BookStatusBar] when enabled. */
+internal val BookStatusBarHeight: Dp = 28.dp
+
+/** The width of one text column inside a page [totalWidthPx] wide: at most the style's column, less the margins on both sides. */
+internal fun bookColumnWidthPx(totalWidthPx: Int, style: BookStyle, density: Density, spread: Boolean = false): Int = with(density) {
+    val marginPx = style.margin.roundToPx()
+    val maxColPx = style.maxColumn.roundToPx()
+    if (!spread) {
+        (min(totalWidthPx, maxColPx) - 2 * marginPx).coerceAtLeast(1)
+    } else {
+        val gutterPx = BookSpreadGutter.roundToPx()
+        val spreadOuterPx = min(totalWidthPx, 2 * maxColPx + gutterPx)
+        val slotPx = ((spreadOuterPx - gutterPx) / 2).coerceAtLeast(1)
+        (slotPx - 2 * marginPx).coerceAtLeast(1)
+    }
 }
 
 /** The size an image is drawn at, in pixels: its own size when known and smaller than the column, else the column wide (3:2 when unknown), at most [maxHeightPx] tall. */
