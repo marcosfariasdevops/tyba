@@ -29,7 +29,7 @@ Prebuilt packages for every supported platform are published on [GitHub Releases
 | Platform | Needs | Architectures | UI |
 |---|---|---|---|
 | Android | 10 or later | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
-| Linux | Flatpak | x64 | Material 3 |
+| Linux | Flatpak | x64, arm64 | Material 3 |
 | Windows | 10 or later | x64 | Material 3 |
 | macOS | 11 or later | Apple silicon, Intel | Material 3 |
 
@@ -50,7 +50,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 | Platform | Package & Setup |
 |---|---|
-| Linux | `tyba-<version>-linux-x64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
+| Linux | `tyba-<version>-linux-x64.flatpak` or `tyba-<version>-linux-arm64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
 | Windows 10+ (x64) | `.msi` installer or portable `.zip` |
 | macOS 11+ | `.tar.gz` containing `Tyba.app` (`macos-arm64` for Apple Silicon or `macos-x64` for Intel). Playback requires Homebrew's mpv: `brew install mpv` |
 

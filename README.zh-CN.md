@@ -31,7 +31,7 @@
 | 平台 | 要求 | 架构 | 界面 |
 |---|---|---|---|
 | Android | 10 或更高 | arm64-v8a、armeabi-v7a、x86_64、x86 | Material 3 |
-| Linux | Flatpak | x64 | Material 3 |
+| Linux | Flatpak | x64, arm64 | Material 3 |
 | Windows | 10 或更高 | x64 | Material 3 |
 | macOS | 11 或更高 | Apple 芯片、Intel | Material 3 |
 
@@ -52,7 +52,7 @@
 
 | 平台 | 安装包与说明 |
 |---|---|
-| Linux | `tyba-<版本>-linux-x64.flatpak` — 使用 `flatpak install --user tyba-*.flatpak` 安装 |
+| Linux | `tyba-<版本>-linux-x64.flatpak` 或 `tyba-<版本>-linux-arm64.flatpak` — 使用 `flatpak install --user tyba-*.flatpak` 安装 |
 | Windows 10+（x64） | `.msi` 安装程序或便携版 `.zip` |
 | macOS 11+ | 包含 `Tyba.app` 的 `.tar.gz`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
 

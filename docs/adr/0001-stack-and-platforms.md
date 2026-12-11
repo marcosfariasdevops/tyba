@@ -8,7 +8,7 @@ The app has to run on Android and Linux, and must not be Electron or a web app. 
 ## Decision
 - One Compose Multiplatform UI in Material 3 for Android and the JVM desktop; no per-platform look.
 - The desktop player is libmpv, the Android player is Media3.
-- Linux ships as a sandboxed Flatpak with the narrowest permissions that work; tools that would escape the sandbox stay out.
+- Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions that work; tools that would escape the sandbox stay out.
 - Windows and macOS ship as unsigned portable packages built on Linux, without `jpackage`.
 - Android 10 is the minimum, so device-sync sockets can require TLS 1.3.
 - One pinned Temurin JDK everywhere.

@@ -1,0 +1,37 @@
+name: flatpak
+description: Builds the Flatpak bundle of the desktop app into dist/ (run after actions/checkout, inside the Fedora container the flatpak jobs use)
+
+inputs:
+  arch:
+    description: The architecture in the asset name, x64 or arm64; the runner decides what is built
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh, metainfo.sh)
+    - name: tags
+      shell: sh
+      run: git fetch -q --force --tags origin
+    - name: android-sdk
+      shell: sh
+      run: sh scripts/ci/android-sdk.sh
+    # why: flatpak does not run ./.github/actions/gradle, and with an empty cache Maven Central answers bursts with 429; Gradle's own
+    # 3 tries at 125 ms apart give up too soon. Giving the Kotlin daemon 4 GB also matches the other 16 GB runner jobs (#535)
+    - name: ci-properties
+      shell: sh
+      run: |
+        mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+        printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
+          'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
+          >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+    - name: bundle
+      shell: sh
+      env:
+        ARCH: ${{ inputs.arch }}
+      # why: flatpak-builder hard-links between its state dir and build/, so the state dir must be on the workspace's filesystem
+      run: |
+        export TYBA_FLATPAK_STATE="$PWD/build/flatpak-builder"
+        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        dbus-run-session sh scripts/package/flatpak.sh --bundle
+        mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-$ARCH.flatpak"

@@ -31,7 +31,7 @@ Os pacotes prontos para todas as plataformas suportadas ficam disponíveis nas [
 | Plataforma | Requisitos | Arquiteturas | Interface |
 |---|---|---|---|
 | Android | 10 ou superior | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
-| Linux | Flatpak | x64 | Material 3 |
+| Linux | Flatpak | x64, arm64 | Material 3 |
 | Windows | 10 ou superior | x64 | Material 3 |
 | macOS | 11 ou superior | Apple silicon, Intel | Material 3 |
 
@@ -52,7 +52,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 | Plataforma | Pacote e instalação |
 |---|---|
-| Linux | `tyba-<versão>-linux-x64.flatpak` — instale com `flatpak install --user tyba-*.flatpak` |
+| Linux | `tyba-<versão>-linux-x64.flatpak` ou `tyba-<versão>-linux-arm64.flatpak` — instale com `flatpak install --user tyba-*.flatpak` |
 | Windows 10+ (x64) | instalador `.msi` ou `.zip` portátil |
 | macOS 11+ | `.tar.gz` com o `Tyba.app` (`macos-arm64` para Apple Silicon ou `macos-x64` para Intel). A reprodução precisa do mpv do Homebrew: `brew install mpv` |
 

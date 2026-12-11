@@ -7,12 +7,12 @@ What Tyba runs on, how each build is made, and how the interface differs between
 | Platform | Needs | Architectures | Package | Player | Signed |
 |---|---|---|---|---|---|
 | Android | Android 10 (API 29) or later | arm64-v8a, armeabi-v7a, x86_64, x86 | `.apk`, universal or one per architecture | Media3 | Yes, with the key in a CI secret |
-| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
+| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
 | Windows | Windows 10 or later | x64 | `.msi` installer and portable `.zip` | libmpv, bundled | No |
 | macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.tar.gz` with `Tyba.app` | libmpv from Homebrew (`brew install mpv`) | No |
 
 - Every package comes from the `v*` tag pipeline (`.github/workflows/release.yml`) and is attached to the GitHub release; nothing is built by hand.
-- The Android APK and the Flatpak are built by their own jobs. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash; the `.msi` is built by `scripts/package/msi.sh`, and the macOS `Tyba.app` loads Homebrew's mpv.
+- The Android APK and the Flatpak are built by their own jobs, the Flatpak once per architecture on its own GitHub runner (`ubuntu-24.04` and `ubuntu-24.04-arm`) from the same multi-arch Fedora image, as `tyba-<version>-linux-<arch>.flatpak`. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash; the `.msi` is built by `scripts/package/msi.sh`, and the macOS `Tyba.app` loads Homebrew's mpv.
 - The desktop app runs on JDK 25 (the Temurin build named by `jdkBuild` in `desktopApp/build.gradle.kts`); building from source needs JDK 25 and the Android SDK ([README](../README.md)).
 - Updates: Android through Obtainium or the GitHub release; Linux, Windows and macOS by installing the new package. There is no in-app update, no Flathub or F-Droid listing yet, and the extensions index is checked daily ([PRD](PRD.md)).
 - Not supported: iOS and Android TV.
@@ -50,6 +50,7 @@ Every size has the same three destinations: Feed, Library and Browse ([ui](ui.md
 
 - The Windows and macOS packages are not signed or notarized, so the system warns the first time one opens.
 - Windows and macOS run the same desktop app and are tested less than Android and Linux; [State](../STATE.md) lists what is unverified there.
+- The arm64 Flatpak is built in CI but not yet run on real aarch64 hardware.
 - The Windows 10 minimum is a promise, not a check: the `.msi` and the launcher do not test the Windows version, and nothing here has been run on an older one.
 - macOS playback needs Homebrew's mpv, because there is no portable libmpv build for macOS to bundle.
 - On GNOME without a tray extension there is no tray, so minimizing when the window closes only minimizes it.

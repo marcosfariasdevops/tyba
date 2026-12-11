@@ -2,7 +2,7 @@ name: release
 
 # A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
 # gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs and the portable Windows and macOS
-# packages, and the flatpak job the Linux bundle.
+# packages, and the flatpak jobs the Linux bundles (x64 and arm64).
 on:
   push:
     tags: ['v*']
@@ -102,13 +102,22 @@ jobs:
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
 
   # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
-  # bubblewrap needs the privileged container, which GitHub's runners allow
+  # bubblewrap needs the privileged container, which GitHub's runners allow. The digest is a multi-arch index, so the arm64 runner pulls
+  # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages job
   flatpak:
     needs: gate
-    runs-on: ubuntu-24.04
+    name: flatpak-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
       contents: write
+    strategy:
+      # why: one architecture failing must not cancel the other, and a rerun of the failed job alone uploads its file
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
     container:
       image: registry.fedoraproject.org/fedora:45@sha256:e211ec1185709f42dadf927dafd2bc672923511c7367c6747975f76878fb71e3
       options: --privileged
@@ -127,26 +136,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh, metainfo.sh)
-      - name: tags
-        run: git fetch -q --force --tags origin
-      - name: android-sdk
-        run: sh scripts/ci/android-sdk.sh
-      # why: flatpak does not run ./.github/actions/gradle, and with an empty cache Maven Central answers bursts with 429; Gradle's own
-      # 3 tries at 125 ms apart give up too soon. Giving the Kotlin daemon 4 GB also matches the other 16 GB runner jobs (#535)
-      - name: ci-properties
-        run: |
-          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
-          printf '%s\n' systemProp.org.gradle.internal.repository.max.retries=8 systemProp.org.gradle.internal.repository.initial.backoff=2000 \
-            'kotlin.daemon.jvmargs=-Xmx4g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' \
-            >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
-      - name: linux
-        # why: flatpak-builder hard-links between its state dir and build/, so the state dir must be on the workspace's filesystem
-        run: |
-          export TYBA_FLATPAK_STATE="$PWD/build/flatpak-builder"
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          dbus-run-session sh scripts/package/flatpak.sh --bundle
-          mkdir -p dist && cp build/tyba.flatpak "dist/tyba-$(sh scripts/release/version.sh)-linux-x64.flatpak"
+      - uses: ./.github/actions/flatpak
+        with:
+          arch: ${{ matrix.arch }}
       - name: upload
         env:
           GH_TOKEN: ${{ github.token }}
