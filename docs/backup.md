@@ -41,10 +41,10 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - A forgotten password loses the file.
 
 ## Importing a Mihon backup
-- The app reads a Mihon `.tachibk` file (gzip protobuf) with its own reader; unknown fields are skipped and a file over 64 MiB unpacked is refused.
+- The app reads a Mihon `.tachibk` file (gzip protobuf) with its own reader; unknown fields are skipped and a file over 64 MiB unpacked (less where memory is small: an eighth of the heap) is refused.
 - A mapping step comes before anything is written:
   - each Mihon category goes to a personal tag, a tracking status or nowhere. A work's status is its first mapped category, else its tracker record's status, else In progress when it has read chapters, else Planned;
-  - sources map by address. With the user's consent at each import ("Fetch source list"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source are listed as not imported;
+  - sources map by address. With the user's consent at each import ("Fetch source lists"), each Mihon repo's index maps source ids to base URLs. The index is data only. A source's host goes to the installed extension whose manifest domains hold it, then by name, then the user picks or skips. Works of a skipped source are listed as not imported;
   - a work's series id comes from the extension's `resolveUrl` on the work's link; a work the extension does not claim is not imported;
   - "Follow new chapters" (on by default) subscribes every imported work without loading it;
   - the backup's extension repos are offered unticked and added through the normal repo check, only if they are Tyba repos.
@@ -54,4 +54,4 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - An extension without `resolveUrl` cannot take imported works.
 
 ## Decisions
-- [Backup](adr/0005-opt-in-integrations.md) explains the file design, merge default and encryption.
+- [Backup](adr/0008-backup.md) explains the file design, merge default and encryption.

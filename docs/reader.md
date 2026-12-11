@@ -50,10 +50,10 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ## Settings: defaults and per work
 
-- **Settings > Reader** holds the default of every reader setting; the reader sheet saves a change for that work only (`reader.work.<source>.<series>.<setting>`, synced) and "Use defaults" drops them. A chapter outside a series has no work, so its sheet sets the defaults. Chapters per group is global (set on the series page).
+- **Settings > Reading** holds the default of every reader setting; the reader sheet saves a change for that work only (`reader.work.<source>.<series>.<setting>`, synced) and "Use defaults" drops them. A chapter outside a series has no work, so its sheet sets the defaults. Chapters per group is global (set on the series page).
 - Comic tabs: **Reading** (mode, tap zones, skip read chapters, orientation, volume keys), **Layout** (page gap, pages per screen, fit, zoom start, first page alone, split wide pages, crop borders), **Display** (background, page number, grayscale, invert, dim, brightness, fullscreen).
 - **Brightness** is not a setting: the Display tab's slider calls `Levels.setBrightness`, the session level shared with the player (app only or system, per `device.player.systemBrightness`). It is held while a chapter is open and restored on leaving. The desktop cannot set the screen brightness, so the slider dims the pages (`Levels.videoDim`) and its hint says so. There is no drag gesture.
-- Book settings use the same pattern with `book.` keys and their own defaults in Settings > Reader > Books; comic settings are not shown for a book and the reverse.
+- Book settings use the same pattern with `book.` keys and their own defaults in Settings > Reading > Books; comic settings are not shown for a book and the reverse.
 
 ## Books
 
@@ -81,7 +81,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ### Book settings
 
-Defaults in Settings > Reader > Books, per work from the sheet (tabs **Text**, **Layout**, **Reading**):
+Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, **Layout**, **Reading**):
 
 | Key | Values |
 |---|---|

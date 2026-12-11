@@ -55,5 +55,5 @@ Any typed address can be tested too.
 - An item appears under every device that watched it; a history row keeps the device that wrote it last. Stats count each session under its own device. A removed device keeps its entries and chip, labelled with the name on its newest row.
 
 ## Decisions
-- [Device sync](adr/0005-opt-in-integrations.md) explains the peer-to-peer design, trust and the sync log.
-- [Backup](adr/0005-opt-in-integrations.md) covers the backup file, which sync does not use.
+- [Device sync](adr/0007-device-sync.md) explains the peer-to-peer design, trust and the sync log.
+- [Backup](adr/0008-backup.md) covers the backup file, which sync does not use.

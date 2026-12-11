@@ -3,7 +3,7 @@
 Status: accepted
 
 ## Context
-Followed things are varied: a creator has a main and a clips channel and streams elsewhere; a series has comic and novel adaptations; the same manga is published on two sources, each missing chapters. The user wants to join any of these into one view, including things they do not follow, and to share that knowledge, get suggestions and keep a tracker account. Existing catalogues cannot be the base: AniList forbids use as a data store, MyAnimeList licenses personal non-commercial use, no open dataset maps episodes to chapters, and Wikidata leaves out most online creators. The service must never learn which extensions and sources a user has.
+Followed things are varied: a creator has a main and a clips channel and streams elsewhere; a series has comic and novel adaptations; the same manga is published on two sources, each missing chapters. The user wants to join any of these into one view, including things they do not follow, and to share that knowledge, get suggestions and keep a tracker account. Existing catalogues cannot be the base: AniList forbids use as a data store, MyAnimeList licenses personal non-commercial use, no open dataset maps episodes to chapters, and Wikidata leaves out most online creators. A service must never learn which extensions and sources a user has.
 
 ## Decision
 ### Media links (local, always available)
@@ -17,26 +17,25 @@ Followed things are varied: a creator has a main and a clips channel and streams
 - Extensions can declare `Creator.externalIds` and `Series.externalIds` (schemes `youtube`, `twitch`, `mal`, `anilist`, `tmdb`, `tvdb`, `imdb`, `mangaupdates`, `isbn`, `wikidata`; normalised by the host), used locally and for hash lookups only.
 
 ### The service (`pokuar`, its own repository, optional)
-- The app is complete without an account or network. Signing in (Settings > Integrations) turns on suggestions, the tracker account and contributions, each switchable. The instance URL can be changed; nothing contacts the default instance until the user opts in. The PRD principle is "no required server".
-- **Catalogue.** Its own, populated by users, with full records: works with editions, seasons or volumes and numbered entries, titles per language, people and organisations with roles, online creators with platform accounts, typed relations (adaptation, sequel, prequel, spin-off, remake, same creator, clips channel), and **coverage** (entry ranges, such as E1 covers Ch. 1-3; filler marked). Edits are reviewed MusicBrainz-style with votes, auto-approval for trusted accounts, moderators, history and revert. Server code is AGPL; facts are CC0 with public dumps; covers and synopses keep their uploader's licence and stay out of the dumps. It seeds only from licence-compatible CC0 sources (Wikidata, MusicBrainz core, Discogs dumps, Open Library facts, BookBrainz core, national libraries). MyAnimeList, AniList, TMDB and IMDb ids are references only. Every value carries a source, and the user picks a preferred one (official, editorial, third party) shown beside a synopsis.
-- **What the app never sends:** extension, source or item ids, URLs of unofficial sources, history or watch sessions.
-- **Lookups** by canonical id send only a hash prefix of `SHA-256(scheme:id)` (length 4-6 hex digits, set by the server from catalogue size). The server returns every record under it, with relation summaries embedded so no follow-up reveals the id, and the app matches locally. Lookups are unauthenticated and background ones get jitter.
-- **Confirmed search** covers works with no canonical id: a prefilled, editable query on the user's tap, and the local mapping stays on the device.
-- **Suggestions** arrive as Suggested links with their evidence and are never applied on their own. Coverage enables cross-type Continue (for example, "the anime ended at Ch. 52: read from Ch. 53"). Proposals ("Send this link") send canonical ids, relation type and titles only, and go through review.
-- **Tracker.** Records are keyed by the service's work or abstract entry id, with the same fields as local tracking (scores 0-100), personal tags and lists, delta pull with tombstones and newer-update conflict resolution. Rows are end-to-end encrypted with a key held by the account (passkey PRF or passphrase, plus a recovery key) and re-keyed on entity merges. Only if the user opts in are anonymous public-score votes sent, with Privacy Pass tokens, per-work pseudonyms and delayed batches.
-- **Sign-in on any instance** uses OAuth dynamic client registration or a client-id metadata document. The Kotlin client is generated from the service's OpenAPI contract and published to the package registry.
+The app has no client for the service yet: no sign-in, hash lookup, contribution or account tracker exists in the code. Suggestions in the app come from local matching only. What the app commits to when the client is built:
+
+- The app stays complete without an account or network. Each service feature is switchable and off until the user signs in; the instance URL can be changed, and nothing contacts the default instance before opt-in (the PRD principle "no required server").
+- **Catalogue.** Its own, populated by users: works with editions and numbered entries, people, online creators, typed relations (adaptation, sequel, clips channel...) and **coverage** (which entries cover which, for cross-type Continue). Edits are reviewed with votes and history. Server code is AGPL, facts are CC0 with public dumps, and it seeds only from CC0-compatible sources. MyAnimeList, AniList, TMDB and IMDb ids are references only.
+- **Never sent:** extension, source or item ids, URLs of unofficial sources, history or watch sessions.
+- **Lookups** by canonical id send only a hash prefix of `SHA-256(scheme:id)` (4-6 hex digits, set by the server from catalogue size); the server returns every record under it and the app matches locally. Works with no canonical id use a **confirmed search**: a prefilled, editable query on the user's tap.
+- **Suggestions** arrive with their evidence and are never applied on their own. Proposals send canonical ids, relation type and titles only, and go through review.
+- **Tracker.** Records keyed by the service's work id, with the same fields as local tracking, delta pull with tombstones, rows end-to-end encrypted with an account-held key. Anonymous public-score votes are sent only on opt-in.
+- Sign-in works on any instance (OAuth dynamic client registration); the Kotlin client is generated from the service's OpenAPI contract.
 
 ## Alternatives
 - **Keep linked creators plus a separate linked work:** two pages, group paths, backup and sync shapes for one idea.
 - **Members must be followed:** forces following and muting what the user only glances at.
 - **Seed from AniList, MyAnimeList or TMDB, or use Wikidata as the catalogue:** forbidden or too sparse.
 - **Plain ids or automatic title search on follow:** tells the service exactly what is followed.
-- **Download the whole index, or move device sync to the account:** stale and large, or duplicates sync and puts every minute watched on a server.
 - **Plain server-side tracker rows:** the server could read histories.
-- **Map progress across an adaptation by hand:** no source of truth.
 
 ## Consequences
 - A user without the service loses nothing. Sources without canonical ids need one confirmed search per work.
-- The service is its own product with hosting, moderation and a privacy policy (LGPD, GDPR).
-- An empty catalogue means sparse early suggestions. An item in two media links can show copies from both.
+- The service is its own product with hosting, moderation and a privacy policy.
+- An item in two media links can show copies from both.
 - A change to media-link tables is a database version and backup format bump, and peers sync only at the same version.

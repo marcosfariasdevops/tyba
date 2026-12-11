@@ -8,7 +8,7 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 - The back arrow is on the top bar before the title and hides with the controls; in fullscreen it is the collapse arrow. Escape and the system back collapse the player.
 - Seek row: position (or the `Live` chip) on the left, total duration on the right; a tap on the right one toggles total and `-remaining · Ends at HH:MM` (adjusted for speed).
 - Medium and expanded bars have three zones: left (volume, chapter pill, active sleep timer), centre (Previous, -10 s, Play/Pause, +10 s, Next; skips hidden when live), right (captions, options, panel, PiP, fullscreen). Compact widths keep the transport over the video and a bottom pill with the seek row, indicators, panel, PiP and fullscreen; captions and options sit in the top bar.
-- Options is one surface: a `DropdownMenu` with a pointer and from 560dp, a `ModalBottomSheet` on touch and compact bars. Quality, Speed, Audio language, Comments and Sleep timer show their value and drill into a list in the same surface. Audio only, Skip silence, Normalize volume, Loop and Theater are switches that keep it open. Add bookmark, Screenshot and Stats run and close it. Theater also has the `t` shortcut.
+- Options is one surface: a `DropdownMenu` with a pointer on medium and expanded bars (600dp and up), a `ModalBottomSheet` on touch and compact bars. Quality, Speed, Audio language, Comments and Sleep timer show their value and drill into a list in the same surface. Audio only, Skip silence, Normalize volume, Loop and Theater are switches that keep it open. Add bookmark, Screenshot and Stats run and close it. Theater also has the `t` shortcut.
 - In fullscreen and theater, Options, Subtitles, Chapters and Queue (`ConnectedTabs`) open in an adaptive `surfaceContainer` panel: a docked side sheet from 600dp, a `ModalBottomSheet` below. Outside those modes the side panel lives in a `SupportingPaneScaffold`.
 - Video scale: Fit, Fill/Crop, Stretch, from Options, the expanded bar or a pinch (`Gesture.PINCH_ZOOM`).
 - Hold on the video (`Gesture.HOLD_SPEED`) plays at 2x (3x if already at least 2x) with a top-centre pill and restores the speed on release without changing the saved one.
@@ -16,7 +16,7 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 - Speed picker: a 0.05x slider from 0.25x to 3.0x, 0.05x steppers and preset chips.
 - A-B loop: set A, set B, clear, with markers and a highlighted range on the seek bar; reaching B seeks to A.
 - Volume boost 100% to 200% (`volume-max=200` in libmpv, `LoudnessEnhancer` in Media3).
-- Subtitle appearance: text scale 75% to 175%, background opacity 0% to 100%, delay -10 s to +10 s in libmpv and 0 to +10 s on Android (delayed cue emission).
+- Subtitle appearance: text scale 50% to 200% (chips 75% to 175%), background opacity 0% to 100% (65% by default), delay -10 s to +10 s in libmpv and 0 to +10 s on Android (delayed cue emission).
 
 ## Gestures
 
@@ -37,7 +37,7 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 ## Comments
 
 - Regular comments: an extension implements `comments(id, cursor, order?, source?)` returning `Page<Comment>` (API 1.18.0, no capability). A null cursor is the first page; a `Comment.repliesCursor` passed as cursor returns that comment's replies. `Comment` is `{id, text, author?, publishedAtMillis?, likes?, replies?, repliesCursor?, pinned, byCreator, hearted}`. Read-only. Pages load as the list nears its end, replies when expanded.
-- The order is one global synced setting, `player.commentOrder`: Most liked, Most recent, Hearted by creator. The host maps it to a source order (`newest` for Most recent, else `top`), passed only when `Manifest.commentSorts` lists it, else the first listed; a source with none gets nothing. The host sorts the loaded comments itself (stable, missing values last, pinned first); Hearted by creator filters the pages loaded so far.
+- The order is one global synced setting, `player.commentOrder`: Most liked, Most recent, Hearted by creator. The host maps it to a source order (`newest` for Most recent, else `top`), passed only when `Manifest.commentSorts` (API 1.21.0, overridable per `SourceSpec`) lists it, else the first listed; a source with none gets nothing. The host sorts the loaded comments itself (stable, missing values last, pinned first); Hearted by creator filters the pages loaded so far.
 - Time-synced comments (capability `timed-comments`, API 1.14.0): `timedComments(id, fromSeconds)` returns the comments in `[fromSeconds, untilSeconds)`; the host asks for the next window near `untilSeconds` and after a seek. The app draws them on both platforms, not as subtitles.
 - The Comments control has three modes: Off, Side panel (a list that follows playback) and Over the video (scrolling, top and bottom comments). `player.comments`, per device, default Side panel.
 
@@ -61,8 +61,9 @@ How playback, its controls, the video page, previews, gestures, comments, subtit
 
 ## Live rewind
 
-- A live HLS `Stream` may carry `sequence: SegmentSequence?` (API 1.19.0): `{pattern, oldest?}`, a regex with one group matching the media sequence number in each segment URL, meaning any number from `oldest` up to the playlist's own is a valid segment. A null `oldest` is found by bisection (about 12 one-byte requests) at the first seek before the playlist.
-- The host runs a loopback playlist proxy (one per playback, random port) that fetches the source playlist on each refresh and prepends older entries with the number swapped, starting a little before the playhead. mpv reads it from `127.0.0.1`, Media3 through a wrapping playlist parser. The seek window becomes `oldest` to the live edge. The extension runs no code per segment; if a source stops allowing it, only the extension stops setting `sequence`.
+- On the desktop, a live HLS stream without a separate audio track can be rewound. The engine reads the media playlist (following a master's first variant) and takes the window as the segment count times the mean segment length. The seek range is that window up to the live edge.
+- A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `demuxer-lavf-o=live_start_index=-N`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
+- Media3 (Android) plays a live stream with its default live configuration and has no rewind beyond what the playlist offers.
 
 ## Readers
 

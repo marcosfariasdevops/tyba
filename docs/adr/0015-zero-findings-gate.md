@@ -14,7 +14,7 @@ Every tool runs with its standard rule set, minus rules that are not about bugs,
 | Formatting | ktlint through Spotless, every standard rule, whole tree | Style drift |
 | Static analysis | detekt with type resolution and the Compose rules | Bugs (below) |
 | Static analysis | Android Lint, warnings as errors, `config/lint/lint.xml` | API levels against minSdk 29, manifest and resource errors |
-| Architecture | Konsist (`:testing`) | Module boundaries, package layout, no function that only forwards to a public `Pref`, no source code in the repo |
+| Architecture | Konsist (`:testing`) | Module layering, `sharedLogic` free of Compose, source directories without the package prefix, fakes only in `testing`, no mocking library, no function that only forwards to a public `Pref` |
 | Unit, flows, properties | kotlin.test, Turbine, kotest-property, fakes in `testing` | Logic, emissions, edge cases; no mocks |
 | UI | Compose `runComposeUiTest` | Screen behaviour, headless |
 | Visual | Roborazzi goldens at 411, 840 and 1440 dp, light and dark, 1% pixel tolerance | Layout regressions across the adaptive breakpoints |
