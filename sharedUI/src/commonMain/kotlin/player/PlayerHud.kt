@@ -382,7 +382,8 @@ internal fun HudBottomBar(
             .testTag("player-hud-bottom")
             .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(Unit) { detectTapGestures {} }
-            .padding(horizontal = if (narrow) Spacing.sm else Spacing.md, top = 28.dp, bottom = Spacing.xs),
+            .padding(horizontal = if (narrow) Spacing.sm else Spacing.md)
+            .padding(top = 28.dp, bottom = Spacing.xs),
     ) {
         HudSeekRow(
             n = n,

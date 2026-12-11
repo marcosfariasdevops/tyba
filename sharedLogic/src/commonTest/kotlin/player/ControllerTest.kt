@@ -1434,7 +1434,7 @@ class ControllerTest {
         c.setSubtitleBackgroundAlpha(0.85f)
         advanceUntilIdle()
         assertEquals(1.75f, e.state.value.volumeBoost)
-        assertEquals(SubtitleAppearance(1.5f, 0.85f), e.subtitleAppearance)
+        assertEquals(SubtitleAppearance(1.5f, 0.85f), e.lastSubtitleAppearance)
 
         c.setSubtitleDelay(50_000L)
         assertEquals(10_000L, e.state.value.subtitleDelayMillis)

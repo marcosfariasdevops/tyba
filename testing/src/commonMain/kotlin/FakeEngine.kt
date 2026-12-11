@@ -18,7 +18,8 @@ public class FakeEngine(
     public val seeks: MutableList<Long> = mutableListOf()
     public val frameSteps: MutableList<Boolean> = mutableListOf()
     public var cap: Int? = null
-    public var subtitleAppearance: SubtitleAppearance = SubtitleAppearance()
+    public var lastSubtitleAppearance: SubtitleAppearance = SubtitleAppearance()
+        private set
     private val silenceSkippedState = MutableStateFlow(false)
     private val volumeNormalizedState = MutableStateFlow(false)
     private val navigationState = MutableStateFlow(false to false)
@@ -94,7 +95,7 @@ public class FakeEngine(
     override fun setVolumeBoost(boost: Float) = state.update { it.copy(volumeBoost = boost) }
     override fun setSubtitleDelay(delayMillis: Long) = state.update { it.copy(subtitleDelayMillis = delayMillis) }
     override fun setSubtitleAppearance(appearance: SubtitleAppearance) {
-        subtitleAppearance = appearance
+        lastSubtitleAppearance = appearance
     }
     override fun release() {}
 }

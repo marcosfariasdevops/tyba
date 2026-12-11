@@ -407,7 +407,11 @@ internal fun SubtitleTuningSection(
 }
 
 internal fun formatDelaySeconds(delayMillis: Long): String {
-    val sign = if (delayMillis > 0L) "+" else if (delayMillis < 0L) "-" else ""
+    val sign = when {
+        delayMillis > 0L -> "+"
+        delayMillis < 0L -> "-"
+        else -> ""
+    }
     val hundredths = (abs(delayMillis) / 10L).toInt()
     val whole = hundredths / 100
     val frac = hundredths % 100

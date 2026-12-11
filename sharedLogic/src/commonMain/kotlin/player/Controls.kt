@@ -45,7 +45,7 @@ public fun speedLabel(speed: Float): String {
         frac % 10 == 0 -> "$whole.${frac / 10}"
         else -> "$whole.${frac.toString().padStart(2, '0')}"
     }
-    return "${formatted}×"
+    return "$formatted×"
 }
 
 /** The volume the controls show: 0 while muted. */
