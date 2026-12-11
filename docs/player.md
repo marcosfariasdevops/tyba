@@ -1,0 +1,74 @@
+# Player
+
+How playback, its controls, the video page, previews, gestures, comments, subtitles, live rewind and the readers' audio behave.
+
+## Controls
+
+- Edge-to-edge top and bottom gradient scrims (solid black under high contrast) host Material 3 Expressive controls: a `FilledIconButton` Play/Pause whose corners morph between circle and rounded square, tonal Previous/Next, a `secondaryContainer` chapter pill (it opens Chapters) and tonal status pills. The bottom bar leaves its overflow unclipped, so seek-bar frames, moment cards and comment heat draw above the track. Code: `PlayerHud.kt` in `sharedUI`.
+- The back arrow is on the top bar before the title and hides with the controls; in fullscreen it is the collapse arrow. Escape and the system back collapse the player.
+- Seek row: position (or the `Live` chip) on the left, total duration on the right; a tap on the right one toggles total and `-remaining · Ends at HH:MM` (adjusted for speed).
+- Medium and expanded bars have three zones: left (volume, chapter pill, active sleep timer), centre (Previous, -10 s, Play/Pause, +10 s, Next; skips hidden when live), right (captions, options, panel, PiP, fullscreen). Compact widths keep the transport over the video and a bottom pill with the seek row, indicators, panel, PiP and fullscreen; captions and options sit in the top bar.
+- Options is one surface: a `DropdownMenu` with a pointer and from 560dp, a `ModalBottomSheet` on touch and compact bars. Quality, Speed, Audio language, Comments and Sleep timer show their value and drill into a list in the same surface. Audio only, Skip silence, Normalize volume, Loop and Theater are switches that keep it open. Add bookmark, Screenshot and Stats run and close it. Theater also has the `t` shortcut.
+- In fullscreen and theater, Options, Subtitles, Chapters and Queue (`ConnectedTabs`) open in an adaptive `surfaceContainer` panel: a docked side sheet from 600dp, a `ModalBottomSheet` below. Outside those modes the side panel lives in a `SupportingPaneScaffold`.
+- Video scale: Fit, Fill/Crop, Stretch, from Options, the expanded bar or a pinch (`Gesture.PINCH_ZOOM`).
+- Hold on the video (`Gesture.HOLD_SPEED`) plays at 2x (3x if already at least 2x) with a top-centre pill and restores the speed on release without changing the saved one.
+- Lock: a top-bar button hides the overlay and ignores taps and drags; a tap shows a tonal Unlock button.
+- Speed picker: a 0.05x slider from 0.25x to 3.0x, 0.05x steppers and preset chips.
+- A-B loop: set A, set B, clear, with markers and a highlighted range on the seek bar; reaching B seeks to A.
+- Volume boost 100% to 200% (`volume-max=200` in libmpv, `LoudnessEnhancer` in Media3).
+- Subtitle appearance: text scale 75% to 175%, background opacity 0% to 100%, delay -10 s to +10 s in libmpv and 0 to +10 s on Android (delayed cue emission).
+
+## Gestures
+
+- In fullscreen the video is split in thirds: left brightness, middle swipe down leaves fullscreen, right volume. Each has its own switch in Settings > Playback > Gestures, and a third whose gesture is off does nothing. Double-tap seek keeps its halves.
+- Swipe down outside fullscreen collapses to the mini-player (`SWIPE_DOWN_MINIMIZE`, on by default); swipe up enters fullscreen. A level bar shows while dragging, on the side away from the finger.
+- Android, app only or system (`device.player.systemVolume`, `device.player.systemBrightness`, both off by default). Volume: the player's volume, or the `STREAM_MUSIC` volume with the player at 100%. Brightness: the activity window's brightness while the expanded player shows (kept in memory, reset when the player goes), or `Settings.System.SCREEN_BRIGHTNESS`, which needs `WRITE_SETTINGS` (requested with `ACTION_MANAGE_WRITE_SETTINGS` when the user picks System; app only until granted).
+- The desktop dims the video with a black overlay (never brighter) for the session; the system toggles are hidden there.
+- These sit behind `PlayerPlatform.levels`, so shared UI holds no Android code.
+
+## Video page
+
+- The page sits on the chrome with no rail column; panes take the whole width, inset as the content card is. Under 600dp wide or 480dp tall the frame goes: no pane margins or rounded corners, the video fills the width and the details sit below it inside the system bar and cutout insets.
+- Under the video: title, a channel row, the actions, then comments. The channel row is a link to the channel (or to a channel list when the item credits several) with a trailing Subscribe button (`FilledTonalButton`, opening the same `SubscribeDialog` as the channel page) or an Unsubscribe `OutlinedButton` once followed, then the Show/Hide description arrow. With several channels the control opens the list, whose rows act per channel and source. An item without a channel keeps the row: the facts, or nothing, then the arrow.
+- Description is collapsed under the channel row and opens by itself only when the item has no comments below (the source offers none, the item is live, or Settings > Distractions or the source's switch turned them off). The user's pick holds for the item. Views, date and category head the description card.
+- Actions: connected Like | Dislike toggles with counts, Save (a menu: Watch later and Save to playlist...), Download (icon only under 480dp) and a trailing overflow with the same item menu as elsewhere. The music player keeps its own layout.
+- Comments are the only content below the actions, under a Comments heading, with no tabs. A loading indicator shows until the source is known; an empty list says No comments. With Settings > Autoload > Comments off a Load comments button holds their place and nothing loads, the first page included; later pages keep Load more.
+
+## Comments
+
+- Regular comments: an extension implements `comments(id, cursor, order?, source?)` returning `Page<Comment>` (API 1.18.0, no capability). A null cursor is the first page; a `Comment.repliesCursor` passed as cursor returns that comment's replies. `Comment` is `{id, text, author?, publishedAtMillis?, likes?, replies?, repliesCursor?, pinned, byCreator, hearted}`. Read-only. Pages load as the list nears its end, replies when expanded.
+- The order is one global synced setting, `player.commentOrder`: Most liked, Most recent, Hearted by creator. The host maps it to a source order (`newest` for Most recent, else `top`), passed only when `Manifest.commentSorts` lists it, else the first listed; a source with none gets nothing. The host sorts the loaded comments itself (stable, missing values last, pinned first); Hearted by creator filters the pages loaded so far.
+- Time-synced comments (capability `timed-comments`, API 1.14.0): `timedComments(id, fromSeconds)` returns the comments in `[fromSeconds, untilSeconds)`; the host asks for the next window near `untilSeconds` and after a seek. The app draws them on both platforms, not as subtitles.
+- The Comments control has three modes: Off, Side panel (a list that follows playback) and Over the video (scrolling, top and bottom comments). `player.comments`, per device, default Side panel.
+
+## Live chat
+
+- Read-only chat (Twitch, Kick, Bilibili Live) for live items, in the same two modes as time-synced comments. The app owns the socket; the extension owns the protocol (`chat(id)`, `chatParse(frames)`, capability `chat`, `minApi` 1.9.0).
+- The URL must be `wss` and its host must pass the `http` allowlist. Frames are batched (up to 100 or 250 ms); `reply` frames are sent back. `ChatEndpoint.binary` passes frames base64-encoded both ways.
+- Reconnect backoff 1, 2, 5, 10, 30 s, calling `chat` again each time; gives up after 8 failures in a row and stops when the player leaves the item. `{ unavailable }` shows its reason and opens no socket.
+
+## Subtitles
+
+- A track's format is `Subtitle.format` (API 1.14.0), else the URL suffix, else sniffing. mpv reads vtt, srt and ass (ass untouched); Media3 reads vtt, srt and ttml. Anything else (bcc, ttml on desktop, ass on Android) is downloaded and converted to WebVTT; a failed conversion is passed through. Downloads keep vtt, srt and ass as they are.
+
+## Seek bar frames
+
+- Over the buffered part of an on-demand video a small frame (the keyframe at or before the pointed time, 256 px wide) stands above the label; live shows none. It adds no network request.
+- `SeekPreview` (`sharedLogic/src/commonMain/kotlin/player/SeekPreview.kt`): times round down to 1 s, 32 frames are kept, one grab runs at a time with only the latest request waiting, at least 60 ms apart. Each platform supplies a `FrameGrabber` through `PlayerPlatform.frames`; it decodes only what the engine holds and returns null otherwise.
+- Desktop: mpv writes its cache from the keyframe into a local clip (`dump-cache`); a hidden libmpv handle (no video, no audio, one decoder thread, `vf=scale=256`), started off the main thread when the first video opens, screenshots the clip's first picture and stops.
+- Android: web video plays through a 200 MB LRU disk cache (`SimpleCache`, `playback` in the app's cache directory, cleared by Android's Clear cache). Progressive streams are read by `MediaMetadataRetriever` from cached bytes only. HLS and DASH (not live) write what playback downloads through `WriteThroughDataSource` (`androidApp/src/main/kotlin/player/WriteThroughDataSource.kt`), so playlists and manifests are never served stale. `SegmentLookup` (`androidApp/src/main/kotlin/player/SegmentLookup.kt`) finds a cached segment and its initialization for the time, playing rendition first; `KeyframeDecoder` reads them with `MediaExtractorCompat` (`media3-inspector`) and decodes the first keyframe with `MediaCodec`, a software decoder first. Live, encrypted HLS and uncached times show the label only. Each frame's time and decoder go to the diagnostics fact `seek bar frame`.
+- The preview steps from keyframe or segment to segment; a part evicted from the cache shows the label only though the bar paints it buffered.
+
+## Live rewind
+
+- A live HLS `Stream` may carry `sequence: SegmentSequence?` (API 1.19.0): `{pattern, oldest?}`, a regex with one group matching the media sequence number in each segment URL, meaning any number from `oldest` up to the playlist's own is a valid segment. A null `oldest` is found by bisection (about 12 one-byte requests) at the first seek before the playlist.
+- The host runs a loopback playlist proxy (one per playback, random port) that fetches the source playlist on each refresh and prepends older entries with the number swapped, starting a little before the playhead. mpv reads it from `127.0.0.1`, Media3 through a wrapping playlist parser. The seek window becomes `oldest` to the live edge. The extension runs no code per segment; if a source stops allowing it, only the extension stops setting `sequence`.
+
+## Readers
+
+- Audio keeps playing under the comic and book readers, with its notification and tray controls; any audio pairs with any reader. A video plays as audio only while a reader covers it and gets its picture back when the reader closes or the full player opens (not remembered).
+- While something plays, a Material 3 floating toolbar sits at the bottom end: cover in a progress ring (a tap opens the full player, whose back returns to the same page), play/pause, next. No close button. It sits above the bottom bar while bars show and above the page chip otherwise; taps never turn a page. Dragging it sideways tucks it into half a cover bubble at that edge, a tap restores it. The state is `device.reader.player` (shown, tucked at start, tucked at end), shared by both readers, kept out of backups. On desktop Ctrl+Shift+M tucks and restores it.
+- The full player draws above a reader and back closes only the player.
+- Comic chapter transition: the end page is a stop; landing on it opens nothing, and one more forward turn (swipe, edge tap, key, wheel, or scrolling past the footer in vertical mode) or Read next opens the next chapter. With chapters missing in between only Read next opens it. A re-pair of screens keeps the reader on the end page. A turn back past the first page, or the previous-chapter button, opens the previous chapter on its last screen; opening from a list or bookmark keeps the saved place. Paged pages and spread slots show a portrait box on `surfaceContainer` with a loading indicator until the image loads; errors keep the per-slot Retry.
+
+Decisions: [Comments and live chat](adr/0011-comments-and-live-chat.md).

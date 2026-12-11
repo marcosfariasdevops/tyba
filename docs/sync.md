@@ -1,0 +1,59 @@
+# Device sync
+
+Peer-to-peer sync between a user's own devices: pairing, what each device shares, battery behaviour, the device list and how history is attributed. No server, relay or account is involved.
+
+## Pairing and reach
+- Devices discover each other with mDNS (`_tyba._tcp`) on the local network. For a VPN that does not forward mDNS, a paired device can carry a manual address (host or host:port; a MagicDNS name works). The default port is 47110; a busy port falls back to a free one.
+- Pairing is done once: pick a discovered device or type an address, then both devices show the same 6-digit code and the user confirms that they match.
+- The pairing dialog shows a QR code of a `tyba://pair` link with every address of this device. Another device pairs by scanning it or by pasting the link into the address field. A scanned link pins the device: pairing succeeds only with the device whose certificate fingerprint is the link's id. The codes are still compared.
+- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. The button is hidden on a device without a camera and on the desktop. Android also registers the `tyba://pair` link, so a system camera can open it.
+- A `tyba://pair` link opened from outside the app shows "Pair with <name> at <address>?" and dials only after the user agrees. A link from the in-app scanner or the address field pairs at once.
+- Removing a device removes it for every member; pairing with it again clears the removal.
+
+## Check the connection
+Settings > Devices > Check the connection lists, each marked working, warning or failing:
+- whether this device listens, and on which port;
+- its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
+- whether mDNS runs and how many devices it found;
+- for each paired device, every address it is dialed at (manual, found, last) with a TLS test: reachable (with ms), refused, timed out, no route, leads back here, another device, or not tyba.
+
+Any typed address can be tested too.
+
+## What each device syncs
+- Each device chooses its own data types (these switches never travel; all are on by default): settings, subscriptions and groups, playlists and bookmarks, history and progress, the queue, extensions, the feed cache, and Handoff (now-playing and taking up a peer's item).
+- Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
+- A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
+- Changing a switch, or Sync now, restarts the connections, and they redial at once.
+- Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
+- Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all and a per-row Review list.
+
+## Battery
+- Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
+- While idle (app off screen and nothing playing) pings go every 4 min instead of 30 s and local changes go out every 2 min, or at once when the app becomes active. The desktop never idles.
+- The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
+- Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
+- Battery saver pauses sync unless the app is on screen.
+- Feed refresh is coordinated by a synced one-row `refresh_lease`. A background round is skipped while another device's lease is valid, and a device on battery skips a background round when the group's last round finished within the background-check interval. A round the user starts always runs.
+
+## Android
+- Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
+- "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
+
+## Stream relay
+- A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
+- Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one.
+- The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
+- A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
+- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, and on Android relays only on an unmetered network while sync runs.
+
+## Handoff and live state
+- A change is sent within a second while two devices are connected. Now-playing travels as a live message.
+- A device that opens with nothing playing takes up the item and queue a peer played in the last 6 hours, paused at the peer's position. Pressing play there pauses the other device, which shows "Playing on <device>".
+
+## History by device
+- Every watch session and history row records `deviceId` and `deviceName`. History and Stats show a chip row: All, This device, each paired device, removed devices that still have entries, and "Earlier (unknown device)" when some rows have none. The row shows only when more than one device is involved.
+- An item appears under every device that watched it; a history row keeps the device that wrote it last. Stats count each session under its own device. A removed device keeps its entries and chip, labelled with the name on its newest row.
+
+## Decisions
+- [Device sync](adr/0007-device-sync.md) explains the peer-to-peer design, trust and the sync log.
+- [Backup](adr/0008-backup.md) covers the backup file, which sync does not use.

@@ -1,0 +1,124 @@
+# Reader
+
+The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of page images) and books (`ContentType.BOOK`, reflowable text). One Compose Multiplatform screen per kind runs on desktop and Android, with Material 3 overlays.
+
+## Comic model
+
+- A work is a `Series` of type comic; volumes are `Section`s (one section when the source has none) and chapters are `Item`s with an `EntryRef`. Following, refresh, the Feed, new-chapter notifications, Updates, groups, smart playlists, backup and sync use the series paths.
+- The extension call is `pages(itemId)` (API 1.26.0): `images` in reading order (each `url`, optional `width` and `height`) and `headers` sent with every image request of the chapter. Without `pages`, an item shows "This source cannot open chapters". `Series.readingMode` (`vertical`, `paged-ltr`, `paged-rtl`) is a hint.
+- Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
+- History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
+- Chapters download for offline reading; `chapterPages` reads downloaded pages first.
+
+## Comic reader
+
+- **Modes**: vertical (one continuous column; page gap none, small or large), left to right and right to left (paged: one swipe, key or edge tap per screen). The mode is the work's pick, else the source's hint, else the default.
+- **Layout**: compact and medium widths, or a window taller than wide, show one page per screen; expanded and wider, or any window wider than tall, show two pages side by side in paged modes, in reading order. A wide page (a double-page scan) stands alone; "First page alone" shifts the pairing. "Pages per screen" (auto, one, two) overrides. Fit is screen, width, height or original size. In vertical mode the column is capped at a readable width and centred.
+- **Split wide pages** (on by default): in the paged modes, a wide page on a window that shows one page per screen is read as its two halves, in reading order. A page counts as seen when its second half shows.
+- **Crop borders** (off by default): trims margins whose lines match the colour the corners share (2% specks allowed, at most 45% of an axis; blank or disagreeing corners stay whole). A strip in the vertical column loses only its sides, with the same margins for every slice. An animated page is never cropped.
+- **Chrome**: a top bar (work, chapter, bookmark, fullscreen) and a bottom bar (page slider, previous and next chapter, reading settings). A tap in the middle shows or hides them; a "7 / 20" page chip stays while they are hidden (setting, on by default). Desktop keys: arrows, Page Up/Down, wheel, F11.
+- **Reading surface**: background black (default), white, gray or the theme; grayscale and invert colours (one colour matrix on the page images); Dim (off, low, medium, high) is a black layer over the pages. The screen stays awake while a chapter is open (the playback keep-awake setting).
+- **Zoom**: paged pages zoom with double-tap and wheel, pan, and hand the swipe to the pager at the image's edge; a spread zooms as one image. A page wider than the window once fitted opens at the reading side (automatic), left, centre or right. Vertical mode scales the column and pans horizontally; pages taller than about 2.5 times their width are cut into slices of at most 4096 px, each decoded at the column width.
+- **Page errors** show Retry and Open in browser. With the data saver blocking network images, nothing preloads beyond what is on screen. The next pages preload, and the next chapter's first pages near the end.
+- **Page actions**: right click (desktop) or long press (touch) opens Save, Share and Copy. The page is handed over as a PNG at its own size, never what is drawn. The desktop saves to ~/Pictures/tyba and copies to the clipboard, with no share sheet; Android saves to Pictures/tyba through MediaStore and shares and copies a content URI through the FileProvider.
+- **Bookmarks**: a top-bar button adds or removes a bookmark on the current page (`positionMillis` holds the page index, shown "Page 7"); opening it opens the chapter at that page. Books have no bookmarks.
+
+### Moving between chapters
+
+- The page after the last one is a stop: it names the chapter finished and the next, and opens nothing by itself. One more forward turn (swipe, edge tap, key, wheel, or scrolling past the footer) or Read next opens the next chapter. When numbers skip, it warns "N chapters missing" and only Read next opens it. At the end of the work it says there is no next chapter. A re-pair of the spreads keeps the reader on the end page.
+- A turn back past the first page, or the previous chapter button, opens the previous chapter on its last screen. Opening a chapter from a list or bookmark keeps where it was left.
+- Next and previous visit entries, not items: releases of one entry (same section and number) are one stop. The release that opens is the first of: the language of the chapter being read, its group, the work's reading-language order, the source's order. Chapters the source cannot open are never a release. Hidden chapters (members-only switch, hidden words matched on the title, `Surface.READER`) are skipped; the series page still lists them and a chapter picked from a list always opens. "Skip read chapters" (off by default) passes over chapters already finished. Shorts, lives and hidden-channel rules do not apply to chapters.
+- Always on; the comic and book readers both use it. The player's next episode and Continue keep the source's order.
+
+### Tap zones
+
+`TapZones` (`reader.tapZones`): `EDGES` (the outer 30% each side), `INVERTED`, `OFF`, `L_SHAPED`, `KINDLE`, `LEFT_RIGHT`. In left to right, `L_SHAPED` goes back on the left third and the top third of the middle column and on on the right third and the bottom third of the middle column; `KINDLE` shows the bars on the top 15%, goes back on the left 20% below it and on elsewhere; `LEFT_RIGHT` goes back on the left 40%, on on the right 40% and shows the bars between. Right to left mirrors all of them. A column (vertical mode, a book in scrolled flow) scrolls on its top and bottom thirds (about three quarters of the viewport) for every layout but `OFF` and `INVERTED`. The geometry is one list of rectangles (`tapRegions`) that both the tap handler and the overlay use.
+
+The zones overlay draws each region over a scrim with its action in words (previous page, next page, show the bars), so colour is not the only cue. A tap or Back closes it; it does not animate under reduced motion. It shows the first time a comic or book reader opens on a device with zones on (`device.reader.tapZonesSeen`, set once it is on screen), and from "Show tap zones" in the sheet's Reading tab.
+
+### Android extras
+
+- **Orientation** (`reader.orientation`: system, portrait, landscape) and **Volume keys** (`reader.volumeKeys`: off, down is next, up is next) apply to comics and books, per work; both are hidden on the desktop. Orientation is a `WindowMode.setReaderOrientation` hook held while a chapter is open; portrait and landscape request the sensor variants; the player's fullscreen landscape wins over it. Volume keys are read only while the reader has focus and are not taken while the player engine is playing. A turn is always in reading order.
+- Fullscreen on Android hides the system bars and leaves the orientation alone.
+
+## Image formats
+
+- Format is read from the first 64 bytes, not the URL (`sharedUI/src/commonMain/kotlin/ImageFormats.kt`). A format the platform cannot decode shows "This image format is not supported here" with no Retry.
+- Coil 3 loads images through the proxy and DNS-over-HTTPS, with the chapter's headers. Paged modes use `HorizontalPager` with zoomimage; vertical mode is the app's own code.
+- **Animated GIF and WebP** play on both platforms. Desktop decodes every frame through Skiko's `Codec` into an `AnimatedSkiaImage` (delays of 0 or 10 ms show for 100 ms; an off-screen animation stops; three frames held, about 40 MB for 1500x2200); Android uses `coil-gif`'s `AnimatedImageDecoder`. A half of a split wide page and a slice of a tall strip show their first frame.
+- **AVIF and JPEG XL** decode on the desktop in pure Java (javif `org.glavo:avif`, jxlatte pinned to a commit through a JitPack repository limited to it), one decode at a time (a JPEG XL page needs 160-256 MB of heap against the 768 MB cap), about 0.6-0.9 s a page, hidden by preloading. 10 and 12 bit AVIF keep the top 8 bits; animated AVIF shows its first frame; animated JPEG XL does not decode. On Android, AVIF decodes from Android 12 and JPEG XL is unsupported.
+
+## Settings: defaults and per work
+
+- **Settings > Reader** holds the default of every reader setting; the reader sheet saves a change for that work only (`reader.work.<source>.<series>.<setting>`, synced) and "Use defaults" drops them. A chapter outside a series has no work, so its sheet sets the defaults. Chapters per group is global (set on the series page).
+- Comic tabs: **Reading** (mode, tap zones, skip read chapters, orientation, volume keys), **Layout** (page gap, pages per screen, fit, zoom start, first page alone, split wide pages, crop borders), **Display** (background, page number, grayscale, invert, dim, brightness, fullscreen).
+- **Brightness** is not a setting: the Display tab's slider calls `Levels.setBrightness`, the session level shared with the player (app only or system, per `device.player.systemBrightness`). It is held while a chapter is open and restored on leaving. The desktop cannot set the screen brightness, so the slider dims the pages (`Levels.videoDim`) and its hint says so. There is no drag gesture.
+- Book settings use the same pattern with `book.` keys and their own defaults in Settings > Reader > Books; comic settings are not shown for a book and the reverse.
+
+## Books
+
+### Model and API
+
+- A work is a `Series` of type book; volumes are `Section`s; entries are `Item`s of type book with an `EntryRef`; an item with no entry is a whole book. An opened entry is a book document: title, authors, language, description, direction, chapters in reading order (blocks: heading, paragraph, list item, preformatted text, image, rule; text runs with bold, italic, underline, strike, code, superscript, subscript, small, and links) and a table of contents.
+- Tracking (statuses named Reading, own score scale), groups, smart playlists, backup and sync use the series paths. Books are not pushed to AniList or MyAnimeList. A book is read, not played: no queue, like, dislike, watch later or audio-only download. Browse has a Books type.
+- API 1.34.0: optional `book(itemId)` returns `BookContent` with exactly one of `epub` (http(s) URL of an EPUB holding the entry, split by its spine) or `html` (an HTML fragment, with `baseUrl` and image `headers`). Both or neither fails the call; without `book` the item shows "This source cannot open books". A manifest that names `book` needs `minApi` 1.34.0, and the host calls `book` only on such extensions.
+
+### EPUB parsing
+
+- Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
+- Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The parser has a fuzz target.
+
+### Renderer
+
+- The app's own Compose renderer; no WebView, no CSS engine. Supported: headings, paragraphs, `div`, `br`, emphasis, `code`, `kbd`, `pre`, `sup`, `sub`, `small`, links, nested lists, block quotes (indentation), `hr`, images (and SVG `image` on covers), figures with captions, definition lists. A table becomes one paragraph per row with cells joined by " · "; MathML shows as text; scripts, styles and hidden elements are dropped. Publisher CSS, fonts and colours do not apply, except centred text.
+- Internal links jump to the chapter and anchor; http(s) links open through the app's one way of opening web links; others are plain text. Images are decoded from the file (EPUB) or loaded through the image loader with proxy, DNS-over-HTTPS and the data saver (HTML chapters), scaled to the column and capped at the page height.
+- **Paged**: one chapter laid out at a time into window-sized pages; a line never splits, an image or line taller than a page gets its own page, a heading is never last on a page. Tap, swipe, arrows, Page Up/Down and the wheel (250 ms burst debounce) turn pages in the book's direction. **Scroll**: the entry is one continuous column. The text column is capped (narrow 560 dp, normal 680 dp, wide 820 dp).
+- **Spreads**: `reader.book.pagesPerScreen` (auto, one, two). Auto lays out two columns with a centre divider in paged flow when the window is expanded (840 dp and up) or landscape; scroll flow stays one column. RTL books put the earlier page on the right. Pagination runs at the per-slot width and keeps the character offset when the layout changes.
+- **Chrome**: a top bar (work, chapter, jump-back, fullscreen) and a bottom bar (slider over the entry, previous and next chapter mirrored for RTL, contents, settings). A tap in the middle toggles them. A status footer (`reader.book.statusBar`, on by default) shows the chapter title and "3 / 18 · 42%" ("3–4 / 18" in a spread, "42%" in scroll flow) while the bars are hidden.
+- **Jump-back**: a jump through the table of contents, an internal link, the slider or the chapter buttons pushes the old offset on a stack of up to 20; Backspace or the top-bar action returns.
+- **Keys**: arrows, PageUp/PageDown, Space and Shift+Space, j/k turn pages; `[` and `]` or Ctrl+Left/Right change chapter; Ctrl+= / Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel change the font size; f or F11 fullscreen; t contents; s settings; d cycles one, two, auto; m or Enter toggles bars; Esc closes the sheet, exits fullscreen, then closes the reader.
+- Fullscreen, orientation and volume keys are the comic reader's per-work settings.
+
+### Book settings
+
+Defaults in Settings > Reader > Books, per work from the sheet (tabs **Text**, **Layout**, **Reading**):
+
+| Key | Values |
+|---|---|
+| `reader.book.flow` | paged, scroll |
+| font | serif, sans, or bundled Literata, Source Serif 4, Inter, Atkinson Hyperlegible Next, Lexend |
+| `reader.book.size` | integer sp, 12 to 36, default 18 |
+| line spacing | tight, normal, loose |
+| `reader.book.alignment` | left (default), justified |
+| `reader.book.paragraphSpacing` | tight, normal (default), loose |
+| margins | narrow, normal, wide |
+| `reader.book.columnWidth` | narrow, normal (default), wide |
+| theme | app, light, cream, sepia, slate, dark, black |
+| tap zones, pages per screen, status footer | as above |
+
+- The legacy synced size names map to sp (XS 14, S 16, M 18, L 20, XL 24, XXL 28).
+- The five fonts are SIL OFL 1.1 static TrueType files in `sharedUI`; Settings > About lists them under Assets with their upstream links. Other scripts fall back to system fonts.
+
+### Progress
+
+- History is per entry. The row's position and duration hold a text offset and the entry's text length (named accessors). The offset counts characters in reading order across the spine; an image, a rule and each break between blocks count as one. It does not depend on font, size or window, so a position carries between devices. An entry is finished when its end is on screen or the offset passes 95%. Rows read "Ch. 3 · 42%", or "42%" for a whole book. Progress syncs like any history.
+- After the last page of an HTML-chapter entry comes the next entry through `nextEntry`; the transition is a stop as in the comic reader.
+
+### Downloads
+
+- A book entry is an ordinary `downloads` row (`type = BOOK`, `kind = MANUAL`), never archived or evicted, counted in the kept bytes. EPUB URL: the row's path is the `.epub`, fetched to a part file with Range resume. HTML chapter: a folder with `chapter.html`, its images and `book.json` (image URL to file), built in `<base>.book.part/` and renamed when complete.
+- `DownloadStore` deletes or moves a book folder only if it holds `book.json`, and a file only if it ends in `.epub`, under a managed location. The reader reads a download first, then the cache, then the source; what it fetches without a download goes to the app's cache folder, not the synced source cache.
+- Downloads are not synced. A backup carries the row; a restore marks it done only when its file is there.
+
+### Books on this device
+
+- Library's "Open a book file" reads an EPUB the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
+- The file is checked (DRM, fixed layout, parse), then copied into the app's data folder under the SHA-256 of its bytes; the app keeps no reference to the original path. The hash is the work id and the entry id; the work joins the library as a tracked work (Planned) with the book's title and no cover row (the cover is read from the copy).
+- The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
+- A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
+- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, footnote pop-ups, text selection, highlights, notes, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
+- Every device in a sync group needs a version that knows books.
+
+## Decisions
+
+The extension API that carries `pages` and `book` is in [docs/adr/0003-extensions-are-sandboxed-scripts.md](adr/0003-extensions-are-sandboxed-scripts.md). Layout rules shared with the other screens are in [docs/ui.md](ui.md).
