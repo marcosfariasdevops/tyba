@@ -1,6 +1,6 @@
 # 0073: The player's back arrow sits in the video's bar; Description and Comments show from the start
 
-Status: accepted, 2026-11-23. Supersedes the Frame and Back points of [0058](0058-player-page-in-the-feed-frame.md); amended 2026-11-29 (issue #399); the Details point is superseded by [0129](0129-video-page-description-under-the-title.md); the Back point's bar chrome is superseded by [0159](0159-floating-player-hud-and-fullscreen-drawer.md).
+Status: accepted, 2026-11-23. Supersedes the Frame and Back points of [0058](0058-player-page-in-the-feed-frame.md); amended 2026-11-29 (issue #399); the Details point is superseded by [0129](0129-video-page-description-under-the-title.md); the Back point's bar chrome was amended by [0159](0159-floating-player-hud-and-fullscreen-drawer.md) and restored/updated by [0160](0160-material3-expressive-player-controls.md).
 
 ## Context
 ADR 0058 kept a column as wide as the rail on the player page, holding only the back arrow. The tester found it wasted width: the rail disappears when the player opens, yet its space stayed. The Description | Comments group also showed each button only once its content had loaded, so the buttons popped in one after the other.
