@@ -9,4 +9,15 @@
     <string name="book_jump_back">Voltar ao ponto anterior</string>
     <string name="book_status_page">%1$d / %2$d · %3$d%%</string>
     <string name="book_status_spread">%1$d–%2$d / %3$d · %4$d%%</string>
+    <string name="book_highlight_add">Destacar</string>
+    <string name="book_highlight_blue">Azul</string>
+    <string name="book_highlight_clear">Concluir</string>
+    <string name="book_highlight_color">Alterar cor</string>
+    <string name="book_highlight_copy">Copiar</string>
+    <string name="book_highlight_delete">Remover destaque</string>
+    <string name="book_highlight_green">Verde</string>
+    <string name="book_highlight_pink">Rosa</string>
+    <string name="book_highlight_yellow">Amarelo</string>
+    <string name="book_selection_start">Selecionar parágrafo</string>
+    <string name="book_selection_extend">Estender seleção até aqui</string>
 </resources>

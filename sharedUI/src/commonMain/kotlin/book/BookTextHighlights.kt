@@ -15,16 +15,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextRange
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.wordRangeAt
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_selection_extend
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_selection_start
+import org.jetbrains.compose.resources.stringResource
 
 /** A background painted at canonical offsets. Temporary ranges can use the same layer as saved highlights. */
 internal data class BookTextHighlight(val range: BookTextRange, val color: Color)
@@ -54,6 +62,22 @@ internal fun BookInteractiveText(
     val current by rememberUpdatedState(interaction)
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val source = remember(text, prefixLength) { text.text.substring(prefixLength) }
+    val select = stringResource(Res.string.book_selection_start)
+    val extend = stringResource(Res.string.book_selection_extend)
+    val actions = Modifier.semantics {
+        if (source.isNotBlank()) {
+            customActions = listOf(
+                CustomAccessibilityAction(select) {
+                    current.onSelect(BookTextRange(blockStart, blockStart + source.length))
+                    true
+                },
+                CustomAccessibilityAction(extend) {
+                    current.onExtend(blockStart + source.length)
+                    true
+                },
+            )
+        }
+    }
     val draws = Modifier.drawWithContent {
         val result = layout
         if (result != null) {
@@ -66,7 +90,7 @@ internal fun BookInteractiveText(
         drawContent()
     }
     val gestures = Modifier.pointerInput(source, blockStart, prefixLength) {
-        fun characterAt(position: androidx.compose.ui.geometry.Offset): Int? =
+        fun characterAt(position: Offset): Int? =
             layout?.getOffsetForPosition(position)?.minus(prefixLength)?.coerceIn(0, source.length)
 
         awaitEachGesture {
@@ -96,5 +120,5 @@ internal fun BookInteractiveText(
             }
         }
     }
-    BasicText(text, modifier.then(draws).then(gestures), style, onTextLayout = { layout = it })
+    BasicText(text, modifier.then(actions).then(draws).then(gestures), style, onTextLayout = { layout = it })
 }
