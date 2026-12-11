@@ -3,16 +3,15 @@
 Status: accepted
 
 ## Context
-A backup file leaves the device: a cloud folder, a USB stick, a chat. Users want to move only some data (just playlists), to restore without wiping newer work, and to carry logins to a new device without exposing them. What the file holds and how it restores is in [Backup and restore](../backup.md).
+A backup file leaves the device: a cloud folder, a USB stick, a chat. Users want to move only some data, to restore without wiping newer work, and to carry logins to a new device without exposing them. What the file holds and how it restores is in [docs/backup.md](../backup.md).
 
 ## Decision
-- **Sections.** The file lists the sections it holds (Titles, History and progress, Playlists and bookmarks, Extensions, App settings, Personalization, Network, Secrets). A section the user unticks or the file lacks is never touched.
-- **One module per table.** `BackupTable` owns its name in the file, section, wire shape, export and restore; `BackupTables.all` lists them in restore order, parents first. `backupSectionOf` routes every settings key to a section. Adding a table is one entry plus its `Tables.kt` row, and `BackupTablesTest.everyTableHasACase` asks for its round trip in merge and replace.
-- **Format.** Only the current version is read, an older or newer file is rejected before anything is written. An unknown table is ignored; a known table that does not decode rejects the file.
-- **Restore merges by default**, replace is explicit. Rows with an update time keep the newer; rows matched by name, category or built-in take the union of their children; the queue appends; settings take the backup's keys. Own volumes merge by newer update.
-- **Subscriptions carry** the upload gap, description and tags, and a missing field keeps the local value.
-- **Extensions are reinstalled, never copied**, from a repo the user trusted in the restore preview, with the signature checked as for any install. A backup is untrusted input.
-- **Passwords and secrets.** A backup may be encrypted: `TYBA-ENC`, AES-256-GCM over the payload with the header as associated data, key from Argon2id (3 passes, 64 MiB, 4 lanes, cost stored in the file, caps on restore). The password has at least 8 characters and is never stored. Secrets (proxy login, app lock, whole extension store) travel only in an encrypted backup. Auto-backups are plain and carry no Secrets.
+- The file is sectioned, and a section the user unticks or the file lacks is never touched.
+- One module per table owns its wire shape, export and restore; adding a table is one entry plus a test that round-trips it.
+- Only the current format version is read; anything else is rejected before a write.
+- Restore merges by default, with a per-table rule; replace is explicit.
+- Extensions are reinstalled from a trusted repo with the signature checked, never copied. A backup is untrusted input.
+- Secrets travel only in a password-encrypted backup. Auto-backups are plain and carry none.
 
 ## Alternatives
 - **Merge by newest time everywhere:** groups, playlists and bookmarks have no update time.
