@@ -94,7 +94,7 @@ Casting comes later.
 ### Privacy
 - An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0012](adr/0012-app-lock-gates-ui.md))
 - A proxy (HTTP or SOCKS5) and DNS-over-HTTPS (Cloudflare, Google, Quad9 or a custom URL) cover every request: feeds, extensions, images, playback and downloads. Both fail closed, and they apply without a restart. A custom resolver set by a backup or another device waits for confirmation. ([ADR 0009](adr/0009-one-app-network.md))
-- An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0009](adr/0009-one-app-network.md), [ADR 0009](adr/0009-one-app-network.md))
+- An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0009](adr/0009-one-app-network.md))
 
 ### Updates
 - Linux: Flathub, once public. Until then, a `.flatpak` bundle from releases.

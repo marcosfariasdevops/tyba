@@ -2,7 +2,7 @@
 # Checks every tracked Markdown file: each relative link, and each `path` in backticks that starts with a top-level
 # directory of the repo (or that sits next to the Markdown file, as in a skill), must name a file or directory that
 # exists. CHANGELOG.md and the generated About changelog are history and are left out, and so are paths a build or a
-# tool writes (any `build/` directory and the ones in `generated`). Also fails while docs/adr/README.md is not what
+# tool writes (any `build/` directory and the ones in `generated`). Also fails on an ADR over 450 words, and while docs/adr/README.md is not what
 # scripts/check/adr-index.sh prints. Prints one line per miss and exits 1 if there is any.
 # Usage: sh scripts/check/docs.sh [<base ref>]
 # With a base ref (CI passes the pull request's base), it passes at once when nothing it reads changed since the merge base: no
@@ -66,6 +66,10 @@ git ls-files '*.md' | grep -v -e '^CHANGELOG\.md$' -e '/composeResources/' | whi
     done
 done | sort -t: -k1,1 -k2,2n > "$misses"
 
+for adr in docs/adr/[0-9][0-9][0-9][0-9]-*.md; do
+    words=$(wc -w < "$adr" | tr -d ' ')
+    [ "$words" -le 450 ] || echo "$adr: $words words, over the 450 limit; move the specification to the topic doc" >> "$misses"
+done
 sh scripts/check/adr-index.sh | cmp -s - docs/adr/README.md || echo "docs/adr/README.md: out of date, run sh scripts/check/adr-index.sh > docs/adr/README.md" >> "$misses"
 
 if [ -s "$misses" ]; then
