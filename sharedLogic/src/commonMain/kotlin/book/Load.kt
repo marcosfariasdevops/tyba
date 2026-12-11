@@ -42,7 +42,9 @@ public class OpenedBook internal constructor(
     override fun close(): Unit = onClose()
 }
 
-public fun Library.localBookFile(hash: String): File = File(booksDir, "$hash.epub")
+/** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
+public fun Library.localBookFile(hash: String): File =
+    BookFormat.entries.map { File(booksDir, "$hash.${it.extension}") }.firstOrNull { it.isFile } ?: File(booksDir, "$hash.epub")
 
 private val bookJson = Json { ignoreUnknownKeys = true }
 
@@ -102,7 +104,7 @@ public suspend fun Library.openBook(source: String, itemId: String, title: Strin
         if (source == LOCAL_SOURCE) {
             val file = localBookFile(itemId)
             if (!file.isFile) throw BookNotOnDevice(itemId)
-            return@withContext openEpubFile(file)
+            return@withContext openBookFile(file, formatOfCopy(file) ?: BookFormat.EPUB)
         }
         val dir = File(cacheDir, "books").apply { mkdirs() }
         val key = cacheKey(source, itemId)
