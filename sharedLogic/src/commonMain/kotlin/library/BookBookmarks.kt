@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import kotlinx.coroutines.flow.first
 
-/** How many characters one visible page covers when a bookmark is toggled: a bookmark from the page's first character up to this many on counts as on it. */
 // why: the reader reports only the offset where the page starts (paged mode lays pages out inside its own state and scroll mode has no pages), so the page's end is unknown here; a fixed span stands in and can reach into the next page on a narrow window or a large font
+/** How many characters one visible page covers when a bookmark is toggled: a bookmark from the page's first character up to this many on counts as on it. */
 public const val BOOK_BOOKMARK_SPAN: Int = 1_000
 
 /**
