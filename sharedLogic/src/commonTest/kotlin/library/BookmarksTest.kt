@@ -55,7 +55,7 @@ class BookmarksTest {
         val book = item("a").copy(type = ContentType.BOOK, durationSeconds = null)
         val far = lib.addBookmark(book, 9_000, "far")
         assertTrue(lib.toggleBookBookmark(book, 100, 10_000))
-        assertTrue(lib.addBookmark(book, 100 + BOOK_BOOKMARK_SPAN - 1) >= 0)
+        assertTrue(lib.addBookmark(book, 100L + BOOK_BOOKMARK_SPAN - 1) >= 0)
         assertFalse(lib.toggleBookBookmark(book, 100, 10_000), "a bookmark inside the visible page drops")
         assertEquals(listOf(far), lib.db.bookmarks().list().map { it.id })
         assertTrue(lib.toggleBookBookmark(book, 100 + BOOK_BOOKMARK_SPAN, 10_000), "one past the page is another spot")
