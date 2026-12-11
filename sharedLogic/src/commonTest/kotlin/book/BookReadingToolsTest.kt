@@ -5,26 +5,34 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class BookReadingToolsTest {
-    @Test fun semanticNotesKeepTheirFullText() {
-        val parsed = htmlBlocks(
-            """<p id="ordinary">Ordinary paragraph</p><aside id="n" epub:type="footnote"><p>First paragraph</p><p>Second paragraph</p></aside>""",
-        ) { it }
-        assertEquals(mapOf("n" to "First paragraph Second paragraph"), parsed.notes)
+    @Test fun htmlNotePreviewIncludesTheWholeAnchoredListItem() {
+        val html = """
+            <p><a href="#n" role="doc-noteref">1</a><a href="#n">See also</a></p>
+            <ul><li id="n"><p>First paragraph</p><p>Second paragraph</p></li><li>Unrelated</li></ul>
+        """.trimIndent()
+        val book = htmlBook(html, null, emptyMap(), null, "body").document
+        val links = (book.chapters.single().blocks.first() as Block.Paragraph).runs
+        assertEquals(listOf(true, false), links.map { it.noteReference })
+        assertEquals(BookNote(BookPosition(0, 1), "First paragraph\n\nSecond paragraph"), book.notePreview(0, "#n", links.first().noteReference))
+        assertNull(book.notePreview(0, "#n", links.last().noteReference))
     }
 
-    @Test fun markedReferencesResolveAcrossChaptersWithoutChangingOrdinaryLinks() {
-        val parsed = htmlBlocks("""<p><a href="notes#n" role="doc-noteref">1</a><a href="notes#other">See also</a></p>""") { it }
-        val notes = BookChapter(
-            "notes",
-            null,
-            listOf(Block.Paragraph(listOf(Run("Note text")))),
-            mapOf("n" to 0, "other" to 0),
-        )
-        val body = BookChapter("body", null, parsed.blocks, noteLinks = parsed.noteLinks)
-        val book = BookDocument("Book", chapters = listOf(body, notes))
-        assertEquals(BookNote(BookPosition(1, 0), "Note text"), book.notePreview(0, "notes#n"))
-        assertNull(book.notePreview(0, "notes#other"))
-        assertNull(book.notePreview(0, "notes#missing"))
+    @Test fun semanticsAllowAnUnmarkedLinkToPreviewANote() {
+        val html = """<p>Before</p><aside id="n" epub:type="footnote"><p>One</p><p>Two</p></aside>"""
+        val book = htmlBook(html, null, emptyMap(), null, "body").document
+        assertEquals(BookNote(BookPosition(0, 1), "One\n\nTwo"), book.notePreview(0, "#n", false))
+        assertNull(book.notePreview(0, "https://example.com/#n", true))
+        assertNull(book.notePreview(0, "#missing", true))
+    }
+
+    @Test fun htmlFragmentsAreInternalOnlyForAnchors() {
+        val html = """
+            <p><a href="#n">Note</a> <a href="https://example.com/#n">Web</a> <a href="javascript:alert(1)">Invalid</a></p>
+            <img src="#n"><p id="n">Target</p>
+        """.trimIndent()
+        val blocks = htmlBook(html, null, emptyMap(), null, "body").document.chapters.single().blocks
+        assertEquals(listOf("#n", "https://example.com/#n"), (blocks.first() as Block.Paragraph).runs.mapNotNull { it.link }.distinct())
+        assertEquals(0, blocks.filterIsInstance<Block.Image>().size)
     }
 
     @Test fun readingTimeCountsRemainingWordsFromAnOffset() {
@@ -38,14 +46,26 @@ class BookReadingToolsTest {
         assertEquals(BookReadingTime(2, 4), index.remaining(0, wordsPerMinute = 100))
     }
 
-    @Test fun readingPaceIgnoresIdleTimeAndUnrealisticPageTurns() {
+    @Test fun readingTimeCountsUnspacedCjkFromTheCurrentOffset() {
+        val block = Block.Paragraph(listOf(Run("読む本".repeat(100))))
+        val index = BookReadingTimeIndex(BookDocument("Book", chapters = listOf(BookChapter("a", null, listOf(block)))))
+        assertEquals(BookReadingTime(2, 2), index.remaining(0))
+        assertEquals(BookReadingTime(1, 1), index.remaining(150))
+    }
+
+    @Test fun readingPaceAggregatesScrollAdvancesAndDiscardsJumpsAndIdleGaps() {
+        val index = BookReadingTimeIndex(
+            BookDocument("Book", chapters = listOf(BookChapter("a", null, listOf(Block.Preformatted("word ".repeat(500)))))),
+        )
         val pace = BookReadingPace()
+        pace.advance(index, 0, 0)
+        pace.advance(index, 25, 1_000)
         assertEquals(200, pace.wordsPerMinute)
-        pace.record(150, elapsedSeconds = 30)
+        pace.advance(index, 50, 2_000)
         assertEquals(220, pace.wordsPerMinute)
-        pace.record(150, elapsedSeconds = 300)
-        pace.record(150, elapsedSeconds = 1)
-        pace.record(0, elapsedSeconds = 30)
+        pace.reset()
+        pace.advance(index, 1_000, 3_000)
+        pace.advance(index, 1_200, 200_000)
         assertEquals(220, pace.wordsPerMinute)
     }
 }
