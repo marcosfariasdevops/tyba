@@ -1,7 +1,7 @@
 name: nightly
 
 # why: PIT and long fuzzing take too long for every pull request, so they run each night on dev and on demand (ADR 0015).
-# A scheduled workflow runs from the default branch's copy of this file; the jobs check out dev, where the work lands. The jobs run side by
+# A scheduled workflow runs from the default branch's copy of this file, and dev is the default branch (#631), where the work lands. The jobs run side by
 # side on GitHub's runners (ADR 0017): fuzzing every night, since a longer run reaches more inputs; the release builds and PIT only when dev
 # changed the modules they cover since they last passed (by hand: always), since the same code gives the same result (ADR 0016).
 on:
@@ -30,7 +30,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/gradle
         with:
@@ -61,7 +60,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
           # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false
@@ -137,7 +135,6 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
           # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false
@@ -182,7 +179,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'dev' || github.sha }}
           # why: nightly.sh compares the commit a job last passed with this one
           fetch-depth: 0
           persist-credentials: false
