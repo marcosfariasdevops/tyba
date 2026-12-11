@@ -419,8 +419,9 @@ class Media3Engine(private val context: Context) : PlayerEngine {
 
     override fun release() {
         released = true
+        cueGeneration++
         enhancer?.release()
-        main.removeCallbacks(ticker)
+        main.removeCallbacksAndMessages(null)
         controller?.let { MediaController.releaseFuture(it) }
         exo.release()
         if (cacheOnce.isInitialized()) cache.release()

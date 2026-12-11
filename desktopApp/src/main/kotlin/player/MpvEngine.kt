@@ -447,10 +447,12 @@ class MpvEngine internal constructor(
 
     // why: publish at once, the next poll may be 250 ms away and the UI reads the state right after the call
     override fun setVolume(volume: Float) {
-        baseVolume = volume.coerceIn(0f, 1f)
-        applyVolume()
-        set("mute", "no")
-        synchronized(stateLock) { _state.value = _state.value.copy(volume = baseVolume, muted = false) }
+        synchronized(pollLock) {
+            baseVolume = volume.coerceIn(0f, 1f)
+            applyVolume()
+            set("mute", "no")
+            synchronized(stateLock) { _state.value = _state.value.copy(volume = baseVolume, muted = false) }
+        }
     }
     override fun setMuted(muted: Boolean) {
         set("mute", if (muted) "yes" else "no")
@@ -500,9 +502,11 @@ class MpvEngine internal constructor(
     }
 
     override fun setVolumeBoost(boost: Float) {
-        volumeBoost = boost.coerceIn(1f, 2f)
-        applyVolume()
-        synchronized(stateLock) { _state.value = _state.value.copy(volumeBoost = volumeBoost) }
+        synchronized(pollLock) {
+            volumeBoost = boost.coerceIn(1f, 2f)
+            applyVolume()
+            synchronized(stateLock) { _state.value = _state.value.copy(volumeBoost = volumeBoost) }
+        }
     }
 
     override fun setSubtitleDelay(delayMillis: Long) {
