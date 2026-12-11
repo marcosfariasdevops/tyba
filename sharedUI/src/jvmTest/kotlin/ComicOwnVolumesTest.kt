@@ -138,6 +138,7 @@ globalThis.extension = {
     @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runDesktopComposeUiTest(420, 2000) {
         val lib = library()
         open(lib)
+        waitFor(hasTestTag("volume-block:3"))
         waitFor(hasTestTag("volume-new"))
         onNodeWithTag("volume-new").performClick()
         saveNewVolume("Arc A", "1", "12")
@@ -161,6 +162,7 @@ globalThis.extension = {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
+        waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("Volume options"))
         onNode(hasContentDescription("Volume options")).performClick()
         waitFor(hasText("Rename"))
@@ -174,8 +176,11 @@ globalThis.extension = {
     private fun ComposeUiTest.assertFullMenuOf(lib: Library, gesture: (String) -> Unit) {
         val arc = customs(lib).single()
         waitFor(hasTestTag("volume-loose"))
+        // why: wait until every cursor page has landed so the shelf does not recompose mid-gesture and drop the press
+        waitFor(hasText("13 chapters"))
         onNodeWithTag("volume-loose").performClick()
         waitFor(chapter(13))
+        waitForIdle()
         gesture("volume-custom:" + arc.id)
         listOf("volume-view-cover", "volume-rename", "volume-change-entries", "volume-change-cover", "volume-delete", "volume-organize", "volume-menu-new").forEach { waitFor(hasTestTag(it)) }
         onNodeWithTag("volume-rename").performClick()
@@ -201,8 +206,10 @@ globalThis.extension = {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
+        waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("Volume options"))
         onNode(hasContentDescription("Volume options")).performClick()
+        waitFor(hasText("Change chapters"))
         onNode(hasText("Change chapters")).performClick()
         waitFor(hasText("Edit volume"))
         waitFor(hasTestTag("volume-title") and hasText("Arc A"))
@@ -212,8 +219,10 @@ globalThis.extension = {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
         open(lib)
+        waitFor(hasText("13 chapters"))
         waitFor(hasContentDescription("More options"))
         onNode(hasContentDescription("More options")).performClick()
+        waitFor(hasText("Restore source volumes"))
         onNode(hasText("Restore source volumes")).performClick()
         waitFor(hasText("Restore") and hasClickAction())
         assertEquals(1, customs(lib).size, "nothing is cleared before the confirmation")
@@ -252,8 +261,11 @@ globalThis.extension = {
         val arc = runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 3.0) }
         open(lib)
         waitFor(hasTestTag("volume-custom:" + arc.id))
+        // why: wait until every cursor page has landed so the row does not recompose mid-gesture and drop the long press
+        waitFor(hasText("22 chapters"))
         onNodeWithTag("volume-loose").performClick()
         waitFor(chapter(5))
+        waitForIdle()
         onNode(chapter(5)).performTouchInput { longClick() }
         waitFor(hasTestTag("chapter-selection"))
         waitFor(hasText("Move to volume") and hasClickAction())
@@ -288,6 +300,7 @@ globalThis.extension = {
         val lib = library()
         runBlocking { lib.addCustomVolume(SRC, "m", "Arc A", 1.0, 4.0) }
         open(lib)
+        waitFor(hasText("21 chapters"))
         waitFor(chapter(4))
         waitFor(hasText("Download volume") and hasClickAction())
         onNode(hasText("Download volume") and hasClickAction()).performClick()
