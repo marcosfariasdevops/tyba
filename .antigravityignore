@@ -1,0 +1,38 @@
+# Build outputs and Gradle/Kotlin caches
+.gradle/
+**/.gradle/
+.kotlin/
+**/.kotlin/
+build/
+**/build/
+gradle/wrapper/gradle-wrapper.jar
+
+# Python caches (from skill scripts)
+__pycache__/
+*.pyc
+
+# Local environment, credentials, and signing keys
+local.properties
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+.claude/settings.local.json
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
+
+# Generated artifacts, profiling, and fuzzing/crash outputs
+androidApp/src/release/generated/
+sharedUI/src/commonMain/composeResources/files/about/
+.cifuzz-corpus/
+crash-*
+*.jfr
+*.hprof
+
+# Local agent worktrees (duplicate checkouts)
+.claude/worktrees/
