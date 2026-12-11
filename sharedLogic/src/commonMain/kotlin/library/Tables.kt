@@ -210,7 +210,7 @@ internal object Tables {
         ),
         Table(
             "book_highlights",
-            BackupRole.Mapped(setOf("id", "source", "itemId", "startOffset", "endOffset", "quote", "color")),
+            BackupRole.Mapped(setOf("id", "source", "itemId", "startOffset", "endOffset", "quote", "color", "note")),
             SyncRole.Synced(SyncType.PLAYLISTS),
         ),
         Table(
