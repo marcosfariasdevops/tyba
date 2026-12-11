@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Crop169
 import androidx.compose.material.icons.filled.ExpandLess
@@ -50,6 +51,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -147,6 +150,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.playFromQueue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromQueue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
@@ -160,10 +164,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColors
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.BookmarkNoteDialog
@@ -206,7 +213,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pickers_auto
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_pending
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ab_loop_range
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_ask_skip
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_crop
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_fit
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_ratio
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_audio_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_brightness
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_comments
@@ -228,12 +243,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_end_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_sleep_timer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_stats
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_theater
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_through
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.subs_unsubscribe
@@ -244,6 +262,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -330,6 +349,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         s.syncAutoHide(playing)
         onDispose {}
     }
+    DisposableEffect(bookmarkItem) {
+        onDispose { s.endHoldSpeed() }
+    }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
     val keys = modifier
@@ -368,6 +390,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                     Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, s::collapse) }
                 }
             } else {
+                val fitLabel = stringResource(Res.string.player_aspect_fit)
+                val cropLabel = stringResource(Res.string.player_aspect_crop)
                 val drawVideo: @Composable (Modifier) -> Unit = { m ->
                     Box(
                         m.testTag("player-video").background(Color.Black)
@@ -379,6 +403,24 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                     }
                                 }
                             }
+                            .playerPinchZoom(
+                                enabled = gestures.on(Gesture.PINCH_ZOOM) && n?.audioOnly != true,
+                                locked = s.controlsLocked,
+                                onZoomIn = {
+                                    controller.setVideoScaleMode(VideoScaleMode.CROP)
+                                    s.showFeedback(cropLabel)
+                                },
+                                onZoomOut = {
+                                    controller.setVideoScaleMode(VideoScaleMode.FIT)
+                                    s.showFeedback(fitLabel)
+                                },
+                            )
+                            .playerHoldSpeed(
+                                enabled = gestures.on(Gesture.HOLD_SPEED),
+                                locked = s.controlsLocked,
+                                onStart = { s.startHoldSpeed(gestures.on(Gesture.HOLD_SPEED)) },
+                                onEnd = s::endHoldSpeed,
+                            )
                             .playerGestures(
                                 gestures,
                                 fullscreen,
@@ -387,6 +429,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 onVolumeByHeightFraction = { s.dragVolume(it, systemVolume) },
                                 onBrightnessByHeightFraction = { s.dragBrightness(it, systemBrightness) },
                                 onLevelEnd = s::endLevelDrag,
+                                locked = s.controlsLocked,
                             )
                             .pointerInput(Unit) {
                                 detectTapGestures(
@@ -405,81 +448,98 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {
                             CommentsOverlay(comments.track, comments.chat, es, Modifier.fillMaxSize())
                         }
-                        // why: each bar sits on the side away from the finger that drags it, so the hand never covers it
-                        s.dragVolume?.let {
-                            LevelBar(it, if (it == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_volume), Modifier.align(Alignment.CenterStart).padding(Spacing.lg).testTag("level-volume"))
-                        }
-                        s.dragBrightness?.let {
-                            LevelBar(it, Icons.Default.BrightnessMedium, stringResource(Res.string.player_brightness), Modifier.align(Alignment.CenterEnd).padding(Spacing.lg).testTag("level-brightness"))
-                        }
-                        if (n != null) {
-                            if (s.showStats) StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
-                        }
-                        AnimatedVisibility(
-                            s.controlsShown || !playing || s.drawerTab != null,
-                            Modifier.fillMaxSize(),
-                            enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
-                            exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
-                        ) {
-                            if (n != null) {
-                                Controls(
-                                    player = player,
-                                    n = n,
-                                    es = es,
-                                    comments = comments,
-                                    wide = multiPane,
-                                    fullscreen = fullscreen,
-                                    failed = n.error != null,
-                                    menu = s.menu,
-                                    setMenu = { s.menu = it },
-                                    theater = s.theater,
-                                    panelOpen = panelOpen,
-                                    drawerTab = s.drawerTab,
-                                    lastDrawerTab = s.lastDrawerTab,
-                                    showRemainingTime = s.showRemainingTime,
-                                    onToggleRemainingTime = s::toggleRemainingTime,
-                                    onCollapse = s::collapse,
-                                    onTheater = s::toggleTheater,
-                                    onFullscreen = s::toggleFullscreen,
-                                    onPip = platform.windowMode::enterPictureInPicture,
-                                    onPanel = ::togglePanel,
-                                    onChapterSeek = {
-                                        // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
-                                        if (panelHidden) {
-                                            if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
-                                        } else if (panelOpen) {
-                                            s.showChapters()
-                                        }
-                                    },
-                                    bookmarks = bookmarks,
-                                    onBookmark = s::addBookmark,
-                                    onShoot = s::shoot,
-                                    onStats = s::toggleStats,
-                                    onFocusWithin = { s.controlsFocused = it },
-                                    controller = controller,
-                                    scope = scope,
-                                    centerPlay = s.touch,
-                                    onChapters = {
-                                        if (panelHidden) {
-                                            s.openDrawer(PlayerDrawerTab.CHAPTERS)
-                                        } else {
-                                            s.showChapters()
-                                            if (!panelOpen) togglePanel()
-                                        }
-                                    },
-                                    onOpenDrawer = s::openDrawer,
-                                    onToggleDrawer = s::toggleDrawer,
-                                    onCloseDrawer = s::closeDrawer,
+                        MaterialTheme(colorScheme = hudDarkColorScheme()) {
+                            Box(Modifier.matchParentSize()) {
+                                // why: each bar sits on the side away from the finger that drags it, so the hand never covers it
+                                s.dragVolume?.let {
+                                    LevelBar(it, if (it == 0f) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, stringResource(Res.string.player_volume), Modifier.align(Alignment.CenterStart).padding(Spacing.lg).testTag("level-volume"))
+                                }
+                                s.dragBrightness?.let {
+                                    LevelBar(it, Icons.Default.BrightnessMedium, stringResource(Res.string.player_brightness), Modifier.align(Alignment.CenterEnd).padding(Spacing.lg).testTag("level-brightness"))
+                                }
+                                if (n != null && s.showStats) {
+                                    StatsOverlay(es.stats, Modifier.align(Alignment.TopStart).padding(8.dp))
+                                }
+                                HudStatusPill(
+                                    holdSpeedActive = s.holdSpeedActive,
+                                    holdSpeedTarget = s.holdSpeedTarget,
+                                    feedback = s.hudFeedback,
+                                    modifier = Modifier.align(Alignment.TopCenter),
                                 )
+                                AnimatedVisibility(
+                                    s.controlsShown || !playing || s.drawerTab != null,
+                                    Modifier.fillMaxSize(),
+                                    enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
+                                    exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
+                                ) {
+                                    if (n != null) {
+                                        if (s.controlsLocked) {
+                                            HudLockedOverlay(onUnlock = s::unlockControls)
+                                        } else {
+                                            Controls(
+                                                player = player,
+                                                n = n,
+                                                es = es,
+                                                comments = comments,
+                                                wide = multiPane,
+                                                fullscreen = fullscreen,
+                                                failed = n.error != null,
+                                                menu = s.menu,
+                                                setMenu = { s.menu = it },
+                                                theater = s.theater,
+                                                panelOpen = panelOpen,
+                                                drawerTab = s.drawerTab,
+                                                lastDrawerTab = s.lastDrawerTab,
+                                                showRemainingTime = s.showRemainingTime,
+                                                onToggleRemainingTime = s::toggleRemainingTime,
+                                                onCollapse = s::collapse,
+                                                onLock = s::lockControls,
+                                                showLock = s.touch,
+                                                onFeedback = s::showFeedback,
+                                                onTheater = s::toggleTheater,
+                                                onFullscreen = s::toggleFullscreen,
+                                                onPip = platform.windowMode::enterPictureInPicture,
+                                                onPanel = ::togglePanel,
+                                                onChapterSeek = {
+                                                    // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
+                                                    if (panelHidden) {
+                                                        if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
+                                                    } else if (panelOpen) {
+                                                        s.showChapters()
+                                                    }
+                                                },
+                                                bookmarks = bookmarks,
+                                                onBookmark = s::addBookmark,
+                                                onShoot = s::shoot,
+                                                onStats = s::toggleStats,
+                                                onFocusWithin = { s.controlsFocused = it },
+                                                controller = controller,
+                                                scope = scope,
+                                                centerPlay = s.touch,
+                                                onChapters = {
+                                                    if (panelHidden) {
+                                                        s.openDrawer(PlayerDrawerTab.CHAPTERS)
+                                                    } else {
+                                                        s.showChapters()
+                                                        if (!panelOpen) togglePanel()
+                                                    }
+                                                },
+                                                onOpenDrawer = s::openDrawer,
+                                                onToggleDrawer = s::toggleDrawer,
+                                                onCloseDrawer = s::closeDrawer,
+                                            )
+                                        }
+                                    }
+                                }
+                                AnimatedVisibility(
+                                    s.flash != null,
+                                    Modifier.align(Alignment.Center),
+                                    enter = EnterTransition.None,
+                                    exit = if (reduce) ExitTransition.None else fadeOut() + scaleOut(targetScale = 1.5f),
+                                ) { PlayPauseBadge(s.flash ?: playing) }
+                                s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                             }
                         }
-                        AnimatedVisibility(
-                            s.flash != null,
-                            Modifier.align(Alignment.Center),
-                            enter = EnterTransition.None,
-                            exit = if (reduce) ExitTransition.None else fadeOut() + scaleOut(targetScale = 1.5f),
-                        ) { PlayPauseBadge(s.flash ?: playing) }
-                        s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                         if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
                         n?.error?.let { err -> PlaybackError(err, n.item.membersOnly, n.item.url, { controller.open(n.item) }, Modifier.fillMaxSize()) }
@@ -488,8 +548,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
                 val latest = rememberUpdatedState(drawVideo)
                 val video = remember { movableContentOf<Modifier> { m -> latest.value(m) } }
-                BackHandler(enabled = sheetOpen || s.drawerTab != null) {
-                    if (s.drawerTab != null) s.closeDrawer() else togglePanel()
+                BackHandler(enabled = sheetOpen || s.drawerTab != null || s.controlsLocked) {
+                    if (s.controlsLocked) {
+                        s.unlockControls()
+                    } else if (s.drawerTab != null) {
+                        s.closeDrawer()
+                    } else {
+                        togglePanel()
+                    }
                 }
                 // why: theater and fullscreen show the main pane only; on two panes Material always shows the supporting pane, so a closed panel is hidden here
                 val paneValue = if (panelHidden || collapsingToSinglePane || (multiPane && !panelOpen)) MainOnly else panes.scaffoldValue
@@ -640,6 +706,9 @@ private fun Controls(
     showRemainingTime: Boolean,
     onToggleRemainingTime: () -> Unit,
     onCollapse: () -> Unit,
+    onLock: () -> Unit,
+    showLock: Boolean,
+    onFeedback: (String) -> Unit,
     onTheater: () -> Unit,
     onFullscreen: () -> Unit,
     onPip: () -> Unit,
@@ -665,7 +734,11 @@ private fun Controls(
     val frames = player.platform.frames
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
-    val loop by controller.loop.collectAsState()
+    val abLoop by controller.abLoop.collectAsState()
+    val subScale by remember(library) { library.pref(SubtitleScalePref) }.collectAsState(1f)
+    val subBgAlpha by remember(library) { library.pref(SubtitleBackgroundAlphaPref) }.collectAsState(0.65f)
+    val subtitleAppearance = SubtitleAppearance(subScale, subBgAlpha)
+    val subtitleDelayRange = player.platform.engine.subtitleDelayRange
     val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsState()
     // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
     DisposableEffect(comments.below) {
@@ -683,18 +756,26 @@ private fun Controls(
     }
     val sleepDescription = stringResource(Res.string.player_sleep_timer)
     val translations = c.translations
-    val heights = c.qualityHeights
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(Res.string.pickers_auto)
+    val abLoopLabel = abLoop.startMillis?.let { start ->
+        val end = abLoop.endMillis
+        if (end != null && end > start) {
+            stringResource(Res.string.player_ab_loop_range, formatTime(start), formatTime(end))
+        } else {
+            stringResource(Res.string.player_ab_loop_pending, formatTime(start))
+        }
+    } ?: stringResource(Res.string.player_ab_loop_off)
     val overlayDrawerAvailable = fullscreen || theater
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
-            // why: ADR 0051, the bar's own width class: compact moves captions and options to the top-right pill and drops volume
+            // why: ADR 0051, the bar's own width class: compact moves captions and options to the top bar and drops volume
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
             val showVolume = barClass.atLeastMedium
             val volumeSlider = barClass.atLeastExpanded
-            val inset = if (narrow || maxHeight < 480.dp) Spacing.sm else Spacing.md
-            // why: ADR 0056 & 0159, the bar keeps what a viewer reaches for while watching; every other setting is in Options (menu/sheet or overlay drawer)
+            val showQuickSkips = barClass.atLeastExpanded
+            val showAspectButton = barClass.atLeastExpanded
+            // why: ADR 0056 & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
             val optionRows = buildList {
                 options.forEach { row ->
                     if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
@@ -710,18 +791,85 @@ private fun Controls(
                     }
                     when (row) {
                         is OptionRow.Menu -> {
-                            val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook = n.item.type == ContentType.AUDIOBOOK), ch.checked) { controller.perform(ch.command) } }
-                            val value = when (row.id) {
-                                OptionId.QUALITY -> qualityLabel
-                                OptionId.SPEED -> c.speedLabel
-                                OptionId.SLEEP_TIMER -> sleepLabel
-                                else -> choices.firstOrNull { it.selected }?.label.orEmpty()
+                            if (row.id == OptionId.SPEED) {
+                                add(
+                                    OptRow.CustomSub(optionIcon(row.id), optionTitle(row.id), c.speedLabel) {
+                                        ExpressiveSpeedPanel(es.speed, controller::setSpeed)
+                                    },
+                                )
+                            } else {
+                                val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook = n.item.type == ContentType.AUDIOBOOK), ch.checked) { controller.perform(ch.command) } }
+                                val value = when (row.id) {
+                                    OptionId.QUALITY -> qualityLabel
+                                    OptionId.SLEEP_TIMER -> sleepLabel
+                                    else -> choices.firstOrNull { it.selected }?.label.orEmpty()
+                                }
+                                add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
                             }
-                            add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
+                            if (row.id == OptionId.QUALITY && !n.audioOnly) {
+                                add(
+                                    OptRow.Sub(
+                                        Icons.Default.AspectRatio,
+                                        stringResource(Res.string.player_aspect_ratio),
+                                        scaleModeLabel(c.videoScaleMode),
+                                        VideoScaleMode.entries.map { mode ->
+                                            OptRow.Choice(scaleModeLabel(mode), c.videoScaleMode == mode) {
+                                                controller.setVideoScaleMode(mode)
+                                            }
+                                        },
+                                    ),
+                                )
+                            }
                         }
 
                         is OptionRow.Toggle -> {
                             add(OptRow.Toggle(optionIcon(row.id), optionTitle(row.id), row.on) { controller.perform(row.command) })
+                        }
+                    }
+                    if (row.id == OptionId.SLEEP_TIMER) {
+                        add(
+                            OptRow.CustomSub(
+                                Icons.AutoMirrored.Filled.VolumeUp,
+                                stringResource(Res.string.player_volume_boost),
+                                stringResource(Res.string.player_volume_boost_value, (c.volumeBoost * 100f).roundToInt()),
+                            ) {
+                                VolumeBoostPanel(c.volumeBoost, controller::setVolumeBoost)
+                            },
+                        )
+                        if (!c.live) {
+                            add(
+                                OptRow.CustomSub(
+                                    Icons.Default.Repeat,
+                                    stringResource(Res.string.player_ab_loop),
+                                    abLoopLabel,
+                                ) {
+                                    AbLoopPanel(
+                                        loop = abLoop,
+                                        positionMillis = es.positionMillis,
+                                        onSetA = { controller.setLoopStart() },
+                                        onSetB = { controller.setLoopEnd() },
+                                        onClear = controller::clearAbLoop,
+                                    )
+                                },
+                            )
+                        }
+                        if (c.subtitlesMenu) {
+                            add(
+                                OptRow.CustomSub(
+                                    Icons.Default.Subtitles,
+                                    stringResource(Res.string.player_subtitle_style),
+                                    formatDelaySeconds(es.subtitleDelayMillis),
+                                ) {
+                                    SubtitleTuningSection(
+                                        appearance = subtitleAppearance,
+                                        delayMillis = es.subtitleDelayMillis,
+                                        delayRange = subtitleDelayRange,
+                                        onScale = controller::setSubtitleScale,
+                                        onBgAlpha = controller::setSubtitleBackgroundAlpha,
+                                        onDelay = controller::setSubtitleDelay,
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -736,13 +884,13 @@ private fun Controls(
                 fullscreen = fullscreen,
                 narrow = narrow,
                 failed = failed,
-                inset = inset,
+                showLock = showLock,
                 onCollapse = onCollapse,
+                onLock = onLock,
                 pickers = {
                     HudPickers(
                         c = c,
                         es = es,
-                        n = n,
                         translations = translations,
                         overlayDrawerAvailable = overlayDrawerAvailable,
                         menu = menu,
@@ -755,12 +903,12 @@ private fun Controls(
                 },
                 modifier = Modifier.align(Alignment.TopStart),
             )
-            // why: on touch or compact widths the bottom capsule drops transport buttons, so play/prev/next sit centered over the video
+            // why: on touch or compact widths the bottom bar drops transport buttons, so play/prev/next and +/-10s sit centered over the video
             if ((centerPlay || narrow) && !failed && !n.loading && !es.buffering && drawerTab == null) {
-                HudCenterTransport(es.playing, controller, Modifier.align(Alignment.Center))
+                HudCenterTransport(es.playing, c.live, controller, Modifier.align(Alignment.Center))
             }
             if (overlayDrawerAvailable && !failed) {
-                HudSideDrawer(
+                HudOverlayPanel(
                     drawerTab = drawerTab,
                     maxWidth = maxWidth,
                     maxHeight = maxHeight,
@@ -770,11 +918,16 @@ private fun Controls(
                     chapters = chapters,
                     translations = translations,
                     optionRows = optionRows,
+                    subtitleAppearance = subtitleAppearance,
+                    subtitleDelayRange = subtitleDelayRange,
                     library = library,
                     onSelectTab = onOpenDrawer,
                     onClose = onCloseDrawer,
                     onOpenTranslate = { setMenu(Menu.Translate) },
                     onSelectSubtitle = controller::selectSubtitle,
+                    onSubtitleScale = controller::setSubtitleScale,
+                    onSubtitleBgAlpha = controller::setSubtitleBackgroundAlpha,
+                    onSubtitleDelay = controller::setSubtitleDelay,
                     onSeek = { ms ->
                         if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
                         controller.seekTo(ms)
@@ -792,7 +945,10 @@ private fun Controls(
                         onPanel()
                     }
                 }
-                HudBottomCapsule(
+                val fitText = stringResource(Res.string.player_aspect_fit)
+                val cropText = stringResource(Res.string.player_aspect_crop)
+                val stretchText = stringResource(Res.string.player_aspect_stretch)
+                HudBottomBar(
                     n = n,
                     es = es,
                     c = c,
@@ -801,9 +957,12 @@ private fun Controls(
                     bookmarks = bookmarks,
                     timedBelow = timedBelow,
                     preview = preview,
+                    abLoop = abLoop,
                     narrow = narrow,
                     showVolume = showVolume,
                     volumeSlider = volumeSlider,
+                    showQuickSkips = showQuickSkips,
+                    showAspectButton = showAspectButton,
                     showRemainingTime = showRemainingTime,
                     onToggleRemainingTime = onToggleRemainingTime,
                     sleep = sleep,
@@ -811,10 +970,20 @@ private fun Controls(
                     sleepDescription = sleepDescription,
                     fullscreen = fullscreen,
                     panelOpen = panelIndicatorOpen,
-                    inset = inset,
                     controller = controller,
                     onChapterSeek = onChapterSeek,
                     onChapters = onChapters,
+                    onCycleScale = {
+                        val next = controller.cycleVideoScaleMode()
+                        onFeedback(
+                            when (next) {
+                                VideoScaleMode.FIT -> fitText
+                                VideoScaleMode.CROP -> cropText
+                                VideoScaleMode.STRETCH -> stretchText
+                            },
+                        )
+                    },
+                    onClearAbLoop = controller::clearAbLoop,
                     onPanel = handlePanel,
                     onPip = onPip,
                     onFullscreen = onFullscreen,
@@ -823,7 +992,6 @@ private fun Controls(
                             HudPickers(
                                 c = c,
                                 es = es,
-                                n = n,
                                 translations = translations,
                                 overlayDrawerAvailable = overlayDrawerAvailable,
                                 menu = menu,
@@ -845,40 +1013,63 @@ private fun Controls(
 
 @Composable
 private fun PlayPauseBadge(playing: Boolean) {
-    Box(Modifier.size(64.dp).background(Color(0x99000000), CircleShape), contentAlignment = Alignment.Center) {
-        Icon(if (playing) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(40.dp), tint = Color.White)
+    Surface(
+        Modifier.size(64.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 4.dp,
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(if (playing) Icons.Default.PlayArrow else Icons.Default.Pause, null, Modifier.size(40.dp))
+        }
     }
 }
 
 @Composable
 private fun SeekBadge(deltaMs: Long, modifier: Modifier) {
     val seconds = (kotlin.math.abs(deltaMs) / 1000).toInt()
-    Row(
-        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(horizontal = Spacing.md, vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    Surface(
+        modifier,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        tonalElevation = 3.dp,
     ) {
-        if (deltaMs < 0) Icon(Icons.Default.FastRewind, null, tint = Color.White)
-        Text(stringResource(if (deltaMs < 0) Res.string.player_seek_back else Res.string.player_seek_forward, seconds), color = Color.White, style = MaterialTheme.typography.labelLarge)
-        if (deltaMs > 0) Icon(Icons.Default.FastForward, null, tint = Color.White)
+        Row(
+            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            if (deltaMs < 0) Icon(Icons.Default.FastRewind, null)
+            Text(stringResource(if (deltaMs < 0) Res.string.player_seek_back else Res.string.player_seek_forward, seconds), style = MaterialTheme.typography.labelLarge)
+            if (deltaMs > 0) Icon(Icons.Default.FastForward, null)
+        }
     }
 }
 
 @Composable
 private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: Modifier) {
-    Column(
-        modifier.background(Color(0x99000000), MaterialTheme.shapes.medium).padding(Spacing.sm)
-            .semantics {
-                contentDescription = label
-                progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    Surface(
+        modifier.semantics {
+            contentDescription = label
+            progressBarRangeInfo = ProgressBarRangeInfo(level, 0f..1f)
+        },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 3.dp,
     ) {
-        Box(Modifier.width(6.dp).height(120.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(Color.White))
+        Column(
+            Modifier.padding(Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Box(Modifier.width(6.dp).height(120.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f))) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(level).background(MaterialTheme.colorScheme.primary))
+            }
+            Icon(icon, null)
         }
-        Icon(icon, null, tint = Color.White)
     }
 }
 

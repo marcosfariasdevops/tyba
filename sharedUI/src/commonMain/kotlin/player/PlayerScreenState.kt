@@ -27,6 +27,7 @@ internal enum class PlayerDrawerTab { OPTIONS, SUBTITLES, CHAPTERS, QUEUE }
 internal const val SEEK_STEP_MS = 10_000L
 private const val FLASH_MS = 500L
 private const val SEEK_BADGE_MS = 800L
+private const val FEEDBACK_MS = 1200L
 
 /** What the expanded player's snackbar shows; the screen picks the words. */
 internal sealed interface PlayerSnack {
@@ -71,6 +72,16 @@ internal class PlayerScreenState(
         private set
     var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
         private set
+    var controlsLocked by mutableStateOf(false)
+        private set
+    var holdSpeedActive by mutableStateOf(false)
+        private set
+    var holdSpeedTarget by mutableStateOf(2f)
+        private set
+    var hudFeedback by mutableStateOf<String?>(null)
+        private set
+
+    private var speedBeforeHold: Float? = null
 
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
@@ -110,6 +121,7 @@ internal class PlayerScreenState(
     private var flashJob: Job? = null
     private var seekJob: Job? = null
     private var hideJob: Job? = null
+    private var feedbackJob: Job? = null
 
     /** A key action: the controller's first; what it leaves belongs to the window and this screen. */
     fun perform(a: PlayerAction) {
@@ -125,14 +137,56 @@ internal class PlayerScreenState(
         }
     }
 
-    /** Back or Escape: closes the overlay drawer first, then leaves fullscreen, then collapses the player. */
+    /** Back or Escape: unlocks controls, else closes the overlay drawer, then leaves fullscreen, then collapses the player. */
     fun collapse() {
-        if (drawerTab != null) {
+        if (controlsLocked) {
+            unlockControls()
+        } else if (drawerTab != null) {
             drawerTab = null
         } else if (windowMode.fullscreen.value) {
             windowMode.setFullscreen(false)
         } else {
             onCollapse()
+        }
+    }
+
+    fun lockControls() {
+        controlsLocked = true
+        menu = null
+        drawerTab = null
+        endHoldSpeed()
+        poke()
+    }
+
+    fun unlockControls() {
+        controlsLocked = false
+        poke()
+    }
+
+    fun startHoldSpeed(enabled: Boolean) {
+        if (!enabled || controlsLocked || holdSpeedActive || controller.nowPlaying.value?.live == true || !engine.state.value.playing) return
+        val cur = engine.state.value.speed
+        val target = if (cur < 2f) 2f else 3f
+        speedBeforeHold = cur
+        holdSpeedTarget = target
+        holdSpeedActive = true
+        engine.setSpeed(target)
+    }
+
+    fun endHoldSpeed() {
+        if (!holdSpeedActive) return
+        val restore = speedBeforeHold ?: 1f
+        speedBeforeHold = null
+        holdSpeedActive = false
+        engine.setSpeed(restore)
+    }
+
+    fun showFeedback(message: String) {
+        hudFeedback = message
+        feedbackJob?.cancel()
+        feedbackJob = scope.launch {
+            delay(FEEDBACK_MS)
+            hudFeedback = null
         }
     }
 
@@ -214,6 +268,10 @@ internal class PlayerScreenState(
 
     // why: the convention of YouTube and most web players: a click plays or pauses and a double-click toggles fullscreen; a tap on touch shows or hides the controls
     fun tap() {
+        if (controlsLocked) {
+            updateAutoHide(autoHide.tap(engine.state.value.playing, now()))
+            return
+        }
         val playing = engine.state.value.playing
         if (touch) {
             updateAutoHide(autoHide.tap(playing, now()))
@@ -230,6 +288,7 @@ internal class PlayerScreenState(
 
     /** A double tap on the [forward] or back half; seeks on touch when [seekGesture] is on. */
     fun doubleTap(forward: Boolean, seekGesture: Boolean) {
+        if (controlsLocked) return
         if (!touch) {
             toggleFullscreen()
         } else if (seekGesture) {
