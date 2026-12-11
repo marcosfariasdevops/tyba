@@ -66,7 +66,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 ### EPUB parsing
 
 - Read with `java.util.zip` (random access) and ksoup. EPUB 2 and 3: spine order; table of contents from the navigation document, else the NCX, else the spine; cover from `cover-image`, else the `cover` meta; `page-progression-direction="rtl"` turns paged mode right to left.
-- Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The parser has a fuzz target.
+- Refused with a message: DRM (a rights.xml in META-INF, or `encryption.xml` listing anything but IDPF or Adobe font obfuscation), fixed layout (`rendition:layout` `pre-paginated`), a file that is not a zip, with no container, no package or an empty spine, an EPUB over 100 MB, a content document over 16 MB uncompressed, or more than 10,000 archive entries. The EPUB parser and the FB2 parser have fuzz targets.
 
 ### Renderer
 
@@ -112,11 +112,13 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 
 ### Books on this device
 
-- Library's "Open a book file" reads an EPUB the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
+- Library's "Open a book file" reads an EPUB, FB2, Markdown or text file the user picks under the built-in source "On this device" (source id `@device`, which no extension id can take). It is not an extension.
+- The format comes from the content, not the name: a zip is an EPUB, a FictionBook XML document is FB2, other text is Markdown when it has a heading line or a code fence and plain text otherwise (the picked file's name settles text against Markdown: `.md`, `.markdown`; `.txt`); data with a NUL byte is refused. The copy keeps the format's extension (`.epub`, `.fb2`, `.md`, `.txt`) and reading and positions work as for an EPUB (text offsets, table of contents, links). A copy of a non-EPUB format is limited to 20 MB.
+- FB2: each top-level section of the main body is a chapter, nested sections are headings of the next levels, the notes body is the last chapter and note links go to it, pictures come from the `binary` elements, the declared encoding decodes the text. Markdown (GitHub flavour, JetBrains' parser, then the same conversion as an HTML chapter): chapters start at the shallowest heading level used at least twice, else it is one chapter; only http(s) links and images are kept. Plain text: blank lines split paragraphs, hard-wrapped lines are joined, and a line alone such as "Chapter 3", "Part II", "Prologue" or "第三章" starts a chapter. Text that is not UTF-8 is read as windows-1252 (UTF-16 with a byte order mark is also read). The title is the book's own (FB2 `book-title`, first Markdown heading), else the first line, else "Untitled". A zipped FB2 (`.fb2.zip`) is not supported.
 - The file is checked (DRM, fixed layout, parse), then copied into the app's data folder under the SHA-256 of its bytes; the app keeps no reference to the original path. The hash is the work id and the entry id; the work joins the library as a tracked work (Planned) with the book's title and no cover row (the cover is read from the copy).
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
-- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, footnote pop-ups, text selection, highlights, notes, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
+- Not supported: fixed-layout EPUB, pictures from files in Markdown, publisher CSS, tables as grids, MathML layout, footnote pop-ups, text selection, highlights, notes, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions

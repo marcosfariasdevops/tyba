@@ -71,7 +71,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Live | Transmissões ao vivo com chat ao vivo somente leitura |
 | Podcasts | RSS e OPML nativos, sem precisar de extensão; áudio em segundo plano |
 | Quadrinhos, mangás, webtoons | Capítulos como imagens de página; leitura vertical, da esquerda para a direita e da direita para a esquerda, uma página ou página dupla, seis layouts de zonas de toque |
-| Livros | Arquivos EPUB e capítulos em HTML em um leitor paginado ou com rolagem, com fontes, espaçamento e sete temas; abra seu próprio EPUB sem DRM do aparelho |
+| Livros | Arquivos EPUB e capítulos em HTML em um leitor paginado ou com rolagem, com fontes, espaçamento e sete temas; abra seu próprio EPUB sem DRM, FB2, Markdown ou texto do aparelho |
 | Audiolivros | Os capítulos tocam como uma única obra, com narradores, tempo restante do livro e o ponto retomado por livro |
 
 ### Funcionalidades

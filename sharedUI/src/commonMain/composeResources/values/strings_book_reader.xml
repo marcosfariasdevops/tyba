@@ -3,7 +3,7 @@
     <string name="book_reader_not_on_device">This book is not on this device. Open its file here to read it.</string>
     <string name="book_reader_drm">This book is protected by DRM, which Tyba cannot open.</string>
     <string name="book_reader_fixed_layout">Fixed-layout books are not supported.</string>
-    <string name="book_reader_broken">This file is not a readable EPUB.</string>
+    <string name="book_reader_broken">This file is not a readable book.</string>
     <string name="book_reader_end">End of the book</string>
     <string name="book_reader_next">Next: %1$s</string>
     <string name="book_jump_back">Jump back</string>
