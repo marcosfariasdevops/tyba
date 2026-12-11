@@ -7,12 +7,12 @@ What Tyba runs on, how each build is made, and how the interface differs between
 | Platform | Needs | Architectures | Package | Player | Signed |
 |---|---|---|---|---|---|
 | Android | Android 10 (API 29) or later | arm64-v8a, armeabi-v7a, x86_64, x86 | `.apk`, universal or one per architecture | Media3 | Yes, with the key in a CI secret |
-| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
+| Linux | Flatpak, runtime `org.freedesktop.Platform//26.08` | x64, arm64 | `.flatpak` bundle | libmpv, bundled | Not applicable |
 | Windows | Windows 10 or later | x64 | `.msi` installer and portable `.zip` | libmpv, bundled | No |
 | macOS | macOS 11 or later | Apple silicon (arm64), Intel (x64) | `.tar.gz` with `Tyba.app` | libmpv from Homebrew (`brew install mpv`) | No |
 
 - Every package comes from the `v*` tag pipeline (`.github/workflows/release.yml`) and is attached to the GitHub release; nothing is built by hand.
-- The Android APK and the Flatpak are built by their own jobs. Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash.
+- The Android APK and the Flatpak are built by their own jobs, the Flatpak once per architecture on its own runner ([ADR 0163](adr/0163-linux-ships-x64-and-arm64-flatpaks.md)). Windows and macOS are built on Linux by `scripts/package/portable.sh` without `jpackage`: the app's release jars with the target's Skia, a runtime made with `jlink` from the target's Temurin jmods, and a launcher. The Windows packages also carry libmpv and the WireGuard helper, pinned by hash.
 - The desktop app runs on JDK 25 (the Temurin build named by `jdkBuild` in `desktopApp/build.gradle.kts`); building from source needs JDK 25 and the Android SDK ([README](../README.md)).
 - Updates: Android through Obtainium or the GitHub release; Linux, Windows and macOS by installing the new package. There is no in-app update, no Flathub or F-Droid listing yet, and the extensions index is checked daily ([PRD](PRD.md)).
 - Not supported: iOS and Android TV.
