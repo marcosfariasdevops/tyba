@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.removeFromPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.renamePlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.set
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightColor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setInFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setSeriesGrouping
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.testLibrary
@@ -259,6 +260,25 @@ class SyncStoreTest {
         a.library.deleteBookHighlight(id)
         pull(b, a)
         assertTrue(b.library.bookHighlightsOf(item).first().isEmpty())
+    }
+
+    @Test fun bookHighlightNoteEditsAndRemovalTravelBetweenPeers() = runBlocking<Unit> {
+        val a = device("a")
+        val b = device("b")
+        val item = PlayItem("books", "book", ContentType.BOOK, "Book", "u")
+        val id = a.library.addBookHighlight(item, 5, 9, "text", BookHighlightColor.YELLOW)
+        a.library.setBookHighlightNote(id, "First idea")
+        pull(b, a)
+        val original = b.library.bookHighlightsOf(item).first().single()
+        assertEquals("First idea", original.note)
+
+        b.library.setBookHighlightNote(id, "Edited idea")
+        pull(a, b)
+        assertEquals(original.copy(note = "Edited idea"), a.library.bookHighlightsOf(item).first().single())
+
+        a.library.setBookHighlightNote(id, null)
+        pull(b, a)
+        assertEquals(original.copy(note = null), b.library.bookHighlightsOf(item).first().single())
     }
 
     @Test fun deleteTravelsAndCascades() = runBlocking<Unit> {
