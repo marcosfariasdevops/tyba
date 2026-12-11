@@ -87,6 +87,21 @@ class Fb2Test {
         assertEquals("Just text.", one.chapters[0].blocks.single().text)
     }
 
+    @Test fun utf16WithAByteOrderMarkIsDecoded() {
+        val xml = fb2(encoding = "utf-16", title = "Book16")
+        val bytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + xml.toByteArray(Charsets.UTF_16LE)
+        assertEquals("Book16", readFb2(bytes).document.title)
+        val be = byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + xml.toByteArray(Charsets.UTF_16BE)
+        assertEquals("Book16", readFb2(be).document.title)
+    }
+
+    @Test fun untitledSectionsStillGetATableOfContents() {
+        val body = "<body><section><p>Alpha text</p></section><section><p>Beta</p></section></body>"
+        val d = readFb2(fb2(body = body).encodeToByteArray()).document
+        assertEquals(listOf("Alpha text", "Beta"), d.toc.map { it.title })
+        assertEquals(listOf(0, 1), d.toc.map { it.chapter })
+    }
+
     @Test fun anythingElseIsRejected() {
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2("<html><body>x</body></html>".encodeToByteArray()) }.reason)
         assertEquals(BookRejection.BROKEN, assertFailsWith<BookRejected> { readFb2(byteArrayOf()) }.reason)

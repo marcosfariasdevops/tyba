@@ -35,6 +35,12 @@ class BookFormatTest {
         assertEquals(BookFormat.TEXT, detect("# Not a heading here", "notes.txt"))
     }
 
+    @Test fun mostlyControlBytesAreRefusedEvenWithoutNul() {
+        val noise = ByteArray(200) { if (it % 5 == 0) 1 else 'a'.code.toByte() }
+        assertEquals(BookRejection.NOT_EPUB, assertFailsWith<BookRejected> { detectBookFormat(noise) }.reason)
+        assertEquals(BookFormat.TEXT, detectBookFormat(("tab\there\r\nline" + Char(12) + "feed").encodeToByteArray()))
+    }
+
     @Test fun binaryDataIsRefused() {
         val pdf = "%PDF-1.4\n".encodeToByteArray() + byteArrayOf(0, 1, 2, 0)
         assertEquals(BookRejection.NOT_EPUB, assertFailsWith<BookRejected> { detectBookFormat(pdf) }.reason)

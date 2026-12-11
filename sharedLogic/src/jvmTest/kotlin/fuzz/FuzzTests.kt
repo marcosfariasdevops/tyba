@@ -3,8 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.fuzz
 import com.code_intelligence.jazzer.api.FuzzedDataProvider
 import com.code_intelligence.jazzer.junit.FuzzTest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readFb2
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readEpubPackage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.readFb2
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.htmlSelect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseIndex
