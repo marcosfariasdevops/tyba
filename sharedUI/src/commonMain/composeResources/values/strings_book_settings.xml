@@ -1,4 +1,5 @@
 <resources>
+    <string name="book_toc_empty">This book has no table of contents.</string>
     <string name="book_toc">Contents</string>
     <string name="book_toc_close">Close contents</string>
     <string name="book_settings">Reading settings</string>

@@ -32,6 +32,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.annotationExportEntries
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreadScreens
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.bookSpreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.cyclePagesPerScreen
@@ -106,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.screenOfPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.start
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.stepBookTextSize
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PagesPerScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.PlayItem
@@ -117,9 +120,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZones
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TapZonesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.VolumeKeysPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.bookHighlightsOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.readerNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.recordBookProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.resumeOffset
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.setBookHighlightNote
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.tapAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.volumeKeyTurn
@@ -358,6 +363,10 @@ private fun BookReaderReady(
     val doc = book.document
     val selection = remember(item, doc) { BookSelection() }
     val textInteraction = rememberBookTextInteraction(library, item, selection)
+    val noteScope = rememberCoroutineScope()
+    val saveNotes = rememberBookNotesSaver()
+    var editingNote by remember(item) { mutableStateOf<BookHighlight?>(null) }
+    val workTitle = item.entry?.seriesTitle ?: doc.title
     val length = doc.length
     var offset by remember { mutableIntStateOf(startOffset.coerceIn(0, length)) }
     var atEnd by remember { mutableStateOf(false) }
@@ -478,7 +487,7 @@ private fun BookReaderReady(
                 BookKeyAction.FONT_DECREASE -> onZoom(-BOOK_TEXT_SIZE_STEP)
                 BookKeyAction.FONT_RESET -> prefs.fontSize.set(BOOK_TEXT_SIZE_DEFAULT)
                 BookKeyAction.TOGGLE_FULLSCREEN -> prefs.fullscreen.set(!prefs.fullscreen.value)
-                BookKeyAction.TOGGLE_TOC -> if (doc.toc.isNotEmpty()) tocOpen = !tocOpen
+                BookKeyAction.TOGGLE_TOC -> tocOpen = !tocOpen
                 BookKeyAction.TOGGLE_SETTINGS -> settingsOpen = !settingsOpen
                 BookKeyAction.CYCLE_SPREAD -> if (prefs.flow == BookFlow.PAGED) prefs.pagesPerScreen.set(cyclePagesPerScreen(prefs.pagesPerScreen.value))
                 BookKeyAction.TOGGLE_CHROME -> chrome = !chrome
@@ -513,7 +522,6 @@ private fun BookReaderReady(
                 }
             }
         }
-        val workTitle = item.entry?.seriesTitle ?: doc.title
         val chapterTitle = doc.chapters.getOrNull(currentChapter)?.title?.takeIf { it != workTitle }
         AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             val range = if (prefs.flow == BookFlow.PAGED) pageProgress?.let { it.first to it.second } else null
@@ -537,20 +545,43 @@ private fun BookReaderReady(
                 length,
                 rtl,
                 { jumpWithHistory(doc.positionOf(it)) },
-                onToc = { tocOpen = true }.takeIf { doc.toc.isNotEmpty() },
+                onToc = { tocOpen = true },
                 onSettings = { settingsOpen = true },
                 onPreviousChapter = prevChapterAction,
                 onNextChapter = nextChapterAction,
             )
         }
         if (selection.active) {
-            BookSelectionActions(library, item, doc, selection, Modifier.align(Alignment.TopCenter))
+            BookSelectionActions(library, item, doc, selection, Modifier.align(Alignment.TopCenter)) { row ->
+                selection.clear()
+                editingNote = row
+            }
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
         ReaderPlayer(player, chrome)
     }
     if (settingsOpen) BookSettingsSheet(library, item, onShowZones = zonesHint::show) { settingsOpen = false }
-    if (tocOpen) BookTocSheet(doc.toc, doc.positionOf(offset), jumpWithHistory) { tocOpen = false }
+    if (tocOpen) {
+        val highlights by remember(library, item) { library.bookHighlightsOf(item) }.collectAsState(emptyList())
+        BookTocSheet(doc.toc, doc.positionOf(offset), jumpWithHistory, onDismiss = { tocOpen = false }) { closeSheet ->
+            BookNotesList(
+                highlights,
+                onPick = { row -> closeSheet { jumpWithHistory(doc.positionOf(row.startOffset)) } },
+                onEdit = { row -> closeSheet { editingNote = row } },
+                onExport = { format -> saveNotes(format, doc.annotationExportEntries(workTitle, highlights)) },
+            )
+        }
+    }
+    editingNote?.let { row ->
+        BookNoteEditor(
+            row,
+            onSave = { note ->
+                editingNote = null
+                noteScope.launch { library.setBookHighlightNote(row.id, note) }
+            },
+            onDismiss = { editingNote = null },
+        )
+    }
 }
 
 /**

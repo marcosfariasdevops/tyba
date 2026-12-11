@@ -2,8 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +47,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_green
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_pink
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_highlight_yellow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_note_edit
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -107,7 +109,14 @@ internal fun rememberBookTextInteraction(library: Library, item: PlayItem, selec
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun BookSelectionActions(library: Library, item: PlayItem, document: BookDocument, selection: BookSelection, modifier: Modifier = Modifier) {
+internal fun BookSelectionActions(
+    library: Library,
+    item: PlayItem,
+    document: BookDocument,
+    selection: BookSelection,
+    modifier: Modifier = Modifier,
+    onEditNote: (BookHighlight) -> Unit,
+) {
     val range = selection.range
     val chosen = selection.chosen
     val quote = remember(document, range, chosen) { range?.let(document::selectedText) ?: chosen?.quote.orEmpty() }
@@ -135,6 +144,9 @@ internal fun BookSelectionActions(library: Library, item: PlayItem, document: Bo
                 }
             }
             if (chosen != null) {
+                TextButton(onClick = { onEditNote(chosen) }) {
+                    Text(stringResource(if (chosen.note == null) Res.string.book_note_add else Res.string.book_note_edit))
+                }
                 TextButton(onClick = {
                     selection.clear()
                     scope.launch { library.deleteBookHighlight(chosen.id) }

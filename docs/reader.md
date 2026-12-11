@@ -117,7 +117,8 @@ Defaults in Settings > Reading > Books, per work from the sheet (tabs **Text**, 
 - The library row, history row and reader settings sync; the file and its backup do not. A device without the file shows "Not on this device" with Open a book file; opening the same file there joins the same row and progress.
 - A local work cannot be followed: no refresh, feed, notifications or follow button. "Remove from this device" deletes the copy and keeps the library row; a copy whose work left the library is deleted at the next start.
 - Drag across text with a mouse or long-press a word on a touch screen to start a selection. Tap another passage to extend it, including after turning the page or scrolling. Use the selection actions to copy the passage or save it in one of four colors. Tap a saved highlight to change its color or remove it. Highlights sync with their document offsets across devices, independently of layout and font size.
-- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, footnote pop-ups, reader annotations, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
+- Add or edit a note from a saved highlight. Clear its text and choose **Remove note** to keep the highlight and remove its note. The **Notes** tab in the contents sheet lists this document’s highlights and notes. Select a row to jump to its passage, or use **Export annotations** to save all rows as Markdown or JSON, with book, chapter, quote, note, color and reading percentage.
+- Not supported: fixed-layout EPUB, publisher CSS, tables as grids, MathML layout, footnote pop-ups, bookmarks, search in a book, text to speech, PDF, MOBI, AZW.
 - Every device in a sync group needs a version that knows books.
 
 ## Decisions

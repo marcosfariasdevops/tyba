@@ -20,4 +20,12 @@
     <string name="book_highlight_yellow">黄色</string>
     <string name="book_selection_start">选择段落</string>
     <string name="book_selection_extend">将选区扩展到此处</string>
+    <string name="book_notes">笔记</string>
+    <string name="book_note_add">添加笔记</string>
+    <string name="book_note_edit">编辑笔记</string>
+    <string name="book_note_remove">删除笔记</string>
+    <string name="book_note_text">笔记</string>
+    <string name="book_notes_empty">暂无高亮或笔记</string>
+    <string name="book_notes_export">导出批注</string>
+    <string name="book_notes_export_saved">批注已保存</string>
 </resources>
