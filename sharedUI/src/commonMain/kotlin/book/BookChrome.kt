@@ -16,16 +16,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -47,6 +52,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_jump_back
@@ -55,6 +61,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_settings
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_status_spread
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_toc
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_add
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_bookmark_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_enter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_fullscreen_exit
@@ -79,6 +87,8 @@ internal fun BookTopBar(
     onJumpBack: () -> Unit = {},
     fullscreen: Boolean = false,
     onFullscreen: (() -> Unit)? = null,
+    bookmarked: Boolean? = null,
+    onBookmark: () -> Unit = {},
 ) {
     val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
     Column(modifier.fillMaxWidth().background(bar).testTag("book-top-bar")) {
@@ -94,6 +104,14 @@ internal fun BookTopBar(
             },
             navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.reader_close), onClose) },
             actions = {
+                if (bookmarked != null) {
+                    val label = stringResource(if (bookmarked) Res.string.reader_bookmark_remove else Res.string.reader_bookmark_add)
+                    Tip(label, TooltipAnchorPosition.Below) {
+                        IconToggleButton(bookmarked, { onBookmark() }, Modifier.testTag("book-bookmark")) {
+                            Icon(if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, label)
+                        }
+                    }
+                }
                 if (canJumpBack) {
                     IconAction(Icons.AutoMirrored.Filled.Undo, stringResource(Res.string.book_jump_back), onJumpBack, Modifier.testTag("book-jump-back"))
                 }
