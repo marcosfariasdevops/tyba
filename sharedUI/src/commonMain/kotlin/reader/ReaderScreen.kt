@@ -196,7 +196,7 @@ private sealed interface ChapterLoad {
 private data class Around(val previous: PlayItem? = null, val next: PlayItem? = null, val known: Boolean = false)
 
 /**
- * The comic reader (ADR 0069), drawn over the whole app while [PlayerUi.reading] is set. Opening another chapter swaps [PlayerUi.reading],
+ * The comic reader (docs/reader.md), drawn over the whole app while [PlayerUi.reading] is set. Opening another chapter swaps [PlayerUi.reading],
  * so every chapter gets its own state; leaving closes it.
  */
 @Composable
@@ -216,7 +216,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         if (fullscreen) windowMode.setImmersive(true)
         onDispose { if (fullscreen) windowMode.setImmersive(false) }
     }
-    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (ADR 0136)
+    // why: an app-only brightness holds while a chapter is open and the screen's own comes back when the reader leaves (docs/reader.md)
     ReaderBrightness(player.platform.levels, rememberPref(library, SystemBrightnessPref).value)
     // why: Android holds the orientation only while a chapter is open (the player's own fullscreen still wins); the device rotates freely again on leaving
     val orientation = rememberReaderPref(library, ReaderOrientationPref, chapter).value
@@ -224,7 +224,7 @@ internal fun ReaderScreen(player: PlayerUi) {
         windowMode.setReaderOrientation(orientation)
         onDispose { windowMode.setReaderOrientation(null) }
     }
-    // why: ADR 0050 overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
+    // why: docs/ui.md overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
         key(chapter.source, chapter.itemId) {
             ReaderChapter(
@@ -321,7 +321,7 @@ private fun ReaderChapter(library: Library, actions: PageActions, mediaPlaying: 
 /** The transition pages on both sides of the open chapter. */
 private data class Ends(val start: Edge, val end: Edge)
 
-/** The reading surface and the colour drawn on it (ADR 0069). */
+/** The reading surface and the colour drawn on it (docs/reader.md). */
 @Composable
 @ReadOnlyComposable
 private fun readerColors(background: ReaderBackground): Pair<Color, Color> = when (background) {
@@ -425,7 +425,7 @@ private fun Pages(
     // why: the page in reading order the reader is on; it outlives a change of mode or window, which re-pairs the screens around it
     var page by remember { mutableIntStateOf(ready.start.coerceIn(0, (count - 1).coerceAtLeast(0))) }
     var seen by remember { mutableIntStateOf(page) }
-    // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (ADR 0096)
+    // why: going back past a chapter's first page opens the one before it at its end, whatever the pairing or splitting of its screens turns out to be (docs/player.md)
     // why: it holds only while the reader stays on the last screen; once they leave it, a change of mode or layout keeps the page they are on
     var openedAtEnd by remember { mutableStateOf(ready.start == LAST_PAGE) }
     var atEnd by remember { mutableStateOf(false) }
@@ -672,7 +672,7 @@ private class Moves {
 /** How far above the bottom edge a message sits, clear of the bottom bar. */
 private val SNACK_ABOVE_BAR = 72.dp
 
-/** The share of the viewport one key press or edge tap scrolls in the vertical mode, leaving a strip of the last screen in view (ADR 0069). */
+/** The share of the viewport one key press or edge tap scrolls in the vertical mode, leaving a strip of the last screen in view (docs/reader.md). */
 private const val SCREEN_STEP = 0.75f
 
 /** The mouse wheel turns one screen per burst in the paged modes; with Ctrl held it is left to zoomimage, which zooms. */
@@ -790,7 +790,7 @@ private fun BottomBar(
 @Composable
 private fun ColumnEdge(page: @Composable () -> Unit) = Box(Modifier.fillMaxWidth().heightIn(min = 320.dp)) { page() }
 
-/** "7 / 20" while the bars are hidden (ADR 0069, [PageChipPref]). */
+/** "7 / 20" while the bars are hidden (docs/reader.md, [PageChipPref]). */
 @Composable
 private fun PageChip(text: String) {
     Surface(

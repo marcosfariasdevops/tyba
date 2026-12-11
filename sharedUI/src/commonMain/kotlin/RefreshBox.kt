@@ -25,7 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.refreshLater
 
 /**
- * Pull to refresh with the loading indicator the Feed uses (ADR 0051). [onRefresh] starts the screen's own network refresh and
+ * Pull to refresh with the loading indicator the Feed uses (docs/ui.md). [onRefresh] starts the screen's own network refresh and
  * [refreshing] says while it runs; with [enabled] false the content sits in the box with no gesture, for a screen that only
  * has something to refresh sometimes.
  */

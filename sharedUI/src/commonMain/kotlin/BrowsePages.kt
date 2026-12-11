@@ -51,7 +51,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** One source's page over Browse (ADR 0100): its pinned sections as shelves, the rest as chips. [source] is the source key. */
+/** One source's page over Browse (docs/library.md): its pinned sections as shelves, the rest as chips. [source] is the source key. */
 @Serializable
 internal data class BrowseSourceRoute(val source: String) : PushedRoute
 

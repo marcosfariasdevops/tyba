@@ -44,4 +44,4 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 ## Decisions
 
-- [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0009-one-app-network.md)
+- [0009: One app network for the proxy, DNS-over-HTTPS and tunnel](adr/0004-extension-trust.md)

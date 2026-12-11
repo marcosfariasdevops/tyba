@@ -83,4 +83,4 @@ Ten categories, one per intent, in four rounded groups with no titles (content: 
 
 ## Decisions
 
-- [0014: Material 3 Adaptive is the layout system](adr/0014-material3-adaptive.md)
+- [0014: Material 3 Adaptive is the layout system](adr/0013-color-correction.md)

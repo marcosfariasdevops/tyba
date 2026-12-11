@@ -35,7 +35,7 @@ internal fun NavRow(setting: Setting, hint: String?, icon: ImageVector, onClick:
     Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** A page inside a category (ADR 0055): its back arrow and [title], then [content]; Back returns to the category's page. */
+/** A page inside a category (docs/ui.md): its back arrow and [title], then [content]; Back returns to the category's page. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {

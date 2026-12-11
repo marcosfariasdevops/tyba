@@ -54,4 +54,4 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - An extension without `resolveUrl` cannot take imported works.
 
 ## Decisions
-- [Backup](adr/0008-backup.md) explains the file design, merge default and encryption.
+- [Backup](adr/0005-opt-in-integrations.md) explains the file design, merge default and encryption.

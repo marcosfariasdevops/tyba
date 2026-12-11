@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
-/** Whether a shelf needs every chapter, and how walking them went (ADR 0088). */
+/** Whether a shelf needs every chapter, and how walking them went (docs/library.md). */
 public enum class ShelfWalk { NOT_NEEDED, WALKING, DONE, FAILED }
 
 /** What a volume is called; the UI turns it into words. */
@@ -64,9 +64,9 @@ public data class ShelfVolume(
     /** Chapters read to the end and whether one is part read, from history. */
     val finished: Int,
     val started: Boolean,
-    /** The cover art: a source section's thumbnail, else its first chapter's; null means the series poster. Own covers are the UI's (ADR 0081). */
+    /** The cover art: a source section's thumbnail, else its first chapter's; null means the series poster. Own covers are the UI's (docs/library.md). */
     val art: String?,
-    /** Its chapters as rows: the translations of one entry together, over every page loaded so far (ADR 0119). */
+    /** Its chapters as rows: the translations of one entry together, over every page loaded so far (ADR 0019). */
     val entries: List<EntryTranslations>,
 ) {
     val id: String get() = volume.id
@@ -89,7 +89,7 @@ public data class ShelfState(
     val selected: List<String> = emptyList(),
     /** History of every chapter the shelf knows, by item id. */
     val progress: Map<String, HistoryEntry> = emptyMap(),
-    /** The work's own grouping (ADR 0114); null when it follows the global setting. */
+    /** The work's own grouping (ADR 0019); null when it follows the global setting. */
     val grouping: SeriesGrouping? = null,
     /** The global per-group size pref's value, for the Organize dialog's "Default" label. */
     val blockSize: Int = VolumeBlockPref.default,
@@ -123,7 +123,7 @@ private data class Raw(
 )
 
 /**
- * A series' shelf (ADR 0080, 0088, 0103), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
+ * A series' shelf (docs/library.md), a comic's volumes or a video series' seasons: every volume, the open one, the walk of every chapter when volumes need it, each volume's chapters,
  * title inputs and reads, and the chapters Download volume queues. Not thread-safe: call from one dispatcher (the UI's).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -235,7 +235,7 @@ public class SeriesShelf internal constructor(
 
     private fun refOf(s: Section) = EntryRef(series.id, series.title, s.id, s.number)
 
-    // why: ADR 0088, a source's sections are used as they are; a single section, the user's own volumes or blocks forced over the sections need every chapter
+    // why: docs/library.md, a source's sections are used as they are; a single section, the user's own volumes or blocks forced over the sections need every chapter
     private fun needsWalk(r: Raw): Boolean = series.sections.size <= 1 || r.custom.isNotEmpty() || forced(r)
 
     private fun forced(r: Raw): Boolean = r.grouping?.overSource == true
@@ -317,7 +317,7 @@ public class SeriesShelf internal constructor(
             // why: a series opens on the volume holding the entry to continue, the way a reader picks up a book where they left it
             ?: resume?.let { c -> shelf.firstOrNull { if (it.volume.kind == VolumeKind.SOURCE) it.id == c.entry?.sectionId else c.itemId in it.volume.itemIds } }
             ?: shelf.firstOrNull()
-        // why: Read starts with the first translation in the language order (ADR 0119), from the first page, else the walk
+        // why: Read starts with the first translation in the language order (ADR 0019), from the first page, else the walk
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(

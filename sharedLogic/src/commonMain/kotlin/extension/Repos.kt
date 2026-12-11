@@ -43,7 +43,7 @@ public suspend fun Library.previewRepo(input: String): RepoPreview {
     val url = normalizeRepoUrl(input)
     val index = parseIndex(http.getLimited(url, INDEX_MAX_BYTES).decodeToString())
     val presented = decodeKey(index.publicKey)
-    // why: ADR 0120: the official repo's key ships with the app, so it never asks for trust on first use
+    // why: ADR 0004: the official repo's key ships with the app, so it never asks for trust on first use
     val pinned = (db.extensions().repo(url)?.publicKey ?: OFFICIAL_REPO_KEY.takeIf { url == OFFICIAL_REPO_URL })?.let(::decodeKey)
     return RepoPreview(url, index, checkRepoKey(pinned, presented))
 }

@@ -197,7 +197,7 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.17.0 lack resolveUrl; they claim no link
     public suspend fun resolveUrl(url: String): UrlTarget? = if (implements("resolveUrl")) call("resolveUrl", JsonPrimitive(url)) else null
 
-    // why: extensions before API 1.36.0 lack resolveHandle (ADR 0153); tapping a @handle falls back to Browse search
+    // why: extensions before API 1.36.0 lack resolveHandle (docs/library.md); tapping a @handle falls back to Browse search
     public suspend fun resolveHandle(handle: String): UrlTarget? = if (implements("resolveHandle")) call("resolveHandle", JsonPrimitive(handle)) else null
 
     // why: extensions before API 1.18.0 lack comments; their items have none
@@ -221,7 +221,7 @@ public class ExtensionRuntime private constructor(
     // why: extensions before API 1.24.0 lack series; their sources have none. A 1.24.0 bundle exports `season` where 1.25.0 says `section`
     public suspend fun hasSeries(): Boolean = implements("series")
 
-    /** [languages]: the reading languages for this work (ADR 0089); null keeps the runtime's. */
+    /** [languages]: the reading languages for this work (docs/library.md); null keeps the runtime's. */
     public suspend fun series(id: String, languages: List<String>? = null): Series = call<Series>("series", JsonPrimitive(id), languages = languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
     public suspend fun section(seriesId: String, sectionId: String, cursor: String? = null, languages: List<String>? = null): Page<Item> = call(if (implements("section")) "section" else "season", JsonPrimitive(seriesId), JsonPrimitive(sectionId), cursor.js(), languages = languages)
 
@@ -237,7 +237,7 @@ public class ExtensionRuntime private constructor(
     /** A chapter's page images in reading order, and the headers to send with each (API 1.26.0). */
     public suspend fun pages(itemId: String): Pages = call("pages", JsonPrimitive(itemId))
 
-    // why: ADR 0124, a bundle written for an older API that exports a function named book is never asked for one
+    // why: docs/reader.md, a bundle written for an older API that exports a function named book is never asked for one
     public suspend fun hasBook(): Boolean = semver(manifest.minApi) >= semver("1.34.0") && implements("book")
 
     /** The entry's text (API 1.34.0): an EPUB URL or an HTML fragment, exactly one; anything else is refused. */
@@ -247,7 +247,7 @@ public class ExtensionRuntime private constructor(
         if (epub != null && !epub.startsWith("https://") && !epub.startsWith("http://")) throw ExtensionRejected("${manifest.id}.book: epub is not an http(s) URL")
     }
 
-    // why: ADR 0148, only a source that declares progress on a 1.35.0 manifest and exports both calls is asked; an older bundle never is
+    // why: docs/library.md, only a source that declares progress on a 1.35.0 manifest and exports both calls is asked; an older bundle never is
     public suspend fun hasProgress(): Boolean = semver(manifest.minApi) >= semver("1.35.0") && Capability.PROGRESS in manifest.capabilitiesOf(sourceId) &&
         implements("progress") && implements("setProgress")
 

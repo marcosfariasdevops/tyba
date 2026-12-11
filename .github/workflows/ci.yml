@@ -1,6 +1,6 @@
 name: ci
 
-# The gate (ADR 0146, ADR 0150): every pull request, drafts included, and every push to dev and master run it on GitHub's runners. Branch
+# The gate (ADR 0017, ADR 0016): every pull request, drafts included, and every push to dev and master run it on GitHub's runners. Branch
 # protection on dev and master requires the check job.
 on:
   pull_request:
@@ -16,7 +16,7 @@ concurrency:
 permissions:
   contents: read
 
-# why: the Gradle work runs as three jobs side by side, static, tests and Android lint, each on its own 4-core runner (ADR 0150, #546):
+# why: the Gradle work runs as three jobs side by side, static, tests and Android lint, each on its own 4-core runner (ADR 0016, #546):
 # one job ran them one after the other in 12 to 21 min. Branch protection requires the check job, which passes only when all passed
 jobs:
   # The checks that take seconds, and the Gradle tasks for the jobs after them
@@ -65,7 +65,7 @@ jobs:
       - name: secrets (history)
         if: ${{ github.event_name == 'push' }}
         run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
-      # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0134); a push runs them in full
+      # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0016); a push runs them in full
       - name: docs
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -91,7 +91,7 @@ jobs:
             sh scripts/ci/nightly-test.sh
           fi
       # why: a pull request runs Gradle for the modules it touches and the modules that depend on them, and not at all when it touches
-      # nothing Gradle reads (ADR 0123). A push to dev or master runs every module: it tests the tree several merges left, it is the run
+      # nothing Gradle reads (ADR 0016). A push to dev or master runs every module: it tests the tree several merges left, it is the run
       # that fills the Gradle cache new pull requests start from, and the release waits for master's
       - name: affected
         id: affected
@@ -140,7 +140,7 @@ jobs:
           retention-days: 7
 
   # why: check without detekt and Android lint, which the static and lint jobs run; --continue reports every failing task in one run,
-  # and coverageRatchet holds each module to its coverage floor (ADR 0110)
+  # and coverageRatchet holds each module to its coverage floor (ADR 0015)
   tests:
     needs: checks
     if: ${{ needs.checks.outputs.check != '' }}

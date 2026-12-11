@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** ADR 0088: a comic whose source has no volumes still gets a shelf (blocks or numbered volumes), and the user can make their own volumes. */
+/** docs/library.md: a comic whose source has no volumes still gets a shelf (blocks or numbered volumes), and the user can make their own volumes. */
 @OptIn(ExperimentalTestApi::class)
 class ComicOwnVolumesTest {
     private val db = testDatabase()
@@ -172,7 +172,7 @@ globalThis.extension = {
         waitFor(hasText("New volume"))
     }
 
-    // why: ADR 0080, a right click or a long press on a volume opens its whole menu, the one its three-dots button opens, not only View cover
+    // why: docs/library.md, a right click or a long press on a volume opens its whole menu, the one its three-dots button opens, not only View cover
     private fun ComposeUiTest.assertFullMenuOf(lib: Library, gesture: (String) -> Unit) {
         val arc = customs(lib).single()
         waitFor(hasTestTag("volume-loose"))

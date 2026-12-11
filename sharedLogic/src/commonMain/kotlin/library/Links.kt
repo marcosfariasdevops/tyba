@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** ADR 0016: how long one tap waits for the extensions before treating the link as unclaimed. */
+/** ADR 0003: how long one tap waits for the extensions before treating the link as unclaimed. */
 public const val LINK_RESOLVE_MILLIS: Long = 3_000
 
 /** A link an installed extension claims: [source] is the extension id, [sourceId] the source of it that answered. */
@@ -33,7 +33,7 @@ public sealed interface LinkResolution {
 public data class LinkContext(val source: String?, val sourceId: String? = null)
 
 /**
- * Finds the extension that claims a URL (ADR 0016), lazily and once per session per (url, context).
+ * Finds the extension that claims a URL (ADR 0003), lazily and once per session per (url, context).
  * Order: extensions sharing the context source's idSpace (the source itself first), then the rest; installation order within each.
  */
 private const val LINK_CACHE_ENTRIES = 256
@@ -45,7 +45,7 @@ public class LinkResolver(private val library: Library, private val limitMillis:
 
     public suspend fun resolve(url: String, context: LinkContext = LinkContext(null)): LinkResolution = resolveCached(url, context, cache) { lookup(url, context) }
 
-    /** Resolves a `@handle` mention against [context]'s source (ADR 0153), lazily and cached per session. */
+    /** Resolves a `@handle` mention against [context]'s source (docs/library.md), lazily and cached per session. */
     public suspend fun resolveHandle(handle: String, context: LinkContext): LinkResolution = if (context.source == null) {
         LinkResolution.Unclaimed
     } else {

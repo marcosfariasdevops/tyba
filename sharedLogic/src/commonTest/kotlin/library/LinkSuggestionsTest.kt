@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Suggested links (ADR 0071, ADR 0040): the matching rules and [linkSuggestions] for channel and series pairs. */
+/** Suggested links (ADR 0006, docs/library.md): the matching rules and [linkSuggestions] for channel and series pairs. */
 class LinkSuggestionsTest {
     private val day = 24L * 60 * 60 * 1000
     private val t0 = 1_700_000_000_000L

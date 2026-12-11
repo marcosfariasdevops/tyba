@@ -20,7 +20,7 @@ public enum class VolumeKind { SOURCE, NUMBERED, BLOCK, CUSTOM, LOOSE }
 /** One volume on a comic's shelf. [itemIds] are its chapters' item ids in list order (empty for SOURCE: its chapters are paged per section). */
 public data class Volume(val id: String, val kind: VolumeKind, val title: String?, val number: Int?, val itemIds: List<String>)
 
-/** A volume the user made (ADR 0088), keyed by [source], [seriesId] and [id]. */
+/** A volume the user made (docs/library.md), keyed by [source], [seriesId] and [id]. */
 @Entity(tableName = "custom_volumes", primaryKeys = ["source", "seriesId", "id"])
 public data class CustomVolume(
     val source: String,
@@ -63,16 +63,16 @@ public interface CustomVolumeDao {
 /** The block size pref: chapters per volume when the source has no volumes. */
 public val VolumeBlockPref: Pref<Int> = Pref("reader.volumeBlock", PrefScope.SYNCED, 10, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
 
-/** The block size pref of a video series (ADR 0103): episodes per season when the source has no seasons. */
+/** The block size pref of a video series (docs/library.md): episodes per season when the source has no seasons. */
 public val EpisodeBlockPref: Pref<Int> = Pref("series.episodeBlock", PrefScope.SYNCED, 12, Int::toString) { it.toIntOrNull()?.takeIf { n -> n in GroupSizeRange } }
 
-/** The sizes a group of entries can take, presets or custom (ADR 0114). */
+/** The sizes a group of entries can take, presets or custom (ADR 0019). */
 public val GroupSizeRange: IntRange = 5..100
 
-/** The preset chapters per group (ADR 0114). */
+/** The preset chapters per group (ADR 0019). */
 public val ChapterBlockPresets: List<Int> = listOf(10, 15, 20)
 
-/** The preset episodes per group (ADR 0114): the usual season lengths. */
+/** The preset episodes per group (ADR 0019): the usual season lengths. */
 public val EpisodeBlockPresets: List<Int> = listOf(12, 13, 24, 26)
 
 /** The presets of a series of [type]: chapters for a comic, episodes otherwise, like [blockPrefOf]. */
@@ -82,9 +82,9 @@ public fun blockPresetsOf(type: ContentType): List<Int> = if (type == ContentTyp
 public fun blockPrefOf(type: ContentType): Pref<Int> = if (type == ContentType.COMIC) VolumeBlockPref else EpisodeBlockPref
 
 /**
- * The volumes of a comic (ADR 0114). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
- * the source sends; then the source's sections as they are when there are several (ADR 0080, [sourceVolumes]), else one volume per section number the chapters carry,
- * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0119).
+ * The volumes of a comic (ADR 0019). The user's own volumes win; then, when [forceBlocks] is set and there are chapters, blocks of [blockSize] by chapter number whatever
+ * the source sends; then the source's sections as they are when there are several (docs/library.md, [sourceVolumes]), else one volume per section number the chapters carry,
+ * else blocks of [blockSize] entries; the translations of one entry stay together (ADR 0019).
  */
 public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List<CustomVolume>, blockSize: Int, forceBlocks: Boolean = false): List<Volume> {
     val forced = forceBlocks && custom.isEmpty() && chapters.isNotEmpty()
@@ -126,7 +126,7 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
     return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
 }
 
-/** The source's sections as they are (ADR 0080): one SOURCE volume per section, with no item ids (its chapters are paged per section). */
+/** The source's sections as they are (docs/library.md): one SOURCE volume per section, with no item ids (its chapters are paged per section). */
 public fun sourceVolumes(sections: List<Section>): List<Volume> = sections.map { Volume(it.id, VolumeKind.SOURCE, it.title.ifBlank { null }, it.number, emptyList()) }
 
 /** The user's volumes of a series, by position. */

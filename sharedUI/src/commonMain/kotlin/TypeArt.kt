@@ -119,7 +119,7 @@ internal fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVe
 @Composable
 internal fun memberTypeLabel(kind: SubscriptionKind, type: ContentType?): String = if (kind == SubscriptionKind.CHANNEL) stringResource(Res.string.media_link_kind_channel) else stringResource(typeLabel(type ?: ContentType.VIDEO))
 
-/** Each member's source icon with its type icon beside it; a reference member (ADR 0072) shows a globe. Each icon is labelled. */
+/** Each member's source icon with its type icon beside it; a reference member (ADR 0006) shows a globe. Each icon is labelled. */
 @Composable
 internal fun MemberIcons(library: Library, members: List<Pair<MemberKey, ContentType?>>, size: Dp = 16.dp) {
     val icons = rememberExtensionIcons(library)

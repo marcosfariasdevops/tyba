@@ -106,7 +106,7 @@ O `tyba` não traz código de scraping nem fontes embutidas; todas as fontes vê
 O repositório oficial (seus próprios servidores e mídia em domínio público) já vem adicionado em **Configurações › Fontes › Repositórios**, onde você também pode adicionar outros repositórios. Também é possível instalar uma extensão manualmente em **Instalar manualmente** com um arquivo `.zip`, `.jar`, `.tar` ou `.tar.gz` contendo `manifest.json` e o bundle `.js`, ou colando os dois diretamente.
 
 > [!IMPORTANT]
-> Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0009](docs/adr/0009-manual-install.md)).
+> Extensões instaladas manualmente não são assinadas e não atualizam automaticamente ([ADR 0004](docs/adr/0004-extension-trust.md)).
 
 <a id="build-from-source"></a>
 

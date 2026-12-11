@@ -15,7 +15,7 @@ What the library holds and how it behaves: shelves and series, media links, lang
 
 ## Media links
 
-A media link joins two or more channels or series, on any source and of any type, followed or not, into one page and one row. See [media graph](adr/0006-media-graph-service.md) for the optional service that suggests links.
+A media link joins two or more channels or series, on any source and of any type, followed or not, into one page and one row. See [media graph](adr/0005-opt-in-integrations.md) for the optional service that suggests links.
 
 - Members are keyed by source, kind and id, with cached name, avatar, url and type; a member is followed when a subscription of that key exists. An unfollowed member lives on the page only: fetched when opened, not in the Feed, Updates, notifications or groups. A member can be in several media links; a link with fewer than two members is removed when the user removes a member, never when they unfollow one.
 - Every subscription row, channel page, series page and Browse card offers *Add to media link...* and *New media link*. The page edits members (add, remove, reorder, follow or unfollow), the name, the avatar and the preferred source.
@@ -84,5 +84,5 @@ A media link joins two or more channels or series, on any source and of any type
 
 ## Decisions
 
-- [0019: Every work with entries is a shelf, grouped by presets or per work](adr/0019-every-work-is-a-shelf.md)
-- [0006: An optional media graph service](adr/0006-media-graph-service.md) (suggested links, external ids, tracker account)
+- [0019: Every work with entries is a shelf, grouped by presets or per work](player.md)
+- [0006: An optional media graph service](adr/0005-opt-in-integrations.md) (suggested links, external ids, tracker account)

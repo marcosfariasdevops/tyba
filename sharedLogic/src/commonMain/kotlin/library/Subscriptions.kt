@@ -50,7 +50,7 @@ public class Subscriptions internal constructor(private val library: Library) {
         }
     }
 
-    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0071). */
+    /** Feed items and memberships go with the row through the foreign-key cascade, the channel's cached pages with it; its media link members stay, unfollowed (ADR 0006). */
     public suspend fun remove(source: String, creatorId: String) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {

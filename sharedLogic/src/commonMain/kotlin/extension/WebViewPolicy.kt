@@ -8,7 +8,7 @@ private const val INTERCEPT_REGEX_BUDGET_NANOS = 50_000_000L
 private const val STORAGE_HASH_HEX_CHARS = 12
 
 /**
- * Domain allowlist and interception policy enforced around every extension WebView session (ADR 0158).
+ * Domain allowlist and interception policy enforced around every extension WebView session (ADR 0003).
  * Matches [domains] via [hostAllowed] and [exactHosts] strictly by exact lowercase host.
  */
 public data class WebViewPolicy(

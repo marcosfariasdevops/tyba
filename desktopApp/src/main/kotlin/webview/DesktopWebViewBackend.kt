@@ -46,7 +46,7 @@ internal class ProcessDesktopWebViewRunner(
 
 /**
  * Multi-OS desktop [WebViewBackend] driving WebKitGTK (Linux), Edge WebView2 (Windows), and WKWebView (macOS)
- * inside a short-lived helper JVM process behind [WebViewProxy] (ADR 0158).
+ * inside a short-lived helper JVM process behind [WebViewProxy] (ADR 0003).
  */
 internal class DesktopWebViewBackend(
     private val cacheDir: File,

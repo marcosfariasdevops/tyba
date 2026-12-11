@@ -121,7 +121,7 @@ class MigrationTest {
             execSQL("INSERT INTO playlist_items (playlistId, source, itemId, type, title, url, position, addedAtMillis) VALUES (1, 'yt', 'v', 'VIDEO', 't', 'u', 0, 3)")
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.path).addMigrations(MediaLinksMigration).setDriver(BundledSQLiteDriver()).build()
-        // why: database 20 moves ids (ADR 0028); a synced playlist's id comes from its source and remote id
+        // why: database 20 moves ids (ADR 0007); a synced playlist's id comes from its source and remote id
         val p = db.playlists().get(remotePlaylistId("yt", "PL1"))!!
         assertEquals(listOf(null, null, null), listOf(p.remoteCreatorId, p.remoteCreatorName, p.remoteCreatorAvatar))
         assertEquals(1, db.playlists().entries(p.id).size)

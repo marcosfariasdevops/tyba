@@ -6,7 +6,7 @@ public enum class TextMark { BOLD, ITALIC, UNDERLINE, STRIKE, CODE, SUPERSCRIPT,
 public data class Run(val text: String, val marks: Set<TextMark> = emptySet(), val link: String? = null)
 
 public sealed interface Block {
-    /** Characters this block counts in a text offset (ADR 0124): its text length; 1 for an image or a rule. */
+    /** Characters this block counts in a text offset (docs/reader.md): its text length; 1 for an image or a rule. */
     public val length: Int
 
     public data class Heading(val level: Int, val runs: List<Run>, val centered: Boolean = false) : Block {

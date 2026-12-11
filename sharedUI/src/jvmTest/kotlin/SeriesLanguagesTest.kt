@@ -29,7 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** ADR 0089: the series page's language button picks the languages of one work and reloads its chapters. */
+/** docs/library.md: the series page's language button picks the languages of one work and reloads its chapters. */
 @OptIn(ExperimentalTestApi::class)
 class SeriesLanguagesTest {
     private fun code(languages: String) = """

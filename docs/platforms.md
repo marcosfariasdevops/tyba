@@ -1,6 +1,6 @@
 # Platforms
 
-What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0106](adr/0106-windows-and-macos-portable-packages.md), [ADR 0076](adr/0076-shared-modules-are-jvm-and-android.md).
+What Tyba runs on, how each build is made, and how the interface differs between them. Scope and the reasons: [PRD](PRD.md), [ADR 0001](adr/0001-stack-and-platforms.md), [ADR 0002](adr/0002-module-layout-and-no-di.md).
 
 ## Builds
 
@@ -19,16 +19,16 @@ What Tyba runs on, how each build is made, and how the interface differs between
 
 ## Interface
 
-The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0076](adr/0076-shared-modules-are-jvm-and-android.md)).
+The interface is one adaptive Material 3 UI written in Compose Multiplatform, the same on every platform. It does not take the look of the system: "native" here means not Electron or web. The shared modules (`sharedLogic`, `sharedUI`) target the JVM and Android only ([ADR 0002](adr/0002-module-layout-and-no-di.md)).
 
 | | Android | Desktop (Linux, Windows, macOS) |
 |---|---|---|
 | Design | Material 3 Adaptive | Material 3 Adaptive |
 | Navigation | Bottom bar on phones and portrait tablets, rail on landscape tablets; Settings can pin either | Rail with a side panel |
-| Input | Touch, with player gestures (fullscreen, brightness, volume, seek, speed, zoom) each switchable in Settings | Keyboard shortcuts for the app and the player, listed with `?` ([navigation](navigation.md)) |
+| Input | Touch, with player gestures (fullscreen, brightness, volume, seek, speed, zoom) each switchable in Settings | Keyboard shortcuts for the app and the player, listed with `?` ([ui](ui.md)) |
 | Shell | Activity, foreground services for sync and downloads, notifications, picture-in-picture | Own window frame, tray where the system has one, notifications |
 
-Every size has the same three destinations: Feed, Library and Browse ([navigation](navigation.md)).
+Every size has the same three destinations: Feed, Library and Browse ([ui](ui.md)).
 
 ## Known limits
 

@@ -14,9 +14,9 @@ internal const val WRITE_BATCH: Int = 50
 /**
  * The one write path for fetched feed items. In a single transaction it has three effects, in order:
  * 1. upserts [items] into the feed;
- * 2. appends the matching ones to every smart playlist ([collectSmart], ADR 0023);
+ * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
  * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
- * 4. rebuilds the match groups of the media links in [items] ([rematchFor], ADR 0040).
+ * 4. rebuilds the match groups of the media links in [items] ([rematchFor], docs/library.md).
  * [alongside] runs last in the same transaction. Nothing is written when [items] is empty and there is no [alongside].
  */
 internal suspend fun Library.storeFeed(items: List<FeedItem>, alongside: (suspend () -> Unit)? = null) {

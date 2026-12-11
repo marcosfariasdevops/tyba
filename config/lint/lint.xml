@@ -6,7 +6,7 @@
         <ignore path="**/bcpkix-jdk18on-*.jar" />
     </issue>
     <!-- why: these compare the catalog with the newest releases on Google Maven, Maven Central and the Gradle site, so a release
-         upstream fails CI with no change in the tree; dependency and SDK updates are changes of their own (ADR 0109) -->
+         upstream fails CI with no change in the tree; dependency and SDK updates are changes of their own (ADR 0015) -->
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="GradleDependency" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />

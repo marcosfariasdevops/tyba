@@ -28,7 +28,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Interactive browser session Activity for extensions declaring `Capability.WEBVIEW` (ADR 0158).
+ * Interactive browser session Activity for extensions declaring `Capability.WEBVIEW` (ADR 0003).
  * Enforces the extension's domain allowlist and syncs cleared/updated cookies and `User-Agent` back on Done.
  */
 class WebViewActivity : ComponentActivity() {

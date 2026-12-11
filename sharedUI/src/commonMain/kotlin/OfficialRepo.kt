@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_official_repo_name
 import org.jetbrains.compose.resources.stringResource
 
-/** ADR 0120: the official repo shows by name; any other repo by its URL. */
+/** ADR 0004: the official repo shows by name; any other repo by its URL. */
 @Composable
 internal fun repoTitle(url: String): String = if (url == OFFICIAL_REPO_URL) stringResource(Res.string.ext_official_repo_name) else url
 

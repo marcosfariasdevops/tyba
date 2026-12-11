@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 
-/** A folder and the playlists tagged with it (ADR 0023). */
+/** A folder and the playlists tagged with it (docs/library.md). */
 public data class FolderSummary(val folder: PlaylistFolder, val playlistIds: Set<Long>)
 
 /** Oldest first. */

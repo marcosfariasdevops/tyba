@@ -47,7 +47,7 @@ internal fun parseAniSkip(body: String): List<Segment> {
 
 /**
  * The MyAnimeList id of a work, or null. Tried in order: its MyAnimeList tracker link, a media link member holding it (a reference
- * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0118).
+ * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0005).
  */
 internal suspend fun Library.malIdFor(source: String, seriesId: String): String? {
     val links = trackerLinks(source, seriesId).first()

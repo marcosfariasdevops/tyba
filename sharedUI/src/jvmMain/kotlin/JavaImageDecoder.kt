@@ -24,7 +24,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Decodes AVIF (javif) and JPEG XL (jxlatte), which Skia cannot, in pure Java at the image's own size (ADR 0141). One decode runs at a time:
+ * Decodes AVIF (javif) and JPEG XL (jxlatte), which Skia cannot, in pure Java at the image's own size (docs/reader.md). One decode runs at a time:
  * a 1500x2200 JPEG XL page holds up to 250 MB of heap while it decodes, against the desktop's 768 MB cap.
  */
 internal class JavaImageDecoder(private val source: ImageSource, private val format: ImageFormat) : Decoder {

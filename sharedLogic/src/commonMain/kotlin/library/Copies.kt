@@ -6,8 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 public data class MemberItems(val key: MemberKey, val type: ContentType?, val items: List<FeedItem>)
 
 /**
- * The copies among [members]' items (ADR 0071 "Copies"): groups of two or more items that are one thing on several sources, at most one
- * item per source. Channel members on different sources match videos by [matchGroups] (ADR 0040). Series members of the same content type
+ * The copies among [members]' items (ADR 0006 "Copies"): groups of two or more items that are one thing on several sources, at most one
+ * item per source. Channel members on different sources match videos by [matchGroups] (docs/library.md). Series members of the same content type
  * on different sources match entries by their non-null [io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef.number], sections ignored; a
  * source with two entries of one number gives only its newest. Members on one source, a channel and a series, or two series of different
  * types never match.

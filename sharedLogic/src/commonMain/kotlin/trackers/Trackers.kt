@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.TrackerRecord
 import kotlin.math.max
 
-/** A tracker tyba pushes to (ADR 0097); [scheme] is its external id scheme. */
+/** A tracker tyba pushes to (ADR 0005); [scheme] is its external id scheme. */
 public enum class TrackerService(public val scheme: String) { ANILIST("anilist"), MAL("mal") }
 
 /** What one tracker list entry holds, as tyba sends it. Null fields are left as the tracker has them. */
@@ -18,7 +18,7 @@ public data class TrackerEntry(
     val finishedOn: String?,
 )
 
-/** A search result to link a work to (ADR 0070: picked by the user). */
+/** A search result to link a work to (docs/library.md: picked by the user). */
 public data class TrackerMatch(
     val id: String,
     val title: String,

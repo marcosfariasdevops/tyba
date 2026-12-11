@@ -34,7 +34,7 @@ What the numbers are not: the journey draws with Skia's software rasteriser on a
 tyba-gradle :baselineprofile:pixel6Api34BenchmarkReleaseAndroidTest
 ```
 
-The emulator starts from a fresh install, with no subscriptions or history, so the scroll benchmarks measure an empty screen until the journey seeds content; startup and tab switches are meaningful as they are. The emulator needs about 3 GB on top of Gradle, so run it only while no CI job runs (tyba-gradle waits for that). There is no reader benchmark: a fresh install has no comic source, and this repository holds no source code ([ADR 0003](adr/0003-extension-trust.md)).
+The emulator starts from a fresh install, with no subscriptions or history, so the scroll benchmarks measure an empty screen until the journey seeds content; startup and tab switches are meaningful as they are. The emulator needs about 3 GB on top of Gradle, so run it only while no CI job runs (tyba-gradle waits for that). There is no reader benchmark: a fresh install has no comic source, and this repository holds no source code ([ADR 0004](adr/0004-extension-trust.md)).
 
 ## Current numbers
 

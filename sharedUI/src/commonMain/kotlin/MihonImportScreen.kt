@@ -114,7 +114,7 @@ import org.jetbrains.compose.resources.stringResource
 private const val NOT_IMPORTED_SHOWN = 50
 
 /**
- * ADR 0087: what a Mihon backup becomes, before anything is written. A dialog on a wide window and a sheet on a compact one, with Import in its top bar.
+ * docs/backup.md: what a Mihon backup becomes, before anything is written. A dialog on a wide window and a sheet on a compact one, with Import in its top bar.
  * [onDone] gets the result and how many of the backup's repositories were added.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

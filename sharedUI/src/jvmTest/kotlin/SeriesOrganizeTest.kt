@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 private const val SRC = "c.ext"
 
-/** ADR 0114: a work's own "Organize in…" on its page, over the global per-group setting and, when asked, over the source's volumes. */
+/** ADR 0019: a work's own "Organize in…" on its page, over the global per-group setting and, when asked, over the source's volumes. */
 @OptIn(ExperimentalTestApi::class)
 class SeriesOrganizeTest {
     private val db = testDatabase()

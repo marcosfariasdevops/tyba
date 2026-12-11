@@ -41,30 +41,30 @@ public class Library(
     public val pacers: Pacers = Pacers(),
     /** Where [sourceRelay] finds peers; null: device sync. */
     relayPeers: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayPeers? = null,
-    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (ADR 0062). */
+    /** Files the app can rebuild (images, converted subtitles, transcripts); the platform's cache dir, not the temp dir (docs/network.md). */
     public val cacheDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-cache"),
-    /** The app's own copies of books opened from this device (ADR 0124); never a downloads location. */
+    /** The app's own copies of books opened from this device (docs/reader.md); never a downloads location. */
     public val booksDir: java.io.File = java.io.File(System.getProperty("java.io.tmpdir"), "tyba-books"),
     /** The platform's facts for device sync; read by [deviceSync]. */
     public val syncHost: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost = io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost(),
-    /** The WireGuard client; null where a build has none (ADR 0092). */
+    /** The WireGuard client; null where a build has none (ADR 0009). */
     tunnel: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel? = null,
     public val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     internal val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    /** Platform WebView engine adapter (ADR 0158); null when the platform provides none. */
+    /** Platform WebView engine adapter (ADR 0003); null when the platform provides none. */
     @Volatile public var webView: WebViewBackend? = null,
 ) {
-    /** The WireGuard tunnel's state and route (ADR 0092). */
+    /** The WireGuard tunnel's state and route (ADR 0009). */
     public val tunnelControl: io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl(this, tunnel) }
 
-    /** Which sources go through a paired device now (ADR 0037). */
+    /** Which sources go through a paired device now (ADR 0007). */
     public val sourceRelay: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay(this, relayPeers ?: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncRelayPeers { deviceSync })
     }
     public val subscriptions: Subscriptions by lazy { Subscriptions(this) }
     public val branding: BrandingCache by lazy { BrandingCache(this) }
 
-    /** Signing in to AniList and MyAnimeList (ADR 0097). */
+    /** Signing in to AniList and MyAnimeList (ADR 0005). */
     public val trackerLogin: io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin by lazy { io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin(this) }
 
     public val playlistThumbs: PlaylistThumbnailCache by lazy { PlaylistThumbnailCache() }
@@ -109,7 +109,7 @@ public class Library(
     /** Whether a refresh round runs and its progress, for every screen. */
     public val updates: StateFlow<UpdatesState> get() = refreshing.state
 
-    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (ADR 0127)
+    // why: one queue for the app's lifetime, so the gap between one source's reloads holds whichever screen asked (docs/library.md)
     internal val titlesQueue: TitlesQueue by lazy { TitlesQueue(scope, clock, pacers::blockedFor) { reloadTitles(it) } }
     internal val titlesChanges: kotlinx.coroutines.flow.MutableSharedFlow<String> = newTitlesChanges()
 
@@ -117,7 +117,7 @@ public class Library(
     internal val onScreenAvatars: Mutex = Mutex()
     internal val avatarsAsked: MutableSet<SubKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (ADR 0069). */
+    /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */
     public val reading: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
@@ -129,7 +129,7 @@ public class Library(
     /** The platform posts these; set once at start. See [NewUploadsPref]. */
     @Volatile public var onNewUploads: (suspend (List<FeedItem>) -> Unit)? = null
 
-    /** Device sync (ADR 0028). */
+    /** Device sync (ADR 0007). */
     public val deviceSync: io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService by lazy {
         io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService(this, onApplied = { rematchAfterSync(it) })
     }

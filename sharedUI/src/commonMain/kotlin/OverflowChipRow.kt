@@ -85,7 +85,7 @@ private sealed interface Slot {
     data object More : Slot
 }
 
-// why: as many filter chips as fit, then a compact filter icon trigger (ADR 0152) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
+// why: as many filter chips as fit, then a compact filter icon trigger (docs/ui.md) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
 @Composable
 internal fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }

@@ -236,7 +236,7 @@ fun FeedScreen(library: Library, onOpenSubscriptions: () -> Unit, modifier: Modi
             info.totalItemsCount > 0 && last >= info.totalItemsCount - LOAD_AHEAD
         }.collect { nearEnd -> if (nearEnd) pager.nearEnd() }
     }
-    // why: works whose titles predate a change of titles language reload first when their items come on screen (ADR 0127)
+    // why: works whose titles predate a change of titles language reload first when their items come on screen (docs/library.md)
     val onScreen by rememberUpdatedState(items.orEmpty())
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
@@ -404,7 +404,7 @@ private fun RefreshStrips(library: Library, installed: List<InstalledExtension>,
     }
 }
 
-/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from and hide watched (ADR 0054). */
+/** What narrows the feed besides the chips of [LibraryScope]: the sources it comes from and hide watched (docs/ui.md). */
 internal class FeedNarrowing(
     val sources: List<String>,
     val installed: List<InstalledExtension>,

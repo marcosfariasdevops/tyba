@@ -25,7 +25,7 @@ public enum class TunnelSource { FILES, PROVIDER }
 @Serializable
 public data class ProviderRelays(val fetchedAtMillis: Long = 0, val servers: List<ProviderServer> = emptyList())
 
-// why: these hold keys and the account number, so they are device-only and no backup or sync carries them (ADR 0094)
+// why: these hold keys and the account number, so they are device-only and no backup or sync carries them (ADR 0009)
 public val TunnelSourcePref: Pref<TunnelSource> = enumPref("device.net.tunnel.source", PrefScope.DEVICE, TunnelSource.FILES)
 public val TunnelProviderPref: Pref<ProviderAccount?> = Pref(
     "device.net.tunnel.provider",
@@ -55,7 +55,7 @@ public val TunnelRotateStartPref: Pref<Boolean> = boolPref("device.net.tunnel.ro
 private const val KEEPALIVE_SECONDS = 25
 private val ALL_TRAFFIC = listOf("0.0.0.0/0", "::/0")
 
-/** The config for [server] with this account's keys; endpoints are IP literals, so no lookup is needed (ADR 0094). */
+/** The config for [server] with this account's keys; endpoints are IP literals, so no lookup is needed (ADR 0009). */
 public fun ProviderAccount.config(server: ProviderServer): WireGuardConfig = when (this) {
     is MullvadAccount -> WireGuardConfig(
         name = server.hostname,

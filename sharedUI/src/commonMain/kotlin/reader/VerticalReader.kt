@@ -49,7 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.reader_page_n
 import org.jetbrains.compose.resources.stringResource
 
-/** The widest the vertical column grows on a wide window: a readable strip, centred (ADR 0069). */
+/** The widest the vertical column grows on a wide window: a readable strip, centred (docs/reader.md). */
 internal val ReadableColumn = 720.dp
 
 internal val PageGap.dp: Dp get() = when (this) {

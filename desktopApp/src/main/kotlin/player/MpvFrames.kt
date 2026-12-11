@@ -14,7 +14,7 @@ internal fun interface PreviewDecoder {
 }
 
 /**
- * The seek bar's frames on desktop (ADR 0132): [dump] writes mpv's demuxer cache from the keyframe before a time into a clip, and [decoder]
+ * The seek bar's frames on desktop (docs/player.md): [dump] writes mpv's demuxer cache from the keyframe before a time into a clip, and [decoder]
  * reads the clip's first picture. Nothing reads the network; a time mpv no longer holds gives no frame. Runs on [io], which must run one
  * task at a time, as the clip and the frame are one file each in [dir].
  */

@@ -1,6 +1,6 @@
 # Media links
 
-A media link (ADR 0071) joins channels and series from any source and of any type into one page: a header with the members as chips, a Continue row with one button per series that has history, Recent (every member's items, copies shown once from the preferred source), then one tab per member. Members can be followed or not; a group can tick a media link to take in its followed members.
+A media link (ADR 0006) joins channels and series from any source and of any type into one page: a header with the members as chips, a Continue row with one button per series that has history, Recent (every member's items, copies shown once from the preferred source), then one tab per member. Members can be followed or not; a group can tick a media link to take in its followed members.
 
 ## Sub-features
 

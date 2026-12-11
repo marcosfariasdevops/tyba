@@ -15,7 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.library.Library
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** ADR 0082: a series' tags are chips that open the source's works under them; plain genres only name themselves. */
+/** docs/library.md: a series' tags are chips that open the source's works under them; plain genres only name themselves. */
 @OptIn(ExperimentalTestApi::class)
 class TagChipsTest {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs

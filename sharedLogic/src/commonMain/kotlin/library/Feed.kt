@@ -51,10 +51,10 @@ public fun Library.feed(filter: FeedFilter, limit: Int = FEED_PAGE, text: String
         .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> feedQuery(filter, text, g, m, d, w, n) } else feedQuery(filter, text, g, m, d, w, limit) }
 }
 
-/** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (ADR 0033). */
+/** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */
 private data class GroupScope(val group: Group?, val members: List<String>)
 
-/** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (ADR 0026). */
+/** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (docs/library.md). */
 private const val OVERFETCH_MAX: Int = 32
 
 /**

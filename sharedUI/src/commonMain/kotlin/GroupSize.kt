@@ -38,7 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_lab
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_group_custom_value
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0114, presets cover the usual season and volume lengths; Custom keeps any size from 5 to 100
+// why: ADR 0019, presets cover the usual season and volume lengths; Custom keeps any size from 5 to 100
 
 /** [text] as a group size, or null when it is not a whole number in [GroupSizeRange]. */
 internal fun groupSizeOf(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it in GroupSizeRange }

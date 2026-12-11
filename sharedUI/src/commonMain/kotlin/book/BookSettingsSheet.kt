@@ -218,7 +218,7 @@ private enum class BookSettingsTab(val title: StringResource) {
     READING(Res.string.reader_tab_reading),
 }
 
-/** The book reader's settings (ADR 0124, ADR 0162): every change is saved for this work, and Use defaults drops them (ADR 0104). */
+/** The book reader's settings (docs/reader.md, docs/reader.md): every change is saved for this work, and Use defaults drops them (docs/reader.md). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookSettingsSheet(library: Library, item: PlayItem, onShowZones: () -> Unit, onDismiss: () -> Unit) {

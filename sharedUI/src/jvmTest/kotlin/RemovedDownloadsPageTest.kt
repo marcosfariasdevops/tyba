@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** ADR 0061: the removed list is one tile on the Archive section, opening a page that filters it and grows a page at a time. */
+/** docs/ui.md: the removed list is one tile on the Archive section, opening a page that filters it and grows a page at a time. */
 @OptIn(ExperimentalTestApi::class)
 class RemovedDownloadsPageTest {
     @Test

@@ -21,19 +21,19 @@ import io.ktor.http.Url
 import io.ktor.http.takeFrom
 
 /**
- * Every Extension trust rule of ADR 0003 (repo key pinning), 0005 (user-granted domains) and 0009 (manual install):
+ * Every Extension trust rule of ADR 0004 (repo key pinning), 0005 (user-granted domains) and 0009 (manual install):
  * who owns an id, downgrades, the new-domain approval, grants, host matching and restore.
  * Every write to repos, extensions and grants goes through this file.
  */
 
-// why: a single label such as "com" would match every host under it, and ADR 0005 forbids wildcards; localhost stays for dev servers, as repos allow it
+// why: a single label such as "com" would match every host under it, and ADR 0004 forbids wildcards; localhost stays for dev servers, as repos allow it
 private val DOMAIN = Regex("localhost|([a-z0-9-]+\\.)+[a-z0-9-]+")
 
-// why: extensions.repoUrl is a foreign key to repos, so manual installs hang off a keyless row that is never fetched (ADR 0009)
+// why: extensions.repoUrl is a foreign key to repos, so manual installs hang off a keyless row that is never fetched (ADR 0004)
 public const val LOCAL_REPO: String = "local:"
 
 /**
- * The official extension repo (ADR 0120): pre-added with this pinned key, so it never asks for trust on first use.
+ * The official extension repo (ADR 0004): pre-added with this pinned key, so it never asks for trust on first use.
  * The key is release-critical: rotating it means an app release.
  */
 public const val OFFICIAL_REPO_URL: String = "https://marcosfariasdevops.github.io/tyba-official-extensions/index.json"
@@ -41,7 +41,7 @@ public const val OFFICIAL_REPO_URL: String = "https://marcosfariasdevops.github.
 // why: the repo's first home (GitLab Pages) now only redirects; installs made before the move still store it
 private const val OLD_OFFICIAL_REPO_URL = "https://marcosfariasdev.gitlab.io/tyba-official-extensions/index.json"
 
-/** The Ed25519 public key (base64) of [OFFICIAL_REPO_URL]; see ADR 0120. */
+/** The Ed25519 public key (base64) of [OFFICIAL_REPO_URL]; see ADR 0004. */
 public const val OFFICIAL_REPO_KEY: String = "YWMBT5N16kYiNiggoVWeCOisk4KEmsg5DGfS5k+fG6E="
 
 // why: a removal is the user's choice on this device and must survive upgrades; device-scoped, so neither synced nor backed up
@@ -132,7 +132,7 @@ internal fun checkInstall(existing: InstalledExtension?, incoming: Manifest, rep
     if (existing != null && existing.repoUrl != repoUrl) {
         throw ExtensionRejected(if (repoUrl == LOCAL_REPO) "${incoming.id} is installed from a repo; uninstall it first" else "${incoming.id} is installed from another repo")
     }
-    // a manual install may go back a version: installing again replaces (ADR 0009)
+    // a manual install may go back a version: installing again replaces (ADR 0004)
     if (existing != null && repoUrl != LOCAL_REPO && semver(incoming.version) < semver(existing.version)) {
         throw ExtensionRejected("${incoming.id} ${incoming.version} is older than the installed ${existing.version}")
     }
@@ -267,7 +267,7 @@ internal suspend fun Library.compareRepos(repos: List<BRepo>): List<RestoreRepo>
     RestoreRepo(r.url, fingerprint(presented), status)
 }
 
-/** Inside the restore transaction. Returns how many backup grants were dropped. [replace]: the local grants go first (ADR 0085). */
+/** Inside the restore transaction. Returns how many backup grants were dropped. [replace]: the local grants go first (ADR 0008). */
 internal suspend fun Library.restoreTrust(dao: ExtensionDao, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
     val offered = compareRepos(repos).associateBy { it.url }
     val keys = repos.associate { it.url to it.publicKey }

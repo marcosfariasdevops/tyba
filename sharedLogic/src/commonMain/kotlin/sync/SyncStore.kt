@@ -55,7 +55,7 @@ internal fun SyncLogEntry.toChange(): Change = Change(tbl, pk, ts, device, delet
 private val rowParser = Json { ignoreUnknownKeys = true }
 
 /**
- * The change log of device sync (ADR 0028) over the app's database: triggers record every change of a synced table,
+ * The change log of device sync (ADR 0007) over the app's database: triggers record every change of a synced table,
  * [after] reads what a peer has not seen, and [apply] merges a peer's changes, last writer wins per row.
  */
 public class SyncStore(private val db: TybaDatabase, private val clock: () -> Long = { System.currentTimeMillis() }) {
@@ -67,7 +67,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Turns sync on for [deviceId] (idempotent), makes sure every synced table has current triggers and every row a log entry,
-     * and merges same-named groups, playlists and folders already in the database (ADR 0095).
+     * and merges same-named groups, playlists and folders already in the database (ADR 0007).
      */
     public suspend fun start(deviceId: String) {
         db.useWriterConnection { tx ->
@@ -136,7 +136,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Gives the log entries of [tables] new `seq` numbers past the newest, keeping their timestamps, so every peer's cursor
-     * reaches them again (ADR 0031: a type turned back on sends what changed here while it was off). Last writer wins still decides.
+     * reaches them again (ADR 0007: a type turned back on sends what changed here while it was off). Last writer wins still decides.
      */
     public suspend fun renumber(tables: Set<String>) {
         if (tables.isEmpty()) return
@@ -154,7 +154,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * For a type turned back on after the tombstone lifetime (ADR 0113): this device's live entries of [tables] lose to any peer's row and are
+     * For a type turned back on after the tombstone lifetime (ADR 0007): this device's live entries of [tables] lose to any peer's row and are
      * not sent (timestamp 0), and its tombstones of them get new numbers so they still go out.
      */
     public suspend fun distrust(tables: Set<String>) {
@@ -177,7 +177,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
     }
 
     /**
-     * Settles the rows of [tables] whose entry is still distrusted or awaits review, once [peer]'s full pull of them is in (ADR 0113, 0131).
+     * Settles the rows of [tables] whose entry is still distrusted or awaits review, once [peer]'s full pull of them is in (ADR 0007 and docs/library.md).
      * The pull carries every row the peer has, this device's own included, so a row [peer] wrote last and did not send was deleted by its
      * author and goes, without a tombstone, children first. Every other distrusted row (written here or by a third device) has no proof it
      * was deleted either way: it awaits the user's review ([review]), kept here and not sent, until [restore] or [discard]. A later peer's
@@ -217,14 +217,14 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    /** The rows that await the user's review (ADR 0131), by type, oldest entry first; empty when none. */
+    /** The rows that await the user's review (docs/library.md), by type, oldest entry first; empty when none. */
     public fun review(): kotlinx.coroutines.flow.Flow<List<ReviewRow>> = dao.observeReview().map { entries ->
         entries.mapNotNull { e -> typeOfTable[e.tbl]?.let { ReviewRow(it, RowKey(e.tbl, e.pk), e.device, label(e.row) ?: e.pk) } }
     }
 
     /**
      * Trusts the rows of [keys] that await review again: each gets this device's next tick and a new number, as a local edit would, so it
-     * goes out to every peer (ADR 0131). A key that no longer awaits review is left alone.
+     * goes out to every peer (docs/library.md). A key that no longer awaits review is left alone.
      */
     public suspend fun restore(keys: Collection<RowKey>) {
         if (keys.isEmpty()) return
@@ -248,7 +248,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Deletes the rows of [keys] that await review, as the user would here: the triggers log a tombstone for each (and for the children its
-     * delete cascades to), so the delete travels to every peer (ADR 0131). A key that no longer awaits review is left alone.
+     * delete cascades to), so the delete travels to every peer (docs/library.md). A key that no longer awaits review is left alone.
      */
     public suspend fun discard(keys: Collection<RowKey>) {
         if (keys.isEmpty()) return
@@ -273,7 +273,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * Merges a peer's [changes] in one transaction: a change wins when its (timestamp, device) is greater than the logged one.
-     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0095), and rows left without their
+     * Rows are applied parents first; then same-named groups, playlists and folders are merged (ADR 0007), and rows left without their
      * parent (deleted meanwhile, or never held on this device) are removed without being logged, so they are not sent back as deletions.
      * On a page that is not [last], rows left without their parent are taken back out the same way and returned in [Applied.held] for the
      * next page, and nothing is merged, since a merge could delete a parent that a later page's children need.
@@ -482,7 +482,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
             }
 
             "extensions" -> {
-                // why: a manual install stays on its device (ADR 0028), so a peer's row or deletion for its id is ignored
+                // why: a manual install stays on its device (ADR 0007), so a peer's row or deletion for its id is ignored
                 val local = c.usePrepared("SELECT 1 FROM extensions WHERE id = ?1 AND repoUrl = ?2") { st ->
                     st.bindText(1, key[0].jsonPrimitive.content)
                     st.bindText(2, io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LOCAL_REPO)
@@ -504,7 +504,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
         }
     }
 
-    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0028); keep the two in step
+    // why: the same rules as checkInstall (extension/Trust.kt), minus domain approval, which a paired device already gave (ADR 0007); keep the two in step
     private suspend fun followsInstallRules(c: PooledConnection, row: JsonObject, id: String): Boolean {
         fun text(k: String) = row[k]?.jsonPrimitive?.contentOrNull
         val manifest = runCatching { lenientJson.decodeFromString<Manifest>(text("manifest").orEmpty()) }.getOrNull() ?: return false
@@ -546,23 +546,23 @@ private fun jsonList(values: Set<String>): String = kotlinx.serialization.json.J
 /** A foreign key: [from] columns of the child that must match [to] columns of [parent]. */
 private class ParentKey(val parent: String, val from: List<String>, val to: List<String>)
 
-/** A distrusted live entry (ADR 0113); [prefix] is the log's alias with its dot, or empty. */
+/** A distrusted live entry (ADR 0007); [prefix] is the log's alias with its dot, or empty. */
 private fun distrusted(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = 0"
 
-/** A live entry that awaits the user's review (ADR 0131). */
+/** A live entry that awaits the user's review (docs/library.md). */
 private fun inReview(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts = $REVIEW_TS"
 
 /** A live entry that is distrusted or awaits review: kept here and never sent. */
 private fun unsettled(prefix: String): String = "${prefix}deleted = 0 AND ${prefix}ts IN (0, $REVIEW_TS)"
 
-/** The timestamp of a row that awaits review (ADR 0131): below every real one, so any peer's row wins, and never sent (only ts > 0 is). */
+/** The timestamp of a row that awaits review (docs/library.md): below every real one, so any peer's row wins, and never sent (only ts > 0 is). */
 internal const val REVIEW_TS: Long = -1
 
 /** A synced row: its table and its primary key as a JSON array. */
 public data class RowKey(val table: String, val pk: String)
 
 /**
- * A row this device could not tell was deleted elsewhere after its [type] was off past the tombstone lifetime (ADR 0131): kept here and not
+ * A row this device could not tell was deleted elsewhere after its [type] was off past the tombstone lifetime (docs/library.md): kept here and not
  * sent until the user restores or deletes it. [device] wrote it last (this device's id, or a third device's); [label] names it for the list.
  */
 public data class ReviewRow(val type: SyncType, val key: RowKey, val device: String, val label: String)

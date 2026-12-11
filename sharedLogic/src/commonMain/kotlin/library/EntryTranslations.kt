@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.library
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 
-/** One entry of a work as one row (ADR 0119): every translation of it, the one a tap opens first. */
+/** One entry of a work as one row (ADR 0019): every translation of it, the one a tap opens first. */
 public data class EntryTranslations(val key: String, val translations: List<Item>) {
     init {
         require(translations.isNotEmpty())
@@ -20,7 +20,7 @@ public data class EntryTranslations(val key: String, val translations: List<Item
 internal fun Item.entryKey(): String = entry?.takeIf { it.number != null }?.let { "entry:${it.sectionId}:${it.number}" } ?: "item:$id"
 
 /**
- * Groups the items into entries (ADR 0119): same section and number, whatever the position or page, each group where its first member appears and its
+ * Groups the items into entries (ADR 0019): same section and number, whatever the position or page, each group where its first member appears and its
  * translations in the order of [languages] (ties and unknown languages keep the source's order). An item without an entry number stays alone.
  */
 public fun List<Item>.byEntry(languages: List<String>): List<EntryTranslations> {

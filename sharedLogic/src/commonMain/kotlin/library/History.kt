@@ -21,7 +21,7 @@ public fun resumePositionOf(entry: HistoryEntry?): Long = entry?.progress?.resum
 
 public val HistoryPausedPref: Pref<Boolean> = boolPref(HISTORY_PAUSED, PrefScope.SYNCED, false)
 
-/** Upserts the row for [item] and its other copies (ADR 0040); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
+/** Upserts the row for [item] and its other copies (docs/library.md); no-op while history is paused or off for the source. Live: the row is kept (it shows in History) but position stays 0 and finished false. */
 public suspend fun Library.recordProgress(item: PlayItem, positionMillis: Long, durationMillis: Long?, live: Boolean) {
     val pos = if (live) 0 else positionMillis
     writeProgress(item, pos, durationMillis, !live && Progress.reached(item.type, pos, durationMillis))
@@ -40,7 +40,7 @@ public suspend fun Library.recordPageProgress(item: PlayItem, pageIndex: Int, pa
 public suspend fun Library.resumePage(item: PlayItem): Int = db.history().get(item.source, item.itemId)?.progress?.resumePage ?: 0
 
 /**
- * Records that the book entry [item] is open at text offset [offset] of its [length] (ADR 0124): the row's position and duration hold
+ * Records that the book entry [item] is open at text offset [offset] of its [length] (docs/reader.md): the row's position and duration hold
  * them ([HistoryEntry.textOffset]). [atEnd]: the end of the text is on screen, which finishes the entry. Same rules as [recordProgress].
  */
 public suspend fun Library.recordBookProgress(item: PlayItem, offset: Int, length: Int, atEnd: Boolean) {
@@ -106,7 +106,7 @@ public suspend fun Library.resumePosition(item: PlayItem): Long = (db.history().
 
 // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
 
-/** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (ADR 0039). */
+/** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (docs/sync.md). */
 public fun Library.history(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>> {
     val rows = db.history().observe().map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
     if (device == DeviceFilter.All) return rows
@@ -177,7 +177,7 @@ public fun Library.watched(): Flow<Map<String, HistoryEntry>> = db.history().obs
 public suspend fun Library.markWatched(item: PlayItem) {
     val row = db.history().get(item.source, item.itemId)
     val timed = item.type.hasDuration
-    // why: a comic's or a book's duration column is its page count or text length (ADR 0069, ADR 0124), never a length in seconds, and its position is the last page or the last character
+    // why: a comic's or a book's duration column is its page count or text length (docs/reader.md, docs/reader.md), never a length in seconds, and its position is the last page or the last character
     val duration = row?.durationMillis ?: if (timed) item.durationSeconds?.let { it * 1000 } else null
     val position = if (timed) duration ?: 0 else (duration?.minus(1) ?: 0).coerceAtLeast(0)
     val (id, name) = thisDevice()
@@ -189,7 +189,7 @@ public suspend fun Library.markWatched(item: PlayItem) {
 }
 
 /**
- * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0071) only loses its finished mark
+ * Takes the item and its video copies out of history and drops their resume points; an entry copy (ADR 0006) only loses its finished mark
  * and keeps its own position. The watch time stays in Stats.
  */
 public suspend fun Library.markUnwatched(source: String, itemId: String) {

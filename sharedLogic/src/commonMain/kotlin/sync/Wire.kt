@@ -12,7 +12,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
 
-/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0031). 3: tunnels and relay offers (ADR 0037). 4: pace (ADR 0102). */
+/** 2: the pull names the tables the receiver takes and those it wants in full (ADR 0007). 3: tunnels and relay offers (ADR 0007). 4: pace (docs/sync.md). */
 public const val SYNC_PROTOCOL: Int = 4
 internal const val MAX_FRAME_BYTES: Int = 32 * 1024 * 1024
 
@@ -96,7 +96,7 @@ public sealed interface Message {
     public data object Ping : Message
 
     /**
-     * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0037). The peer answers
+     * Sent instead of the sender's hello on a new connection: open a byte tunnel to [host]:[port] (ADR 0007). The peer answers
      * [TunnelOpen], after which the socket carries raw bytes, or [Bye].
      */
     @Serializable

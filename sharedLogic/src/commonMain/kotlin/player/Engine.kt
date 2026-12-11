@@ -30,7 +30,7 @@ public data class MediaSource(
     val title: String,
     val artist: String? = null,
     val artworkUrl: String? = null,
-    /** The paired device's loopback proxy this source loads through (ADR 0037); null: the app's network. */
+    /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
 )
 

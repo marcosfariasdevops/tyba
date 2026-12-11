@@ -302,7 +302,7 @@ internal fun Modifier.membersOnlyOutline(on: Boolean, shape: Shape): Modifier = 
 @Composable
 internal fun MembersOnlyBadge() = BadgeBox { BadgeIcon(Icons.Default.Lock, stringResource(Res.string.members_only)) }
 
-/** A source icon on a thumbnail; [alsoOn] are the sources of the item's other copies (ADR 0040), drawn smaller beside it. */
+/** A source icon on a thumbnail; [alsoOn] are the sources of the item's other copies (docs/library.md), drawn smaller beside it. */
 internal class SourceBadge(val name: String, val icon: ByteArray?, val alsoOn: List<SourceBadge> = emptyList())
 
 @Composable
@@ -1377,7 +1377,7 @@ internal const val PORTRAIT_ASPECT = 2f / 3f
 internal fun rowThumbnailWidth(thumbnail: Dp, portrait: Boolean): Dp = if (portrait) thumbnail * (9f / 16f * PORTRAIT_ASPECT) else thumbnail
 
 /**
- * A screen's View button (ADR 0052, 0060): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
+ * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
  * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1396,7 +1396,7 @@ internal fun ViewAction(library: Library, screen: LayoutScreen, current: FeedDen
         }
     }
     Box {
-        // why: ADR 0060, the button pictures the layout it changes, the way Files and Drive show grid or list
+        // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
         BarAction(if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(Res.string.feed_view), { open = true })
         if (open) {
             if (sheet) {

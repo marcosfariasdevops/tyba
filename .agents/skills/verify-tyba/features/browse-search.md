@@ -7,7 +7,7 @@ Browse opens on a content type (Videos, Live, Comics) with its sources as tiles 
 - `browse-search`: a query typed in Browse returns the channels and items that match it.
 - `browse-header-search`: on desktop, the header field ("Search your sources", Ctrl K) submits into Browse.
 - `browse-result-menu`: a result's `More` menu offers Play next, Queue, Later, Save, Subscribe, Hide this channel, Like, Dislike, Mark as watched, Download, Download audio only and Open in browser.
-- `browse-type`: the type bar offers only the types the sources have; a type's home lists its sources as tiles and its pinned sections as shelves (ADR 0100).
+- `browse-type`: the type bar offers only the types the sources have; a type's home lists its sources as tiles and its pinned sections as shelves (docs/library.md).
 - `browse-source-page`: a source tile or a shelf's source link opens the source's page: pinned sections as shelves, the rest as chips that open the section's page, where it can be pinned.
 - `browse-manage-shelves`: the Edit action opens Manage shelves (a sheet on a phone, a dialog from medium width) to pin, unpin and reorder.
 - `browse-search-scope`: the field says "Search comics" or "Search Fake Channel"; results group by source with "See all N", and "Search everywhere" widens the search.

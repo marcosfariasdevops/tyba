@@ -121,4 +121,4 @@ Defaults in Settings > Reader > Books, per work from the sheet (tabs **Text**, *
 
 ## Decisions
 
-The extension API that carries `pages` and `book` is in [docs/adr/0003-extensions-are-sandboxed-scripts.md](adr/0003-extensions-are-sandboxed-scripts.md). Layout rules shared with the other screens are in [docs/ui.md](ui.md).
+The extension API that carries `pages` and `book` is in [docs/adr/0004-extension-trust.md](adr/0004-extension-trust.md). Layout rules shared with the other screens are in [docs/ui.md](ui.md).

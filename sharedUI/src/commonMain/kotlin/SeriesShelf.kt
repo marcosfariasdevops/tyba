@@ -200,9 +200,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: ADR 0080, 0103, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
+// why: docs/library.md, a series' volumes or seasons are a shelf of covers and only the chosen one's entries are listed, as compact rows
 
-/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (ADR 0103). */
+/** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (docs/library.md). */
 internal class ShelfWords(
     val shelf: StringResource,
     val entries: PluralStringResource,
@@ -303,7 +303,7 @@ internal fun LazyGridScope.shelfVolumes(b: SeriesBody, layout: GridLayout, open:
 }
 
 /**
- * The two panes of a comic on a wide page (ADR 0048, 0080): the volumes as a grid of covers, with [header] above them when the page header is not
+ * The two panes of a comic on a wide page (docs/ui.md and docs/library.md): the volumes as a grid of covers, with [header] above them when the page header is not
  * beside, and the chosen volume's chapters in a supporting pane of their own, resized by the same handle and anchors as every side pane.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -614,7 +614,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     )
 }
 
-/** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0093). */
+/** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0002). */
 @Composable
 private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, open: (PlayItem) -> Unit) {
     val shown = entry.shown

@@ -41,7 +41,7 @@ import org.jetbrains.compose.resources.stringResource
 /** The entry of [toc] that holds [at]: the last one that starts at or before it, or -1 before the first. */
 internal fun currentTocEntry(toc: List<TocEntry>, at: BookPosition): Int = toc.indexOfLast { it.chapter < at.chapter || (it.chapter == at.chapter && it.block <= at.block) }
 
-/** The book's contents (ADR 0124), indented by depth, with the entry being read marked; a tap goes there through [onPick] and closes the sheet. */
+/** The book's contents (docs/reader.md), indented by depth, with the entry being read marked; a tap goes there through [onPick] and closes the sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookTocSheet(toc: List<TocEntry>, at: BookPosition, onPick: (BookPosition) -> Unit, onDismiss: () -> Unit) {

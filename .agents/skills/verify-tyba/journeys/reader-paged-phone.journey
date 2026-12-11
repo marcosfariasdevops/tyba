@@ -1,4 +1,4 @@
-# ADR 0069: on a compact window the paged modes show one page per screen, right to left for Fixture Comic.
+# docs/reader.md: on a compact window the paged modes show one page per screen, right to left for Fixture Comic.
 size phone
 seed showcase
 click Browse

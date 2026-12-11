@@ -30,7 +30,7 @@ public data class CheckState(
     val running: Boolean get() = devices.values.any { !it.done }
 }
 
-/** Settings' connection check (ADR 0030): what answers at each known address of the group's devices, and at an address the user types. */
+/** Settings' connection check (docs/sync.md): what answers at each known address of the group's devices, and at an address the user types. */
 public class ConnectionCheck internal constructor(
     private val scope: CoroutineScope,
     private val known: suspend (deviceId: String) -> List<KnownAddress>,

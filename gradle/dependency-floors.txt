@@ -1,4 +1,4 @@
-# The lowest version Gradle may resolve for each module, in any configuration, the build classpath included (ADR 0147).
+# The lowest version Gradle may resolve for each module, in any configuration, the build classpath included (ADR 0018).
 # A dependency that asks for less gets this one. Each line: group:name:version, and why. Drop a line once nothing asks for less.
 # AGP 9.5.1 (bundletool), GHSA-xxph-c9ww-hj94; Roborazzi's Truth brings 28.1-android to the sharedUI tests, GHSA-7g45-4rm6-3mm3, GHSA-5mg8-w23w-74h3
 com.google.guava:guava:33.7.2-jre

@@ -42,7 +42,7 @@ private val PERSONALIZATION_KEYS = listOf(
 )
 
 /**
- * The backup section a setting travels in (ADR 0085, 0086): Secrets for the proxy login, the app lock and extension secret settings (ADR 0121), App settings for a synced key,
+ * The backup section a setting travels in (ADR 0008): Secrets for the proxy login, the app lock and extension secret settings (ADR 0003), App settings for a synced key,
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
@@ -54,7 +54,7 @@ public fun backupSectionOf(key: String): BackupSection? = when {
     else -> null
 }
 
-/** How a restore joins a present table with this device's rows (ADR 0085, 0090). */
+/** How a restore joins a present table with this device's rows (ADR 0008). */
 internal enum class MergeRule {
     /** The row with the newer update time wins, by key. */
     NEWER,
@@ -96,7 +96,7 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
 }
 
 /**
- * One table a backup carries (ADR 0090): its [name] in the file's `tables`, its [section], its wire shape [serializer], the Room tables it
+ * One table a backup carries (ADR 0008): its [name] in the file's `tables`, its [section], its wire shape [serializer], the Room tables it
  * holds ([roomTables]), its export and its restore. [replaceKeepsLocal]: a replace still keeps the local rows (downloads, repos, extensions).
  */
 internal abstract class BackupTable<W>(
@@ -164,12 +164,12 @@ internal fun <E, W, K> rowTable(
     }
 }
 
-/** The repos and grants of the Extensions section (ADR 0085). */
+/** The repos and grants of the Extensions section (ADR 0008). */
 @Serializable internal data class BTrust(val repos: List<BRepo> = emptyList(), val grants: List<BGrant> = emptyList())
 
 /**
  * The tables a backup carries, in export and restore order: a table that refers to another comes after it (groups after media links and
- * subscriptions, playlists after folders). A new table is one entry here plus its `Tables.kt` row (ADR 0090).
+ * subscriptions, playlists after folders). A new table is one entry here plus its `Tables.kt` row (ADR 0008).
  */
 internal object BackupTables {
     val all: List<BackupTable<*>> = listOf(
@@ -287,7 +287,7 @@ private fun mediaLinks() = backupTable(
     val localMembers = if (replace) emptyMap() else db.mediaLinks().listMembers().groupBy({ it.linkId }, { Triple(it.source, it.kind, it.refId) })
     val byName = if (replace) emptyMap() else db.mediaLinks().list().groupBy { it.name.lowercase() }
     run.mediaLinkIds = value.map { l ->
-        // why: members need no subscription (ADR 0071), but a link keeps each member once and needs two of them
+        // why: members need no subscription (ADR 0006), but a link keeps each member once and needs two of them
         val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
         val wanted = members.map { Triple(it.source, it.kind, it.refId) }.toSet()
         val match = byName[l.name.lowercase()].orEmpty().firstOrNull { c -> localMembers[c.id].orEmpty().any { it in wanted } }?.id
@@ -505,8 +505,8 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
 }
 
 /**
- * The Secrets section, only ever in an encrypted file (ADR 0086). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0121).
+ * The Secrets section, only ever in an encrypted file (ADR 0008). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
+ * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003).
  */
 @Serializable internal data class BSecrets(
     val proxy: String? = null,
@@ -519,7 +519,7 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
 /**
  * The backup's values win for the keys it holds, in merge and replace alike, so a restore never turns the lock off or drops a login. The proxy login
  * only goes onto the proxy address it was made for; the lock's secret starts with no failed tries. Stored values of installed extensions follow
- * once the extensions are installed again (ADR 0086): on a merge only the keys this device lacks.
+ * once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
  */
 private fun secrets() = backupTable(
     "secrets",

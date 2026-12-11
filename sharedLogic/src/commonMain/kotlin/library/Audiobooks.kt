@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 
-/** Where the listening of an audiobook stands in the whole book (ADR 0148): [elapsedMillis] of [totalMillis], the sum of its chapters' lengths. */
+/** Where the listening of an audiobook stands in the whole book (docs/library.md): [elapsedMillis] of [totalMillis], the sum of its chapters' lengths. */
 public data class BookPlace(val elapsedMillis: Long, val totalMillis: Long) {
     val fraction: Float get() = if (totalMillis <= 0) 0f else (elapsedMillis.toFloat() / totalMillis).coerceIn(0f, 1f)
     val remainingMillis: Long get() = (totalMillis - elapsedMillis).coerceAtLeast(0)
@@ -36,7 +36,7 @@ private const val MILLIS = 1_000L
 // why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
 private const val PULL_TIMEOUT_MILLIS = 5_000L
 
-/** Marks chapter [part] of audiobook [item] heard or not heard (ADR 0148), and tells the source when it keeps the place. Not gated by history settings: the user asked. */
+/** Marks chapter [part] of audiobook [item] heard or not heard (docs/library.md), and tells the source when it keeps the place. Not gated by history settings: the user asked. */
 public suspend fun Library.markPartHeard(item: PlayItem, part: Part, heard: Boolean) {
     val length = part.durationSeconds?.times(MILLIS)
     val row = db.partProgress().get(item.source, item.itemId, part.id)
@@ -46,7 +46,7 @@ public suspend fun Library.markPartHeard(item: PlayItem, part: Part, heard: Bool
 }
 
 /**
- * What this device knows of an audiobook's place at its source (ADR 0148): the source's [ListeningProgress.updatedAtMillis] it last read ([seen]),
+ * What this device knows of an audiobook's place at its source (docs/library.md): the source's [ListeningProgress.updatedAtMillis] it last read ([seen]),
  * and the chapter and position it last told the source ([pushedPartId], [pushedSeconds]).
  */
 @Serializable
@@ -63,7 +63,7 @@ public fun remoteSyncPref(source: String, itemId: String): Pref<RemoteSync> = Pr
 private const val ECHO_SECONDS = 1.0
 
 /**
- * Takes the source's place for audiobook [item] (chapters [parts]) when it changed there (ADR 0148): its chapter and position become the history
+ * Takes the source's place for audiobook [item] (chapters [parts]) when it changed there (docs/library.md): its chapter and position become the history
  * row, and its heard chapters are marked. Returns whether it did.
  * [ListeningProgress.updatedAtMillis] is the source's own write time, on the source's clock, so it is compared with the local clock only the first
  * time this device reads the book's place. After that the place counts as changed when its time differs from the one last read, so a source clock
@@ -110,7 +110,7 @@ internal suspend fun Library.pullProgress(rt: ExtensionRuntime, item: PlayItem, 
     }
 }
 
-/** Tells the source of audiobook [item] where its listening stands, when the source keeps it (ADR 0148). A failure is logged; playback never waits on it. */
+/** Tells the source of audiobook [item] where its listening stands, when the source keeps it (docs/library.md). A failure is logged; playback never waits on it. */
 public suspend fun Library.pushProgress(item: PlayItem, partId: String, positionMillis: Long, finished: Boolean) {
     if (item.type != ContentType.AUDIOBOOK || item.source == RSS_SOURCE) return
     try {

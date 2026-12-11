@@ -1,6 +1,6 @@
 # Player manual checklist
 
-Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in the app lists them ([navigation](navigation.md#keyboard-shortcuts)).
+Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in the app lists them ([ui](ui.md)).
 
 ## How to run
 
@@ -33,11 +33,11 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Audio language in the options menu (2+ tracks), labels from the source | [ ] | [ ] |
 | Captions: Auto-translate list; the language carries to the next video | [ ] | [ ] |
 | Settings › Watching & listening › Subtitles › Preferred language: on (own or translated) for videos in another language, off for videos in it | [ ] | [ ] |
-| Bar (ADR 0160): edge-to-edge gradient top and bottom scrims with M3 Expressive controls (morphing filled Play/Pause, tonal skips and chapter chip); SeekBar flanked by current time and clickable duration / `-remaining · Ends at HH:MM` toggle; 3-zone row on medium/expanded (volume + chapter pill left, centered transport with ±10 s on expanded, right aspect/pickers/panel/PiP/fullscreen); compact bottom bar + center transport overlay with ±10 s under 600 dp with lock, captions and options in the top bar; fullscreen/theater adaptive M3 side sheet (`>= 600 dp`) or `ModalBottomSheet` (`< 600 dp`) with `ConnectedTabs` for Options, Subtitles (with size/background/delay), Chapters and Queue; lock controls, hold-to-speed, pinch-to-zoom, aspect ratio (`Fit`/`Fill`/`Stretch`), volume boost up to 200 %, A–B loop, and expressive speed slider | [ ] | [ ] |
-| Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category sit under the channel's name; the arrow at the channel row's right end (with its tooltip) shows the description under that row (ADR 0137) | [ ] | [ ] |
+| Bar (docs/player.md): edge-to-edge gradient top and bottom scrims with M3 Expressive controls (morphing filled Play/Pause, tonal skips and chapter chip); SeekBar flanked by current time and clickable duration / `-remaining · Ends at HH:MM` toggle; 3-zone row on medium/expanded (volume + chapter pill left, centered transport with ±10 s on expanded, right aspect/pickers/panel/PiP/fullscreen); compact bottom bar + center transport overlay with ±10 s under 600 dp with lock, captions and options in the top bar; fullscreen/theater adaptive M3 side sheet (`>= 600 dp`) or `ModalBottomSheet` (`< 600 dp`) with `ConnectedTabs` for Options, Subtitles (with size/background/delay), Chapters and Queue; lock controls, hold-to-speed, pinch-to-zoom, aspect ratio (`Fit`/`Fill`/`Stretch`), volume boost up to 200 %, A–B loop, and expressive speed slider | [ ] | [ ] |
+| Details: Like and Dislike connected with counts; Save opens Watch later and Save to playlist…; Download is an icon under 480 dp; the ⋮ opens the item menu; views, date and category sit under the channel's name; the arrow at the channel row's right end (with its tooltip) shows the description under that row (docs/player.md) | [ ] | [ ] |
 | Subtitles on/off (and `c`) | [ ] | [ ] |
 | Chapters on the seek bar and in the Chapters tab | [ ] | [ ] |
-| Seek bar frame preview (ADR 0132, 0143): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms, for progressive, HLS and DASH sources; past the buffered part, the label only; no frame on live | [ ] | [ ] |
+| Seek bar frame preview (docs/player.md): hover (desktop) or drag (Android) over the buffered part shows a small frame above the time label within ~200 ms, for progressive, HLS and DASH sources; past the buffered part, the label only; no frame on live | [ ] | [ ] |
 | Side panel tabs: hidden when empty; Queue by default when the queue has items, else Up next | [ ] | [ ] |
 | Up next: tap plays the suggestion; nothing autoplays at the end | [ ] | [ ] |
 | Like / Dislike exclude each other; Disliked playlist in Library | [ ] | [ ] |
@@ -59,7 +59,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Audio-only mode | [ ] | [ ] |
 | Music player: music in audio-only mode opens the music layout; phone: cover, like/dislike/save/download, seek, loop/prev/play/next/speed, "Next" bar pulls up to Queue / Up next / About; tablet and desktop: queue beside the cover, "More like this" row, bottom dock (volume on desktop); the camera button switches back to video | [ ] | [ ] |
 | Every shortcut of grill §9 | [ ] | [ ] (hardware keyboard) |
-| Description links (ADR 0016, needs an extension with `resolveUrl`): a claimed video link opens the item menu at the tap with "Play: <title>" on top; a channel or playlist link opens its page and collapses the player; a spinner shows beside the link while it resolves (at most 3 s) | [ ] | [ ] |
+| Description links (ADR 0003, needs an extension with `resolveUrl`): a claimed video link opens the item menu at the tap with "Play: <title>" on top; a channel or playlist link opens its page and collapses the player; a spinner shows beside the link while it resolves (at most 3 s) | [ ] | [ ] |
 | Description timestamps seek; a link to the playing video with `t=` seeks; an unclaimed link asks (domain in bold, Open / Copy / Cancel, "Don't ask again for <domain>"), and a trusted domain is listed under Settings > Watching & listening > Links and can be removed there | [ ] | [ ] |
 | Links in channel descriptions and community posts behave the same; tapping a post's link does not also open the post | [ ] | [ ] |
 | Screenshot: `~/Pictures/tyba/` inside the Flatpak (xdg-pictures) / `Pictures/tyba` | [ ] | [ ] |
@@ -90,7 +90,7 @@ Run by hand on real hardware; not automated (PRD § Testing). Shortcuts: `?` in 
 | Background: Android keeps downloading with the app in the background and shows a progress notification; desktop resumes unfinished downloads at the next launch | [ ] | [ ] |
 | Backup restore on another device: downloads show "File missing" with "Download again"; always-archive flags and pinned state survive | [ ] | [ ] |
 
-## App lock (ADR 0017)
+## App lock (ADR 0012)
 
 | Check | Android | Desktop |
 |---|---|---|

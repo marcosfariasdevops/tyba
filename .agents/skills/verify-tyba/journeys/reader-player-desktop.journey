@@ -1,4 +1,4 @@
-# ADR 0145: what plays keeps playing under the comic reader, as a floating toolbar that tucks into a handle on the edge.
+# docs/player.md: what plays keeps playing under the comic reader, as a floating toolbar that tucks into a handle on the edge.
 size desktop
 seed showcase
 click Browse

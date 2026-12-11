@@ -30,7 +30,7 @@ kover {
     reports {
         filters {
             excludes {
-                // why: generated code (Compose resources, Room's DAO, migration and database implementations) has no test to write (ADR 0110)
+                // why: generated code (Compose resources, Room's DAO, migration and database implementations) has no test to write (ADR 0015)
                 packages("io.gitlab.marcosfariasdev.tyba.sharedui.resources", "tyba.desktopapp.generated.resources")
                 classes("*_Impl", "*_Impl$*", "*DatabaseConstructor", "*DatabaseConstructor$*")
             }
@@ -38,7 +38,7 @@ kover {
     }
 }
 
-/** Fails when a module's line or branch coverage in the merged Kover report drops below its floor in [floors] (ADR 0110). */
+/** Fails when a module's line or branch coverage in the merged Kover report drops below its floor in [floors] (ADR 0015). */
 abstract class CoverageRatchet : DefaultTask() {
     @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
     abstract val report: RegularFileProperty

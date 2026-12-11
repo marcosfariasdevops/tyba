@@ -60,7 +60,7 @@ public class AllowlistedHttp(private val domains: List<String>, private val exac
         throw ExtensionRejected("too many redirects from ${request.url}")
     }
 
-    // why: a server setting's IP literal or single-label host is matched as itself, never as a parent domain (ADR 0121)
+    // why: a server setting's IP literal or single-label host is matched as itself, never as a parent domain (ADR 0003)
     private fun allowedExactly(url: Url): Boolean = url.protocol.name in setOf("http", "https") && url.host.lowercase().removeSurrounding("[", "]").trimEnd('.') in exactHosts
 }
 

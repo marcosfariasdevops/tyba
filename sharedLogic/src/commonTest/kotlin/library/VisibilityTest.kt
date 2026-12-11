@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** ADR 0022 and 0026's table: which rule applies on which surface. */
+/** docs/library.md's table: which rule applies on which surface. */
 class VisibilityTest {
     private fun item(
         title: String = "fine",

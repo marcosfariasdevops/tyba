@@ -23,7 +23,7 @@ private const val READY_POLL_MILLIS = 250L
 private const val OUTPUT_LINES = 40
 
 /**
- * A [Tunnel] that runs the `wireproxy` binary (ADR 0092). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
+ * A [Tunnel] that runs the `wireproxy` binary (ADR 0009). [binary] finds it, [workDir] holds the config while it starts, and [resolve]
  * looks up the server's endpoint name, because the binary has no resolver configuration on Android.
  */
 public class WireproxyTunnel(
@@ -66,7 +66,7 @@ public class WireproxyTunnel(
         val conf = File(workDir, "wg-${Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(9).also(SecureRandom()::nextBytes))}.conf")
         var started: Process? = null
         try {
-            // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0092)
+            // why: the file holds the private key, so only the owner may read it, and it is deleted once the tunnel is up (ADR 0009)
             conf.createNewFile()
             conf.setReadable(false, false)
             conf.setReadable(true, true)
